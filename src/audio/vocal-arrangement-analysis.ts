@@ -409,9 +409,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const selectedIndices=activeIndices.length<=MAX_PITCH_FRAMES?activeIndices:Array.from({length:MAX_PITCH_FRAMES},(_,index)=>activeIndices[Math.floor(index*(activeIndices.length-1)/(MAX_PITCH_FRAMES-1))]!);
   const pitchTrack=selectedIndices.map(index=>({index,start:index*HOP_SIZE,hz:frameF0(mono,index*HOP_SIZE,rate)})).filter((item):item is {index:number;start:number;hz:number}=>item.hz!==null&&item.hz>=80&&item.hz<=450);
-  const pitchMedian=median(pitchTrack.map(item=>item.hz)),stablePitchCount=pitchTrack.filter(item=>Math.abs(item.hz-pitchMedian)<=80).length;
-  const pitchTrackStable=pitchTrack.length>=2&&stablePitchCount/Math.max(1,pitchTrack.length)>=.6;
-  if(pitchTrackStable)for(const item of pitchTrack)pitchStarts.push(item.start);
+  const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
+  if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
   else for(const index of activeIndices)windows[index]!.vocalActivity=false;
   const intervals = detectVocalActivityIntervals(windows, durationSeconds, 1.2);
   const activeWindowCount = windows.filter(window=>window.vocalActivity).length;
