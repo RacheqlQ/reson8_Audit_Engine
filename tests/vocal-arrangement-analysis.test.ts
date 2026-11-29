@@ -84,8 +84,8 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const windows: AnalysisWindow[] = [
       { startSeconds: 0, endSeconds: 0.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
       { startSeconds: 0.5, endSeconds: 1, rmsDbfs: -40, midBandRatio: 0.05, harmonicity: 0.1, spectralFlux: 0.01, chroma: [], vocalActivity: false },
-      { startSeconds: 2.5, endSeconds: 3, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
-      { startSeconds: 3, endSeconds: 3.5, rmsDbfs: -40, midBandRatio: 0.05, harmonicity: 0.1, spectralFlux: 0.01, chroma: [], vocalActivity: false },
+      { startSeconds: 2, endSeconds: 2.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+      { startSeconds: 2.5, endSeconds: 3, rmsDbfs: -40, midBandRatio: 0.05, harmonicity: 0.1, spectralFlux: 0.01, chroma: [], vocalActivity: false },
       { startSeconds: 5.1, endSeconds: 5.6, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
     ];
     expect(detectVocalActivityIntervals(windows, 6)).toEqual([
