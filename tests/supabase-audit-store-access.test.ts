@@ -199,7 +199,7 @@ describe("DSP provider failure persistence", () => {
       provider: "gemini", model: "gemini-2.5-flash", status: 503,
       errorType: "provider_error", retryable: true, attempt: 2,
       group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503",
-      estimatedInputTokens: 5829,
+      estimatedInputTokens: 5829, completionTokenBudget: 512, finishReason: "length",
       actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }],
     });
@@ -208,7 +208,7 @@ describe("DSP provider failure persistence", () => {
       audit_job_id: "job-provider-attempt",
       event_type: "provider_attempt",
       status: "failed",
-      payload: { provider: "gemini", model: "gemini-2.5-flash", httpStatus: 503, errorType: "provider_error", retryable: true, attempt: 2, group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503", estimatedInputTokens: 5829, actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null }, validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }] },
+      payload: { provider: "gemini", model: "gemini-2.5-flash", httpStatus: 503, errorType: "provider_error", retryable: true, attempt: 2, group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503", estimatedInputTokens: 5829, completionTokenBudget: 512, finishReason: "length", actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null }, validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }] },
     });
     expect(JSON.stringify(requestBody)).not.toContain("api_key");
     expect(JSON.stringify(requestBody)).not.toContain('"prompt":');
