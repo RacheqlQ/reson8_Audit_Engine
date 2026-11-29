@@ -207,6 +207,16 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
    result.push({x:x+12+column*(labelWidth+12),y:rowTop-labelHeights[rowIndex]+2,width:labelWidth,height:labelHeights[rowIndex]-4,id:"label-constellation-value-"+i});
   });
+ }else if(kind==="matrix"){
+  const columns=[x+12,x+158,x+326],widths=[136,158,170];
+  headers: {
+   const headerY=contentTop-12;
+   ["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"].forEach((_,index)=>result.push({x:columns[index]!,y:headerY-2,width:widths[index]!,height:8,id:"label-matrix-header-"+index}));
+  }
+  rows.slice(0,3).forEach((_,index)=>{
+   const rowTop=contentTop-20-index*30,rowY=rowTop-14;
+   columns.forEach((column,index)=>result.push({x:column,y:rowY,width:widths[index]!,height:14,id:"label-matrix-row-"+(rows.indexOf(rows[index]!) )+"-"+index}));
+  });
  }else if(kind==="timeline"){
   const lineY=contentBottom+80;
   result.push({x:x+42,y:lineY-1,width:width-84,height:2,id:"shape-timeline-line"});
