@@ -603,7 +603,15 @@ function buildArIntelligence(input: AuditReportInput) {
  const attributed=source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")||Boolean(rec(evidence.fieldProvenance).releaseDate));
  const enrichedEvidence={...evidence,fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?source:""}};
  const pageSignal=rec(input.vocalAndSectionPageData),nestedSignal=rec(audio.vocalArrangementAnalysis);
- const sonicDna={...audio,vocalArrangementAnalysis:{...nestedSignal,...pageSignal}};
+ // Prefer populated canonical sonic-DNA values, but do not let empty nested arrays
+ // erase the richer page-level signal payload persisted by the audio pipeline.
+ const vocalArrangementAnalysis:Record<string,unknown>={...pageSignal};
+ for(const [key,value] of Object.entries(nestedSignal)){
+  const emptyArray=Array.isArray(value)&&value.length===0;
+  const emptyObject=value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value as Record<string,unknown>).length===0;
+  if(value!==null&&value!==undefined&&value!==""&&!emptyArray&&!emptyObject)vocalArrangementAnalysis[key]=value;
+ }
+ const sonicDna={...audio,vocalArrangementAnalysis};
  return buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),generatedAt:input.generatedAt});
 }
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
