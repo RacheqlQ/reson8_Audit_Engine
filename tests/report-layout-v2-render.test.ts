@@ -6,6 +6,10 @@ import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLin
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 describe("vocal phrase badge formatting", () => {
+  it("uses the canonical section source for the Page 1 phrase badges", () => {
+    const summary = buildVocalCadenceSummaryLine(philloAuditInput as Parameters<typeof buildVocalCadenceSummaryLine>[0]);
+    expect(summary).toContain("Active phrase windows: 0:00–0:19 · 0:19–0:40.");
+  });
   it("merges a short breath gap but preserves the following macro-section boundary", () => {
     const phrases = normalizeVocalPhrases(
       [
