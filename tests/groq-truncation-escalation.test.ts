@@ -267,3 +267,24 @@ describe("Groq section-cache resume and provider isolation", () => {
     expect(requested.sort()).toEqual([...ALL_GROUPS].sort());
   });
 });
+
+
+describe("Gemini continuation from Groq section checkpoints", () => {
+  it("assembles from compatible Groq checkpoints without regenerating completed groups", async () => {
+    const requested: Array<{ group: string; provider: string; model: string }> = [];
+    const fetch = vi.fn(async () => { throw new Error("Gemini must not regenerate completed Groq groups"); });
+    const result = await new GeminiClient("test-key", "test-model", fetch as typeof globalThis.fetch, async () => {})
+      .assess({
+        evidence: { artist: "Cross-provider resume fixture" }, sonicDna: null,
+        loadCompletedSectionGroup: async (group, provider, model) => {
+          requested.push({ group, provider, model });
+          return validSection(group);
+        },
+      });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(requested.map(item => item.group).sort()).toEqual([...ALL_GROUPS].sort());
+    expect(requested.every(item => item.provider === "gemini" && item.model === "test-model")).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
