@@ -38,6 +38,8 @@ describe("Phillo signal and cover rendering regressions", () => {
     const headroom = chartsForSection(input, "Production and arrangement guidance")[0];
     expect(headroom?.unavailable).toBe(true);
     expect(headroom?.rows.every(row => row.value === "Not measured")).toBe(true);
+    const technical = chartsForSection(input, "Sonic DNA and technical profile")[0];
+    expect(technical?.rows.every(row => row.value === "Not measured")).toBe(true);
   });
 
 
