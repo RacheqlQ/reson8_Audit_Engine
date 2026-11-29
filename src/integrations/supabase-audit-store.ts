@@ -65,7 +65,7 @@ export interface SupabaseAuditStore {
     catalogUrlsSubmitted?: string[];
     catalogSources?: Array<{ platform: string; canonicalUrl: string; status: string; reason: string }>;
     assessmentDiagnostics: {
-      providerAttempts: Array<Record<string, unknown>>;
+      providerAttempts: unknown[];
       completedSections: Array<{ group: string; provider: string; model: string; createdAt: string }>;
     };
   }>;
@@ -753,7 +753,7 @@ export function createSupabaseAuditStore(
               createdAt: event.created_at,
             };
           })
-          .filter((item): item is Record<string, unknown> => item !== null),
+          .filter(item => item !== null),
         completedSections: [...new Map([...orderedEvents].reverse()
           .filter(event => event.event_type === "assessment_section_completed")
           .flatMap(event => {
