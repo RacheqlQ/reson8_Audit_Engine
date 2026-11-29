@@ -17,11 +17,49 @@ const SUPPORTED_MIME_TYPES = new Set([
   "audio/mp4",
 ]);
 
+function wavDurationSeconds(bytes: Uint8Array): number | null {
+  if (bytes.length < 12) return null;
+  const ascii = (start: number, length: number) =>
+    Array.from(bytes.subarray(start, start + length), value => String.fromCharCode(value)).join("");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if ((ascii(0, 4) !== "RIFF" && ascii(0, 4) !== "RF64") || ascii(8, 4) !== "WAVE") return null;
+
+  let byteRate = 0;
+  let dataBytes: number | null = null;
+  let rf64DataBytes: number | null = null;
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const chunkId = ascii(offset, 4);
+    const declaredSize = view.getUint32(offset + 4, true);
+    const chunkStart = offset + 8;
+    const available = bytes.length - chunkStart;
+    if (chunkId === "ds64" && declaredSize >= 28 && available >= 28) {
+      const size = view.getBigUint64(chunkStart + 8, true);
+      if (size <= BigInt(Number.MAX_SAFE_INTEGER)) rf64DataBytes = Number(size);
+    } else if (chunkId === "fmt " && declaredSize >= 16 && available >= 16) {
+      byteRate = view.getUint32(chunkStart + 8, true);
+    } else if (chunkId === "data") {
+      dataBytes = declaredSize === 0xffff_ffff ? rf64DataBytes : declaredSize;
+      if (dataBytes === null || dataBytes > available) return null;
+    }
+    if (declaredSize > available || declaredSize === 0xffff_ffff) break;
+    offset = chunkStart + declaredSize + (declaredSize % 2);
+  }
+  return byteRate > 0 && dataBytes !== null ? dataBytes / byteRate : null;
+}
+
 export async function validateAudioDuration(
   bytes: Uint8Array,
-  _mimeType: string,
+  mimeType: string,
   ffmpegBinary: string | null = ffmpegPath as unknown as string | null,
 ): Promise<void> {
+  if (mimeType.toLowerCase() === "audio/wav" || mimeType.toLowerCase() === "audio/x-wav") {
+    const duration = wavDurationSeconds(bytes);
+    if (duration !== null) {
+      if (duration > MAX_AUDIO_DURATION_SECONDS) throw new Error("Audio duration exceeds the 8-minute limit");
+      return;
+    }
+  }
   if (!ffmpegBinary) throw new Error("Audio duration validation is unavailable");
 
   const probeLimitSeconds = MAX_AUDIO_DURATION_SECONDS + 0.05;
