@@ -100,7 +100,7 @@ describe("Phillo evidence guardrails", () => {
       } },
     } as any).join(" ");
 
-    expect(lines).toContain("Possible tempo readings: 40 BPM; 220 BPM.");
+    expect(lines).toContain("Candidate tempo readings: 40 BPM; 220 BPM.");
     expect(lines).not.toMatch(/score|confidence|probability|detector/i);
     expect(lines).not.toContain("39 BPM");
     expect(lines).not.toContain("221 BPM");
