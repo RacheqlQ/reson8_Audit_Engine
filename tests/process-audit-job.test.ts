@@ -64,7 +64,7 @@ describe("processAuditJob", () => {
         workerId: "test-worker",
       }),
       markProcessing: async () => events.push("processing"),
-      recognitionProviderAvailable: false,
+      recognitionProviderStatus: "not_configured",
       collectCatalogMetadata: async () => { throw new Error("not used for master audits"); },
       collectIsrcCatalogMetadata: async () => {
         events.push("isrc-catalog-lookup");
