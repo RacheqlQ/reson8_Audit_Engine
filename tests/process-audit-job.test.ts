@@ -64,6 +64,7 @@ describe("processAuditJob", () => {
         workerId: "test-worker",
       }),
       markProcessing: async () => events.push("processing"),
+      recognitionProviderAvailable: false,
       collectCatalogMetadata: async () => { throw new Error("not used for master audits"); },
       collectIsrcCatalogMetadata: async () => {
         events.push("isrc-catalog-lookup");
@@ -113,7 +114,8 @@ describe("processAuditJob", () => {
         expect(input.evidence).not.toHaveProperty("playlistDiscovery");
         expect(input.evidence).toMatchObject({
           auditType: "MASTER-BASED AUDIT",
-          metadataSourcesChecked: ["musicbrainz", "id3", "filename", "audd"],
+          metadataSourcesChecked: ["musicbrainz", "id3", "filename"],
+          metadataSourcesUnavailable: [{ provider: "audd", status: "not_configured", reason: "AudD recognition is not configured." }],
           artist: "Embedded Artist",
           title: "Embedded Title",
           album: "Embedded Album",
