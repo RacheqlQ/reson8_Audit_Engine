@@ -510,9 +510,15 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  if(adjacentRows.length===0){
   text(p,"No adjacent lanes established",cx-49,cy-34,f,6,C.muted);
  }
+ const primaryLabel=shown(visibleRows[0]?.value);
+ text(p,primaryLabel.slice(0,16),cx-31,cy-34,b,5.2,C.violet);
  adjacentRows.forEach((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
   solidStrut(p,cx,cy,px,py,color(i+1),3);solidNode(p,px,py,15,color(i+1));
+  const label=shown(row.value).slice(0,18),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
+  const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,px-labelWidth/2));
+  const labelY=py+(py>=cy?20:-23);
+  text(p,label,labelX,labelY,f,5.2,C.ink);
  });
  visibleRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
@@ -529,8 +535,9 @@ function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
  rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((s,j)=>text(p,s,x-35,y-19-j*8,f,6,C.ink));});
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const names=["CONTENT","DISCOVERY","LISTENER ACTION"];
- names.forEach((name,i)=>{const x=g.x+82+i*166,y=g.contentBottom+78;if(i<2)shadowBar(p,x+30,y-1,g.x+82+(i+1)*166-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));text(p,name,x-42,y-3,b,4.7,color(i));wrap(shown(rows[i]?.value),f,5.8,110).slice(0,2).forEach((s,j)=>text(p,s,x-54,y-39-j*8,f,5.8,C.ink));});
+ const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
+ const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
+ names.forEach((name,i)=>{const x=g.x+82+i*166,y=g.contentBottom+78;if(i<2)shadowBar(p,x+30,y-1,g.x+82+(i+1)*166-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));text(p,name,x-52,y-3,b,4.5,color(i));const value=shown(rows[i]?.value);const copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;wrap(copy,f,5.5,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.5,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
