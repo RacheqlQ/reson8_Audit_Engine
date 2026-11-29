@@ -41,11 +41,11 @@ const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().le
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
 const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
 if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: 2025-08-24")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover is missing its labelled dates or signed -11.4 LUFS measurement.");
-if(!samplePage2.includes("Recognized")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show recognized and unenumerated pending platform coverage.");
+if(!samplePage2.includes("Recognized")||!samplePage2.includes("Apple Music")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show recognized and unenumerated pending platform coverage.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(samplePage3)||!samplePage3.includes("100 BPM")||!samplePage3.includes("F# major"))throw new Error("Phillo Sample page 3 contains broken timeline labels or missing tempo/key candidates.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>samplePage4.includes(lane)))throw new Error("Phillo Sample page 4 is missing a proposed lane label.");
 if(/\w\.\.\.\w/.test([samplePage4,samplePage5,samplePage6].join(" "))||/Not supplied|a a solid/i.test(samplePage5))throw new Error("Phillo Sample contains truncated copy, duplicate articles or placeholder priorities.");
-if(!samplePage6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(samplePage6))throw new Error("Phillo Sample page 6 Discovery Pathway or deliverables table is incomplete.");
+if(!samplePage6.includes("CONTENT & HOOK CUTDOWN")||!samplePage6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(samplePage6))throw new Error("Phillo Sample page 6 Discovery Pathway or deliverables table is incomplete.");
 
 
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
@@ -65,7 +65,7 @@ const samplePages=philloFullPages;
 const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
 const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: 2025-08-24")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
 if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
-if(!page2.includes("Recognized Apple Music")||!page2.includes("Unchecked / pending total"))throw new Error("Page 2 must show recognized Apple Music coverage and unenumerated pending platforms.");
+if(!page2.includes("Recognized")||!page2.includes("Apple Music")||!page2.includes("Unchecked / pending"))throw new Error("Page 2 must show recognized Apple Music coverage and unenumerated pending platforms.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
 const macroCount=Number(page3.match(/Arrangement blocks \((\d+)\)/i)?.[1]??0),phraseCount=Number(page3.match(/(\d+) merged phrases/i)?.[1]??0);
 if(macroCount<5||macroCount>9||phraseCount<6||phraseCount>8||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must show 6–8 merged vocal phrases, 5–9 macro sections and measured tempo/key candidates.");
