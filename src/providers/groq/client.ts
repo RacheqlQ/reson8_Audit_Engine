@@ -1814,8 +1814,22 @@ export class GroqClient implements GroqAssessmentClient {
     // fields the sanitizer broke from the already-validated pre-sanitized
     // object. Report-layer rendering keeps the unchanged sanitizer semantics.
     const validated = combined.data;
-    const sanitized = sanitizeAssessmentForEvidence(validated, dna as Record<string, unknown> | null, input.evidence);
+    const evidenceSanitized = sanitizeAssessmentForEvidence(validated, dna as Record<string, unknown> | null, input.evidence);
+    // The report sanitizer may remove a neutral completion sentence along with
+    // unsupported provider claims. Re-apply the bounded rationale completion
+    // only after sanitization, so the final assessment—not merely the provider
+    // response—satisfies the 25-word scorecard contract. This adds a limitation
+    // caveat, never a track fact or a score, and leaves all evidence suppression
+    // decisions intact.
+    const sanitized = this.providerName === "gemini"
+      ? completeEvidenceScoreRationaleMinimums(evidenceSanitized)
+      : evidenceSanitized;
     const afterSanitize = AssessmentSchema.safeParse(sanitized);
+    const postSanitizeWordErrors = thresholdViolations("evidence-score", sanitized)
+      .filter(issue => issue.validationField.startsWith("scorecard."));
+    if (postSanitizeWordErrors.length) {
+      throw new Error("Combined assessment failed post-sanitization scorecard rationale word contract: " + formatThresholdViolations(postSanitizeWordErrors));
+    }
     if (afterSanitize.success) return afterSanitize.data;
     const restored = restoreGuardrailStrippedFields(validated, sanitized, afterSanitize.error.issues.map(issue => issue.path.map(String)));
     const final = AssessmentSchema.safeParse(restored);
