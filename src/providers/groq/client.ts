@@ -1307,7 +1307,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         && /tokens?\s+per\s+day|\bTPD\b|daily[\s_-]*limit|limit[\s_-]*reached.*daily/i.test(errorBody);
       let malformedProviderOutput = false;
       let providerErrorCode: string | undefined;
-      let providerErrorType: string | undefined;
+      let providerErrorTypeName: string | undefined;
       let strictSchemaRejected = false;
       if (response.status === 401 || response.status === 403) {
         markAssessmentProviderUnavailable(providerName as "groq" | "gemini" | "ollama", "auth_error");
@@ -1323,7 +1323,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           const type = envelope.error?.type;
           const message = envelope.error?.message;
           providerErrorCode = typeof code === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(code) ? code : undefined;
-          providerErrorType = typeof type === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(type) ? type : undefined;
+          providerErrorTypeName = typeof type === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(type) ? type : undefined;
           malformedProviderOutput = providerErrorCode === "json_validate_failed";
           strictSchemaRejected = (typeof message === "string" && /json.?schema|response.?format|structured.?output/i.test(message))
             || /invalid_json_schema|unsupported_json_schema/i.test(providerErrorCode ?? "");
@@ -1340,7 +1340,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         group: groupName,
         failureClass: response.ok ? undefined : recoverableStructuredOutput400 ? "malformed_output" : response.status === 503 || response.status === 429 ? "capacity_or_503" : response.status >= 500 ? "network" : undefined,
         ...(providerErrorCode ? { providerErrorCode } : {}),
-        ...(providerErrorType ? { providerErrorType } : {}),
+        ...(providerErrorTypeName ? { providerErrorType: providerErrorTypeName } : {}),
         estimatedInputTokens,
         actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       });
