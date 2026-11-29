@@ -857,7 +857,7 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
  page.drawText(block.label,{x:x+pad,y:top-17,size:7,font:fonts.bold,color:C.muted});
  if(isLoudness){
   const loudnessValue=parts[0]??"NOT ANALYSED";
-  if(/^ -?/.test(loudnessValue)){
+  if(/^-\\d/.test(loudnessValue)){
    const signWidth=fonts.bold.widthOfTextAtSize("-",12);
    page.drawText("-",{x:x+pad+1,y:top-48,size:12,font:fonts.bold,color:C.ink});
    page.drawText(loudnessValue.slice(1),{x:x+pad+1+signWidth+0.5,y:top-48,size:12,font:fonts.bold,color:C.ink});
