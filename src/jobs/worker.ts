@@ -74,12 +74,16 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
   }
 
   const auddDecision = providerDecision("audd");
-  const audd = auddDecision.enabled && (process.env.AUDD_API || process.env.AUDD_API_TOKEN)
-    ? new AuddClient() : null;
+  const auddConfigured = Boolean(process.env.AUDD_API || process.env.AUDD_API_TOKEN);
+  const recognitionProviderStatus = !auddDecision.enabled
+    ? "disabled" as const
+    : auddConfigured ? "available" as const : "not_configured" as const;
+  const audd = recognitionProviderStatus === "available" ? new AuddClient() : null;
   const decoder = createAudioDecoder();
   const stopKeepalive = startRenderFreeServiceKeepalive({ jobId: job.id });
 
   const deps: AuditProcessorDependencies = {
+    recognitionProviderStatus,
     getJob: async () => ({
       id: job.id,
       ownerId: job.ownerId,
