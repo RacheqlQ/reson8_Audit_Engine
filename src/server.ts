@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob } from "./jobs/create-audit-job.js";
-import { createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
+import { CatalogUrlValidationError, createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
 import { MAX_AUDIO_FILE_BYTES } from "./jobs/audio-intake.js";
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
@@ -158,9 +158,14 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         sourcesSubmitted: result.catalogUrls.length,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to create catalog audit job";
+      if (error instanceof CatalogUrlValidationError) {
+        return reply.code(400).send({ error: "INVALID_CATALOG_URL", message: error.message });
+      }
       request.log.error({ err: error }, "catalog audit job creation failed");
-      return reply.code(400).send({ error: "INVALID_CATALOG_URL", message });
+      return reply.code(500).send({
+        error: "AUDIT_JOB_CREATION_FAILED",
+        message: "Unable to create catalog audit job",
+      });
     }
   });
 
@@ -361,6 +366,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message === "Unsupported audio type" ||
         message === "Audio file is empty" ||
         message === "Audio file exceeds the 50 MB limit" ||
+        message === "Audio file signature does not match the declared audio type" ||
         message === "DSP URL must use HTTPS" ||
         message === "DSP URL must not contain credentials" ||
         message === "Unsupported DSP or catalog URL" ||
