@@ -19,7 +19,7 @@ const p=(group:string):Record<string,unknown>=>{
  default:return {executionPlan:{days30:rationale,days60:rationale,days90:rationale}};
  }
 };
-function fetchMock(invalid?:string){const counts=new Map<string,number>();const mock=vi.fn(async (_url:RequestInfo|URL,init?:RequestInit)=>{const body=JSON.parse(String(init?.body));const name=body.response_format.json_schema.name.replace(/^ar_/,"");const n=(counts.get(name)??0)+1;counts.set(name,n);const value=name===invalid&&n===1?{}:p(name);return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});});return {mock,counts};}
+function fetchMock(invalid?:string){const counts=new Map<string,number>();const mock=vi.fn(async (_url:RequestInfo|URL,init?:RequestInit)=>{const body=JSON.parse(String(init?.body));const payload=JSON.parse(body.messages[1].content);const name=String(payload.sectionGroup ?? body.response_format?.json_schema?.name?.replace(/^ar_/,"") ?? "");const n=(counts.get(name)??0)+1;counts.set(name,n);const value=name===invalid&&n===1?{}:p(name);return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});});return {mock,counts};}
 describe("Groq organization rate-limit telemetry", () => {
   it("records the provider's live token and request limit headers without logging response content", async () => {
     const logs: string[] = [];
