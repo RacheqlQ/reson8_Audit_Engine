@@ -492,8 +492,8 @@ function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
   }
  });
 }
-function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- if(/music platform coverage/i.test((g as unknown as {title?:string}).title??"")){
+function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>,title=""){
+ if(/music platform coverage/i.test(title)){
   const recognized=rows.find(row=>/^recognized/i.test(row.label));
   const pending=rows.find(row=>/unchecked|pending/i.test(row.label));
   const y1=g.contentTop-34,y2=g.contentTop-82,trackX=g.x+190,trackW=250;
@@ -591,7 +591,7 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
   case "constellation":drawConstellation(page,cleanInput.rows,font,bold,g);break;
   case "timeline":drawTimeline(page,cleanInput.rows,font,bold,g);break;
   case "chain":drawChain(page,cleanInput.rows,font,bold,g);break;
-  default:drawBars(page,cleanInput.rows,font,bold,g);
+  default:drawBars(page,cleanInput.rows,font,bold,g,cleanInput.title);
  }
 }
 export interface EvidenceLayerCounts{OBSERVED:number;RECOGNIZED:number;RECONCILED:number;INFERRED:number;}
