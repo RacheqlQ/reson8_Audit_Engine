@@ -526,9 +526,14 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence = buildArIntelligence(input);
- const compact = (value: string, max = 68) => completeCardCopy(normalizeTempoKeyCopy(value,input),max);
+ // SWOT and SMART cards are action summaries, not signal timelines. Keep all
+ // timestamped listening cues on the dedicated vocal/arrangement page.
+ const withoutSignalTimes = (value: string) => value
+  .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
+  .replace(/\s+/g," ").trim();
+ const compact = (value: string, max = 68) => completeCardCopy(normalizeTempoKeyCopy(withoutSignalTimes(value),input),max);
  const swot = intelligence.swot.map(group =>
-  group.category.toUpperCase() + ": " + group.items.map(item => compact(item.replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ").replace(/\s+/g," ").trim(), 112)).join(" ")
+  group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
  );
  const smart = intelligence.smartActions.map(action =>
   action.window + " — Specific: " + compact(action.specific, 54)
