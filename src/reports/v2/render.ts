@@ -590,7 +590,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  ];
  const smartHasEvidence=intelligence.smartActions.some(action=>[action.specific,action.measurable,action.achievable,action.relevant,action.timeBound].some(value=>value&&!isPlaceholder(value)));
  const smart = smartHasEvidence ? intelligence.smartActions.map(action =>
-  action.window + " — Specific: " + compact(isPlaceholder(action.specific)?smartFallback[0]!.replace(/^SMART ACTION — Specific: /,""):action.specific, 100)
+  str(action.window,"SMART action") + " — Specific: " + compact(isPlaceholder(action.specific)?smartFallback[0]!.replace(/^SMART ACTION — Specific: /,""):action.specific, 100)
   + " Measurable: " + compact(isPlaceholder(action.measurable)?smartFallback[1]!.replace(/^Measurable: /,""):action.measurable, 100)
   + " Achievable: " + compact(isPlaceholder(action.achievable)?smartFallback[2]!.replace(/^Achievable: /,""):action.achievable, 100)
   + " Relevant: " + compact(isPlaceholder(action.relevant)?smartFallback[3]!.replace(/^Relevant: /,""):action.relevant, 100)
