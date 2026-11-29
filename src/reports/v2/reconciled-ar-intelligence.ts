@@ -150,12 +150,13 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
   const risks = list(assessment.risks).filter(cleanPlaceholder).slice(0, 3);
   const gaps = releaseGaps(evidence);
-  const measuredSignal = signal.findings.filter(line => !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED/.test(line));
-  const signalRisks = [
-    signal.vocalActivityIntervals.length ? "Signal-active intervals " + signal.vocalActivityIntervals.map(item => formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds)).join(", ") + " require listening confirmation; the proxy does not identify a human voice." : null,
-    signal.vocalMedianF0Hz !== null ? "F0 median " + signal.vocalMedianF0Hz.toFixed(1) + " Hz is a periodicity candidate, not a validated singer pitch." : null,
-    signal.detectedTransitions.length ? "Section labels and transition markers " + signal.detectedTransitions.map(item => item.id + " " + formatSeconds(item.timestampSeconds)).join(", ") + " remain provisional until human-reviewed." : null
-  ].filter((item): item is string => item !== null);
+  const measuredSignal = signal.findings.filter(line =>
+    !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|F0 candidates:|Signal-active intervals:|Provisional arrangement:|Detected transition markers:/i.test(line)
+  );
+  const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
+  const signalRisks = hasSignalCues
+    ? ["Signal-derived vocal and arrangement cues are provisional and require human listening confirmation."]
+    : [];
   const fixture = evidence.fixture === true;
   const safeStrengths = fixture ? [] : strengths;
   const safeRisks = fixture ? [] : risks;
