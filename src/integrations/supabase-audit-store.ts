@@ -748,15 +748,13 @@ export function createSupabaseAuditStore(
             };
           })
           .filter((item): item is Record<string, unknown> => item !== null),
-        completedSections: orderedEvents
+        completedSections: [...new Map([...orderedEvents].reverse()
           .filter(event => event.event_type === "assessment_section_completed")
-          .slice(0, 9)
-          .reverse()
           .flatMap(event => {
             const payload = event.payload as Record<string, unknown> | null;
             if (typeof payload?.group !== "string" || typeof payload.provider !== "string" || typeof payload.model !== "string") return [];
-            return [{ group: payload.group, provider: payload.provider, model: payload.model, createdAt: event.created_at }];
-          }),
+            return [[payload.group, { group: payload.group, provider: payload.provider, model: payload.model, createdAt: event.created_at }] as const];
+          })).values()].slice(-9),
       };
 
       const { data: reports, error: reportError } = await admin.from("audit_reports")
