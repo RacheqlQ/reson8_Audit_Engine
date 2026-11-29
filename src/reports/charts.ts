@@ -112,7 +112,8 @@ export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=
  if(kind==="layers")return 180;if(kind==="tension")return 205;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
- if(kind==="timeline"||kind==="chain")return 202;
+ if(kind==="timeline")return 202;
+ if(kind==="chain")return 260;
  if(kind==="bars")return 205;
  return 190;
 }
@@ -537,13 +538,20 @@ function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
  const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
- names.forEach((name,i)=>{const x=g.x+82+i*166,y=g.contentBottom+78;if(i<2)shadowBar(p,x+30,y-1,g.x+82+(i+1)*166-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));text(p,name,x-52,y-3,b,4.5,color(i));const value=shown(rows[i]?.value);const copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;wrap(copy,f,5.5,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.5,C.ink));});
+ const y=g.contentBottom+128,nodes=[g.x+82,g.x+g.width/2,g.x+g.width-82];
+ names.forEach((name,i)=>{const x=nodes[i];if(i<2)shadowBar(p,x+30,y-1,nodes[i+1]!-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));const labelWidth=b.widthOfTextAtSize(name,4.4);text(p,name,x-labelWidth/2,y-3,b,4.4,color(i));const value=shown(rows[i]?.value);const copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));});
+ const tableTop=g.contentBottom+29;
+ text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
+ const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","VERIFICATION"];
+ headers.forEach((label,i)=>text(p,label,columns[i],tableTop-10,b,4.7,C.muted));
+ const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps verified"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
+ deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column],yy,f,column===0?5.1:4.8,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
  const radarMeasured=input.kind==="radar"?input.rows.slice(0,5).filter(row=>validNumber(row.value)!==null).length:null;
  const partialRadarNote=radarMeasured!==null&&radarMeasured<5?"PARTIAL — "+radarMeasured+"/5 radar axes have source-backed scores; missing axes are omitted, not scored.":null;
- const cleanInput={...input,rows:reconciled.rows,chartState:reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+((reconciled.note??partialRadarNote)?" · "+(reconciled.note??partialRadarNote):"")};
+ const cleanInput={...input,rows:reconciled.rows,chartState:input.kind==="chain"&&input.evidenceClass==="illustrative"?"PROPOSED":reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+((reconciled.note??partialRadarNote)?" · "+(reconciled.note??partialRadarNote):"")};
  const kind=input.kind??"bars",height=chartPanelHeight(kind,cleanInput.rows,input.width??CARD_W),g=drawFrame(page,cleanInput,font,bold,height);
  switch(kind){
   case "sonic":drawSonic(page,cleanInput.rows,font,bold,g);break;
