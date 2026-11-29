@@ -111,7 +111,7 @@ describe("Gemini narrative threshold recovery", () => {
     expect(correction).toContain("creativeIdentity must contain at least 35 words");
     expect(correction).not.toContain("executiveSummary must contain at least 45 words");
     expect(correction).toContain("at least 12 words above its stated minimum");
-    expect(result.creativeIdentity.trim().split(/\\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
+    expect(result.creativeIdentity.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
   });
 });
 
@@ -558,7 +558,7 @@ describe("GroqClient section groups",()=>{
   let evidenceScoreCalls=0;
   const prompts:string[]=[];
   const systemPrompts:string[]=[];
-  const responseFormats:string[]=[];
+  const responseFormats:Array<string | undefined>=[];
   const payloads:Array<Record<string,unknown>>=[];
   const attempts:ProviderAttemptDiagnostic[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
@@ -566,10 +566,10 @@ describe("GroqClient section groups",()=>{
    if(group==="evidence-score"){
     evidenceScoreCalls++;
     prompts.push(body.messages[1].content);
-    responseFormats.push(body.response_format.type);
+    responseFormats.push(body.response_format?.type);
     payloads.push(userPayload);
     systemPrompts.push(body.messages[0].content);
-    expect(body.response_format.type).toBe("json_object");
+    expect(body.response_format?.type).toBe("json_object");
     if(evidenceScoreCalls<=2){
      return new Response(JSON.stringify({error:{
       message:"Failed to validate JSON. Please adjust your prompt.",
@@ -590,7 +590,7 @@ describe("GroqClient section groups",()=>{
   expect(prompts[1]).toContain("validation failed");
   expect(prompts[1]).toContain("evidenceLabels");
   expect(systemPrompts[0]).toContain("Always include the evidenceLabels array");
-  expect(responseFormats).toEqual(["json_object","json_object","json_object","json_object"]);
+  expect(responseFormats).toEqual(["json_object","json_object","json_object", undefined]);
   expect(payloads[0].evidence).toEqual(payloads[1].evidence);
   expect(payloads[1].evidence).toEqual(payloads[2].evidence);
   expect(payloads[2].evidence).toEqual(payloads[3].evidence);
@@ -977,16 +977,18 @@ describe("Groq release-section JSON schema recovery", () => {
 });
 
 describe("Groq JSON-object fallback schema contract", () => {
-  it("supplies the exact local Zod output schema from the initial JSON-object request", async () => {
+  it("supplies the exact local Zod output schema across JSON-object and prompt-only recovery", async () => {
     let evidenceScoreCalls = 0;
     const fallbackPayloads: Array<Record<string, any>> = [];
+    const responseModes: Array<string | undefined> = [];
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       const userPayload = JSON.parse(body.messages[1].content);
       const group = userPayload.sectionGroup;
       if (group === "evidence-score") {
         evidenceScoreCalls++;
-        if (body.response_format.type === "json_object") fallbackPayloads.push(userPayload);
+        fallbackPayloads.push(userPayload);
+        responseModes.push(body.response_format?.type);
         if (evidenceScoreCalls <= 2) {
           return new Response(JSON.stringify({ error: {
             message: "Failed to validate JSON. Please adjust your prompt.",
@@ -1003,6 +1005,7 @@ describe("Groq JSON-object fallback schema contract", () => {
     const client = new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {});
     await client.assess({ evidence: {}, sonicDna: null });
     expect(fallbackPayloads).toHaveLength(4);
+    expect(responseModes).toEqual(["json_object", "json_object", "json_object", undefined]);
     expect(fallbackPayloads[0].outputSchema).toBeDefined();
     expect(fallbackPayloads[3].outputSchema).toEqual(fallbackPayloads[0].outputSchema);
     expect(fallbackPayloads[3].correction).toContain("evidenceGaps");
