@@ -4,15 +4,15 @@
 
 The production audit pipeline derives vocal-band and arrangement descriptors directly from the decoded uploaded master. It does not invoke Demucs, Spleeter, Open-Unmix, an ONNX separation model, an external vocal worker, or an external PDF-render worker.
 
-The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` and is called by the existing Sonic DNA PCM analysis:
+The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` and is called by the existing Sonic DNA PCM analysis after the tempo estimate is available:
 
 - Bounded mono PCM is processed in overlapping 2,048-sample Hann windows with a 1,024-sample hop.
-- A radix-2 FFT estimates 250–3,500 Hz band-energy salience and spectral flatness/harmonicity.
-- Vocal-band activity is a thresholded signal proxy, not a human-voice classifier.
+- A radix-2 FFT computes a median-filter harmonic/percussive mask from three-frame temporal medians and within-frame frequency medians, then estimates harmonic-band salience, 13 MFCC coefficients, six-band spectral contrast, chroma, centroid, rolloff and RMS descriptors.
+- Vocal activity requires harmonic-band salience, harmonicity, 300–3,400 Hz spectral-centroid and rolloff bounds, a local 2–8 Hz amplitude-envelope modulation cue, and a stable sampled F0 candidate track in the 80–450 Hz range. This is still a signal proxy, not a human-voice classifier.
 - Candidate F0 is estimated with lightweight autocorrelation in the 70–500 Hz range on selected active windows. The median and 10th–90th percentile range are reported only when enough candidates exist.
 - Contiguous active windows are merged into timestamped intervals.
-- Arrangement transitions are inferred from spectral-flux novelty, RMS changes, chroma movement and vocal-band activity onset/offset.
-- Section labels use deterministic position and repeated-section heuristics. They are always marked provisional.
+- Four-bar phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal activity. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries on the tempo-derived four-bar grid; accepted internal boundaries are separated by at least two phrases (eight bars). Repeated section signatures are clustered to propose recurring chorus/verse labels.
+- Section labels use deterministic repeated-cluster, energy and vocal-activity heuristics. They are always marked provisional and abstain to generic section labels when evidence is insufficient.
 - Work is bounded by the existing PCM analysis sample cap and a maximum of 96 pitch frames; no neural model weights are loaded.
 
 The persisted Sonic DNA fields are `vocalArrangementAnalysis` and the compatible `vocalFeatures` projection. The report uses the same data in the Executive Summary, A&R questions, SWOT, SMART actions, arrangement guidance and human listening checks.
@@ -44,7 +44,7 @@ The report continues to use the existing PDF renderer and the existing Full/Samp
 
 ## Verification
 
-Unit tests cover F0 candidate tracking, vocal activity interval merging, structural transition segmentation, low-signal abstention and report layout/page-count preservation. CI must also run the full suite, TypeScript build, sample report generation and the five acceptance passes.
+Unit tests cover F0 candidate tracking, static-tone rejection, modulation-qualified vocal activity, 1.2-second phrase merging, four-bar phrase-grid alignment, repeated-section segmentation, low-signal abstention and report layout/page-count preservation. CI must also run the full suite, TypeScript build, sample report generation and the five acceptance passes.
 
 A real uploaded master is required for final signal-quality review. The recorded Phillo master is:
 - Audit: `503069b9-3f2c-40c0-af8b-8c0540a7e4ab`
