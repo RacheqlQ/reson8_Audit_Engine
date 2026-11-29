@@ -222,8 +222,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  // Assessment prose can carry a candidate key even when the normalized key label is unavailable.
  // Normalize that wording independently so the executive summary cannot contradict the snapshot.
  result=result.replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2");
- const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\ let result=value;
- const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");");
+ const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");
  if(/CANDIDATE/i.test(tempo)){
   const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
   const escaped=escapeRegex(phrase);
