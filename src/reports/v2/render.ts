@@ -74,11 +74,11 @@ function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unk
   .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds);
 }
 function normalizeArrangementLabel(value:string):string{
- const label=value.trim().replace(/\\s+/g," ");
+ const label=value.trim().replace(/\s+/g," ");
  if(/^final chorus$/i.test(label))return "Final Chorus";
  if(/^intro$/i.test(label))return "Intro";
  if(/^outro$/i.test(label))return "Outro";
- const verse=label.match(/^verse\\s+(\\d+)$/i);if(verse)return "Verse "+verse[1];
+ const verse=label.match(/^verse\s+(\d+)$/i);if(verse)return "Verse "+verse[1];
  if(/^chorus$/i.test(label))return "Chorus";
  if(/^bridge$/i.test(label))return "Bridge";
  return label;
