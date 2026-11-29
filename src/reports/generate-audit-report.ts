@@ -466,8 +466,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    :[];
   const count=(status:string)=>sources.filter((item)=>String(item.status??"").toLowerCase()===status).length;
   const recognized=count("recognized"),partial=count("partial"),unavailable=Math.max(0,sources.length-recognized-partial);
+  const recognizedNames=sources.filter(item=>String(item.status??"").toLowerCase()==="recognized").map(item=>{
+   const raw=String(item.provider??item.platform??item.source??"");
+   return ({apple_music:"Apple Music",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer"} as Record<string,string>)[raw.toLowerCase()]??raw;
+  }).filter(Boolean);
+  const recognizedLabel=recognizedNames.length?"Recognized ("+recognizedNames.slice(0,2).join(", ")+")":"Recognized";
   return [{title:"Music platform coverage",kind:"bars",evidenceClass:"provider-recognized",unavailable:sources.length===0,rows:[
-   {label:"Recognized",value:recognized},
+   {label:recognizedLabel,value:recognized},
+   {label:"Unchecked / pending platforms",value:null},
    {label:"Partial",value:partial},
    {label:"Unavailable",value:unavailable},
   ],shows:sources.length
