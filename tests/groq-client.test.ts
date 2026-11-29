@@ -569,7 +569,8 @@ describe("GroqClient section groups",()=>{
     responseFormats.push(body.response_format?.type);
     payloads.push(userPayload);
     systemPrompts.push(body.messages[0].content);
-    expect(body.response_format?.type).toBe("json_object");
+    if(evidenceScoreCalls<=3) expect(body.response_format?.type).toBe("json_object");
+    else expect(body.response_format?.type).toBeUndefined();
     if(evidenceScoreCalls<=2){
      return new Response(JSON.stringify({error:{
       message:"Failed to validate JSON. Please adjust your prompt.",
