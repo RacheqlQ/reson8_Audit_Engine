@@ -41,6 +41,18 @@ describe("v2 decision and date framing", () => {
   });
 });
 
+describe("v2 identity chart layout under long provider provenance", () => {
+  it("keeps all eight identity rows and the evidence chart inside the approved sample page allocation", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.metadataSourcesChecked = Array.from({ length: 24 }, (_, index) => "provider_source_" + index);
+    input.evidence.sourceProviders = Array.from({ length: 24 }, (_, index) => "provider_source_" + index);
+    input.evidence.platformCoverage = "Provider coverage summary requiring complete source attribution. ".repeat(10);
+    expect(buildIdentityReconciliationRows(input)).toHaveLength(8);
+    const sample = await generateAuditReportV2(input, "sample");
+    expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+  });
+});
+
 describe("v2 commercial strategy report integration", () => {
   it("surfaces proposed ISRC coverage and actionable verification gates in existing report sections", async () => {
     const input = structuredClone(fullAudioFixture) as any;
