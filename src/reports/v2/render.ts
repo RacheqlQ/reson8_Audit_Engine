@@ -595,12 +595,14 @@ export function buildNextActionLine(input: AuditReportInput): string {
 }
 
 function buildArIntelligence(input: AuditReportInput) {
- const evidence=rec(input.evidence);
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const status=metadataFieldStatus(evidence,"releaseDate");
  const source=metadataFieldSource(evidence,"releaseDate").replace("Field source: ","");
  const attributed=source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")||Boolean(rec(evidence.fieldProvenance).releaseDate));
  const enrichedEvidence={...evidence,fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?source:""}};
- return buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna:rec(input.sonicDna),assessment:rec(input.assessment),generatedAt:input.generatedAt});
+ const pageSignal=rec(input.vocalAndSectionPageData),nestedSignal=rec(audio.vocalArrangementAnalysis);
+ const sonicDna={...audio,vocalArrangementAnalysis:{...pageSignal,...nestedSignal}};
+ return buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),generatedAt:input.generatedAt});
 }
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
@@ -626,8 +628,10 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
  const vocalLine=buildVocalCadenceSummaryLine(input);
  if(vocalLine)parts.push(vocalLine);
+ const phrases=normalizeVocalPhrases(signal.vocalActivityIntervals,normalizeArrangementSections(signal.inferredSections));
+ if(phrases.length)parts.push("Vocal phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("; ")+".");
  const sections=normalizeArrangementSections(signal.inferredSections);
- if(sections.length)parts.push("Macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
+ if(sections.length)parts.push("Normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
