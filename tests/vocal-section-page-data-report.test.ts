@@ -8,9 +8,10 @@ function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
   const samples = new Float32Array(seconds * sampleRate);
   for (let i = 0; i < samples.length; i++) {
     const time = i / sampleRate;
+    const syllabicEnvelope = 0.55 + 0.45 * Math.sin(2 * Math.PI * 4 * time);
     samples[i] = (Math.sin(2 * Math.PI * 220 * time)
       + 0.65 * Math.sin(2 * Math.PI * 440 * time)
-      + 0.3 * Math.sin(2 * Math.PI * 660 * time)) * 0.08;
+      + 0.3 * Math.sin(2 * Math.PI * 660 * time)) * 0.08 * syllabicEnvelope;
   }
   return samples;
 }
