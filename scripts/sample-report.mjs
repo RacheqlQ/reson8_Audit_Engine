@@ -85,7 +85,7 @@ for(const [name,input] of variants){
   }
   if(pdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error(filename+" unexpectedly contains A&R Notes form fields");
   const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence);
-  const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim());
+  const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim()&& !value.trim().startsWith("Unconfirmed"));
   const normalizedExtracted=extracted.replace(/\s+/g," ");
   if(name==="ambiguous-audio-low-confidence"){
    const expectedEvidence=["More than one tuning window was detected; a single tuning reference is not confirmed."];
