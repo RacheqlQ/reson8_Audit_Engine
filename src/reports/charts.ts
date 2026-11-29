@@ -300,7 +300,7 @@ export function chartPanelDisplayStatus(input: Pick<ChartPanelInput, "fixture" |
  if(input.chartState==="SIGNAL-DERIVED")return "SIGNAL-DERIVED";
  if(input.chartState==="PROPOSED")return "PROPOSED";
  if(input.chartState==="ENDPOINT_PENDING")return "ENDPOINT PENDING";
- if(input.evidenceClass==="illustrative")return "PROPOSED";
+ if(input.evidenceClass==="illustrative")return "ILLUSTRATIVE";
  if(input.chartState==="UNAVAILABLE"||input.unavailable)return "NOT AVAILABLE";
  if(input.inferred||input.evidenceClass==="inferred")return "WORKING DIRECTION";
  if(input.evidenceClass==="provider-recognized")return "MUSIC PLATFORM RESULTS";
