@@ -115,7 +115,7 @@ export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
- if(kind==="signal")return 190;
+ if(kind==="signal")return 230;
  if(kind==="matrix")return 190;
  if(kind==="chain")return 260;
  if(kind==="bars")return 205;
@@ -295,8 +295,8 @@ export function chartEvidenceIntegrityErrors(input: Pick<ChartPanelInput, "evide
 
 export function chartPanelDisplayStatus(input: Pick<ChartPanelInput, "fixture" | "inferred" | "unavailable" | "evidenceClass" | "chartState">): string {
  if(input.fixture)return "SAMPLE DATA · AUDIO REQUIRED";
+ if(input.unavailable&&input.evidenceClass==="measured")return "NOT MEASURED";
  if(input.chartState==="CONFIRMED")return "CONFIRMED";
- if(input.chartState==="SIGNAL-DERIVED")return "SIGNAL-DERIVED";
  if(input.chartState==="PROPOSED")return "PROPOSED";
  if(input.chartState==="ENDPOINT_PENDING")return "ENDPOINT PENDING";
  if(input.chartState==="UNAVAILABLE"||input.unavailable)return "NOT AVAILABLE";
@@ -560,14 +560,20 @@ function drawMatrix(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<t
 }
 function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const columns=[g.x+13,g.x+166,g.x+315],headers=["MASTER MEASUREMENT","OBSERVED VALUE","DELIVERY CHECK"];
+ const valueText=(row:ChartRow):string=>{
+  if(typeof row.value!=="number"||!Number.isFinite(row.value))return shown(row.value);
+  const label=row.label.toLowerCase(),unit=label.includes("integrated loudness")?"LUFS":label==="lra"?"LU":"dBFS";
+  const prefix=label.includes("true peak")&&row.value>0?"+":"";
+  return prefix+row.value.toFixed(1)+" "+unit;
+ };
  headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.2,C.muted));
  rows.slice(0,5).forEach((row,index)=>{
   const y=g.contentTop-31-index*21;
   if(index%2===0)p.drawRectangle({x:g.x+9,y:y-9,width:g.width-18,height:20,color:C.paper,opacity:.8});
   wrap(row.label,b,5.8,142).slice(0,2).forEach((line,j)=>text(p,line,columns[0],y-j*6.5,b,5.8,C.ink));
-  wrap(shown(row.value),f,5.6,140).slice(0,2).forEach((line,j)=>text(p,line,columns[1],y-j*6.5,f,5.6,C.ink));
+  wrap(valueText(row),f,5.6,140).slice(0,2).forEach((line,j)=>text(p,line,columns[1],y-j*6.5,f,5.6,C.ink));
   wrap(row.rationale??"Measured from uploaded master",f,5.1,170).slice(0,2).forEach((line,j)=>text(p,line,columns[2],y-j*6.2,f,5.1,C.muted));
- });;
+ });
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
@@ -585,7 +591,8 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
  const radarMeasured=input.kind==="radar"?input.rows.slice(0,5).filter(row=>validNumber(row.value)!==null).length:null;
  const partialRadarNote=radarMeasured!==null&&radarMeasured<5?"PARTIAL — "+radarMeasured+"/5 radar axes have source-backed scores; missing axes are omitted, not scored.":null;
- const cleanInput={...input,rows:reconciled.rows,chartState:input.kind==="chain"&&input.evidenceClass==="illustrative"?"PROPOSED":input.kind==="signal"&&input.evidenceClass==="measured"&&!input.unavailable?"SIGNAL-DERIVED":reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+((reconciled.note??partialRadarNote)?" · "+(reconciled.note??partialRadarNote):"")};
+ const note=input.evidenceClass==="measured"?null:(reconciled.note??partialRadarNote);
+ const cleanInput={...input,rows:reconciled.rows,chartState:input.kind==="chain"&&input.evidenceClass==="illustrative"?"PROPOSED":input.kind==="signal"&&input.evidenceClass==="measured"&&!input.unavailable?"MEASURED":reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+(note?" · "+note:"")};
  const kind=input.kind??"bars",height=chartPanelHeight(kind,cleanInput.rows,input.width??CARD_W),g=drawFrame(page,cleanInput,font,bold,height);
  switch(kind){
   case "sonic":drawSonic(page,cleanInput.rows,font,bold,g);break;
