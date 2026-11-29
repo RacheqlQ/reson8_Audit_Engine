@@ -479,7 +479,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[],sections=normalizeArrangementSections(signal.inferredSections);
  if(signal.vocalActivityIntervals.length){
   const intervals=normalizeVocalPhrases(signal.vocalActivityIntervals,sections,1.5).slice(0,3).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ");
-  checks.push("Listen to signal-active intervals "+intervals+" and decide whether each contains a human vocal or an instrument; verify the F0 candidate range.");
+  checks.push("Listen to signal-active intervals "+intervals+" and decide whether each contains a human vocal or an instrument; review the estimated register range by listening.");
  }else checks.push("No vocal-band activity interval was detected; listen across the full master before assigning a vocal label.");
  if(signal.detectedTransitions.length){
   const transitions=normalizeTransitions(signal.detectedTransitions,sections).slice(0,4).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" to "+String(item.toLabel??"Section")+" ("+String(item.reason??"Section change")+")").join("; ");
