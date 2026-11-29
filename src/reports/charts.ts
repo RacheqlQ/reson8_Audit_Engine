@@ -456,10 +456,9 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   tracked(p,title,x+9,panelTop-12,b,7,C.white,.5);
   text(p,String(count)+" documented",x+9,panelTop-37,b,9,accent);
   shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
-  const firstItem=rows.find((item)=>item.group===(c===0?"strength":"risk"));
-  const summary=firstItem?.summary??firstItem?.label??"No item recorded";
-  const summaryLines=wrapChartSummary(summary,f,6.2,colW-18,1);
-  text(p,summaryLines[0]??"No item recorded",x+9,panelTop-91,f,6.2,C.muted);
+  // The assessment above already contains the itemized SWOT copy. Keep this
+  // panel comparative: counts and bars only, without repeating the same prose.
+  text(p,count>0?"Itemized detail appears in the assessment above.":"No item recorded.",x+9,panelTop-91,f,6.2,C.muted);
  }
 }
 export interface SpectrumScale { min:number; max:number; unit:string; }
