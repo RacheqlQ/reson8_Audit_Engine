@@ -8,7 +8,7 @@ The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` a
 
 - Bounded mono PCM is processed in overlapping 2,048-sample Hann windows with a 1,024-sample hop.
 - A radix-2 FFT computes a median-filter harmonic/percussive mask from three-frame temporal medians and within-frame frequency medians, then estimates harmonic-band salience, 13 MFCC coefficients, six-band spectral contrast, chroma, centroid, rolloff and RMS descriptors.
-- Vocal activity requires harmonic-band salience, harmonicity, 300–3,400 Hz spectral-centroid and rolloff bounds, a local 2–8 Hz amplitude-envelope modulation cue, and a stable sampled F0 candidate track in the 80–450 Hz range. This is still a signal proxy, not a human-voice classifier.
+- Vocal activity requires harmonic-band salience, harmonicity, a 3 dB minimum harmonic-to-noise ratio (HNR), 300–3,400 Hz spectral-centroid and rolloff bounds, a local 2–8 Hz amplitude-envelope modulation cue, and a stable sampled F0 candidate track in the 80–450 Hz range. This is still a signal proxy, not a human-voice classifier.
 - Candidate F0 is estimated with lightweight autocorrelation in the 70–500 Hz range on selected active windows. The median and 10th–90th percentile range are reported only when enough candidates exist.
 - Contiguous active windows are merged into timestamped intervals.
 - Four-bar phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal activity. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries on the tempo-derived four-bar grid; accepted internal boundaries are separated by at least two phrases (eight bars). Repeated section signatures are clustered to propose recurring chorus/verse labels.
