@@ -414,11 +414,11 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
  const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)": "";
  if(/CANDIDATE/i.test(tempo)||/^Possible:/i.test(key))parts.push("Measured audio candidates: "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+" tempo and "+key.replace(/^Possible:\s*/i,"provisional ")+" tonal centre"+agreement+".");
- if(signal.vocalPresencePct!==null)parts.push("Signal-derived mid-band activity appears in "+signal.vocalPresencePct.toFixed(1)+"% of analysed windows.");
- if(signal.vocalMedianF0Hz!==null)parts.push("Median periodicity estimate: "+Math.round(signal.vocalMedianF0Hz)+" Hz (F3-equivalent; not a validated singer pitch).");
+ if(signal.vocalPresencePct!==null)parts.push("Inferred vocal-band presence spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.");
+ if(signal.vocalMedianF0Hz!==null){const midi=Math.round(69+12*Math.log2(signal.vocalMedianF0Hz/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);parts.push("Median periodicity candidate: "+Math.round(signal.vocalMedianF0Hz)+" Hz ("+register+" register); not a confirmed singer pitch.");}
  if(intervals.length)parts.push("Coalesced active phrases: "+intervals.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ")+(intervals.length>6?" and "+(intervals.length-6)+" more":"")+".");
  if(sections.length)parts.push("Inferred arrangement blocks ("+sections.length+"): "+sections.slice(0,6).map(item=>String(item.label)+" "+formatSnapshotTime(Number(item.startSeconds))).join("; ")+(sections.length>6?"; final "+String(sections[sections.length-1]!.label)+" "+formatSnapshotTime(Number(sections[sections.length-1]!.startSeconds)):"")+".");
- if(signal.detectedTransitions.length)parts.push("Key transitions for listening review: "+signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds)+" "+item.reason).join("; ")+".");
+ if(signal.detectedTransitions.length)parts.push("Key transitions for listening review: "+normalizeTransitions(signal.detectedTransitions,sections).slice(0,3).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel)+" to "+String(item.toLabel)).join("; ")+".");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
