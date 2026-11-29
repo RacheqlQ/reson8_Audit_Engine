@@ -1,5 +1,6 @@
 import { rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import { reconcileChartSeriesAndLabels } from "./chart-reconciliation.js";
+import { completeSentence } from "./v2/signal-prose.js";
 
 export interface ChartRow {
   label: string;
@@ -112,7 +113,7 @@ export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=
  if(kind==="layers")return 180;if(kind==="tension")return 205;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
- if(kind==="timeline"||kind==="chain")return 202;
+ if(kind==="timeline")return 202;if(kind==="chain")return 252;
  if(kind==="bars")return 205;
  return 190;
 }
@@ -214,13 +215,13 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    result.push({x:px-36,y:lineY-35,width:118,height:18,id:"label-timeline-description-"+i});
   });
  }else if(kind==="chain"){
-  const lineY=contentBottom+78,names=["CONTENT","DISCOVERY","LISTENER ACTION"];
+  const lineY=contentBottom+130,names=["CONTENT & HOOK CUTDOWN","DSP DISCOVERY","LISTENER ACTION"];
   names.forEach((name,i)=>{
    const px=x+82+i*166;
    if(i<2)result.push({x:px+30,y:lineY-1,width:136,height:2,id:"shape-chain-link-"+i});
    result.push({x:px-25,y:lineY-25,width:50,height:50,id:"shape-chain-node-"+i});
-   result.push({x:px-44,y:lineY-8,width:84,height:12,id:"label-chain-title-"+i});
-   result.push({x:px-54,y:lineY-52,width:112,height:18,id:"label-chain-value-"+i});
+   result.push({x:px-48,y:lineY+19,width:96,height:12,id:"label-chain-title-"+i});
+   result.push({x:px-56,y:lineY-58,width:112,height:28,id:"label-chain-value-"+i});
   });
  }
  return result;
@@ -453,10 +454,7 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   tracked(p,title,x+9,panelTop-12,b,7,C.white,.5);
   text(p,String(count)+" documented",x+9,panelTop-37,b,9,accent);
   shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
-  const firstItem=rows.find((item)=>item.group===(c===0?"strength":"risk"));
-  const summary=firstItem?.summary??firstItem?.label??"No item recorded";
-  const summaryLines=wrapChartSummary(summary,f,6.2,colW-18,1);
-  text(p,summaryLines[0]??"No item recorded",x+9,panelTop-91,f,6.2,C.muted);
+  text(p,"Documented items · detail listed above",x+9,panelTop-91,f,5.8,C.muted);
  }
 }
 export interface SpectrumScale { min:number; max:number; unit:string; }
@@ -495,6 +493,21 @@ function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
  });
 }
 function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
+ if(/music platform coverage/i.test((g as unknown as {title?:string}).title??"")){
+  const recognized=rows.find(row=>/^recognized/i.test(row.label));
+  const pending=rows.find(row=>/unchecked|pending/i.test(row.label));
+  const y1=g.contentTop-34,y2=g.contentTop-82,trackX=g.x+190,trackW=250;
+  text(p,recognized?.label??"Recognized platform records",g.x+14,y1,b,7,C.blue);
+  p.drawRectangle({x:trackX,y:y1-3,width:trackW,height:11,color:C.line});
+  const count=validNumber(recognized?.value)??0;
+  if(count>0)shadowBar(p,trackX,y1-3,trackW,11,C.blue,0);
+  text(p,String(count)+" recognized",trackX+trackW+9,y1-1,b,6.2,C.ink);
+  text(p,pending?.label??"Unchecked / pending platforms",g.x+14,y2,b,7,C.violet);
+  p.drawRectangle({x:trackX,y:y2-3,width:trackW,height:11,color:C.paper,borderColor:C.violet,borderWidth:.8});
+  text(p,"Not enumerated",trackX+trackW+9,y2-1,f,6.2,C.muted);
+  text(p,"Recognized records are counted; pending coverage is not assigned a fabricated total.",g.x+14,g.contentBottom+12,f,5.8,C.muted);
+  return;
+ }
  const values=rows.slice(0,6).map(row=>validNumber(row.value)),max=Math.max(1,...values.filter((v):v is number=>v!==null));
  rows.slice(0,6).forEach((r,i)=>{const y=g.contentTop-20-i*19,c=color(i),v=values[i];text(p,r.label.slice(0,25),g.x+13,y,b,7,c);
   if(v!==null){if(v>0)shadowBar(p,g.x+190,y-1,190*Math.max(0,v)/max,8,c,i);text(p,shown(r.value).slice(0,14),g.x+390,y,f,6.2,C.ink);}
@@ -522,6 +535,15 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   const lines=wrap(shown(row.value),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
+ // Direct node labels make every lane readable without relying on the legend.
+ adjacentRows.forEach((row,i)=>{
+  const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
+  const label=shown(row.value),labelWidth=Math.min(74,b.widthOfTextAtSize(label,5.1)+8);
+  const lx=px-labelWidth/2,ly=py+(i===0?20:i===2?-25:-3);
+  p.drawRectangle({x:lx-2,y:ly-3,width:labelWidth+4,height:10,color:C.white,opacity:.88});
+  text(p,label,lx,ly,b,5.1,C.ink);
+ });
+ });
 }
 function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const y=g.contentBottom+80;shadowBar(p,g.x+42,y-1,g.width-84,2,C.blue,0);
@@ -529,8 +551,30 @@ function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
  rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((s,j)=>text(p,s,x-35,y-19-j*8,f,6,C.ink));});
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const names=["CONTENT","DISCOVERY","LISTENER ACTION"];
- names.forEach((name,i)=>{const x=g.x+82+i*166,y=g.contentBottom+78;if(i<2)shadowBar(p,x+30,y-1,g.x+82+(i+1)*166-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));text(p,name,x-42,y-3,b,4.7,color(i));wrap(shown(rows[i]?.value),f,5.8,110).slice(0,2).forEach((s,j)=>text(p,s,x-54,y-39-j*8,f,5.8,C.ink));});
+ const names=["CONTENT & HOOK CUTDOWN","DSP DISCOVERY","LISTENER ACTION"],xs=[g.x+82,g.x+g.width/2,g.x+g.width-82],y=g.contentBottom+130;
+ names.forEach((name,i)=>{
+  const x=xs[i]!;
+  if(i<2)shadowBar(p,x+28,y-1,xs[i+1]!-x-56,2,C.blue,i);
+  solidNode(p,x,y,20,color(i));
+  const header=name.length>20?4.1:4.6;
+  const headerWidth=b.widthOfTextAtSize(name,header);
+  text(p,name,x-headerWidth/2,y+30,b,header,color(i));
+  const description=completeSentence(shown(rows[i]?.value??""),112);
+  wrap(description,f,5.2,112).slice(0,3).forEach((part,j)=>text(p,part,x-56,y-33-j*7,f,5.2,C.ink));
+ });
+ const tableTop=g.contentBottom+91,tableX=g.x+14,tableW=g.width-28,rowH=12;
+ text(p,"POST-RELEASE CAMPAIGN DELIVERABLES · PROPOSED",tableX,tableTop,b,6,C.muted);
+ const deliverables=[
+  ["3 rights-cleared short-form edits","Approval required"],
+  ["Instrumental version, if permitted","Rights / production check"],
+  ["Artwork and release-details pack","Metadata verification"],
+ ];
+ deliverables.forEach((row,index)=>{
+  const yy=tableTop-12-index*rowH;
+  p.drawLine({start:{x:tableX,y:yy-3},end:{x:tableX+tableW,y:yy-3},color:C.line,thickness:.4});
+  text(p,row[0],tableX+2,yy,f,5.2,C.ink);
+  text(p,row[1],tableX+tableW-118,yy,f,5.1,C.muted);
+ });
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
