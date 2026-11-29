@@ -72,8 +72,8 @@ export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<str
  const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
- const sectionPhrases:Array<{startSeconds:number;endSeconds:number}>=[];
- const ranges=sections.length?sections.map(section=>({startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds)})).filter(range=>Number.isFinite(range.startSeconds)&&Number.isFinite(range.endSeconds)&&range.endSeconds>range.startSeconds):[{startSeconds:0,endSeconds:Number.POSITIVE_INFINITY}];
+ const sectionPhrases:Array<{startSeconds:number;endSeconds:number;sectionLabel:string}>=[];
+ const ranges=sections.length?sections.map(section=>({startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds),sectionLabel:String(section.label??"")})).filter(range=>Number.isFinite(range.startSeconds)&&Number.isFinite(range.endSeconds)&&range.endSeconds>range.startSeconds):[{startSeconds:0,endSeconds:Number.POSITIVE_INFINITY,sectionLabel:""}];
  for(const range of ranges){
   const local=source.map(item=>({startSeconds:Math.max(item.startSeconds,range.startSeconds),endSeconds:Math.min(item.endSeconds,range.endSeconds)})).filter(item=>item.endSeconds>item.startSeconds);
   const merged:Array<{startSeconds:number;endSeconds:number}>=[];
@@ -82,19 +82,21 @@ export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<str
    if(previous&&item.startSeconds-previous.endSeconds<=mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
    else merged.push({...item});
   }
-  sectionPhrases.push(...merged);
+  sectionPhrases.push(...merged.map(item=>({...item,sectionLabel:range.sectionLabel})));
  }
  const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
  for(const item of sectionPhrases.sort((a,b)=>a.startSeconds-b.startSeconds)){
   const previous=phrases[phrases.length-1];
   if(!previous){phrases.push({...item});continue;}
   const gap=item.startSeconds-previous.endSeconds;
-  if(gap<0||(gap>0&&gap<=mergeGapSeconds))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+  const startsNewMacroPhrase=/^(?:pre[- ]?chorus|chorus(?:\s|$)|verse\s*[2-9]|bridge|breakdown|outro|final chorus)/i.test(item.sectionLabel);
+  if(gap<0||(gap>0&&gap<=mergeGapSeconds&&!startsNewMacroPhrase))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
   else phrases.push({...item});
  }
  return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
   .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
-  .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds);
+  .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds)
+  .map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}));
 }
 
 function normalizeArrangementLabel(value:string):string{
