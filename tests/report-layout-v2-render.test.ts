@@ -6,6 +6,31 @@ import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLin
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 describe("Phillo signal and cover rendering regressions", () => {
+  it("keeps DSP-link-only reports free of uploaded-master measurements", () => {
+    const input = structuredClone(metadataOnlyFixture) as any;
+    input.executionMode = "dsp_link";
+    input.evidence = { ...input.evidence, sourceCombination: "dsp_only", auditType: "DSP_LINK" };
+    input.sonicDna = {
+      provenance: "provider_metadata",
+      integratedLoudnessLufs: -11.4,
+      loudnessLufs: -11.4,
+      truePeakDbfs: 0.8,
+      rmsLevelDbfs: -13.2,
+      loudnessRangeLu: 5,
+      tempoCandidateBpm: 100,
+      tonalResolution: { status: "PROVISIONAL", tonic: "F#", mode: "major", windowAgreement: 0.5 },
+    };
+    const data = adaptReportV2(input);
+    const blocks = reportV2Render.metricBlock(data, input);
+    expect(reportV2Render.buildCoverTempoLabel(data, input)).toBe("Not measured");
+    expect(reportV2Render.buildCoverKeyLabel(input, data)).toBe("Not measured");
+    expect(blocks.find(block => block.label === "LOUDNESS / SIGNAL")?.value).toBe("Not measured");
+    const headroom = chartsForSection(input, "Production and arrangement guidance")[0];
+    expect(headroom?.unavailable).toBe(true);
+    expect(headroom?.rows.every(row => row.value === "Not measured")).toBe(true);
+  });
+
+
   it("keeps the signed integrated loudness and normalized arrangement copy", () => {
     const input = structuredClone(philloAuditInput) as any;
     const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
