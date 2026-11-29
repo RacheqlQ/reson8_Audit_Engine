@@ -232,7 +232,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const keyStatus=resolution.status==="CONFIRMED"||data.key.value!==null?"CONFIRMED":hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":"NOT ANALYSED";
  const keyDisplay=keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Possible: "+keyBase:hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
- const energyLufs=String(data.energy.value??"").match(/Integrated loudness\\s+([+-]?\\d+(?:\\.\\d+)?)\\s*LUFS/i)?.[1];
+ const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
  const measuredLufs=energyLufs!==undefined?Number(energyLufs):audio.loudnessLufs;
  const lufs=finite(measuredLufs)?(measuredLufs>0?"+"+measuredLufs.toFixed(1):"-"+Math.abs(measuredLufs).toFixed(1))+" LUFS":"NOT ANALYSED";
  const sub=[
