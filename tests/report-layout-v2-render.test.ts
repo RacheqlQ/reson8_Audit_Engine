@@ -72,6 +72,12 @@ describe("Phillo report prose normalization", () => {
 });
 
 describe("public report language sanitization", () => {
+  it("keeps playlist research actionable when an ISRC is unresolved", () => {
+    expect(sanitizePublicReportLine("Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."))
+      .toBe("Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.");
+  });
+
+
   it("suppresses internal vocal-analysis and model-status notices", () => {
     for (const notice of [
       "Vocal analysis: Not performed - Vocal analysis is temporarily disabled to keep the audit worker within its memory limit.",
