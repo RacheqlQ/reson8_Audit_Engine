@@ -469,7 +469,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   data.key.value!==null?"audio-derived key "+data.key.value:null,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
- return "This A&R review of "+artist+"'s "+title+(album?" from "+album:"")+" combines the supplied recording analysis with source-returned catalogue identity. "+releaseClause+" "+(genre?"The provider-returned genre context is "+genre+". ":"")+"Available audio observations include "+(audioDetails.join(", ")||"the recording descriptors available in this audit")+". "+signalClause+" The market position is a PROPOSED strategic thesis, not a claim of verified audience demand or commercial performance.";
+ return normalizeTempoKeyCopy("This A&R review of "+artist+"'s "+title+(album?" from "+album:"")+" combines the supplied recording analysis with source-returned catalogue identity. "+releaseClause+" "+(genre?"The provider-returned genre context is "+genre+". ":"")+"Available audio observations include "+(audioDetails.join(", ")||"the recording descriptors available in this audit")+". "+signalClause+" The market position is a PROPOSED strategic thesis, not a claim of verified audience demand or commercial performance.",input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
