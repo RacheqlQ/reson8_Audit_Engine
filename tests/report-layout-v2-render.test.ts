@@ -5,11 +5,9 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
-import { partialAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { partialAudioFixture, fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
-import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
-import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
-import { adaptReportV2 } from "../src/reports/v2/adapters.js";
+
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 import { chartEvidenceIntegrityErrors } from "../src/reports/charts.js";
 
