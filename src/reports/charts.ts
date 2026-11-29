@@ -558,11 +558,11 @@ function drawMatrix(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<t
  const columns=[g.x+12,g.x+158,g.x+326],headers=["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"];
  headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.1,C.muted));
  rows.slice(0,3).forEach((row,index)=>{
-  const top=g.contentTop-24-index*39;
-  if(index%2===0)p.drawRectangle({x:g.x+8,y:top-31,width:g.width-16,height:35,color:C.paper,opacity:.8});
-  wrap(row.label,f,5.6,136).slice(0,2).forEach((line,j)=>text(p,line,columns[0],top-j*7,f,5.6,C.ink));
-  wrap(shown(row.value),f,5.4,158).slice(0,3).forEach((line,j)=>text(p,line,columns[1],top-j*7,f,5.4,C.ink));
-  wrap(row.rationale??"Check current fit and submission route; no placement is implied.",f,5.1,170).slice(0,3).forEach((line,j)=>text(p,line,columns[2],top-j*7,f,5.1,C.muted));
+  const top=g.contentTop-20-index*30;
+  if(index%2===0)p.drawRectangle({x:g.x+8,y:top-18,width:g.width-16,height:20,color:C.paper,opacity:.8});
+  wrap(row.label,f,5.6,136).slice(0,2).forEach((line,j)=>text(p,line,columns[0],top-j*6.5,f,5.6,C.ink));
+  wrap(shown(row.value),f,5.4,158).slice(0,2).forEach((line,j)=>text(p,line,columns[1],top-j*6.5,f,5.4,C.ink));
+  wrap(row.rationale??"Check current fit and submission route; no placement is implied.",f,5.1,170).slice(0,2).forEach((line,j)=>text(p,line,columns[2],top-j*6.5,f,5.1,C.muted));
  });
 }
 function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
