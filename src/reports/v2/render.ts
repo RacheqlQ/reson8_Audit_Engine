@@ -219,7 +219,11 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   .replace(/\b\d+(?:\.\d+)?\s*BPM(?:\s+candidate tempo)?\b/gi,"tempo not measured (DSP link only; no uploaded master audio)")
   .replace(/\b(?:possible|provisional)\s+[A-G](?:#|b)?\s+(?:major|minor)(?:\s+tonal cent(?:er|re))?(?:\s*\(\d+% window agreement\))?/gi,"key not measured (DSP link only; no uploaded master audio)");
  let result=value;
- const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");
+ // Assessment prose can carry a candidate key even when the normalized key label is unavailable.
+ // Normalize that wording independently so the executive summary cannot contradict the snapshot.
+ result=result.replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2");
+ const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\ let result=value;
+ const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");");
  if(/CANDIDATE/i.test(tempo)){
   const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
   const escaped=escapeRegex(phrase);
