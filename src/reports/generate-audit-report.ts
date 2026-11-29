@@ -518,13 +518,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed playlist archetypes paired with pitch angles and verification gates.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
-  const gates=Array.isArray(i.marketPlacement?.commercialStrategy?.kpis)?i.marketPlacement.commercialStrategy.kpis as Array<Record<string,unknown>>:[];
+  // This is a proposed execution template, not a record of completed KPIs.
+  // Keep every row template-backed so the evidence class and references agree.
   return [{title:"30 / 60 / 90-day execution & verification gates",kind:"timeline",evidenceClass:"illustrative",rows:[
    {label:"Days 1–30",value:"Verify master, rights and identity"},
    {label:"Days 31–60",value:"Prepare approved assets and delivery"},
    {label:"Days 61–90",value:"Review evidence and decide next step"},
-   ...gates.slice(0,4).map(gate=>({label:String(gate.metric??"Verification gate"),value:String(gate.target??"Verify with dated source records")+" — "+String(gate.verification??"Record source and review outcome")}))
-  ],shows:"Proposed milestones and source-verification gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1","marketPlacement.commercialStrategy.kpis"]}];
+   {label:"Release details parity",value:"Compare populated identifiers with two independent catalogue records."},
+   {label:"True-peak headroom",value:"Check the -1.0 dBTP target against the partner delivery specification."},
+   {label:"Campaign deliverables",value:"Count approved assets in the campaign log; do not presume completion."},
+   {label:"Partner outreach",value:"Log each qualified pitch with source, date and response."}
+  ],shows:"Proposed milestones and source-verification gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
 }
