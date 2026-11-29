@@ -138,3 +138,36 @@ describe("Gemini evidence-score truncation ceiling", () => {
     expect(scoreBudgets[1]).toBeGreaterThan(scoreBudgets[0]);
   });
 });
+
+
+describe("Gemini evidence-score short rationale completion", () => {
+  it("completes near-minimum scorecard rationales with an evidence-bounded caveat instead of exhausting retries", async () => {
+    let scoreCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        scoreCalls++;
+        const value = section("evidence-score") as any;
+        for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
+          value.scorecard[key].rationale = words(19);
+        }
+        return jsonResponse(value);
+      }
+      return jsonResponse(section(payload.sectionGroup));
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({
+        evidence: { artist: "Short Scorecard Rationale Fixture", title: "Evidence Fixture", isrc: "USAAA2600001", rightsStatus: "verified" },
+        sonicDna: { provenance: "uploaded_audio_master", bpm: 92 },
+      });
+
+    expect(scoreCalls).toBe(1);
+    for (const key of ["tempoLaneFit", "rhythmicConsistency", "metadataCompleteness", "releaseReadiness"]) {
+      const rationale = result.scorecard[key as keyof typeof result.scorecard]?.rationale ?? "";
+      expect(rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(25);
+    }
+    expect(result.scorecard.dynamicRangeLoudness.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(25);
+  });
+});

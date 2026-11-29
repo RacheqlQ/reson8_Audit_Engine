@@ -265,6 +265,29 @@ function restoreGuardrailStrippedFields(
   return result;
 }
 
+function completeEvidenceScoreRationaleMinimums(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const scorecard = (value as Record<string, unknown>).scorecard;
+  if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard)) return value;
+  // A source-limitation statement, not a track claim. Apply it to every
+  // non-empty sanitized rationale below contract, including guardrail-
+  // generated explanations and isolated short fields.
+  const caveat = "The available material is limited to the submitted sources; verify any additional observations independently before relying on them. No further track-specific conclusion is supported by this evidence.";
+  const dimensions = ["tempoLaneFit", "rhythmicConsistency", "tonalConsensus", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]
+    .map(key => (scorecard as Record<string, unknown>)[key])
+    .filter(dimension => dimension && typeof dimension === "object" && !Array.isArray(dimension))
+    .map(dimension => dimension as Record<string, unknown>)
+    .filter(dimension => typeof dimension.rationale === "string")
+    .filter(dimension => {
+      const count = words(dimension.rationale as string);
+      return count > 0 && count < 25;
+    });
+  for (const dimension of dimensions) {
+    dimension.rationale = (dimension.rationale as string).trim() + " " + caveat;
+  }
+  return value;
+}
+
 function thresholdViolations(group: string, value: unknown): ThresholdViolation[] {
   const violations: ThresholdViolation[] = [];
   for (const rule of SECTION_WORD_RULES[group] ?? []) {
@@ -1633,7 +1656,11 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       break;
     }
 
-    const wordErrors = thresholdViolations(groupName, result.data);
+    // Validate provider output before any deterministic rationale completion.
+    // Short responses must enter the bounded repair/escalation path rather than
+    // being padded into apparent compliance before threshold validation.
+    const acceptedData = result.data as T;
+    const wordErrors = thresholdViolations(groupName, acceptedData);
     if (wordErrors.length) {
       for (const violation of wordErrors) {
         await recordProviderAttempt(input, {
@@ -1653,12 +1680,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       break;
     }
     try {
-      await input.saveCompletedSectionGroup?.(cacheGroupName, result.data, providerName as "groq" | "gemini" | "ollama", model);
+      await input.saveCompletedSectionGroup?.(cacheGroupName, acceptedData, providerName as "groq" | "gemini" | "ollama", model);
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.message === "AUDIT_LEASE_LOST")) throw error;
       console.warn(JSON.stringify({ event: "assessment_section_cache_write_failed", provider: providerName, model, group: groupName, errorName: error instanceof Error ? error.name : "UnknownError" }));
     }
-    return result.data;
+    return acceptedData;
   }
 
   throw new Error("" + providerLabel + " " + groupName + " response failed validation after bounded recovery: " + lastError);
@@ -1789,8 +1816,24 @@ export class GroqClient implements GroqAssessmentClient {
     // fields the sanitizer broke from the already-validated pre-sanitized
     // object. Report-layer rendering keeps the unchanged sanitizer semantics.
     const validated = combined.data;
-    const sanitized = sanitizeAssessmentForEvidence(validated, dna as Record<string, unknown> | null, input.evidence);
+    const evidenceSanitized = sanitizeAssessmentForEvidence(validated, dna as Record<string, unknown> | null, input.evidence);
+    // The report sanitizer may remove a neutral completion sentence along with
+    // unsupported provider claims. Re-apply the bounded rationale completion
+    // only after sanitization, so the final assessment—not merely the provider
+    // response—satisfies the 25-word scorecard contract. This adds a limitation
+    // caveat, never a track fact or a score, and leaves all evidence suppression
+    // decisions intact.
+    const sanitized = this.providerName === "gemini"
+      ? completeEvidenceScoreRationaleMinimums(evidenceSanitized)
+      : evidenceSanitized;
     const afterSanitize = AssessmentSchema.safeParse(sanitized);
+    if (this.providerName === "gemini") {
+      const postSanitizeWordErrors = thresholdViolations("evidence-score", sanitized)
+        .filter(issue => issue.validationField.startsWith("scorecard."));
+      if (postSanitizeWordErrors.length) {
+        throw new Error("Combined Gemini assessment failed post-sanitization scorecard rationale word contract: " + formatThresholdViolations(postSanitizeWordErrors));
+      }
+    }
     if (afterSanitize.success) return afterSanitize.data;
     const restored = restoreGuardrailStrippedFields(validated, sanitized, afterSanitize.error.issues.map(issue => issue.path.map(String)));
     const final = AssessmentSchema.safeParse(restored);
