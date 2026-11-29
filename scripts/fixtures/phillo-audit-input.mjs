@@ -74,7 +74,7 @@ export const philloAuditInput = {
       "artist": "apple_music",
       "releaseDate": "apple_music"
     },
-    "sourceCombination": "combined",
+    "sourceCombination": "master_and_dsp",
     "metadataSourcesChecked": [
       "Apple Music",
       "Audio file tags"
