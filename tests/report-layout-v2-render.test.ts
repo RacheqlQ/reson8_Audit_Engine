@@ -361,7 +361,7 @@ describe("v2 detector diagnostics", () => {
       abstentionReason: "Window stability did not meet the reporting gate."
     }};
     const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Possible tempo readings: 96 BPM; 192 BPM.");
+    expect(lines).toContain("Candidate tempo readings: 96 BPM; 192 BPM.");
     expect(lines).not.toMatch(/confidence|score|probability|detector/i);
     expect(lines).toContain("Tempo readings are broadly consistent across the analyzed sections.");
     expect(lines).not.toContain("observed agreement");
@@ -381,7 +381,7 @@ describe("v2 detector diagnostics", () => {
       limitation: "Independent estimators disagree; no single key is asserted."
     }};
     const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Possible song keys: A minor; C major.");
+    expect(lines).toContain("Provisional song-key candidates: A minor; C major.");
     expect(lines).toContain("Different key readings were returned; no single key is confirmed.");
     expect(lines).not.toContain("Tuning offset");
     expect(lines).not.toMatch(/Goertzel|score|margin|confidence|harmonic|FFT/i);
