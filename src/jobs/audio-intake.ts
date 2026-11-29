@@ -42,7 +42,7 @@ export function validateAudioSignature(bytes: Uint8Array, mimeType: string): voi
           : mime === "audio/aac"
             ? frameSync && (bytes[1]! & 0xf0) === 0xf0
             : mime === "audio/mpeg" || mime === "audio/mp3"
-              ? bytes.length >= 3 && (ascii(0, 3) === "ID3" || frameSync)
+              ? (bytes.length >= 10 && ascii(0, 3) === "ID3") || frameSync
               : false;
   if (!matches) throw new Error("Audio file signature does not match the declared audio type");
 }
