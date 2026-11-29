@@ -68,31 +68,20 @@ function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.2):Array<{st
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
  return merged.length<=8?merged:merged.map((item,index)=>({item,index,duration:item.endSeconds-item.startSeconds})).sort((a,b)=>b.duration-a.duration||a.index-b.index).slice(0,8).sort((a,b)=>a.item.startSeconds-b.item.startSeconds).map(entry=>entry.item);
 }
-function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
+export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
  const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
- const sectionPhrases:Array<{startSeconds:number;endSeconds:number}>=[];
+ const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
  const ranges=sections.length?sections.map(section=>({startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds)})).filter(range=>Number.isFinite(range.startSeconds)&&Number.isFinite(range.endSeconds)&&range.endSeconds>range.startSeconds):[{startSeconds:0,endSeconds:Number.POSITIVE_INFINITY}];
  for(const range of ranges){
   const local=source.map(item=>({startSeconds:Math.max(item.startSeconds,range.startSeconds),endSeconds:Math.min(item.endSeconds,range.endSeconds)})).filter(item=>item.endSeconds>item.startSeconds);
-  const merged:Array<{startSeconds:number;endSeconds:number}>=[];
   for(const item of local){
-   const previous=merged[merged.length-1];
-   if(previous&&item.startSeconds-previous.endSeconds<=mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
-   else merged.push({...item});
+   const previous=phrases[phrases.length-1];
+   if(previous&&previous.startSeconds>=range.startSeconds&&previous.endSeconds<=range.endSeconds&&item.startSeconds-previous.endSeconds<=mergeGapSeconds){
+    previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+   }else phrases.push({...item});
   }
-  sectionPhrases.push(...merged);
- }
- const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
- for(const item of sectionPhrases.sort((a,b)=>a.startSeconds-b.startSeconds)){
-  const previous=phrases[phrases.length-1];
-  if(!previous){phrases.push({...item});continue;}
-  const gap=item.startSeconds-previous.endSeconds;
-  // Merge breath gaps across a section edge, but keep a zero-gap downbeat as
-  // a distinct phrase boundary when the next macro section begins.
-  if(gap<0||(gap>0&&gap<=mergeGapSeconds))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
-  else phrases.push({...item});
  }
  return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
   .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
