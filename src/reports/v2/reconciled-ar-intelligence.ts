@@ -88,8 +88,9 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
   const rawRange = record(arrangement.vocalF0RangeHz);
   const vocalF0RangeHz = finite(rawRange.p10) && finite(rawRange.p90)
     ? { p10: rawRange.p10, p90: rawRange.p90 } : null;
-  const vocalActivityIntervals = Array.isArray(arrangement.vocalActivityIntervals ?? arrangement.vocalIntervals)
-    ? (arrangement.vocalActivityIntervals ?? arrangement.vocalIntervals as unknown[]).map(value => record(value))
+  const intervalSource = arrangement.vocalActivityIntervals ?? arrangement.vocalIntervals;
+  const vocalActivityIntervals = Array.isArray(intervalSource)
+    ? intervalSource.map(value => record(value))
       .filter(item => finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
       .map(item => ({ startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
     : [];
