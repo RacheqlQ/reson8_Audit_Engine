@@ -479,8 +479,8 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const recognizedLabel=recognized===1&&recognizedPlatforms.length===1?"Recognized · "+recognizedPlatforms[0]:"Recognized";
   return [{title:"Music platform coverage",kind:"bars",evidenceClass:"provider-recognized",unavailable:sources.length===0,rows:[
    {label:recognizedLabel,value:recognized},
-   {label:"Partial",value:partial},
-   {label:"Unavailable",value:unavailable},
+   ...(partial>0?[{label:"Partial",value:partial}]:[]),
+   ...(unavailable>0?[{label:"Unavailable",value:unavailable}]:[]),
    {label:"Unchecked / pending · total not enumerated",value:"Not enumerated"},
   ],shows:sources.length
    ?"Provider lookup outcomes across submitted links. The total number of eligible platforms was not enumerated; pending coverage is shown without an invented count."
