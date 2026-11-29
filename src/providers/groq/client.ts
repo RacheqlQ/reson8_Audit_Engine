@@ -1653,7 +1653,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       break;
     }
 
-    const acceptedData = (groupName === "evidence-score"
+    const acceptedData = (groupName === "evidence-score" && providerName === "gemini"
       ? completeEvidenceScoreRationaleMinimums(result.data)
       : result.data) as T;
     const wordErrors = thresholdViolations(groupName, acceptedData);
