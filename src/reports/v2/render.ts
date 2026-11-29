@@ -217,7 +217,7 @@ function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2
   .replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)/gi,"key not measured (DSP link only; no uploaded master audio)")
   .replace(/tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,"tonal centre not measured (DSP link only; no uploaded master audio)")
   .replace(/\b\d+(?:\.\d+)?\s*BPM(?:\s+candidate tempo)?\b/gi,"tempo not measured (DSP link only; no uploaded master audio)")
-  .replace(/\b(?:possible|provisional)\s+[A-G](?:#|b)?\s+(?:major|minor)\b(?:\s*\(\d+% window agreement\))?/gi,"key not measured (DSP link only; no uploaded master audio)");
+  .replace(/\b(?:possible|provisional)\s+[A-G](?:#|b)?\s+(?:major|minor)(?:\s+tonal cent(?:er|re))?(?:\s*\(\d+% window agreement\))?/gi,"key not measured (DSP link only; no uploaded master audio)");
  let result=value;
  const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");
  if(/CANDIDATE/i.test(tempo)){
