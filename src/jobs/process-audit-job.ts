@@ -1096,6 +1096,7 @@ export async function processAuditJob(
           auditId: jobId,
           tier,
           errorCode: diagnostic.errorCode,
+          failureDetail: diagnostic.failureDetail,
           errorName: diagnostic.errorName,
           stackFingerprint: diagnostic.stackFingerprint,
           stackFrames: diagnostic.stackFrames,
