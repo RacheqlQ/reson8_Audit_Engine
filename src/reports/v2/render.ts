@@ -1354,6 +1354,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     y-=axesHeight+5;
    }
    if(y<76)throw new Error("Report v2 narrative page content exceeds safe footer clearance: "+spec.title);
+   chartCursor=y-14;
   }else if(spec.kind==="axes"||spec.kind==="comparables"||spec.kind==="moments"){
    let y=H-92;for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:spec.kind==="moments"?(b.label.includes("Risk")?C.coral:C.teal):C.gold,provenance:b.provenance});y-=h+8;}
   }else{
@@ -1369,7 +1370,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    "Identity and source reconciliation":"Identity and source reconciliation",
    "A&R positioning":"Creative identity and A&R positioning",
    "Strengths, risks and actions":"Strengths and creative leverage",
-   "Release and promotion plan":"Promotion plan"
+   "Release and promotion plan":"Promotion plan",
+   "Production and arrangement guidance":"Production and arrangement guidance",
+   "30 / 60 / 90-day execution plan":"30 / 60 / 90-day execution plan"
   };
   const chartSection=legacyChartSection[spec.title];
   if(chartSection){
