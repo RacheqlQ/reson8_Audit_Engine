@@ -1,6 +1,6 @@
 export type TokenLimiterSleep = (ms: number, signal?: AbortSignal) => Promise<void>;
 
-interface TokenReservation {
+export interface TokenReservation {
   at: number;
   tokens: number;
 }
@@ -18,7 +18,7 @@ export class SharedTokenPerMinuteLimiter {
     if (!Number.isFinite(windowMs) || windowMs < 1) throw new Error("Token-per-minute window must be positive");
   }
 
-  async acquire(tokens: number, sleep: TokenLimiterSleep, signal?: AbortSignal): Promise<void> {
+  async acquire(tokens: number, sleep: TokenLimiterSleep, signal?: AbortSignal): Promise<TokenReservation> {
     const cost = Math.ceil(tokens);
     if (!Number.isFinite(cost) || cost < 1 || cost > this.tokenBudget) {
       throw new Error("TOKEN_BUDGET_EXCEEDED: request exceeds the shared token-per-minute budget");
@@ -29,13 +29,25 @@ export class SharedTokenPerMinuteLimiter {
       this.reservations = this.reservations.filter((entry) => now - entry.at < this.windowMs);
       const used = this.reservations.reduce((sum, entry) => sum + entry.tokens, 0);
       if (used + cost <= this.tokenBudget) {
-        this.reservations.push({ at: now, tokens: cost });
-        return;
+        const reservation = { at: now, tokens: cost };
+        this.reservations.push(reservation);
+        return reservation;
       }
       const oldest = this.reservations[0];
       const waitMs = Math.max(1, this.windowMs - (now - oldest.at));
       await sleep(waitMs, signal);
     }
+  }
+
+  /**
+   * Reconcile an admitted reservation with provider-reported token usage.
+   * Never under-reserve: if actual usage exceeds the estimate, retain the
+   * larger actual amount so later requests remain protected by the TPM cap.
+   */
+  settle(reservation: TokenReservation, actualTokens: number): void {
+    if (!this.reservations.includes(reservation)) return;
+    if (!Number.isFinite(actualTokens) || actualTokens < 0) return;
+    reservation.tokens = Math.ceil(actualTokens);
   }
 
   reset(): void {
