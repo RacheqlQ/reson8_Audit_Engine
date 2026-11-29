@@ -144,6 +144,9 @@ function renderAssessmentDiagnostics(payload){
       const validation=Array.isArray(item.validationIssues)&&item.validationIssues.length
         ? " · validation: "+item.validationIssues.map(issue=>[issue.code,Array.isArray(issue.path)?issue.path.join("."):""].filter(Boolean).join(" ")).join("; ")
         : "";
+      const threshold=item.validationField
+        ? " · threshold: "+item.validationField+" ("+(item.validationRule||"rule")+", actual "+(item.actualWords??item.actualItems??"?")+", minimum "+(item.minimumWords??item.minimumItems??"?")+")"
+        : "";
       li.textContent=[
         item.createdAt?new Date(item.createdAt).toLocaleTimeString():"",
         item.group||"assessment",
@@ -154,7 +157,7 @@ function renderAssessmentDiagnostics(payload){
         item.failureKind||item.failureClass||item.errorType||"completed",
         item.finishReason?"finish "+item.finishReason:"",
         typeof item.estimatedInputTokens==="number"?"estimated input "+item.estimatedInputTokens:"",
-      ].filter(Boolean).join(" · ")+usage+validation;
+      ].filter(Boolean).join(" · ")+usage+validation+threshold;
       list.appendChild(li);
     }
     panel.appendChild(list);
