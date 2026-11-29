@@ -212,13 +212,13 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
         if (evidenceScoreCalls === 1) {
           return new Response(JSON.stringify({
             choices: [{ finish_reason: "length", message: { content: "" } }],
-            usage: { prompt_tokens: 3399, completion_tokens: 441, total_tokens: 3840 },
+            usage: { prompt_tokens: 500, completion_tokens: 441, total_tokens: 941 },
           }), { status: 200 });
         }
       }
       return new Response(JSON.stringify({
         choices: [{ finish_reason: "stop", message: { content: JSON.stringify(section(payload.sectionGroup)) } }],
-        usage: { prompt_tokens: 3399, completion_tokens: 300, total_tokens: 3699 },
+        usage: { prompt_tokens: 500, completion_tokens: 300, total_tokens: 800 },
       }), { status: 200 });
     });
     try {
@@ -233,7 +233,7 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       .map(line => { try { return JSON.parse(line); } catch { return null; } })
       .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");
     expect(evidenceBudgets.length).toBeGreaterThanOrEqual(2);
-    expect(evidenceBudgets[1].enforcedInputTokens).toBeGreaterThan(4000);
+    expect(evidenceBudgets[1].enforcedInputTokens).toBeLessThan(evidenceBudgets[0].enforcedInputTokens);
     expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(7000);
   });
 });
