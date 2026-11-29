@@ -4,7 +4,6 @@ import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabe
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
-import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 
 describe("Phillo signal and cover rendering regressions", () => {
   it("keeps DSP-link-only reports free of uploaded-master measurements", () => {
@@ -764,15 +763,12 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
       ...input.assessment.risks,
       "Confidence score 0.65 — internal assessment diagnostic."
     ];
-    // Mirror generateAuditReportV2: sanitize once at the report boundary,
-    // then pass that same assessment to both the summary and chart builder.
-    const safeAssessment = sanitizeAssessmentForEvidence(
-      input.assessment,
-      input.sonicDna,
-      input.evidence
-    );
-    const summary = reportV2Render.buildStrengthRiskSummary(input, safeAssessment);
-    const panel = chartsForSection(input, "Strengths and creative leverage", safeAssessment);
+    // Supply one identical assessment to both public-facing calculations.
+    // This isolates the report-line filtering and prevents unrelated evidence
+    // guardrails from changing the fixture before the parity assertion.
+    const assessment = input.assessment;
+    const summary = reportV2Render.buildStrengthRiskSummary(input, assessment);
+    const panel = chartsForSection(input, "Strengths and creative leverage", assessment);
     expect(panel.rows[0]?.value).toBe(summary.strengthCount);
     expect(panel.rows[1]?.value).toBe(summary.riskCount);
     expect(summary.strengthCount).toBeGreaterThan(0);
