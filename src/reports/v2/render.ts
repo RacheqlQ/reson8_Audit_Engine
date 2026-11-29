@@ -177,7 +177,7 @@ function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2
  if(/CANDIDATE/i.test(tempo)){
   const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
   const candidateSentence="The measured "+phrase+" remains provisional because transient prominence is below threshold and half-time/double-time interpretations remain supported.";
-  result=result.replace(/(?:tempo(?: and (?:confidence|reliability) )? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
+  result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
   result=result.replace(/without confirmed tempo markers/gi,"with the measured "+phrase);
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
   result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
@@ -502,10 +502,6 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput, data: Repor
   "4. Primary/adjacent lanes: ", "5. Audience/territories: ", "6. Catalogue/release status: ",
   "7. Marketing/rollout: ", "8. Next decision trigger: "
  ];
- const tempo = buildCoverTempoLabel(data,input);
- const key = buildCoverKeyLabel(input,data);
- const resolution = rec(data.tonalResolution ?? input.tonalResolution ?? rec(input.sonicDna).tonalResolution);
- const agreement = finite(resolution.windowAgreement) ? " ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)" : "";
  return intelligence.answers.map((item,index) => {
   const answer=normalizeTempoKeyCopy(item.answer.replace(/\\s+/g," ").trim(),input,data);
   return (labels[index]??item.question+" ")+completeCardCopy(answer,150);
