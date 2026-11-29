@@ -292,17 +292,23 @@ async function awaitWithStage<T>(
   });
 }
 
-function recognitionEvidence(recognition: AuditRecognition): Record<string, unknown> {
+function recognitionEvidence(
+  recognition: AuditRecognition,
+  providerOutcome: "matched" | "no_match" | "error" | "not_attempted" | "disabled" | "not_configured",
+  attempted: boolean,
+): Record<string, unknown> {
   if (!recognition.matched) {
     return {
       matched: false,
       confidence: null,
-      source: "audd",
+      source: attempted ? "audd" : null,
+      sourceStatus: providerOutcome,
     };
   }
 
   return {
     matched: true,
+    sourceStatus: "matched",
     artist: recognition.artist ?? null,
     title: recognition.title ?? null,
     album: recognition.album ?? null,
@@ -628,6 +634,9 @@ export async function processAuditJob(
     let masterRecognition: AuditRecognition | null = null;
     let masterTags: ReturnType<typeof readAudioTags> | null = null;
     const attemptedRecognitionProviders = new Set<string>();
+    let recognitionProviderOutcome: "matched" | "no_match" | "error" | "not_attempted" | "disabled" | "not_configured" =
+      deps.recognitionProviderStatus === "disabled" ? "disabled"
+        : deps.recognitionProviderStatus === "not_configured" ? "not_configured" : "not_attempted";
     if (hasMaster) {
       const master = await awaitWithStage(deps, "audio_download", 30_000, (signal) => deps.downloadMaster(job.sourceAudioPath!, signal));
       const masterSha256 = await sha256(master);
@@ -648,6 +657,7 @@ export async function processAuditJob(
           attemptedRecognitionProviders.add("audd");
           return deps.recognize(sample, signal);
         });
+        recognitionProviderOutcome = masterRecognition.matched ? "matched" : "no_match";
       } else {
         // Preserve an explicit no-match state without claiming an unconfigured or
         // disabled provider was queried.
@@ -684,8 +694,10 @@ export async function processAuditJob(
           attemptedRecognitionProviders.add("audd");
           return deps.recognizeUrl(previewMetadata.previewUrl!, signal);
         });
+        recognitionProviderOutcome = catalogRecognition.matched ? "matched" : "no_match";
       } catch (error) {
         if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+        recognitionProviderOutcome = "error";
         // Optional preview recognition must not block catalog-only or combined analysis.
       }
     }
@@ -695,6 +707,20 @@ export async function processAuditJob(
       : catalogRecognition?.matched
         ? catalogRecognition
         : masterRecognition ?? catalogRecognition ?? { matched: false };
+    const recognitionWasAttempted = attemptedRecognitionProviders.has("audd");
+    const metadataSourcesUnavailable = recognitionProviderOutcome === "disabled"
+      || recognitionProviderOutcome === "not_configured"
+      || recognitionProviderOutcome === "error"
+      ? [{
+          provider: "audd",
+          status: recognitionProviderOutcome,
+          reason: recognitionProviderOutcome === "disabled"
+            ? "AudD recognition is disabled by provider policy."
+            : recognitionProviderOutcome === "not_configured"
+              ? "AudD recognition is not configured."
+              : "AudD preview recognition request failed.",
+        }]
+      : [];
     if (masterRecognition || catalogRecognition) {
       await awaitWithStage(deps, "recognition_persist", 15_000, (signal) => deps.saveRecognition(jobId, job.claimToken, recognition, signal));
     }
@@ -787,7 +813,7 @@ export async function processAuditJob(
     const evidence = {
       ...(metadata ? catalogEvidence(metadata, identity) : { auditType: "MASTER-BASED AUDIT" }),
       auditType: hasMaster && hasCatalog ? "COMBINED MASTER + DSP AUDIT" : hasCatalog ? "METADATA-BASED AUDIT" : "MASTER-BASED AUDIT",
-      ...recognitionEvidence(recognition),
+      ...recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted),
       ...identityEvidence(identity),
       evidenceClass: reconciliation.status === "reconciled"
         ? "RECONCILED"
@@ -804,15 +830,8 @@ export async function processAuditJob(
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
       ],
-      ...(deps.recognitionProviderStatus && deps.recognitionProviderStatus !== "available" ? {
-        metadataSourcesUnavailable: [{
-          provider: "audd",
-          status: deps.recognitionProviderStatus,
-          reason: deps.recognitionProviderStatus === "disabled"
-            ? "AudD recognition is disabled by provider policy."
-            : "AudD recognition is not configured.",
-        }],
-      } : {}),
+      ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
+      auddRecognitionStatus: recognitionProviderOutcome,
       // This collection is deliberately restricted to the links supplied by
       // the user. ISRC discovery contributes reconciled field provenance but
       // does not masquerade as a submitted DSP link in reports or coverage charts.
@@ -871,7 +890,7 @@ export async function processAuditJob(
       releaseContextDifferences: assessmentReconciliation.releaseContextDifferences,
       identity: identityEvidence(assessmentIdentity),
     };
-    const assessmentRecognition = recognitionEvidence(recognition);
+    const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
     delete assessmentRecognition.spotifyId;
     const assessmentEvidence = {
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
@@ -890,15 +909,8 @@ export async function processAuditJob(
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
       ],
-      ...(deps.recognitionProviderStatus && deps.recognitionProviderStatus !== "available" ? {
-        metadataSourcesUnavailable: [{
-          provider: "audd",
-          status: deps.recognitionProviderStatus,
-          reason: deps.recognitionProviderStatus === "disabled"
-            ? "AudD recognition is disabled by provider policy."
-            : "AudD recognition is not configured.",
-        }],
-      } : {}),
+      ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
+      auddRecognitionStatus: recognitionProviderOutcome,
       // The assessment input also distinguishes submitted DSP links from
       // automatically resolved ISRC metadata; MusicBrainz remains available
       // through the reconciled identity and field-level provenance.
