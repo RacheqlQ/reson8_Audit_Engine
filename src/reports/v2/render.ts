@@ -30,6 +30,15 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2013\u2014]/g,"-")
   .replace(/\bIntra\/Outro\b/g,"Intro/Outro")
+  .replace(/\bsource-retumed\b/gi,"source-returned")
+  .replace(/\banly\b/gi,"only")
+  .replace(/\bTums possible\b/gi,"Turns possible")
+  .replace(/\bemotional tum\b/gi,"emotional turn")
+  .replace(/\bcat catalog fragmentation\b/gi,"catalog fragmentation")
+  .replace(/\brelease release details fields\b/gi,"release details fields")
+  .replace(/\bsupported\.5,/gi,"supported,")
+  .replace(/\b(\d{2,3}\s+BPM)\.(?=\s|$)/g,"$1")
+  .replace(/\bRMS-(?=[+-]?\d)/g,"RMS -")
   .replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2")
   .replace(/\bpossible:\s*([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"Provisional: $1")
   .replace(/\u2026/g,".")
@@ -51,7 +60,7 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
-function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.5):Array<{startSeconds:number;endSeconds:number}>{
+function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
@@ -59,7 +68,7 @@ function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.5):Array<{st
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
  return merged.length<=8?merged:merged.map((item,index)=>({item,index,duration:item.endSeconds-item.startSeconds})).sort((a,b)=>b.duration-a.duration||a.index-b.index).slice(0,8).sort((a,b)=>a.item.startSeconds-b.item.startSeconds).map(entry=>entry.item);
 }
-function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.5):Array<{startSeconds:number;endSeconds:number}>{
+function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
  const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
@@ -711,8 +720,10 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const tableBottom=top-headerH-rows.length*rowH,summaryTop=tableBottom-10;
  const sourceName=(value:unknown)=>({apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer"} as Record<string,string>)[str(value,"").toLowerCase()]??str(value,"");
  const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No metadata source was checked.";
- const providers=arr(e.providerResponses).map(sourceName).filter(Boolean).join(", ")||"No provider response was recorded.";
+ const providerNames=arr(e.providerResponses).map(sourceName).filter(Boolean);
  const catalogSources=arr(e.catalogSources).map(value=>rec(value));
+ const recognizedSources=catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean);
+ const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No provider response was recorded.";
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=str(e.platformCoverage,"");
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
