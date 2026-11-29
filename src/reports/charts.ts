@@ -297,6 +297,7 @@ export function chartPanelDisplayStatus(input: Pick<ChartPanelInput, "fixture" |
  if(input.fixture)return "SAMPLE DATA · AUDIO REQUIRED";
  if(input.unavailable&&input.evidenceClass==="measured")return "NOT MEASURED";
  if(input.chartState==="CONFIRMED")return "CONFIRMED";
+ if(input.chartState==="SIGNAL-DERIVED")return "SIGNAL-DERIVED";
  if(input.chartState==="PROPOSED")return "PROPOSED";
  if(input.chartState==="ENDPOINT_PENDING")return "ENDPOINT PENDING";
  if(input.chartState==="UNAVAILABLE"||input.unavailable)return "NOT AVAILABLE";
