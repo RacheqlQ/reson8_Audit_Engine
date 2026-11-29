@@ -224,8 +224,8 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
  const tempo=isReliableTempo(audio)?String(audio.bpm)+" BPM · CONFIRMED":tempoCandidate!==null&&tempoCandidate>=40&&tempoCandidate<=220?tempoCandidate.toFixed(1)+" BPM · CANDIDATE":"tempo not measured";
  const keyAudio={...audio,tonalResolution:input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution};
- const tonal=rec(keyAudio.tonalResolution);
- const key=isReliableKey(keyAudio)?String(audio.key)+" "+String(audio.mode)+" · CONFIRMED":tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode?String(tonal.tonic)+" "+String(tonal.mode)+" · PROVISIONAL":"tonal centre not measured";
+ const keyTonal=rec(keyAudio.tonalResolution);
+ const key=isReliableKey(keyAudio)?String(audio.key)+" "+String(audio.mode)+" · CONFIRMED":keyTonal.status==="PROVISIONAL"&&keyTonal.tonic&&keyTonal.mode?String(keyTonal.tonic)+" "+String(keyTonal.mode)+" · PROVISIONAL":"tonal centre not measured";
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const mood=arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2);
  const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
