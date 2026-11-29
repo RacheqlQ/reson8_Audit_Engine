@@ -216,7 +216,7 @@ function drawStructuredReportTable(page:PDFPage,top:number,title:string,headers:
  const tableTop=top-24,colWidths=headers.length===3?[width*.22,width*.43,width*.35]:headers.map(()=>width/headers.length);
  let cx=x+8;
  headers.forEach((header,index)=>{page.drawRectangle({x:cx,y:tableTop-headerH,width:colWidths[index]!,height:headerH,color:C.charcoal});drawWrapped(page,header,cx+5,tableTop-11,colWidths[index]!-10,fonts.bold,5.4,C.white,6);cx+=colWidths[index]!;});
- rows.forEach((row,rowIndex)=>{const rowTop=tableTop-headerH-rowIndex*rowH;let cellX=x+8;page.drawRectangle({x:cellX,y:rowTop-rowH,width:usable,height:rowH,color:rowIndex%2?C.paper:C.white,borderColor:C.line,borderWidth:.35);row.forEach((value,col)=>{drawWrapped(page,value,cellX+5,rowTop-8,colWidths[col]!-10,fonts.regular,5.2,C.ink,6);cellX+=colWidths[col]!;});});
+ rows.forEach((row,rowIndex)=>{const rowTop=tableTop-headerH-rowIndex*rowH;let cellX=x+8;page.drawRectangle({x:cellX,y:rowTop-rowH,width:usable,height:rowH,color:rowIndex%2?C.paper:C.white,borderColor:C.line,borderWidth:.35});row.forEach((value,col)=>{drawWrapped(page,value,cellX+5,rowTop-8,colWidths[col]!-10,fonts.regular,5.2,C.ink,6);cellX+=colWidths[col]!;});});
  return height;
 }
 function drawMasterSignalTable(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
