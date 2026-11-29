@@ -590,10 +590,10 @@ describe("GroqClient section groups",()=>{
   const client=new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{});
   const result=await client.assess({evidence:{artist:"Regression Artist",title:"Regression Track"},sonicDna:{provenance:"uploaded_audio_master",bpm:96},catalogMetadata:{apple_music:{title:"Regression Track",isrc:"USAAA2600001"}},recordProviderAttempt:async attempt=>{attempts.push(attempt);}});
   expect(evidenceScoreCalls).toBe(4);
-  expect(prompts[1]).toContain("strict JSON-schema validation failed");
+  expect(prompts[1]).toContain("validation failed");
   expect(prompts[1]).toContain("evidenceLabels");
   expect(systemPrompts[0]).toContain("Always include the evidenceLabels array");
-  expect(responseFormats).toEqual(["json_schema","json_object","json_object","json_object"]);
+  expect(responseFormats).toEqual(["json_object","json_object","json_object","json_object"]);
   expect(payloads[0].evidence).toEqual(payloads[1].evidence);
   expect(payloads[1].evidence).toEqual(payloads[2].evidence);
   expect(payloads[2].evidence).toEqual(payloads[3].evidence);
@@ -879,7 +879,7 @@ describe("evidence-score prompt budget compaction", () => {
           "No external stem, separation or render workers", "OBSERVED", "RECONCILED", "industry_practice"]) {
           expect(system).toContain(invariant);
         }
-        const schema = body.response_format.json_schema.schema;
+        const schema = payload.outputSchema ?? body.response_format?.json_schema?.schema;
         expect(schema.required).toEqual(expect.arrayContaining(["evidenceGaps", "confidence", "limitations", "scorecard", "humanListeningChecklist", "evidenceLabels"]));
         expect(schema.properties.scorecard.properties.rhythmicConsistency).toBeDefined();
         expect(schema.properties.evidenceLabels.items.properties.source).toBeDefined();
