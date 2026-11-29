@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sha256 } from "./content-hash.js";
-import { validateAudioUpload } from "./audio-intake.js";
+import { validateAudioSignature, validateAudioUpload } from "./audio-intake.js";
 import { classifyAuditSources } from "./audit-source.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 
@@ -32,6 +32,7 @@ export async function createAuditJob(
     mimeType: input.mimeType,
     sizeBytes: input.bytes.byteLength,
   });
+  validateAudioSignature(input.bytes, validated.mimeType);
   const digest = await sha256(input.bytes);
   const submittedLinks = input.catalogUrls?.length
     ? normalizeDspTrackLinks(input.catalogUrls).map((link) => link.canonicalUrl)
