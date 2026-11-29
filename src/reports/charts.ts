@@ -498,9 +498,10 @@ function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
 }
 function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const values=rows.slice(0,6).map(row=>validNumber(row.value)),max=Math.max(1,...values.filter((v):v is number=>v!==null));
- rows.slice(0,6).forEach((r,i)=>{const y=g.contentTop-20-i*19,c=color(i),v=values[i];text(p,r.label.slice(0,25),g.x+13,y,b,7,c);
+ rows.slice(0,6).forEach((r,i)=>{const y=g.contentTop-20-i*19,c=color(i),v=values[i];
+  wrap(r.label,b,6.1,166).slice(0,2).forEach((line,j)=>text(p,line,g.x+13,y-j*7,b,6.1,c));
   if(v!==null){if(v>0)shadowBar(p,g.x+190,y-1,190*Math.max(0,v)/max,8,c,i);text(p,shown(r.value).slice(0,14),g.x+390,y,f,6.2,C.ink);}
-  else text(p,shown(r.value).slice(0,48),g.x+178,y,f,7,C.ink);
+  else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
