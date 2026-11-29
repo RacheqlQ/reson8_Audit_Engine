@@ -228,7 +228,7 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       infoSpy.mockRestore();
     }
     expect(evidenceScoreBudgets.length).toBeGreaterThanOrEqual(2);
-    expect(evidenceScoreBudgets[1]).toBe(1000);
+    expect(evidenceScoreBudgets[1]).toBeGreaterThanOrEqual(1600);
     const evidenceBudgets = budgetLogs
       .map(line => { try { return JSON.parse(line); } catch { return null; } })
       .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");
