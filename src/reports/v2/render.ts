@@ -175,13 +175,19 @@ function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2
   .replace(/tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,"tonal centre not measured (DSP link only; no uploaded master audio)");
  let result=value;
  if(/CANDIDATE/i.test(tempo)){
-  const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate");
-  result=result.replace(/tempo (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)|without confirmed tempo markers/gi,phrase);
-  result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation can use the measured "+phrase+" as a candidate");
+  const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
+  const candidateSentence="The measured "+phrase+" remains provisional because transient prominence is below threshold and half-time/double-time interpretations remain supported.";
+  result=result.replace(/(?:tempo(?: and (?:confidence|reliability) )? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
+  result=result.replace(/without confirmed tempo markers/gi,"with the measured "+phrase);
+  result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
+  result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
  }
  if(/^Possible:/i.test(key)){
   const phrase="provisional "+key.replace(/^Possible:\s*/i,"")+" tonal centre"+agreement;
-  result=result.replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)|tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,phrase);
+  const keySentence="The "+phrase+" remains a candidate, not a confirmed key.";
+  result=result.replace(/(?:song )?key\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|could not be determined)[^.]*\.?/gi,keySentence);
+  result=result.replace(/(?:the\s+)?tonal cent(?:er|re)\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|remains provisional)[^.]*\.?/gi,keySentence);
+  result=result.replace(/provisional tonal cent(?:er|re) ambiguities/gi,phrase);
  }
  return result;
 }
@@ -501,9 +507,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput, data: Repor
  const resolution = rec(data.tonalResolution ?? input.tonalResolution ?? rec(input.sonicDna).tonalResolution);
  const agreement = finite(resolution.windowAgreement) ? " ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)" : "";
  return intelligence.answers.map((item,index) => {
-  let answer=item.answer.replace(/\\s+/g," ").trim();
-  if (/Tempo is not confirmed/i.test(answer) && /CANDIDATE/i.test(tempo)) answer=answer.replace(/Tempo is not confirmed\.?/i,"Measured candidate tempo: "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+".");
-  if (/Key is not confirmed/i.test(answer) && /^Possible:/i.test(key)) answer=answer.replace(/Key is not confirmed\.?/i,"Provisional tonal centre: "+key.replace(/^Possible:\s*/i,"")+agreement+".");
+  const answer=normalizeTempoKeyCopy(item.answer.replace(/\\s+/g," ").trim(),input,data);
   return (labels[index]??item.question+" ")+completeCardCopy(answer,150);
  });
 }
@@ -536,7 +540,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   + " Relevant: " + compact(action.relevant, 38)
   + " Time-bound: " + compact(action.timeBound, 38)
  );
- return [...swot, ...smart].map(line=>line.replace(/Tempo and (?:reliability )?metrics could not be fully determined[^.]*\.?/i, (()=>{const tempo=buildCoverTempoLabel(adaptReportV2(input),input);const key=buildCoverKeyLabel(input,adaptReportV2(input));return /CANDIDATE/i.test(tempo)?"Measured tempo candidate "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+"; "+key.replace(/^Possible:\s*/i,"provisional tonal centre ")+".":"Tempo and tonal evidence require human review."})()));
+ return [...swot, ...smart].map(line=>normalizeTempoKeyCopy(line,input));
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const strategy=rec(input.marketPlacement?.commercialStrategy);
@@ -1014,10 +1018,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawLine({start:{x:px,y:rangeBarY-2},end:{x:px,y:rangeBarY+9},color:C.coral,thickness:1});
  }
  page.drawText("70 Hz",{x:rangeX,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
- page.drawText(pitch===null?"F0 candidate range not analysed":"Median "+pitch.toFixed(1)+" Hz",{x:rangeX+rangeW/2-32,y:rangeBarY-9,size:4.5,font:fonts.bold,color:C.muted});
+ page.drawText(pitch===null?"Register estimate range not analysed":"Median "+pitch.toFixed(1)+" Hz",{x:rangeX+rangeW/2-32,y:rangeBarY-9,size:4.5,font:fonts.bold,color:C.muted});
  page.drawText("500 Hz",{x:rangeX+rangeW-24,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
  const footerY=bottom+8;
- drawWrapped(page,hasMasterAudio?"WHAT IT SHOWS: Vocal-band energy locations, candidate pitch region and inferred section transitions from the uploaded master.":"WHAT IT SHOWS: No vocal or section measurements are available because this submission contains no uploaded master audio.",left,footerY+15,barWidth,fonts.regular,4.7,C.ink,5.1);
+ drawWrapped(page,hasMasterAudio?"WHAT IT SHOWS: Vocal-band energy locations, estimated register range and inferred section transitions from the uploaded master.":"WHAT IT SHOWS: No vocal or section measurements are available because this submission contains no uploaded master audio.",left,footerY+15,barWidth,fonts.regular,4.7,C.ink,5.1);
  drawWrapped(page,"WHAT IT DOES NOT SHOW: Exact labels, singing vs rap, lead vs backing, singer count, lyrics, delivery quality or audience response.",left,footerY+7,barWidth,fonts.italic,4.5,C.muted,4.9);
  return height;
 }
