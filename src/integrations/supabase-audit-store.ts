@@ -137,6 +137,10 @@ export function createSupabaseAuditStore(
 
   return {
     admin,
+    async checkDatabaseReadiness() {
+      const { error } = await admin.from("audit_jobs").select("id").limit(1);
+      if (error) throw new Error("Supabase database readiness check failed");
+    },
     createJobDependencies() {
       return {
         createJob: async (input) => {
