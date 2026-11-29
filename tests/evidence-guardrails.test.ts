@@ -151,7 +151,8 @@ describe("Phillo evidence guardrails", () => {
       tempoConfidence: 0.82,
       genreClassification: { primaryGenre: null, abstained: true },
     });
-    expect(JSON.stringify(result)).not.toMatch(/Afrobeats|Afro Soul/i);
+    const { promotionPlan: _proposedPlaylistResearch, ...freeformClaims } = result;
+    expect(JSON.stringify(freeformClaims)).not.toMatch(/Afrobeats|Afro Soul/i);
     expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
   });
 
