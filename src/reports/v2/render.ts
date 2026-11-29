@@ -517,7 +517,8 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const sections=normalizeArrangementSections(intelligence.vocalCadence.inferredSections);
    if(sections.length)answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
   }
-  const limit=index===5?92:86;
+  answer=normalizeTempoKeyCopy(answer,input);
+  const limit=index===1?180:index===5?92:86;
   const compact=completeCardCopy(answer,limit);
   return (labels[index]??item.question+" ")+compact;
  });
