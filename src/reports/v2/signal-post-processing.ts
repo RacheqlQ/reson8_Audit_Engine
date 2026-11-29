@@ -94,6 +94,14 @@ export function consolidateMacroSections(
     }
   }
 
+  // Collapse repeated labels after absorbing short detector fragments.
+  for (let i = 1; i < contiguous.length;) {
+    if (contiguous[i - 1]!.label === contiguous[i]!.label) {
+      contiguous[i - 1]!.endSeconds = contiguous[i]!.endSeconds;
+      contiguous.splice(i, 1);
+    } else i++;
+  }
+
   // Enforce a compact 5–9 block ceiling by repeatedly merging the shortest block.
   while (contiguous.length > maxSections) {
     let index = 0;
