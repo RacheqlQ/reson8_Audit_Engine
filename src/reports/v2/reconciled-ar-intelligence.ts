@@ -1,4 +1,5 @@
 import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
+import { coalesceVocalPhrases, consolidateMacroSections, rebuildMacroTransitions } from "./signal-post-processing.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
   context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED";
@@ -98,7 +99,7 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
       .filter(item => text(item.label) && finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
       .map(item => ({ label: text(item.label)!, startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
     : [];
-  const detectedTransitions = Array.isArray(arrangement.detectedTransitions)
+  const rawTransitions = Array.isArray(arrangement.detectedTransitions)
     ? arrangement.detectedTransitions.map(value => record(value))
       .filter(item => text(item.id) && finite(item.timestampSeconds) && text(item.reason))
       .map(item => ({
@@ -107,6 +108,12 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
         reason: text(item.reason)!
       }))
     : [];
+  const vocalPhrases = coalesceVocalPhrases(vocalActivityIntervals, 1.5, 8);
+  const durationSeconds = finite(arrangement.durationSeconds) ? arrangement.durationSeconds
+    : finite(sonicDna.durationSeconds) ? sonicDna.durationSeconds
+    : Math.max(0, ...inferredSections.map(item => item.endSeconds), ...vocalPhrases.map(item => item.endSeconds));
+  const macroSections = consolidateMacroSections(inferredSections, durationSeconds, 8, 9);
+  const detectedTransitions = rebuildMacroTransitions(macroSections, rawTransitions, 8);
   if (profile.status === "measured") {
     const mid = descriptor(profile, "midBandEnergyRatio");
     const high = descriptor(profile, "highBandEnergyRatio");
@@ -123,16 +130,16 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
     if (centroid !== null) findings.push("Spectral centroid: " + Math.round(centroid) + " Hz; a whole-signal brightness descriptor, not a vocal-tone measurement.");
     if (crest !== null) findings.push("Crest factor: " + crest.toFixed(1) + " dB; a signal-dynamics descriptor, not a mix-readiness verdict.");
   }
-  if (vocalPresencePct !== null) findings.push("Vocal-band activity proxy: " + vocalPresencePct.toFixed(1) + "% of analyzed windows; inferred from 250–3500 Hz salience and spectral harmonicity, not proof of human vocals.");
-  if (vocalMedianF0Hz !== null && vocalF0RangeHz) findings.push("F0 candidates: median " + vocalMedianF0Hz.toFixed(1) + " Hz; 10th–90th percentile " + vocalF0RangeHz.p10.toFixed(1) + "–" + vocalF0RangeHz.p90.toFixed(1) + " Hz across signal-active frames.");
-  if (vocalActivityIntervals.length) findings.push("Signal-active intervals: " + vocalActivityIntervals.map(item => formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds)).join(", ") + ".");
-  if (inferredSections.length) findings.push("Provisional arrangement: " + inferredSections.map(item => item.label + " " + formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds)).join("; ") + ".");
+  if (vocalPresencePct !== null) findings.push("Lead-vocal presence spans " + vocalPresencePct.toFixed(1) + "% of the arrangement, inferred from the stereo master.");
+  if (vocalMedianF0Hz !== null) { const midi = Math.round(69 + 12 * Math.log2(vocalMedianF0Hz / 440)); const notes = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]; const register = notes[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1); findings.push("The median periodicity candidate is " + Math.round(vocalMedianF0Hz) + " Hz (" + register + " register); this is inferred from the stereo master, not a confirmed singer pitch."); }
+  if (vocalPhrases.length) findings.push("Active vocal phrases: " + vocalPhrases.map(item => formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds)).join(", ") + ".");
+  if (macroSections.length) findings.push("Provisional arrangement: " + macroSections.map(item => item.label + " " + formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds)).join("; ") + ".");
   if (detectedTransitions.length) findings.push("Detected transition markers: " + detectedTransitions.map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " (" + item.reason + ")").join("; ") + ".");
   if (!findings.length) findings.push("Insufficient measured descriptors; vocal/cadence signal characteristics are not determined.");
   findings.push("HEURISTIC_SIGNAL_DERIVED: descriptors are whole-signal proxies only; instruments can produce similar mid-band energy and periodicity. No stem separation or human-voice classification was performed.");
   return {
     provenance: "HEURISTIC_SIGNAL_DERIVED", findings, vocalPresencePct, vocalMedianF0Hz, vocalF0RangeHz,
-    vocalActivityIntervals, inferredSections, detectedTransitions
+    vocalActivityIntervals: vocalPhrases, inferredSections: macroSections, detectedTransitions
   };
 }
 function formatSeconds(value: number): string {
