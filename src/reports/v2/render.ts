@@ -65,9 +65,16 @@ function normalizeArrangementSections(values:unknown[],minimumSectionSeconds=12)
  if(merged.length>9&&capped.length===9)capped[8]!.endSeconds=merged[merged.length-1]!.endSeconds;
  return capped.map((item,index)=>({...item,index:index+1}));
 }
-function normalizeTransitions(values:unknown[],minimumGapSeconds=12):Array<Record<string,unknown>>{
+function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds))
   .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
+ if(sections&&sections.length>1){
+  return sections.slice(1,9).map((section,index)=>{
+   const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
+   const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
+   return {id:"T"+(index+1),timestampSeconds:boundary,fromLabel:String(sections[index]?.label??"Section"),toLabel:String(section.label??"Section"),reason:matched?String(matched.reason??"Structural change"):"Structural change"};
+  });
+ }
  const result:Array<Record<string,unknown>>=[];
  for(const item of sorted){const previous=result[result.length-1];if(!previous||Number(item.timestampSeconds)-Number(previous.timestampSeconds)>=minimumGapSeconds)result.push(item);}
  return result.slice(0,8).map((item,index)=>({...item,id:"T"+(index+1)}));
@@ -421,7 +428,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
   checks.push("Listen to signal-active intervals "+intervals+" and decide whether each contains a human vocal or an instrument; verify the F0 candidate range.");
  }else checks.push("No vocal-band activity interval was detected; listen across the full master before assigning a vocal label.");
  if(signal.detectedTransitions.length){
-  const transitions=normalizeTransitions(signal.detectedTransitions).slice(0,4).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" to "+String(item.toLabel??"Section")+" ("+String(item.reason??"Section change")+")").join("; ");
+  const transitions=normalizeTransitions(signal.detectedTransitions,sections).slice(0,4).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" to "+String(item.toLabel??"Section")+" ("+String(item.reason??"Section change")+")").join("; ");
   checks.push("Review transition markers "+transitions+" and confirm, revise or reject each provisional section label.");
  }else checks.push("No discrete structural transition crossed the provisional thresholds; confirm the arrangement arc by listening.");
  if(signal.vocalMedianF0Hz!==null)checks.push("Check whether the median "+signal.vocalMedianF0Hz.toFixed(1)+" Hz F0 candidate is a vocal fundamental or an instrumental harmonic.");
@@ -882,7 +889,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
- const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions)).slice(0,3):[];
+ const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
  const intervals=hasMasterAudio?normalizeVocalIntervals(arr(analysis.vocalActivityIntervals)):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
@@ -1021,7 +1028,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(sonic).length?sonic:null);
  const duration=finite(sonic.durationSeconds)?sonic.durationSeconds:null;
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
- const sections=normalizeArrangementSections(arr(vocal.inferredSections)),transitions=normalizeTransitions(arr(vocal.detectedTransitions));
+ const sections=normalizeArrangementSections(arr(vocal.inferredSections)),transitions=normalizeTransitions(arr(vocal.detectedTransitions),sections);
  const keyRaw=buildRecordingOverviewKeyLabel(data),keyLabel=data.key.value!==null?"Confirmed: "+keyRaw:/^Provisional:/i.test(keyRaw)?keyRaw:keyRaw==="Unavailable"?"Unavailable":"Provisional: "+keyRaw;
  const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*·\s*CANDIDATE$/i,"").replace(/\s*·\s*CONFIRMED$/i,"");
  const tempoLabel=tempoRaw==="Not determined"?"Not analysed":tempoRaw+(data.tempo.value===null?" CANDIDATE":" CONFIRMED");
