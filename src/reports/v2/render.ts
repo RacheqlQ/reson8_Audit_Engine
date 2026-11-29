@@ -422,8 +422,8 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
  const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)": "";
  if(/CANDIDATE/i.test(tempo)||/^Possible:/i.test(key))parts.push("Measured audio candidates: "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+" tempo and "+key.replace(/^Possible:\s*/i,"provisional ")+" tonal centre"+agreement+".");
- if(signal.vocalPresencePct!==null)parts.push("Inferred vocal-band presence spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.");
- if(signal.vocalMedianF0Hz!==null){const midi=Math.round(69+12*Math.log2(signal.vocalMedianF0Hz/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);parts.push("Median periodicity candidate: "+Math.round(signal.vocalMedianF0Hz)+" Hz ("+register+" register); not a confirmed singer pitch.");}
+ if(signal.vocalPresencePct!==null)parts.push("Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.");
+ if(signal.vocalMedianF0Hz!==null){const midi=Math.round(69+12*Math.log2(signal.vocalMedianF0Hz/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);parts.push("The stereo master suggests a median register near "+Math.round(signal.vocalMedianF0Hz)+" Hz ("+register+"); listening is needed to confirm whether it is vocal or instrumental.");}
  if(intervals.length)parts.push("Coalesced active phrases: "+intervals.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ")+(intervals.length>6?" and "+(intervals.length-6)+" more":"")+".");
  if(sections.length)parts.push("Inferred arrangement blocks ("+sections.length+"): "+sections.slice(0,6).map(item=>String(item.label)+" "+formatSnapshotTime(Number(item.startSeconds))).join("; ")+(sections.length>6?"; final "+String(sections[sections.length-1]!.label)+" "+formatSnapshotTime(Number(sections[sections.length-1]!.startSeconds)):"")+".");
  if(signal.detectedTransitions.length)parts.push("Key transitions for listening review: "+normalizeTransitions(signal.detectedTransitions,sections).slice(0,3).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel)+" to "+String(item.toLabel)).join("; ")+".");
@@ -439,7 +439,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
   const transitions=normalizeTransitions(signal.detectedTransitions,sections).slice(0,4).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" to "+String(item.toLabel??"Section")+" ("+String(item.reason??"Section change")+")").join("; ");
   checks.push("Review transition markers "+transitions+" and confirm, revise or reject each provisional section label.");
  }else checks.push("No discrete structural transition crossed the provisional thresholds; confirm the arrangement arc by listening.");
- if(signal.vocalMedianF0Hz!==null)checks.push("Check whether the median "+signal.vocalMedianF0Hz.toFixed(1)+" Hz F0 candidate is a vocal fundamental or an instrumental harmonic.");
+ if(signal.vocalMedianF0Hz!==null)checks.push("Listen to determine whether the "+Math.round(signal.vocalMedianF0Hz)+" Hz register estimate comes from a singer or an instrument.");
  return checks;
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
@@ -509,10 +509,10 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const phrases=normalizeVocalIntervals(arr(analysis.vocalActivityIntervals));
  const phraseTimes=phrases.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
  const phraseText=phraseTimes.length?" across active phrases "+phraseTimes.join(", "):"";
- const activity=presence===null?"Vocal-band activity was not measurable.":"Inferred lead-vocal presence spans "+presence.toFixed(1)+"% of the arrangement"+phraseText+".";
+ const activity=presence===null?"Vocal-like activity could not be estimated from the master.":"Vocal-like activity spans "+presence.toFixed(1)+"% of the arrangement"+phraseText+".";
  const midi=pitch===null?null:Math.round(69+12*Math.log2(pitch/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=midi===null?"":notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
- const periodicity=pitch===null?"No stable periodicity estimate is available.":"The median periodicity candidate is "+Math.round(pitch)+" Hz ("+register+" register); this is not a confirmed singer pitch.";
- return activity+" "+periodicity+" Inferred from the stereo master; human listening is required to confirm vocal identity and phrasing.";
+ const registerEstimate=pitch===null?"":"The median register estimate is "+Math.round(pitch)+" Hz ("+register+").";
+ return [activity,registerEstimate,"Signal-derived from the stereo master; confirm vocal identity and phrasing by listening."].filter(Boolean).join(" ");
 }
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence = buildReconciledArIntelligence({
@@ -986,7 +986,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const kpis=[
   ["VOCAL PRESENCE",presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
   ["VOCAL-BAND ENERGY",energy===null?"NOT ANALYSED":energy.toFixed(1)+" dBFS"],
-  ["MEDIAN PITCH (F0)",pitch===null?"NOT ANALYSED":pitch.toFixed(1)+" Hz"],
+  ["MEDIAN REGISTER ESTIMATE",pitch===null?"NOT ANALYSED":pitch.toFixed(1)+" Hz"],
   ["ACTIVITY INTERVALS",hasMasterAudio?String(intervals.length)+" coalesced phrases":"NOT ANALYSED"],
  ];
  kpis.forEach((item,index)=>{
@@ -996,7 +996,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   drawWrapped(page,item[1],kx+4,kpiTop-21,kpiW-8,fonts.bold,6.2,C.ink,6.8);
  });
  const rangeTitleY=kpiTop-kpiH-12;
- page.drawText("PITCH RANGE (F0 CANDIDATES, 70–500 Hz SCALE)",{x:left,y:rangeTitleY,size:5.2,font:fonts.bold,color:C.ink});
+ page.drawText("REGISTER ESTIMATE RANGE (70–500 Hz)",{x:left,y:rangeTitleY,size:5.2,font:fonts.bold,color:C.ink});
  const rangeX=left,rangeW=barWidth,rangeBarY=rangeTitleY-10;
  page.drawRectangle({x:rangeX,y:rangeBarY,width:rangeW,height:6,color:C.paper,borderColor:C.line,borderWidth:.4});
  if(low!==null&&high!==null){
