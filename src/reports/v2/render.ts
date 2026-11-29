@@ -9,6 +9,7 @@ import { hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../e
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { coalesceVocalIntervals, completeSentence, formatSignalTime, measuredSignalContext, normalizeArrangementSections, normalizeSignalConsistencyText } from "./signal-prose.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=260,SNAPSHOT_OVERVIEW_HEIGHT=105;
@@ -30,6 +31,7 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2013\u2014]/g,"-")
   .replace(/\u2026/g,"...")
+  .replace(/[→➜➝]/g,"->")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
@@ -153,9 +155,11 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const emotion=hasVocalCue?"Vocal-led "+emotions[index]!.toLowerCase():emotions[index]??"Dynamic progression";
   return {label,startPct,endPct,intensity,emotion};
  });
- const tempo=isReliableTempo(audio)?String(audio.bpm)+" BPM · CONFIRMED":"tempo unconfirmed";
- const keyAudio={...audio,tonalResolution:input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution};
- const key=isReliableKey(keyAudio)?String(audio.key)+" "+String(audio.mode)+" · CONFIRMED":"tonal centre unconfirmed";
+ const tonal=rec(input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
+ const signalContext=measuredSignalContext(audio,tonal);
+ const tempo=isReliableTempo(audio)?String(audio.bpm)+" BPM · CONFIRMED":signalContext.tempo??"tempo not measured";
+ const keyAudio={...audio,tonalResolution:tonal};
+ const key=isReliableKey(keyAudio)?String(audio.key)+" "+String(audio.mode)+" · CONFIRMED":signalContext.key?signalContext.key+(signalContext.agreement?" ("+signalContext.agreement+")":""):"tonal center not measured";
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const mood=arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2);
  const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
@@ -357,7 +361,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const releaseClause=release.verdict==="DETERMINED"
   ?"Release date DETERMINED: "+release.date+" ("+release.source+"); this is a post-release catalogue and reactivation opportunity."
   :"Release-date reconciliation remains a diligence item; timing is not assumed.";
- const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
+ const signalClause="Signal observations: "+buildArrangementGuidanceSummary(input);
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
   return releaseClause+" "+supplied+" "+signalClause;
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording"),album=str(evidence.album,"");
@@ -400,9 +404,8 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
  ];
  return intelligence.answers.map((item,index) => {
   const answer=item.answer.replace(/\\s+/g," ").trim();
-  const limit=index===5?92:86;
-  const compact=answer.length>limit?answer.slice(0,limit-3).trimEnd()+"...":answer;
-  return (labels[index]??item.question+" ")+compact;
+  const limit=index===5?140:132;
+  return (labels[index]??item.question+" ")+completeSentence(answer,limit);
  });
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
@@ -411,16 +414,18 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
   ??findings.find(line=>/^F0 candidates:/.test(line))
   ??findings.find(line=>!/^HEURISTIC_SIGNAL_DERIVED/.test(line))
   ??"Signal descriptors are not determined.";
- const intervals=signal.vocalActivityIntervals.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis);
+ const duration=finite(audio.durationSeconds)?audio.durationSeconds:Math.max(1,...arr(analysis.inferredSections).map(v=>Number(rec(v).endSeconds)||0));
+ const intervals=coalesceVocalIntervals(signal.vocalActivityIntervals,duration).slice(0,8).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
  const transitions=signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds));
- return "Signal-derived vocal/cadence proxy: "+primary+(intervals.length?" Active intervals: "+intervals.join(", ")+".":"")+(transitions.length?" Transitions: "+transitions.join(", ")+".":"")+" [HEURISTIC_SIGNAL_DERIVED; not proof of human vocals].";
+ return (primary||"Vocal-band activity is not measured.")+(intervals.length?" Active phrases: "+intervals.join(", ")+".":"")+(transitions.length?" Structural changes: "+transitions.join(", ")+".":"");
 }
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence = buildReconciledArIntelligence({
   evidence: rec(input.evidence), sonicDna: rec(input.sonicDna),
   assessment: rec(input.assessment), generatedAt: input.generatedAt
  });
- const compact = (value: string, max = 68) => value.length > max ? value.slice(0, max - 3).trimEnd() + "..." : value;
+ const compact = (value: string, max = 140) => completeSentence(value, max);
  const swot = intelligence.swot.map(group =>
   group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
  );
@@ -546,7 +551,7 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
  return postRelease?{
   preRelease:"Pre-release stage (historical; already passed)",
   releaseWindow:"Release window (historical; already passed)",
-  postRelease:"Post-release growth and reactivation",
+  postRelease:"Post-release growth and catalog reactivation",
   first30:"First 30 days · post-release (audit-relative)",
   days3160:"Days 31–60 · post-release (audit-relative)",
   days6190:"Days 61–90 · post-release (audit-relative)"
@@ -575,12 +580,12 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),buildVocalCadenceSummaryLine(input),...buildPositioningLines(input)]},
+  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),...buildPositioningLines(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
-   "Strengths ("+buildStrengthRiskSummary(input).strengthCount+" documented): "+(buildStrengthRiskSummary(input).strengths.slice(0,2).map(value=>value.length>125?value.slice(0,122).trimEnd()+"...":value).join("; ")||"No measured strengths supplied.")+(buildStrengthRiskSummary(input).strengthCount>2?" · "+(buildStrengthRiskSummary(input).strengthCount-2)+" additional documented item(s).":""),
-   "Risks ("+buildStrengthRiskSummary(input).riskCount+" documented): "+(buildStrengthRiskSummary(input).risks.slice(0,2).map(value=>value.length>125?value.slice(0,122).trimEnd()+"...":value).join("; ")||"No evidenced risks supplied.")+(buildStrengthRiskSummary(input).riskCount>2?" · "+(buildStrengthRiskSummary(input).riskCount-2)+" additional documented item(s).":""),
+   "Strengths ("+buildStrengthRiskSummary(input).strengthCount+" documented): "+(buildStrengthRiskSummary(input).strengths.slice(0,2).map(value=>completeSentence(value,180)).join("; ")||"No measured strengths supplied."),
+   "Risks ("+buildStrengthRiskSummary(input).riskCount+" documented): "+(buildStrengthRiskSummary(input).risks.slice(0,2).map(value=>completeSentence(value,180)).join("; ")||"No evidenced risks supplied."),
 
-   "Priorities: "+arr(rec(a.releaseStrategy).priorities).map(v=>str(v)).join("; ")||"No priorities supplied.",
+   "Priorities: "+arr(rec(a.releaseStrategy).priorities).map(v=>str(v,"")).filter(v=>v&&!/^not supplied$/i.test(v)).map(v=>completeSentence(v,160)).join("; ")||"No priorities supplied.",
    "Readiness: "+str(a.releaseReadiness,"Pending — no supplied readiness evidence."),
    ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input),
@@ -605,7 +610,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:sanitizePublicReportLine(rendered);
    return {label,value:candidate||fallback};
   };
-  const compact=(value:unknown,max=220):string=>{const clean=str(value,"");if(clean.length<=max)return clean;const shortened=clean.slice(0,max-1).replace(/\s+\S*$/,"").trimEnd();return (shortened||clean.slice(0,max-1).trimEnd())+"…";};
+  const compact=(value:unknown,max=220):string=>completeSentence(str(value,""),max);
   const list=(label:string,value:unknown[],fallback="Not supplied in the assessment."):Block=>{
    const items=value.map(item=>sanitizePublicReportLine(str(item,""))).filter(Boolean);
    return {label,value:items.join("\n\n")||fallback};
@@ -691,7 +696,7 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
  page.drawRectangle({x,y:y+height-3,width,height:3,color:C.gold});
  page.drawText(block.label,{x:x+pad,y:top-17,size:7,font:fonts.bold,color:C.muted});
  if(isLoudness){
-  page.drawText(parts[0]??"NOT ANALYSED",{x:x+pad,y:top-48,size:12,font:fonts.bold,color:C.ink});
+  page.drawText(parts[0]??"NOT ANALYSED",{x:x+pad+3,y:top-48,size:12,font:fonts.bold,color:C.ink});
   parts.slice(1,4).forEach((part,index)=>{
    const col=index%2,row=Math.floor(index/2);
    drawWrapped(page,part,x+pad+col*(bodyWidth/2+2),top-66-row*11,bodyWidth/2-4,fonts.regular,5.7,C.muted,6.3);
@@ -794,10 +799,7 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  page.drawText("Source: supplied Sonic DNA axis values and notes; scores are not independently validated by this report.",{x:x+12,y:bottom+5,size:4.8,font:fonts.italic,color:C.muted});
  return height;
 }
-function formatSnapshotTime(seconds:number):string{
- const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
- return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
-}
+function formatSnapshotTime(seconds:number):string{return formatSignalTime(seconds);}
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
@@ -1264,7 +1266,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(tier==="sample")page.drawText("TRACK AUDIT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
    drawWrapped(page,str(e.artist,"Artist not supplied"),M,H-155,W-2*M,fonts.bold,22,C.ink,27);
    drawWrapped(page,str(e.title,"Track not supplied"),M,H-186,W-2*M,fonts.regular,14,C.muted,18);
-   page.drawText("AUDIT "+input.auditId+"  ·  "+dateText(input.generatedAt)+"  ·  "+dateText(e.releaseDate),{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
+   page.drawText("AUDIT "+input.auditId+"  ·  Audit Date: "+dateText(input.generatedAt)+"  ·  Release Date: "+dateText(e.releaseDate),{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
    const chipY=H-260,chipGap=8,chipWidth=(W-2*M-chipGap*3)/4;
    const chipColors=[C.teal,C.amber,C.coral,C.gold] as const;
    data.decisionDimensions.forEach((dimension,index)=>{
@@ -1302,7 +1304,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
-   const narrativeBlocks=compactNarrative?spec.blocks.map(b=>({...b,value:b.value.length>200?b.value.slice(0,197).replace(/\\s+\\S*$/,"").trimEnd()+"…":b.value})):spec.blocks;
+   const narrativeBlocks=compactNarrative?spec.blocks.map(b=>({...b,value:completeSentence(b.value,210)})):spec.title==="30 / 60 / 90-day execution plan"?spec.blocks.map(b=>({...b,value:completeSentence(b.value,230)})):spec.blocks;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
