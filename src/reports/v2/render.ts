@@ -565,7 +565,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const activity=presence===null?"Vocal-like activity could not be estimated from the master.":"Vocal-like activity spans "+presence.toFixed(1)+"% of the arrangement"+phraseText+".";
  const midi=pitch===null?null:Math.round(69+12*Math.log2(pitch/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=midi===null?"":notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
  const registerEstimate=pitch===null?"":"The median register estimate is "+Math.round(pitch)+" Hz ("+register+").";
- return [activity,registerEstimate,"Signal-derived from the stereo master; confirm vocal identity and phrasing by listening."].filter(Boolean).join(" ");
+ return [activity,registerEstimate].filter(Boolean).join(" ");
 }
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence = buildReconciledArIntelligence({
@@ -979,11 +979,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("VOCAL ANALYSIS, SECTIONS AND TRANSITIONS",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.gold});
- const status=!hasMasterAudio?"• NOT ANALYSED · NO UPLOADED MASTER":vocalDetected?"• VOCALS DETECTED · INFERRED FROM UPLOADED MASTER SIGNAL":"• INSTRUMENTAL / LOW VOCAL ACTIVITY";
+ const status=!hasMasterAudio?"• NOT ANALYSED · NO UPLOADED MASTER":vocalDetected?"• VOCAL-LIKE ACTIVITY DETECTED":"• LOW VOCAL-LIKE ACTIVITY";
  const statusWidth=Math.min(width-185,fonts.bold.widthOfTextAtSize(status,5.1)+10);
  page.drawRectangle({x:x+pad,y:top-32,width:statusWidth,height:11,color:vocalDetected?C.amber:C.paper,borderColor:C.line,borderWidth:.35});
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:5.1,font:fonts.bold,color:vocalDetected?C.white:C.muted});
- page.drawText(hasMasterAudio?"SIGNAL-DERIVED FROM UPLOADED MASTER":"MASTER SIGNAL NOT SUPPLIED",{x:right-164,y:top-28.5,size:5.2,font:fonts.bold,color:C.muted});
  const timelineTop=top-43;
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:left,y:timelineTop,size:5.8,font:fonts.bold,color:C.ink});
  page.drawText(hasMasterAudio?"INFERRED · PROVISIONAL LABELS":"NOT ANALYSED · MASTER NOT SUPPLIED",{x:right-142,y:timelineTop,size:5.1,font:fonts.bold,color:C.amber});
@@ -1049,7 +1048,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  }else{
   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":"Not analysed — no uploaded master signal supplied.",{x:left+4,y:calloutTop-19,size:4.8,font:fonts.italic,color:C.muted});
  }
- drawWrapped(page,hasMasterAudio?"Label basis: windowed spectral-flux novelty, RMS steps, chroma movement and vocal-band onset/offset; labels are provisional.":"Label basis: no uploaded master signal supplied; sections and transitions are not analysed.",left,calloutTop-38,barWidth,fonts.italic,4.4,C.muted,4.8);
+ drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,calloutTop-38,barWidth,fonts.italic,4.4,C.muted,4.8);
  const kpiTop=calloutTop-47,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
  const kpis=[
   ["VOCAL PRESENCE",presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
