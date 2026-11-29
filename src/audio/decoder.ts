@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import ffmpegPath from "ffmpeg-static";
@@ -15,6 +15,15 @@ export interface DecodedAudio {
 
 export interface AudioDecoder {
   decode(bytes: Uint8Array, signal?: AbortSignal): Promise<DecodedAudio>;
+}
+
+export const MAX_DECODED_PCM_BYTES = 256 * 1024 * 1024;
+const MAX_WAV_CONTAINER_OVERHEAD_BYTES = 64 * 1024;
+
+export function validateDecodedPcmSize(pcmBytes: number): void {
+  if (!Number.isSafeInteger(pcmBytes) || pcmBytes < 0 || pcmBytes > MAX_DECODED_PCM_BYTES) {
+    throw new Error("Decoded audio exceeds the 256 MiB PCM limit");
+  }
 }
 
 type FloatDecoder = (bytes: Uint8Array, signal?: AbortSignal) => Promise<Float32Array>;
@@ -151,8 +160,15 @@ async function decodeWithFfmpeg(bytes: Uint8Array, binary: string, signal?: Abor
     });
 
     signal?.throwIfAborted();
+    // Bound the file before readFile can allocate a correspondingly large Buffer.
+    // The allowance covers WAV headers/chunks; the exact PCM payload is checked below.
+    const output = await stat(outputPath);
+    if (output.size > MAX_DECODED_PCM_BYTES + MAX_WAV_CONTAINER_OVERHEAD_BYTES) {
+      throw new Error("Decoded audio exceeds the 256 MiB PCM limit");
+    }
     const decodedBuffer = await readFile(outputPath);
     const decoded = parseFloatPcmWav(decodedBuffer);
+    validateDecodedPcmSize(decoded.samples.byteLength);
     return { ...decoded, ...parseEbur128Summary(stderr) };
   } finally {
     await rm(tempDir, { recursive: true, force: true }).catch(() => {});
