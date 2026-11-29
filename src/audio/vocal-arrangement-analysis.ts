@@ -275,16 +275,18 @@ function assignSectionLabels(sections:InferredArrangementSection[],windows:Analy
  }
  const repeated=clusters.filter(cluster=>cluster.items.length>=2);
  const score=(cluster:{items:typeof inner})=>cluster.items.reduce((sum,item)=>sum+activity(item.group)*.65+(energy(item.group)+60)/60*.35,0)/cluster.items.length;
- const chorusCluster=[...repeated].filter(cluster=>cluster.items.some(item=>activity(item.group)>=.15)).sort((a,b)=>score(b)-score(a))[0];
+ const chorusCluster=[...repeated].sort((a,b)=>score(b)-score(a))[0];
  const verseCluster=[...repeated].filter(cluster=>cluster!==chorusCluster).sort((a,b)=>score(b)-score(a))[0];
  if(chorusCluster)chorusCluster.items.sort((a,b)=>a.index-b.index).forEach((item,index)=>{item.section.label=index===chorusCluster.items.length-1?"Final Chorus":"Chorus "+(index+1);});
  if(verseCluster)verseCluster.items.sort((a,b)=>a.index-b.index).forEach((item,index)=>{item.section.label="Verse "+(index+1);});
  for(const item of inner){
   if(item.section.label!=="Section "+(item.index+1))continue;
-  const a=activity(item.group),e=energy(item.group),next=inner.find(candidate=>candidate.index===item.index+1);
-  if(next&&chorusCluster?.items.includes(next)&&a>=.08)item.section.label="Pre-Chorus";
+  const a=activity(item.group),e=energy(item.group),previous=inner.find(candidate=>candidate.index===item.index-1),next=inner.find(candidate=>candidate.index===item.index+1);
+  const prevDistance=previous?cosineDistance(sectionSignature(item.group),sectionSignature(previous.group)):0;
+  const nextDistance=next?cosineDistance(sectionSignature(item.group),sectionSignature(next.group)):0;
+  if(next&&chorusCluster?.items.includes(next)&&(a>=.08||e>=(energy(previous?.group??item.group)+2)))item.section.label="Pre-Chorus";
   else if(a<.08&&e< -28)item.section.label="Breakdown";
-  else if(item.index>1&&item.index<sections.length-2&&a>=.08)item.section.label="Bridge";
+  else if(item.index>1&&item.index<sections.length-2&&(Math.max(prevDistance,nextDistance)>=.25||a>=.08))item.section.label="Bridge";
  }
 }
 export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100):{
