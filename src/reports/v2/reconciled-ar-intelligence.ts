@@ -154,8 +154,10 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
     !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|F0 candidates:|Signal-active intervals:|Provisional arrangement:|Detected transition markers:/i.test(line)
   );
   const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
+  const phraseReview = signal.vocalActivityIntervals.slice(0, 3).map(item => formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds));
+  const transitionReview = signal.detectedTransitions.slice(0, 3).map(item => item.id + " " + formatSeconds(item.timestampSeconds));
   const signalRisks = hasSignalCues
-    ? ["Signal-derived vocal and arrangement cues are provisional and require human listening confirmation."]
+    ? ["Review inferred vocal phrases " + phraseReview.join(", ") + (transitionReview.length ? " and section markers " + transitionReview.join(", ") : "") + " by listening; these cues are not confirmed vocal or section labels."]
     : [];
   const fixture = evidence.fixture === true;
   const safeStrengths = fixture ? [] : strengths;
