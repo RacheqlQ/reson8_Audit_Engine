@@ -5,6 +5,21 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
+describe("Phillo signal and cover rendering regressions", () => {
+  it("keeps the signed integrated loudness and normalized arrangement copy", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
+      .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
+    expect(loudness).toMatch(/^-11\.4 LUFS/);
+    const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
+    expect(positioning).toContain("Normalized macro arrangement");
+    expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
+    const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
+    expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
+    expect(swot).toContain("Vocal-like activity spans 41.4%");
+  });
+});
+
 describe("arrangement section normalization", () => {
   it("clips overlapping section estimates and merges adjacent duplicate labels", () => {
     const sections = reportV2Render.normalizeArrangementSections([
