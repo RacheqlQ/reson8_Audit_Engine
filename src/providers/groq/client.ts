@@ -1122,11 +1122,10 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if (reasoningEffort) requestBody.reasoning_effort = reasoningEffort;
     // prompt_only deliberately omits response_format. The exact schema is still
     // supplied to the model, and no response is accepted without local Zod checks.
-    // Use a conservative 3-bytes-per-token estimate over the complete serialized
-    // prompt and structured-output schema. Production telemetry showed the former
-    // 2-byte estimate was roughly 2x actual prompt usage for this JSON workload;
-    // 3 bytes remains above observed usage while reserving room for valid output.
-    // The 256-token allowance covers framing.
+    // Use the conservative 2-bytes-per-token estimate over the complete
+    // serialized prompt and structured-output schema, plus 256 framing tokens.
+    // The same estimator is used by preflight, diagnostics and regression tests
+    // so no provider request can bypass the configured total-token ceiling.
     let estimatedInputTokens = estimatePromptInputTokens(messages, requestBody.response_format);
     const sectionOutputBudget = adaptiveCompletionTokenBudget;
     const sharedTotalBudgetApplies = providerName === "groq" || providerName === "gemini";
