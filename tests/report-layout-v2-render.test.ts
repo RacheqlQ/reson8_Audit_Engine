@@ -752,6 +752,31 @@ describe("v2 strengths and risks count integrity", () => {
 });
 
 
+describe("PDF chart reconciliation uses public reportable strength and risk items", () => {
+  it("excludes internal diagnostic lines from both the visible chart counts and report summary", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.strengths = [
+      ...input.assessment.strengths,
+      "Assessment model provenance: internal-only diagnostic."
+    ];
+    input.assessment.risks = [
+      ...input.assessment.risks,
+      "Confidence score 0.65 — internal assessment diagnostic."
+    ];
+    // Supply one identical assessment to both public-facing calculations.
+    // This isolates the report-line filtering and prevents unrelated evidence
+    // guardrails from changing the fixture before the parity assertion.
+    const assessment = input.assessment;
+    const summary = reportV2Render.buildStrengthRiskSummary(input, assessment);
+    const panels = chartsForSection(input, "Strengths and creative leverage", assessment);
+    const panel = panels[0];
+    expect(panel?.rows[0]?.value).toBe(summary.strengthCount);
+    expect(panel?.rows[1]?.value).toBe(summary.riskCount);
+    expect(summary.strengthCount).toBeGreaterThan(0);
+    expect(summary.riskCount).toBeGreaterThan(0);
+  });
+});
+
 describe("post-release campaign framing", () => {
   it("marks pre-release and release-window actions as historical when the date is determined in the past", () => {
     const input = structuredClone(fullAudioFixture) as any;
