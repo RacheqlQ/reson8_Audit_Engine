@@ -189,7 +189,7 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  drawWrapped(page,value,x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
 function card(page:PDFPage,x:number,top:number,width:number,title:string,body:string[],fonts:Fonts,opts:{accent?:typeof C.teal;height?:number;provenance?:string;compact?:boolean}={}):number{
- const compact=opts.compact===true,pad=compact?8:12,titleH=compact?11:14,bodyFont=compact?7.3:8.4,bodyLine=compact?9:11,bodyGap=compact?3:5,provenanceFont=compact?6.2:7,provenanceLine=compact?7.5:9,titleFont=compact?6.4:7;
+ const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=compact?5.8:8.4,bodyLine=compact?6.8:11,bodyGap=compact?1.2:5,provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?5.8:7;
  const bodyW=width-pad*2;
  const chunks=body.map(t=>wrap(t,fonts.regular,bodyFont,bodyW));
  const bodyHeight=chunks.reduce((n,lines)=>n+lines.length*bodyLine+bodyGap,0);
