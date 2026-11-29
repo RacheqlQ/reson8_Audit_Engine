@@ -1145,8 +1145,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         // ladder only runs when normal compaction fails to reach its target,
         // shortens verbose free-form values in bounded steps, keeps every key,
         // source label, status, measured scalar and exact field minimum, and
-        // stops as soon as the target is reached. Gemini keeps its own path.
-        allowDeepValueCompaction: providerName === "groq",
+        // Large uploaded-master sections can otherwise be rejected by
+        // preflight before either provider receives a request. Apply the same
+        // bounded serialization-only ladder to Groq and Gemini; it shortens
+        // verbose free-form values while preserving mandatory section minima
+        // and locally validated output contracts.
+        allowDeepValueCompaction: sharedTotalBudgetApplies,
       });
       estimatedInputTokens = compacted.after;
       let compactionPass = 1 + compacted.deepCompactionPasses;
