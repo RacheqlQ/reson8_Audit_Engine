@@ -9,6 +9,7 @@ import { hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../e
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { coalesceVocalPhrases, consolidateMacroSections, rebuildMacroTransitions } from "./signal-post-processing.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=260,SNAPSHOT_OVERVIEW_HEIGHT=105;
@@ -801,10 +802,13 @@ function formatSnapshotTime(seconds:number):string{
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
- const sections=hasMasterAudio?arr(analysis.inferredSections).slice(0,64).map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds):[];
- const transitions=hasMasterAudio?arr(analysis.detectedTransitions).slice(0,16).map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)):[];
- const intervals=hasMasterAudio?arr(analysis.vocalActivityIntervals).slice(0,64).map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds):[];
- const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
+ const rawSections=hasMasterAudio?arr(analysis.inferredSections).map(value=>rec(value)).filter(item=>typeof item.label==="string"&&finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds).map(item=>({label:String(item.label),startSeconds:Number(item.startSeconds),endSeconds:Number(item.endSeconds)})):[];
+ const rawIntervals=hasMasterAudio?arr(analysis.vocalActivityIntervals).map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds).map(item=>({startSeconds:Number(item.startSeconds),endSeconds:Number(item.endSeconds)})):[];
+ const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...rawSections.map(item=>item.endSeconds));
+ const sections=consolidateMacroSections(rawSections,duration,8,9);
+ const intervals=coalesceVocalPhrases(rawIntervals,1.5,8);
+ const rawTransitions=hasMasterAudio?arr(analysis.detectedTransitions).map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)).map((item,index)=>({id:String(item.id??("T"+(index+1))),timestampSeconds:Number(item.timestampSeconds),fromLabel:String(item.fromLabel??"Section"),toLabel:String(item.toLabel??"Section"),reason:String(item.reason??"Structural change")})):[];
+ const transitions=rebuildMacroTransitions(sections,rawTransitions,8);
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
  const vocalDetected=hasMasterAudio&&analysis.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0;
  const pitch=hasMasterAudio&&finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null;
