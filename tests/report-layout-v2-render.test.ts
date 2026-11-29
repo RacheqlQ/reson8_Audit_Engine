@@ -360,7 +360,7 @@ describe("v2 cover tempo label", () => {
       },
     };
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM · CANDIDATE");
+    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM CANDIDATE");
   });
 });
 
