@@ -875,11 +875,9 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
  page.drawText(block.label,{x:x+pad,y:top-17,size:7,font:fonts.bold,color:C.muted});
  if(isLoudness){
   const loudnessValue=parts[0]??"NOT ANALYSED";
-  if(/^-\d/.test(loudnessValue)){
-   const signWidth=fonts.bold.widthOfTextAtSize("-",12);
-   page.drawText("-",{x:x+pad+1,y:top-48,size:12,font:fonts.bold,color:C.ink});
-   page.drawText(loudnessValue.slice(1),{x:x+pad+1+signWidth+0.5,y:top-48,size:12,font:fonts.bold,color:C.ink});
-  }else page.drawText(loudnessValue,{x:x+pad+1,y:top-48,size:12,font:fonts.bold,color:C.ink});
+  // Draw the signed value as one text run to preserve the minus glyph in
+  // both visual rendering and PDF text extraction.
+  page.drawText(loudnessValue,{x:x+pad+1,y:top-48,size:12,font:fonts.bold,color:C.ink});
   parts.slice(1,4).forEach((part,index)=>{
    const col=index%2,row=Math.floor(index/2);
    drawWrapped(page,part,x+pad+col*(bodyWidth/2+2),top-66-row*11,bodyWidth/2-4,fonts.regular,5.7,C.muted,6.3);
