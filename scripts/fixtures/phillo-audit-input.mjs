@@ -40,7 +40,9 @@ export const philloAuditInput = {
         "url": "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222",
         "status": "recognized",
         "platform": "apple_music",
-        "catalogId": "1834560222"
+        "catalogId": "1834560222",
+        "reason": "Apple Music recognized the submitted catalogue link.",
+        "canonicalUrl": "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222"
       }
     ],
     "reconciliation": {
