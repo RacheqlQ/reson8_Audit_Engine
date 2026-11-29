@@ -450,6 +450,130 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  return lines.length?lines:["No song-key result is available from the supplied recording."];
 }
 
+export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
+ const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
+ const supplied=str(assessment.executiveSummary,"");
+ const release=buildReleaseDateStatus(input);
+ const releaseClause=release.verdict==="DETERMINED"
+  ?"Release date DETERMINED: "+release.date+" ("+release.source+"); this is a post-release catalogue and reactivation opportunity."
+  :"Release-date reconciliation remains a diligence item; timing is not assumed.";
+ const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
+ if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
+  return releaseClause+" "+supplied+" "+signalClause;
+ const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording"),album=str(evidence.album,"");
+ const genre=str(evidence.genre,"");
+ const audioDetails=[
+  data.tempo.value!==null?"measured tempo "+data.tempo.value+" BPM":null,
+  data.key.value!==null?"audio-derived key "+data.key.value:null,
+  typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
+ ].filter((value):value is string=>Boolean(value));
+ return "This A&R review of "+artist+"'s "+title+(album?" from "+album:"")+" combines the supplied recording analysis with source-returned catalogue identity. "+releaseClause+" "+(genre?"The provider-returned genre context is "+genre+". ":"")+"Available audio observations include "+(audioDetails.join(", ")||"the recording descriptors available in this audit")+". "+signalClause+" The market position is a PROPOSED strategic thesis, not a claim of verified audience demand or commercial performance.";
+}
+
+export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
+ const signal=buildArIntelligence(input).vocalCadence,findings=signal.findings;
+ const primary=findings.find(line=>/^Vocal-band activity proxy:/.test(line))
+  ??findings.find(line=>/^F0 candidates:/.test(line))
+  ??findings.find(line=>!/^HEURISTIC_SIGNAL_DERIVED/.test(line))
+  ??"Signal descriptors are not determined.";
+ const intervals=signal.vocalActivityIntervals.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
+ const transitions=signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds));
+ return "Signal-derived vocal/cadence proxy: "+primary+(intervals.length?" Active intervals: "+intervals.join(", ")+".":"")+(transitions.length?" Transitions: "+transitions.join(", ")+".":"")+" [HEURISTIC_SIGNAL_DERIVED; not proof of human vocals].";
+}
+
+export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
+ const discovery=rec(rec(input.evidence).playlistDiscovery);
+ const outcomes=arr(discovery.outcomes).map(value=>rec(value));
+ if(!outcomes.length) {
+  return ["Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."];
+ }
+ return outcomes.flatMap(outcome=>{
+  const provider=outcome.provider==="spotify"?"Spotify":outcome.provider==="apple_music"?"Apple Music":str(outcome.provider,"DSP provider");
+  const status=str(outcome.status,"unavailable");
+  const reason=str(outcome.reason,"No provider reason was persisted.");
+  if(status==="not_configured"||status==="unavailable") {
+   return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
+  }
+  if(status==="partial")return [provider+" provider partially available: "+reason];
+  return [];
+ });
+}
+
+export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
+ const intelligence = buildArIntelligence(input);
+ const labels = [
+  "1. Sonic/groove identity: ", "2. Hook/arrangement arc: ", "3. Mix/master readiness: ",
+  "4. Primary/adjacent lanes: ", "5. Audience/territories: ", "6. Catalogue/release status: ",
+  "7. Marketing/rollout: ", "8. Next decision trigger: "
+ ];
+ return intelligence.answers.map((item,index) => {
+  const answer=item.answer.replace(/\\s+/g," ").trim();
+  const limit=index===5?92:86;
+  const compact=answer.length>limit?answer.slice(0,limit-3).trimEnd()+"...":answer;
+  return (labels[index]??item.question+" ")+compact;
+ });
+}
+
+export function buildSwotSmartLines(input: AuditReportInput): string[] {
+ const intelligence = buildReconciledArIntelligence({
+  evidence: rec(input.evidence), sonicDna: rec(input.sonicDna),
+  assessment: rec(input.assessment), generatedAt: input.generatedAt
+ });
+ const compact = (value: string, max = 68) => value.length > max ? value.slice(0, max - 3).trimEnd() + "..." : value;
+ const swot = intelligence.swot.map(group =>
+  group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
+ );
+ const smart = intelligence.smartActions.map(action =>
+  action.window + " — Specific: " + compact(action.specific, 54)
+  + " Measurable: " + compact(action.measurable, 54)
+  + " Achievable: " + compact(action.achievable, 38)
+  + " Relevant: " + compact(action.relevant, 38)
+  + " Time-bound: " + compact(action.timeBound, 38)
+ );
+ return [...swot, ...smart];
+}
+
+export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
+ const strategy=rec(input.marketPlacement?.commercialStrategy);
+ if(!Object.keys(strategy).length)return [];
+ const coverage=rec(input.marketPlacement?.isrcCoverage);
+ const primary=rec(strategy.primaryLane);
+ const adjacent=arr(strategy.adjacentLanes).map(value=>str(rec(value).label,"")).filter(Boolean);
+ const kpis=arr(strategy.kpis).map(value=>rec(value));
+ const readiness=arr(strategy.readinessActions).map(value=>str(value,"")).filter(Boolean);
+ return [
+  "Commercial thesis: PROPOSED · "+str(primary.label,"Lane not established")+"; adjacent tests: "+(adjacent.join(", ")||"not yet established")+".",
+  "ISRC/catalogue coverage: "+str(coverage.status,"ISRC_UNRESOLVED")+" · "+str(coverage.catalogPresenceTier,"NO_CATALOG_MATCH")+" · platforms "+(arr(coverage.matchedPlatforms).map(v=>str(v,"")).filter(Boolean).join(", ")||"none verified")+".",
+  "Release lifecycle: "+str(strategy.releaseLifecycle,"UNKNOWN")+" · release-date verdict "+str(strategy.releaseDateVerdict,"UNDETERMINED")+".",
+  ...(readiness.length?["Commercial readiness: "+readiness.slice(0,2).join(" ")]:[]),
+  ...(kpis.length?["Verification gates: "+kpis.slice(0,3).map(item=>str(item.metric,"Metric")+ " — "+str(item.target,"Target")).join("; ")]:[]),
+ ];
+}
+
+export function buildPositioningLines(input: AuditReportInput): string[] {
+ const evidence = rec(input.evidence), assessment = sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const lines: string[] = [...buildCommercialStrategyLines(input)];
+ const genre = str(evidence.genre, "");
+ const genreSource = str(evidence.genreSource ?? evidence.genreProvider ?? evidence.genreProvenance, "");
+ if (genre) {
+  lines.push(genreSource
+   ? "Primary lane: " + genre + " · Provider-backed (" + genreSource + ")"
+   : "Genre direction: " + genre + " · PROPOSED");
+ }
+ const hypotheses = arr(assessment.laneHypotheses).map(value => str(value, "")).filter(Boolean);
+ const adjacent = arr(assessment.adjacentLanes).map(value => str(value, "")).filter(Boolean);
+ if (hypotheses.length) lines.push("Related styles to review: " + hypotheses.join("; "));
+ if (adjacent.length) lines.push("Other styles to consider: " + adjacent.join("; "));
+ if (!lines.length) {
+  lines.push("PROPOSED market thesis: use the reconciled recording identity and measured sonic profile to test a differentiated Afro-influenced positioning direction with specialist curators and independent partners.");
+  lines.push("Validation route: verify platform genre attribution, build a source-backed comparable-recording shortlist, and test the proposition through human-reviewed curator and creator outreach.");
+  lines.push("Evidence boundary: this is a strategic proposition, not proof of audience overlap, commercial reach, listener demand or campaign performance.");
+ }
+ const basis = str(assessment.positioningBasis ?? assessment.positioningRationale, "");
+ if (basis) lines.push("Positioning basis: " + basis);
+ return lines;
+}
+
 export function buildEvidenceLedgerSummary(labels: Array<{ label: string }>): string {
  const counts = countEvidenceLayers(labels);
  return "Measured: " + counts.OBSERVED
