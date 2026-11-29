@@ -1546,7 +1546,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    // The fit guard below still fails closed when the complete chart cannot fit.
    const originalPositioning=rec(rec(source.assessment).aAndRPositioning);
    const chartAssessment={...safeAssessment,aAndRPositioning:{...rec(safeAssessment.aAndRPositioning),...originalPositioning}};
-   for(const panel of chartsForSection(input,chartSection,chartAssessment as AuditReportInput["assessment"])){
+   const chartInput={...input,assessment:chartAssessment as AuditReportInput["assessment"]};
+   for(const panel of chartsForSection(chartInput,chartSection,chartAssessment as AuditReportInput["assessment"])){
     const evidenceErrors=chartEvidenceIntegrityErrors(panel);
     if(evidenceErrors.length)throw new Error("Report chart evidence integrity failed for "+panel.title+": "+evidenceErrors.join("; "));
     const panelHeight=chartPanelHeight(panel.kind,panel.rows,W-2*M),panelTop=chartCursor;
