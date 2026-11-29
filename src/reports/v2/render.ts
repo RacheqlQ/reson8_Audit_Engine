@@ -35,6 +35,8 @@ export function normalizePdfText(value:string):string {
   .replace(/→|⇒|➜/g,"->")
   .replace(/\b(a)\s+\1\b/gi,"$1")
   .replace(/\buploaded mas\b/gi,"uploaded master")
+  .replace(/True peak violation of ([+-]?\\d+(?:\\.\\d+)?) dBFS/gi,"True peak measures +$1 dBFS; compare against the -1.0 dBTP delivery target")
+  .replace(/safe ceiling of -1\\.0 dBFS/gi,"delivery target of -1.0 dBTP")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
