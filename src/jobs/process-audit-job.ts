@@ -784,6 +784,15 @@ export async function processAuditJob(
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
       ],
+      ...(deps.recognitionProviderStatus && deps.recognitionProviderStatus !== "available" ? {
+        metadataSourcesUnavailable: [{
+          provider: "audd",
+          status: deps.recognitionProviderStatus,
+          reason: deps.recognitionProviderStatus === "disabled"
+            ? "AudD recognition is disabled by provider policy."
+            : "AudD recognition is not configured.",
+        }],
+      } : {}),
       // This collection is deliberately restricted to the links supplied by
       // the user. ISRC discovery contributes reconciled field provenance but
       // does not masquerade as a submitted DSP link in reports or coverage charts.
