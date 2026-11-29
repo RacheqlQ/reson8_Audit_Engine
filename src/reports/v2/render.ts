@@ -87,10 +87,26 @@ function normalizeArrangementSections(values:unknown[]):Array<Record<string,unkn
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
- for(const item of sorted){const start=Number(item.startSeconds),end=Number(item.endSeconds),label=normalizeArrangementLabel(str(item.label,"Section"));
+ for(const item of sorted){
+  const start=Math.max(0,Number(item.startSeconds)),end=Number(item.endSeconds),label=normalizeArrangementLabel(str(item.label,"Section"));
   const previous=merged[merged.length-1];
   if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
-  else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
+  else merged.push({...item,index:merged.length+1,startSeconds:previous?Math.max(start,Number(previous.endSeconds)):start,endSeconds:end,label});
+ }
+ // Collapse rapid 2–7 second novelty labels into their neighbouring musical
+ // block. Keep the first/last musical identity, but avoid a stream of tiny
+ // labels that cannot be read or distinguished on an A4 timeline.
+ for(let index=0;index<merged.length&&merged.length>5;){
+  const current=merged[index],duration=Number(current.endSeconds)-Number(current.startSeconds);
+  if(duration>=8){index++;continue;}
+  if(index===0){
+   merged[1]!.startSeconds=Number(current.startSeconds);
+   merged.splice(0,1);
+  }else{
+   merged[index-1]!.endSeconds=Math.max(Number(merged[index-1]!.endSeconds),Number(current.endSeconds));
+   merged.splice(index,1);
+   index=Math.max(0,index-1);
+  }
  }
  const capped=merged.slice(0,9);
  if(merged.length>9&&capped.length===9)capped[8]!.endSeconds=merged[merged.length-1]!.endSeconds;
