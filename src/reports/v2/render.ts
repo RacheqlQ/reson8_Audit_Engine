@@ -30,6 +30,7 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2013\u2014]/g,"-")
   .replace(/\u2026/g,"...")
+  .replace(/→/g,"->")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
@@ -37,6 +38,28 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
+function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.5):Array<{startSeconds:number;endSeconds:number}>{
+ const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
+  .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
+  .sort((a,b)=>a.startSeconds-b.startSeconds);
+ const merged:Array<{startSeconds:number;endSeconds:number}>=[];
+ for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
+ return merged;
+}
+function normalizeArrangementSections(values:unknown[],minimumSectionSeconds=12):Array<Record<string,unknown>>{
+ const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
+  .sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
+ const merged:Array<Record<string,unknown>>=[];
+ for(const item of sorted){const start=Number(item.startSeconds),end=Number(item.endSeconds),label=str(item.label,"Section");
+  const previous=merged[merged.length-1];
+  if(previous&&(previous.label===label||start-Number(previous.startSeconds)<minimumSectionSeconds)){
+   previous.endSeconds=Math.max(Number(previous.endSeconds),end);
+   if(previous.label!==label&&label==="Final chorus")previous.label=label;
+  }else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
+ }
+ return merged.slice(0,9).map((item,index)=>({...item,index:index+1}));
+}
+
 function completeCardCopy(value:string,max=150):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
@@ -118,7 +141,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const keyStatus=resolution.status==="CONFIRMED"||data.key.value!==null?"CONFIRMED":hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":"NOT ANALYSED";
  const keyDisplay=keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Possible: "+keyBase:"Not analysed";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
- const lufs=finite(audio.loudnessLufs)?signed(audio.loudnessLufs)+" LUFS":"NOT ANALYSED";
+ const lufs=finite(audio.loudnessLufs)?(audio.loudnessLufs>0?"-"+Math.abs(audio.loudnessLufs).toFixed(1):signed(audio.loudnessLufs))+" LUFS":"NOT ANALYSED";
  const sub=[
   finite(audio.truePeakDbfs)?"True peak "+signed(audio.truePeakDbfs)+" dBFS":null,
   finite(audio.rmsLevelDbfs)?"RMS "+signed(audio.rmsLevelDbfs)+" dBFS":null,
@@ -416,7 +439,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput, data: Repor
  const agreement = finite(resolution.windowAgreement) ? " ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)" : "";
  return intelligence.answers.map((item,index) => {
   let answer=item.answer.replace(/\\s+/g," ").trim();
-  if (/Tempo is not confirmed/i.test(answer) && /CANDIDATE/i.test(tempo)) answer=answer.replace(/Tempo is not confirmed\.?/i,"Measured candidate tempo: "+tempo.replace(/\s*·\s*CANDIDATE/i," BPM candidate")+".");
+  if (/Tempo is not confirmed/i.test(answer) && /CANDIDATE/i.test(tempo)) answer=answer.replace(/Tempo is not confirmed\.?/i,"Measured candidate tempo: "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+".");
   if (/Key is not confirmed/i.test(answer) && /^Possible:/i.test(key)) answer=answer.replace(/Key is not confirmed\.?/i,"Provisional tonal centre: "+key.replace(/^Possible:\s*/i,"")+agreement+".");
   return (labels[index]??item.question+" ")+completeCardCopy(answer,150);
  });
@@ -448,7 +471,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   + " Relevant: " + compact(action.relevant, 38)
   + " Time-bound: " + compact(action.timeBound, 38)
  );
- return [...swot, ...smart].map(line=>line.replace(/Tempo and (?:reliability )?metrics could not be fully determined[^.]*\.?/i, (()=>{const tempo=buildCoverTempoLabel(adaptReportV2(input),input);const key=buildCoverKeyLabel(input,adaptReportV2(input));return /CANDIDATE/i.test(tempo)?"Measured tempo candidate "+tempo.replace(/\s*·\s*CANDIDATE/i," BPM")+"; "+key.replace(/^Possible:\s*/i,"provisional tonal centre ")+".":"Tempo and tonal evidence require human review."})()));
+ return [...swot, ...smart].map(line=>line.replace(/Tempo and (?:reliability )?metrics could not be fully determined[^.]*\.?/i, (()=>{const tempo=buildCoverTempoLabel(adaptReportV2(input),input);const key=buildCoverKeyLabel(input,adaptReportV2(input));return /CANDIDATE/i.test(tempo)?"Measured tempo candidate "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+"; "+key.replace(/^Possible:\s*/i,"provisional tonal centre ")+".":"Tempo and tonal evidence require human review."})()));
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const strategy=rec(input.marketPlacement?.commercialStrategy);
@@ -818,9 +841,9 @@ function formatSnapshotTime(seconds:number):string{
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
- const sections=hasMasterAudio?arr(analysis.inferredSections).slice(0,64).map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds):[];
- const transitions=hasMasterAudio?arr(analysis.detectedTransitions).slice(0,16).map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)):[];
- const intervals=hasMasterAudio?arr(analysis.vocalActivityIntervals).slice(0,64).map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds):[];
+ const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
+ const transitions=hasMasterAudio?arr(analysis.detectedTransitions).map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)).slice(0,3):[];
+ const intervals=hasMasterAudio?normalizeVocalIntervals(arr(analysis.vocalActivityIntervals)):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
  const vocalDetected=hasMasterAudio&&analysis.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0;
@@ -857,7 +880,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
    const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
    draw3DSolidBar(page,bx,barY,bw,14,colorFor(str(section.label,"Section")));
-   if(bw>24)page.drawText(String(section.label??("Section "+(index+1))).slice(0,16),{x:bx+2,y:barY+4,size:4.7,font:fonts.bold,color:C.white});
+   if(bw>42){const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental").slice(0,13);const labelWidth=fonts.bold.widthOfTextAtSize(label,4.4);page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+4,size:4.4,font:fonts.bold,color:C.white});}
   });
  }else page.drawText(hasMasterAudio?"Section boundaries not confidently inferred":"Not analysed — no uploaded master signal supplied",{x:left+5,y:barY+4,size:5,font:fonts.italic,color:C.muted});
  page.drawText(hasMasterAudio?"0:00":"Time unavailable",{x:left,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
@@ -876,7 +899,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   draw3DSolidBar(page,left+78+start/duration*(barWidth-78),vocalY,Math.max(1,(end-start)/duration*(barWidth-78)),5,C.teal);
  });
  const intervalText=!hasMasterAudio?"Not analysed — no uploaded master signal supplied.":intervals.length
-  ?intervals.slice(0,5).map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")+(intervals.length>5?" · +"+(intervals.length-5)+" more":"")
+  ?intervals.slice(0,8).map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")+(intervals.length>8?" · +"+(intervals.length-8)+" more":"")
   :"No active intervals · "+String(analysis.analysisReason??"Low vocal-band activity or insufficient PCM quality.").slice(0,118);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
  const legend=[["Intro/Outro",C.teal],["Verse",C.teal],["Pre-chorus",C.gold],["Chorus",C.coral],["Bridge",C.muted],["Instrumental/solo",C.muted],["Breakdown/drop",C.amber],["Vocal activity",C.teal]] as Array<[string,typeof C.teal]>;
