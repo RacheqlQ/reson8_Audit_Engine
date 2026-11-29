@@ -500,8 +500,9 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const pitch=finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null;
  const phrases=normalizeVocalIntervals(arr(analysis.vocalActivityIntervals));
  const phraseText=phrases.length?" across "+Math.min(8,phrases.length)+" coalesced active phrases":"";
- const activity=presence===null?"Signal-derived mid-band activity was not measurable.":"Signal-derived mid-band activity appears in "+presence.toFixed(1)+"% of analysed windows"+phraseText+".";
- const periodicity=pitch===null?"No stable periodicity estimate is available.":"The median periodicity estimate is "+Math.round(pitch)+" Hz (F3-equivalent); this is not a validated singer pitch.";
+ const activity=presence===null?"Vocal-band activity was not measurable.":"Inferred lead-vocal presence spans "+presence.toFixed(1)+"% of the arrangement"+phraseText+".");
+ const midi=pitch===null?null:Math.round(69+12*Math.log2(pitch/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=midi===null?"":notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
+ const periodicity=pitch===null?"No stable periodicity estimate is available.":"The median periodicity candidate is "+Math.round(pitch)+" Hz ("+register+" register); this is not a confirmed singer pitch.";
  return activity+" "+periodicity+" Inferred from the stereo master; human listening is required to confirm vocal identity and phrasing.";
 }
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
