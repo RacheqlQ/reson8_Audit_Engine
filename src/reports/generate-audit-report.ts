@@ -489,7 +489,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="Sonic DNA and technical profile")return [
   {
    title:"Sonic DNA dashboard",kind:"sonic",evidenceClass:"measured",unavailable:!hasAudio,
-   rows:sonicDashboardRowsForReport(s,hasAudio).map(row=>row.label==="TEMPO BPM"&&tempoReliable?{...row,label:row.label+" · CONFIRMED"}:row.label==="KEY / MODE"&&keyReliable?{...row,label:row.label+" · CONFIRMED"}:row),
+   rows:sonicDashboardRowsForReport(s,hasAudio).map(row=>row.label==="TEMPO BPM"&&hasAudio&&tempoReliable?{...row,label:row.label+" · CONFIRMED"}:row.label==="KEY / MODE"&&hasAudio&&keyReliable?{...row,label:row.label+" · CONFIRMED"}:row),
    shows:"Supported tempo and song-key findings, plus direct loudness and signal-level measurements from the uploaded master.",cantShow:"Audience demand, listener response, mastering quality or commercial performance.",evidenceRefs:["sonicDna"]
   },
   {
