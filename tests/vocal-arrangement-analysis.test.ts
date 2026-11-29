@@ -21,14 +21,15 @@ function join(...parts: Float32Array[]): Float32Array {
   return output;
 }
 
-function voicedTone(fundamentalHz: number, seconds: number, sampleRate = 16_000): Float32Array {
+function voicedTone(fundamentalHz: number, seconds: number, sampleRate = 16_000, modulationHz = 4): Float32Array {
   const samples = new Float32Array(Math.floor(seconds * sampleRate));
   const harmonics = [1, 0.65, 0.38, 0.2, 0.1];
   for (let i = 0; i < samples.length; i++) {
     const time = i / sampleRate;
+    const syllabicEnvelope = 0.55 + 0.45 * Math.sin(2 * Math.PI * modulationHz * time);
     samples[i] = harmonics.reduce((sum, amplitude, index) =>
       sum + amplitude * Math.sin(2 * Math.PI * fundamentalHz * (index + 1) * time), 0
-    ) * 0.08;
+    ) * 0.08 * syllabicEnvelope;
   }
   return samples;
 }
@@ -57,7 +58,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
   });
 
 
-  it("keeps vocal phrases separate when the silent gap exceeds the 1.5-second merge window", () => {
+  it("does not bridge breath or instrumental gaps longer than 1.2 seconds", () => {
     const windows: AnalysisWindow[] = [
       { startSeconds: 0, endSeconds: 0.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
       { startSeconds: 2.1, endSeconds: 2.6, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
@@ -93,7 +94,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.transitions.every(item => item.reason.length > 0 && item.fromLabel.length > 0 && item.toLabel.length > 0)).toBe(true);
   });
 
-  it("returns bounded signal-derived vocal activity and candidate F0 on a tonal master", () => {
+  it("rejects a static sustained harmonic tone without syllabic modulation", () => {\n    const result = analyzeVocalArrangement(voicedTone(220, 4, 16_000, 0), 16_000, 1);\n    expect(result.vocalActivityIntervals).toEqual([]);\n    expect(result.vocalPresencePct).toBe(0);\n  });\n\n  it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
     const sampleRate = 16_000;
     const samples = join(voicedTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
