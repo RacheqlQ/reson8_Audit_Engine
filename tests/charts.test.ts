@@ -5,6 +5,23 @@ import { checkLayout, reconciledAssessmentItems } from "../src/reports/generate-
 import { fullAudioFixture, partialAudioFixture, metadataOnlyFixture, longFormAudioFixture, sampleReportInput } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 
+describe("DSP playlist matrix layout", () => {
+  it("keeps the third Global African Soundscapes row above the WHAT IT SHOWS divider", () => {
+    const rows: ChartRow[] = [
+      { label: "Late Night R and B Essentials", value: "Human-reviewed hook", rationale: "Verify current editorial fit." },
+      { label: "Afro-R&B New Releases", value: "Human-reviewed hook", rationale: "Verify current editorial fit." },
+      { label: "Global African Soundscapes", value: "Human-reviewed hook", rationale: "Verify current editorial fit." },
+    ];
+    const rects = chartPanelLayoutRects("matrix", rows);
+    const thirdRow = rects.find(rect => rect.id === "label-matrix-row-2-0");
+    const divider = rects.find(rect => rect.id === "shape-caption-divider");
+    expect(thirdRow).toBeDefined();
+    expect(divider).toBeDefined();
+    expect(thirdRow!.y).toBeGreaterThan(divider!.y + divider!.height);
+    expect(chartPanelLayoutErrors("matrix", rows)).toEqual([]);
+  });
+});
+
 describe("strength and risk chart count reconciliation", () => {
   it("retains complete source counts while limiting visible detail to ten items per group", () => {
     const strengths = reconciledAssessmentItems([
