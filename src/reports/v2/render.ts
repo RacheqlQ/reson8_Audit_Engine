@@ -625,12 +625,13 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   "Time-bound: Review progress at days 30, 60 and 90; record evidence-backed next actions."
  ];
  const smartHasEvidence=intelligence.smartActions.some(action=>[action.specific,action.measurable,action.achievable,action.relevant,action.timeBound].some(value=>value&&!isPlaceholder(value)));
+ const cleanSmartAction = (value: unknown) => str(value,"").replace(/Human-review intervals?[^.]*\.?/gi,"Human-review the merged vocal phrases and normalized macro section boundaries before selecting hook-led cutdowns.").replace(/(?:intervals?\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}(?:\s*,?\s*(?:and\s*)?(?:transitions?\s*)?T\d+\s+\d{1,2}:\d{2})*/g,"the merged vocal phrases and normalized macro section boundaries");
  const smart = smartHasEvidence ? intelligence.smartActions.map(action =>
-  str(action.window,"SMART action") + " — Specific: " + compact(isPlaceholder(action.specific)?smartFallback[0]!.replace(/^SMART ACTION — Specific: /,""):action.specific, 100)
-  + " Measurable: " + compact(isPlaceholder(action.measurable)?smartFallback[1]!.replace(/^Measurable: /,""):action.measurable, 100)
-  + " Achievable: " + compact(isPlaceholder(action.achievable)?smartFallback[2]!.replace(/^Achievable: /,""):action.achievable, 100)
-  + " Relevant: " + compact(isPlaceholder(action.relevant)?smartFallback[3]!.replace(/^Relevant: /,""):action.relevant, 100)
-  + " Time-bound: " + compact(isPlaceholder(action.timeBound)?smartFallback[4]!.replace(/^Time-bound: /,""):action.timeBound, 100)
+  str(action.window,"SMART action") + " — Specific: " + compact(isPlaceholder(action.specific)?smartFallback[0]!.replace(/^SMART ACTION — Specific: /,""):cleanSmartAction(action.specific), 100)
+  + " Measurable: " + compact(isPlaceholder(action.measurable)?smartFallback[1]!.replace(/^Measurable: /,""):cleanSmartAction(action.measurable), 100)
+  + " Achievable: " + compact(isPlaceholder(action.achievable)?smartFallback[2]!.replace(/^Achievable: /,""):cleanSmartAction(action.achievable), 100)
+  + " Relevant: " + compact(isPlaceholder(action.relevant)?smartFallback[3]!.replace(/^Relevant: /,""):cleanSmartAction(action.relevant), 100)
+  + " Time-bound: " + compact(isPlaceholder(action.timeBound)?smartFallback[4]!.replace(/^Time-bound: /,""):cleanSmartAction(action.timeBound), 100)
  ) : smartFallback;
  return [...swot, ...smart].map(line=>normalizeTempoKeyCopy(line,input));
 }
