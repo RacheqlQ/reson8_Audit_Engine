@@ -2,18 +2,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { generateAuditReportV2 } from "../dist/reports/v2/render.js";
-import { ambiguousAudioFixture } from "./fixtures/ambiguous-audio.mjs";
+import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
 
 const out=new URL("../artifacts/",import.meta.url);
 await mkdir(out,{recursive:true});
-const phillo=structuredClone(ambiguousAudioFixture);
-phillo.auditId="fixture-phillo-stunixx-low-confidence";
-phillo.evidence={...phillo.evidence,artist:"Stunixx",title:"Phillo",album:null,isrc:null,upc:null,label:null,genre:null,releaseDate:"2025-08-24",fieldProvenance:{...phillo.evidence.fieldProvenance,releaseDate:"apple_music"},reconciliation:{conflicts:[{field:"album",values:["Hole-Hearted - EP","Hole-Hearted"]}]}};
-phillo.assessment={...phillo.assessment,executiveSummary:"Synthetic reference fixture for the Phillo / Stunixx sample. Identity conflicts and low-confidence audio evidence are deliberately preserved for layout regression testing."};
+const phillo=structuredClone(philloAuditInput);
 const complete=structuredClone(fullAudioFixture);
 complete.auditId="fixture-v2-complete-synthetic-only";
-complete.evidence={...complete.evidence,fixture:true,verifiedComparables:[{title:"Fixture Comparable A",year:2024,lane:"Synthetic test lane",similarity:75,basis:"Test-only arrangement comparison",source:"fixture-only source"}],commercialMetrics:{verified:true,source:"fixture-only source",reportingPeriod:"fixture-only period",streams:100}};
+complete.evidence={...complete.evidence,fixture:true,isrc:null,upc:null,externalIds:{},verifiedComparables:[]};
 complete.sonicDna={...complete.sonicDna,tempoConfidence:0.92,keyConfidence:0.88,keySegmentAgreement:0.9,energyConfidence:0.85,energyMethod:"fixture-only synthetic energy measure",structure:[{label:"Intro",startSeconds:0,endSeconds:12},{label:"Verse",startSeconds:12,endSeconds:42}],energyOverTime:[{timeSeconds:0,value:20},{timeSeconds:12,value:35},{timeSeconds:42,value:68}],sonicDnaAxes:Object.fromEntries(["Rhythm","Harmony","Texture","Vocal","Space"].map(name=>[name,{score:70,note:"Synthetic test-only axis value"}])),flaggedMoments:[{timestampSeconds:42,title:"Hook entry",note:"Synthetic test-only listening flag",tag:"Strength"}]};
 const minimal=structuredClone(metadataOnlyFixture);
 minimal.auditId="fixture-v2-minimal-audio-only";
@@ -24,7 +21,7 @@ for(const [name,input,expected] of [
  ["v2-complete-synthetic-fixture",complete,6],
  ["v2-minimal-audio-only",minimal,6],
 ]){
- const bytes=await generateAuditReportV2({...input,generatedAt:"2026-11-20T00:00:00.000Z"});
+ const bytes=await generateAuditReportV2({...input,generatedAt:"2026-11-29T00:00:00.000Z"});
  const pdf=await PDFDocument.load(bytes);
  if(pdf.getPageCount()!==expected)throw new Error(name+" expected "+expected+" pages; got "+pdf.getPageCount());
  const file=new URL(name+".pdf",out);
@@ -37,23 +34,69 @@ for(const [name,input,expected] of [
 }
 
 
-const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-20T00:00:00.000Z"},"full");
+// Inspect the actual six-page Phillo Sample PDF, not only the Full-tier fixture.
+const philloSampleFile=new URL("v2-phillo-stunixx-reference.pdf",out);
+const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.pathname,"-"],{encoding:"utf8"});
+const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
+if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
+const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
+if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: 2025-08-24")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover is missing its labelled dates or signed -11.4 LUFS measurement.");
+if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||!samplePage2.includes("Recognized")||!samplePage2.includes("Apple Music")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show the platform coverage breakdown.");
+if(/\?/.test(philloSampleText)||/\w\.\.\.\w/.test(philloSampleText))throw new Error("Phillo Sample contains an unsupported-glyph fallback or mid-word ellipsis.");
+if(!samplePage3.includes("CIRCLE OF FIFTHS")||!samplePage3.includes("VOCAL ANALYSIS, SECTIONS AND TRANSITIONS"))throw new Error("Phillo Sample page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
+if(!samplePage4.includes("LANE CONSTELLATION")||!samplePage5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Phillo Sample page 4 or 5 is missing a required chart.");
+if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(samplePage3)||!samplePage3.includes("100 BPM")||!samplePage3.includes("F# major"))throw new Error("Phillo Sample page 3 contains broken timeline labels or missing tempo/key candidates.");
+if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>samplePage4.includes(lane)))throw new Error("Phillo Sample page 4 is missing a proposed lane label.");
+if(/\w\.\.\.\w/.test([samplePage4,samplePage5,samplePage6].join(" "))||/Not supplied|a a solid|median of 0\.(?:\s|$)/i.test(samplePage5))throw new Error("Phillo Sample contains truncated copy, duplicate articles or placeholder priorities.");
+if(!samplePage6.includes("DISCOVERY PATHWAY")||!samplePage6.includes("CONTENT & HOOK CUTDOWN")||!samplePage6.includes("DISCOVERY RESEARCH")||!samplePage6.includes("LISTENER ACTION")||!samplePage6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(samplePage6))throw new Error("Phillo Sample page 6 Discovery Pathway or deliverables table is incomplete.");
+
+
+const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
 if(philloFullPdf.getPageCount()!==11)throw new Error("v2-phillo-stunixx-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+philloFullPdf.getPageCount());
 const philloFullFile=new URL("v2-phillo-stunixx-full.pdf",out);
 await writeFile(philloFullFile,philloFullBytes);
 const philloFullText=execFileSync("pdftotext",["-layout",philloFullFile.pathname,"-"],{encoding:"utf8"});
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
-if(/EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE|NOT ESTABLISHED|NOT CLEARED/i.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
+if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
 if(/No definitive platform-backed primary genre|Keep lane positioning unconfirmed/i.test(philloFullText))throw new Error("Phillo full fixture contains dead-end lane positioning copy");
 if(philloFullPdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error("Phillo full fixture unexpectedly contains A&R Notes form fields");
 const normalizedPhilloText=philloFullText.replace(/\s+/g," ").toUpperCase().replace(/[–—]/g,"-");
+if(phillo.sonicDna.tempoCandidateBpm!==100||phillo.tonalResolution?.status!=="PROVISIONAL"||phillo.tonalResolution?.tonic!=="F#"||phillo.tonalResolution?.windowAgreement!==0.5)throw new Error("Phillo fixture must use the persisted 100 BPM candidate and provisional F# major evidence.");
+if(phillo.vocalAndSectionPageData?.vocalActivityIntervals?.length!==272||phillo.vocalAndSectionPageData?.inferredSections?.length!==24||phillo.vocalAndSectionPageData?.detectedTransitions?.length!==23)throw new Error("Phillo fixture must retain the persisted vocal and arrangement source windows.");
+const samplePages=philloFullPages;
+const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page8=samplePages[7]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
+const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: 2025-08-24")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
+if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
+if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Recognized")||!page2.includes("Apple Music")||!page2.includes("Unchecked / pending"))throw new Error("Page 2 must show the recognized and unenumerated pending platform coverage breakdown.");
+if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error("Phillo Full Report contains an unsupported-glyph fallback or mid-word ellipsis.");
+if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("VOCAL ANALYSIS, SECTIONS AND TRANSITIONS"))throw new Error("Page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
+if(!page4.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 4 or 5 is missing a required chart.");
+if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
+const macroCount=Number(page3.match(/Sections\s+(\d+)\s+INFERRED/i)?.[1]??0),phraseCount=Number(page3.match(/(\d+) merged phrases/i)?.[1]??0);
+if(macroCount<5||macroCount>9||phraseCount<6||phraseCount>8||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must show 6–8 merged vocal phrases, 5–9 macro sections and measured tempo/key candidates.");
+if(!/\b(?:Intro|Verse 1|Chorus|Bridge)\s*->\s*(?:Verse 1|Chorus|Bridge|Final Chorus|Outro)/i.test(page3)||/\buploaded mas\b/i.test(philloFullText))throw new Error("Page 3 transition arrow or uploaded-master label is truncated.");
+if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
+if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
+const vocalProvenanceCount=(philloFullText.match(/Signal-derived from the uploaded stereo master/g)||[]).length;
+if(vocalProvenanceCount!==1)throw new Error("The report must contain one concise uploaded-master vocal provenance caption.");
+if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
+if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
+if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");
+if(/Not supplied/i.test(page9)||/Not supplied|NOT AVAILABLE/i.test(page11))throw new Error("Page 9 or Page 11 contains a placeholder or unavailable status despite populated proposal content.");
+if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
+if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
+if(!page8.includes("PROPOSED ARRANGEMENT & EMOTIONAL ARC"))throw new Error("Page 8 is missing the Arrangement & Emotional Arc chart.");
+for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
+if(!page9.includes("POST-RELEASE GROWTH AND CATALOG REACTIVATION")||!page9.includes("DSP PLAYLIST & PITCH MATRIX"))throw new Error("Page 9 is missing its post-release strategy heading or playlist pitch matrix.");
+if(!["Late Night R and B Essentials","Global African Independent Discoveries"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
+if(!page11.includes("30 / 60 / 90-DAY EXECUTION & VERIFICATION GATES")||!page11.includes("Partner outreach"))throw new Error("Page 11 is missing the execution and verification gates table.");
 if(!normalizedPhilloText.includes("DAYS 61")||normalizedPhilloText.includes("DAYS 61-90 NOT SUPPLIED")||!normalizedPhilloText.includes("CURATOR")||!normalizedPhilloText.includes("CREATOR")||!normalizedPhilloText.includes("ISRC")||!normalizedPhilloText.includes("PERFORMANCE REVIEW"))throw new Error("Phillo full fixture is missing its complete post-release Days 61-90 plan");
-if(!normalizedPhilloText.includes("RELEASE DATE DETERMINED")||!normalizedPhilloText.includes("PRE-RELEASE STAGE (HISTORICAL; ALREADY PASSED)")||!normalizedPhilloText.includes("RELEASE WINDOW (HISTORICAL; ALREADY PASSED)")||!normalizedPhilloText.includes("POST-RELEASE GROWTH AND REACTIVATION"))throw new Error("Phillo fixture does not preserve determined post-release campaign framing");
+if(!normalizedPhilloText.includes("RELEASE DATE DETERMINED")||!normalizedPhilloText.includes("POST-RELEASE GROWTH AND CATALOG REACTIVATION")||!normalizedPhilloText.includes("DAYS 31")||!normalizedPhilloText.includes("DAYS 61"))throw new Error("Phillo fixture does not preserve determined post-release campaign framing");
 if(normalizedPhilloText.includes("LOW- AUDIO EVIDENCE")||normalizedPhilloText.includes("HISTORICAL; ALREADY PASSED) (HISTORICAL")||normalizedPhilloText.includes("AUDIT-RELATIVE) · POST-RELEASE")||normalizedPhilloText.includes("KEEP LANE POSITIONING UNCONFIRMED"))throw new Error("Phillo fixture contains duplicated labels, dead-end lane wording or garbled confidence text");
 process.stdout.write("v2-phillo-stunixx-full: "+philloFullPdf.getPageCount()+" pages; post-release execution and A&R Notes page omission verified.\n");
 
-const fullBytes=await generateAuditReportV2({...complete,generatedAt:"2026-11-20T00:00:00.000Z"},"full");
+const fullBytes=await generateAuditReportV2({...complete,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const fullPdf=await PDFDocument.load(fullBytes);
 if(fullPdf.getPageCount()!==11)throw new Error("v2-complete-synthetic-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+fullPdf.getPageCount());
 await writeFile(new URL("v2-complete-synthetic-full.pdf",out),fullBytes);

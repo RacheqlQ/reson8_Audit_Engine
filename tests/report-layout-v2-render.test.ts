@@ -4,11 +4,120 @@ import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabe
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
+
+describe("Phillo signal and cover rendering regressions", () => {
+  it("keeps DSP-link-only reports free of uploaded-master measurements", () => {
+    const input = structuredClone(metadataOnlyFixture) as any;
+    input.executionMode = "dsp_link";
+    input.evidence = { ...input.evidence, sourceCombination: "dsp_only", auditType: "DSP_LINK" };
+    input.sonicDna = {
+      provenance: "provider_metadata",
+      integratedLoudnessLufs: -11.4,
+      loudnessLufs: -11.4,
+      truePeakDbfs: 0.8,
+      rmsLevelDbfs: -13.2,
+      loudnessRangeLu: 5,
+      tempoCandidateBpm: 100,
+      tonalResolution: { status: "PROVISIONAL", tonic: "F#", mode: "major", windowAgreement: 0.5 },
+    };
+    const data = adaptReportV2(input);
+    const blocks = reportV2Render.metricBlock(data, input);
+    expect(reportV2Render.buildCoverTempoLabel(data, input)).toBe("Not measured");
+    expect(reportV2Render.buildCoverKeyLabel(input, data)).toBe("Not measured");
+    expect(blocks.find(block => block.label === "LOUDNESS / SIGNAL")?.value).toBe("Not measured");
+    expect(blocks.find(block => block.label === "TEMPO")?.value).toBe("Not measured");
+    expect(blocks.find(block => block.label === "SONG KEY")?.value).toBe("Not measured");
+    const positioning = reportV2Render.normalizeTempoKeyCopy(
+      "The track has a 100 BPM candidate tempo and provisional F# major tonal centre (50% window agreement).",
+      input,
+      adaptReportV2(input),
+    );
+    expect(positioning).not.toMatch(/100 BPM|F# major/i);
+    expect(positioning).toContain("tempo not measured");
+    expect(positioning).toContain("key not measured");
+    const headroom = chartsForSection(input, "Production and arrangement guidance")[0];
+    expect(headroom?.unavailable).toBe(true);
+    expect(headroom?.rows.every(row => row.value === "Not measured")).toBe(true);
+    const technical = chartsForSection(input, "Sonic DNA and technical profile")[0];
+    expect(technical?.rows.every(row => row.value === "Not measured")).toBe(true);
+  });
+
+
+  it("keeps the signed integrated loudness and normalized arrangement copy", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
+      .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
+    expect(loudness).toMatch(/^-11\.4 LUFS/);
+    const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
+      .find(block => block.label === "SONG KEY")?.value ?? "";
+    expect(keyValue).toBe("Provisional: F# major");
+    const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
+    expect(positioning).toContain("Normalized macro arrangement");
+    expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
+    const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
+    expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
+    expect(swot).toContain("Vocal-like activity spans 41.4%");
+  });
+});
+
+describe("arrangement section normalization", () => {
+  it("clips overlapping section estimates and merges adjacent duplicate labels", () => {
+    const sections = reportV2Render.normalizeArrangementSections([
+      { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+      { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 20, provisional: true },
+      { index: 3, label: "Verse 1", startSeconds: 20, endSeconds: 30, provisional: true },
+      { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true },
+    ]);
+    expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
+      { label: "Intro", startSeconds: 0, endSeconds: 10 },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 30 },
+      { label: "Chorus", startSeconds: 30, endSeconds: 45 },
+    ]);
+    expect(sections.every((section, index) =>
+      Number(section.endSeconds) > Number(section.startSeconds)
+      && (index === 0 || Number(section.startSeconds) >= Number(sections[index - 1]!.endSeconds))
+    )).toBe(true);
+  });
+});
+
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
+import { partialAudioFixture, fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
-import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
+
+import { chartsForSection } from "../src/reports/generate-audit-report.js";
+import { chartEvidenceIntegrityErrors } from "../src/reports/charts.js";
+
+describe("Phillo report prose normalization", () => {
+  it("uses complete card copy and removes internal vocal-analysis jargon", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {
+      vocalPresencePct: 41.4,
+      vocalMedianF0Hz: 174.7,
+      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 2 }, { startSeconds: 3, endSeconds: 5 }],
+    };
+    const positioning = reportV2Render.buildMandatoryArAnswerLines(input);
+    const swot = reportV2Render.buildSwotSmartLines(input);
+    const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
+    expect([...positioning, ...swot].join(" ")).not.toContain("...");
+    expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
+    expect(vocal).toMatch(/Vocal-like activity spans 41\.4%/i);
+    expect(vocal).toMatch(/median register estimate is 175 Hz \(F3\)/i);
+    expect(vocal).not.toMatch(/stereo master|inferred from uploaded master/i);
+    const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
+    expect(humanized).toContain("Vocal-like activity spans 41.4% of the arrangement.");
+    expect(humanized).toContain("Median register estimate: 174.7 Hz; confirm vocal identity by listening.");
+    expect(humanized).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|periodicity candidate|Vocal-band activity proxy/i);
+  });
+});
 
 describe("public report language sanitization", () => {
+  it("keeps playlist research actionable when an ISRC is unresolved", () => {
+    expect(sanitizePublicReportLine("Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."))
+      .toBe("Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.");
+  });
+
+
   it("suppresses internal vocal-analysis and model-status notices", () => {
     for (const notice of [
       "Vocal analysis: Not performed - Vocal analysis is temporarily disabled to keep the audit worker within its memory limit.",
@@ -17,6 +126,45 @@ describe("public report language sanitization", () => {
       "Learned audio model: disabled.",
       "Detection model status: disabled.",
     ]) expect(sanitizePublicReportLine(notice)).toBe("");
+  });
+});
+
+describe("cross-section tempo and key consistency", () => {
+  it("replaces contradictory assessment copy with measured candidate values and agreement", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const lines = [
+      ...reportV2Render.buildMandatoryArAnswerLines(input),
+      ...reportV2Render.buildSwotSmartLines(input),
+      ...reportV2Render.buildPositioningLines(input),
+    ].join(" ");
+    expect(lines).toContain("100 BPM candidate tempo");
+    expect(lines).toContain("provisional F# major tonal centre (50% window agreement)");
+    expect(lines).not.toMatch(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus/i);
+    const executive = reportV2Render.normalizeTempoKeyCopy(
+      "Measured audio candidates: 100 BPM candidate tempo and possible F# major tonal centre (50% window agreement).",
+      input,
+      adaptReportV2(input),
+    );
+    expect(executive).toContain("provisional F# major tonal centre (50% window agreement)");
+    expect(executive).not.toContain("possible F# major tonal centre");
+  });
+});
+
+describe("tempo candidate confidence guard", () => {
+  it("does not surface an explicit zero-confidence candidate in cover labels", () => {
+    const input = structuredClone(partialAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: null,
+      tempoCandidateBpm: 128,
+      tempoConfidence: 0,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        confidence: 0,
+        tempoVerdict: { primary_candidate_bpm: 128, confirmation_status: "CANDIDATE", prominence_score: 0 },
+      },
+    };
+    expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Not determined");
   });
 });
 
@@ -50,6 +198,20 @@ describe("v2 identity chart layout under long provider provenance", () => {
     expect(buildIdentityReconciliationRows(input)).toHaveLength(8);
     const sample = await generateAuditReportV2(input, "sample");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+  });
+});
+
+describe("DSP playlist matrix evidence provenance", () => {
+  it("keeps proposed matrix rows linked only to their declared assessment evidence", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const panel = chartsForSection(input, "Promotion and campaign strategy")[0];
+    expect(panel).toMatchObject({ evidenceClass: "inferred", inferred: true });
+    expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment."))).toBe(true);
+    expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
+    const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
+    expect(timeline).toMatchObject({ evidenceClass: "illustrative" });
+    expect(timeline?.evidenceRefs?.every(ref => ref.startsWith("reportTemplates."))).toBe(true);
+    expect(chartEvidenceIntegrityErrors(timeline!)).toEqual([]);
   });
 });
 
@@ -199,7 +361,7 @@ describe("v2 detector diagnostics", () => {
       abstentionReason: "Window stability did not meet the reporting gate."
     }};
     const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Possible tempo readings: 96 BPM; 192 BPM.");
+    expect(lines).toContain("Candidate tempo readings: 96 BPM; 192 BPM.");
     expect(lines).not.toMatch(/confidence|score|probability|detector/i);
     expect(lines).toContain("Tempo readings are broadly consistent across the analyzed sections.");
     expect(lines).not.toContain("observed agreement");
@@ -219,7 +381,7 @@ describe("v2 detector diagnostics", () => {
       limitation: "Independent estimators disagree; no single key is asserted."
     }};
     const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Possible song keys: A minor; C major.");
+    expect(lines).toContain("Provisional song-key candidates: A minor; C major.");
     expect(lines).toContain("Different key readings were returned; no single key is confirmed.");
     expect(lines).not.toContain("Tuning offset");
     expect(lines).not.toMatch(/Goertzel|score|margin|confidence|harmonic|FFT/i);
@@ -401,9 +563,10 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(reportV2Render.buildExecutiveSummary(input)).toContain("0:18–0:47");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("0:18–0:47");
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
-    expect(swotSmart).toContain("0:18");
-    expect(swotSmart).toContain("T1 0:18");
-    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Intro 0:00");
+    expect(swotSmart).not.toContain("0:18");
+    expect(swotSmart).not.toContain("T1 0:18");
+    expect(swotSmart).toContain("Vocal-like activity spans 34.2%");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro.");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
     expect(sample.getPageCount()).toBe(6);
@@ -466,7 +629,7 @@ describe("v2 cover key and playback presentation", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
     input.sonicDna.keyConfidence = 0.12;
     const label = buildCoverKeyLabel(input, adaptReportV2(input));
-    expect(label).toBe("Possible: C major");
+    expect(label).toBe("Provisional: C major");
   });
 });
 
@@ -479,7 +642,7 @@ describe("v2 cover key and playback presentation", () => {
       sonicDna: { ...ambiguous.sonicDna, tonalResolution: undefined, harmonicFeatures: undefined },
     };
     expect(adapted.key.value).toBeNull();
-    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("Possible: C major");
+    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("Provisional: C major");
 
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);

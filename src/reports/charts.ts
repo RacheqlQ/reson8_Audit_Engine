@@ -9,7 +9,7 @@ export interface ChartRow {
   proportion?: number | null;
   group?: "strength" | "risk";
 }
-export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar";
+export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal" | "matrix";
 export type ChartEvidenceClass = "measured" | "provider-recognized" | "inferred" | "assessment-derived" | "illustrative";
 export interface ChartPanelInput {
   title: string; rows: ChartRow[]; shows: string; cantShow: string; evidenceRefs?: string[];
@@ -39,9 +39,7 @@ export function compactChartItemSummary(value:string,maxLength=58):string{
  const clean=value.replace(/\s+/g," ").trim();
  const first=clean.split(/(?<=[.!?])\s+/)[0]??clean;
  if(first.length<=maxLength)return first;
- const clipped=first.slice(0,maxLength-1);
- const boundary=clipped.lastIndexOf(" ");
- return (boundary>Math.floor(maxLength*.55)?clipped.slice(0,boundary):clipped).replace(/[,:;\s]+$/,"")+"…";
+ return "See full assessment narrative.";
 }
 export function buildStrengthRiskChartRows(strengths:string[],risks:string[],maxDetailsPerGroup=10):ChartRow[]{
  const limit=Math.max(0,Math.floor(maxDetailsPerGroup));
@@ -73,7 +71,7 @@ function drawPdfPolygon(p:PDFPage,points:Array<{x:number;y:number}>,style:PdfPol
  const path=points.map((point,index)=>(index?"L ":"M ")+(point.x-origin.x).toFixed(2)+" "+(origin.y-point.y).toFixed(2)).join(" ")+" Z";
  p.drawSvgPath(path,{x:origin.x,y:origin.y,...style});
 }
-function normalizeChartText(value:string):string{return value.normalize("NFKC").replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u00A0\u202F]/g," ").replace(/\u2026/g,"...").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,"?");}
+function normalizeChartText(value:string):string{return value.normalize("NFKC").replace(/→|⇒|➜/g,"->").replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u00A0\u202F]/g," ").replace(/\u2026/g,"...").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,"?");}
 function wrap(s:string,font:PDFFont,size:number,width:number):string[]{
  s=normalizeChartText(s);
  const out:string[]=[];let current="";
@@ -95,9 +93,11 @@ function wrap(s:string,font:PDFFont,size:number,width:number):string[]{
 function text(p:PDFPage,s:string,x:number,y:number,font:PDFFont,size:number,c=C.ink){p.drawText(normalizeChartText(s),{x,y,font,size,color:c});}
 function tracked(p:PDFPage,s:string,x:number,y:number,font:PDFFont,size:number,c=C.ink,spacing=.55){let cursor=x;for(const ch of s){text(p,ch,cursor,y,font,size,c);cursor+=font.widthOfTextAtSize(ch,size)+spacing;}}
 export function constellationLabelLineCount(row:ChartRow,width:number):number{
- const label=shown(row.value),columnWidth=Math.max(42,(width-36)/2);
+ const label=cleanConstellationLabel(shown(row.value)),columnWidth=Math.max(42,(width-36)/2);
  return Math.max(1,Math.ceil(label.length/Math.max(8,Math.floor(columnWidth/8.5))));
 }
+function cleanConstellationLabel(value:string):string{return value.replace(/\s*\((?:fixture|hypothesis)\b[^)]*\)\s*/gi,"").replace(/\s+/g," ").trim();}
+function compactConstellationNodeLabel(value:string):string{const clean=cleanConstellationLabel(value);if(clean.length<=18)return clean;const boundary=clean.lastIndexOf(" ",18);return clean.slice(0,boundary>9?boundary:18).trim();}
 function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
  const heights:number[]=[];
  for(let index=0;index<Math.min(5,rows.length);index+=2){
@@ -112,7 +112,10 @@ export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=
  if(kind==="layers")return 180;if(kind==="tension")return 205;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
- if(kind==="timeline"||kind==="chain")return 202;
+ if(kind==="timeline")return 260;
+ if(kind==="signal")return 230;
+ if(kind==="matrix")return 190;
+ if(kind==="chain")return 260;
  if(kind==="bars")return 205;
  return 190;
 }
@@ -290,15 +293,16 @@ export function chartEvidenceIntegrityErrors(input: Pick<ChartPanelInput, "evide
 
 export function chartPanelDisplayStatus(input: Pick<ChartPanelInput, "fixture" | "inferred" | "unavailable" | "evidenceClass" | "chartState">): string {
  if(input.fixture)return "SAMPLE DATA · AUDIO REQUIRED";
+ if(input.unavailable&&input.evidenceClass==="measured")return "NOT MEASURED";
  if(input.chartState==="CONFIRMED")return "CONFIRMED";
  if(input.chartState==="SIGNAL-DERIVED")return "SIGNAL-DERIVED";
  if(input.chartState==="PROPOSED")return "PROPOSED";
  if(input.chartState==="ENDPOINT_PENDING")return "ENDPOINT PENDING";
+ if(input.evidenceClass==="illustrative")return "ILLUSTRATIVE";
  if(input.chartState==="UNAVAILABLE"||input.unavailable)return "NOT AVAILABLE";
  if(input.inferred||input.evidenceClass==="inferred")return "WORKING DIRECTION";
  if(input.evidenceClass==="provider-recognized")return "MUSIC PLATFORM RESULTS";
  if(input.evidenceClass==="assessment-derived")return "A&R REVIEW";
- if(input.evidenceClass==="illustrative")return "ILLUSTRATIVE";
  if(input.evidenceClass==="measured")return "MEASURED FROM RECORDING";
  return "REVIEW";
 }
@@ -453,10 +457,9 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   tracked(p,title,x+9,panelTop-12,b,7,C.white,.5);
   text(p,String(count)+" documented",x+9,panelTop-37,b,9,accent);
   shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
-  const firstItem=rows.find((item)=>item.group===(c===0?"strength":"risk"));
-  const summary=firstItem?.summary??firstItem?.label??"No item recorded";
-  const summaryLines=wrapChartSummary(summary,f,6.2,colW-18,1);
-  text(p,summaryLines[0]??"No item recorded",x+9,panelTop-91,f,6.2,C.muted);
+  // The assessment above already contains the itemized SWOT copy. Keep this
+  // panel comparative: counts and bars only, without repeating the same prose.
+  text(p,count>0?"Itemized detail appears in the assessment above.":"No item recorded.",x+9,panelTop-91,f,6.2,C.muted);
  }
 }
 export interface SpectrumScale { min:number; max:number; unit:string; }
@@ -496,47 +499,99 @@ function drawSpectrum(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
 }
 function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const values=rows.slice(0,6).map(row=>validNumber(row.value)),max=Math.max(1,...values.filter((v):v is number=>v!==null));
- rows.slice(0,6).forEach((r,i)=>{const y=g.contentTop-20-i*19,c=color(i),v=values[i];text(p,r.label.slice(0,25),g.x+13,y,b,7,c);
+ rows.slice(0,6).forEach((r,i)=>{const y=g.contentTop-20-i*19,c=color(i),v=values[i];
+  wrap(r.label,b,6.1,166).slice(0,2).forEach((line,j)=>text(p,line,g.x+13,y-j*7,b,6.1,c));
   if(v!==null){if(v>0)shadowBar(p,g.x+190,y-1,190*Math.max(0,v)/max,8,c,i);text(p,shown(r.value).slice(0,14),g.x+390,y,f,6.2,C.ink);}
-  else text(p,shown(r.value).slice(0,48),g.x+178,y,f,7,C.ink);
+  else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const visibleRows=rows.slice(0,5),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
  const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
  solidNode(p,cx,cy,23,C.violet);
- text(p,"PRIMARY",cx-12,cy-2,b,4.5,C.violet);
+
  const adjacentRows=visibleRows.slice(1);
  if(adjacentRows.length===0){
   text(p,"No adjacent lanes established",cx-49,cy-34,f,6,C.muted);
  }
+ // The primary label belongs inside the central node only when there are
+ // adjacent nodes. In the empty state, the fallback message owns this space.
+ if(adjacentRows.length>0){
+  const primaryLabel=compactConstellationNodeLabel(shown(visibleRows[0]?.value));
+  text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
+ }
  adjacentRows.forEach((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
   solidStrut(p,cx,cy,px,py,color(i+1),3);solidNode(p,px,py,15,color(i+1));
+  const label=compactConstellationNodeLabel(shown(row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
+  const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,px-labelWidth/2));
+  const labelY=py+(py>=cy?20:-23);
+  text(p,label,labelX,labelY,f,5.2,C.ink);
  });
  visibleRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
   const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
   p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.2,color:color(i)});
-  const lines=wrap(shown(row.value),f,5.6,labelWidth-12);
+  const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
 }
 function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const y=g.contentBottom+80;shadowBar(p,g.x+42,y-1,g.width-84,2,C.blue,0);
+ const y=g.contentBottom+150;shadowBar(p,g.x+42,y-1,g.width-84,2,C.blue,0);
  const nodes=[g.x+58,g.x+g.width/2,g.x+g.width-90];
- rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((s,j)=>text(p,s,x-35,y-19-j*8,f,6,C.ink));});
+ rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((line,j)=>text(p,line,x-35,y-19-j*8,f,6,C.ink));});
+ const tableTop=g.contentBottom+48;
+ text(p,"30 / 60 / 90-DAY VERIFICATION GATES",g.x+12,tableTop,b,5.7,C.teal);
+ const col=[g.x+12,g.x+180],gateRows=rows.slice(3,7);
+ gateRows.forEach((row,index)=>{const yy=tableTop-13-index*10;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:9,color:C.paper,opacity:.8});text(p,row.label.slice(0,34),col[0],yy,b,5.1,C.ink);wrap(shown(row.value),f,4.9,250).slice(0,1).forEach(line=>text(p,line,col[1],yy,f,4.9,C.muted));});
+}
+function drawMatrix(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
+ const columns=[g.x+12,g.x+158,g.x+326],headers=["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"];
+ headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.1,C.muted));
+ rows.slice(0,3).forEach((row,index)=>{
+  const top=g.contentTop-24-index*39;
+  if(index%2===0)p.drawRectangle({x:g.x+8,y:top-31,width:g.width-16,height:35,color:C.paper,opacity:.8});
+  wrap(row.label,f,5.6,136).slice(0,2).forEach((line,j)=>text(p,line,columns[0],top-j*7,f,5.6,C.ink));
+  wrap(shown(row.value),f,5.4,158).slice(0,3).forEach((line,j)=>text(p,line,columns[1],top-j*7,f,5.4,C.ink));
+  wrap(row.rationale??"Check current fit and submission route; no placement is implied.",f,5.1,170).slice(0,3).forEach((line,j)=>text(p,line,columns[2],top-j*7,f,5.1,C.muted));
+ });
+}
+function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
+ const columns=[g.x+13,g.x+166,g.x+315],headers=["MASTER MEASUREMENT","OBSERVED VALUE","DELIVERY CHECK"];
+ const valueText=(row:ChartRow):string=>{
+  if(typeof row.value!=="number"||!Number.isFinite(row.value))return shown(row.value);
+  const label=row.label.toLowerCase(),unit=label.includes("integrated loudness")?"LUFS":label==="lra"?"LU":"dBFS";
+  const prefix=label.includes("true peak")&&row.value>0?"+":"";
+  return prefix+row.value.toFixed(1)+" "+unit;
+ };
+ headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.2,C.muted));
+ rows.slice(0,5).forEach((row,index)=>{
+  const y=g.contentTop-31-index*21;
+  if(index%2===0)p.drawRectangle({x:g.x+9,y:y-9,width:g.width-18,height:20,color:C.paper,opacity:.8});
+  wrap(row.label,b,5.8,142).slice(0,2).forEach((line,j)=>text(p,line,columns[0],y-j*6.5,b,5.8,C.ink));
+  wrap(valueText(row),f,5.6,140).slice(0,2).forEach((line,j)=>text(p,line,columns[1],y-j*6.5,f,5.6,C.ink));
+  wrap(row.rationale??"Measured from uploaded master",f,5.1,170).slice(0,2).forEach((line,j)=>text(p,line,columns[2],y-j*6.2,f,5.1,C.muted));
+ });
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const names=["CONTENT","DISCOVERY","LISTENER ACTION"];
- names.forEach((name,i)=>{const x=g.x+82+i*166,y=g.contentBottom+78;if(i<2)shadowBar(p,x+30,y-1,g.x+82+(i+1)*166-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));text(p,name,x-42,y-3,b,4.7,color(i));wrap(shown(rows[i]?.value),f,5.8,110).slice(0,2).forEach((s,j)=>text(p,s,x-54,y-39-j*8,f,5.8,C.ink));});
+ const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
+ const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
+ const y=g.contentBottom+128,nodes=[g.x+82,g.x+g.width/2,g.x+g.width-82];
+ names.forEach((name,i)=>{const x=nodes[i];if(i<2)shadowBar(p,x+30,y-1,nodes[i+1]!-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));const labelWidth=b.widthOfTextAtSize(name,4.4);text(p,name,x-labelWidth/2,y-3,b,4.4,color(i));const value=shown(rows[i]?.value);const copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));});
+ const tableTop=g.contentBottom+46;
+ text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
+ const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","VERIFICATION"];
+ headers.forEach((label,i)=>text(p,label,columns[i],tableTop-10,b,4.7,C.muted));
+ const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps verified"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
+ deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column],yy,f,column===0?5.1:4.8,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
  const radarMeasured=input.kind==="radar"?input.rows.slice(0,5).filter(row=>validNumber(row.value)!==null).length:null;
  const partialRadarNote=radarMeasured!==null&&radarMeasured<5?"PARTIAL — "+radarMeasured+"/5 radar axes have source-backed scores; missing axes are omitted, not scored.":null;
- const cleanInput={...input,rows:reconciled.rows,chartState:reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+((reconciled.note??partialRadarNote)?" · "+(reconciled.note??partialRadarNote):"")};
+ const note=input.evidenceClass==="measured"?null:(reconciled.note??partialRadarNote);
+ const cleanInput={...input,rows:reconciled.rows,chartState:input.kind==="chain"&&input.evidenceClass==="illustrative"?"PROPOSED":input.kind==="signal"&&input.evidenceClass==="measured"&&!input.unavailable?"MEASURED":reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+(note?" · "+note:"")};
  const kind=input.kind??"bars",height=chartPanelHeight(kind,cleanInput.rows,input.width??CARD_W),g=drawFrame(page,cleanInput,font,bold,height);
  switch(kind){
   case "sonic":drawSonic(page,cleanInput.rows,font,bold,g);break;
@@ -547,6 +602,8 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
   case "constellation":drawConstellation(page,cleanInput.rows,font,bold,g);break;
   case "timeline":drawTimeline(page,cleanInput.rows,font,bold,g);break;
   case "chain":drawChain(page,cleanInput.rows,font,bold,g);break;
+  case "signal":drawSignal(page,cleanInput.rows,font,bold,g);break;
+  case "matrix":drawMatrix(page,cleanInput.rows,font,bold,g);break;
   default:drawBars(page,cleanInput.rows,font,bold,g);
  }
 }

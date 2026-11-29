@@ -59,10 +59,10 @@ describe("tonal resolution payload-to-report mapping", () => {
     const data = adaptReportV2(reportInput);
     expect(data.tonalResolution?.status).toBe("PROVISIONAL");
     expect(data.key.value).toBeNull();
-    expect(buildCoverKeyLabel(reportInput, data)).toBe("Possible: C major");
+    expect(buildCoverKeyLabel(reportInput, data)).toBe("Provisional: C major");
     // Legacy adapter values may contain a literal placeholder; it must not mask audio-derived candidates.
     data.key.value = "Not determined";
-    expect(buildCoverKeyLabel(reportInput, data)).toBe("Possible: C major");
+    expect(buildCoverKeyLabel(reportInput, data)).toBe("Provisional: C major");
     expect(buildRecordingOverviewKeyLabel(data)).toBe("Provisional: C major");
     const diagnostics = buildKeyDiagnosticLines(reportInput).join(" ");
     expect(diagnostics).toContain("Provisional audio-derived tonal centre: C major.");

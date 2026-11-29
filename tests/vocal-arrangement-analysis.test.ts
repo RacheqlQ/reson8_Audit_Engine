@@ -52,8 +52,19 @@ describe("in-process vocal and arrangement signal analysis", () => {
       { startSeconds: 0.3, endSeconds: 0.4, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
     ];
     expect(detectVocalActivityIntervals(windows, 0.4)).toEqual([
-      { startSeconds: 0, endSeconds: 0.2 },
-      { startSeconds: 0.3, endSeconds: 0.4 },
+      { startSeconds: 0, endSeconds: 0.4 },
+    ]);
+  });
+
+
+  it("keeps vocal phrases separate when the silent gap exceeds the 1.5-second merge window", () => {
+    const windows: AnalysisWindow[] = [
+      { startSeconds: 0, endSeconds: 0.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+      { startSeconds: 2.1, endSeconds: 2.6, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+    ];
+    expect(detectVocalActivityIntervals(windows, 3)).toEqual([
+      { startSeconds: 0, endSeconds: 0.5 },
+      { startSeconds: 2.1, endSeconds: 2.6 },
     ]);
   });
 
@@ -73,6 +84,8 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const result = segmentArrangement(windows, 45);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
+    expect(result.sections.length).toBeLessThanOrEqual(9);
+    expect(result.sections.every((section, index) => index === 0 || section.startSeconds === result.sections[index - 1]!.endSeconds)).toBe(true);
     expect(result.transitions.length).toBeGreaterThanOrEqual(1);
     expect(result.sections[0]?.startSeconds).toBe(0);
     expect(result.sections.at(-1)?.endSeconds).toBe(45);

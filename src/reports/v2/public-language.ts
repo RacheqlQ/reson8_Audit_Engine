@@ -13,7 +13,7 @@ export function sanitizePublicReportLine(value: string): string {
   if (/^(?:vocal analysis:\s*not performed\b|vocal presence\/absence is unknown\b|no vocal conclusion is available\b|learned audio model:\s*disabled\b|detection model status:\s*disabled\b)/i.test(line)) return "";
   if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
 
-  if (/^playlist discovery not run:/i.test(line)) return "Playlist research was not available because a recording code was not supplied.";
+  if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
   if (/^required environment variables?:/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
 

@@ -85,7 +85,7 @@ for(const [name,input] of variants){
   }
   if(pdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error(filename+" unexpectedly contains A&R Notes form fields");
   const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence);
-  const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim());
+  const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim()&& !value.trim().startsWith("Unconfirmed"));
   const normalizedExtracted=extracted.replace(/\s+/g," ");
   if(name==="ambiguous-audio-low-confidence"){
    const expectedEvidence=["More than one tuning window was detected; a single tuning reference is not confirmed."];
@@ -115,7 +115,9 @@ for(const [name,input] of variants){
    if(/KEY\s*\/\s*MODE\s*:\s*N\/D/i.test(normalizedExtracted))throw new Error(filename+" rendered an unexplained key/mode N/D despite candidate evidence");
   }
   if(name==="metadata-only"&&tier==="full"){
-   if(!normalizedExtracted.includes("Tonal centre unavailable"))throw new Error(filename+" failed to render the unavailable tonal state");
+   if(!normalizedExtracted.includes("Not analysed"))throw new Error(filename+" failed to disclose that tonal analysis was not performed without an uploaded master");
+   if(normalizedExtracted.includes("Tonal centre unavailable"))throw new Error(filename+" mislabeled a metadata-only audit as an analyzed master with insufficient tonal evidence");
+   if(/(?:Confirmed|Provisional) song key|(?:Confirmed|Provisional) audio-derived tonal centre/i.test(normalizedExtracted))throw new Error(filename+" exposed a tonal conclusion without uploaded audio");
   }
   if(name==="combined-master-and-dsp"&&tier==="full"){
    if(normalizedExtracted.toUpperCase().includes("EVIDENCE LEDGER AND SCORECARD"))throw new Error(filename+" rendered the removed evidence ledger and scorecard page");
