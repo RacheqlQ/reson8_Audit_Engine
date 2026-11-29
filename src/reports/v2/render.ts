@@ -32,7 +32,9 @@ export function normalizePdfText(value:string):string {
   .replace(/\bIntra\/Outro\b/g,"Intro/Outro")
   .replace(/\u2026/g,".")
   .replace(/\.{3,}/g,".")
-  .replace(/→/g,"->")
+  .replace(/→|⇒|➜/g,"->")
+  .replace(/\b(a)\s+\1\b/gi,"$1")
+  .replace(/\buploaded mas\b/gi,"uploaded master")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
@@ -77,10 +79,9 @@ function completeCardCopy(value:string,max=150):string{
  const sentences=clean.match(/[^.!?]+[.!?]+/g)??[];
  const complete=sentences.map(sentence=>sentence.trim()).find(sentence=>sentence.length<=max);
  if(complete)return complete;
- const words=clean.split(/\s+/);
- let result="";
- for(const word of words){const next=result?result+" "+word:word;if(next.length>max-1)break;result=next;}
- return result.replace(/[\s,;:–—-]+$/,"").replace(/[.!?]+$/,"")+".";
+ // Never manufacture an ellipsis or cut a sentence mid-word; allow the card's
+ // wrapping/compact typography to handle an unusually long complete sentence.
+ return sentences[0]?.trim()??clean;
 }
 
 const INTERNAL_ANALYSIS_STATUS = /(?:vocal analysis.{0,80}(?:temporarily disabled|not performed|unavailable|disabled|not run)|vocal presence(?:\s*\/\s*absence)? is unknown|no vocal conclusion is available|learned audio model.{0,40}disabled|detection model.{0,40}disabled)/i;
@@ -646,7 +647,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  const pages:PageSpec[]=[
   {title:"Cover and verdict",kind:"cover",blocks:metricBlock(data,input),lines:[
    "Artist: "+str(e.artist)+"   Track: "+str(e.title),
-   "Audit date: "+dateText(input.generatedAt)+"   Release date: "+dateText(e.releaseDate),
+   "Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+dateText(e.releaseDate),
    "Executive summary: "+buildExecutiveSummary(input,data),
    buildNextActionLine(input)
   ]},
@@ -1381,7 +1382,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
-   const narrativeBlocks=compactNarrative?spec.blocks.map(b=>({...b,value:b.value.length>200?b.value.slice(0,197).replace(/\\s+\\S*$/,"").trimEnd()+"…":b.value})):spec.blocks;
+   const narrativeBlocks=compactNarrative?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)})):spec.blocks;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
