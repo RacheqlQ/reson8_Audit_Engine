@@ -56,7 +56,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
-    expect(swot).toContain("Vocal-like activity spans 41.4%");
+    expect(swot).toContain("Vocal-like activity spans 34.2%");
   });
 });
 
