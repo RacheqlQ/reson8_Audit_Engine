@@ -1403,7 +1403,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       if (response.ok) break;
       const transient = response.status === 429 || response.status >= 500;
       if (!transient || networkAttempt >= maxNetworkAttempts - 1) break;
-      await sleepImpl(Math.min(60_000, await providerRetryDelayMs(response, networkAttempt)), signal);
+      await sleepImpl(Math.min(MAX_PROVIDER_RETRY_DELAY_MS, await providerRetryDelayMs(response, networkAttempt)), signal);
       signal?.throwIfAborted();
     }
 
