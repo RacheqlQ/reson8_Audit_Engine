@@ -94,7 +94,31 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.transitions.every(item => item.reason.length > 0 && item.fromLabel.length > 0 && item.toLabel.length > 0)).toBe(true);
   });
 
-  it("rejects a static sustained harmonic tone without syllabic modulation", () => {\n    const result = analyzeVocalArrangement(voicedTone(220, 4, 16_000, 0), 16_000, 1);\n    expect(result.vocalActivityIntervals).toEqual([]);\n    expect(result.vocalPresencePct).toBe(0);\n  });\n\n  it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
+  it("rejects a static sustained harmonic tone without syllabic modulation", () => {\n    const result = analyzeVocalArrangement(voicedTone(220, 4, 16_000, 0), 16_000, 1);\n    expect(result.vocalActivityIntervals).toEqual([]);\n    expect(result.vocalPresencePct).toBe(0);\n  });\n\n  it("snaps structural novelty boundaries to four-bar phrase grids at the supplied tempo", () => {
+    const windows: AnalysisWindow[] = [];
+    const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 2, 2, 0];
+    for (let phrase = 0; phrase < patterns.length; phrase++) {
+      const pitchClass = patterns[phrase]!;
+      for (let frame = 0; frame < 19; frame++) {
+        const startSeconds = phrase * 9.6 + frame * 0.5;
+        windows.push({
+          startSeconds, endSeconds: startSeconds + 0.5,
+          rmsDbfs: pitchClass === 2 ? -10 : pitchClass === 0 ? -28 : -19,
+          midBandRatio: pitchClass === 2 ? 0.5 : 0.25,
+          harmonicity: 0.7, spectralFlux: frame === 0 ? 0.4 : 0.02,
+          chroma: Array.from({ length: 12 }, (_, index) => index === pitchClass * 2 ? 1 : 0),
+          vocalActivity: pitchClass !== 0,
+        });
+      }
+    }
+    const result = segmentArrangement(windows, patterns.length * 9.6, 100);
+    expect(result.sections.length).toBeGreaterThan(1);
+    for (const section of result.sections.slice(1)) {
+      expect(section.startSeconds / 9.6).toBeCloseTo(Math.round(section.startSeconds / 9.6), 5);
+    }
+  });
+
+  it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
     const sampleRate = 16_000;
     const samples = join(voicedTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
