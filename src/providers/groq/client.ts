@@ -270,17 +270,19 @@ function completeEvidenceScoreRationaleMinimums(value: unknown): unknown {
   const scorecard = (value as Record<string, unknown>).scorecard;
   if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard)) return value;
   const caveat = "This assessment remains limited to the supplied evidence; missing measurements and commercial records are not inferred.";
-  for (const key of ["tempoLaneFit", "rhythmicConsistency", "tonalConsensus", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
-    const dimension = (scorecard as Record<string, unknown>)[key];
-    if (!dimension || typeof dimension !== "object" || Array.isArray(dimension)) continue;
-    const rationale = (dimension as Record<string, unknown>).rationale;
-    if (typeof rationale !== "string") continue;
-    const count = words(rationale);
-    // Complete only substantial, near-minimum provider rationales. Very short or
-    // absent content still goes through the normal bounded provider correction path.
-    if (count >= 15 && count < 25) {
-      (dimension as Record<string, unknown>).rationale = rationale.trim() + " " + caveat;
-    }
+  const dimensions = ["tempoLaneFit", "rhythmicConsistency", "tonalConsensus", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]
+    .map(key => ({ key, value: (scorecard as Record<string, unknown>)[key] }))
+    .filter(entry => entry.value && typeof entry.value === "object" && !Array.isArray(entry.value))
+    .map(entry => ({ key: entry.key, dimension: entry.value as Record<string, unknown> }))
+    .filter(entry => typeof entry.dimension.rationale === "string")
+    .map(entry => ({ ...entry, rationale: entry.dimension.rationale as string, count: words(entry.dimension.rationale as string) }))
+    .filter(entry => entry.count >= 15 && entry.count < 25);
+  // A batch of short scorecard rationales is a provider-wide output pattern,
+  // not an isolated miss. Repair only that repeated near-minimum pattern;
+  // isolated misses retain the normal bounded provider correction behavior.
+  if (dimensions.length < 2) return value;
+  for (const entry of dimensions) {
+    entry.dimension.rationale = entry.rationale.trim() + " " + caveat;
   }
   return value;
 }
