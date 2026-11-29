@@ -208,11 +208,14 @@ function median(values: number[]): number {
   return result ?? 0;
 }
 
-function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number){
+function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
  const safeTempo=Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220?tempoBpm:100;
  const phraseSeconds=240/safeTempo;
+ const rawOffset=Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
+ const anchorSeconds=rawOffset%phraseSeconds;
+ const gridStartSeconds=anchorSeconds+Math.floor((0-anchorSeconds)/phraseSeconds)*phraseSeconds;
  const phrases:Array<{startSeconds:number;endSeconds:number;features:number[];windows:AnalysisWindow[]}>= [];
- for(let start=0;start<durationSeconds;start+=phraseSeconds){
+ for(let start=gridStartSeconds;start<durationSeconds;start+=phraseSeconds){
   const end=Math.min(durationSeconds,start+phraseSeconds),group=windows.filter(w=>w.startSeconds>=start&&w.startSeconds<end);
   if(!group.length)continue;
   const chroma=Array.from({length:12},(_,i)=>group.reduce((sum,w)=>sum+(w.chroma[i]??0),0)/group.length);
@@ -233,8 +236,8 @@ function checkerboardNovelty(similarity:number[][],index:number,halfWidth=2):num
  return sameCount&&crossCount?same/sameCount-cross/crossCount:0;
 }
 function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>features.map(b=>Math.max(0,1-cosineDistance(a,b))));}
-function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number){
- const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm);
+function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
+ const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
  const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,2));
  const positive=novelty.filter(value=>value>0),threshold=Math.max(.015,median(positive)*.55),peaks:number[]=[];
@@ -289,13 +292,13 @@ function assignSectionLabels(sections:InferredArrangementSection[],windows:Analy
   else if(item.index>1&&item.index<sections.length-2&&(Math.max(prevDistance,nextDistance)>=.25||a>=.08))item.section.label="Bridge";
  }
 }
-export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100):{
+export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100,downbeatOffsetSeconds=0):{
  sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
 }{
  const duration=Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:0;
  if(!duration)return {sections:[],transitions:[]};
  if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true}],transitions:[]};
- const grid=phraseBoundaryCandidates(windows,duration,tempoBpm),boundaries=[0,...grid.boundaries.filter(time=>time>0&&time<duration),duration];
+ const grid=phraseBoundaryCandidates(windows,duration,tempoBpm,downbeatOffsetSeconds),boundaries=[0,...grid.boundaries.filter(time=>time>0&&time<duration),duration];
  const rawSections:InferredArrangementSection[]=boundaries.slice(0,-1).map((start,index)=>({index:index+1,label:"Section "+(index+1),startSeconds:start,endSeconds:boundaries[index+1]!,provisional:true}));
  assignSectionLabels(rawSections,windows);
  const sections:InferredArrangementSection[]=[];
@@ -374,15 +377,15 @@ function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
-export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100): VocalArrangementAnalysis {
-  return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm);
+export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+  return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds);
 }
 
 /**
  * Zero-cost whole-master signal analysis. Vocal-band activity and F0 are
  * inferred proxies: periodic instruments can satisfy the same thresholds.
  */
-export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100): VocalArrangementAnalysis {
+export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
@@ -431,7 +434,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
-  const arrangement = segmentArrangement(windows, durationSeconds, tempoBpm);
+  const arrangement = segmentArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
   const activityDetected = activeWindowCount > 0;
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
