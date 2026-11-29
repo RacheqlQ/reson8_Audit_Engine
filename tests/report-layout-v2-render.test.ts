@@ -25,6 +25,8 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(reportV2Render.buildCoverTempoLabel(data, input)).toBe("Not measured");
     expect(reportV2Render.buildCoverKeyLabel(input, data)).toBe("Not measured");
     expect(blocks.find(block => block.label === "LOUDNESS / SIGNAL")?.value).toBe("Not measured");
+    expect(blocks.find(block => block.label === "TEMPO")?.value).toBe("Not measured");
+    expect(blocks.find(block => block.label === "SONG KEY")?.value).toBe("Not measured");
     const headroom = chartsForSection(input, "Production and arrangement guidance")[0];
     expect(headroom?.unavailable).toBe(true);
     expect(headroom?.rows.every(row => row.value === "Not measured")).toBe(true);
