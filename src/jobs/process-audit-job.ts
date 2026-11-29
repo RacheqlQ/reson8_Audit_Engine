@@ -45,6 +45,7 @@ export interface AuditProcessorDependencies {
   saveIsrcLookupOutcome?(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   discoverPlaylists?(input: PlaylistDiscoveryInput, signal?: AbortSignal): Promise<PlaylistDiscoveryResult>;
   recognizeUrl(url: string, signal?: AbortSignal): Promise<AuditRecognition>;
+  recognitionProviderStatus?: "available" | "disabled" | "not_configured";
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   createRecognitionSample(master: Uint8Array, mimeType: string, signal?: AbortSignal): Promise<Uint8Array>;
   recognize(sample: Uint8Array, signal?: AbortSignal): Promise<AuditRecognition>;
@@ -95,6 +96,7 @@ export interface AuditStageFailureDiagnostic {
   errorName: string;
   timedOut: boolean;
   errorCode: string;
+  failureDetail?: string;
   stackFingerprint: string;
   stackFrames: string[];
   durationMs?: number;
@@ -127,6 +129,24 @@ function safeAuditErrorCode(error: unknown): string {
   return known.find(([pattern]) => pattern.test(message))?.[1] ?? "UNCLASSIFIED_STAGE_ERROR";
 }
 
+function safeAuditFailureDetail(error: unknown): string | undefined {
+  const message = error instanceof Error ? error.message : "";
+  const safePatterns: Array<[RegExp, string]> = [
+    [/^Evidence charts cannot fit safely on (.+)$/i, "Evidence chart did not fit on the $1 page."],
+    [/^Report v2 narrative page content exceeds safe footer clearance: (.+)$/i, "Narrative content exceeded the safe footer area on the $1 page."],
+    [/^Report v2 page content exceeds available A4 space: (.+)$/i, "Content exceeded the safe A4 area on the $1 page."],
+    [/^Identity reconciliation cell exceeds its row: ([^/]+) \/ (.+)$/i, "Identity table cell overflow: $1 / $2."],
+    [/^Report chart evidence integrity failed for ([^:]+):/i, "Chart evidence integrity failed for $1."],
+    [/^Chart data reconciliation failed:/i, "Chart data reconciliation failed."],
+    [/^Report section configuration does not match the approved (sample|full) page allocation\.$/i, "Report section/page allocation mismatch for the $1 report."],
+  ];
+  for (const [pattern, summary] of safePatterns) {
+    const match = message.match(pattern);
+    if (match) return summary.replace(/\$(\d+)/g, (_token, index: string) => match[Number(index)] ?? "");
+  }
+  return undefined;
+}
+
 function safeStackFrames(error: unknown): string[] {
   const stack = error instanceof Error ? error.stack ?? "" : "";
   return stack.split("\n").slice(1).map(line => {
@@ -151,7 +171,8 @@ export function buildAuditStageFailureDiagnostic(stage: string, error: unknown, 
   const errorName = error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error.name)
     ? error.name
     : "UnknownError";
-  return { stage, failureCode, errorName, timedOut: failureCode === "timeout", errorCode: safeAuditErrorCode(error), stackFingerprint: safeStackFingerprint(error), stackFrames: safeStackFrames(error), ...(Number.isFinite(durationMs) ? { durationMs: Math.max(0, Math.round(durationMs!)) } : {}) };
+  const failureDetail = safeAuditFailureDetail(error);
+  return { stage, failureCode, errorName, timedOut: failureCode === "timeout", errorCode: safeAuditErrorCode(error), ...(failureDetail ? { failureDetail } : {}), stackFingerprint: safeStackFingerprint(error), stackFrames: safeStackFrames(error), ...(Number.isFinite(durationMs) ? { durationMs: Math.max(0, Math.round(durationMs!)) } : {}) };
 }
 
 export function classifyAuditFailure(error: unknown): AuditFailureCode {
@@ -271,17 +292,23 @@ async function awaitWithStage<T>(
   });
 }
 
-function recognitionEvidence(recognition: AuditRecognition): Record<string, unknown> {
+function recognitionEvidence(
+  recognition: AuditRecognition,
+  providerOutcome: "matched" | "no_match" | "error" | "not_attempted" | "disabled" | "not_configured",
+  attempted: boolean,
+): Record<string, unknown> {
   if (!recognition.matched) {
     return {
       matched: false,
       confidence: null,
-      source: "audd",
+      source: attempted ? "audd" : null,
+      sourceStatus: providerOutcome,
     };
   }
 
   return {
     matched: true,
+    sourceStatus: "matched",
     artist: recognition.artist ?? null,
     title: recognition.title ?? null,
     album: recognition.album ?? null,
@@ -607,6 +634,9 @@ export async function processAuditJob(
     let masterRecognition: AuditRecognition | null = null;
     let masterTags: ReturnType<typeof readAudioTags> | null = null;
     const attemptedRecognitionProviders = new Set<string>();
+    let recognitionProviderOutcome: "matched" | "no_match" | "error" | "not_attempted" | "disabled" | "not_configured" =
+      deps.recognitionProviderStatus === "disabled" ? "disabled"
+        : deps.recognitionProviderStatus === "not_configured" ? "not_configured" : "not_attempted";
     if (hasMaster) {
       const master = await awaitWithStage(deps, "audio_download", 30_000, (signal) => deps.downloadMaster(job.sourceAudioPath!, signal));
       const masterSha256 = await sha256(master);
@@ -621,11 +651,18 @@ export async function processAuditJob(
       });
       realMasterSource = { sourceAudioPath: job.sourceAudioPath!, sha256: masterSha256, mimeType: job.mimeType!, byteLength: master.byteLength };
       masterTags = readAudioTags(master);
-      const sample = await awaitWithStage(deps, "recognition_sample", 30_000, (signal) => deps.createRecognitionSample(master, job.mimeType!, signal));
-      masterRecognition = await awaitWithStage(deps, "audio_recognition", 45_000, (signal) => {
-        attemptedRecognitionProviders.add("audd");
-        return deps.recognize(sample, signal);
-      });
+      if (deps.recognitionProviderStatus === undefined || deps.recognitionProviderStatus === "available") {
+        const sample = await awaitWithStage(deps, "recognition_sample", 30_000, (signal) => deps.createRecognitionSample(master, job.mimeType!, signal));
+        masterRecognition = await awaitWithStage(deps, "audio_recognition", 45_000, (signal) => {
+          attemptedRecognitionProviders.add("audd");
+          return deps.recognize(sample, signal);
+        });
+        recognitionProviderOutcome = masterRecognition.matched ? "matched" : "no_match";
+      } else {
+        // Preserve an explicit no-match state without claiming an unconfigured or
+        // disabled provider was queried.
+        masterRecognition = { matched: false };
+      }
       const decoded = await awaitWithStage(deps, "audio_decode", 90_000, (signal) => deps.decode(master, job.mimeType!, signal));
       const dna = await awaitWithStage(deps, "sonic_dna", 90_000, (signal) =>
         analyzePcmWithTimeout(decoded.samples, decoded.sampleRate, decoded.channels, 90_000, signal),
@@ -650,14 +687,17 @@ export async function processAuditJob(
 
     let catalogRecognition: AuditRecognition | null = null;
     const previewMetadata = metadataSources.find((source) => source.previewUrl);
-    if (previewMetadata?.previewUrl) {
+    if (previewMetadata?.previewUrl
+        && (deps.recognitionProviderStatus === undefined || deps.recognitionProviderStatus === "available")) {
       try {
         catalogRecognition = await awaitWithStage(deps, "catalog_preview_recognition", 30_000, (signal) => {
           attemptedRecognitionProviders.add("audd");
           return deps.recognizeUrl(previewMetadata.previewUrl!, signal);
         });
+        recognitionProviderOutcome = catalogRecognition.matched ? "matched" : "no_match";
       } catch (error) {
         if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+        recognitionProviderOutcome = "error";
         // Optional preview recognition must not block catalog-only or combined analysis.
       }
     }
@@ -667,6 +707,20 @@ export async function processAuditJob(
       : catalogRecognition?.matched
         ? catalogRecognition
         : masterRecognition ?? catalogRecognition ?? { matched: false };
+    const recognitionWasAttempted = attemptedRecognitionProviders.has("audd");
+    const metadataSourcesUnavailable = recognitionProviderOutcome === "disabled"
+      || recognitionProviderOutcome === "not_configured"
+      || recognitionProviderOutcome === "error"
+      ? [{
+          provider: "audd",
+          status: recognitionProviderOutcome,
+          reason: recognitionProviderOutcome === "disabled"
+            ? "AudD recognition is disabled by provider policy."
+            : recognitionProviderOutcome === "not_configured"
+              ? "AudD recognition is not configured."
+              : "AudD preview recognition request failed.",
+        }]
+      : [];
     if (masterRecognition || catalogRecognition) {
       await awaitWithStage(deps, "recognition_persist", 15_000, (signal) => deps.saveRecognition(jobId, job.claimToken, recognition, signal));
     }
@@ -759,7 +813,7 @@ export async function processAuditJob(
     const evidence = {
       ...(metadata ? catalogEvidence(metadata, identity) : { auditType: "MASTER-BASED AUDIT" }),
       auditType: hasMaster && hasCatalog ? "COMBINED MASTER + DSP AUDIT" : hasCatalog ? "METADATA-BASED AUDIT" : "MASTER-BASED AUDIT",
-      ...recognitionEvidence(recognition),
+      ...recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted),
       ...identityEvidence(identity),
       evidenceClass: reconciliation.status === "reconciled"
         ? "RECONCILED"
@@ -776,6 +830,8 @@ export async function processAuditJob(
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
       ],
+      ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
+      auddRecognitionStatus: recognitionProviderOutcome,
       // This collection is deliberately restricted to the links supplied by
       // the user. ISRC discovery contributes reconciled field provenance but
       // does not masquerade as a submitted DSP link in reports or coverage charts.
@@ -834,7 +890,7 @@ export async function processAuditJob(
       releaseContextDifferences: assessmentReconciliation.releaseContextDifferences,
       identity: identityEvidence(assessmentIdentity),
     };
-    const assessmentRecognition = recognitionEvidence(recognition);
+    const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
     delete assessmentRecognition.spotifyId;
     const assessmentEvidence = {
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
@@ -853,6 +909,8 @@ export async function processAuditJob(
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
       ],
+      ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
+      auddRecognitionStatus: recognitionProviderOutcome,
       // The assessment input also distinguishes submitted DSP links from
       // automatically resolved ISRC metadata; MusicBrainz remains available
       // through the reconciled identity and field-level provenance.
@@ -1050,6 +1108,7 @@ export async function processAuditJob(
           auditId: jobId,
           tier,
           errorCode: diagnostic.errorCode,
+          failureDetail: diagnostic.failureDetail,
           errorName: diagnostic.errorName,
           stackFingerprint: diagnostic.stackFingerprint,
           stackFrames: diagnostic.stackFrames,

@@ -74,12 +74,16 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
   }
 
   const auddDecision = providerDecision("audd");
-  const audd = auddDecision.enabled && (process.env.AUDD_API || process.env.AUDD_API_TOKEN)
-    ? new AuddClient() : null;
+  const auddConfigured = Boolean(process.env.AUDD_API || process.env.AUDD_API_TOKEN);
+  const recognitionProviderStatus = !auddDecision.enabled
+    ? "disabled" as const
+    : auddConfigured ? "available" as const : "not_configured" as const;
+  const audd = recognitionProviderStatus === "available" ? new AuddClient() : null;
   const decoder = createAudioDecoder();
   const stopKeepalive = startRenderFreeServiceKeepalive({ jobId: job.id });
 
   const deps: AuditProcessorDependencies = {
+    recognitionProviderStatus,
     getJob: async () => ({
       id: job.id,
       ownerId: job.ownerId,
@@ -121,15 +125,13 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       };
       const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
       const providers = [
+        // Keep the complete Groq retry/escalation sequence inside one client so
+        // calibrated prompt usage, completion escalation and the TPM wait state
+        // survive until the next dispatch. The 11-minute Groq window is the
+        // former 7-minute primary plus 4-minute recovery allowance combined;
+        // it does not extend the existing 15-minute assessment-stage envelope.
         { provider: "groq" as const, model: groqModel, client: groq },
-        // Prioritize Groq recovery before any secondary provider. The provider-scoped
-        // section cache resumes at the first missing group and avoids regenerating
-        // sections already completed successfully by the primary Groq attempt.
-        ...(groq ? [{ provider: "groq" as const, model: groqModel, client: new GroqClient(
-          process.env.GROQ_API_KEY ?? process.env.GROQ_API, groqModel, fetch, undefined, undefined, 4 * 60_000,
-        ) }] : []),
-        // Gemini is a last-resort fallback; its capacity and narrative threshold
-        // behavior must not pre-empt the bounded Groq recovery attempt.
+        // Gemini remains a last-resort fallback after Groq exhausts its bounded window.
         { provider: "gemini" as const, model: readiness.find((item) => item.provider === "gemini")?.model ?? "gemini-3.5-flash-lite", client: gemini },
       ];
       return runAssessmentProviderChain(providers, assessmentInput, signal, {

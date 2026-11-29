@@ -503,7 +503,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
  });
 }
 function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fonts):number{
- const e=rec(input.evidence),rows=buildIdentityReconciliationRows(input),x=M,width=W-2*M,top=H-100,headerH=22,rowH=36;
+ const e=rec(input.evidence),rows=buildIdentityReconciliationRows(input),x=M,width=W-2*M,top=H-100,headerH=22,rowH=30;
  const columns=[78,164,128,141],labels=["FIELD","VALUE","STATUS","SOURCE"];
  page.drawRectangle({x,y:top-headerH,width,height:headerH,color:C.charcoal});
  let cx=x;
@@ -514,9 +514,9 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   const values=[row.field,row.value,row.status,row.source],colors=[C.ink,C.ink,row.status==="Conflict"?C.coral:row.status==="Release variant"||row.status==="Hypothesis"?C.amber:row.status==="Cross-checked"||row.status==="DETERMINED"?C.teal:row.status==="Unavailable"?C.muted:C.ink,C.muted];
   let cellX=x;
   values.forEach((value,col)=>{
-   const font=col===0||col===2?fonts.bold:fonts.regular,size=col===0?7.1:col===1?7:6.7,maxLines=3,lines=wrap(value||"Not supplied",font,size,columns[col]-14);
+   const font=col===0||col===2?fonts.bold:fonts.regular,size=col===0?6.2:col===1?6.3:6,maxLines=3,lines=wrap(value||"Not supplied",font,size,columns[col]-14);
    if(lines.length>maxLines)throw new Error("Identity reconciliation cell exceeds its row: "+row.field+" / "+labels[col]);
-   lines.forEach((line,lineIndex)=>page.drawText(line,{x:cellX+8,y:rowTop-11-lineIndex*8,size,font,color:colors[col]}));
+   lines.forEach((line,lineIndex)=>page.drawText(line,{x:cellX+8,y:rowTop-8.5-lineIndex*6.8,size,font,color:colors[col]}));
    cellX+=columns[col];
   });
  });
@@ -532,7 +532,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   "Sources checked: "+checked,
   "Provider responses: "+providers,  "Platform coverage: "+coverage,
   "Recording identity conflicts remain blocking; album, UPC, label and date differences are shown as release variants."
- ],fonts,{accent:C.gold});
+ ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{

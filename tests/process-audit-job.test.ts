@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, classifyAuditFailure, processAuditJob } from "../src/jobs/process-audit-job.js";
+import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, processAuditJob } from "../src/jobs/process-audit-job.js";
 
 const assessment = {} as import("../src/providers/groq/client.js").ArAssessment;
 
@@ -20,6 +20,22 @@ function id3Fixture(): Uint8Array {
 }
 
 
+
+describe("safe stage failure diagnostics", () => {
+  it("adds an allowlisted page label for PDF chart overflow without exposing arbitrary provider errors", () => {
+    expect(buildAuditStageFailureDiagnostic(
+      "sample_pdf_generation",
+      new Error("Evidence charts cannot fit safely on Identity and source reconciliation"),
+    )).toMatchObject({
+      errorCode: "PDF_EVIDENCE_CHART_LAYOUT_OVERFLOW",
+      failureDetail: "Evidence chart did not fit on the Identity and source reconciliation page.",
+    });
+    expect(buildAuditStageFailureDiagnostic(
+      "ai_assessment",
+      new Error("Groq response included a private prompt and provider payload"),
+    ).failureDetail).toBeUndefined();
+  });
+});
 
 describe("audit failure classification", () => {
   it("keeps the assessment stage at fifteen minutes inside a longer job deadline", () => {
@@ -64,6 +80,7 @@ describe("processAuditJob", () => {
         workerId: "test-worker",
       }),
       markProcessing: async () => events.push("processing"),
+      recognitionProviderStatus: "not_configured",
       collectCatalogMetadata: async () => { throw new Error("not used for master audits"); },
       collectIsrcCatalogMetadata: async () => {
         events.push("isrc-catalog-lookup");
@@ -72,7 +89,7 @@ describe("processAuditJob", () => {
       recognizeUrl: async () => ({ matched: false as const }),
       downloadMaster: async () => id3Fixture(),
       createRecognitionSample: async () => new Uint8Array([4, 5]),
-      recognize: async () => ({ matched: false as const }),
+      recognize: async () => { throw new Error("AudD must not be called when not configured"); },
       saveRecognition: async () => events.push("recognition"),
       saveEvidence: async (_jobId, _claimToken, _recognition, reconciliation) => {
         reconciledIdentity = reconciliation.identity;
@@ -113,7 +130,8 @@ describe("processAuditJob", () => {
         expect(input.evidence).not.toHaveProperty("playlistDiscovery");
         expect(input.evidence).toMatchObject({
           auditType: "MASTER-BASED AUDIT",
-          metadataSourcesChecked: ["musicbrainz", "id3", "filename", "audd"],
+          metadataSourcesChecked: ["musicbrainz", "id3", "filename"],
+          metadataSourcesUnavailable: [{ provider: "audd", status: "not_configured", reason: "AudD recognition is not configured." }],
           artist: "Embedded Artist",
           title: "Embedded Title",
           album: "Embedded Album",

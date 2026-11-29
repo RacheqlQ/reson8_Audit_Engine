@@ -1,4 +1,7 @@
 import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import ffmpegPath from "ffmpeg-static";
 
 export interface DecodedAudio {
@@ -12,6 +15,15 @@ export interface DecodedAudio {
 
 export interface AudioDecoder {
   decode(bytes: Uint8Array, signal?: AbortSignal): Promise<DecodedAudio>;
+}
+
+export const MAX_DECODED_PCM_BYTES = 256 * 1024 * 1024;
+const MAX_WAV_CONTAINER_OVERHEAD_BYTES = 64 * 1024;
+
+export function validateDecodedPcmSize(pcmBytes: number): void {
+  if (!Number.isSafeInteger(pcmBytes) || pcmBytes < 0 || pcmBytes > MAX_DECODED_PCM_BYTES) {
+    throw new Error("Decoded audio exceeds the 256 MiB PCM limit");
+  }
 }
 
 type FloatDecoder = (bytes: Uint8Array, signal?: AbortSignal) => Promise<Float32Array>;
@@ -75,7 +87,7 @@ export function parseFloatPcmWav(buffer: Buffer): Pick<DecodedAudio, "samples" |
   const alignedLength = dataLength - (dataLength % 4);
   const sampleCount = alignedLength / 4;
   // FFmpeg's WAV data is little-endian float32. A typed view shares the
-  // concatenated WAV allocation and avoids another audio-sized PCM copy.
+  // single decoded WAV allocation and avoids another audio-sized PCM copy.
   const absoluteDataOffset = buffer.byteOffset + dataOffset;
   const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
   let samples: Float32Array;
@@ -112,29 +124,53 @@ export function parseEbur128Summary(stderr: string): Pick<DecodedAudio, "loudnes
 
 async function decodeWithFfmpeg(bytes: Uint8Array, binary: string, signal?: AbortSignal): Promise<DecodedAudio> {
   signal?.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const ffmpeg = spawn(binary, [
-      "-hide_banner", "-nostats", "-loglevel", "info", "-i", "pipe:0", "-vn",
-      "-af", "ebur128=peak=true", "-c:a", "pcm_f32le", "-f", "wav", "pipe:1",
-    ], { stdio: ["pipe", "pipe", "pipe"], signal });
-
-    const chunks: Buffer[] = [];
+  // Write decoded PCM to the service's ephemeral filesystem instead of retaining
+  // every stdout chunk and then allocating a second full-size Buffer.concat copy.
+  // The parsed Float32Array is a view over the single read buffer, as before.
+  const tempDir = await mkdtemp(path.join(tmpdir(), "reson8-audio-"));
+  const outputPath = path.join(tempDir, "decoded.wav");
+  try {
     let stderr = "";
-    ffmpeg.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
-    ffmpeg.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
-    ffmpeg.on("error", reject);
-    ffmpeg.on("close", (code: number | null) => {
-      if (code !== 0) {
-        reject(new Error(`Audio decode failed: ${stderr.trim() || `ffmpeg exited ${code}`}`));
-        return;
-      }
-      try {
-        const decoded = parseFloatPcmWav(Buffer.concat(chunks));
-        resolve({ ...decoded, ...parseEbur128Summary(stderr) });
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error("Audio decode output could not be parsed"));
-      }
+    await new Promise<void>((resolve, reject) => {
+      const ffmpeg = spawn(binary, [
+        "-hide_banner", "-nostats", "-loglevel", "info", "-i", "pipe:0", "-vn",
+        "-af", "ebur128=peak=true", "-c:a", "pcm_f32le", "-f", "wav", "-y", outputPath,
+      ], { stdio: ["pipe", "ignore", "pipe"], signal });
+      let settled = false;
+      const fail = (error: Error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+      ffmpeg.stderr.on("data", (chunk: Buffer) => {
+        // FFmpeg frame logs can be verbose; only the final diagnostic tail is needed.
+        stderr = (stderr + chunk.toString()).slice(-32_768);
+      });
+      ffmpeg.on("error", fail);
+      ffmpeg.on("close", (code: number | null) => {
+        if (settled) return;
+        if (code !== 0) {
+          fail(new Error(`Audio decode failed: ${stderr.trim() || `ffmpeg exited ${code}`}`));
+          return;
+        }
+        settled = true;
+        resolve();
+      });
+      ffmpeg.stdin.end(bytes);
     });
-    ffmpeg.stdin.end(Buffer.from(bytes));
-  });
+
+    signal?.throwIfAborted();
+    // Bound the file before readFile can allocate a correspondingly large Buffer.
+    // The allowance covers WAV headers/chunks; the exact PCM payload is checked below.
+    const output = await stat(outputPath);
+    if (output.size > MAX_DECODED_PCM_BYTES + MAX_WAV_CONTAINER_OVERHEAD_BYTES) {
+      throw new Error("Decoded audio exceeds the 256 MiB PCM limit");
+    }
+    const decodedBuffer = await readFile(outputPath);
+    const decoded = parseFloatPcmWav(decodedBuffer);
+    validateDecodedPcmSize(decoded.samples.byteLength);
+    return { ...decoded, ...parseEbur128Summary(stderr) };
+  } finally {
+    await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
 }

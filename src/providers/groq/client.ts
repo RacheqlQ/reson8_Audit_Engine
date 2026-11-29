@@ -343,7 +343,10 @@ let groqDailyCapUntil = 0;
 const MAX_NETWORK_ATTEMPTS = 3;
 const MAX_GEMINI_NETWORK_ATTEMPTS = 5;
 export const GROQ_REQUEST_TIMEOUT_MS = 55_000;
-export const GROQ_ASSESSMENT_TIMEOUT_MS = 7 * 60_000;
+// One Groq client owns the complete bounded retry/calibration sequence. The former
+// 7-minute primary + 4-minute reconstructed client repeated the same group and lost
+// its adaptive retry state; 11 minutes is the same combined allowance, not extra budget.
+export const GROQ_ASSESSMENT_TIMEOUT_MS = 11 * 60_000;
 export const GEMINI_ASSESSMENT_TIMEOUT_MS = 3 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;

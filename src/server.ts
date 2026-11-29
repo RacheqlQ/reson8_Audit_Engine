@@ -2,8 +2,8 @@ import Fastify from "fastify";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob } from "./jobs/create-audit-job.js";
-import { createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
-import { MAX_AUDIO_FILE_BYTES } from "./jobs/audio-intake.js";
+import { CatalogUrlValidationError, createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
+import { MAX_AUDIO_FILE_BYTES, validateAudioDuration, validateAudioSignature } from "./jobs/audio-intake.js";
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
@@ -34,6 +34,7 @@ export interface AuditStore {
   getAuditReportPayload?(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<unknown | null>;
   verifyAuditAccessToken?(jobId: string, token: string): Promise<boolean>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
+  checkDatabaseReadiness?(): Promise<void>;
 }
 
 const PUBLIC_RATE_LIMIT = Number(process.env.PUBLIC_AUDIT_RATE_LIMIT_PER_HOUR ?? 30);
@@ -158,10 +159,43 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         sourcesSubmitted: result.catalogUrls.length,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to create catalog audit job";
+      if (error instanceof CatalogUrlValidationError) {
+        return reply.code(400).send({ error: "INVALID_CATALOG_URL", message: error.message });
+      }
       request.log.error({ err: error }, "catalog audit job creation failed");
-      return reply.code(400).send({ error: "INVALID_CATALOG_URL", message });
+      return reply.code(500).send({
+        error: "AUDIT_JOB_CREATION_FAILED",
+        message: "Unable to create catalog audit job",
+      });
     }
+  });
+
+  // Liveness stays backward-compatible: it reports that the process can serve
+  // requests. Dependency readiness is exposed separately and checks the database
+  // plus at least one usable assessment provider.
+  app.get("/ready", async (request, reply) => {
+    const providers = getAssessmentProviderReadiness();
+    const assessmentProviderReady = providers.some((provider) => provider.usable);
+    let databaseReady = false;
+    try {
+      if (!store.checkDatabaseReadiness) throw new Error("Database readiness check is unavailable");
+      await store.checkDatabaseReadiness();
+      databaseReady = true;
+    } catch (error) {
+      request.log.error({ err: error }, "database readiness check failed");
+    }
+    const ready = databaseReady && assessmentProviderReady;
+    return reply.code(ready ? 200 : 503).send({
+      status: ready ? "ready" : "not_ready",
+      service: "reson8-audit-engine",
+      checks: {
+        database: databaseReady ? "ready" : "unavailable",
+        assessmentProvider: assessmentProviderReady ? "ready" : "unavailable",
+      },
+      providerReadiness: providers.map(({ provider, model, enabled, configured, usable, reason }) => ({
+        provider, model, enabled, configured, usable, reason,
+      })),
+    });
   });
 
   app.get("/health", async () => ({
@@ -318,6 +352,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
       const contentType = String(request.headers["content-type"] ?? "").split(";")[0].trim();
       const bytes = request.body as Buffer;
+      // Validate the container before spending CPU on the bounded FFmpeg duration
+      // probe. Both checks happen before any audit row or storage object is created.
+      validateAudioSignature(bytes, contentType);
+      await validateAudioDuration(bytes, contentType);
 
       let catalogUrls: string[] | undefined;
       const catalogUrlsHeader = request.headers["x-catalog-urls"];
@@ -361,6 +399,11 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message === "Unsupported audio type" ||
         message === "Audio file is empty" ||
         message === "Audio file exceeds the 50 MB limit" ||
+        message === "Audio file signature does not match the declared audio type" ||
+        message === "Audio duration exceeds the 8-minute limit" ||
+        message === "Audio stream contains no samples" ||
+        message === "Audio stream could not be decoded to validate its duration" ||
+        message === "Audio duration could not be determined" ||
         message === "DSP URL must use HTTPS" ||
         message === "DSP URL must not contain credentials" ||
         message === "Unsupported DSP or catalog URL" ||
