@@ -341,7 +341,7 @@ function safeThresholdDiagnostic(violation: ThresholdViolation): ThresholdViolat
   return violation;
 }
 
-const MAX_PROVIDER_RETRY_DELAY_MS = 60_000;
+const MAX_PROVIDER_RETRY_DELAY_MS = 150_000;
 let groqDailyCapUntil = 0;
 const MAX_NETWORK_ATTEMPTS = 3;
 const MAX_GEMINI_NETWORK_ATTEMPTS = 5;
@@ -1059,6 +1059,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
   // Keep the current response mode and bound these retries separately.
   const MAX_MODE_PRESERVING_CONTENT_RETRIES = 6;
   let modePreservingContentRetries = 0;
+  const preserveGeminiEvidenceScoreMode = providerName === "gemini" && groupName === "evidence-score";
   const scheduleCorrection = (reason: string, preserveResponseMode = false): boolean => {
     lastError = reason;
     if (preserveResponseMode) {
@@ -1402,7 +1403,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       if (response.ok) break;
       const transient = response.status === 429 || response.status >= 500;
       if (!transient || networkAttempt >= maxNetworkAttempts - 1) break;
-      await sleepImpl(Math.min(60_000, await providerRetryDelayMs(response, networkAttempt)), signal);
+      await sleepImpl(Math.min(MAX_PROVIDER_RETRY_DELAY_MS, await providerRetryDelayMs(response, networkAttempt)), signal);
       signal?.throwIfAborted();
     }
 
@@ -1587,7 +1588,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const content = payload.choices?.[0]?.message?.content;
     if (!content) {
       await recordProviderAttempt(input, { provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status, errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName, failureKind: "empty_content", failureClass: "malformed_output" });
-      if (scheduleCorrection("The response contained no JSON content. Return one complete JSON object matching outputSchema.")) {
+      if (scheduleCorrection("The response contained no JSON content. Return one complete JSON object matching outputSchema.", preserveGeminiEvidenceScoreMode)) {
         escalateGeminiEvidenceScoreCompletionBudget();
         continue;
       }
@@ -1597,14 +1598,16 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     let parsed: unknown;
     try {
       parsed = JSON.parse(content);
-    } catch {
+    } catch (parseError) {
+      const parseDiagnostic = parseError instanceof Error ? parseError.message.slice(0, 180) : "unknown JSON syntax error";
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
         errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName,
         failureKind: "invalid_json", failureClass: "malformed_output",
         estimatedInputTokens, actualUsage, finishReason, completionTokenBudget,
       });
-      if (scheduleCorrection("The response was not valid JSON. Return raw JSON only, without markdown or surrounding prose.")) {
+      const correction = "The previous response failed JSON.parse (" + parseDiagnostic + "). Repair the JSON syntax and return exactly one complete JSON object, with double-quoted keys and strings, no markdown, no comments, and no trailing prose. Preserve every required field and evidence constraint.";
+      if (scheduleCorrection(correction, preserveGeminiEvidenceScoreMode)) {
         escalateGeminiEvidenceScoreCompletionBudget();
         continue;
       }
@@ -1623,7 +1626,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const detail = responseMode === "json_object" || responseMode === "prompt_only"
         ? "The " + responseMode + " response failed local Zod validation: " + result.error.message + "."
         : "Strict structured output failed local Zod validation: " + result.error.message + ".";
-      if (scheduleCorrection(detail + " Correct every reported field and return the complete schema object.")) {
+      if (scheduleCorrection(detail + " Correct every reported field and return the complete schema object.", preserveGeminiEvidenceScoreMode)) {
         escalateGeminiEvidenceScoreCompletionBudget();
         continue;
       }
@@ -1643,7 +1646,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const correction = formatThresholdViolations(wordErrors);
       // A pure word-count miss must not cost Groq its strict schema enforcement.
       // The correction already names each deficient field and its exact minimum.
-      if (scheduleCorrection(correction + " Repair every named field and preserve the evidence-bounded meaning.", providerName === "groq")) {
+      if (scheduleCorrection(correction + " Repair every named field and preserve the evidence-bounded meaning.", providerName === "groq" || preserveGeminiEvidenceScoreMode)) {
         escalateGeminiEvidenceScoreCompletionBudget();
         continue;
       }

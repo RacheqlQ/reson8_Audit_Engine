@@ -652,7 +652,7 @@ describe("GroqClient section groups",()=>{
   const result=await client.assess({evidence:{},sonicDna:null});
   expect(result.assessmentVersion).toBe("3.0");
   expect(narrativeCalls).toBe(2);
-  expect(sleeps).toContain(60_000);
+  expect(sleeps).toContain(150_000);
  });
 
  it("bounds strict-mode word-count recovery when evidenceGaps remains below eight words",async()=>{
@@ -2151,5 +2151,60 @@ describe("Groq JSON-object response-format recovery", () => {
 
     expect(result.evidenceLabels).toHaveLength(1);
     expect(scoreFormats).toEqual(["json_object", undefined]);
+  });
+});
+
+
+describe("Gemini evidence-score JSON-mode recovery", () => {
+  it("keeps provider-enforced JSON mode across repeated malformed evidence-score responses", async () => {
+    const formats: Array<string | undefined> = [];
+    let evidenceCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        evidenceCalls++;
+        formats.push(body.response_format?.type);
+        if (evidenceCalls <= 3) {
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: "stop", message: { content: '{"evidenceGaps":' } }],
+            usage: { prompt_tokens: 3300, completion_tokens: 700, total_tokens: 4000 },
+          }), { status: 200 });
+        }
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini malformed JSON fixture" }, sonicDna: null });
+
+    expect(result.evidenceLabels).toHaveLength(1);
+    expect(evidenceCalls).toBe(4);
+    expect(formats).toEqual(["json_object", "json_object", "json_object", "json_object"]);
+  });
+});
+
+describe("Groq evidence-score rate-limit recovery", () => {
+  it("honors a 125-second Retry-After instead of retrying inside the provider's cooldown", async () => {
+    let narrativeCalls = 0;
+    const delays: number[] = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative" && narrativeCalls++ === 0) {
+        return new Response(JSON.stringify({ error: { code: "rate_limit_exceeded", message: "try again later" } }), {
+          status: 429,
+          headers: { "retry-after": "125" },
+        });
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async ms => { delays.push(ms); })
+      .assess({ evidence: { artist: "Groq retry-after fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(delays[0]).toBeGreaterThanOrEqual(125_000);
+    expect(delays[0]).toBeLessThanOrEqual(150_000);
   });
 });
