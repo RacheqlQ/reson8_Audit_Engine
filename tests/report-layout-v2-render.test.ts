@@ -768,9 +768,10 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     // guardrails from changing the fixture before the parity assertion.
     const assessment = input.assessment;
     const summary = reportV2Render.buildStrengthRiskSummary(input, assessment);
-    const panel = chartsForSection(input, "Strengths and creative leverage", assessment);
-    expect(panel.rows[0]?.value).toBe(summary.strengthCount);
-    expect(panel.rows[1]?.value).toBe(summary.riskCount);
+    const panels = chartsForSection(input, "Strengths and creative leverage", assessment);
+    const panel = panels[0];
+    expect(panel?.rows[0]?.value).toBe(summary.strengthCount);
+    expect(panel?.rows[1]?.value).toBe(summary.riskCount);
     expect(summary.strengthCount).toBeGreaterThan(0);
     expect(summary.riskCount).toBeGreaterThan(0);
   });
