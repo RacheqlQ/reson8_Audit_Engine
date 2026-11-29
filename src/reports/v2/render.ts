@@ -234,7 +234,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
  const measuredLufs=energyLufs!==undefined?Number(energyLufs):audio.loudnessLufs;
- const lufs=finite(measuredLufs)?(measuredLufs>0?"+"+measuredLufs.toFixed(1):"-"+Math.abs(measuredLufs).toFixed(1))+" LUFS":"NOT ANALYSED";
+ const lufs=finite(measuredLufs)?(measuredLufs===0?"0.0": "-"+Math.abs(measuredLufs).toFixed(1))+" LUFS":"NOT ANALYSED";
  const sub=[
   finite(audio.truePeakDbfs)?"True peak "+signed(audio.truePeakDbfs)+" dBFS":null,
   finite(audio.rmsLevelDbfs)?"RMS "+signed(audio.rmsLevelDbfs)+" dBFS":null,
