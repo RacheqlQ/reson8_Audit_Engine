@@ -966,7 +966,6 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const diagnosticLines=hasMasterAudio?buildKeyDiagnosticLines(input).filter(line=>
   /^(Window agreement:|Bootstrap rank share|Runner-up margin:|Bass-root anchors:|Outro weighting:|Relative major\/minor ambiguity remains\.|Tonal windows do not consistently support one candidate\.|Bootstrap candidate ranking is unstable\.|The top candidate is too close to its runner-up\.|Adjacent Circle of Fifths candidates remain close\.)/.test(line)
  ):[];
- const audio=rec(input.sonicDna);
  const tuningWindows=Number(audio.tuningEvidenceWindows);
  if(hasMasterAudio&&Number.isFinite(tuningWindows)&&tuningWindows>1){
   diagnosticLines.unshift("More than one tuning window was detected; a single tuning reference is not confirmed.");
@@ -1017,7 +1016,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
- const noMasterStatus=dspOnly?"NOT MEASURED":noMasterStatus,noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":noMasterText;
+ const noMasterStatus=dspOnly?"NOT MEASURED":"NOT ANALYSED",noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":"Not analysed — no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
  const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals),sections,1.5):[];
@@ -1058,9 +1057,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    draw3DSolidBar(page,bx,barY,bw,14,colorFor(str(section.label,"Section")));
    if(bw>42){const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental").slice(0,13);const labelWidth=fonts.bold.widthOfTextAtSize(label,4.4);page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+4,size:4.4,font:fonts.bold,color:C.white});}
   });
- }else page.drawText(hasMasterAudio?"Section boundaries not confidently inferred":"Not analysed — no uploaded master signal supplied",{x:left+5,y:barY+4,size:5,font:fonts.italic,color:C.muted});
- page.drawText(hasMasterAudio?"0:00":"Time unavailable",{x:left,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
- page.drawText(hasMasterAudio?formatSnapshotTime(duration):noMasterText,{x:right-42,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
+ }else page.drawText(hasMasterAudio?"Section boundaries not confidently inferred":noMasterText,{x:left+5,y:barY+4,size:5,font:fonts.italic,color:C.muted});
+ page.drawText(hasMasterAudio?"0:00":noMasterStatus,{x:left,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
+ page.drawText(hasMasterAudio?formatSnapshotTime(duration):noMasterStatus,{x:right-42,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
  transitions.slice(0,16).forEach((item,index)=>{
   const tx=left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth;
   page.drawLine({start:{x:tx,y:barY-1},end:{x:tx,y:barY+20},color:C.ink,thickness:.6});
@@ -1074,7 +1073,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   if(end<=start)return;
   draw3DSolidBar(page,left+78+start/duration*(barWidth-78),vocalY,Math.max(1,(end-start)/duration*(barWidth-78)),5,C.teal);
  });
- const intervalText=!hasMasterAudio?"Not analysed — no uploaded master signal supplied.":intervals.length
+ const intervalText=!hasMasterAudio?noMasterText:intervals.length
   ?intervals.slice(0,8).map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
   :"No active intervals · "+String(analysis.analysisReason??"Low vocal-band activity or insufficient PCM quality.").slice(0,118);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
@@ -1098,15 +1097,15 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    drawWrapped(page,"Trigger: "+String(item.reason??"Spectral change"),cx+4,calloutTop-21,calloutWidth-8,fonts.regular,4.2,C.muted,4.6);
   });
  }else{
-  page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":"Not analysed — no uploaded master signal supplied.",{x:left+4,y:calloutTop-19,size:4.8,font:fonts.italic,color:C.muted});
+  page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:calloutTop-19,size:4.8,font:fonts.italic,color:C.muted});
  }
  drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,calloutTop-38,barWidth,fonts.italic,4.4,C.muted,4.8);
  const kpiTop=calloutTop-47,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
  const kpis=[
-  ["VOCAL PRESENCE",presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
-  ["VOCAL-BAND ENERGY",energy===null?"NOT ANALYSED":energy.toFixed(1)+" dBFS"],
-  ["MEDIAN REGISTER ESTIMATE",pitch===null?"NOT ANALYSED":pitch.toFixed(1)+" Hz"],
-  ["ACTIVE PHRASES",hasMasterAudio?String(intervals.length)+" merged phrases":"NOT ANALYSED"],
+  ["VOCAL PRESENCE",!hasMasterAudio?noMasterStatus:presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
+  ["VOCAL-BAND ENERGY",!hasMasterAudio?noMasterStatus:energy===null?"NOT ANALYSED":energy.toFixed(1)+" dBFS"],
+  ["MEDIAN REGISTER ESTIMATE",!hasMasterAudio?noMasterStatus:pitch===null?"NOT ANALYSED":pitch.toFixed(1)+" Hz"],
+  ["ACTIVE PHRASES",hasMasterAudio?String(intervals.length)+" merged phrases":noMasterStatus],
  ];
  kpis.forEach((item,index)=>{
   const kx=left+index*(kpiW+kpiGap),ky=kpiTop-kpiH;
@@ -1127,7 +1126,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawLine({start:{x:px,y:rangeBarY-2},end:{x:px,y:rangeBarY+9},color:C.coral,thickness:1});
  }
  page.drawText("70 Hz",{x:rangeX,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
- page.drawText(pitch===null?dspOnly?"Register estimate not measured":"Register estimate not analysed":"Median "+pitch.toFixed(1)+" Hz",{x:rangeX+rangeW/2-32,y:rangeBarY-9,size:4.5,font:fonts.bold,color:C.muted});
+ page.drawText(!hasMasterAudio?(dspOnly?"Register estimate not measured":"Register estimate not analysed"):pitch===null?"Register estimate range not analysed":"Median "+pitch.toFixed(1)+" Hz",{x:rangeX+rangeW/2-32,y:rangeBarY-9,size:4.5,font:fonts.bold,color:C.muted});
  page.drawText("500 Hz",{x:rangeX+rangeW-24,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
  const footerY=bottom+8;
  drawWrapped(page,hasMasterAudio?"WHAT IT SHOWS: Vocal-band energy locations, estimated register range and inferred section transitions from the uploaded master.":"WHAT IT SHOWS: No vocal or section measurements are available because this submission contains no uploaded master audio.",left,footerY+15,barWidth,fonts.regular,4.7,C.ink,5.1);
