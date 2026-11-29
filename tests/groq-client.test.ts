@@ -773,7 +773,7 @@ describe("narrative prompt budget compaction",()=>{
 
 
 describe("evidence-score prompt budget compaction", () => {
-  it("keeps the three previously failing large-context profiles below the 5,000-token engineering target", async () => {
+  it("fits all three previously failing large-context profiles within Gemini's 7,000-token total budget", async () => {
     const profiles = [
       { name: "prior-5991", provenance: 14, conflicts: 12, segments: 24 },
       { name: "prior-6152", provenance: 32, conflicts: 28, segments: 48 },
@@ -812,7 +812,7 @@ describe("evidence-score prompt budget compaction", () => {
         const payload = JSON.parse(body.messages[1].content);
         const estimated = Math.ceil(new TextEncoder().encode(JSON.stringify({
           messages: body.messages, response_format: body.response_format,
-        })).length / 3) + 256;
+        })).length / 2) + 256;
         if (payload.sectionGroup === "evidence-score") {
           observed.push({ name: profile.name, estimated, completion: body.max_completion_tokens,
             schemaBytes: new TextEncoder().encode(JSON.stringify(body.response_format.json_schema.schema)).length });
@@ -820,13 +820,13 @@ describe("evidence-score prompt budget compaction", () => {
         const recovered = p(payload.sectionGroup);
         return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(recovered) } }] }), { status: 200 });
       });
-      await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
         .assess({ evidence, sonicDna });
     }
     expect(observed).toHaveLength(3);
     console.info("EVIDENCE_SCORE_BUDGET_FIXTURES", JSON.stringify(observed));
     for (const item of observed) {
-      expect(item.estimated, item.name).toBeLessThanOrEqual(5000);
+      expect(item.estimated, item.name).toBeLessThanOrEqual(6000);
       expect(item.completion, item.name).toBeGreaterThanOrEqual(256);
       expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(7000);
       expect(item.schemaBytes, item.name).toBeLessThan(2200);
