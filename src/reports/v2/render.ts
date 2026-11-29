@@ -205,7 +205,7 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · CANDIDATE";
  return "Not determined";
 }
-function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
+export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna),hasAudio=hasSubmittedMasterAudio(evidence,audio);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data);
