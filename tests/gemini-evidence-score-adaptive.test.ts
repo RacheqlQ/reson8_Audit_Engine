@@ -167,7 +167,7 @@ describe("Gemini evidence-score short rationale completion", () => {
     for (const key of ["tempoLaneFit", "rhythmicConsistency", "metadataCompleteness", "releaseReadiness"]) {
       const rationale = result.scorecard[key as keyof typeof result.scorecard]?.rationale ?? "";
       expect(rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(25);
-      expect(rationale).toContain("missing measurements and commercial records are not inferred");
+      expect(rationale).toContain("verify any additional observations independently");
     }
     expect(result.scorecard.dynamicRangeLoudness.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(25);
   });
