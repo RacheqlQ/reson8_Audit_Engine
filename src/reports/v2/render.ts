@@ -198,26 +198,26 @@ function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2
   .replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)/gi,"key not measured (DSP link only; no uploaded master audio)")
   .replace(/tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,"tonal centre not measured (DSP link only; no uploaded master audio)");
  let result=value;
- const escapeRegex=(text:string)=>text.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+ const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");
  if(/CANDIDATE/i.test(tempo)){
-  const phrase=tempo.replace(/\\s*·\\s*CANDIDATE/i," candidate tempo");
+  const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
   const escaped=escapeRegex(phrase);
   const candidateSentence="The measured "+phrase+" remains provisional because transient prominence is below threshold and half-time/double-time interpretations remain supported.";
-  result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\\s+(?:is\\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\\.?/gi,candidateSentence);
+  result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
   result=result.replace(new RegExp(escaped+"\\s+remains possible","gi"),phrase+" remains provisional");
   result=result.replace(/without confirmed tempo markers/gi,"with the measured "+phrase);
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
   result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
  }
  if(/^Possible:/i.test(key)){
-  const keyName=key.replace(/^Possible:\\s*/i,"").trim();
+  const keyName=key.replace(/^Possible:\s*/i,"").trim();
   const escapedKey=escapeRegex(keyName);
   const phrase="provisional "+keyName+" tonal centre"+agreement;
   const keySentence="The "+phrase+" remains a candidate, not a confirmed key.";
   result=result.replace(new RegExp("(?:possible|provisional)\\s+"+escapedKey+"(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?","gi"),phrase);
   result=result.replace(/possible tonal cent(?:er|re) ambiguities/gi,phrase);
-  result=result.replace(/(?:song )?key\\s+(?:is\\s+)?(?:not confirmed|unconfirmed|unavailable|could not be determined)[^.]*\\.?/gi,keySentence);
-  result=result.replace(/(?:the\\s+)?tonal cent(?:er|re)\\s+(?:is\\s+)?(?:not confirmed|unconfirmed|unavailable|remains provisional)[^.]*\\.?/gi,keySentence);
+  result=result.replace(/(?:song )?key\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|could not be determined)[^.]*\.?/gi,keySentence);
+  result=result.replace(/(?:the\s+)?tonal cent(?:er|re)\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|remains provisional)[^.]*\.?/gi,keySentence);
   result=result.replace(/provisional tonal cent(?:er|re) ambiguities/gi,phrase);
  }
  return result;
