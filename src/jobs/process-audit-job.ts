@@ -96,6 +96,7 @@ export interface AuditStageFailureDiagnostic {
   errorName: string;
   timedOut: boolean;
   errorCode: string;
+  failureDetail?: string;
   stackFingerprint: string;
   stackFrames: string[];
   durationMs?: number;
@@ -128,6 +129,24 @@ function safeAuditErrorCode(error: unknown): string {
   return known.find(([pattern]) => pattern.test(message))?.[1] ?? "UNCLASSIFIED_STAGE_ERROR";
 }
 
+function safeAuditFailureDetail(error: unknown): string | undefined {
+  const message = error instanceof Error ? error.message : "";
+  const safePatterns: Array<[RegExp, string]> = [
+    [/^Evidence charts cannot fit safely on (.+)$/i, "Evidence chart did not fit on the $1 page."],
+    [/^Report v2 narrative page content exceeds safe footer clearance: (.+)$/i, "Narrative content exceeded the safe footer area on the $1 page."],
+    [/^Report v2 page content exceeds available A4 space: (.+)$/i, "Content exceeded the safe A4 area on the $1 page."],
+    [/^Identity reconciliation cell exceeds its row: ([^/]+) \/ (.+)$/i, "Identity table cell overflow: $1 / $2."],
+    [/^Report chart evidence integrity failed for ([^:]+):/i, "Chart evidence integrity failed for $1."],
+    [/^Chart data reconciliation failed:/i, "Chart data reconciliation failed."],
+    [/^Report section configuration does not match the approved (sample|full) page allocation\.$/i, "Report section/page allocation mismatch for the $1 report."],
+  ];
+  for (const [pattern, summary] of safePatterns) {
+    const match = message.match(pattern);
+    if (match) return summary.replace(/\$(\d+)/g, (_token, index: string) => match[Number(index)] ?? "");
+  }
+  return undefined;
+}
+
 function safeStackFrames(error: unknown): string[] {
   const stack = error instanceof Error ? error.stack ?? "" : "";
   return stack.split("\n").slice(1).map(line => {
@@ -152,7 +171,8 @@ export function buildAuditStageFailureDiagnostic(stage: string, error: unknown, 
   const errorName = error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error.name)
     ? error.name
     : "UnknownError";
-  return { stage, failureCode, errorName, timedOut: failureCode === "timeout", errorCode: safeAuditErrorCode(error), stackFingerprint: safeStackFingerprint(error), stackFrames: safeStackFrames(error), ...(Number.isFinite(durationMs) ? { durationMs: Math.max(0, Math.round(durationMs!)) } : {}) };
+  const failureDetail = safeAuditFailureDetail(error);
+  return { stage, failureCode, errorName, timedOut: failureCode === "timeout", errorCode: safeAuditErrorCode(error), ...(failureDetail ? { failureDetail } : {}), stackFingerprint: safeStackFingerprint(error), stackFrames: safeStackFrames(error), ...(Number.isFinite(durationMs) ? { durationMs: Math.max(0, Math.round(durationMs!)) } : {}) };
 }
 
 export function classifyAuditFailure(error: unknown): AuditFailureCode {
