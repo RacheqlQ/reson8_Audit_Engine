@@ -525,10 +525,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 }
 
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
- const intelligence = buildReconciledArIntelligence({
-  evidence: rec(input.evidence), sonicDna: rec(input.sonicDna),
-  assessment: rec(input.assessment), generatedAt: input.generatedAt
- });
+ const intelligence = buildArIntelligence(input);
  const compact = (value: string, max = 68) => completeCardCopy(normalizeTempoKeyCopy(value,input),max);
  const swot = intelligence.swot.map(group =>
   group.category.toUpperCase() + ": " + group.items.map(item => compact(item.replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ").replace(/\s+/g," ").trim(), 112)).join(" ")
