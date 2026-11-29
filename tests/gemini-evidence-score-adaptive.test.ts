@@ -112,3 +112,29 @@ describe("Gemini evidence-score adaptive completion recovery", () => {
     }
   });
 });
+
+
+describe("Gemini evidence-score truncation ceiling", () => {
+  it("stops after one bounded escalation instead of repeating the maximum allowance", async () => {
+    const scoreBudgets: number[] = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        scoreBudgets.push(body.max_tokens);
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "length", message: { content: "" } }],
+          usage: { prompt_tokens: 500, completion_tokens: body.max_tokens, total_tokens: 500 + body.max_tokens },
+        }), { status: 200 });
+      }
+      return jsonResponse(section(payload.sectionGroup));
+    });
+
+    await expect(new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini truncation ceiling fixture" }, sonicDna: null }))
+      .rejects.toThrow("AI_PROVIDER_COMPLETION_TRUNCATED");
+
+    expect(scoreBudgets).toHaveLength(2);
+    expect(scoreBudgets[1]).toBeGreaterThan(scoreBudgets[0]);
+  });
+});
