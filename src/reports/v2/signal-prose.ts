@@ -116,7 +116,7 @@ export function normalizeArrangementSections(
 
 export function formatSignalTime(seconds: number): string {
   const value = Math.max(0, Math.floor(seconds));
-  return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
+  return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
 }
 
 export function completeSentence(value: string, maxLength = 180): string {
