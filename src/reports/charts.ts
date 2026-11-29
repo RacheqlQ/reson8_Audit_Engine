@@ -98,7 +98,8 @@ export function constellationLabelLineCount(row:ChartRow,width:number):number{
  const label=cleanConstellationLabel(shown(row.value)),columnWidth=Math.max(42,(width-36)/2);
  return Math.max(1,Math.ceil(label.length/Math.max(8,Math.floor(columnWidth/8.5))));
 }
-function cleanConstellationLabel(value:string):string{const clean=value.replace(/\s*\((?:fixture|hypothesis)\b[^)]*\)\s*/gi,"").replace(/\s+/g," ").trim();if(clean.length<=18)return clean;const boundary=clean.lastIndexOf(" ",18);return clean.slice(0,boundary>9?boundary:18).trim();}
+function cleanConstellationLabel(value:string):string{return value.replace(/\s*\((?:fixture|hypothesis)\b[^)]*\)\s*/gi,"").replace(/\s+/g," ").trim();}
+function compactConstellationNodeLabel(value:string):string{const clean=cleanConstellationLabel(value);if(clean.length<=18)return clean;const boundary=clean.lastIndexOf(" ",18);return clean.slice(0,boundary>9?boundary:18).trim();}
 function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
  const heights:number[]=[];
  for(let index=0;index<Math.min(5,rows.length);index+=2){
@@ -517,13 +518,13 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  // The primary label belongs inside the central node only when there are
  // adjacent nodes. In the empty state, the fallback message owns this space.
  if(adjacentRows.length>0){
-  const primaryLabel=cleanConstellationLabel(shown(visibleRows[0]?.value));
+  const primaryLabel=compactConstellationNodeLabel(shown(visibleRows[0]?.value));
   text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
  }
  adjacentRows.forEach((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
   solidStrut(p,cx,cy,px,py,color(i+1),3);solidNode(p,px,py,15,color(i+1));
-  const label=cleanConstellationLabel(shown(row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
+  const label=compactConstellationNodeLabel(shown(row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
   const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,px-labelWidth/2));
   const labelY=py+(py>=cy?20:-23);
   text(p,label,labelX,labelY,f,5.2,C.ink);
