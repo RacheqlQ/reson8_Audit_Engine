@@ -41,7 +41,7 @@ const philloFullFile=new URL("v2-phillo-stunixx-full.pdf",out);
 await writeFile(philloFullFile,philloFullBytes);
 const philloFullText=execFileSync("pdftotext",["-layout",philloFullFile.pathname,"-"],{encoding:"utf8"});
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
-if(/^\\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
+if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
 if(/No definitive platform-backed primary genre|Keep lane positioning unconfirmed/i.test(philloFullText))throw new Error("Phillo full fixture contains dead-end lane positioning copy");
 if(philloFullPdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error("Phillo full fixture unexpectedly contains A&R Notes form fields");
 const normalizedPhilloText=philloFullText.replace(/\s+/g," ").toUpperCase().replace(/[–—]/g,"-");
@@ -49,7 +49,7 @@ if(phillo.sonicDna.tempoCandidateBpm!==100||phillo.tonalResolution?.status!=="PR
 if(phillo.vocalAndSectionPageData?.vocalActivityIntervals?.length!==272||phillo.vocalAndSectionPageData?.inferredSections?.length!==24||phillo.vocalAndSectionPageData?.detectedTransitions?.length!==23)throw new Error("Phillo fixture must retain the persisted vocal and arrangement source windows.");
 const samplePages=philloFullPages;
 const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
-if(!page1.includes("Audit Date: 2026-11-29")||!page1.includes("Release Date: 2025-08-24")||!/-\\s*11\\.4 LUFS/.test(page1)||!page1.includes("RMS -13.2 dBFS")||!page1.includes("F# major"))throw new Error("Page 1 must show labelled audit/release dates, negative integrated loudness, RMS and provisional key.");
+if(!page1.includes("Audit Date: 2026-11-29")||!page1.includes("Release Date: 2025-08-24")||!/-\s*11\.4 LUFS/.test(page1)||!page1.includes("RMS -13.2 dBFS")||!page1.includes("F# major"))throw new Error("Page 1 must show labelled audit/release dates, negative integrated loudness, RMS and provisional key.");
 if(!page2.includes("Recognized Apple Music")||!page2.includes("Unchecked / pending total"))throw new Error("Page 2 must show recognized Apple Music coverage and unenumerated pending platforms.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
 const macroCount=Number(page3.match(/Arrangement blocks \((\d+)\)/i)?.[1]??0),phraseCount=Number(page3.match(/(\d+) merged phrases/i)?.[1]??0);
