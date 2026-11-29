@@ -6,6 +6,7 @@ import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLin
 import * as reportV2Render from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { partialAudioFixture, fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
@@ -26,7 +27,7 @@ describe("Phillo report prose normalization", () => {
     expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
     expect(vocal).toMatch(/Vocal-like activity spans 41\.4%/i);
     expect(vocal).toMatch(/median register estimate is 175 Hz \(F3\)/i);
-    expect(vocal).toMatch(/stereo master/i);
+    expect(vocal).not.toMatch(/stereo master|inferred from uploaded master/i);
     const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
     expect(humanized).toContain("Vocal-like activity spans 41.4% of the arrangement.");
     expect(humanized).toContain("Median register estimate: 174.7 Hz; confirm vocal identity by listening.");
