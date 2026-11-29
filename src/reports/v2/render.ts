@@ -1428,7 +1428,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(tier==="sample")page.drawText("TRACK AUDIT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
    drawWrapped(page,str(e.artist,"Artist not supplied"),M,H-155,W-2*M,fonts.bold,22,C.ink,27);
    drawWrapped(page,str(e.title,"Track not supplied"),M,H-186,W-2*M,fonts.regular,14,C.muted,18);
-   page.drawText("AUDIT "+input.auditId+"  ·  "+dateText(input.generatedAt)+"  ·  "+dateText(e.releaseDate),{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
+   const releaseDateStatus=buildReleaseDateStatus(input);
+   const releaseDateLabel=releaseDateStatus.verdict==="DETERMINED"?dateText(releaseDateStatus.date):"Not source-reconciled";
+   page.drawText("AUDIT "+input.auditId+"  ·  Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+releaseDateLabel,{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
    const chipY=H-260,chipGap=8,chipWidth=(W-2*M-chipGap*3)/4;
    const chipColors=[C.teal,C.amber,C.coral,C.gold] as const;
    data.decisionDimensions.forEach((dimension,index)=>{
