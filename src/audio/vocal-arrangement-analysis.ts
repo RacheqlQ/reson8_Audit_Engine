@@ -247,61 +247,38 @@ function sectionSignature(windows: AnalysisWindow[]): number[] {
   return [...chroma, (rms + 60) / 60, vocal, harmonicity];
 }
 
-function assignSectionLabels(sections: InferredArrangementSection[], windows: AnalysisWindow[]): void {
-  const groups = sections.map((section, index) => windows.filter(window =>
-    window.startSeconds >= section.startSeconds && window.startSeconds < section.endSeconds
-  ));
-  if (sections.length === 1) {
-    const activity = groups[0]!.filter(window => window.vocalActivity).length / Math.max(1, groups[0]!.length);
-    sections[0]!.label = activity < 0.08 ? "Instrumental / loop" : "Section 1";
-    return;
-  }
-  sections[0]!.label = "Intro";
-  sections[sections.length - 1]!.label = "Outro";
-  const inner = sections.map((section, index) => ({ section, index, group: groups[index]! }))
-    .filter(item => item.index > 0 && item.index < sections.length - 1);
-  if (!inner.length) return;
-  const activity = (group: AnalysisWindow[]) => group.filter(window => window.vocalActivity).length / Math.max(1, group.length);
-  const energy = (group: AnalysisWindow[]) => group.reduce((sum, window) => sum + window.rmsDbfs, 0) / Math.max(1, group.length);
-  const activeInner = inner.filter(item => activity(item.group) >= 0.12);
-  if (!activeInner.length) {
-    for (const item of inner) item.section.label = "Instrumental / loop";
-    return;
-  }
-  const chorus = [...activeInner].sort((a, b) =>
-    (activity(b.group) * 0.7 + (energy(b.group) + 60) / 60 * 0.3)
-    - (activity(a.group) * 0.7 + (energy(a.group) + 60) / 60 * 0.3)
-  )[0]!;
-  chorus.section.label = "Chorus";
-  const chorusSignature = sectionSignature(chorus.group);
-  let verseNumber = 0;
-  for (const item of inner) {
-    if (item.index === chorus.index) continue;
-    if (activity(item.group) < 0.08) {
-      item.section.label = "Instrumental / loop";
-      continue;
-    }
-    const similarity = 1 - cosineDistance(sectionSignature(item.group), chorusSignature);
-    if (similarity >= 0.9 && item.index > chorus.index) {
-      item.section.label = "Final chorus";
-    } else if (item.index < chorus.index) {
-      verseNumber++;
-      item.section.label = item.index === chorus.index - 1 && item.index > 1 ? "Pre-chorus" : "Verse " + verseNumber;
-    } else {
-      item.section.label = "Bridge";
-    }
-  }
-  if (inner.length < 2) {
-    for (const item of inner) if (item.section.label === "Verse 1") item.section.label = "Section " + (item.index + 1);
-  }
-  // Low evidence remains a generic section label instead of forcing verse/chorus form.
-  for (const item of inner) {
-    const group = item.group;
-    const spread = group.length ? Math.max(...group.map(w => w.rmsDbfs)) - Math.min(...group.map(w => w.rmsDbfs)) : 0;
-    if (group.length < 4 || (activity(group) < 0.12 && spread < 2)) item.section.label = "Section " + (item.index + 1);
-  }
+function assignSectionLabels(sections:InferredArrangementSection[],windows:AnalysisWindow[]):void{
+ const groups=sections.map(section=>windows.filter(window=>window.startSeconds>=section.startSeconds&&window.startSeconds<section.endSeconds));
+ if(sections.length===1){sections[0]!.label="Section 1";return;}
+ sections[0]!.label="Intro";sections[sections.length-1]!.label="Outro";
+ const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.index>0&&item.index<sections.length-1);
+ if(!inner.length)return;
+ const activity=(group:AnalysisWindow[])=>group.filter(window=>window.vocalActivity).length/Math.max(1,group.length);
+ const energy=(group:AnalysisWindow[])=>group.reduce((sum,window)=>sum+window.rmsDbfs,0)/Math.max(1,group.length);
+ const clusters:Array<{items:typeof inner;centroid:number[]}>= [];
+ for(const item of inner){
+  const signature=sectionSignature(item.group);
+  const match=clusters.map(cluster=>({cluster,similarity:1-cosineDistance(signature,cluster.centroid)})).sort((x,y)=>y.similarity-x.similarity)[0];
+  if(match&&match.similarity>=.86){
+   match.cluster.items.push(item);
+   const vectors=match.cluster.items.map(entry=>sectionSignature(entry.group));
+   match.cluster.centroid=Array.from({length:signature.length},(_,i)=>vectors.reduce((sum,vector)=>sum+(vector[i]??0),0)/vectors.length);
+  }else clusters.push({items:[item],centroid:signature});
+ }
+ const repeated=clusters.filter(cluster=>cluster.items.length>=2);
+ const score=(cluster:{items:typeof inner})=>cluster.items.reduce((sum,item)=>sum+activity(item.group)*.65+(energy(item.group)+60)/60*.35,0)/cluster.items.length;
+ const chorusCluster=[...repeated].filter(cluster=>cluster.items.some(item=>activity(item.group)>=.15)).sort((a,b)=>score(b)-score(a))[0];
+ const verseCluster=[...repeated].filter(cluster=>cluster!==chorusCluster).sort((a,b)=>score(b)-score(a))[0];
+ if(chorusCluster)chorusCluster.items.sort((a,b)=>a.index-b.index).forEach((item,index)=>{item.section.label=index===chorusCluster.items.length-1?"Final Chorus":"Chorus "+(index+1);});
+ if(verseCluster)verseCluster.items.sort((a,b)=>a.index-b.index).forEach((item,index)=>{item.section.label="Verse "+(index+1);});
+ for(const item of inner){
+  if(item.section.label!=="Section "+(item.index+1))continue;
+  const a=activity(item.group),e=energy(item.group),next=inner.find(candidate=>candidate.index===item.index+1);
+  if(next&&chorusCluster?.items.includes(next)&&a>=.08)item.section.label="Pre-Chorus";
+  else if(a<.08&&e< -28)item.section.label="Breakdown";
+  else if(item.index>1&&item.index<sections.length-2&&a>=.08)item.section.label="Bridge";
+ }
 }
-
 export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100):{
  sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
 }{
@@ -354,15 +331,15 @@ function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
-export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1): VocalArrangementAnalysis {
-  return analyzeVocalArrangement(samples, sampleRate, channels);
+export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100): VocalArrangementAnalysis {
+  return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm);
 }
 
 /**
  * Zero-cost whole-master signal analysis. Vocal-band activity and F0 are
  * inferred proxies: periodic instruments can satisfy the same thresholds.
  */
-export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1): VocalArrangementAnalysis {
+export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100): VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
@@ -393,7 +370,6 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     previousPreviousMagnitudes = previousMagnitudes;
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
-    if (result.window.vocalActivity) pitchStarts.push(start);
   }
   for(let index=0;index<windows.length;index++)if(windows[index]!.vocalActivity&&!hasSyllabicModulation(windows,index))windows[index]!.vocalActivity=false;
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
@@ -409,7 +385,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
-  const arrangement = segmentArrangement(windows, durationSeconds);
+  const arrangement = segmentArrangement(windows, durationSeconds, tempoBpm);
   const activityDetected = activeWindowCount > 0;
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
