@@ -763,7 +763,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   ]},
  ];
  if(tier==="full"){
-  const promotion=rec(a.promotionPlan),partner=rec(a.labelPartnerFit),execution=rec(a.executionPlan);
+  const rawAssessment=rec(input.assessment),promotion=rec(rawAssessment.promotionPlan??a.promotionPlan),partner=rec(rawAssessment.labelPartnerFit??a.labelPartnerFit),execution=rec(rawAssessment.executionPlan??a.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
   const isPostRelease=releaseStatus.verdict==="DETERMINED"&&releaseStatus.context==="POST-RELEASE";
   const paragraph=(label:string,value:unknown,fallback="Not supplied in the assessment."):Block=>{
@@ -773,7 +773,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   };
   const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
   const list=(label:string,value:unknown[],fallback="Not supplied in the assessment."):Block=>{
-   const items=value.map(item=>sanitizePublicReportLine(str(item,""))).filter(Boolean);
+   const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(str(item,"")),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\\.?$/i.test(line));
    return {label,value:items.join("\n\n")||fallback};
   };
   const executionFallback=(phase:string)=>"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.";
@@ -789,7 +789,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    return isPostRelease?{label:historicalLabel,value:"Historical context only; this is not an upcoming campaign action. "+block.value}:block;
   };
   const days90Text=str(execution.days90,"");
-  const days90Plan=/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text;
+  const days90Plan=normalizeTempoKeyCopy(/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
   // The five full-report narrative sections follow the seven core analytical pages.
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
@@ -799,15 +799,17 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:[paragraph("Comparable lane hypothesis",a.laneHypothesis),list("References to verify (not asserted matches)",arr(a.referencesToVerify)),paragraph("Verification method",a.verificationMethod),(()=>{const proposal=buildProposedArrangement(input,data.energySeries);return {label:"PROPOSED ARRANGEMENT & EMOTIONAL ARC",value:proposal.summary,arrangementBar:proposal.segments,provenance:"PROPOSED · creative arrangement guidance; human listening required"};})()],kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
-    paragraph("ISRC-anchored catalogue coverage",compact(buildCommercialStrategyLines(input).slice(1,2).join(" "),210)),
-    paragraph("Audience and short-form strategy",[
-      ...arr(rec(input.marketPlacement?.commercialStrategy).audienceContexts).slice(0,1),
-      ...arr(rec(input.marketPlacement?.commercialStrategy).shortFormAngles).slice(0,2).map(value=>compact(value,130)),
-    ].map(value=>compact(value,130)).filter(Boolean).join(" ")),
-    list("Playlist and curator pitch hooks",arr(rec(input.marketPlacement?.commercialStrategy).playlistPitchHooks).slice(0,2).map(value=>compact(value,120))),
-    paragraph(campaignLabels.postRelease,isPostRelease?[compact(promotion.postRelease,210),"PROPOSED continuation: re-frame the human-confirmed hook; create rights-approved short-form and visual cutdowns; reconcile ISRC/UPC, version and credits; re-pitch lane-matched curators; schedule one catalyst drop; measure attributable response only."].filter(Boolean).join(" "):compact(promotion.postRelease,360),"Post-release reactivation: refresh the source-backed pitch pack, follow up with responsive curators, publish approved creator assets and record only attributable platform activity."),
-    list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
-    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),paragraph("Industry practice",compact(promotion.industryPractice,260))
+    paragraph("ISRC-anchored catalogue coverage",str(rec(input.evidence).isrc,"").trim()
+      ?"A verified ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
+      :"No verified ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching.",
+      "No verified ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
+    paragraph("Audience and short-form strategy","No source-backed audience metrics were supplied; use the proposed content concepts below and measure only attributable responses."),
+    paragraph("Playlist and curator pitch hooks","The matrix below contains proposed category-level pitch angles; verify editorial fit and submission routes. No curator acceptance or playlist placement is claimed."),
+    paragraph(campaignLabels.postRelease,isPostRelease?[compact(promotion.postRelease,210),"PROPOSED continuation: re-frame the human-reviewed hook; create rights-approved short-form and visual cutdowns; reconcile recording identity, version and credits; re-pitch lane-matched curators; schedule one catalyst drop; measure attributable response only."].filter(Boolean).join(" "):compact(promotion.postRelease,360),"Post-release reactivation: refresh the source-backed pitch pack, follow up with responsive curators, publish approved creator assets and record only attributable platform activity."),
+    list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100)),"No approved content concept was supplied; define one before production."),
+    list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100)),"Verify each proposed pitch angle against the master and provider metadata before outreach."),
+    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70)),"No source-backed playlist categories were supplied; research current editorial fits before pitching."),
+    paragraph("Industry practice",compact(promotion.industryPractice,260),"Verify each platform's current submission guidance, eligibility and intake route before pitching.")
    ],kind:"narrative"},
    {title:"Label and partner fit",blocks:[
     paragraph("Partner profile hypothesis",partner.partnerProfile),list("Criteria to demonstrate",arr(partner.criteriaToDemonstrate)),
@@ -822,7 +824,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
     postReleasePhase(campaignLabels.days3160,execution.days60,executionFallback("run a controlled post-release reactivation with approved short-form excerpts, follow up on curator responses, refresh visual assets and record only source-attributed platform and campaign observations")),
     postReleasePhase(campaignLabels.days6190,days90Plan,buildDays6190Plan(input)),
-    list("Commercial verification gates",arr(rec(input.marketPlacement?.commercialStrategy).kpis).slice(0,4).map(value=>{const item=rec(value);return str(item.metric,"Metric")+": "+str(item.target,"Target")+" — "+str(item.verification,"Verify with source records");}))
+    paragraph("Commercial verification gates","The gates below are proposed checks; no completion status is reported.")
    ],kind:"narrative"}
   );
   // Keep supplied Sonic DNA axis scores and notes inside the existing
