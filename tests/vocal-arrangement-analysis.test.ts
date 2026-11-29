@@ -94,7 +94,13 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.transitions.every(item => item.reason.length > 0 && item.fromLabel.length > 0 && item.toLabel.length > 0)).toBe(true);
   });
 
-  it("rejects a static sustained harmonic tone without syllabic modulation", () => {\n    const result = analyzeVocalArrangement(voicedTone(220, 4, 16_000, 0), 16_000, 1);\n    expect(result.vocalActivityIntervals).toEqual([]);\n    expect(result.vocalPresencePct).toBe(0);\n  });\n\n  it("snaps structural novelty boundaries to four-bar phrase grids at the supplied tempo", () => {
+  it("rejects a static sustained harmonic tone without syllabic modulation", () => {
+    const result = analyzeVocalArrangement(voicedTone(220, 4, 16_000, 0), 16_000, 1);
+    expect(result.vocalActivityIntervals).toEqual([]);
+    expect(result.vocalPresencePct).toBe(0);
+  });
+
+  it("snaps structural novelty boundaries to four-bar phrase grids at the supplied tempo", () => {
     const windows: AnalysisWindow[] = [];
     const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 2, 2, 0];
     for (let phrase = 0; phrase < patterns.length; phrase++) {
