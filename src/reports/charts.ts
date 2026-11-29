@@ -39,10 +39,7 @@ const validNumber=parseChartMetricValue;
 export function compactChartItemSummary(value:string,maxLength=58):string{
  const clean=value.replace(/\s+/g," ").trim();
  const first=clean.split(/(?<=[.!?])\s+/)[0]??clean;
- if(first.length<=maxLength)return first;
- const clipped=first.slice(0,maxLength-1);
- const boundary=clipped.lastIndexOf(" ");
- return (boundary>Math.floor(maxLength*.55)?clipped.slice(0,boundary):clipped).replace(/[,:;\s]+$/,"")+"…";
+ return completeSentence(first,maxLength);
 }
 export function buildStrengthRiskChartRows(strengths:string[],risks:string[],maxDetailsPerGroup=10):ChartRow[]{
  const limit=Math.max(0,Math.floor(maxDetailsPerGroup));
@@ -559,7 +556,8 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
   const header=name.length>20?4.1:4.6;
   const headerWidth=b.widthOfTextAtSize(name,header);
   text(p,name,x-headerWidth/2,y+30,b,header,color(i));
-  const description=completeSentence(shown(rows[i]?.value??""),112);
+  const defaults=["Prepare a rights-approved short-form excerpt and hook cutdown.","Research proposed DSP playlist archetypes; no provider shortlist is implied.","Review source-backed saves, visits and completion when reporting is available."];
+  const description=completeSentence(shown(rows[i]?.value||defaults[i]||"Review the next verified campaign action."),112);
   wrap(description,f,5.2,112).slice(0,3).forEach((part,j)=>text(p,part,x-56,y-33-j*7,f,5.2,C.ink));
  });
  const tableTop=g.contentBottom+91,tableX=g.x+14,tableW=g.width-28,rowH=12;
