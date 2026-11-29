@@ -45,6 +45,7 @@ export interface AuditProcessorDependencies {
   saveIsrcLookupOutcome?(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   discoverPlaylists?(input: PlaylistDiscoveryInput, signal?: AbortSignal): Promise<PlaylistDiscoveryResult>;
   recognizeUrl(url: string, signal?: AbortSignal): Promise<AuditRecognition>;
+  recognitionProviderStatus?: "available" | "disabled" | "not_configured";
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   createRecognitionSample(master: Uint8Array, mimeType: string, signal?: AbortSignal): Promise<Uint8Array>;
   recognize(sample: Uint8Array, signal?: AbortSignal): Promise<AuditRecognition>;
@@ -621,11 +622,17 @@ export async function processAuditJob(
       });
       realMasterSource = { sourceAudioPath: job.sourceAudioPath!, sha256: masterSha256, mimeType: job.mimeType!, byteLength: master.byteLength };
       masterTags = readAudioTags(master);
-      const sample = await awaitWithStage(deps, "recognition_sample", 30_000, (signal) => deps.createRecognitionSample(master, job.mimeType!, signal));
-      masterRecognition = await awaitWithStage(deps, "audio_recognition", 45_000, (signal) => {
-        attemptedRecognitionProviders.add("audd");
-        return deps.recognize(sample, signal);
-      });
+      if (deps.recognitionProviderStatus === undefined || deps.recognitionProviderStatus === "available") {
+        const sample = await awaitWithStage(deps, "recognition_sample", 30_000, (signal) => deps.createRecognitionSample(master, job.mimeType!, signal));
+        masterRecognition = await awaitWithStage(deps, "audio_recognition", 45_000, (signal) => {
+          attemptedRecognitionProviders.add("audd");
+          return deps.recognize(sample, signal);
+        });
+      } else {
+        // Preserve an explicit no-match state without claiming an unconfigured or
+        // disabled provider was queried.
+        masterRecognition = { matched: false };
+      }
       const decoded = await awaitWithStage(deps, "audio_decode", 90_000, (signal) => deps.decode(master, job.mimeType!, signal));
       const dna = await awaitWithStage(deps, "sonic_dna", 90_000, (signal) =>
         analyzePcmWithTimeout(decoded.samples, decoded.sampleRate, decoded.channels, 90_000, signal),
@@ -650,7 +657,8 @@ export async function processAuditJob(
 
     let catalogRecognition: AuditRecognition | null = null;
     const previewMetadata = metadataSources.find((source) => source.previewUrl);
-    if (previewMetadata?.previewUrl) {
+    if (previewMetadata?.previewUrl
+        && (deps.recognitionProviderStatus === undefined || deps.recognitionProviderStatus === "available")) {
       try {
         catalogRecognition = await awaitWithStage(deps, "catalog_preview_recognition", 30_000, (signal) => {
           attemptedRecognitionProviders.add("audd");
@@ -853,6 +861,15 @@ export async function processAuditJob(
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
       ],
+      ...(deps.recognitionProviderStatus && deps.recognitionProviderStatus !== "available" ? {
+        metadataSourcesUnavailable: [{
+          provider: "audd",
+          status: deps.recognitionProviderStatus,
+          reason: deps.recognitionProviderStatus === "disabled"
+            ? "AudD recognition is disabled by provider policy."
+            : "AudD recognition is not configured.",
+        }],
+      } : {}),
       // The assessment input also distinguishes submitted DSP links from
       // automatically resolved ISRC metadata; MusicBrainz remains available
       // through the reconciled identity and field-level provenance.
