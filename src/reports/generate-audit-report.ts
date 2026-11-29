@@ -466,12 +466,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    :[];
   const count=(status:string)=>sources.filter((item)=>String(item.status??"").toLowerCase()===status).length;
   const recognized=count("recognized"),partial=count("partial"),unavailable=Math.max(0,sources.length-recognized-partial);
+  const recognizedPlatforms=sources.filter(item=>String(item.status??"").toLowerCase()==="recognized")
+   .map(item=>({apple_music:"Apple Music",spotify:"Spotify",tidal:"TIDAL",youtube_music:"YouTube Music",deezer:"Deezer",audiomack:"Audiomack"} as Record<string,string>)[String(item.platform??"").toLowerCase()]??String(item.platform??""))
+   .filter(Boolean);
+  const recognizedLabel=recognized===1&&recognizedPlatforms.length===1?"Recognized · "+recognizedPlatforms[0]:"Recognized";
   return [{title:"Music platform coverage",kind:"bars",evidenceClass:"provider-recognized",unavailable:sources.length===0,rows:[
-   {label:"Recognized",value:recognized},
+   {label:recognizedLabel,value:recognized},
    {label:"Partial",value:partial},
    {label:"Unavailable",value:unavailable},
+   {label:"Unchecked / pending · total not enumerated",value:"Not enumerated"},
   ],shows:sources.length
-   ?"Provider lookup outcomes across the submitted track links."
+   ?"Provider lookup outcomes across submitted links. The total number of eligible platforms was not enumerated; pending coverage is shown without an invented count."
    :"No submitted DSP provider lookup outcomes were recorded; coverage is unavailable, not zero.",
    cantShow:"Audience size, stream counts, playlist placement or listener demand.",evidenceRefs:["evidence.catalogSources"]}];
  }
