@@ -158,7 +158,10 @@ describe("Gemini evidence-score short rationale completion", () => {
     });
 
     const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: { artist: "Short Scorecard Rationale Fixture" }, sonicDna: null });
+      .assess({
+        evidence: { artist: "Short Scorecard Rationale Fixture", title: "Evidence Fixture", isrc: "USAAA2600001", rightsStatus: "verified" },
+        sonicDna: { provenance: "uploaded_audio_master", bpm: 92 },
+      });
 
     expect(scoreCalls).toBe(1);
     for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
