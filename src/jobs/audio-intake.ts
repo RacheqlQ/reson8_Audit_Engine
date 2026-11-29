@@ -25,6 +25,7 @@ function wavDurationSeconds(bytes: Uint8Array): number | null {
   if ((ascii(0, 4) !== "RIFF" && ascii(0, 4) !== "RF64") || ascii(8, 4) !== "WAVE") return null;
 
   let byteRate = 0;
+  let formatCode = 0;
   let dataBytes: number | null = null;
   let rf64DataBytes: number | null = null;
   let offset = 12;
@@ -37,6 +38,10 @@ function wavDurationSeconds(bytes: Uint8Array): number | null {
       const size = view.getBigUint64(chunkStart + 8, true);
       if (size <= BigInt(Number.MAX_SAFE_INTEGER)) rf64DataBytes = Number(size);
     } else if (chunkId === "fmt " && declaredSize >= 16 && available >= 16) {
+      formatCode = view.getUint16(chunkStart, true);
+      if (formatCode === 0xfffe && declaredSize >= 40 && available >= 40) {
+        formatCode = view.getUint16(chunkStart + 24, true);
+      }
       byteRate = view.getUint32(chunkStart + 8, true);
     } else if (chunkId === "data") {
       dataBytes = declaredSize === 0xffff_ffff ? rf64DataBytes : declaredSize;
@@ -45,7 +50,9 @@ function wavDurationSeconds(bytes: Uint8Array): number | null {
     if (declaredSize > available || declaredSize === 0xffff_ffff) break;
     offset = chunkStart + declaredSize + (declaredSize % 2);
   }
-  return byteRate > 0 && dataBytes !== null ? dataBytes / byteRate : null;
+  return (formatCode === 1 || formatCode === 3) && byteRate > 0 && dataBytes !== null
+    ? dataBytes / byteRate
+    : null;
 }
 
 export async function validateAudioDuration(
