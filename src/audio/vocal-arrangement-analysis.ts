@@ -298,7 +298,14 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
  assignSectionLabels(rawSections,windows);
  const sections:InferredArrangementSection[]=[];
  for(const section of rawSections){const previous=sections[sections.length-1];if(previous&&previous.label===section.label)previous.endSeconds=section.endSeconds;else sections.push({...section,index:sections.length+1});}
- const transitions=sections.slice(1).map((section,index)=>({id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,reason:"Spectral change" as const}));
+ const transitions=sections.slice(1).map((section,index)=>{
+  const before=[...windows].reverse().find(window=>window.startSeconds<section.startSeconds),after=windows.find(window=>window.startSeconds>=section.startSeconds);
+  let reason:DetectedArrangementTransition["reason"]="Spectral change";
+  if(before&&after&&before.vocalActivity!==after.vocalActivity)reason=after.vocalActivity?"Vocal re-entry":"Vocal offset";
+  else if(before&&after&&after.rmsDbfs-before.rmsDbfs>=4)reason="Energy rise";
+  else if(before&&after&&after.rmsDbfs-before.rmsDbfs<=-4)reason="Energy drop";
+  return {id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,reason};
+ });
  return {sections,transitions};
 }
 
