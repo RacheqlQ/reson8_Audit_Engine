@@ -262,7 +262,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,audio);
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),intervals=hasMasterAudio?normalizeVocalIntervals(arr(vocal.vocalActivityIntervals)):[];
+ const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals),sections,1.5):[];
  const tonal=rec(input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=tonal.mode==="major"||tonal.mode==="minor"?String(tonal.mode):"";
  const emotionalFrame=mode==="minor"?"tension-to-release":mode==="major"?"bright lift-to-release":"contrast-to-payoff";
@@ -478,7 +478,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[],sections=normalizeArrangementSections(signal.inferredSections);
  if(signal.vocalActivityIntervals.length){
-  const intervals=normalizeVocalIntervals(signal.vocalActivityIntervals).slice(0,3).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ");
+  const intervals=normalizeVocalPhrases(signal.vocalActivityIntervals,sections,1.5).slice(0,3).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ");
   checks.push("Listen to signal-active intervals "+intervals+" and decide whether each contains a human vocal or an instrument; verify the F0 candidate range.");
  }else checks.push("No vocal-band activity interval was detected; listen across the full master before assigning a vocal label.");
  if(signal.detectedTransitions.length){
@@ -941,7 +941,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
  const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
- const intervals=hasMasterAudio?normalizeVocalIntervals(arr(analysis.vocalActivityIntervals)):[];
+ const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals),sections,1.5):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
  const vocalDetected=hasMasterAudio&&analysis.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0;
@@ -1028,7 +1028,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   ["VOCAL PRESENCE",presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
   ["VOCAL-BAND ENERGY",energy===null?"NOT ANALYSED":energy.toFixed(1)+" dBFS"],
   ["MEDIAN REGISTER ESTIMATE",pitch===null?"NOT ANALYSED":pitch.toFixed(1)+" Hz"],
-  ["ACTIVITY INTERVALS",hasMasterAudio?String(intervals.length)+" coalesced phrases":"NOT ANALYSED"],
+  ["ACTIVE PHRASES",hasMasterAudio?String(intervals.length)+" merged phrases":"NOT ANALYSED"],
  ];
  kpis.forEach((item,index)=>{
   const kx=left+index*(kpiW+kpiGap),ky=kpiTop-kpiH;
