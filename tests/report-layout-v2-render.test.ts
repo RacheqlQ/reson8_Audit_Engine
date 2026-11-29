@@ -7,12 +7,19 @@ import * as reportV2Render from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
+import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 import { chartEvidenceIntegrityErrors } from "../src/reports/charts.js";
 
 describe("Phillo report prose normalization", () => {
   it("uses complete card copy and removes internal vocal-analysis jargon", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {
+      vocalPresencePct: 41.4,
+      vocalMedianF0Hz: 174.7,
+      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 2 }, { startSeconds: 3, endSeconds: 5 }],
+    };
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input);
     const swot = reportV2Render.buildSwotSmartLines(input);
     const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
@@ -37,6 +44,13 @@ describe("public report language sanitization", () => {
       "Learned audio model: disabled.",
       "Detection model status: disabled.",
     ]) expect(sanitizePublicReportLine(notice)).toBe("");
+  });
+});
+
+describe("tempo candidate confidence guard", () => {
+  it("does not surface an explicit zero-confidence candidate in cover labels", () => {
+    const input = structuredClone(ambiguousAudioFixture) as any;
+    expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Not determined");
   });
 });
 
