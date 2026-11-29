@@ -814,8 +814,8 @@ describe("evidence-score prompt budget compaction", () => {
           messages: body.messages, response_format: body.response_format,
         })).length / 2) + 256;
         if (payload.sectionGroup === "evidence-score") {
-          observed.push({ name: profile.name, estimated, completion: body.max_completion_tokens,
-            schemaBytes: new TextEncoder().encode(JSON.stringify(body.response_format.json_schema.schema)).length });
+          observed.push({ name: profile.name, estimated, completion: body.max_tokens ?? body.max_completion_tokens,
+            schemaBytes: new TextEncoder().encode(JSON.stringify(payload.outputSchema ?? body.response_format?.json_schema?.schema ?? null)).length });
         }
         const recovered = p(payload.sectionGroup);
         return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(recovered) } }] }), { status: 200 });
