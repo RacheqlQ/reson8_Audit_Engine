@@ -40,6 +40,11 @@ export function normalizePdfText(value:string):string {
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
+  .replace(/Vocal-band activity proxy:\s*([\d.]+)% of analyzed windows; inferred from [^.]+/gi,"Vocal-like activity spans $1% of the arrangement.")
+  .replace(/F0 median\s*([\d.]+)\s*Hz\s*is a periodicity candidate, not a validated singer pitch/gi,"Median register estimate: $1 Hz; confirm vocal identity by listening.")
+  .replace(/HEURISTIC_SIGNAL_DERIVED/gi,"Signal-derived estimate")
+  .replace(/F0 candidate range/gi,"register estimate range")
+  .replace(/periodicity candidate/gi,"register estimate")
   .replace(/[^\u0000-\u00ff]/gu,"?");
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
