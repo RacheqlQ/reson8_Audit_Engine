@@ -1098,19 +1098,25 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
   // under-length rationales and malformed JSON after the prompt had been compacted.
   // Increase only this section's bounded completion allowance on content repairs;
   // the shared 7,000-token preflight still clips every request to available headroom.
-  const escalateGeminiEvidenceScoreCompletionBudget = (): void => {
+  const escalateGeminiEvidenceScoreCompletionBudget = (completionTruncated = false): void => {
     if (providerName !== "gemini" || groupName !== "evidence-score") return;
+    // A provider finish_reason=length proves that the allowance actually sent was
+    // insufficient. Jump to Gemini's bounded section ceiling on the next attempt;
+    // other validation repairs use a smaller step-up to avoid needless token spend.
     const nextBudget = Math.min(
       maxCompletionTokens,
-      Math.max(adaptiveCompletionTokenBudget + MIN_COMPLETION_TOKENS, Math.ceil(adaptiveCompletionTokenBudget * 1.5)),
+      completionTruncated
+        ? maxCompletionTokens
+        : Math.max(adaptiveCompletionTokenBudget + MIN_COMPLETION_TOKENS, Math.ceil(adaptiveCompletionTokenBudget * 1.5)),
     );
     if (nextBudget <= adaptiveCompletionTokenBudget) return;
     const previousBudget = adaptiveCompletionTokenBudget;
     adaptiveCompletionTokenBudget = nextBudget;
     console.info(JSON.stringify({
       provider: providerName, event: "completion_budget_recovery", group: groupName,
-      reason: "content_validation_repair", previousBudget, nextBudget,
-      maxCompletionTokens, maxTotalTokens: MAX_SHARED_PROVIDER_TOTAL_TOKENS,
+      reason: completionTruncated ? "completion_truncated" : "content_validation_repair",
+      previousBudget, nextBudget, maxCompletionTokens,
+      maxTotalTokens: MAX_SHARED_PROVIDER_TOTAL_TOKENS,
     }));
   };
 
@@ -1534,7 +1540,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       // Groq keeps strict JSON-schema mode across truncation retries. Gemini
       // deliberately retains its existing recovery ladder (out of scope here).
       if (scheduleCorrection(conciseRecovery, providerName === "groq")) {
-        escalateGeminiEvidenceScoreCompletionBudget();
+        escalateGeminiEvidenceScoreCompletionBudget(true);
         // A length finish proves the allowance ACTUALLY SENT was too small.
         // Escalate from that sent value. Do not cap the escalation by the
         // headroom of the CURRENT prompt estimate: that headroom is exactly
