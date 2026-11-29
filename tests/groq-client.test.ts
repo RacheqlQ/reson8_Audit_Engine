@@ -652,7 +652,7 @@ describe("GroqClient section groups",()=>{
   const result=await client.assess({evidence:{},sonicDna:null});
   expect(result.assessmentVersion).toBe("3.0");
   expect(narrativeCalls).toBe(2);
-  expect(sleeps).toContain(60_000);
+  expect(sleeps).toContain(150_000);
  });
 
  it("bounds strict-mode word-count recovery when evidenceGaps remains below eight words",async()=>{
