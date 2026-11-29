@@ -9,7 +9,7 @@ export interface ChartRow {
   proportion?: number | null;
   group?: "strength" | "risk";
 }
-export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar";
+export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal";
 export type ChartEvidenceClass = "measured" | "provider-recognized" | "inferred" | "assessment-derived" | "illustrative";
 export interface ChartPanelInput {
   title: string; rows: ChartRow[]; shows: string; cantShow: string; evidenceRefs?: string[];
@@ -112,7 +112,8 @@ export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=
  if(kind==="layers")return 180;if(kind==="tension")return 205;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
- if(kind==="timeline")return 202;
+ if(kind==="timeline")return 260;
+ if(kind==="signal")return 190;
  if(kind==="chain")return 260;
  if(kind==="bars")return 205;
  return 190;
@@ -531,9 +532,24 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  });
 }
 function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const y=g.contentBottom+80;shadowBar(p,g.x+42,y-1,g.width-84,2,C.blue,0);
+ const y=g.contentBottom+150;shadowBar(p,g.x+42,y-1,g.width-84,2,C.blue,0);
  const nodes=[g.x+58,g.x+g.width/2,g.x+g.width-90];
- rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((s,j)=>text(p,s,x-35,y-19-j*8,f,6,C.ink));});
+ rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((line,j)=>text(p,line,x-35,y-19-j*8,f,6,C.ink));});
+ const tableTop=g.contentBottom+48;
+ text(p,"30 / 60 / 90-DAY VERIFICATION GATES",g.x+12,tableTop,b,5.7,C.teal);
+ const col=[g.x+12,g.x+180],gateRows=rows.slice(3,7);
+ gateRows.forEach((row,index)=>{const yy=tableTop-13-index*10;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:9,color:C.paper,opacity:.8});text(p,row.label.slice(0,34),col[0],yy,b,5.1,C.ink);wrap(shown(row.value),f,4.9,250).slice(0,1).forEach(line=>text(p,line,col[1],yy,f,4.9,C.muted));});
+}
+function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
+ const columns=[g.x+13,g.x+166,g.x+315],headers=["MASTER MEASUREMENT","OBSERVED VALUE","DELIVERY CHECK"];
+ headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.2,C.muted));
+ rows.slice(0,5).forEach((row,index)=>{
+  const y=g.contentTop-31-index*21;
+  if(index%2===0)p.drawRectangle({x:g.x+9,y:y-6,width:g.width-18,height:17,color:C.paper,opacity:.8});
+  text(p,row.label.slice(0,30),columns[0],y,b,6.1,C.ink);
+  text(p,shown(row.value).slice(0,34),columns[1],y,f,6.1,C.ink);
+  text(p,(row.rationale??"Measured from uploaded master").slice(0,42),columns[2],y,f,5.4,C.muted);
+ });
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
@@ -562,6 +578,7 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
   case "constellation":drawConstellation(page,cleanInput.rows,font,bold,g);break;
   case "timeline":drawTimeline(page,cleanInput.rows,font,bold,g);break;
   case "chain":drawChain(page,cleanInput.rows,font,bold,g);break;
+  case "signal":drawSignal(page,cleanInput.rows,font,bold,g);break;
   default:drawBars(page,cleanInput.rows,font,bold,g);
  }
 }
