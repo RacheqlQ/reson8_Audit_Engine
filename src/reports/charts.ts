@@ -537,7 +537,7 @@ function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
  const nodes=[g.x+58,g.x+g.width/2,g.x+g.width-90];
  rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((line,j)=>text(p,line,x-35,y-19-j*8,f,6,C.ink));});
  const tableTop=g.contentBottom+48;
- text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
+ text(p,"30 / 60 / 90-DAY VERIFICATION GATES",g.x+12,tableTop,b,5.7,C.teal);
  const col=[g.x+12,g.x+180],gateRows=rows.slice(3,6);
  gateRows.forEach((row,index)=>{const yy=tableTop-13-index*10;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:9,color:C.paper,opacity:.8});text(p,row.label.slice(0,34),col[0],yy,b,5.1,C.ink);wrap(shown(row.value),f,4.9,250).slice(0,1).forEach(line=>text(p,line,col[1],yy,f,4.9,C.muted));});
 }
@@ -557,11 +557,11 @@ function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<t
  headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.2,C.muted));
  rows.slice(0,5).forEach((row,index)=>{
   const y=g.contentTop-31-index*21;
-  if(index%2===0)p.drawRectangle({x:g.x+9,y:y-6,width:g.width-18,height:17,color:C.paper,opacity:.8});
-  text(p,row.label.slice(0,30),columns[0],y,b,6.1,C.ink);
-  text(p,shown(row.value).slice(0,34),columns[1],y,f,6.1,C.ink);
-  text(p,(row.rationale??"Measured from uploaded master").slice(0,42),columns[2],y,f,5.4,C.muted);
- });
+  if(index%2===0)p.drawRectangle({x:g.x+9,y:y-9,width:g.width-18,height:20,color:C.paper,opacity:.8});
+  wrap(row.label,b,5.8,142).slice(0,2).forEach((line,j)=>text(p,line,columns[0],y-j*6.5,b,5.8,C.ink));
+  wrap(shown(row.value),f,5.6,140).slice(0,2).forEach((line,j)=>text(p,line,columns[1],y-j*6.5,f,5.6,C.ink));
+  wrap(row.rationale??"Measured from uploaded master",f,5.1,170).slice(0,2).forEach((line,j)=>text(p,line,columns[2],y-j*6.2,f,5.1,C.muted));
+ });;
 }
 function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
