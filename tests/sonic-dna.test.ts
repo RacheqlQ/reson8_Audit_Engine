@@ -53,7 +53,7 @@ describe("Sonic DNA",()=>{
   expect(result.zeroCrossingRate).toBeGreaterThan(0.05);
  });
  it("embeds zero-cost vocal-band and arrangement signal analysis in Sonic DNA",()=>{
-  const sampleRate=8000,samples=Float32Array.from({length:sampleRate*5},(_,i)=>0.15*Math.sin(2*Math.PI*220*i/sampleRate)+0.08*Math.sin(2*Math.PI*440*i/sampleRate)+0.04*Math.sin(2*Math.PI*660*i/sampleRate));
+  const sampleRate=8000,samples=Float32Array.from({length:sampleRate*5},(_,i)=>{const time=i/sampleRate,envelope=0.55+0.45*Math.sin(2*Math.PI*2*time);return envelope*(0.15*Math.sin(2*Math.PI*220*time)+0.08*Math.sin(2*Math.PI*440*time)+0.04*Math.sin(2*Math.PI*660*time));});
   const result=analyzePcm(samples,sampleRate);
   expect(result.vocalArrangementAnalysis).toMatchObject({
    provenance:"SIGNAL_DERIVED_NO_STEM_WORKER",
