@@ -213,7 +213,7 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · CANDIDATE";
+ if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM CANDIDATE";
  return "Not determined";
 }
 export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
@@ -655,8 +655,6 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
  const vocalLine=buildVocalCadenceSummaryLine(input);
  if(vocalLine)parts.push(vocalLine);
- const phrases=normalizeVocalPhrases(signal.vocalActivityIntervals,normalizeArrangementSections(signal.inferredSections));
- if(phrases.length)parts.push("Vocal phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("; ")+".");
  const sections=normalizeArrangementSections(signal.inferredSections);
  if(sections.length)parts.push("Normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
@@ -720,7 +718,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const tableBottom=top-headerH-rows.length*rowH,summaryTop=tableBottom-10;
  const sourceName=(value:unknown)=>({apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer"} as Record<string,string>)[str(value,"").toLowerCase()]??str(value,"");
  const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No metadata source was checked.";
- const providerNames=arr(e.providerResponses).map(sourceName).filter(Boolean);
+ const providerNames=arr(e.providerResponses).map(value=>{const item=rec(value);const raw=typeof value==="string"?value.replace(/:\\s*(?:recognized|partial|unavailable|failed).*$/i,""):item.platform??item.provider??item.source??item.name;return sourceName(raw);}).filter(Boolean);
  const catalogSources=arr(e.catalogSources).map(value=>rec(value));
  const recognizedSources=catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean);
  const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No provider response was recorded.";
