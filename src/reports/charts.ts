@@ -505,14 +505,14 @@ function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
   else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
-const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255)];
+const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255)];\nexport function constellationLaneColor(index:number){return CONSTELLATION_LANE_COLORS[((Math.trunc(index)%4)+4)%4]!;}
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const visibleRows=rows.slice(0,4),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
  const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
  const adjacentRows=visibleRows.slice(1);
  const nodes=adjacentRows.map((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
-  return {row,i,x:px,y:py,color:CONSTELLATION_LANE_COLORS[i+1]!};
+  return {row,i,x:px,y:py,color:constellationLaneColor(i+1)};
  });
  // Connectors stop at the perimeter of both circles and are painted first.
  // The primary node and its white label therefore remain unobscured.
@@ -521,11 +521,11 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   solidStrut(p,cx+dx/length*24,cy+dy/length*24,node.x-dx/length*16,node.y-dy/length*16,node.color,3);
  });
  if(adjacentRows.length>0){
-  solidNode(p,cx,cy,23,CONSTELLATION_LANE_COLORS[0]!);
+  solidNode(p,cx,cy,23,constellationLaneColor(0));
   const primaryLabel=compactConstellationNodeLabel(shown(visibleRows[0]?.value));
   text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
  }else{
-  solidNode(p,cx,cy,23,CONSTELLATION_LANE_COLORS[0]!);
+  solidNode(p,cx,cy,23,constellationLaneColor(0));
   text(p,"No adjacent lanes",cx-b.widthOfTextAtSize("No adjacent lanes",4.8)/2,cy-2,b,4.8,C.white);
  }
  nodes.forEach(node=>{
@@ -540,7 +540,7 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
   const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
-  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:CONSTELLATION_LANE_COLORS[i]!});
+  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:constellationLaneColor(i)});
   const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
