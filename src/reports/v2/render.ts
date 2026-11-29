@@ -72,16 +72,25 @@ export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<str
  const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
- const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
+ const sectionPhrases:Array<{startSeconds:number;endSeconds:number}>=[];
  const ranges=sections.length?sections.map(section=>({startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds)})).filter(range=>Number.isFinite(range.startSeconds)&&Number.isFinite(range.endSeconds)&&range.endSeconds>range.startSeconds):[{startSeconds:0,endSeconds:Number.POSITIVE_INFINITY}];
  for(const range of ranges){
   const local=source.map(item=>({startSeconds:Math.max(item.startSeconds,range.startSeconds),endSeconds:Math.min(item.endSeconds,range.endSeconds)})).filter(item=>item.endSeconds>item.startSeconds);
+  const merged:Array<{startSeconds:number;endSeconds:number}>=[];
   for(const item of local){
-   const previous=phrases[phrases.length-1];
-   if(previous&&previous.startSeconds>=range.startSeconds&&previous.endSeconds<=range.endSeconds&&item.startSeconds-previous.endSeconds<=mergeGapSeconds){
-    previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
-   }else phrases.push({...item});
+   const previous=merged[merged.length-1];
+   if(previous&&item.startSeconds-previous.endSeconds<=mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+   else merged.push({...item});
   }
+  sectionPhrases.push(...merged);
+ }
+ const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
+ for(const item of sectionPhrases.sort((a,b)=>a.startSeconds-b.startSeconds)){
+  const previous=phrases[phrases.length-1];
+  if(!previous){phrases.push({...item});continue;}
+  const gap=item.startSeconds-previous.endSeconds;
+  if(gap<0||(gap>0&&gap<=mergeGapSeconds))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+  else phrases.push({...item});
  }
  return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
   .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
@@ -491,8 +500,10 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
  const activity=signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
  const register=signal.vocalMedianF0Hz!==null?(()=>{const hz=signal.vocalMedianF0Hz!;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
- const sections=normalizeArrangementSections(signal.inferredSections);
- const phrases=normalizeVocalPhrases(signal.vocalActivityIntervals,sections);
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
+ const sections=normalizeArrangementSections(arr(analysis.inferredSections));
+ const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
+ const phrases=normalizeVocalPhrases(intervals,sections,1.2);
  const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
