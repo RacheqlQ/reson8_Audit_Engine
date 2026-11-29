@@ -172,13 +172,13 @@ export function estimateF0Candidates(samples: Float32Array, sampleRate: number):
   return candidates;
 }
 
-export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number): VocalActivityInterval[] {
+export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 1.5): VocalActivityInterval[] {
   const active = windows.filter(window => window.vocalActivity);
   if (!active.length) return [];
   const intervals: VocalActivityInterval[] = [];
   for (const window of active) {
     const previous = intervals[intervals.length - 1];
-    if (previous && window.startSeconds <= previous.endSeconds + 0.001) {
+    if (previous && window.startSeconds <= previous.endSeconds + Math.max(0, mergeGapSeconds)) {
       previous.endSeconds = Math.min(durationSeconds, Math.max(previous.endSeconds, window.endSeconds));
     } else {
       intervals.push({
@@ -305,22 +305,39 @@ export function segmentArrangement(windows: AnalysisWindow[], durationSeconds: n
   const selected: typeof raw = [];
   for (const candidate of raw) {
     const previous = selected[selected.length - 1];
-    if (previous && candidate.time - previous.time < 5) {
+    if (previous && candidate.time - previous.time < 12) {
       if (candidate.strength > previous.strength) selected[selected.length - 1] = candidate;
     } else selected.push(candidate);
   }
-  const boundaries = [0, ...selected.map(item => item.time).filter(time => time > 0 && time < duration), duration];
-  const sections: InferredArrangementSection[] = boundaries.slice(0, -1).map((start, index) => ({
+  // Keep only the strongest eight internal boundaries: the rendered timeline
+  // can therefore contain at most nine coherent, non-overlapping macro blocks.
+  const macroBoundaries = selected.length > 8
+    ? [...selected].sort((a, b) => b.strength - a.strength || a.time - b.time).slice(0, 8).sort((a, b) => a.time - b.time)
+    : selected;
+  const boundaries = [0, ...macroBoundaries.map(item => item.time).filter(time => time > 0 && time < duration), duration];
+  const rawSections: InferredArrangementSection[] = boundaries.slice(0, -1).map((start, index) => ({
     index: index + 1, label: "Section " + (index + 1), startSeconds: start,
     endSeconds: boundaries[index + 1]!, provisional: true,
   }));
-  assignSectionLabels(sections, windows);
-  const transitions = selected.filter(item => item.time > 0 && item.time < duration).map((item, index) => ({
-    id: "T" + (index + 1), timestampSeconds: item.time,
-    fromLabel: sections[index]?.label ?? "Section " + (index + 1),
-    toLabel: sections[index + 1]?.label ?? "Section " + (index + 2),
-    reason: item.reason,
-  }));
+  assignSectionLabels(rawSections, windows);
+  // Adjacent intervals with the same inferred label are one macro section.
+  const sections: InferredArrangementSection[] = [];
+  for (const section of rawSections) {
+    const previous = sections[sections.length - 1];
+    if (previous && previous.label === section.label) previous.endSeconds = section.endSeconds;
+    else sections.push({ ...section, index: sections.length + 1 });
+  }
+  const transitions = macroBoundaries.filter(item => item.time > 0 && item.time < duration)
+    .filter(item => sections.some(section => Math.abs(section.endSeconds - item.time) < 0.001))
+    .map((item, index) => {
+      const boundaryIndex = sections.findIndex(section => Math.abs(section.endSeconds - item.time) < 0.001);
+      return {
+        id: "T" + (index + 1), timestampSeconds: item.time,
+        fromLabel: sections[boundaryIndex]?.label ?? "Section " + (boundaryIndex + 1),
+        toLabel: sections[boundaryIndex + 1]?.label ?? "Section " + (boundaryIndex + 2),
+        reason: item.reason,
+      };
+    });
   return { sections, transitions };
 }
 
