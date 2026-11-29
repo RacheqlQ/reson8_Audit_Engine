@@ -1225,7 +1225,7 @@ function drawExecutionVerificationTable(page:PDFPage,input:AuditReportInput,font
   const yy=top-52-index*23;
   page.drawText(phase[0],{x:headers[0],y:yy,size:5.5,font:fonts.bold,color:C.ink});
   drawWrapped(page,completeSentence(phase[1],135),headers[1],yy,263,fonts.regular,5.4,C.ink,6.1);
-  drawWrapped(page,"Owner + dated source record",{x:headers[2],y:yy,width:100,font:fonts.regular,size:5.1,color:C.muted,lineHeight:5.8} as never);
+  drawWrapped(page,"Owner + dated source record",headers[2],yy,100,fonts.regular,5.1,C.muted,5.8);
   page.drawLine({start:{x:x+12,y:yy-9},end:{x:x+width-12,y:yy-9},color:C.line,thickness:.35});
  });
  page.drawText("Targets are proposed actions; completion and campaign outcomes are not presumed.",{x:x+12,y:bottom+6,size:5.1,font:fonts.italic,color:C.muted});
@@ -1407,6 +1407,15 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
     y-=axesHeight+5;
+   }
+   if(spec.title==="Production and arrangement guidance"){
+    y-=8;const tableHeight=drawSignalHeadroomTable(page,input,fonts,y);y-=tableHeight+6;
+   }
+   if(spec.title==="Promotion and campaign strategy"){
+    y-=8;const tableHeight=drawDspPitchMatrix(page,input,fonts,y);y-=tableHeight+6;
+   }
+   if(spec.title==="30 / 60 / 90-day execution plan"){
+    y-=8;const tableHeight=drawExecutionVerificationTable(page,input,fonts,y);y-=tableHeight+6;
    }
    if(y<76)throw new Error("Report v2 narrative page content exceeds safe footer clearance: "+spec.title);
   }else if(spec.kind==="axes"||spec.kind==="comparables"||spec.kind==="moments"){
