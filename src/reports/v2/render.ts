@@ -461,7 +461,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :"Release-date reconciliation remains a diligence item; timing is not assumed.";
  const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
-  return releaseClause+" "+supplied+" "+signalClause;
+  return normalizeTempoKeyCopy(releaseClause+" "+supplied+" "+signalClause,input,data);
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording"),album=str(evidence.album,"");
  const genre=str(evidence.genre,"");
  const audioDetails=[
