@@ -1319,7 +1319,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    if(spec.blocks.length){for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance});y-=h+8;}}
    if(spec.lines?.length){
-    const body=spec.lines.filter(Boolean),h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold});
+    const body=spec.lines.filter(Boolean),h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold,compact:spec.title==="Strengths, risks and actions"});
     if(h>y-95)throw new Error("Report v2 page content exceeds available A4 space: "+spec.title);
     chartCursor=y-h-14;
    }
