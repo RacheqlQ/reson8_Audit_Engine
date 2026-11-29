@@ -228,8 +228,8 @@ function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
   result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
  }
- if(/^Possible:/i.test(key)){
-  const keyName=key.replace(/^Possible:\s*/i,"").trim();
+ if(/^(?:Possible|Provisional):/i.test(key)){
+  const keyName=key.replace(/^(?:Possible|Provisional):\s*/i,"").trim();
   const escapedKey=escapeRegex(keyName);
   const phrase="provisional "+keyName+" tonal centre"+agreement;
   const keySentence="The "+phrase+" remains a candidate, not a confirmed key.";
@@ -247,7 +247,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const tempoStatus=data.tempo.value!==null?"CONFIRMED":/CANDIDATE/i.test(tempoLabel)?"CANDIDATE":"NOT ANALYSED";
  const tempoDisplay=tempoLabel==="Not determined"?(hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured"):tempoLabel;
  const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
- const keyBase=buildCoverKeyLabel(input,data).replace(/^Confirmed:\s*/i,"").replace(/^Possible:\s*/i,"");
+ const keyBase=buildCoverKeyLabel(input,data).replace(/^Confirmed:\s*/i,"").replace(/^(?:Possible|Provisional):\s*/i,"");
  const keyStatus=resolution.status==="CONFIRMED"||data.key.value!==null?"CONFIRMED":hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":"NOT ANALYSED";
  const keyDisplay=keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Provisional: "+keyBase:hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
