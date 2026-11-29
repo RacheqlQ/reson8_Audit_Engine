@@ -454,7 +454,7 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   text(p,String(count)+" documented",x+9,panelTop-37,b,9,accent);
   shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
   const firstItem=rows.find((item)=>item.group===(c===0?"strength":"risk"));
-  const summary=firstItem?.summary??firstItem?.label??"No item recorded";
+  const summary=c===0?"See documented strength details in the narrative above":"See documented risk details in the narrative above";
   const summaryLines=wrapChartSummary(summary,f,6.2,colW-18,1);
   text(p,summaryLines[0]??"No item recorded",x+9,panelTop-91,f,6.2,C.muted);
  }
