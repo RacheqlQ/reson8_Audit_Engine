@@ -74,6 +74,10 @@ describe("DSP playlist matrix evidence provenance", () => {
     expect(panel).toMatchObject({ evidenceClass: "inferred", inferred: true });
     expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment."))).toBe(true);
     expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
+    const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
+    expect(timeline).toMatchObject({ evidenceClass: "illustrative" });
+    expect(timeline?.evidenceRefs?.every(ref => ref.startsWith("reportTemplates."))).toBe(true);
+    expect(chartEvidenceIntegrityErrors(timeline!)).toEqual([]);
   });
 });
 
