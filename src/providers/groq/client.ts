@@ -243,6 +243,20 @@ function writeAssessmentPath(target: any, path: ReadonlyArray<string>, value: un
   if (leaf !== undefined && cursor && typeof cursor === "object") cursor[leaf] = value;
 }
 
+/** Retain only fields the validator says need repair; this keeps iteration context
+ * useful without retransmitting a whole section or consuming completion headroom.
+ */
+function projectAssessmentRepairCandidate(value: unknown, paths: readonly string[]): unknown {
+  const projected: Record<string, unknown> = {};
+  for (const path of paths) {
+    const candidate = readAssessmentPath(value, path);
+    if (candidate === undefined) continue;
+    const segments = path.replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean);
+    if (segments.length) writeAssessmentPath(projected, segments, compactPromptValue(candidate));
+  }
+  return projected;
+}
+
 /**
  * Restore only the fields that the evidence sanitizer stripped below the
  * assessment schema's contract. `combined.data` already passed Zod and the
@@ -1622,7 +1636,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
 
     const result = schema.safeParse(parsed);
     if (!result.success) {
-      previousAttempt = parsed;
+      previousAttempt = projectAssessmentRepairCandidate(parsed, result.error.issues.map(issue => issue.path.map(String).join(".")));
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
         errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName,
@@ -1642,7 +1656,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
 
     const wordErrors = thresholdViolations(groupName, result.data);
     if (wordErrors.length) {
-      previousAttempt = result.data;
+      previousAttempt = projectAssessmentRepairCandidate(result.data, wordErrors.map(violation => violation.validationField));
       for (const violation of wordErrors) {
         await recordProviderAttempt(input, {
           provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
