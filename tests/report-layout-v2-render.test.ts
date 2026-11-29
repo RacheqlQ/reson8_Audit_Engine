@@ -27,11 +27,11 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(blocks.find(block => block.label === "LOUDNESS / SIGNAL")?.value).toBe("Not measured");
     expect(blocks.find(block => block.label === "TEMPO")?.value).toBe("Not measured");
     expect(blocks.find(block => block.label === "SONG KEY")?.value).toBe("Not measured");
-    input.assessment = {
-      ...input.assessment,
-      positioningBasis: "The track has a 100 BPM candidate tempo and provisional F# major tonal centre (50% window agreement).",
-    };
-    const positioning = reportV2Render.buildPositioningLines(input).join(" ");
+    const positioning = reportV2Render.normalizeTempoKeyCopy(
+      "The track has a 100 BPM candidate tempo and provisional F# major tonal centre (50% window agreement).",
+      input,
+      adaptReportV2(input),
+    );
     expect(positioning).not.toMatch(/100 BPM|F# major/i);
     expect(positioning).toContain("tempo not measured");
     expect(positioning).toContain("key not measured");
@@ -48,6 +48,9 @@ describe("Phillo signal and cover rendering regressions", () => {
     const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
     expect(loudness).toMatch(/^-11\.4 LUFS/);
+    const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
+      .find(block => block.label === "SONG KEY")?.value ?? "";
+    expect(keyValue).toBe("Provisional: F# major");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -553,8 +556,9 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(reportV2Render.buildExecutiveSummary(input)).toContain("0:18–0:47");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("0:18–0:47");
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
-    expect(swotSmart).toContain("0:18");
-    expect(swotSmart).toContain("T1 0:18");
+    expect(swotSmart).not.toContain("0:18");
+    expect(swotSmart).not.toContain("T1 0:18");
+    expect(swotSmart).toContain("Vocal-like activity spans 41.4%");
     expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Intro 0:00");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
