@@ -47,6 +47,9 @@ const FFT_SIZE = 2048;
 const HOP_SIZE = 1024;
 const MAX_ANALYSIS_SAMPLES = 3_000_000;
 const MAX_PITCH_FRAMES = 96;
+const MIN_VOCAL_PHRASE_MERGE_GAP_SECONDS = 1.5;
+const MIN_ARRANGEMENT_SECTION_SECONDS = 18;
+const MAX_ARRANGEMENT_TRANSITIONS = 8;
 const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 500;
@@ -178,7 +181,7 @@ export function detectVocalActivityIntervals(windows: AnalysisWindow[], duration
   const intervals: VocalActivityInterval[] = [];
   for (const window of active) {
     const previous = intervals[intervals.length - 1];
-    if (previous && window.startSeconds <= previous.endSeconds + 0.001) {
+    if (previous && window.startSeconds <= previous.endSeconds + MIN_VOCAL_PHRASE_MERGE_GAP_SECONDS) {
       previous.endSeconds = Math.min(durationSeconds, Math.max(previous.endSeconds, window.endSeconds));
     } else {
       intervals.push({
@@ -305,17 +308,18 @@ export function segmentArrangement(windows: AnalysisWindow[], durationSeconds: n
   const selected: typeof raw = [];
   for (const candidate of raw) {
     const previous = selected[selected.length - 1];
-    if (previous && candidate.time - previous.time < 5) {
+    if (previous && candidate.time - previous.time < MIN_ARRANGEMENT_SECTION_SECONDS) {
       if (candidate.strength > previous.strength) selected[selected.length - 1] = candidate;
     } else selected.push(candidate);
   }
-  const boundaries = [0, ...selected.map(item => item.time).filter(time => time > 0 && time < duration), duration];
+  const meaningfulTransitions = [...selected].sort((a, b) => b.strength - a.strength || a.time - b.time).slice(0, MAX_ARRANGEMENT_TRANSITIONS).sort((a, b) => a.time - b.time);
+  const boundaries = [0, ...meaningfulTransitions.map(item => item.time).filter(time => time > 0 && time < duration), duration];
   const sections: InferredArrangementSection[] = boundaries.slice(0, -1).map((start, index) => ({
     index: index + 1, label: "Section " + (index + 1), startSeconds: start,
     endSeconds: boundaries[index + 1]!, provisional: true,
   }));
   assignSectionLabels(sections, windows);
-  const transitions = selected.filter(item => item.time > 0 && item.time < duration).map((item, index) => ({
+  const transitions = meaningfulTransitions.filter(item => item.time > 0 && item.time < duration).map((item, index) => ({
     id: "T" + (index + 1), timestampSeconds: item.time,
     fromLabel: sections[index]?.label ?? "Section " + (index + 1),
     toLabel: sections[index + 1]?.label ?? "Section " + (index + 2),
