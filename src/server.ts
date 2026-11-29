@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob } from "./jobs/create-audit-job.js";
 import { CatalogUrlValidationError, createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
-import { MAX_AUDIO_FILE_BYTES } from "./jobs/audio-intake.js";
+import { MAX_AUDIO_FILE_BYTES, validateAudioDuration, validateAudioSignature } from "./jobs/audio-intake.js";
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
@@ -352,6 +352,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
       const contentType = String(request.headers["content-type"] ?? "").split(";")[0].trim();
       const bytes = request.body as Buffer;
+      // Validate the container before spending CPU on the bounded FFmpeg duration
+      // probe. Both checks happen before any audit row or storage object is created.
+      validateAudioSignature(bytes, contentType);
+      await validateAudioDuration(bytes, contentType);
 
       let catalogUrls: string[] | undefined;
       const catalogUrlsHeader = request.headers["x-catalog-urls"];
@@ -396,6 +400,9 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message === "Audio file is empty" ||
         message === "Audio file exceeds the 50 MB limit" ||
         message === "Audio file signature does not match the declared audio type" ||
+        message === "Audio duration exceeds the 8-minute limit" ||
+        message === "Audio stream could not be decoded to validate its duration" ||
+        message === "Audio duration could not be determined" ||
         message === "DSP URL must use HTTPS" ||
         message === "DSP URL must not contain credentials" ||
         message === "Unsupported DSP or catalog URL" ||
