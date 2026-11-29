@@ -380,7 +380,11 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ? mutable.promotionPlan as Record<string, unknown> : {};
     promotion.playlistCategories = originalPromotion.playlistCategories
       .filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0)
-      .map((item: string) => item.trim());
+      .map((item: string) => stripUnsupportedClaims(
+        item.trim(), !reliableTempo, false, !hasVerifiedCommercialMetrics(evidence),
+        !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna),
+      ))
+      .filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0);
     mutable.promotionPlan = promotion;
   }
   const scorecardDefaults = {
