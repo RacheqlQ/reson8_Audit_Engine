@@ -116,6 +116,19 @@ describe("GET /ready", () => {
   });
 });
 
+function wavWithDuration(seconds: number): Buffer {
+  const sampleRate = 8000;
+  const frames = sampleRate * seconds;
+  const dataBytes = frames * 2;
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + dataBytes, 4); wav.write("WAVE", 8);
+  wav.write("fmt ", 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22); wav.writeUInt32LE(sampleRate, 24); wav.writeUInt32LE(sampleRate * 2, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+  wav.write("data", 36); wav.writeUInt32LE(dataBytes, 40);
+  return wav;
+}
+
 describe("POST /v1/audits", () => {
   it("accepts a valid public WAV master without a bearer session", async () => {
     const app = buildServer({
@@ -131,6 +144,24 @@ describe("POST /v1/audits", () => {
     });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({ jobId: "job-123", status: "queued" });
+    await app.close();
+  });
+
+  it("rejects an uploaded master longer than eight minutes before creating a job", async () => {
+    let createCalls = 0;
+    const app = buildServer({
+      createJobDependencies: () => ({ ...deps(), createJob: async () => { createCalls++; return "job-123"; } }),
+    } as any);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/audits",
+      payload: wavWithDuration(8 * 60 + 1),
+      headers: { "content-type": "audio/wav", "x-audio-filename": "too-long.wav" },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: "INVALID_AUDIO_UPLOAD" });
+    expect(response.json().message).toContain("8-minute");
+    expect(createCalls).toBe(0);
     await app.close();
   });
 
