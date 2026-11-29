@@ -19,7 +19,8 @@ const p=(group:string):Record<string,unknown>=>{
  default:return {executionPlan:{days30:rationale,days60:rationale,days90:rationale}};
  }
 };
-function fetchMock(invalid?:string){const counts=new Map<string,number>();const mock=vi.fn(async (_url:RequestInfo|URL,init?:RequestInit)=>{const body=JSON.parse(String(init?.body));const name=body.response_format.json_schema.name.replace(/^ar_/,"");const n=(counts.get(name)??0)+1;counts.set(name,n);const value=name===invalid&&n===1?{}:p(name);return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});});return {mock,counts};}
+function requestGroup(body:Record<string,any>):string { const payload=JSON.parse(String(body.messages?.[1]?.content ?? "{}")); return String(payload.sectionGroup ?? body.response_format?.json_schema?.name?.replace(/^ar_/, "") ?? ""); }
+function fetchMock(invalid?:string){const counts=new Map<string,number>();const mock=vi.fn(async (_url:RequestInfo|URL,init?:RequestInit)=>{const body=JSON.parse(String(init?.body));const payload=JSON.parse(body.messages[1].content);const name=String(payload.sectionGroup ?? body.response_format?.json_schema?.name?.replace(/^ar_/,"") ?? "");const n=(counts.get(name)??0)+1;counts.set(name,n);const value=name===invalid&&n===1?{}:p(name);return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});});return {mock,counts};}
 describe("Groq organization rate-limit telemetry", () => {
   it("records the provider's live token and request limit headers without logging response content", async () => {
     const logs: string[] = [];
@@ -391,7 +392,7 @@ describe("GroqClient section groups",()=>{
  it("treats HTTP 413 as permanent and never retries the same request payload",async()=>{
   let calls=0;
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/,"");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    if(group==="narrative"&&calls++===0)return new Response(JSON.stringify({error:{message:"Request too large for model in organization on tokens per minute (TPM): Limit 8000, Requested 8289."}}),{status:413});
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(group))}}]}),{status:200});
   });
@@ -410,7 +411,7 @@ describe("GroqClient section groups",()=>{
  it("resumes validated completed section groups without another provider request",async()=>{
   const saved:string[]=[];const requested:string[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/,"");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    requested.push(group);
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(group))}}]}),{status:200});
   });
@@ -439,7 +440,7 @@ describe("GroqClient section groups",()=>{
   expect(result.evidenceLabels[0].label).toBe("INDUSTRY PRACTICE");expect(result.humanListeningChecklist.length).toBeGreaterThanOrEqual(5);
   expect(result.productionArrangementGuidance).toBeTruthy();expect(result.promotionPlan.playlistCategories.length).toBeGreaterThanOrEqual(3);expect(result.promotionPlan.pitchingAngles.length).toBeGreaterThanOrEqual(3);
   expect(result.generationProvenance).toMatchObject({provider:"groq",model:DEFAULT_GROQ_MODEL,promptVersion:GROQ_PROMPT_VERSION});expect(result.generationProvenance.fieldGroups.executiveSummary).toBe("narrative");expect(result.generationProvenance.fieldGroups.scorecard).toBe("evidence-score");expect(result.generationProvenance.fieldGroups.executionPlan).toBe("timeline");expect(Number.isNaN(Date.parse(result.generationProvenance.generatedAt))).toBe(false);
-  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe("json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
+  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));const payload=JSON.parse(body.messages[1].content);expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe(payload.sectionGroup==="production"?"json_object":"json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
  });
  it("leaves metadata and release scores null when identity evidence is absent",async()=>{
   const {mock}=fetchMock();const client=new GroqClient("test-key","test-model",mock as typeof fetch);
@@ -457,7 +458,7 @@ describe("GroqClient section groups",()=>{
   let evidenceScoreCalls=0;
   const evidenceScorePrompts:string[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/, "");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    if(group==="evidence-score"){
     evidenceScorePrompts.push(body.messages[0].content+"\\n"+body.messages[1].content);
     evidenceScoreCalls++;
@@ -477,7 +478,7 @@ describe("GroqClient section groups",()=>{
  it("retries schema-valid output that misses a section word threshold",async()=>{
   const counts=new Map<string,number>();
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/,"");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    const n=(counts.get(group)??0)+1;counts.set(group,n);let value=p(group);
    if(group==="production"&&n===1)value={...p(group),productionArrangementGuidance:Array(30).fill("arrangement").join(" ")};
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});
@@ -492,7 +493,7 @@ describe("GroqClient section groups",()=>{
   let evidenceScoreCalls=0;
   const prompts:string[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/, "");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    let value=p(group);
    if(group==="evidence-score"){
     evidenceScoreCalls++;
@@ -515,7 +516,7 @@ describe("GroqClient section groups",()=>{
  it("honours the provider retry delay in a 429 body and succeeds without losing the request",async()=>{
   let narrativeCalls=0;const sleeps:number[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/, "");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    if(group==="narrative"&&narrativeCalls++===0)return new Response(JSON.stringify({error:{message:"Rate limit reached. Please try again in 13.9725s."}}),{status:429});
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(group))}}]}),{status:200});
   });
@@ -577,7 +578,7 @@ describe("GroqClient section groups",()=>{
  it("does not retry unrelated non-transient Groq HTTP 400 errors",async()=>{
   let calls=0;
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/,"");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    if(group==="narrative"&&calls++===0)return new Response(JSON.stringify({error:{message:"Invalid API key",code:"invalid_api_key"}}),{status:400});
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(group))}}]}),{status:200});
   });
@@ -591,7 +592,7 @@ describe("GroqClient section groups",()=>{
   let promotionCalls=0;
   const prompts:string[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/,"");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    if(group==="promotion"){
     promotionCalls++;
     const itemSchema=body.response_format.json_schema.schema.properties.promotionPlan.properties.playlistCategories.items;
@@ -613,7 +614,7 @@ describe("GroqClient section groups",()=>{
  it("parses Groq retry delays containing minutes and fractional seconds",async()=>{
   let narrativeCalls=0;const sleeps:number[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
-   const body=JSON.parse(String(init?.body)),group=body.response_format.json_schema.name.replace(/^ar_/, "");
+   const body=JSON.parse(String(init?.body)),group=requestGroup(body);
    if(group==="narrative"&&narrativeCalls++===0){
     return new Response(JSON.stringify({error:{message:"Rate limit reached. Please try again in 10m26.4s."}}),{status:429});
    }
