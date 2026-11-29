@@ -314,7 +314,6 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
  const acousticFeatureProfile=extractAcousticFeatureProfile(samples,sampleRate,channels);
  const prepared=prepareAnalysisPcm(samples,sampleRate,channels),a=prepared.samples,rate=prepared.sampleRate,energy=rms(a);
  const vocalDiagnostics=analyzeVocalSignalDiagnostics(a,rate);
- const vocalArrangementAnalysis=buildVocalAndSectionPageData(a,rate,1);
  let crossings=0;
  for(let i=1;i<a.length;i++)if((a[i-1]<0&&a[i]>=0)||(a[i-1]>=0&&a[i]<0))crossings++;
  const size=2048,bins=size/2,available=Math.max(1,Math.floor((a.length-size)/(size/2))+1),count=Math.min(12,available);
@@ -344,6 +343,7 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
  for(let s=0;s<a.length;s+=frame){const end=Math.min(a.length,s+frame);let sum=0;for(let i=s;i<end;i++)sum+=a[i]*a[i];frames.push(Math.sqrt(sum/Math.max(1,end-s)));}
  frames.sort((x,y)=>x-y);
  const p10=Math.max(EPSILON,percentile(frames,0.1)),p95=Math.max(p10,percentile(frames,0.95)),tempo=estimateTempo(a,rate),key=estimateKey(a,rate,tempo.downbeatCandidateTimesSeconds),independentKey:IndependentKeyEstimate=estimateGoertzelKey(a,rate),independentKeyDisagrees=key.key!==null&&independentKey.key!==null&&(key.key!==independentKey.key||key.mode!==independentKey.mode);
+ const vocalArrangementAnalysis=buildVocalAndSectionPageData(a,rate,1,tempo.bpm??100);
  const relativeMajorMinorAmbiguity=key.tonalResolution.reasonCodes.includes("RELATIVE_MAJOR_MINOR_AMBIGUITY")
   || classifyRelativeMajorMinorAmbiguity(key,independentKey);
  // Independent disagreement is retained as a diagnostic; the deterministic
