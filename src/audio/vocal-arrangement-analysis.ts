@@ -22,6 +22,9 @@ export type AnalysisWindow = {
   spectralFlux: number;
   chroma: number[];
   vocalActivity: boolean;
+  midBandRmsDbfs?: number;
+  spectralCentroidHz?: number;
+  spectralRolloffHz?: number;
 };
 export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
@@ -172,7 +175,7 @@ export function estimateF0Candidates(samples: Float32Array, sampleRate: number):
   return candidates;
 }
 
-export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 1.5): VocalActivityInterval[] {
+export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 1.2): VocalActivityInterval[] {
   const active = windows.filter(window => window.vocalActivity);
   if (!active.length) return [];
   const intervals: VocalActivityInterval[] = [];
@@ -202,6 +205,39 @@ function median(values: number[]): number {
   return result ?? 0;
 }
 
+function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number){
+ const safeTempo=Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220?tempoBpm:100;
+ const phraseSeconds=240/safeTempo;
+ const phrases:Array<{startSeconds:number;endSeconds:number;features:number[];windows:AnalysisWindow[]}>= [];
+ for(let start=0;start<durationSeconds;start+=phraseSeconds){
+  const end=Math.min(durationSeconds,start+phraseSeconds),group=windows.filter(w=>w.startSeconds>=start&&w.startSeconds<end);
+  if(!group.length)continue;
+  const chroma=Array.from({length:12},(_,i)=>group.reduce((sum,w)=>sum+(w.chroma[i]??0),0)/group.length);
+  const mean=(pick:(w:AnalysisWindow)=>number)=>group.reduce((sum,w)=>sum+pick(w),0)/group.length;
+  const vector=[...chroma,(mean(w=>w.rmsDbfs)+60)/60,mean(w=>w.midBandRatio),mean(w=>w.harmonicity),mean(w=>w.spectralFlux),group.filter(w=>w.vocalActivity).length/group.length];
+  const norm=Math.sqrt(vector.reduce((sum,value)=>sum+value*value,0));
+  phrases.push({startSeconds:start,endSeconds:end,features:norm>EPSILON?vector.map(value=>value/norm):vector,windows:group});
+ }
+ return {phrases,phraseSeconds};
+}
+function checkerboardNovelty(similarity:number[][],index:number,halfWidth=2):number{
+ let same=0,cross=0,sameCount=0,crossCount=0;
+ for(let left=Math.max(0,index-halfWidth);left<index;left++)for(let right=index;right<Math.min(similarity.length,index+halfWidth);right++){cross+=similarity[left]?.[right]??0;crossCount++;}
+ for(let a=Math.max(0,index-halfWidth);a<index;a++)for(let b=a+1;b<index;b++){same+=similarity[a]?.[b]??0;sameCount++;}
+ for(let a=index;a<Math.min(similarity.length,index+halfWidth);a++)for(let b=a+1;b<Math.min(similarity.length,index+halfWidth);b++){same+=similarity[a]?.[b]??0;sameCount++;}
+ return sameCount&&crossCount?same/sameCount-cross/crossCount:0;
+}
+function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>features.map(b=>Math.max(0,1-cosineDistance(a,b))));}
+function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number){
+ const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm);
+ if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
+ const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,2));
+ const positive=novelty.filter(value=>value>0),threshold=Math.max(.015,median(positive)*.55),peaks:number[]=[];
+ for(let i=1;i<phrases.length-1;i++)if(novelty[i]!>=threshold&&novelty[i]!>=novelty[i-1]!&&novelty[i]!>=novelty[i+1]!)peaks.push(i);
+ const selected:number[]=[];
+ for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=2))selected.push(peak);
+ return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
+}
 function sectionSignature(windows: AnalysisWindow[]): number[] {
   if (!windows.length) return [];
   const chroma = Array.from({ length: 12 }, (_, i) => windows.reduce((sum, window) => sum + (window.chroma[i] ?? 0), 0) / windows.length);
@@ -266,138 +302,55 @@ function assignSectionLabels(sections: InferredArrangementSection[], windows: An
   }
 }
 
-export function segmentArrangement(windows: AnalysisWindow[], durationSeconds: number): {
-  sections: InferredArrangementSection[];
-  transitions: DetectedArrangementTransition[];
-} {
-  const duration = Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 0;
-  if (!duration) return { sections: [], transitions: [] };
-  if (!windows.length) {
-    return { sections: [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: duration, provisional: true }], transitions: [] };
-  }
-  const fluxValues = windows.map(window => window.spectralFlux);
-  const fluxMedian = median(fluxValues);
-  const deviations = fluxValues.map(value => Math.abs(value - fluxMedian));
-  const fluxThreshold = Math.max(0.12, fluxMedian + 3 * median(deviations));
-  const raw: Array<{ time: number; reason: DetectedArrangementTransition["reason"]; strength: number }> = [];
-  for (let i = 2; i < windows.length - 2; i++) {
-    const previous = windows[i - 1]!, current = windows[i]!;
-    const energyDelta = current.rmsDbfs - previous.rmsDbfs;
-    const chromaShift = cosineDistance(previous.chroma, current.chroma);
-    const vocalChanged = current.vocalActivity !== previous.vocalActivity;
-    const fluxChanged = current.spectralFlux >= fluxThreshold;
-    let reason: DetectedArrangementTransition["reason"] | null = null;
-    let strength = 0;
-    if (vocalChanged) {
-      const previouslyActive = windows.slice(0, i).some(window => window.vocalActivity);
-      reason = current.vocalActivity ? (previouslyActive ? "Vocal re-entry" : "Vocal onset") : "Vocal offset";
-      strength = 4;
-    } else if (energyDelta >= 4) {
-      reason = "Energy rise"; strength = energyDelta;
-    } else if (energyDelta <= -4) {
-      reason = "Energy drop"; strength = Math.abs(energyDelta);
-    } else if (fluxChanged || chromaShift >= 0.3) {
-      reason = "Spectral change"; strength = Math.max(current.spectralFlux, chromaShift);
-    }
-    if (reason) raw.push({ time: current.startSeconds, reason, strength });
-  }
-  raw.sort((a, b) => a.time - b.time || b.strength - a.strength);
-  const selected: typeof raw = [];
-  for (const candidate of raw) {
-    const previous = selected[selected.length - 1];
-    if (previous && candidate.time - previous.time < 12) {
-      if (candidate.strength > previous.strength) selected[selected.length - 1] = candidate;
-    } else selected.push(candidate);
-  }
-  // Keep only the strongest eight internal boundaries: the rendered timeline
-  // can therefore contain at most nine coherent, non-overlapping macro blocks.
-  const macroBoundaries = selected.length > 8
-    ? [...selected].sort((a, b) => b.strength - a.strength || a.time - b.time).slice(0, 8).sort((a, b) => a.time - b.time)
-    : selected;
-  const boundaries = [0, ...macroBoundaries.map(item => item.time).filter(time => time > 0 && time < duration), duration];
-  const rawSections: InferredArrangementSection[] = boundaries.slice(0, -1).map((start, index) => ({
-    index: index + 1, label: "Section " + (index + 1), startSeconds: start,
-    endSeconds: boundaries[index + 1]!, provisional: true,
-  }));
-  assignSectionLabels(rawSections, windows);
-  // Adjacent intervals with the same inferred label are one macro section.
-  const sections: InferredArrangementSection[] = [];
-  for (const section of rawSections) {
-    const previous = sections[sections.length - 1];
-    if (previous && previous.label === section.label) previous.endSeconds = section.endSeconds;
-    else sections.push({ ...section, index: sections.length + 1 });
-  }
-  const transitions = macroBoundaries.filter(item => item.time > 0 && item.time < duration)
-    .filter(item => sections.some(section => Math.abs(section.endSeconds - item.time) < 0.001))
-    .map((item, index) => {
-      const boundaryIndex = sections.findIndex(section => Math.abs(section.endSeconds - item.time) < 0.001);
-      return {
-        id: "T" + (index + 1), timestampSeconds: item.time,
-        fromLabel: sections[boundaryIndex]?.label ?? "Section " + (boundaryIndex + 1),
-        toLabel: sections[boundaryIndex + 1]?.label ?? "Section " + (boundaryIndex + 2),
-        reason: item.reason,
-      };
-    });
-  return { sections, transitions };
+export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100):{
+ sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
+}{
+ const duration=Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:0;
+ if(!duration)return {sections:[],transitions:[]};
+ if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true}],transitions:[]};
+ const grid=phraseBoundaryCandidates(windows,duration,tempoBpm),boundaries=[0,...grid.boundaries.filter(time=>time>0&&time<duration),duration];
+ const rawSections:InferredArrangementSection[]=boundaries.slice(0,-1).map((start,index)=>({index:index+1,label:"Section "+(index+1),startSeconds:start,endSeconds:boundaries[index+1]!,provisional:true}));
+ assignSectionLabels(rawSections,windows);
+ const sections:InferredArrangementSection[]=[];
+ for(const section of rawSections){const previous=sections[sections.length-1];if(previous&&previous.label===section.label)previous.endSeconds=section.endSeconds;else sections.push({...section,index:sections.length+1});}
+ const transitions=sections.slice(1).map((section,index)=>({id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,reason:"Spectral change" as const}));
+ return {sections,transitions};
 }
 
-function analyzeWindow(samples: Float32Array, start: number, sampleRate: number, previousMagnitudes: number[] | null): {
-  window: AnalysisWindow; midRmsDbfs: number; magnitudes: number[];
-} {
-  const real = new Float64Array(FFT_SIZE), imag = new Float64Array(FFT_SIZE);
-  let sumSquares = 0;
-  for (let i = 0; i < FFT_SIZE; i++) {
-    const value = samples[start + i] ?? 0;
-    sumSquares += value * value;
-    real[i] = value * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (FFT_SIZE - 1)));
-  }
-  fft(real, imag);
-  const magnitudes: number[] = [];
-  let totalPower = 0, midPower = 0, flatnessLog = 0, flatnessArithmetic = 0;
-  let weighted = 0, totalMagnitude = 0;
-  const chroma = new Array<number>(12).fill(0);
-  for (let bin = 1; bin <= FFT_SIZE / 2; bin++) {
-    const magnitude = Math.hypot(real[bin]!, imag[bin]!);
-    const hz = bin * sampleRate / FFT_SIZE;
-    const power = magnitude * magnitude;
-    magnitudes.push(magnitude);
-    totalPower += power;
-    totalMagnitude += magnitude;
-    weighted += hz * magnitude;
-    if (hz >= 250 && hz <= 3500) {
-      midPower += power;
-      flatnessLog += Math.log(Math.max(EPSILON, magnitude));
-      flatnessArithmetic += magnitude;
-      if (hz >= 55) {
-        const midi = 69 + 12 * Math.log2(hz / 440);
-        const pitchClass = ((Math.round(midi) % 12) + 12) % 12;
-        chroma[pitchClass] = (chroma[pitchClass] ?? 0) + power;
-      }
-    }
-  }
-  const binsInBand = Math.max(1, Math.floor(3500 / (sampleRate / FFT_SIZE)) - Math.ceil(250 / (sampleRate / FFT_SIZE)));
-  const flatness = flatnessArithmetic > EPSILON
-    ? Math.exp(flatnessLog / binsInBand) / (flatnessArithmetic / binsInBand) : 1;
-  const harmonicity = Math.max(0, Math.min(1, 1 - flatness));
-  const midBandRatio = totalPower > EPSILON ? midPower / totalPower : 0;
-  const rms = Math.sqrt(sumSquares / FFT_SIZE);
-  const midRms = rms * Math.sqrt(midBandRatio);
-  const midRmsDbfs = 20 * Math.log10(Math.max(EPSILON, midRms));
-  const rmsDbfs = 20 * Math.log10(Math.max(EPSILON, rms));
-  const spectralFlux = previousMagnitudes && previousMagnitudes.length === magnitudes.length
-    ? magnitudes.reduce((sum, value, index) => sum + Math.max(0, value - previousMagnitudes[index]!), 0)
-      / Math.max(EPSILON, magnitudes.reduce((sum, value) => sum + value, 0))
-    : 0;
-  const chromaNorm = Math.sqrt(chroma.reduce((sum, value) => sum + value * value, 0));
-  const normalizedChroma = chromaNorm > EPSILON ? chroma.map(value => value / chromaNorm) : chroma;
-  const vocalActivity = midBandRatio >= 0.12 && midRmsDbfs >= -48 && harmonicity >= 0.42;
-  return {
-    window: {
-      startSeconds: start / sampleRate, endSeconds: (start + FFT_SIZE) / sampleRate,
-      rmsDbfs, midBandRatio, harmonicity, spectralFlux, chroma: normalizedChroma, vocalActivity,
-    },
-    midRmsDbfs, magnitudes,
-  };
+function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previousMagnitudes:number[]|null,previousPreviousMagnitudes:number[]|null):{window:AnalysisWindow;midRmsDbfs:number;magnitudes:number[]}{
+ const real=new Float64Array(FFT_SIZE),imag=new Float64Array(FFT_SIZE);let sumSquares=0;
+ for(let i=0;i<FFT_SIZE;i++){const value=samples[start+i]??0;sumSquares+=value*value;real[i]=value*(.5-.5*Math.cos(2*Math.PI*i/(FFT_SIZE-1)));}
+ fft(real,imag);
+ const magnitudes:number[]=[];for(let bin=1;bin<=FFT_SIZE/2;bin++)magnitudes.push(Math.hypot(real[bin]!,imag[bin]!));
+ const median3=(a:number,b:number,c:number)=>a>b?(b>c?b:Math.min(a,c)):(a>c?a:Math.min(b,c));
+ let totalPower=0,midPower=0,flatnessLog=0,flatnessArithmetic=0,bandMagnitude=0,bandWeighted=0,bandPower=0,bandCumulative=0,rolloffHz=3500;
+ const chroma=new Array<number>(12).fill(0),harmonicMagnitudes=new Array<number>(magnitudes.length).fill(0);
+ for(let index=0;index<magnitudes.length;index++){
+  const magnitude=magnitudes[index]!,temporal=median3(magnitude,previousMagnitudes?.[index]??magnitude,previousPreviousMagnitudes?.[index]??magnitude);
+  const percussive=median3(magnitudes[Math.max(0,index-1)]??magnitude,magnitude,magnitudes[Math.min(magnitudes.length-1,index+1)]??magnitude);
+  const hMask=temporal*temporal/(temporal*temporal+percussive*percussive+EPSILON),harmonic=magnitude*Math.sqrt(Math.max(0,Math.min(1,hMask)));
+  harmonicMagnitudes[index]=harmonic;const hz=(index+1)*sampleRate/FFT_SIZE,power=harmonic*harmonic;
+  totalPower+=power;
+  if(hz>=250&&hz<=3500){midPower+=power;flatnessLog+=Math.log(Math.max(EPSILON,harmonic));flatnessArithmetic+=harmonic;const midi=69+12*Math.log2(hz/440),pitchClass=((Math.round(midi)%12)+12)%12;chroma[pitchClass]=(chroma[pitchClass]??0)+power;bandMagnitude+=harmonic;bandWeighted+=hz*harmonic;bandPower+=power;}
+ }
+ const binsInBand=Math.max(1,Math.floor(3500/(sampleRate/FFT_SIZE))-Math.ceil(250/(sampleRate/FFT_SIZE)));
+ const flatness=flatnessArithmetic>EPSILON?Math.exp(flatnessLog/binsInBand)/(flatnessArithmetic/binsInBand):1;
+ const harmonicity=Math.max(0,Math.min(1,1-flatness)),midBandRatio=totalPower>EPSILON?midPower/totalPower:0;
+ const rms=Math.sqrt(sumSquares/FFT_SIZE),midRms=rms*Math.sqrt(midBandRatio),midRmsDbfs=20*Math.log10(Math.max(EPSILON,midRms)),rmsDbfs=20*Math.log10(Math.max(EPSILON,rms));
+ const spectralCentroidHz=bandMagnitude>EPSILON?bandWeighted/bandMagnitude:0;
+ for(let index=0;index<harmonicMagnitudes.length;index++){const hz=(index+1)*sampleRate/FFT_SIZE;if(hz<250||hz>3500)continue;bandCumulative+=harmonicMagnitudes[index]!**2;if(bandCumulative>=bandPower*.85){rolloffHz=hz;break;}}
+ const spectralFlux=previousMagnitudes&&previousMagnitudes.length===magnitudes.length?magnitudes.reduce((sum,value,index)=>sum+Math.max(0,value-previousMagnitudes[index]!),0)/Math.max(EPSILON,magnitudes.reduce((sum,value)=>sum+value,0)):0;
+ const chromaNorm=Math.sqrt(chroma.reduce((sum,value)=>sum+value*value,0)),normalizedChroma=chromaNorm>EPSILON?chroma.map(value=>value/chromaNorm):chroma;
+ const vocalActivity=midBandRatio>=.12&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=300&&spectralCentroidHz<=3400&&rolloffHz<=3400;
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz},midRmsDbfs,magnitudes};
+}
+function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
+ const half=16,start=Math.max(0,center-half),end=Math.min(windows.length,center+half+1),envelope=windows.slice(start,end).map(window=>window.midBandRmsDbfs===undefined?0:Math.pow(10,window.midBandRmsDbfs/20));
+ if(envelope.length<18)return false;
+ const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length,signal=envelope.map(value=>value-mean),energy=signal.reduce((sum,value)=>sum+value*value,0);
+ if(energy<1e-10)return false;
+ let best=0;for(let lag=2;lag<=8;lag++){let cross=0,left=0,right=0;for(let i=0;i<signal.length-lag;i++){cross+=signal[i]!*signal[i+lag]!;left+=signal[i]!**2;right+=signal[i+lag]!**2;}best=Math.max(best,cross/Math.sqrt(Math.max(EPSILON,left*right)));}
+ return best>=.18;
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
@@ -431,27 +384,28 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   if (mono.length < FFT_SIZE) return empty(durationSeconds, "Insufficient PCM after channel downmixing.");
   const windows: AnalysisWindow[] = [];
   let previousMagnitudes: number[] | null = null;
+  let previousPreviousMagnitudes: number[] | null = null;
   const midPowers: number[] = [];
   const pitchStarts: number[] = [];
   for (let start = 0; start + FFT_SIZE <= mono.length; start += HOP_SIZE) {
-    const result = analyzeWindow(mono, start, rate, previousMagnitudes);
+    const result = analyzeWindow(mono, start, rate, previousMagnitudes, previousPreviousMagnitudes);
     windows.push(result.window);
+    previousPreviousMagnitudes = previousMagnitudes;
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
     if (result.window.vocalActivity) pitchStarts.push(start);
   }
-  const intervals = detectVocalActivityIntervals(windows, durationSeconds);
-  const activeWindowCount = pitchStarts.length;
+  for(let index=0;index<windows.length;index++)if(windows[index]!.vocalActivity&&!hasSyllabicModulation(windows,index))windows[index]!.vocalActivity=false;
+  const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
+  const selectedIndices=activeIndices.length<=MAX_PITCH_FRAMES?activeIndices:Array.from({length:MAX_PITCH_FRAMES},(_,index)=>activeIndices[Math.floor(index*(activeIndices.length-1)/(MAX_PITCH_FRAMES-1))]!);
+  for(const index of selectedIndices){const start=index*HOP_SIZE;if(frameF0(mono,start,rate)!==null)pitchStarts.push(start);else windows[index]!.vocalActivity=false;}
+  const intervals = detectVocalActivityIntervals(windows, durationSeconds, 1.2);
+  const activeWindowCount = windows.filter(window=>window.vocalActivity).length;
   const vocalPresencePct = windows.length ? Number((activeWindowCount / windows.length * 100).toFixed(1)) : 0;
   const totalMidPower = midPowers.reduce((sum, value) => sum + value, 0);
   const midRms = midPowers.length && totalMidPower > EPSILON ? Math.sqrt(totalMidPower / midPowers.length) : null;
   const vocalBandEnergyDbfs = midRms === null ? null : Number((20 * Math.log10(Math.max(EPSILON, midRms))).toFixed(1));
-  const selectedPitchStarts = pitchStarts.length <= MAX_PITCH_FRAMES
-    ? pitchStarts
-    : Array.from({ length: MAX_PITCH_FRAMES }, (_, index) =>
-      pitchStarts[Math.floor(index * (pitchStarts.length - 1) / (MAX_PITCH_FRAMES - 1))]!
-    );
-  const pitches = selectedPitchStarts.map(start => frameF0(mono, start, rate)).filter((value): value is number => value !== null);
+  const pitches = pitchStarts.map(start => frameF0(mono, start, rate)).filter((value): value is number => value !== null);
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
