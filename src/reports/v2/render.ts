@@ -72,18 +72,21 @@ function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unk
  const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
- if(!sections.length)return normalizeVocalIntervals(source,mergeGapSeconds).slice(0,8);
  const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
- for(const section of sections){
-  const sectionStart=Number(section.startSeconds),sectionEnd=Number(section.endSeconds);
-  if(!Number.isFinite(sectionStart)||!Number.isFinite(sectionEnd)||sectionEnd<=sectionStart)continue;
-  const clipped=source.map(item=>({startSeconds:Math.max(item.startSeconds,sectionStart),endSeconds:Math.min(item.endSeconds,sectionEnd)})).filter(item=>item.endSeconds>item.startSeconds);
-  phrases.push(...normalizeVocalIntervals(clipped,mergeGapSeconds));
+ for(const item of source){
+  const previous=phrases[phrases.length-1];
+  if(!previous){phrases.push({...item});continue;}
+  const gap=item.startSeconds-previous.endSeconds;
+  const sectionBoundary=sections.some(section=>finite(section.startSeconds)&&Math.abs(Number(section.startSeconds)-item.startSeconds)<=1);
+  const merge=gap<0||(gap>0&&gap<=mergeGapSeconds)||(Math.abs(gap)<=0.001&&!sectionBoundary);
+  if(merge)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+  else phrases.push({...item});
  }
  return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
   .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
   .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds);
 }
+
 function normalizeArrangementLabel(value:string):string{
  const label=value.trim().replace(/\s+/g," ");
  if(/^final chorus$/i.test(label))return "Final Chorus";
