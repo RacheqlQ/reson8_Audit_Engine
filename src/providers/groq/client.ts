@@ -1296,8 +1296,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     for (let networkAttempt = 0; networkAttempt < maxNetworkAttempts; networkAttempt++) {
       signal?.throwIfAborted();
       // Each retry is a new provider request and must consume its own rolling TPM reservation.
+      let tokenReservation: Awaited<ReturnType<typeof sharedGroqTokenLimiter.acquire>> | null = null;
       if (providerName === "groq" && process.env.NODE_ENV !== "test") {
-        await sharedGroqTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
+        tokenReservation = await sharedGroqTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
       }
       const requestTimeoutSignal = AbortSignal.timeout(requestTimeoutMs);
       const requestSignal = signal
@@ -1506,6 +1507,20 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const actualUsage = payload.usage && [payload.usage.prompt_tokens, payload.usage.completion_tokens, payload.usage.total_tokens].some(value => typeof value === "number")
       ? { status: "reported" as const, promptTokens: payload.usage.prompt_tokens ?? null, completionTokens: payload.usage.completion_tokens ?? null, totalTokens: payload.usage.total_tokens ?? null, ...reasoningUsage }
       : { status: "unavailable" as const, promptTokens: null, completionTokens: null, totalTokens: null, ...reasoningUsage };
+    if (providerName === "groq" && tokenReservation && actualUsage.status === "reported") {
+      const actualTokens = actualUsage.totalTokens
+        ?? (actualUsage.promptTokens !== null && actualUsage.completionTokens !== null
+          ? actualUsage.promptTokens + actualUsage.completionTokens
+          : null);
+      if (actualTokens !== null) {
+        const reservedTokens = enforcedInputTokens + completionTokenBudget;
+        sharedGroqTokenLimiter.settle(tokenReservation, actualTokens);
+        console.info(JSON.stringify({
+          provider: providerName, event: "token_reservation_reconciled", group: groupName,
+          reservedTokens, actualTokens, releasedTokens: Math.max(0, reservedTokens - actualTokens),
+        }));
+      }
+    }
     // `reasoningContentPresent` proves the endpoint returned reasoning without
     // assuming a specific token-usage field name.
     const reasoningContentPresent = payload.choices?.[0]?.message?.reasoning != null;
