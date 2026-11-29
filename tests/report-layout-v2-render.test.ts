@@ -7,6 +7,8 @@ import * as reportV2Render from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { chartsForSection } from "../src/reports/generate-audit-report.js";
+import { chartEvidenceIntegrityErrors } from "../src/reports/charts.js";
 
 describe("Phillo report prose normalization", () => {
   it("uses complete card copy and removes internal vocal-analysis jargon", () => {
@@ -62,6 +64,16 @@ describe("v2 identity chart layout under long provider provenance", () => {
     expect(buildIdentityReconciliationRows(input)).toHaveLength(8);
     const sample = await generateAuditReportV2(input, "sample");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+  });
+});
+
+describe("DSP playlist matrix evidence provenance", () => {
+  it("keeps proposed matrix rows linked only to their declared assessment evidence", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const panel = chartsForSection(input, "Promotion and campaign strategy")[0];
+    expect(panel).toMatchObject({ evidenceClass: "inferred", inferred: true });
+    expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment."))).toBe(true);
+    expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
   });
 });
 
