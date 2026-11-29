@@ -1,14 +1,27 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 describe("vocal phrase badge formatting", () => {
-  it("merges short breath gaps but preserves the next macro-section boundary", () => {
-    const summary = buildVocalCadenceSummaryLine(philloAuditInput as Parameters<typeof buildVocalCadenceSummaryLine>[0]);
-    expect(summary).toContain("Active phrase windows: 0:00–0:19 · 0:19–0:40.");
+  it("merges a short breath gap but preserves the following macro-section boundary", () => {
+    const phrases = normalizeVocalPhrases(
+      [
+        { startSeconds: 0, endSeconds: 8 },
+        { startSeconds: 9, endSeconds: 19 },
+        { startSeconds: 19, endSeconds: 40 },
+      ],
+      [
+        { label: "Intro", startSeconds: 0, endSeconds: 19 },
+        { label: "Verse 1", startSeconds: 19, endSeconds: 40 },
+      ],
+    );
+    expect(phrases).toEqual([
+      { startSeconds: 0, endSeconds: 19 },
+      { startSeconds: 19, endSeconds: 40 },
+    ]);
   });
 });
 
