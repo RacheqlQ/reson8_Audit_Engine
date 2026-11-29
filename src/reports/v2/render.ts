@@ -133,7 +133,7 @@ function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unk
 function completeCardCopy(value:string,max=150):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
- const sentences=clean.match(/[^.!?]+[.!?]+/g)??[];
+ const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+/g)??[];
  const complete=sentences.map(sentence=>sentence.trim()).find(sentence=>sentence.length<=max);
  if(complete)return complete;
  // Never manufacture an ellipsis or cut a sentence mid-word; allow the card's
@@ -492,7 +492,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(signal.vocalPresencePct!==null)parts.push("Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.");
  if(signal.vocalMedianF0Hz!==null){const midi=Math.round(69+12*Math.log2(signal.vocalMedianF0Hz/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);parts.push("The stereo master suggests a median register near "+Math.round(signal.vocalMedianF0Hz)+" Hz ("+register+"); listening is needed to confirm whether it is vocal or instrumental.");}
  if(intervals.length)parts.push("Coalesced active phrases: "+intervals.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ")+(intervals.length>6?" and "+(intervals.length-6)+" more":"")+".");
- if(sections.length)parts.push("Inferred arrangement blocks ("+sections.length+"): "+sections.slice(0,6).map(item=>String(item.label)+" "+formatSnapshotTime(Number(item.startSeconds))).join("; ")+(sections.length>6?"; final "+String(sections[sections.length-1]!.label)+" "+formatSnapshotTime(Number(sections[sections.length-1]!.startSeconds)):"")+".");
+ if(sections.length)parts.push("Inferred arrangement blocks ("+sections.length+"): "+sections.slice(0,6).map(item=>String(item.label)+" "+formatSnapshotTime(Number(item.startSeconds))).join("; ")+(sections.length>6?"; ending with "+String(sections[sections.length-1]!.label)+" "+formatSnapshotTime(Number(sections[sections.length-1]!.startSeconds)):"")+".");
  if(signal.detectedTransitions.length)parts.push("Key transitions for listening review: "+normalizeTransitions(signal.detectedTransitions,sections).slice(0,3).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel)+" to "+String(item.toLabel)).join("; ")+".");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
@@ -516,7 +516,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const releaseClause=release.verdict==="DETERMINED"
   ?"Release date DETERMINED: "+release.date+" ("+release.source+"); this is a post-release catalogue and reactivation opportunity."
   :"Release-date reconciliation remains a diligence item; timing is not assumed.";
- const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
+ const signalClause="Vocal and arrangement observations: "+buildArrangementGuidanceSummary(input);
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
   return normalizeTempoKeyCopy(releaseClause+" "+supplied+" "+signalClause,input,data);
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording"),album=str(evidence.album,"");
@@ -567,8 +567,14 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput, data: Repor
   "Use the proposed post-release content and curator plan; no placement or campaign result is claimed.",
   "Proceed when identity, rights/credits and approved assets are verified; review evidence at days 30, 60 and 90."
  ];
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis);
+ const normalizedSections=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null)
+  ?normalizeArrangementSections(arr(analysis.inferredSections)):[];
+ const arrangementAnswer=normalizedSections.length
+  ?"Normalized macro arrangement: "+normalizedSections.slice(0,4).map(section=>String(section.label)+" "+formatSnapshotTime(Number(section.startSeconds))).join("; ")+(normalizedSections.length>4?"; ending "+String(normalizedSections[normalizedSections.length-1]!.label)+" "+formatSnapshotTime(Number(normalizedSections[normalizedSections.length-1]!.startSeconds)):"")+". Confirm hook and bridge boundaries by listening."
+  :"Use the normalized section timeline as a working map; verify hook and bridge boundaries by listening.";
  return intelligence.answers.map((item,index) => {
-  let raw=item.answer.replace(/\s+/g," ").trim();
+  let raw=(index===1?arrangementAnswer:item.answer).replace(/\s+/g," ").trim();
   if(!raw||/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(raw))raw=fallbacks[index]??"Human review is required before this decision is finalized.";
   const answer=normalizeTempoKeyCopy(raw,input,data);
   return (labels[index]??item.question+" ")+completeCardCopy(answer,150);
@@ -596,7 +602,11 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const compact = (value: string, max = 150) => completeCardCopy(value,max);
  const isPlaceholder=(value:unknown)=>/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(str(value,"").trim());
  const swot = intelligence.swot.map(group => {
-  const items=group.items.map(item=>str(item,"").trim()).filter(item=>item&&!isPlaceholder(item));
+  const items=group.items.map(item=>str(item,"").trim())
+   .filter(item=>item&&!isPlaceholder(item))
+   .map(item=>/(?:signal-active intervals|inferred vocal phrases|active intervals|F0 median|periodicity candidate)/i.test(item)
+    ?"Vocal-like activity spans "+(finite(rec(input.vocalAndSectionPageData??rec(input.sonicDna).vocalArrangementAnalysis).vocalPresencePct)?Number(rec(input.vocalAndSectionPageData??rec(input.sonicDna).vocalArrangementAnalysis).vocalPresencePct).toFixed(1)+"%":"a measurable share")+" of the arrangement; review the merged phrases on page 3 before assigning vocal or hook labels."
+    :item);
   if(items.length)return group.category.toUpperCase()+": "+items.map(item=>compact(item,112)).join(" ");
   if(/audience and campaign evidence/i.test(group.category))return "AUDIENCE AND CAMPAIGN EVIDENCE: No source-backed audience or campaign telemetry was supplied; report only platform-attributed responses.";
   if(/commercial metrics/i.test(group.category))return "COMMERCIAL METRICS: No verified stream, listener, sales or revenue totals were supplied; keep performance unquantified.";
@@ -767,7 +777,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
 
 
    "Priorities: "+(arr(rec(rec(input.assessment).releaseStrategy).priorities).map(v=>str(v,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v)).map(v=>completeCardCopy(v,180)).join("; ")||"Confirm release identity and rights, approve campaign assets, then test the proposed Afro Soul lane using source-attributed reporting."),
-   "Readiness: "+(/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,""))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
+   "Readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
    ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input),
    ...(data.moments??[]).map(m=>"Flagged moment "+m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note)
@@ -878,9 +888,15 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
  page.drawText(block.label,{x:x+pad,y:top-17,size:7,font:fonts.bold,color:C.muted});
  if(isLoudness){
   const loudnessValue=parts[0]??"NOT ANALYSED";
-  // Draw the signed value as one text run to preserve the minus glyph in
-  // both visual rendering and PDF text extraction.
-  page.drawText(loudnessValue,{x:x+pad+1,y:top-48,size:12,font:fonts.bold,color:C.ink});
+  const loudnessMatch=loudnessValue.match(/^[+-]?(\d+(?:\.\d+)?)\s*LUFS$/i);
+  if(loudnessMatch){
+   // Place the sign in its own text run with explicit spacing before the
+   // magnitude. This avoids the leading-minus clipping seen in cover cards.
+   const sign=loudnessValue.trim().startsWith("+")?"+":"-";
+   const signX=x+pad+2,valueY=top-48,signWidth=fonts.bold.widthOfTextAtSize(sign,12);
+   page.drawText(sign,{x:signX,y:valueY,size:12,font:fonts.bold,color:C.ink});
+   page.drawText(loudnessMatch[1]+" LUFS",{x:signX+signWidth+1.5,y:valueY,size:12,font:fonts.bold,color:C.ink});
+  }else page.drawText(loudnessValue,{x:x+pad+2,y:top-48,size:12,font:fonts.bold,color:C.ink});
   parts.slice(1,4).forEach((part,index)=>{
    const col=index%2,row=Math.floor(index/2);
    drawWrapped(page,part,x+pad+col*(bodyWidth/2+2),top-66-row*11,bodyWidth/2-4,fonts.regular,5.7,C.muted,6.3);
@@ -1528,7 +1544,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   if(chartSection){
    // Anchor evidence panels to the actual end of the page's content card.
    // The fit guard below still fails closed when the complete chart cannot fit.
-   for(const panel of chartsForSection(input,chartSection,safeAssessment as AuditReportInput["assessment"])){
+   const originalPositioning=rec(rec(source.assessment).aAndRPositioning);
+   const chartAssessment={...safeAssessment,aAndRPositioning:{...rec(safeAssessment.aAndRPositioning),...originalPositioning}};
+   for(const panel of chartsForSection(input,chartSection,chartAssessment as AuditReportInput["assessment"])){
     const evidenceErrors=chartEvidenceIntegrityErrors(panel);
     if(evidenceErrors.length)throw new Error("Report chart evidence integrity failed for "+panel.title+": "+evidenceErrors.join("; "));
     const panelHeight=chartPanelHeight(panel.kind,panel.rows,W-2*M),panelTop=chartCursor;
