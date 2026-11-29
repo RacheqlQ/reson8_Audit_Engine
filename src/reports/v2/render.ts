@@ -680,8 +680,6 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       ...arr(rec(input.marketPlacement?.commercialStrategy).shortFormAngles).slice(0,2).map(value=>compact(value,130)),
     ].map(value=>compact(value,130)).filter(Boolean).join(" ")),
     list("Playlist and curator pitch hooks",arr(rec(input.marketPlacement?.commercialStrategy).playlistPitchHooks).slice(0,2).map(value=>compact(value,120))),
-    historicalPhase(campaignLabels.preRelease,isPostRelease?"Closed — the determined "+releaseStatus.date+" release has already passed; this is historical context, not an upcoming action.":promotion.preRelease,"No pre-release actions were supplied."),
-    historicalPhase(campaignLabels.releaseWindow,isPostRelease?"Passed — focus current activity on post-release reactivation.":promotion.releaseWindow,"No release-window actions were supplied."),
     paragraph(campaignLabels.postRelease,isPostRelease?[compact(promotion.postRelease,210),"PROPOSED continuation: re-frame the human-confirmed hook; create rights-approved short-form and visual cutdowns; reconcile ISRC/UPC, version and credits; re-pitch lane-matched curators; schedule one catalyst drop; measure attributable response only."].filter(Boolean).join(" "):compact(promotion.postRelease,360),"Post-release reactivation: refresh the source-backed pitch pack, follow up with responsive curators, publish approved creator assets and record only attributable platform activity."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),paragraph("Industry practice",compact(promotion.industryPractice,260))
@@ -1372,7 +1370,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    "Strengths, risks and actions":"Strengths and creative leverage",
    "Release and promotion plan":"Promotion plan",
    "Production and arrangement guidance":"Production and arrangement guidance",
-   "30 / 60 / 90-day execution plan":"30 / 60 / 90-day execution plan"
+   "30 / 60 / 90-day execution plan":"30 / 60 / 90-day execution plan",
+   "Promotion and campaign strategy":"Promotion and campaign strategy"
   };
   const chartSection=legacyChartSection[spec.title];
   if(chartSection){
