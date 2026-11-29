@@ -401,6 +401,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message === "Audio file exceeds the 50 MB limit" ||
         message === "Audio file signature does not match the declared audio type" ||
         message === "Audio duration exceeds the 8-minute limit" ||
+        message === "Audio stream contains no samples" ||
         message === "Audio stream could not be decoded to validate its duration" ||
         message === "Audio duration could not be determined" ||
         message === "DSP URL must use HTTPS" ||
