@@ -627,7 +627,10 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   "Time-bound: Review progress at days 30, 60 and 90; record evidence-backed next actions."
  ];
  const smartHasEvidence=intelligence.smartActions.some(action=>[action.specific,action.measurable,action.achievable,action.relevant,action.timeBound].some(value=>value&&!isPlaceholder(value)));
- const cleanSmartAction = (value: unknown) => str(value,"").replace(/Human-review intervals?[^.]*\.?/gi,"Human-review the merged vocal phrases and normalized macro section boundaries before selecting hook-led cutdowns.").replace(/(?:intervals?\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}(?:\s*,?\s*(?:and\s*)?(?:transitions?\s*)?T\d+\s+\d{1,2}:\d{2})*/g,"the merged vocal phrases and normalized macro section boundaries");
+ const cleanSmartAction = (value: unknown) => str(value,"")
+  .replace(/Human-review vocal\s+/gi,"Human-review vocal activity at ")
+  .replace(/(the merged vocal phrases and normalized macro section boundaries)(?:,?\s*\1)+/gi,"$1")
+  .replace(/\b(a)\s+\1\s+(solid)\b/gi,"a $2");
  const smart = smartHasEvidence ? intelligence.smartActions.map(action =>
   str(action.window,"SMART action") + " — Specific: " + compact(isPlaceholder(action.specific)?smartFallback[0]!.replace(/^SMART ACTION — Specific: /,""):cleanSmartAction(action.specific), 100)
   + " Measurable: " + compact(isPlaceholder(action.measurable)?smartFallback[1]!.replace(/^Measurable: /,""):cleanSmartAction(action.measurable), 100)
@@ -674,6 +677,8 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  }
  const basis = str(assessment.positioningBasis ?? assessment.positioningRationale, "");
  if (basis) lines.push("Positioning basis: " + basis);
+ const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
+ if(dspOnly)lines.push("Tempo and key: not measured because this DSP-link audit has no uploaded master audio; no audio-derived tempo or tonal centre is asserted.");
  return lines.map(line=>normalizeTempoKeyCopy(line,input));
 }
 
