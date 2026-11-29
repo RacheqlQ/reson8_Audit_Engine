@@ -50,7 +50,7 @@ function wavDurationSeconds(bytes: Uint8Array): number | null {
     if (declaredSize > available || declaredSize === 0xffff_ffff) break;
     offset = chunkStart + declaredSize + (declaredSize % 2);
   }
-  return (formatCode === 1 || formatCode === 3) && byteRate > 0 && dataBytes !== null && dataBytes > 0
+  return (formatCode === 1 || formatCode === 3) && byteRate > 0 && dataBytes !== null
     ? dataBytes / byteRate
     : null;
 }
@@ -63,6 +63,7 @@ export async function validateAudioDuration(
   if (mimeType.toLowerCase() === "audio/wav" || mimeType.toLowerCase() === "audio/x-wav") {
     const duration = wavDurationSeconds(bytes);
     if (duration !== null) {
+      if (duration <= 0) throw new Error("Audio stream contains no samples");
       if (duration > MAX_AUDIO_DURATION_SECONDS) throw new Error("Audio duration exceeds the 8-minute limit");
       return;
     }
