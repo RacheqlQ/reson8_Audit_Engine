@@ -1293,10 +1293,11 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     console.info(JSON.stringify({ provider: providerName, event: "request_budget", group: groupName, estimatedInputTokens, enforcedInputTokens, maxCompletionTokens: completionTokenBudget, sectionOutputBudget, maxTotalTokens: sharedTotalBudgetApplies ? maxTotalTokens : null, estimatedTotalTokens: estimatedInputTokens + completionTokenBudget, enforcedTotalTokens: enforcedInputTokens + completionTokenBudget }));
 
     let response: Response | null = null;
+    let tokenReservation: Awaited<ReturnType<typeof sharedGroqTokenLimiter.acquire>> | null = null;
     for (let networkAttempt = 0; networkAttempt < maxNetworkAttempts; networkAttempt++) {
       signal?.throwIfAborted();
       // Each retry is a new provider request and must consume its own rolling TPM reservation.
-      let tokenReservation: Awaited<ReturnType<typeof sharedGroqTokenLimiter.acquire>> | null = null;
+      tokenReservation = null;
       if (providerName === "groq" && process.env.NODE_ENV !== "test") {
         tokenReservation = await sharedGroqTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
       }
