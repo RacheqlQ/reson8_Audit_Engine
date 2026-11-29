@@ -26,6 +26,23 @@ export function configuredStuckJobTimeoutMs(env: Record<string, string | undefin
 const REPORT_RECONCILIATION_TIMEOUT_MS = 2_000;
 const REPORT_CLEANUP_TIMEOUT_MS = 2_000;
 
+/** A section result is reusable across providers only while its contract version is identical.
+ * The originating provider/model remain in the audit event for provenance, but do not
+ * determine whether another configured provider can continue the same assessment.
+ */
+export function isReusableAssessmentSectionCheckpoint(
+  payload: unknown,
+  group: string,
+  promptVersion = GROQ_PROMPT_VERSION,
+): boolean {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const checkpoint = payload as Record<string, unknown>;
+  return checkpoint.group === group
+    && checkpoint.promptVersion === promptVersion
+    && checkpoint.result !== undefined
+    && checkpoint.result !== null;
+}
+
 export interface SupabaseAuditStore {
   admin: SupabaseClient;
   checkDatabaseReadiness(): Promise<void>;
@@ -477,7 +494,7 @@ export function createSupabaseAuditStore(
         },
       }, signal);
     },
-    async loadAssessmentSectionGroup(jobId, group, provider, model) {
+    async loadAssessmentSectionGroup(jobId, group) {
       const { data, error } = await admin.from("audit_events")
         .select("payload")
         .eq("audit_job_id", jobId)
@@ -485,13 +502,11 @@ export function createSupabaseAuditStore(
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw new Error("Unable to resume completed AI assessment section");
-      const match = (data ?? []).find((event) => {
-        const payload = event.payload as Record<string, unknown> | null;
-        return payload?.group === group && payload.result !== undefined
-          && payload.promptVersion === GROQ_PROMPT_VERSION
-          && payload.provider === provider
-          && payload.model === model;
-      });
+      // A compatible Groq checkpoint is valid input for Gemini continuation (and
+      // vice versa). Keep the original provider/model in the event for provenance;
+      // the caller still performs local Zod + threshold validation before reuse.
+      const match = (data ?? []).find((event) =>
+        isReusableAssessmentSectionCheckpoint(event.payload, group, GROQ_PROMPT_VERSION));
       return match ? (match.payload as Record<string, unknown>).result : null;
     },
     async saveAssessmentSectionGroup(jobId, claimToken, group, result, provider, model, signal) {
