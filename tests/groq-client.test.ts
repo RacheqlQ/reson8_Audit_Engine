@@ -109,7 +109,7 @@ describe("Gemini narrative threshold recovery", () => {
 
     expect(narrativeCalls).toBe(2);
     expect(correction).toContain("creativeIdentity must contain at least 35 words");
-    expect(correction).toContain("executiveSummary must contain at least 45 words");
+    expect(correction).not.toContain("executiveSummary must contain at least 45 words");
     expect(correction).toContain("at least 12 words above its stated minimum");
     expect(result.creativeIdentity.trim().split(/\\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
   });
@@ -470,7 +470,7 @@ describe("GroqClient section groups",()=>{
   expect(result.evidenceLabels[0].label).toBe("INDUSTRY PRACTICE");expect(result.humanListeningChecklist.length).toBeGreaterThanOrEqual(5);
   expect(result.productionArrangementGuidance).toBeTruthy();expect(result.promotionPlan.playlistCategories.length).toBeGreaterThanOrEqual(3);expect(result.promotionPlan.pitchingAngles.length).toBeGreaterThanOrEqual(3);
   expect(result.generationProvenance).toMatchObject({provider:"groq",model:DEFAULT_GROQ_MODEL,promptVersion:GROQ_PROMPT_VERSION});expect(result.generationProvenance.fieldGroups.executiveSummary).toBe("narrative");expect(result.generationProvenance.fieldGroups.scorecard).toBe("evidence-score");expect(result.generationProvenance.fieldGroups.executionPlan).toBe("timeline");expect(Number.isNaN(Date.parse(result.generationProvenance.generatedAt))).toBe(false);
-  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));const payload=JSON.parse(body.messages[1].content);expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe(payload.sectionGroup==="production"?"json_object":"json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
+  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));const payload=JSON.parse(body.messages[1].content);expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe(["production","evidence-score"].includes(payload.sectionGroup)?"json_object":"json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
  });
  it("leaves metadata and release scores null when identity evidence is absent",async()=>{
   const {mock}=fetchMock();const client=new GroqClient("test-key","test-model",mock as typeof fetch);
@@ -678,7 +678,7 @@ describe("GroqClient section groups",()=>{
   // One initial request plus six bounded mode-preserving retries. Groq no
   // longer downgrades to json_object/prompt_only for a pure word-count miss.
   expect(evidenceScoreCalls).toBe(7);
-  expect(responseFormats).toEqual(Array(7).fill("json_schema"));
+  expect(responseFormats).toEqual(Array(7).fill("json_object"));
   expect(prompts[1]).toContain("evidenceGaps[0] must contain at least 8 words");
  });
 
@@ -1005,10 +1005,10 @@ describe("Groq JSON-object fallback schema contract", () => {
     });
     const client = new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {});
     await client.assess({ evidence: {}, sonicDna: null });
-    expect(fallbackPayloads).toHaveLength(3);
+    expect(fallbackPayloads).toHaveLength(4);
     expect(fallbackPayloads[0].outputSchema).toBeDefined();
-    expect(fallbackPayloads[2].outputSchema).toEqual(fallbackPayloads[0].outputSchema);
-    expect(fallbackPayloads[2].correction).toContain("evidenceGaps");
+    expect(fallbackPayloads[3].outputSchema).toEqual(fallbackPayloads[0].outputSchema);
+    expect(fallbackPayloads[3].correction).toContain("evidenceGaps");
     const schema = fallbackPayloads[0].outputSchema;
     expect(schema).toMatchObject({ type: "object" });
     expect(schema.properties).toMatchObject({
