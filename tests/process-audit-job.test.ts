@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, classifyAuditFailure, processAuditJob } from "../src/jobs/process-audit-job.js";
+import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, processAuditJob } from "../src/jobs/process-audit-job.js";
 
 const assessment = {} as import("../src/providers/groq/client.js").ArAssessment;
 
@@ -20,6 +20,22 @@ function id3Fixture(): Uint8Array {
 }
 
 
+
+describe("safe stage failure diagnostics", () => {
+  it("adds an allowlisted page label for PDF chart overflow without exposing arbitrary provider errors", () => {
+    expect(buildAuditStageFailureDiagnostic(
+      "sample_pdf_generation",
+      new Error("Evidence charts cannot fit safely on Identity and source reconciliation"),
+    )).toMatchObject({
+      errorCode: "PDF_EVIDENCE_CHART_LAYOUT_OVERFLOW",
+      failureDetail: "Evidence chart did not fit on the Identity and source reconciliation page.",
+    });
+    expect(buildAuditStageFailureDiagnostic(
+      "ai_assessment",
+      new Error("Groq response included a private prompt and provider payload"),
+    ).failureDetail).toBeUndefined();
+  });
+});
 
 describe("audit failure classification", () => {
   it("keeps the assessment stage at fifteen minutes inside a longer job deadline", () => {
