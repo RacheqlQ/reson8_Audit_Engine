@@ -105,6 +105,7 @@ export interface ProviderAttemptDiagnostic {
   failureClass?: "preflight_budget" | "malformed_output" | "threshold_violation" | "capacity_or_503" | "network" | "timeout" | "completion_truncated";
   providerErrorCode?: string;
   providerErrorType?: string;
+  responseMode?: "json_schema" | "json_object" | "prompt_only";
   estimatedInputTokens?: number;
   actualUsage?: { status: "reported" | "unavailable"; promptTokens: number | null; completionTokens: number | null; totalTokens: number | null; reasoningTokens?: number | null };
   finishReason?: string | null;
@@ -1385,6 +1386,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         failureClass: response.ok ? undefined : recoverableStructuredOutput400 ? "malformed_output" : response.status === 503 || response.status === 429 ? "capacity_or_503" : response.status >= 500 ? "network" : undefined,
         ...(providerErrorCode ? { providerErrorCode } : {}),
         ...(providerErrorTypeName ? { providerErrorType: providerErrorTypeName } : {}),
+        responseMode,
         estimatedInputTokens,
         actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       });
@@ -1421,15 +1423,23 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const providerErrorMessage = typeof providerError.error?.message === "string" ? providerError.error.message : "";
       const strictSchemaRejected = /json.?schema|response.?format|structured.?output/i.test(providerErrorMessage)
         || /invalid_json_schema|unsupported_json_schema/i.test(providerErrorCode);
-      if (response?.status === 400 && responseMode === "json_schema"
+      if (response?.status === 400
         && providerErrorCode !== "json_validate_failed" && strictSchemaRejected) {
-        // Some Groq-compatible deployments reject strict JSON-schema requests with
-        // a generic HTTP 400 code. Retry once in JSON-object mode; local Zod and
-        // section word-count validation remain authoritative. Unrelated 400s
-        // (especially authentication/configuration errors) remain terminal.
-        responseMode = "json_object";
-        lastError = "Groq rejected strict JSON-schema response mode with HTTP 400. Retry in locally validated JSON-object mode.";
-        continue;
+        // Some Groq-compatible deployments reject strict JSON-schema requests,
+        // while others also reject JSON-object response_format for a given model.
+        // Walk the bounded compatibility ladder: schema -> JSON object -> prompt-only.
+        // The full schema stays in the prompt and local Zod + word-count validation
+        // remain authoritative in every mode. Unrelated 400s remain terminal.
+        if (responseMode === "json_schema") {
+          responseMode = "json_object";
+          lastError = "Groq rejected strict JSON-schema response mode with HTTP 400. Retry in locally validated JSON-object mode.";
+          continue;
+        }
+        if (responseMode === "json_object") {
+          responseMode = "prompt_only";
+          lastError = "Groq rejected JSON-object response_format with HTTP 400. Retry without response_format; preserve the complete prompt schema and local validation.";
+          continue;
+        }
       }
 
       if (response?.status === 400 && providerError.error?.code === "json_validate_failed") {
