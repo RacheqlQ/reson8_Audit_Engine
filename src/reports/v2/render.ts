@@ -469,18 +469,12 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  ].filter((value):value is string=>Boolean(value));
  return "This A&R review of "+artist+"'s "+title+(album?" from "+album:"")+" combines the supplied recording analysis with source-returned catalogue identity. "+releaseClause+" "+(genre?"The provider-returned genre context is "+genre+". ":"")+"Available audio observations include "+(audioDetails.join(", ")||"the recording descriptors available in this audit")+". "+signalClause+" The market position is a PROPOSED strategic thesis, not a claim of verified audience demand or commercial performance.";
 }
-
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
- const signal=buildArIntelligence(input).vocalCadence,findings=signal.findings;
- const primary=findings.find(line=>/^Vocal-band activity proxy:/.test(line))
-  ??findings.find(line=>/^F0 candidates:/.test(line))
-  ??findings.find(line=>!/^HEURISTIC_SIGNAL_DERIVED/.test(line))
-  ??"Signal descriptors are not determined.";
- const intervals=signal.vocalActivityIntervals.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
- const transitions=signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds));
- return "Signal-derived vocal/cadence proxy: "+primary+(intervals.length?" Active intervals: "+intervals.join(", ")+".":"")+(transitions.length?" Transitions: "+transitions.join(", ")+".":"")+" [HEURISTIC_SIGNAL_DERIVED; not proof of human vocals].";
+ const signal=buildArIntelligence(input).vocalCadence;
+ const activity=signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
+ const register=signal.vocalMedianF0Hz!==null?"Median register estimate is "+signal.vocalMedianF0Hz.toFixed(1)+" Hz; confirm vocal identity by listening.":"";
+ return [activity,register].filter(Boolean).join(" ");
 }
-
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
@@ -516,7 +510,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const candidates=[tempo,key].filter(Boolean);if(candidates.length)answer=candidates.join("; ")+". "+answer;
   }
   if(index===1){
-   const sections=normalizeArrangementSections(arr(rec(rec(input.sonicDna).vocalFeatures).inferredSections));
+   const sections=normalizeArrangementSections(intelligence.vocalCadence.inferredSections);
    if(sections.length)answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
   }
   const limit=index===5?92:86;
@@ -530,9 +524,9 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   evidence: rec(input.evidence), sonicDna: rec(input.sonicDna),
   assessment: rec(input.assessment), generatedAt: input.generatedAt
  });
- const compact = (value: string, max = 68) => completeCardCopy(value,max);
+ const compact = (value: string, max = 68) => completeCardCopy(normalizeTempoKeyCopy(value,input),max);
  const swot = intelligence.swot.map(group =>
-  group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
+  group.category.toUpperCase() + ": " + group.items.map(item => compact(item.replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ").replace(/\s+/g," ").trim(), 112)).join(" ")
  );
  const smart = intelligence.smartActions.map(action =>
   action.window + " — Specific: " + compact(action.specific, 54)
