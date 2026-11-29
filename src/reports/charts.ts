@@ -505,34 +505,42 @@ function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
   else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
+const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255)];
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const visibleRows=rows.slice(0,5),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
+ const visibleRows=rows.slice(0,4),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
  const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
- solidNode(p,cx,cy,23,C.violet);
-
  const adjacentRows=visibleRows.slice(1);
- if(adjacentRows.length===0){
-  text(p,"No adjacent lanes established",cx-49,cy-34,f,6,C.muted);
- }
- // The primary label belongs inside the central node only when there are
- // adjacent nodes. In the empty state, the fallback message owns this space.
+ const nodes=adjacentRows.map((row,i)=>{
+  const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
+  return {row,i,x:px,y:py,color:CONSTELLATION_LANE_COLORS[i+1]!};
+ });
+ // Connectors stop at the perimeter of both circles and are painted first.
+ // The primary node and its white label therefore remain unobscured.
+ nodes.forEach(node=>{
+  const dx=node.x-cx,dy=node.y-cy,length=Math.max(1,Math.hypot(dx,dy));
+  solidStrut(p,cx+dx/length*24,cy+dy/length*24,node.x-dx/length*16,node.y-dy/length*16,node.color,3);
+ });
  if(adjacentRows.length>0){
+  solidNode(p,cx,cy,23,CONSTELLATION_LANE_COLORS[0]!);
   const primaryLabel=compactConstellationNodeLabel(shown(visibleRows[0]?.value));
   text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
+ }else{
+  solidNode(p,cx,cy,23,CONSTELLATION_LANE_COLORS[0]!);
+  text(p,"No adjacent lanes",cx-b.widthOfTextAtSize("No adjacent lanes",4.8)/2,cy-2,b,4.8,C.white);
  }
- adjacentRows.forEach((row,i)=>{
-  const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
-  solidStrut(p,cx,cy,px,py,color(i+1),3);solidNode(p,px,py,15,color(i+1));
-  const label=compactConstellationNodeLabel(shown(row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
-  const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,px-labelWidth/2));
-  const labelY=py+(py>=cy?20:-23);
+ nodes.forEach(node=>{
+  solidNode(p,node.x,node.y,15,node.color);
+  const label=compactConstellationNodeLabel(shown(node.row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
+  const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,node.x-labelWidth/2));
+  const labelY=node.y+(node.y>=cy?20:-23);
   text(p,label,labelX,labelY,f,5.2,C.ink);
  });
+ // Four-item, two-column legend uses the exact same lane colors as the nodes.
  visibleRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
   const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
-  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.2,color:color(i)});
+  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:CONSTELLATION_LANE_COLORS[i]!});
   const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
@@ -578,13 +586,24 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
  const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
  const y=g.contentBottom+128,nodes=[g.x+82,g.x+g.width/2,g.x+g.width-82];
- names.forEach((name,i)=>{const x=nodes[i];if(i<2)shadowBar(p,x+30,y-1,nodes[i+1]!-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));const labelWidth=b.widthOfTextAtSize(name,4.4);text(p,name,x-labelWidth/2,y-3,b,4.4,color(i));const value=shown(rows[i]?.value);const copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));});
+ // Draw the horizontal path behind the three circles; each segment terminates
+ // at the circle edge so neither labels nor nodes are struck by the connector.
+ for(let i=0;i<2;i++)shadowBar(p,nodes[i]!+25,y-1,nodes[i+1]!-25-(nodes[i]!+25),2,C.blue,i);
+ names.forEach((name,i)=>{
+  const x=nodes[i]!;
+  solidNode(p,x,y,25,color(i));
+  const titleLines=wrap(name,b,5.1,118).slice(0,2);
+  titleLines.forEach((part,j)=>text(p,part,x-b.widthOfTextAtSize(part,5.1)/2,y+35-j*7,b,5.1,C.ink));
+  const step=String(i+1);text(p,step,x-b.widthOfTextAtSize(step,10)/2,y-3,b,10,C.white);
+  const value=shown(rows[i]?.value),copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;
+  wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));
+ });
  const tableTop=g.contentBottom+46;
  text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
  const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","VERIFICATION"];
- headers.forEach((label,i)=>text(p,label,columns[i],tableTop-10,b,4.7,C.muted));
+ headers.forEach((label,i)=>text(p,label,columns[i]!,tableTop-10,b,4.7,C.muted));
  const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps verified"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
- deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column],yy,f,column===0?5.1:4.8,C.ink));});
+ deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column]!,yy,f,column===0?5.1:4.8,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
