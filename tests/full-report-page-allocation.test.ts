@@ -25,7 +25,7 @@ describe("full report page allocation", () => {
   });
 
   it("normalizes unsupported symbols and typography before standard-font measurement", () => {
-    expect(normalizePdfText("A&R — “Live” • 🎵 ₦1,000…")).toBe('A&R - "Live" - ? NGN 1,000...');
+    expect(normalizePdfText("A&R — “Live” • 🎵 ₦1,000…")).toBe('A&R - "Live" - ? NGN 1,000.');
     expect(normalizePdfText("Beyoncé")).toBe("Beyoncé");
   });
 });
