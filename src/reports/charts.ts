@@ -98,7 +98,7 @@ export function constellationLabelLineCount(row:ChartRow,width:number):number{
  const label=cleanConstellationLabel(shown(row.value)),columnWidth=Math.max(42,(width-36)/2);
  return Math.max(1,Math.ceil(label.length/Math.max(8,Math.floor(columnWidth/8.5))));
 }
-function cleanConstellationLabel(value:string):string{return value.replace(/\s*\((?:fixture|hypothesis)\)\s*/gi,"").replace(/\s+/g," ").trim().slice(0,18);}
+function cleanConstellationLabel(value:string):string{const clean=value.replace(/\s*\((?:fixture|hypothesis)\b[^)]*\)\s*/gi,"").replace(/\s+/g," ").trim();if(clean.length<=18)return clean;const boundary=clean.lastIndexOf(" ",18);return clean.slice(0,boundary>9?boundary:18).trim();}
 function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
  const heights:number[]=[];
  for(let index=0;index<Math.min(5,rows.length);index+=2){
