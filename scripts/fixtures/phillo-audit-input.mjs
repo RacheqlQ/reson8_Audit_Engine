@@ -67,14 +67,21 @@ export const philloAuditInput = {
     "fieldProvenance": {
       "upc": "not_supplied",
       "isrc": "not_supplied",
-      "album": "conflict",
+      "album": "apple_music",
       "genre": "apple_music",
       "label": "not_supplied",
       "title": "apple_music",
       "artist": "apple_music",
       "releaseDate": "apple_music"
     },
-    "sourceCombination": "combined"
+    "sourceCombination": "combined",
+    "metadataSourcesChecked": [
+      "Apple Music",
+      "Audio file tags"
+    ],
+    "providerResponses": [
+      "Apple Music: recognized"
+    ]
   },
   "sonicDna": {
     "bpm": null,
