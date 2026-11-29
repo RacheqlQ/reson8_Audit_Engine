@@ -48,8 +48,6 @@ describe("Phillo signal and cover rendering regressions", () => {
     const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
     expect(loudness).toMatch(/^-11\.4 LUFS/);
-    const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input).find(block => block.label === "SONG KEY")?.value ?? "";
-    expect(keyValue).toBe("Provisional: F# major");
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "SONG KEY")?.value ?? "";
     expect(keyValue).toBe("Provisional: F# major");
