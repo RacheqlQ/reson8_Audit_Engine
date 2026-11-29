@@ -103,6 +103,8 @@ export interface ProviderAttemptDiagnostic {
   failureKind?: "empty_content" | "invalid_json" | "schema_violation" | "threshold_violation" | "prompt_budget_exceeded" | "completion_truncated";
   validationIssues?: Array<{ code: string; path: string[] }>;
   failureClass?: "preflight_budget" | "malformed_output" | "threshold_violation" | "capacity_or_503" | "network" | "timeout" | "completion_truncated";
+  providerErrorCode?: string;
+  providerErrorType?: string;
   estimatedInputTokens?: number;
   actualUsage?: { status: "reported" | "unavailable"; promptTokens: number | null; completionTokens: number | null; totalTokens: number | null; reasoningTokens?: number | null };
   finishReason?: string | null;
@@ -351,7 +353,7 @@ export const GEMINI_ASSESSMENT_TIMEOUT_MS = 3 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;
 const MAX_GROQ_COMPLETION_TOKENS = 2000;
-const MAX_SHARED_PROVIDER_TOTAL_TOKENS = 6000;
+const MAX_SHARED_PROVIDER_TOTAL_TOKENS = 7000;
 const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET;
 const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
   narrative: 850, positioning: 550, release: 500, "evidence-score": 1000,
@@ -1122,11 +1124,10 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if (reasoningEffort) requestBody.reasoning_effort = reasoningEffort;
     // prompt_only deliberately omits response_format. The exact schema is still
     // supplied to the model, and no response is accepted without local Zod checks.
-    // Use a conservative 3-bytes-per-token estimate over the complete serialized
-    // prompt and structured-output schema. Production telemetry showed the former
-    // 2-byte estimate was roughly 2x actual prompt usage for this JSON workload;
-    // 3 bytes remains above observed usage while reserving room for valid output.
-    // The 256-token allowance covers framing.
+    // Use the conservative 2-bytes-per-token estimate over the complete
+    // serialized prompt and structured-output schema, plus 256 framing tokens.
+    // The same estimator is used by preflight, diagnostics and regression tests
+    // so no provider request can bypass the configured total-token ceiling.
     let estimatedInputTokens = estimatePromptInputTokens(messages, requestBody.response_format);
     const sectionOutputBudget = adaptiveCompletionTokenBudget;
     const sharedTotalBudgetApplies = providerName === "groq" || providerName === "gemini";
@@ -1145,8 +1146,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         // ladder only runs when normal compaction fails to reach its target,
         // shortens verbose free-form values in bounded steps, keeps every key,
         // source label, status, measured scalar and exact field minimum, and
-        // stops as soon as the target is reached. Gemini keeps its own path.
-        allowDeepValueCompaction: providerName === "groq",
+        // Large uploaded-master sections can otherwise be rejected by
+        // preflight before either provider receives a request. Apply the same
+        // bounded serialization-only ladder to Groq and Gemini; it shortens
+        // verbose free-form values while preserving mandatory section minima
+        // and locally validated output contracts.
+        allowDeepValueCompaction: sharedTotalBudgetApplies,
       });
       estimatedInputTokens = compacted.after;
       let compactionPass = 1 + compacted.deepCompactionPasses;
@@ -1301,6 +1306,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const dailyLimit = providerName === "groq" && response.status === 429
         && /tokens?\s+per\s+day|\bTPD\b|daily[\s_-]*limit|limit[\s_-]*reached.*daily/i.test(errorBody);
       let malformedProviderOutput = false;
+      let providerErrorCode: string | undefined;
+      let providerErrorTypeName: string | undefined;
+      let strictSchemaRejected = false;
       if (response.status === 401 || response.status === 403) {
         markAssessmentProviderUnavailable(providerName as "groq" | "gemini" | "ollama", "auth_error");
       } else if (response.status === 402) {
@@ -1309,16 +1317,30 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         markAssessmentProviderUnavailable(providerName as "groq" | "gemini" | "ollama", "billing_required");
       }
       if (response.status === 400) {
-        try { malformedProviderOutput = (JSON.parse(errorBody) as { error?: { code?: unknown } }).error?.code === "json_validate_failed"; }
-        catch { malformedProviderOutput = false; }
+        try {
+          const envelope = JSON.parse(errorBody) as { error?: { code?: unknown; type?: unknown; message?: unknown } };
+          const code = envelope.error?.code;
+          const type = envelope.error?.type;
+          const message = envelope.error?.message;
+          providerErrorCode = typeof code === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(code) ? code : undefined;
+          providerErrorTypeName = typeof type === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(type) ? type : undefined;
+          malformedProviderOutput = providerErrorCode === "json_validate_failed";
+          strictSchemaRejected = (typeof message === "string" && /json.?schema|response.?format|structured.?output/i.test(message))
+            || /invalid_json_schema|unsupported_json_schema/i.test(providerErrorCode ?? "");
+        } catch {
+          malformedProviderOutput = false;
+        }
       }
+      const recoverableStructuredOutput400 = response.status === 400 && (malformedProviderOutput || strictSchemaRejected);
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
-        errorType: dailyLimit ? "capacity" : malformedProviderOutput ? "malformed_output" : response.ok ? "none" : providerErrorType(response.status),
-        retryable: !response.ok && !dailyLimit && (response.status === 429 || response.status >= 500),
+        errorType: dailyLimit ? "capacity" : recoverableStructuredOutput400 ? "malformed_output" : response.ok ? "none" : providerErrorType(response.status),
+        retryable: !response.ok && !dailyLimit && (response.status === 429 || response.status >= 500 || recoverableStructuredOutput400),
         attempt: networkAttempt + 1,
         group: groupName,
-        failureClass: response.ok ? undefined : response.status === 400 ? "malformed_output" : response.status === 503 || response.status === 429 ? "capacity_or_503" : response.status >= 500 ? "network" : undefined,
+        failureClass: response.ok ? undefined : recoverableStructuredOutput400 ? "malformed_output" : response.status === 503 || response.status === 429 ? "capacity_or_503" : response.status >= 500 ? "network" : undefined,
+        ...(providerErrorCode ? { providerErrorCode } : {}),
+        ...(providerErrorTypeName ? { providerErrorType: providerErrorTypeName } : {}),
         estimatedInputTokens,
         actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       });

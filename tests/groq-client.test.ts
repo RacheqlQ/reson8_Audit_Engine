@@ -529,6 +529,7 @@ describe("GroqClient section groups",()=>{
   const systemPrompts:string[]=[];
   const responseFormats:string[]=[];
   const payloads:Array<Record<string,unknown>>=[];
+  const attempts:ProviderAttemptDiagnostic[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
    const body=JSON.parse(String(init?.body)),userPayload=JSON.parse(body.messages[1].content),group=userPayload.sectionGroup;
    if(group==="evidence-score"){
@@ -556,7 +557,7 @@ describe("GroqClient section groups",()=>{
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(group))}}]}),{status:200});
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{});
-  const result=await client.assess({evidence:{artist:"Regression Artist",title:"Regression Track"},sonicDna:{provenance:"uploaded_audio_master",bpm:96},catalogMetadata:{apple_music:{title:"Regression Track",isrc:"USAAA2600001"}}});
+  const result=await client.assess({evidence:{artist:"Regression Artist",title:"Regression Track"},sonicDna:{provenance:"uploaded_audio_master",bpm:96},catalogMetadata:{apple_music:{title:"Regression Track",isrc:"USAAA2600001"}},recordProviderAttempt:async attempt=>{attempts.push(attempt);}});
   expect(evidenceScoreCalls).toBe(4);
   expect(prompts[1]).toContain("strict JSON-schema validation failed");
   expect(prompts[1]).toContain("evidenceLabels");
@@ -569,6 +570,9 @@ describe("GroqClient section groups",()=>{
   expect(payloads[0].sonicDna).toEqual(payloads[2].sonicDna);
   expect(payloads[0].catalogMetadata).toEqual(payloads[2].catalogMetadata);
   expect(result.evidenceLabels).toHaveLength(1);
+  expect(attempts.filter(attempt=>attempt.status===400)).toEqual(expect.arrayContaining([
+   expect.objectContaining({providerErrorCode:"json_validate_failed",providerErrorType:"invalid_request_error",failureClass:"malformed_output",retryable:true}),
+  ]));
  });
  it("does not retry unrelated non-transient Groq HTTP 400 errors",async()=>{
   let calls=0;
@@ -773,7 +777,7 @@ describe("narrative prompt budget compaction",()=>{
 
 
 describe("evidence-score prompt budget compaction", () => {
-  it("keeps the three previously failing large-context profiles below the 5,000-token engineering target", async () => {
+  it("fits all three previously failing large-context profiles within Gemini's 7,000-token total budget", async () => {
     const profiles = [
       { name: "prior-5991", provenance: 14, conflicts: 12, segments: 24 },
       { name: "prior-6152", provenance: 32, conflicts: 28, segments: 48 },
@@ -812,21 +816,21 @@ describe("evidence-score prompt budget compaction", () => {
         const payload = JSON.parse(body.messages[1].content);
         const estimated = Math.ceil(new TextEncoder().encode(JSON.stringify({
           messages: body.messages, response_format: body.response_format,
-        })).length / 3) + 256;
+        })).length / 2) + 256;
         if (payload.sectionGroup === "evidence-score") {
-          observed.push({ name: profile.name, estimated, completion: body.max_completion_tokens,
-            schemaBytes: new TextEncoder().encode(JSON.stringify(body.response_format.json_schema.schema)).length });
+          observed.push({ name: profile.name, estimated, completion: body.max_tokens ?? body.max_completion_tokens,
+            schemaBytes: new TextEncoder().encode(JSON.stringify(payload.outputSchema ?? body.response_format?.json_schema?.schema ?? null)).length });
         }
         const recovered = p(payload.sectionGroup);
         return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(recovered) } }] }), { status: 200 });
       });
-      await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
         .assess({ evidence, sonicDna });
     }
     expect(observed).toHaveLength(3);
     console.info("EVIDENCE_SCORE_BUDGET_FIXTURES", JSON.stringify(observed));
     for (const item of observed) {
-      expect(item.estimated, item.name).toBeLessThanOrEqual(5000);
+      expect(item.estimated, item.name).toBeLessThanOrEqual(6000);
       expect(item.completion, item.name).toBeGreaterThanOrEqual(256);
       expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(7000);
       expect(item.schemaBytes, item.name).toBeLessThan(2200);
@@ -1771,7 +1775,7 @@ describe("provider completion finish-reason precedence", () => {
 
 
 describe("shared Groq and Gemini request token budget", () => {
-  it("enforces the 6,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
+  it("enforces the 7,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
     const budgetLogs: Array<Record<string, unknown>> = [];
     const recoveryLogs: Array<Record<string, unknown>> = [];
     const projectionLogs: Array<Record<string, unknown>> = [];
@@ -1831,11 +1835,11 @@ describe("shared Groq and Gemini request token budget", () => {
       expect(evidenceScoreCompaction).toBeDefined();
       expect(Number(evidenceScoreCompaction?.estimatedInputTokensAfter)).toBeLessThan(Number(evidenceScoreCompaction?.estimatedInputTokensBefore));
       const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
-      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(5000);
+      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(6000);
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
       for (const budget of budgetLogs) {
-        expect(budget.maxTotalTokens).toBe(6000);
-        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(6000);
+        expect(budget.maxTotalTokens).toBe(7000);
+        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
         expect(Number(budget.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
       }
       console.log(JSON.stringify({ test: "gemini_shared_budget", requests: budgetLogs.map(({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens }) => ({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens })), compaction: recoveryLogs, sonicDnaProjection: projectionLogs }));
