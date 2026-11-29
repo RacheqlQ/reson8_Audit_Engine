@@ -250,7 +250,7 @@ describe("Groq section-cache resume and provider isolation", () => {
     expect(new Set(saved.map(item => item.group)).size).toBe(5);
   });
 
-  it("does not reuse Groq's cached sections for a different provider", async () => {
+  it("rejects an incompatible cached section and regenerates only that section", async () => {
     const requested: string[] = [];
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
@@ -258,12 +258,65 @@ describe("Groq section-cache resume and provider isolation", () => {
       requested.push(payload.sectionGroup);
       return okResponse(payload.sectionGroup, 2500);
     });
-    const groqCached = new Set(ALL_GROUPS);
     await new GeminiClient("test-key", "test-model", mock as typeof fetch, async () => {})
       .assess({
-        evidence: { artist: "Cache Isolation Fixture" }, sonicDna: null,
-        loadCompletedSectionGroup: async (group, provider) => provider === "groq" && groqCached.has(group) ? validSection(group) : null,
+        evidence: { artist: "Cache Validation Fixture" }, sonicDna: null,
+        loadCompletedSectionGroup: async group => group === "positioning" ? { invalid: true } : validSection(group),
       });
-    expect(requested.sort()).toEqual([...ALL_GROUPS].sort());
+    expect(requested).toEqual(["positioning"]);
+  });
+});
+
+
+describe("Gemini continuation from Groq section checkpoints", () => {
+  it("assembles from compatible Groq checkpoints without regenerating completed groups", async () => {
+    const requested: Array<{ group: string; provider: string; model: string }> = [];
+    const fetch = vi.fn(async () => { throw new Error("Gemini must not regenerate completed Groq groups"); });
+    const result = await new GeminiClient("test-key", "test-model", fetch as typeof globalThis.fetch, async () => {})
+      .assess({
+        evidence: { artist: "Cross-provider resume fixture" }, sonicDna: null,
+        loadCompletedSectionGroup: async (group, provider, model) => {
+          requested.push({ group, provider, model });
+          return validSection(group);
+        },
+      });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(requested.map(item => item.group).sort()).toEqual([...ALL_GROUPS].sort());
+    expect(requested.every(item => item.provider === "gemini" && item.model === "test-model")).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("iterative A&R section refinement", () => {
+  it("feeds the previous invalid candidate into the next bounded repair attempt", async () => {
+    const payloads: Array<Record<string, unknown>> = [];
+    let narrativeCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative") {
+        payloads.push(payload);
+        narrativeCalls++;
+        if (narrativeCalls === 1) {
+          const invalid = validSection("narrative") as Record<string, unknown>;
+          invalid.creativeIdentity = "Too short";
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: "stop", message: { content: JSON.stringify(invalid) } }],
+            usage: { prompt_tokens: 2500, completion_tokens: 300, total_tokens: 2800 },
+          }), { status: 200 });
+        }
+      }
+      return okResponse(payload.sectionGroup, 2500);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Iterative Repair Fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(narrativeCalls).toBe(2);
+    expect(payloads[1].correction).toContain("Correct every reported field");
+    expect(payloads[1].previousAttempt).toMatchObject({ creativeIdentity: "Too short" });
   });
 });

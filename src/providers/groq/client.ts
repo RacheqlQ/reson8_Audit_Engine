@@ -243,6 +243,20 @@ function writeAssessmentPath(target: any, path: ReadonlyArray<string>, value: un
   if (leaf !== undefined && cursor && typeof cursor === "object") cursor[leaf] = value;
 }
 
+/** Retain only fields the validator says need repair; this keeps iteration context
+ * useful without retransmitting a whole section or consuming completion headroom.
+ */
+function projectAssessmentRepairCandidate(value: unknown, paths: readonly string[]): unknown {
+  const projected: Record<string, unknown> = {};
+  for (const path of paths) {
+    const candidate = readAssessmentPath(value, path);
+    if (candidate === undefined) continue;
+    const segments = path.replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean);
+    if (segments.length) writeAssessmentPath(projected, segments, compactPromptValue(candidate));
+  }
+  return projected;
+}
+
 /**
  * Restore only the fields that the evidence sanitizer stripped below the
  * assessment schema's contract. `combined.data` already passed Zod and the
@@ -966,6 +980,9 @@ function providerErrorType(status: number): ProviderAttemptDiagnostic["errorType
 async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: string, input: GroqAssessmentInput,
   groupName: string, instructions: string, schema: z.ZodType<T>, sleepImpl:(ms:number, signal?:AbortSignal)=>Promise<void>, signal?: AbortSignal, requestTimeoutMs = GROQ_REQUEST_TIMEOUT_MS, endpoint = "https://api.groq.com/openai/v1/chat/completions", providerName = "groq"): Promise<T> {
   let lastError = "No valid response was returned";
+  // Preserve the latest failed candidate so each bounded repair is an iteration
+  // over the prior output, not a fresh one-shot generation from narration.
+  let previousAttempt: unknown = null;
   const maxCompletionTokens = providerName === "groq" ? MAX_GROQ_COMPLETION_TOKENS : MAX_COMPLETION_TOKENS;
   let completionTokenBudget = maxCompletionTokens;
   let strictSchemaRetries = 0;
@@ -1146,6 +1163,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
           sonicDna: sonicDnaForGroup,
           catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
           correction: attempt === 0 ? null : compactCorrectionInstruction(lastError),
+          ...(attempt > 0 && previousAttempt !== null ? { previousAttempt: compactPromptValue(previousAttempt) } : {}),
           ...(fallbackMode ? { outputSchema } : {}),
         }),
       },
@@ -1543,6 +1561,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       && actualUsage.completionTokens !== null
       && actualUsage.completionTokens >= Math.floor(completionTokenBudget * 0.98);
     if (finishReason === "length" || (finishReason == null && completionUsageAtLimit)) {
+      previousAttempt = payload.choices?.[0]?.message?.content ?? null;
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
         errorType: "malformed_output", retryable: true,
@@ -1615,6 +1634,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     try {
       parsed = JSON.parse(content);
     } catch (parseError) {
+      previousAttempt = content;
       const parseDiagnostic = parseError instanceof Error ? parseError.message.slice(0, 180) : "unknown JSON syntax error";
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
@@ -1632,6 +1652,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
 
     const result = schema.safeParse(parsed);
     if (!result.success) {
+      previousAttempt = projectAssessmentRepairCandidate(parsed, result.error.issues.map(issue => issue.path.map(String).join(".")));
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
         errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName,
@@ -1651,6 +1672,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
 
     const wordErrors = thresholdViolations(groupName, result.data);
     if (wordErrors.length) {
+      previousAttempt = projectAssessmentRepairCandidate(result.data, wordErrors.map(violation => violation.validationField));
       for (const violation of wordErrors) {
         await recordProviderAttempt(input, {
           provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
