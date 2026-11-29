@@ -746,8 +746,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
 
 
    "Priorities: "+(arr(rec(rec(input.assessment).releaseStrategy).priorities).map(v=>str(v,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v)).map(v=>completeCardCopy(v,180)).join("; ")||"Confirm release identity and rights, approve campaign assets, then test the proposed Afro Soul lane using source-attributed reporting."),
-   "Readiness: "+str(a.releaseReadiness,"Pending — verify rights, credits and delivery requirements before partner outreach."),
-   "Readiness: "+str(a.releaseReadiness,"Pending — no supplied readiness evidence."),
+   "Readiness: "+(/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,""))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
    ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input),
    ...(data.moments??[]).map(m=>"Flagged moment "+m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note)
@@ -755,9 +754,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
    ...buildCommercialStrategyLines(input).slice(2,3),
-   "General guidance: "+str(a.industryPractice,"No industry guidance supplied."),
-   ...(arr(rec(a.promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(rec(a.promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
-   ...(arr(rec(a.promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).length?["Playlist categories to investigate: "+arr(rec(a.promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
+   "General guidance: "+str(rec(rec(input.assessment).promotionPlan).industryPractice,"Verify current platform submission guidance, eligibility and intake routes before pitching."),
+   ...(arr(rec(rec(input.assessment).promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(rec(rec(input.assessment).promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
+   ...(arr(rec(rec(input.assessment).promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).length?["Playlist categories to investigate: "+arr(rec(rec(input.assessment).promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
    ...buildPlaylistProviderStatusLines(input),
    ...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])
   ]},
