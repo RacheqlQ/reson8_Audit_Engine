@@ -505,7 +505,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   "7. Marketing/rollout: ", "8. Next decision trigger: "
  ];
  return intelligence.answers.map((item,index) => {
-  let answer=item.answer.replace(/\\s+/g," ").trim();
+  let answer=item.answer.replace(/\s+/g," ").trim();
   if(index===0){
    const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures);
    const tempo=finite(audio.tempoCandidateBpm)&&audio.tempoCandidateBpm>=40&&audio.tempoCandidateBpm<=220&&Number(audio.tempoConfidence??rhythm.confidence??1)>0?Number(audio.tempoCandidateBpm)+" BPM candidate tempo":null;
