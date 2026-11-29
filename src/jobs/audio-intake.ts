@@ -1,6 +1,9 @@
 import path from "node:path";
+import { spawn } from "node:child_process";
+import ffmpegPath from "ffmpeg-static";
 
 export const MAX_AUDIO_FILE_BYTES = 50 * 1024 * 1024;
+export const MAX_AUDIO_DURATION_SECONDS = 8 * 60;
 
 const SUPPORTED_MIME_TYPES = new Set([
   "audio/mpeg",
@@ -13,6 +16,71 @@ const SUPPORTED_MIME_TYPES = new Set([
   "audio/ogg",
   "audio/mp4",
 ]);
+
+export async function validateAudioDuration(
+  bytes: Uint8Array,
+  _mimeType: string,
+  ffmpegBinary: string | null = ffmpegPath as string | null,
+): Promise<void> {
+  if (!ffmpegBinary) throw new Error("Audio duration validation is unavailable");
+
+  const probeLimitSeconds = MAX_AUDIO_DURATION_SECONDS + 0.05;
+  await new Promise<void>((resolve, reject) => {
+    const ffmpeg = spawn(ffmpegBinary, [
+      "-hide_banner", "-v", "error", "-nostats", "-threads", "1",
+      "-progress", "pipe:2", "-i", "pipe:0",
+      "-map", "0:a:0", "-t", String(probeLimitSeconds), "-f", "null", "-",
+    ], { stdio: ["pipe", "ignore", "pipe"] });
+    let stderr = "";
+    let settled = false;
+    let timedOut = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if (error) reject(error);
+      else resolve();
+    };
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      ffmpeg.kill("SIGKILL");
+    }, 120_000);
+
+    ffmpeg.stderr.on("data", (chunk: Buffer) => {
+      stderr = (stderr + chunk.toString()).slice(-32_768);
+    });
+    ffmpeg.stdin.on("error", () => {
+      // FFmpeg can close stdin after rejecting an invalid stream; the close
+      // handler below reports the validation result without an unhandled EPIPE.
+    });
+    ffmpeg.on("error", (error: Error) => finish(error));
+    ffmpeg.on("close", (code: number | null) => {
+      if (timedOut) {
+        finish(new Error("Audio duration validation timed out"));
+        return;
+      }
+      if (code !== 0) {
+        finish(new Error("Audio stream could not be decoded to validate its duration"));
+        return;
+      }
+
+      const progressTimes = [...stderr.matchAll(/^out_time_us=(\d+)\s*$/gm)]
+        .map((match) => Number(match[1]))
+        .filter(Number.isFinite);
+      const lastProgress = progressTimes.at(-1);
+      if (lastProgress === undefined) {
+        finish(new Error("Audio duration could not be determined"));
+        return;
+      }
+      if (lastProgress > MAX_AUDIO_DURATION_SECONDS * 1_000_000) {
+        finish(new Error("Audio duration exceeds the 8-minute limit"));
+        return;
+      }
+      finish();
+    });
+    ffmpeg.stdin.end(bytes);
+  });
+}
 
 export interface AudioUploadInput {
   filename: string;
