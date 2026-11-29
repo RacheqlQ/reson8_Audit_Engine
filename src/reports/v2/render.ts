@@ -83,15 +83,18 @@ function normalizeArrangementLabel(value:string):string{
  if(/^bridge$/i.test(label))return "Bridge";
  return label;
 }
-function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
+export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
-  const start=Math.max(0,Number(item.startSeconds)),end=Number(item.endSeconds),label=normalizeArrangementLabel(str(item.label,"Section"));
-  const previous=merged[merged.length-1];
+  const label=normalizeArrangementLabel(str(item.label,"Section")),previous=merged[merged.length-1];
+  const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
+  // Source section estimates can overlap. Clip the later block to the prior
+  // block's end and discard any interval that no longer has positive length.
+  if(end<=start)continue;
   if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
-  else merged.push({...item,index:merged.length+1,startSeconds:previous?Math.max(start,Number(previous.endSeconds)):start,endSeconds:end,label});
+  else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
  // Collapse rapid 2–7 second novelty labels into their neighbouring musical
  // block. Keep the first/last musical identity, but avoid a stream of tiny
