@@ -603,7 +603,7 @@ function buildArIntelligence(input: AuditReportInput) {
  const attributed=source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")||Boolean(rec(evidence.fieldProvenance).releaseDate));
  const enrichedEvidence={...evidence,fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?source:""}};
  const pageSignal=rec(input.vocalAndSectionPageData),nestedSignal=rec(audio.vocalArrangementAnalysis);
- const sonicDna={...audio,vocalArrangementAnalysis:{...pageSignal,...nestedSignal}};
+ const sonicDna={...audio,vocalArrangementAnalysis:{...nestedSignal,...pageSignal}};
  return buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),generatedAt:input.generatedAt});
 }
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
