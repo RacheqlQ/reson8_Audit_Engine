@@ -134,7 +134,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??rec(input.sonicDna).tonalResolution);
  const tonic=str(resolution.tonic,"");
  const mode=str(resolution.mode,"");
- if(resolution.status==="UNAVAILABLE")return hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))?"Unavailable":"Not measured";
+ if(resolution.status==="UNAVAILABLE"){const evidence=rec(input.evidence),dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));return dspOnly&&!hasSubmittedMasterAudio(evidence,rec(input.sonicDna))?"Not measured":"Unavailable";}
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return "Possible: "+tonic+" "+mode;
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
@@ -148,8 +148,10 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
 export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):string {
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
  if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
+ const evidence=rec(input.evidence),dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
+ if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
- if(candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return candidate.toFixed(1)+" BPM · CANDIDATE";
+ if(candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · CANDIDATE";
  return "Not determined";
 }
 function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
@@ -424,7 +426,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
- const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
+ const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[],sections=normalizeArrangementSections(signal.inferredSections);
  if(signal.vocalActivityIntervals.length){
   const intervals=normalizeVocalIntervals(signal.vocalActivityIntervals).slice(0,3).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ");
   checks.push("Listen to signal-active intervals "+intervals+" and decide whether each contains a human vocal or an instrument; verify the F0 candidate range.");
@@ -501,7 +503,8 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const presence=finite(analysis.vocalPresencePct)?analysis.vocalPresencePct:null;
  const pitch=finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null;
  const phrases=normalizeVocalIntervals(arr(analysis.vocalActivityIntervals));
- const phraseText=phrases.length?" across "+Math.min(8,phrases.length)+" coalesced active phrases":"";
+ const phraseTimes=phrases.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
+ const phraseText=phraseTimes.length?" across active phrases "+phraseTimes.join(", "):"";
  const activity=presence===null?"Vocal-band activity was not measurable.":"Inferred lead-vocal presence spans "+presence.toFixed(1)+"% of the arrangement"+phraseText+".";
  const midi=pitch===null?null:Math.round(69+12*Math.log2(pitch/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=midi===null?"":notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
  const periodicity=pitch===null?"No stable periodicity estimate is available.":"The median periodicity candidate is "+Math.round(pitch)+" Hz ("+register+" register); this is not a confirmed singer pitch.";
