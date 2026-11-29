@@ -1023,7 +1023,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const noMasterStatus=dspOnly?"NOT MEASURED":"NOT ANALYSED",noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":"Not analysed — no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
  const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
- const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.5):[];
+ const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.2):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
  const vocalDetected=hasMasterAudio&&analysis.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0;
