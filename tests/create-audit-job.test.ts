@@ -107,7 +107,7 @@ describe("createAuditJob", () => {
           ownerId: null,
           filename: "master.wav",
           mimeType: "audio/wav",
-          bytes: new Uint8Array([1]),
+          bytes: validWavFixture(),
         },
         {
           ensureProfile: async () => calls.push("profile"),
@@ -132,7 +132,7 @@ describe("createAuditJob", () => {
       ownerId: null,
       filename: "combined.wav",
       mimeType: "audio/wav",
-      bytes: new Uint8Array([1, 2, 3]),
+      bytes: validWavFixture(),
       catalogUrls: [
         "https://open.spotify.com/track/abc?si=tracking",
         "https://www.deezer.com/track/123?utm_source=campaign",
@@ -158,7 +158,7 @@ describe("createAuditJob", () => {
       ownerId: null,
       filename: "combined.wav",
       mimeType: "audio/wav",
-      bytes: new Uint8Array([1, 2, 3]),
+      bytes: validWavFixture(),
       catalogUrl: "https://open.spotify.com/track/abc",
     }, {
       createJob: async (input) => { created = input; return "combined-job"; },
