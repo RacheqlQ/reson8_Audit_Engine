@@ -524,10 +524,10 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Days 1–30",value:"Verify master, rights and identity"},
    {label:"Days 31–60",value:"Prepare approved assets and delivery"},
    {label:"Days 61–90",value:"Review evidence and decide next step"},
-   {label:"Release details parity",value:"Compare populated identifiers with two independent catalogue records."},
-   {label:"True-peak headroom",value:"Check the -1.0 dBTP target against the partner delivery specification."},
-   {label:"Campaign deliverables",value:"Count approved assets in the campaign log; do not presume completion."},
-   {label:"Partner outreach",value:"Log each qualified pitch with source, date and response."}
+   {label:"Release details parity",value:"Match populated identifiers across two source records."},
+   {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target."},
+   {label:"Campaign deliverables",value:"Log approved assets; do not presume completion."},
+   {label:"Partner outreach",value:"Record each pitch's source, date and response."}
   ],shows:"Proposed milestones and source-verification gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
