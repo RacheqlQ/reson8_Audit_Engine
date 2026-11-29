@@ -186,13 +186,13 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const mode=str(resolution.mode,"");
  if(resolution.status==="UNAVAILABLE"){const evidence=rec(input.evidence),dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));return dspOnly&&!hasSubmittedMasterAudio(evidence,rec(input.sonicDna))?"Not measured":"Unavailable";}
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
- if(resolution.status==="PROVISIONAL"&&tonic&&mode)return "Possible: "+tonic+" "+mode;
+ if(resolution.status==="PROVISIONAL"&&tonic&&mode)return "Provisional: "+tonic+" "+mode;
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
  const tonalAudio={...rec(input.sonicDna),tonalResolution:resolution};
  const candidates=hasReportableKeyCandidates(tonalAudio)
   ?(arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates)).map(value=>rec(value)):[];
  const first=candidates.find(item=>(typeof item.key==="string"&&item.key.trim())||(typeof item.tonic==="string"&&item.tonic.trim()));
- if(first)return "Possible: "+[str(first.key??first.tonic,""),str(first.mode,"")].filter(Boolean).join(" ");
+ if(first)return "Provisional: "+[str(first.key??first.tonic,""),str(first.mode,"")].filter(Boolean).join(" ");
  return "Not determined";
 }
 export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):string {
@@ -249,7 +249,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyBase=buildCoverKeyLabel(input,data).replace(/^Confirmed:\s*/i,"").replace(/^Possible:\s*/i,"");
  const keyStatus=resolution.status==="CONFIRMED"||data.key.value!==null?"CONFIRMED":hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":"NOT ANALYSED";
- const keyDisplay=keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Possible: "+keyBase:hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured";
+ const keyDisplay=keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Provisional: "+keyBase:hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
  const measuredLufs=energyLufs!==undefined?Number(energyLufs):audio.loudnessLufs;
@@ -487,7 +487,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)": "";
  const candidateParts:string[]=[];
  if(/CANDIDATE/i.test(tempo))candidateParts.push(tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo"));
- if(/^Possible:/i.test(key))candidateParts.push("provisional "+key.replace(/^Possible:\s*/i,"")+" tonal centre"+agreement);
+ if(/^(?:Possible|Provisional):/i.test(key))candidateParts.push("provisional "+key.replace(/^(?:Possible|Provisional):\s*/i,"")+" tonal centre"+agreement);
  if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
  if(signal.vocalPresencePct!==null)parts.push("Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.");
  if(signal.vocalMedianF0Hz!==null){const midi=Math.round(69+12*Math.log2(signal.vocalMedianF0Hz/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);parts.push("The stereo master suggests a median register near "+Math.round(signal.vocalMedianF0Hz)+" Hz ("+register+"); listening is needed to confirm whether it is vocal or instrumental.");}
