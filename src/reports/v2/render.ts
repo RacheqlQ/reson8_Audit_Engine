@@ -1156,6 +1156,82 @@ function drawArNotesPage(page:PDFPage,input:AuditReportInput,data:ReportV2Data,f
  }
 }
 
+function drawSignalHeadroomTable(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis);
+ const hasAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
+ const missing=hasAudio?"Unavailable in source record":"Not measured — no uploaded audio master";
+ const value=(raw:unknown,unit:string)=>finite(raw)?(raw>0?"+":"")+raw.toFixed(1)+" "+unit:missing;
+ const rows=[
+  ["Integrated loudness",value(audio.integratedLoudnessLufs??audio.loudnessLufs,"LUFS")],
+  ["True peak",finite(audio.truePeakDbfs)?((audio.truePeakDbfs>0?"+":"")+audio.truePeakDbfs.toFixed(1)+" dBFS · -1.0 dBTP delivery target"):missing],
+  ["RMS",value(audio.rmsLevelDbfs??audio.rmsDbfs,"dBFS")],
+  ["Loudness range",value(audio.loudnessRangeLu,"LU")],
+  ["Vocal-band energy",value(analysis.vocalBandEnergyDbfs,"dBFS")],
+ ];
+ const height=126,x=M,width=W-2*M,bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
+ page.drawText("MASTER SIGNAL & DELIVERY HEADROOM",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.gold});
+ rows.forEach((row,index)=>{
+  const yy=top-34-index*16;
+  page.drawText(row[0],{x:x+14,y:yy,size:6.3,font:fonts.bold,color:C.ink});
+  drawWrapped(page,row[1],x+178,yy,width-194,fonts.regular,6.2,C.muted,7);
+  page.drawLine({start:{x:x+12,y:yy-5},end:{x:x+width-12,y:yy-5},color:C.line,thickness:.35});
+ });
+ page.drawText(hasAudio?"Measured values are from the uploaded master; the delivery target is a reference specification.":"No uploaded master audio was supplied; master-derived values are not measured.",{x:x+12,y:bottom+6,size:5.2,font:fonts.italic,color:C.muted});
+ return height;
+}
+
+function drawDspPitchMatrix(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const assessment=rec(input.assessment),promotion=rec(assessment.promotionPlan),position=rec(assessment.aAndRPositioning);
+ const lane=str(rec(input.evidence).genre,str(position.primaryLane,"Proposed primary lane"));
+ const categories=arr(promotion.playlistCategories).map(value=>str(value,"")).filter(Boolean).slice(0,3);
+ const rows=(categories.length?categories:["Research the proposed primary lane","Review adjacent lane categories","Prepare an artist-owned pitch route"]).map((category,index)=>[
+  category,
+  index===0?lane:index===1?"Adjacent lane hypothesis":"Artist-owned release context",
+  "Research only · identity and rights verification first",
+ ]);
+ const height=112,x=M,width=W-2*M,bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
+ page.drawText("DSP PLAYLIST & PITCH MATRIX",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.gold});
+ const cols=[x+14,x+190,x+310],headers=["PLAYLIST ARCHETYPE","PITCH ANGLE","STATUS"];
+ headers.forEach((label,index)=>page.drawText(label,{x:cols[index],y:top-34,size:5.4,font:fonts.bold,color:C.muted}));
+ rows.forEach((row,index)=>{
+  const yy=top-51-index*19;
+  drawWrapped(page,row[0],cols[0],yy,164,fonts.regular,5.8,C.ink,6.5);
+  drawWrapped(page,row[1],cols[1],yy,108,fonts.regular,5.8,C.ink,6.5);
+  drawWrapped(page,row[2],cols[2],yy,150,fonts.regular,5.3,C.muted,6);
+  page.drawLine({start:{x:x+12,y:yy-8},end:{x:x+width-12,y:yy-8},color:C.line,thickness:.35});
+ });
+ page.drawText("Proposed research directions only; no playlist placement, curator relationship or acceptance is asserted.",{x:x+12,y:bottom+6,size:5.1,font:fonts.italic,color:C.muted});
+ return height;
+}
+
+function drawExecutionVerificationTable(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const execution=rec(rec(input.assessment).executionPlan);
+ const phases=[
+  ["DAYS 1–30",str(execution.days30,"Reconcile release identity, rights and approved master.")],
+  ["DAYS 31–60",str(execution.days60,"Prepare approved assets and coordinate post-release outreach.")],
+  ["DAYS 61–90",str(execution.days90,buildDays6190Plan(input))],
+ ];
+ const height=130,x=M,width=W-2*M,bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
+ page.drawText("30/60/90-DAY EXECUTION & VERIFICATION GATES",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.gold});
+ const headers=[x+14,x+103,x+380];
+ ["WINDOW","ACTION","VERIFICATION GATE"].forEach((label,index)=>page.drawText(label,{x:headers[index],y:top-34,size:5.2,font:fonts.bold,color:C.muted}));
+ phases.forEach((phase,index)=>{
+  const yy=top-52-index*23;
+  page.drawText(phase[0],{x:headers[0],y:yy,size:5.5,font:fonts.bold,color:C.ink});
+  drawWrapped(page,completeSentence(phase[1],135),headers[1],yy,263,fonts.regular,5.4,C.ink,6.1);
+  drawWrapped(page,"Owner + dated source record",{x:headers[2],y:yy,width:100,font:fonts.regular,size:5.1,color:C.muted,lineHeight:5.8} as never);
+  page.drawLine({start:{x:x+12,y:yy-9},end:{x:x+width-12,y:yy-9},color:C.line,thickness:.35});
+ });
+ page.drawText("Targets are proposed actions; completion and campaign outcomes are not presumed.",{x:x+12,y:bottom+6,size:5.1,font:fonts.italic,color:C.muted});
+ return height;
+}
+
 function assertRenderActive(signal?:AbortSignal):void{
  if(signal?.aborted)throw signal.reason instanceof Error?signal.reason:new Error("PDF_RENDER_ABORTED");
 }
