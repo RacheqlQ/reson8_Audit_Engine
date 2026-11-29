@@ -50,7 +50,7 @@ function wavDurationSeconds(bytes: Uint8Array): number | null {
     if (declaredSize > available || declaredSize === 0xffff_ffff) break;
     offset = chunkStart + declaredSize + (declaredSize % 2);
   }
-  return (formatCode === 1 || formatCode === 3) && byteRate > 0 && dataBytes !== null
+  return (formatCode === 1 || formatCode === 3) && byteRate > 0 && dataBytes !== null && dataBytes > 0
     ? dataBytes / byteRate
     : null;
 }
