@@ -1541,9 +1541,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       // truncated, repeating it is a byte-for-byte duplicate: it burns all six
       // bounded content retries and the assessment deadline without any chance
       // of recovering the section.
-      if (providerName === "groq" && truncationRecoveryPending
+      const tracksTruncationEscalation = providerName === "groq"
+        || (providerName === "gemini" && groupName === "evidence-score");
+      if (tracksTruncationEscalation && truncationRecoveryPending
           && completionTokenBudget <= lastTruncatedCompletionAllowance) {
-        lastError = "AI_PROVIDER_COMPLETION_TRUNCATED: Groq " + groupName
+        const providerLabel = providerName === "gemini" ? "Gemini" : "Groq";
+        lastError = "AI_PROVIDER_COMPLETION_TRUNCATED: " + providerLabel + " " + groupName
           + " completion allowance cannot be increased within the provider-specific token budget after truncation.";
         break;
       }
@@ -1569,6 +1572,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
             Math.max(completionTokenBudget + MIN_COMPLETION_TOKENS, Math.ceil(completionTokenBudget * 1.5)),
           );
           adaptiveCompletionTokenBudget = Math.max(completionTokenBudget, nextBudget);
+        } else if (providerName === "gemini" && groupName === "evidence-score") {
+          // The helper above has already moved Gemini to its bounded 1,600-token
+          // section ceiling. Remember that target so a second truncation at the
+          // same allowance fails fast instead of repeating an identical request.
+          lastTruncatedCompletionAllowance = adaptiveCompletionTokenBudget;
+          truncationRecoveryPending = true;
         }
         continue;
       }
