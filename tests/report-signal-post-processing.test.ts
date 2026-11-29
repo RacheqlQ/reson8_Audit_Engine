@@ -45,7 +45,7 @@ describe("report signal post-processing", () => {
     ]);
     expect(transitions).toEqual([
       { id: "T1", timestampSeconds: 20, fromLabel: "Intro", toLabel: "Verse 1", reason: "Energy rise" },
-      { id: "T2", timestampSeconds: 55, fromLabel: "Verse 1", toLabel: "Chorus", reason: "Energy rise" }
+      { id: "T2", timestampSeconds: 55, fromLabel: "Verse 1", toLabel: "Chorus", reason: "Structural change" }
     ]);
   });
 });
