@@ -569,10 +569,7 @@ describe("GroqClient section groups",()=>{
     responseFormats.push(body.response_format.type);
     payloads.push(userPayload);
     systemPrompts.push(body.messages[0].content);
-    if(body.response_format.type==="json_schema"){
-     expect(body.response_format.json_schema.strict).toBe(true);
-     expect(body.response_format.json_schema.schema.required).toContain("evidenceLabels");
-    }
+    expect(body.response_format.type).toBe("json_object");
     if(evidenceScoreCalls<=2){
      return new Response(JSON.stringify({error:{
       message:"Failed to validate JSON. Please adjust your prompt.",
@@ -980,7 +977,7 @@ describe("Groq release-section JSON schema recovery", () => {
 });
 
 describe("Groq JSON-object fallback schema contract", () => {
-  it("supplies the exact local Zod output schema to the model after strict-mode rejection", async () => {
+  it("supplies the exact local Zod output schema from the initial JSON-object request", async () => {
     let evidenceScoreCalls = 0;
     const fallbackPayloads: Array<Record<string, any>> = [];
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
