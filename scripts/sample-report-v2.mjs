@@ -34,6 +34,20 @@ for(const [name,input,expected] of [
 }
 
 
+// Inspect the actual six-page Phillo Sample PDF, not only the Full-tier fixture.
+const philloSampleFile=new URL("v2-phillo-stunixx-reference.pdf",out);
+const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.pathname,"-"],{encoding:"utf8"});
+const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
+if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
+const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
+if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: 2025-08-24")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover is missing its labelled dates or signed -11.4 LUFS measurement.");
+if(!samplePage2.includes("Recognized")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show recognized and unenumerated pending platform coverage.");
+if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(samplePage3)||!samplePage3.includes("100 BPM")||!samplePage3.includes("F# major"))throw new Error("Phillo Sample page 3 contains broken timeline labels or missing tempo/key candidates.");
+if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>samplePage4.includes(lane)))throw new Error("Phillo Sample page 4 is missing a proposed lane label.");
+if(/\w\.\.\.\w/.test([samplePage4,samplePage5,samplePage6].join(" "))||/Not supplied|a a solid/i.test(samplePage5))throw new Error("Phillo Sample contains truncated copy, duplicate articles or placeholder priorities.");
+if(!samplePage6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(samplePage6))throw new Error("Phillo Sample page 6 Discovery Pathway or deliverables table is incomplete.");
+
+
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
 if(philloFullPdf.getPageCount()!==11)throw new Error("v2-phillo-stunixx-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+philloFullPdf.getPageCount());
@@ -49,7 +63,7 @@ if(phillo.sonicDna.tempoCandidateBpm!==100||phillo.tonalResolution?.status!=="PR
 if(phillo.vocalAndSectionPageData?.vocalActivityIntervals?.length!==272||phillo.vocalAndSectionPageData?.inferredSections?.length!==24||phillo.vocalAndSectionPageData?.detectedTransitions?.length!==23)throw new Error("Phillo fixture must retain the persisted vocal and arrangement source windows.");
 const samplePages=philloFullPages;
 const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
-const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: 2025-08-24")],["negative LUFS",/-\\s*11\\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
+const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: 2025-08-24")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
 if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
 if(!page2.includes("Recognized Apple Music")||!page2.includes("Unchecked / pending total"))throw new Error("Page 2 must show recognized Apple Music coverage and unenumerated pending platforms.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
