@@ -8,6 +8,18 @@ import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
+describe("Phillo report prose normalization", () => {
+  it("uses complete card copy and removes internal vocal-analysis jargon", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const positioning = reportV2Render.buildMandatoryArAnswerLines(input);
+    const swot = reportV2Render.buildSwotSmartLines(input);
+    const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
+    expect([...positioning, ...swot].join(" ")).not.toContain("...");
+    expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy/i);
+    expect(vocal).toMatch(/stereo master|uploaded recording|not measured/i);
+  });
+});
+
 describe("public report language sanitization", () => {
   it("suppresses internal vocal-analysis and model-status notices", () => {
     for (const notice of [
