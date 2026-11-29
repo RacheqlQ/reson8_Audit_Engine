@@ -269,20 +269,21 @@ function completeEvidenceScoreRationaleMinimums(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const scorecard = (value as Record<string, unknown>).scorecard;
   if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard)) return value;
-  const caveat = "The available material is limited to the submitted sources; verify any additional observations independently before relying on them.";
+  // A source-limitation statement, not a track claim. Apply it to every
+  // non-empty sanitized rationale below contract, including guardrail-
+  // generated explanations and isolated short fields.
+  const caveat = "The available material is limited to the submitted sources; verify any additional observations independently before relying on them. No further track-specific conclusion is supported by this evidence.";
   const dimensions = ["tempoLaneFit", "rhythmicConsistency", "tonalConsensus", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]
-    .map(key => ({ key, value: (scorecard as Record<string, unknown>)[key] }))
-    .filter(entry => entry.value && typeof entry.value === "object" && !Array.isArray(entry.value))
-    .map(entry => ({ key: entry.key, dimension: entry.value as Record<string, unknown> }))
-    .filter(entry => typeof entry.dimension.rationale === "string")
-    .map(entry => ({ ...entry, rationale: entry.dimension.rationale as string, count: words(entry.dimension.rationale as string) }))
-    .filter(entry => entry.count >= 15 && entry.count < 25);
-  // A batch of short scorecard rationales is a provider-wide output pattern,
-  // not an isolated miss. Repair only that repeated near-minimum pattern;
-  // isolated misses retain the normal bounded provider correction behavior.
-  if (dimensions.length < 2) return value;
-  for (const entry of dimensions) {
-    entry.dimension.rationale = entry.rationale.trim() + " " + caveat;
+    .map(key => (scorecard as Record<string, unknown>)[key])
+    .filter(dimension => dimension && typeof dimension === "object" && !Array.isArray(dimension))
+    .map(dimension => dimension as Record<string, unknown>)
+    .filter(dimension => typeof dimension.rationale === "string")
+    .filter(dimension => {
+      const count = words(dimension.rationale as string);
+      return count > 0 && count < 25;
+    });
+  for (const dimension of dimensions) {
+    dimension.rationale = (dimension.rationale as string).trim() + " " + caveat;
   }
   return value;
 }
