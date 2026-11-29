@@ -78,7 +78,7 @@ export function parseFloatPcmWav(buffer: Buffer): Pick<DecodedAudio, "samples" |
   const alignedLength = dataLength - (dataLength % 4);
   const sampleCount = alignedLength / 4;
   // FFmpeg's WAV data is little-endian float32. A typed view shares the
-  // concatenated WAV allocation and avoids another audio-sized PCM copy.
+  // single decoded WAV allocation and avoids another audio-sized PCM copy.
   const absoluteDataOffset = buffer.byteOffset + dataOffset;
   const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
   let samples: Float32Array;
