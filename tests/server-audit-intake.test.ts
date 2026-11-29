@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
 
 const OWNER_ID = "11111111-1111-1111-1111-111111111111";
@@ -76,6 +76,27 @@ describe("GET /health", () => {
     });
 
     await app.close();
+  });
+});
+
+describe("GET /ready", () => {
+  it("keeps liveness healthy while reporting missing assessment providers as not ready", async () => {
+    for (const key of ["GROQ_API_KEY", "GROQ_API", "GEMINI_API_KEY", "OLLAMA_API_KEY"]) vi.stubEnv(key, "");
+    const app = buildServer({
+      checkDatabaseReadiness: async () => {},
+      createJobDependencies: () => deps(),
+    } as any);
+    const health = await app.inject({ method: "GET", url: "/health" });
+    const ready = await app.inject({ method: "GET", url: "/ready" });
+    expect(health.statusCode).toBe(200);
+    expect(health.json()).toMatchObject({ status: "ok" });
+    expect(ready.statusCode).toBe(503);
+    expect(ready.json()).toMatchObject({
+      status: "not_ready",
+      checks: { database: "ready", assessmentProvider: "unavailable" },
+    });
+    await app.close();
+    vi.unstubAllEnvs();
   });
 });
 
