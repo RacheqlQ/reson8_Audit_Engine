@@ -103,6 +103,8 @@ export interface ProviderAttemptDiagnostic {
   failureKind?: "empty_content" | "invalid_json" | "schema_violation" | "threshold_violation" | "prompt_budget_exceeded" | "completion_truncated";
   validationIssues?: Array<{ code: string; path: string[] }>;
   failureClass?: "preflight_budget" | "malformed_output" | "threshold_violation" | "capacity_or_503" | "network" | "timeout" | "completion_truncated";
+  providerErrorCode?: string;
+  providerErrorType?: string;
   estimatedInputTokens?: number;
   actualUsage?: { status: "reported" | "unavailable"; promptTokens: number | null; completionTokens: number | null; totalTokens: number | null; reasoningTokens?: number | null };
   finishReason?: string | null;
@@ -1304,6 +1306,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const dailyLimit = providerName === "groq" && response.status === 429
         && /tokens?\s+per\s+day|\bTPD\b|daily[\s_-]*limit|limit[\s_-]*reached.*daily/i.test(errorBody);
       let malformedProviderOutput = false;
+      let providerErrorCode: string | undefined;
+      let providerErrorType: string | undefined;
+      let strictSchemaRejected = false;
       if (response.status === 401 || response.status === 403) {
         markAssessmentProviderUnavailable(providerName as "groq" | "gemini" | "ollama", "auth_error");
       } else if (response.status === 402) {
@@ -1312,16 +1317,30 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         markAssessmentProviderUnavailable(providerName as "groq" | "gemini" | "ollama", "billing_required");
       }
       if (response.status === 400) {
-        try { malformedProviderOutput = (JSON.parse(errorBody) as { error?: { code?: unknown } }).error?.code === "json_validate_failed"; }
-        catch { malformedProviderOutput = false; }
+        try {
+          const envelope = JSON.parse(errorBody) as { error?: { code?: unknown; type?: unknown; message?: unknown } };
+          const code = envelope.error?.code;
+          const type = envelope.error?.type;
+          const message = envelope.error?.message;
+          providerErrorCode = typeof code === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(code) ? code : undefined;
+          providerErrorType = typeof type === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(type) ? type : undefined;
+          malformedProviderOutput = providerErrorCode === "json_validate_failed";
+          strictSchemaRejected = (typeof message === "string" && /json.?schema|response.?format|structured.?output/i.test(message))
+            || /invalid_json_schema|unsupported_json_schema/i.test(providerErrorCode ?? "");
+        } catch {
+          malformedProviderOutput = false;
+        }
       }
+      const recoverableStructuredOutput400 = response.status === 400 && (malformedProviderOutput || strictSchemaRejected);
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
-        errorType: dailyLimit ? "capacity" : malformedProviderOutput ? "malformed_output" : response.ok ? "none" : providerErrorType(response.status),
-        retryable: !response.ok && !dailyLimit && (response.status === 429 || response.status >= 500),
+        errorType: dailyLimit ? "capacity" : recoverableStructuredOutput400 ? "malformed_output" : response.ok ? "none" : providerErrorType(response.status),
+        retryable: !response.ok && !dailyLimit && (response.status === 429 || response.status >= 500 || recoverableStructuredOutput400),
         attempt: networkAttempt + 1,
         group: groupName,
-        failureClass: response.ok ? undefined : response.status === 400 ? "malformed_output" : response.status === 503 || response.status === 429 ? "capacity_or_503" : response.status >= 500 ? "network" : undefined,
+        failureClass: response.ok ? undefined : recoverableStructuredOutput400 ? "malformed_output" : response.status === 503 || response.status === 429 ? "capacity_or_503" : response.status >= 500 ? "network" : undefined,
+        ...(providerErrorCode ? { providerErrorCode } : {}),
+        ...(providerErrorType ? { providerErrorType } : {}),
         estimatedInputTokens,
         actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       });
