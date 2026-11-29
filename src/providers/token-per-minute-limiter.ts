@@ -43,7 +43,7 @@ export class SharedTokenPerMinuteLimiter {
   }
 }
 
-export const GROQ_TPM_HARD_CAP = 7_000;
+export const GROQ_TPM_HARD_CAP = 6_000;
 
 /** Lower operator overrides are allowed; environment settings can never raise Groq above its application safety cap. */
 export function resolveGroqTokenBudget(rawValue: string | undefined): number {
