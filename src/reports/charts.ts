@@ -538,7 +538,7 @@ function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
  rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((line,j)=>text(p,line,x-35,y-19-j*8,f,6,C.ink));});
  const tableTop=g.contentBottom+48;
  text(p,"30 / 60 / 90-DAY VERIFICATION GATES",g.x+12,tableTop,b,5.7,C.teal);
- const col=[g.x+12,g.x+180],gateRows=rows.slice(3,6);
+ const col=[g.x+12,g.x+180],gateRows=rows.slice(3,7);
  gateRows.forEach((row,index)=>{const yy=tableTop-13-index*10;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:9,color:C.paper,opacity:.8});text(p,row.label.slice(0,34),col[0],yy,b,5.1,C.ink);wrap(shown(row.value),f,4.9,250).slice(0,1).forEach(line=>text(p,line,col[1],yy,f,4.9,C.muted));});
 }
 function drawMatrix(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
