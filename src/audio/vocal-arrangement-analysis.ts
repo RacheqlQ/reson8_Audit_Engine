@@ -25,6 +25,8 @@ export type AnalysisWindow = {
   midBandRmsDbfs?: number;
   spectralCentroidHz?: number;
   spectralRolloffHz?: number;
+  mfcc?: number[];
+  spectralContrast?: number[];
 };
 export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
@@ -214,7 +216,9 @@ function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,temp
   if(!group.length)continue;
   const chroma=Array.from({length:12},(_,i)=>group.reduce((sum,w)=>sum+(w.chroma[i]??0),0)/group.length);
   const mean=(pick:(w:AnalysisWindow)=>number)=>group.reduce((sum,w)=>sum+pick(w),0)/group.length;
-  const vector=[...chroma,(mean(w=>w.rmsDbfs)+60)/60,mean(w=>w.midBandRatio),mean(w=>w.harmonicity),mean(w=>w.spectralFlux),group.filter(w=>w.vocalActivity).length/group.length];
+  const mfcc=Array.from({length:13},(_,i)=>group.reduce((sum,w)=>sum+(w.mfcc?.[i]??0),0)/group.length);
+  const contrast=Array.from({length:6},(_,i)=>group.reduce((sum,w)=>sum+(w.spectralContrast?.[i]??0),0)/group.length);
+  const vector=[...mfcc,...chroma,...contrast,(mean(w=>w.rmsDbfs)+60)/60,mean(w=>w.midBandRatio),mean(w=>w.harmonicity),mean(w=>w.spectralFlux),group.filter(w=>w.vocalActivity).length/group.length];
   const norm=Math.sqrt(vector.reduce((sum,value)=>sum+value*value,0));
   phrases.push({startSeconds:start,endSeconds:end,features:norm>EPSILON?vector.map(value=>value/norm):vector,windows:group});
  }
@@ -294,6 +298,31 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
  return {sections,transitions};
 }
 
+function melFrequency(hz:number):number{return 2595*Math.log10(1+hz/700);}
+function inverseMel(mel:number):number{return 700*(Math.pow(10,mel/2595)-1);}
+function mfccFromSpectrum(magnitudes:number[],sampleRate:number):number[]{
+ const filters=20,minMel=melFrequency(250),maxMel=melFrequency(Math.min(8000,sampleRate/2)),points=Array.from({length:filters+2},(_,i)=>Math.round(inverseMel(minMel+(maxMel-minMel)*i/(filters+1))/(sampleRate/FFT_SIZE)));
+ const energies:number[]=[];
+ for(let filter=0;filter<filters;filter++){
+  const left=points[filter]!,center=points[filter+1]!,right=points[filter+2]!;let energy=0;
+  for(let bin=Math.max(1,left);bin<=Math.min(magnitudes.length,right);bin++){
+   const weight=bin<=center?(bin-left)/Math.max(1,center-left):(right-bin)/Math.max(1,right-center);
+   energy+=(magnitudes[bin-1]??0)**2*Math.max(0,weight);
+  }
+  energies.push(Math.log(Math.max(EPSILON,energy)));
+ }
+ return Array.from({length:13},(_,coefficient)=>energies.reduce((sum,value,index)=>sum+value*Math.cos(Math.PI*coefficient*(index+.5)/filters),0));
+}
+function spectralContrastFromSpectrum(magnitudes:number[],sampleRate:number):number[]{
+ const edges=[250,500,1000,2000,3500,5000,8000];
+ return Array.from({length:6},(_,band)=>{
+  const values:number[]=[];
+  for(let index=0;index<magnitudes.length;index++){const hz=(index+1)*sampleRate/FFT_SIZE;if(hz>=edges[band]!&&hz<edges[band+1]!)values.push(magnitudes[index]!);}
+  if(!values.length)return 0;
+  values.sort((a,b)=>a-b);const low=values[Math.floor((values.length-1)*.05)]!,high=values[Math.floor((values.length-1)*.95)]!;
+  return 20*Math.log10(Math.max(EPSILON,high))-20*Math.log10(Math.max(EPSILON,low));
+ });
+}
 function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previousMagnitudes:number[]|null,previousPreviousMagnitudes:number[]|null):{window:AnalysisWindow;midRmsDbfs:number;magnitudes:number[]}{
  const real=new Float64Array(FFT_SIZE),imag=new Float64Array(FFT_SIZE);let sumSquares=0;
  for(let i=0;i<FFT_SIZE;i++){const value=samples[start+i]??0;sumSquares+=value*value;real[i]=value*(.5-.5*Math.cos(2*Math.PI*i/(FFT_SIZE-1)));}
@@ -319,7 +348,8 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  const spectralFlux=previousMagnitudes&&previousMagnitudes.length===magnitudes.length?magnitudes.reduce((sum,value,index)=>sum+Math.max(0,value-previousMagnitudes[index]!),0)/Math.max(EPSILON,magnitudes.reduce((sum,value)=>sum+value,0)):0;
  const chromaNorm=Math.sqrt(chroma.reduce((sum,value)=>sum+value*value,0)),normalizedChroma=chromaNorm>EPSILON?chroma.map(value=>value/chromaNorm):chroma;
  const vocalActivity=midBandRatio>=.12&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=300&&spectralCentroidHz<=3400&&rolloffHz<=3400;
- return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz},midRmsDbfs,magnitudes};
+ const mfcc=mfccFromSpectrum(harmonicMagnitudes,sampleRate),spectralContrast=spectralContrastFromSpectrum(harmonicMagnitudes,sampleRate);
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast},midRmsDbfs,magnitudes};
 }
 function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
  const half=16,start=Math.max(0,center-half),end=Math.min(windows.length,center+half+1),envelope=windows.slice(start,end).map(window=>window.midBandRmsDbfs===undefined?0:Math.pow(10,window.midBandRmsDbfs/20));
