@@ -20,7 +20,7 @@ const SUPPORTED_MIME_TYPES = new Set([
 export async function validateAudioDuration(
   bytes: Uint8Array,
   _mimeType: string,
-  ffmpegBinary: string | null = ffmpegPath as string | null,
+  ffmpegBinary: string | null = ffmpegPath as unknown as string | null,
 ): Promise<void> {
   if (!ffmpegBinary) throw new Error("Audio duration validation is unavailable");
 
