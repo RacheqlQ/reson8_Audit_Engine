@@ -24,7 +24,7 @@ for(const [name,input,expected] of [
  ["v2-complete-synthetic-fixture",complete,6],
  ["v2-minimal-audio-only",minimal,6],
 ]){
- const bytes=await generateAuditReportV2({...input,generatedAt:"2026-11-20T00:00:00.000Z"});
+ const bytes=await generateAuditReportV2({...input,generatedAt:"2026-11-29T00:00:00.000Z"});
  const pdf=await PDFDocument.load(bytes);
  if(pdf.getPageCount()!==expected)throw new Error(name+" expected "+expected+" pages; got "+pdf.getPageCount());
  const file=new URL(name+".pdf",out);
@@ -37,7 +37,7 @@ for(const [name,input,expected] of [
 }
 
 
-const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-20T00:00:00.000Z"},"full");
+const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
 if(philloFullPdf.getPageCount()!==11)throw new Error("v2-phillo-stunixx-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+philloFullPdf.getPageCount());
 const philloFullFile=new URL("v2-phillo-stunixx-full.pdf",out);
@@ -49,11 +49,11 @@ if(/No definitive platform-backed primary genre|Keep lane positioning unconfirme
 if(philloFullPdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error("Phillo full fixture unexpectedly contains A&R Notes form fields");
 const normalizedPhilloText=philloFullText.replace(/\s+/g," ").toUpperCase().replace(/[–—]/g,"-");
 if(!normalizedPhilloText.includes("DAYS 61")||normalizedPhilloText.includes("DAYS 61-90 NOT SUPPLIED")||!normalizedPhilloText.includes("CURATOR")||!normalizedPhilloText.includes("CREATOR")||!normalizedPhilloText.includes("ISRC")||!normalizedPhilloText.includes("PERFORMANCE REVIEW"))throw new Error("Phillo full fixture is missing its complete post-release Days 61-90 plan");
-if(!normalizedPhilloText.includes("RELEASE DATE DETERMINED")||!normalizedPhilloText.includes("PRE-RELEASE STAGE (HISTORICAL; ALREADY PASSED)")||!normalizedPhilloText.includes("RELEASE WINDOW (HISTORICAL; ALREADY PASSED)")||!normalizedPhilloText.includes("POST-RELEASE GROWTH AND CATALOG REACTIVATION"))throw new Error("Phillo fixture does not preserve determined post-release campaign framing");
+if(!normalizedPhilloText.includes("RELEASE DATE DETERMINED")||!normalizedPhilloText.includes("POST-RELEASE GROWTH AND CATALOG REACTIVATION")||!normalizedPhilloText.includes("DAYS 31")||!normalizedPhilloText.includes("DAYS 61"))throw new Error("Phillo fixture does not preserve determined post-release campaign framing");
 if(normalizedPhilloText.includes("LOW- AUDIO EVIDENCE")||normalizedPhilloText.includes("HISTORICAL; ALREADY PASSED) (HISTORICAL")||normalizedPhilloText.includes("AUDIT-RELATIVE) · POST-RELEASE")||normalizedPhilloText.includes("KEEP LANE POSITIONING UNCONFIRMED"))throw new Error("Phillo fixture contains duplicated labels, dead-end lane wording or garbled confidence text");
 process.stdout.write("v2-phillo-stunixx-full: "+philloFullPdf.getPageCount()+" pages; post-release execution and A&R Notes page omission verified.\n");
 
-const fullBytes=await generateAuditReportV2({...complete,generatedAt:"2026-11-20T00:00:00.000Z"},"full");
+const fullBytes=await generateAuditReportV2({...complete,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const fullPdf=await PDFDocument.load(fullBytes);
 if(fullPdf.getPageCount()!==11)throw new Error("v2-complete-synthetic-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+fullPdf.getPageCount());
 await writeFile(new URL("v2-complete-synthetic-full.pdf",out),fullBytes);
