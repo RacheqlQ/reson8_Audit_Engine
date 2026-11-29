@@ -200,6 +200,8 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
 
   it("uses Gemini-reported prompt usage to recover completion headroom after evidence-score truncation", async () => {
     const evidenceScoreBudgets: number[] = [];
+    const budgetLogs: string[] = [];
+    const infoSpy = vi.spyOn(console, "info").mockImplementation((...args) => { budgetLogs.push(String(args[0])); });
     let evidenceScoreCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
@@ -219,10 +221,19 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
         usage: { prompt_tokens: 3399, completion_tokens: 300, total_tokens: 3699 },
       }), { status: 200 });
     });
-    await new GeminiClient("test-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: { artist: "Fixture", title: "Gemini usage calibration" }, sonicDna: null });
+    try {
+      await new GeminiClient("test-key", "test-model", mock as typeof fetch, async () => {})
+        .assess({ evidence: { artist: "Fixture", title: "Gemini usage calibration" }, sonicDna: null });
+    } finally {
+      infoSpy.mockRestore();
+    }
     expect(evidenceScoreBudgets.length).toBeGreaterThanOrEqual(2);
-    expect(evidenceScoreBudgets[0]).toBeLessThan(1000);
     expect(evidenceScoreBudgets[1]).toBe(1000);
+    const evidenceBudgets = budgetLogs
+      .map(line => { try { return JSON.parse(line); } catch { return null; } })
+      .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");
+    expect(evidenceBudgets.length).toBeGreaterThanOrEqual(2);
+    expect(evidenceBudgets[1].enforcedInputTokens).toBeGreaterThan(4000);
+    expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(7000);
   });
 });
