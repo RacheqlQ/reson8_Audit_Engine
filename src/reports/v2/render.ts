@@ -128,8 +128,8 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
 export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):string {
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
  if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
- const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:null;
- if(candidate!==null&&verdict.confirmation_status!=="UNDETERMINED")return candidate+" BPM · CANDIDATE";
+ const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
+ if(candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return candidate.toFixed(1)+" BPM · CANDIDATE";
  return "Not determined";
 }
 export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
@@ -189,9 +189,12 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const emotion=hasVocalCue?"Vocal-led "+emotions[index]!.toLowerCase():emotions[index]??"Dynamic progression";
   return {label,startPct,endPct,intensity,emotion};
  });
- const tempo=isReliableTempo(audio)?String(audio.bpm)+" BPM · CONFIRMED":"tempo unconfirmed";
+ const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
+ const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
+ const tempo=isReliableTempo(audio)?String(audio.bpm)+" BPM · CONFIRMED":tempoCandidate!==null&&tempoCandidate>=40&&tempoCandidate<=220?tempoCandidate.toFixed(1)+" BPM · CANDIDATE":"tempo not measured";
  const keyAudio={...audio,tonalResolution:input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution};
- const key=isReliableKey(keyAudio)?String(audio.key)+" "+String(audio.mode)+" · CONFIRMED":"tonal centre unconfirmed";
+ const tonal=rec(keyAudio.tonalResolution);
+ const key=isReliableKey(keyAudio)?String(audio.key)+" "+String(audio.mode)+" · CONFIRMED":tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode?String(tonal.tonic)+" "+String(tonal.mode)+" · PROVISIONAL":"tonal centre not measured";
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const mood=arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2);
  const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
@@ -366,17 +369,23 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const signal=buildArIntelligence(input).vocalCadence,parts:string[]=[];
- if(signal.vocalPresencePct!==null)parts.push("Vocal-band activity proxy: "+signal.vocalPresencePct.toFixed(1)+"% of analysis windows.");
- if(signal.vocalMedianF0Hz!==null&&signal.vocalF0RangeHz)parts.push("F0 candidates: median "+signal.vocalMedianF0Hz.toFixed(1)+" Hz; 10th–90th percentile "+signal.vocalF0RangeHz.p10.toFixed(1)+"–"+signal.vocalF0RangeHz.p90.toFixed(1)+" Hz.");
- if(signal.vocalActivityIntervals.length)parts.push("Timestamped active intervals ("+signal.vocalActivityIntervals.length+"): "+signal.vocalActivityIntervals.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ")+(signal.vocalActivityIntervals.length>2?" and "+(signal.vocalActivityIntervals.length-2)+" more":"")+".");
- if(signal.inferredSections.length)parts.push("Provisional sections ("+signal.inferredSections.length+"): "+signal.inferredSections.slice(0,3).map(item=>item.label+" "+formatSnapshotTime(item.startSeconds)).join("; ")+(signal.inferredSections.length>3?"; final "+signal.inferredSections[signal.inferredSections.length-1]!.label+" "+formatSnapshotTime(signal.inferredSections[signal.inferredSections.length-1]!.startSeconds):"")+".");
- if(signal.detectedTransitions.length)parts.push("Detected transitions ("+signal.detectedTransitions.length+"): "+signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds)+" "+item.reason).join("; ")+".");
- return parts.length?parts.join(" "):"Vocal-band activity, F0 and structural boundaries were not analysed or could not be determined from the available PCM.";
+ const intervals=normalizeVocalIntervals(signal.vocalActivityIntervals).slice(0,8);
+ const sections=normalizeArrangementSections(signal.inferredSections);
+ const audio=rec(input.sonicDna),data=adaptReportV2(input),tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data);
+ const resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
+ const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)": "";
+ if(/CANDIDATE/i.test(tempo)||/^Possible:/i.test(key))parts.push("Measured audio candidates: "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+" tempo and "+key.replace(/^Possible:\s*/i,"provisional ")+" tonal centre"+agreement+".");
+ if(signal.vocalPresencePct!==null)parts.push("Signal-derived mid-band activity appears in "+signal.vocalPresencePct.toFixed(1)+"% of analysed windows.");
+ if(signal.vocalMedianF0Hz!==null)parts.push("Median periodicity estimate: "+Math.round(signal.vocalMedianF0Hz)+" Hz (F3-equivalent; not a validated singer pitch).");
+ if(intervals.length)parts.push("Coalesced active phrases: "+intervals.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ")+(intervals.length>6?" and "+(intervals.length-6)+" more":"")+".");
+ if(sections.length)parts.push("Inferred arrangement blocks ("+sections.length+"): "+sections.slice(0,6).map(item=>String(item.label)+" "+formatSnapshotTime(Number(item.startSeconds))).join("; ")+(sections.length>6?"; final "+String(sections[sections.length-1]!.label)+" "+formatSnapshotTime(Number(sections[sections.length-1]!.startSeconds)):"")+".");
+ if(signal.detectedTransitions.length)parts.push("Key transitions for listening review: "+signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds)+" "+item.reason).join("; ")+".");
+ return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
  if(signal.vocalActivityIntervals.length){
-  const intervals=signal.vocalActivityIntervals.slice(0,3).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ");
+  const intervals=normalizeVocalIntervals(signal.vocalActivityIntervals).slice(0,3).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ");
   checks.push("Listen to signal-active intervals "+intervals+" and decide whether each contains a human vocal or an instrument; verify the F0 candidate range.");
  }else checks.push("No vocal-band activity interval was detected; listen across the full master before assigning a vocal label.");
  if(signal.detectedTransitions.length){
