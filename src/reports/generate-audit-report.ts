@@ -463,7 +463,7 @@ export function signalDashboardRowsForReport(s:Record<string,unknown>|null,hasAu
 }
 
 export function chartsForSection(i:AuditReportInput,title:string,assessmentOverride?:AuditReportInput["assessment"]):ChartPanelInput[]{
- const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),tempoReliable=isReliableTempo(s),keyReliable=isReliableKey(s),counts=countEvidenceLayers(a.evidenceLabels);
+ const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",tempoReliable=hasAudio&&isReliableTempo(s),keyReliable=hasAudio&&isReliableKey(s),counts=countEvidenceLayers(a.evidenceLabels);
 
  if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Cross-checked",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
  if(title==="Identity and source reconciliation"){
@@ -489,12 +489,12 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="Sonic DNA and technical profile")return [
   {
    title:"Sonic DNA dashboard",kind:"sonic",evidenceClass:"measured",unavailable:!hasAudio,
-   rows:sonicDashboardRowsForReport(s,hasAudio).map(row=>row.label==="TEMPO BPM"&&hasAudio&&tempoReliable?{...row,label:row.label+" · CONFIRMED"}:row.label==="KEY / MODE"&&hasAudio&&keyReliable?{...row,label:row.label+" · CONFIRMED"}:row),
+   rows:sonicDashboardRowsForReport(s,hasAudio).map(row=>({...row,value:hasAudio?row.value:noAudioLabel,label:row.label==="TEMPO BPM"&&tempoReliable?row.label+" · CONFIRMED":row.label==="KEY / MODE"&&keyReliable?row.label+" · CONFIRMED":row.label})),
    shows:"Supported tempo and song-key findings, plus direct loudness and signal-level measurements from the uploaded master.",cantShow:"Audience demand, listener response, mastering quality or commercial performance.",evidenceRefs:["sonicDna"]
   },
   {
    title:"Signal characteristics",kind:"sonic",evidenceClass:"measured",unavailable:!hasAudio,
-   rows:signalDashboardRowsForReport(s,hasAudio),
+   rows:signalDashboardRowsForReport(s,hasAudio).map(row=>({...row,value:hasAudio?row.value:noAudioLabel})),
    shows:"File format and signal-derived acoustic descriptors with their original units. "+(s?.acousticFeatureProfile&&typeof s.acousticFeatureProfile==="object"?(()=>{const profile=s.acousticFeatureProfile as Record<string,unknown>,p=profile.provenance&&typeof profile.provenance==="object"?profile.provenance as Record<string,unknown>:{};return "Profile "+val(p.featureVersion,"unavailable")+"; analysis "+val(p.analysisSampleRateHz,"unknown")+" Hz; "+val(p.windowCount,"0")+" windows; "+val(p.windowSizeSamples,"unknown")+"-sample windows / "+val(p.hopSizeSamples,"unknown")+"-sample hop; "+val(p.aggregation,"unknown")+"; "+val(p.downmix,"unknown")+"; resampling "+val(p.analysisResampling,"unknown")+"."})():"Acoustic feature profile not available."),cantShow:"Validated perceptual mood/energy accuracy, vocal presence, genre or commercial performance.",evidenceRefs:["sonicDna.acousticFeatureProfile","sonicDna"]
   }
  ];
