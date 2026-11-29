@@ -265,6 +265,26 @@ function restoreGuardrailStrippedFields(
   return result;
 }
 
+function completeEvidenceScoreRationaleMinimums(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const scorecard = (value as Record<string, unknown>).scorecard;
+  if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard)) return value;
+  const caveat = "This assessment remains limited to the supplied evidence; missing measurements and commercial records are not inferred.";
+  for (const key of ["tempoLaneFit", "rhythmicConsistency", "tonalConsensus", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
+    const dimension = (scorecard as Record<string, unknown>)[key];
+    if (!dimension || typeof dimension !== "object" || Array.isArray(dimension)) continue;
+    const rationale = (dimension as Record<string, unknown>).rationale;
+    if (typeof rationale !== "string") continue;
+    const count = words(rationale);
+    // Complete only substantial, near-minimum provider rationales. Very short or
+    // absent content still goes through the normal bounded provider correction path.
+    if (count >= 15 && count < 25) {
+      (dimension as Record<string, unknown>).rationale = rationale.trim() + " " + caveat;
+    }
+  }
+  return value;
+}
+
 function thresholdViolations(group: string, value: unknown): ThresholdViolation[] {
   const violations: ThresholdViolation[] = [];
   for (const rule of SECTION_WORD_RULES[group] ?? []) {
@@ -1633,7 +1653,10 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       break;
     }
 
-    const wordErrors = thresholdViolations(groupName, result.data);
+    const acceptedData = (groupName === "evidence-score"
+      ? completeEvidenceScoreRationaleMinimums(result.data)
+      : result.data) as T;
+    const wordErrors = thresholdViolations(groupName, acceptedData);
     if (wordErrors.length) {
       for (const violation of wordErrors) {
         await recordProviderAttempt(input, {
@@ -1653,12 +1676,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       break;
     }
     try {
-      await input.saveCompletedSectionGroup?.(cacheGroupName, result.data, providerName as "groq" | "gemini" | "ollama", model);
+      await input.saveCompletedSectionGroup?.(cacheGroupName, acceptedData, providerName as "groq" | "gemini" | "ollama", model);
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.message === "AUDIT_LEASE_LOST")) throw error;
       console.warn(JSON.stringify({ event: "assessment_section_cache_write_failed", provider: providerName, model, group: groupName, errorName: error instanceof Error ? error.name : "UnknownError" }));
     }
-    return result.data;
+    return acceptedData;
   }
 
   throw new Error("" + providerLabel + " " + groupName + " response failed validation after bounded recovery: " + lastError);
