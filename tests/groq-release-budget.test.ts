@@ -126,7 +126,7 @@ describe("Groq release prompt budget regression", () => {
       })).length;
       const enforcedInput = Math.ceil(serialized / 2) + 256;
       expect(enforcedInput + request.body.max_completion_tokens).toBeLessThanOrEqual(7000);
-      if (request.group === "production" || (request.group === "positioning" && request.payload.outputSchema)) {
+      if (request.group === "production" || request.group === "evidence-score" || (request.group === "positioning" && request.payload.outputSchema)) {
         expect(request.body.response_format.type).toBe("json_object");
         expect(request.payload).toHaveProperty("outputSchema");
       } else {

@@ -85,6 +85,36 @@ describe("Groq strict-schema compatibility recovery", () => {
   });
 });
 
+describe("Gemini narrative threshold recovery", () => {
+  it("asks for a clear word-count safety margin after a narrative field misses its minimum", async () => {
+    let narrativeCalls = 0;
+    let correction = "";
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative") {
+        narrativeCalls++;
+        if (narrativeCalls > 1) correction = String(payload.correction ?? "");
+        if (narrativeCalls === 1) {
+          const value = p("narrative");
+          value.creativeIdentity = Array.from({ length: 33 }, (_, index) => "identity" + index).join(" ");
+          return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+        }
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini Narrative Repair Fixture" }, sonicDna: null });
+
+    expect(narrativeCalls).toBe(2);
+    expect(correction).toContain("creativeIdentity must contain at least 35 words");
+    expect(correction).not.toContain("executiveSummary must contain at least 45 words");
+    expect(correction).toContain("at least 12 words above its stated minimum");
+    expect(result.creativeIdentity.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
+  });
+});
+
 describe("GroqClient section groups",()=>{
  it("spells out the narrative minimums and corrects an under-length strengths array",async()=>{
   let narrativeCalls=0;
@@ -440,7 +470,7 @@ describe("GroqClient section groups",()=>{
   expect(result.evidenceLabels[0].label).toBe("INDUSTRY PRACTICE");expect(result.humanListeningChecklist.length).toBeGreaterThanOrEqual(5);
   expect(result.productionArrangementGuidance).toBeTruthy();expect(result.promotionPlan.playlistCategories.length).toBeGreaterThanOrEqual(3);expect(result.promotionPlan.pitchingAngles.length).toBeGreaterThanOrEqual(3);
   expect(result.generationProvenance).toMatchObject({provider:"groq",model:DEFAULT_GROQ_MODEL,promptVersion:GROQ_PROMPT_VERSION});expect(result.generationProvenance.fieldGroups.executiveSummary).toBe("narrative");expect(result.generationProvenance.fieldGroups.scorecard).toBe("evidence-score");expect(result.generationProvenance.fieldGroups.executionPlan).toBe("timeline");expect(Number.isNaN(Date.parse(result.generationProvenance.generatedAt))).toBe(false);
-  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));const payload=JSON.parse(body.messages[1].content);expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe(payload.sectionGroup==="production"?"json_object":"json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
+  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));const payload=JSON.parse(body.messages[1].content);expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe(["production","evidence-score"].includes(payload.sectionGroup)?"json_object":"json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
  });
  it("leaves metadata and release scores null when identity evidence is absent",async()=>{
   const {mock}=fetchMock();const client=new GroqClient("test-key","test-model",mock as typeof fetch);
@@ -528,7 +558,7 @@ describe("GroqClient section groups",()=>{
   let evidenceScoreCalls=0;
   const prompts:string[]=[];
   const systemPrompts:string[]=[];
-  const responseFormats:string[]=[];
+  const responseFormats:Array<string | undefined>=[];
   const payloads:Array<Record<string,unknown>>=[];
   const attempts:ProviderAttemptDiagnostic[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
@@ -536,13 +566,11 @@ describe("GroqClient section groups",()=>{
    if(group==="evidence-score"){
     evidenceScoreCalls++;
     prompts.push(body.messages[1].content);
-    responseFormats.push(body.response_format.type);
+    responseFormats.push(body.response_format?.type);
     payloads.push(userPayload);
     systemPrompts.push(body.messages[0].content);
-    if(body.response_format.type==="json_schema"){
-     expect(body.response_format.json_schema.strict).toBe(true);
-     expect(body.response_format.json_schema.schema.required).toContain("evidenceLabels");
-    }
+    if(evidenceScoreCalls<=3) expect(body.response_format?.type).toBe("json_object");
+    else expect(body.response_format?.type).toBeUndefined();
     if(evidenceScoreCalls<=2){
      return new Response(JSON.stringify({error:{
       message:"Failed to validate JSON. Please adjust your prompt.",
@@ -560,10 +588,10 @@ describe("GroqClient section groups",()=>{
   const client=new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{});
   const result=await client.assess({evidence:{artist:"Regression Artist",title:"Regression Track"},sonicDna:{provenance:"uploaded_audio_master",bpm:96},catalogMetadata:{apple_music:{title:"Regression Track",isrc:"USAAA2600001"}},recordProviderAttempt:async attempt=>{attempts.push(attempt);}});
   expect(evidenceScoreCalls).toBe(4);
-  expect(prompts[1]).toContain("strict JSON-schema validation failed");
+  expect(prompts[1]).toContain("JSON-object output was rejected");
   expect(prompts[1]).toContain("evidenceLabels");
   expect(systemPrompts[0]).toContain("Always include the evidenceLabels array");
-  expect(responseFormats).toEqual(["json_schema","json_object","json_object","json_object"]);
+  expect(responseFormats).toEqual(["json_object","json_object", undefined, undefined]);
   expect(payloads[0].evidence).toEqual(payloads[1].evidence);
   expect(payloads[1].evidence).toEqual(payloads[2].evidence);
   expect(payloads[2].evidence).toEqual(payloads[3].evidence);
@@ -648,7 +676,7 @@ describe("GroqClient section groups",()=>{
   // One initial request plus six bounded mode-preserving retries. Groq no
   // longer downgrades to json_object/prompt_only for a pure word-count miss.
   expect(evidenceScoreCalls).toBe(7);
-  expect(responseFormats).toEqual(Array(7).fill("json_schema"));
+  expect(responseFormats).toEqual(Array(7).fill("json_object"));
   expect(prompts[1]).toContain("evidenceGaps[0] must contain at least 8 words");
  });
 
@@ -849,7 +877,7 @@ describe("evidence-score prompt budget compaction", () => {
           "No external stem, separation or render workers", "OBSERVED", "RECONCILED", "industry_practice"]) {
           expect(system).toContain(invariant);
         }
-        const schema = body.response_format.json_schema.schema;
+        const schema = payload.outputSchema ?? body.response_format?.json_schema?.schema;
         expect(schema.required).toEqual(expect.arrayContaining(["evidenceGaps", "confidence", "limitations", "scorecard", "humanListeningChecklist", "evidenceLabels"]));
         expect(schema.properties.scorecard.properties.rhythmicConsistency).toBeDefined();
         expect(schema.properties.evidenceLabels.items.properties.source).toBeDefined();
@@ -950,16 +978,18 @@ describe("Groq release-section JSON schema recovery", () => {
 });
 
 describe("Groq JSON-object fallback schema contract", () => {
-  it("supplies the exact local Zod output schema to the model after strict-mode rejection", async () => {
+  it("supplies the exact local Zod output schema across JSON-object and prompt-only recovery", async () => {
     let evidenceScoreCalls = 0;
     const fallbackPayloads: Array<Record<string, any>> = [];
+    const responseModes: Array<string | undefined> = [];
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       const userPayload = JSON.parse(body.messages[1].content);
       const group = userPayload.sectionGroup;
       if (group === "evidence-score") {
         evidenceScoreCalls++;
-        if (body.response_format.type === "json_object") fallbackPayloads.push(userPayload);
+        fallbackPayloads.push(userPayload);
+        responseModes.push(body.response_format?.type);
         if (evidenceScoreCalls <= 2) {
           return new Response(JSON.stringify({ error: {
             message: "Failed to validate JSON. Please adjust your prompt.",
@@ -975,10 +1005,11 @@ describe("Groq JSON-object fallback schema contract", () => {
     });
     const client = new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {});
     await client.assess({ evidence: {}, sonicDna: null });
-    expect(fallbackPayloads).toHaveLength(3);
+    expect(fallbackPayloads).toHaveLength(4);
+    expect(responseModes).toEqual(["json_object", "json_object", undefined, undefined]);
     expect(fallbackPayloads[0].outputSchema).toBeDefined();
-    expect(fallbackPayloads[2].outputSchema).toEqual(fallbackPayloads[0].outputSchema);
-    expect(fallbackPayloads[2].correction).toContain("evidenceGaps");
+    expect(fallbackPayloads[3].outputSchema).toEqual(fallbackPayloads[0].outputSchema);
+    expect(fallbackPayloads[3].correction).toContain("evidenceGaps");
     const schema = fallbackPayloads[0].outputSchema;
     expect(schema).toMatchObject({ type: "object" });
     expect(schema.properties).toMatchObject({
@@ -1882,6 +1913,27 @@ function assertSharedBudgetRespected(mock: ReturnType<typeof vi.fn>): void {
 }
 
 describe("Groq mode-preserving recovery (production truncation regression)", () => {
+  it("starts evidence-score in locally validated JSON-object mode to avoid Groq strict-schema HTTP 400", async () => {
+    const scoreFormats: string[] = [];
+    const groupsSeen = new Set<string>();
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      groupsSeen.add(payload.sectionGroup);
+      if (payload.sectionGroup === "evidence-score") scoreFormats.push(body.response_format?.type);
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Evidence Score Compatibility Fixture" }, sonicDna: null });
+
+    expect(result.evidenceLabels).toHaveLength(1);
+    expect(scoreFormats).toEqual(["json_object"]);
+    expect([...groupsSeen].sort()).toEqual([...ALL_SECTION_GROUPS].sort());
+    assertSharedBudgetRespected(mock);
+  });
+
+
   it("keeps strict JSON-schema mode across repeated narrative truncation and completes all nine sections", async () => {
     const narrativeFormats: string[] = [];
     const narrativeBudgets: number[] = [];
@@ -1916,7 +1968,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     assertSharedBudgetRespected(mock);
   });
 
-  it("keeps strict JSON-schema mode when a non-narrative section truncates, without dropping later sections", async () => {
+  it("keeps locally validated JSON-object mode when evidence-score truncates, without dropping later sections", async () => {
     const scoreFormats: string[] = [];
     const scoreBudgets: number[] = [];
     const groupsSeen = new Set<string>();
@@ -1938,7 +1990,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
       .assess({ evidence: { artist: "Score Truncation Fixture" }, sonicDna: null });
 
     expect(result.evidenceLabels).toHaveLength(1);
-    expect(scoreFormats).toEqual(["json_schema", "json_schema"]);
+    expect(scoreFormats).toEqual(["json_object", "json_object"]);
     expect(scoreBudgets[1]).toBeGreaterThan(scoreBudgets[0]);
     expect([...groupsSeen].sort()).toEqual([...ALL_SECTION_GROUPS].sort());
     assertSharedBudgetRespected(mock);

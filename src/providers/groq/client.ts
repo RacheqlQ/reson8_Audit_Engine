@@ -568,7 +568,14 @@ function compactCorrectionInstruction(reason: string): string {
   // field missed its contract and by how much. Never let the generic 360-char
   // truncation below discard any of those exact field-level instructions.
   const minima = exactFieldMinima(reason);
-  if (minima) return (COMPACT_REPAIR_BASE + " " + minima).trim();
+  if (minima) {
+    // Generative providers repeatedly returned values just below the hard
+    // minimum (including 28/35 words on Gemini). Preserve the exact contract,
+    // but ask for a safety margin so small counting/tokenization differences do
+    // not consume the bounded retry ladder again.
+    return (COMPACT_REPAIR_BASE + " " + minima
+      + " For every corrected field, target at least 12 words above its stated minimum; do not return a borderline-length answer.").trim();
+  }
   if (/strict JSON-schema validation failed/i.test(reason)) {
     return "Groq strict JSON-schema validation failed. Retry in JSON-object mode with one complete object matching outputSchema; preserve evidence, provenance, verdicts and nulls.";
   }
@@ -967,12 +974,17 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
   let jsonObjectContentRetries = 0;
   let promptOnlyContentRetries = 0;
   // Ollama Cloud supports JSON mode, not schema-constrained structured outputs.
-  // Groq's production group has repeatedly received `json_validate_failed` from
-  // the provider's strict-schema decoder. Start that group in JSON-object mode;
-  // the complete schema remains in the prompt and local Zod/word contracts remain
-  // mandatory, so this avoids spending the section deadline on a known 400 path.
+  // Groq production and evidence-score start in JSON-object mode because their
+  // strict-schema requests have hit provider-side HTTP 400 compatibility errors.
+  // The complete schema remains in the prompt and local Zod/word contracts remain
+  // mandatory; this avoids spending the section deadline on a known 400 path.
+  // Groq's strict-schema decoder has rejected the evidence-score contract in
+  // production with HTTP 400. JSON-object mode still requires the complete schema
+  // in the prompt and mandatory local Zod + word-contract validation, so start
+  // this section in the compatible mode rather than spending retries on a known
+  // provider-side schema rejection. Production has the same compatibility rule.
   let responseMode: "json_schema" | "json_object" | "prompt_only" =
-    providerName === "groq" && groupName !== "production" ? "json_schema" : "json_object";
+    providerName === "groq" && !["production", "evidence-score"].includes(groupName) ? "json_schema" : "json_object";
   const cacheGroupName = groupName;
   const providerLabel = providerName === "gemini" ? "Gemini" : providerName === "ollama" ? "Ollama" : "Groq";
   const maxNetworkAttempts = providerName === "gemini" ? MAX_GEMINI_NETWORK_ATTEMPTS : MAX_NETWORK_ATTEMPTS;

@@ -188,8 +188,9 @@ describe("Groq field-level narrative repair under compaction", () => {
     expect(correction).toContain("scorecard.tempoLaneFit.rationale must contain at least 25 words");
     expect(correction).toContain("scorecard.rhythmicConsistency.rationale must contain at least 25 words");
     expect(correction).toContain("evidenceGaps[0] must contain at least 8 words");
-    // A pure word-count miss must not downgrade Groq's strict structured output.
-    expect(retryFormats[0]).toBe("json_schema");
+    // Evidence-score keeps JSON-object mode with the full local schema and
+    // mandatory local validation through word-count recovery.
+    expect(retryFormats[0]).toBe("json_object");
     assertBudgetInvariants(mock);
   });
 
