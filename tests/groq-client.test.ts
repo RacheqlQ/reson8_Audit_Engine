@@ -529,6 +529,7 @@ describe("GroqClient section groups",()=>{
   const systemPrompts:string[]=[];
   const responseFormats:string[]=[];
   const payloads:Array<Record<string,unknown>>=[];
+  const attempts:ProviderAttemptDiagnostic[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
    const body=JSON.parse(String(init?.body)),userPayload=JSON.parse(body.messages[1].content),group=userPayload.sectionGroup;
    if(group==="evidence-score"){
@@ -556,7 +557,7 @@ describe("GroqClient section groups",()=>{
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(group))}}]}),{status:200});
   });
   const client=new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{});
-  const result=await client.assess({evidence:{artist:"Regression Artist",title:"Regression Track"},sonicDna:{provenance:"uploaded_audio_master",bpm:96},catalogMetadata:{apple_music:{title:"Regression Track",isrc:"USAAA2600001"}}});
+  const result=await client.assess({evidence:{artist:"Regression Artist",title:"Regression Track"},sonicDna:{provenance:"uploaded_audio_master",bpm:96},catalogMetadata:{apple_music:{title:"Regression Track",isrc:"USAAA2600001"}},recordProviderAttempt:async attempt=>{attempts.push(attempt);}});
   expect(evidenceScoreCalls).toBe(4);
   expect(prompts[1]).toContain("strict JSON-schema validation failed");
   expect(prompts[1]).toContain("evidenceLabels");
@@ -569,6 +570,9 @@ describe("GroqClient section groups",()=>{
   expect(payloads[0].sonicDna).toEqual(payloads[2].sonicDna);
   expect(payloads[0].catalogMetadata).toEqual(payloads[2].catalogMetadata);
   expect(result.evidenceLabels).toHaveLength(1);
+  expect(attempts.filter(attempt=>attempt.status===400)).toEqual(expect.arrayContaining([
+   expect.objectContaining({providerErrorCode:"json_validate_failed",providerErrorType:"invalid_request_error",failureClass:"malformed_output",retryable:true}),
+  ]));
  });
  it("does not retry unrelated non-transient Groq HTTP 400 errors",async()=>{
   let calls=0;
