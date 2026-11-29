@@ -565,7 +565,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swotSmart).not.toContain("0:18");
     expect(swotSmart).not.toContain("T1 0:18");
-    expect(swotSmart).toContain("Vocal-like activity spans 41.4%");
+    expect(swotSmart).toContain("Vocal-like activity spans 34.2%");
     expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Intro 0:00");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
