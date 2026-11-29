@@ -49,7 +49,7 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
-function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=2):Array<{startSeconds:number;endSeconds:number}>{
+function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.5):Array<{startSeconds:number;endSeconds:number}>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
@@ -57,16 +57,40 @@ function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=2):Array<{star
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
  return merged.length<=8?merged:merged.map((item,index)=>({item,index,duration:item.endSeconds-item.startSeconds})).sort((a,b)=>b.duration-a.duration||a.index-b.index).slice(0,8).sort((a,b)=>a.item.startSeconds-b.item.startSeconds).map(entry=>entry.item);
 }
-function normalizeArrangementSections(values:unknown[],minimumSectionSeconds=12):Array<Record<string,unknown>>{
+function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.5):Array<{startSeconds:number;endSeconds:number}>{
+ const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
+  .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
+  .sort((a,b)=>a.startSeconds-b.startSeconds);
+ if(!sections.length)return normalizeVocalIntervals(source,mergeGapSeconds).slice(0,8);
+ const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
+ for(const section of sections){
+  const sectionStart=Number(section.startSeconds),sectionEnd=Number(section.endSeconds);
+  if(!Number.isFinite(sectionStart)||!Number.isFinite(sectionEnd)||sectionEnd<=sectionStart)continue;
+  const clipped=source.map(item=>({startSeconds:Math.max(item.startSeconds,sectionStart),endSeconds:Math.min(item.endSeconds,sectionEnd)})).filter(item=>item.endSeconds>item.startSeconds);
+  phrases.push(...normalizeVocalIntervals(clipped,mergeGapSeconds));
+ }
+ return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
+  .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
+  .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds);
+}
+function normalizeArrangementLabel(value:string):string{
+ const label=value.trim().replace(/\\s+/g," ");
+ if(/^final chorus$/i.test(label))return "Final Chorus";
+ if(/^intro$/i.test(label))return "Intro";
+ if(/^outro$/i.test(label))return "Outro";
+ const verse=label.match(/^verse\\s+(\\d+)$/i);if(verse)return "Verse "+verse[1];
+ if(/^chorus$/i.test(label))return "Chorus";
+ if(/^bridge$/i.test(label))return "Bridge";
+ return label;
+}
+function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
- for(const item of sorted){const start=Number(item.startSeconds),end=Number(item.endSeconds),label=str(item.label,"Section");
+ for(const item of sorted){const start=Number(item.startSeconds),end=Number(item.endSeconds),label=normalizeArrangementLabel(str(item.label,"Section"));
   const previous=merged[merged.length-1];
-  if(previous&&(previous.label===label||start-Number(previous.startSeconds)<minimumSectionSeconds)){
-   previous.endSeconds=Math.max(Number(previous.endSeconds),end);
-   if(previous.label!==label&&label==="Final chorus")previous.label=label;
-  }else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
+  if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
+  else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
  const capped=merged.slice(0,9);
  if(merged.length>9&&capped.length===9)capped[8]!.endSeconds=merged[merged.length-1]!.endSeconds;
@@ -174,19 +198,26 @@ function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2
   .replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)/gi,"key not measured (DSP link only; no uploaded master audio)")
   .replace(/tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,"tonal centre not measured (DSP link only; no uploaded master audio)");
  let result=value;
+ const escapeRegex=(text:string)=>text.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
  if(/CANDIDATE/i.test(tempo)){
-  const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
+  const phrase=tempo.replace(/\\s*·\\s*CANDIDATE/i," candidate tempo");
+  const escaped=escapeRegex(phrase);
   const candidateSentence="The measured "+phrase+" remains provisional because transient prominence is below threshold and half-time/double-time interpretations remain supported.";
-  result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\s+(?:is\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\.?/gi,candidateSentence);
+  result=result.replace(/(?:tempo(?: and (?:confidence|reliability))? metrics?|tempo)\\s+(?:is\\s+)?(?:not confirmed|unconfirmed|could not be fully determined|could not be determined(?: definitively)?|unavailable)[^.]*\\.?/gi,candidateSentence);
+  result=result.replace(new RegExp(escaped+"\\s+remains possible","gi"),phrase+" remains provisional");
   result=result.replace(/without confirmed tempo markers/gi,"with the measured "+phrase);
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
   result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
  }
  if(/^Possible:/i.test(key)){
-  const phrase="provisional "+key.replace(/^Possible:\s*/i,"")+" tonal centre"+agreement;
+  const keyName=key.replace(/^Possible:\\s*/i,"").trim();
+  const escapedKey=escapeRegex(keyName);
+  const phrase="provisional "+keyName+" tonal centre"+agreement;
   const keySentence="The "+phrase+" remains a candidate, not a confirmed key.";
-  result=result.replace(/(?:song )?key\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|could not be determined)[^.]*\.?/gi,keySentence);
-  result=result.replace(/(?:the\s+)?tonal cent(?:er|re)\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|remains provisional)[^.]*\.?/gi,keySentence);
+  result=result.replace(new RegExp("(?:possible|provisional)\\s+"+escapedKey+"(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?","gi"),phrase);
+  result=result.replace(/possible tonal cent(?:er|re) ambiguities/gi,phrase);
+  result=result.replace(/(?:song )?key\\s+(?:is\\s+)?(?:not confirmed|unconfirmed|unavailable|could not be determined)[^.]*\\.?/gi,keySentence);
+  result=result.replace(/(?:the\\s+)?tonal cent(?:er|re)\\s+(?:is\\s+)?(?:not confirmed|unconfirmed|unavailable|remains provisional)[^.]*\\.?/gi,keySentence);
   result=result.replace(/provisional tonal cent(?:er|re) ambiguities/gi,phrase);
  }
  return result;
@@ -218,7 +249,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna);
  const lane=str(evidence.genre,str(position.primaryLane,"genre lane to validate"));
  const genre=lane.toLowerCase();
- const afro=/(afrobeat|afropop|afro.?r&b|afro.?fusion)/.test(genre);
+ const afro=/(afrobeat|afropop|afro.?r&b|afro.?fusion|afro.?soul)/.test(genre);
  const rap=/(hip.?hop|rap|drill|trap)/.test(genre);
  const labels=afro?["Intro / hook tease","Verse 1","Pre-hook lift","Hook / chorus","Verse 2","Hook reprise","Bridge / breakdown","Final hook","Outro"]:rap?["Intro / motif","Verse 1","Hook","Verse 2","Hook reprise","Bridge / beat variation","Final hook","Outro"]:["Intro","Verse 1","Pre-chorus","Chorus","Verse 2","Chorus reprise","Bridge / breakdown","Final chorus","Outro"];
  const weights=rap?[7,19,13,18,18,10,10,5]:[7,17,9,16,16,13,9,9,4];
@@ -428,12 +459,15 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const signal=buildArIntelligence(input).vocalCadence,parts:string[]=[];
- const intervals=normalizeVocalIntervals(signal.vocalActivityIntervals).slice(0,8);
  const sections=normalizeArrangementSections(signal.inferredSections);
+ const intervals=normalizeVocalPhrases(signal.vocalActivityIntervals,sections,1.5);
  const audio=rec(input.sonicDna),data=adaptReportV2(input),tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data);
  const resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
  const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)": "";
- if(/CANDIDATE/i.test(tempo)||/^Possible:/i.test(key))parts.push("Measured audio candidates: "+tempo.replace(/\s*·\s*CANDIDATE/i," candidate")+" tempo and "+key.replace(/^Possible:\s*/i,"provisional ")+" tonal centre"+agreement+".");
+ const candidateParts:string[]=[];
+ if(/CANDIDATE/i.test(tempo))candidateParts.push(tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo"));
+ if(/^Possible:/i.test(key))candidateParts.push("provisional "+key.replace(/^Possible:\s*/i,"")+" tonal centre"+agreement);
+ if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
  if(signal.vocalPresencePct!==null)parts.push("Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.");
  if(signal.vocalMedianF0Hz!==null){const midi=Math.round(69+12*Math.log2(signal.vocalMedianF0Hz/440)),notes=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"],register=notes[((midi%12)+12)%12]+(Math.floor(midi/12)-1);parts.push("The stereo master suggests a median register near "+Math.round(signal.vocalMedianF0Hz)+" Hz ("+register+"); listening is needed to confirm whether it is vocal or instrumental.");}
  if(intervals.length)parts.push("Coalesced active phrases: "+intervals.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ")+(intervals.length>6?" and "+(intervals.length-6)+" more":"")+".");
@@ -512,7 +546,8 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  if(!hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null))return "Vocal and arrangement signal: Not measured; no uploaded master audio was supplied.";
  const presence=finite(analysis.vocalPresencePct)?analysis.vocalPresencePct:null;
  const pitch=finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null;
- const phrases=normalizeVocalIntervals(arr(analysis.vocalActivityIntervals));
+ const sections=normalizeArrangementSections(arr(analysis.inferredSections));
+ const phrases=normalizeVocalPhrases(arr(analysis.vocalActivityIntervals),sections,1.5);
  const phraseTimes=phrases.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
  const phraseText=phraseTimes.length?" across active phrases "+phraseTimes.join(", "):"";
  const activity=presence===null?"Vocal-like activity could not be estimated from the master.":"Vocal-like activity spans "+presence.toFixed(1)+"% of the arrangement"+phraseText+".";
