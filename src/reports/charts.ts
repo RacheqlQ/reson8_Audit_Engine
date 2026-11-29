@@ -98,6 +98,7 @@ export function constellationLabelLineCount(row:ChartRow,width:number):number{
  const label=shown(row.value),columnWidth=Math.max(42,(width-36)/2);
  return Math.max(1,Math.ceil(label.length/Math.max(8,Math.floor(columnWidth/8.5))));
 }
+function cleanConstellationLabel(value:string):string{return value.replace(/\s*\((?:fixture|hypothesis)\)\s*/gi,"").replace(/\s+/g," ").trim().slice(0,18);}
 function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
  const heights:number[]=[];
  for(let index=0;index<Math.min(5,rows.length);index+=2){
@@ -508,7 +509,7 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  const visibleRows=rows.slice(0,5),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
  const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
  solidNode(p,cx,cy,23,C.violet);
- text(p,"PRIMARY",cx-12,cy-2,b,4.5,C.violet);
+
  const adjacentRows=visibleRows.slice(1);
  if(adjacentRows.length===0){
   text(p,"No adjacent lanes established",cx-49,cy-34,f,6,C.muted);
@@ -516,14 +517,13 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  // The primary label belongs inside the central node only when there are
  // adjacent nodes. In the empty state, the fallback message owns this space.
  if(adjacentRows.length>0){
-  const primaryLabel=shown(visibleRows[0]?.value);
-  const label=wrap(primaryLabel,b,5.1,38).slice(0,2);
-  label.forEach((line,index)=>text(p,line,cx-b.widthOfTextAtSize(line,5.1)/2,cy+2-index*6,b,5.1,C.white));
+  const primaryLabel=cleanConstellationLabel(shown(visibleRows[0]?.value));
+  text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
  }
  adjacentRows.forEach((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
   solidStrut(p,cx,cy,px,py,color(i+1),3);solidNode(p,px,py,15,color(i+1));
-  const label=shown(row.value).slice(0,18),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
+  const label=cleanConstellationLabel(shown(row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
   const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,px-labelWidth/2));
   const labelY=py+(py>=cy?20:-23);
   text(p,label,labelX,labelY,f,5.2,C.ink);
@@ -533,7 +533,7 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
   const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
   p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.2,color:color(i)});
-  const lines=wrap(shown(row.value),f,5.6,labelWidth-12);
+  const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
 }
