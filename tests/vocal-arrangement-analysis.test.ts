@@ -119,6 +119,11 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const result = segmentArrangement(windows, patterns.length * 9.6, 100);
     expect(result.sections.length).toBeGreaterThan(1);
+    expect(result.sections.map(section => section.label)).toContain("Verse 1");
+    expect(result.sections.map(section => section.label)).toContain("Verse 2");
+    expect(result.sections.map(section => section.label)).toContain("Chorus 1");
+    expect(result.sections.map(section => section.label)).toContain("Chorus 2");
+    expect(result.sections.map(section => section.label)).toContain("Final Chorus");
     for (const section of result.sections.slice(1)) {
       expect(section.startSeconds / 9.6).toBeCloseTo(Math.round(section.startSeconds / 9.6), 5);
     }
