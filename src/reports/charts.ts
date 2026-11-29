@@ -567,7 +567,7 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
  const radarMeasured=input.kind==="radar"?input.rows.slice(0,5).filter(row=>validNumber(row.value)!==null).length:null;
  const partialRadarNote=radarMeasured!==null&&radarMeasured<5?"PARTIAL — "+radarMeasured+"/5 radar axes have source-backed scores; missing axes are omitted, not scored.":null;
- const cleanInput={...input,rows:reconciled.rows,chartState:input.kind==="chain"&&input.evidenceClass==="illustrative"?"PROPOSED":reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+((reconciled.note??partialRadarNote)?" · "+(reconciled.note??partialRadarNote):"")};
+ const cleanInput={...input,rows:reconciled.rows,chartState:input.kind==="chain"&&input.evidenceClass==="illustrative"?"PROPOSED":input.kind==="signal"&&input.evidenceClass==="measured"&&!input.unavailable?"SIGNAL-DERIVED":reconciled.state,chartProvenance:reconciled.provenance,shows:input.shows+((reconciled.note??partialRadarNote)?" · "+(reconciled.note??partialRadarNote):"")};
  const kind=input.kind??"bars",height=chartPanelHeight(kind,cleanInput.rows,input.width??CARD_W),g=drawFrame(page,cleanInput,font,bold,height);
  switch(kind){
   case "sonic":drawSonic(page,cleanInput.rows,font,bold,g);break;
