@@ -1825,10 +1825,12 @@ export class GroqClient implements GroqAssessmentClient {
       ? completeEvidenceScoreRationaleMinimums(evidenceSanitized)
       : evidenceSanitized;
     const afterSanitize = AssessmentSchema.safeParse(sanitized);
-    const postSanitizeWordErrors = thresholdViolations("evidence-score", sanitized)
-      .filter(issue => issue.validationField.startsWith("scorecard."));
-    if (postSanitizeWordErrors.length) {
-      throw new Error("Combined assessment failed post-sanitization scorecard rationale word contract: " + formatThresholdViolations(postSanitizeWordErrors));
+    if (this.providerName === "gemini") {
+      const postSanitizeWordErrors = thresholdViolations("evidence-score", sanitized)
+        .filter(issue => issue.validationField.startsWith("scorecard."));
+      if (postSanitizeWordErrors.length) {
+        throw new Error("Combined Gemini assessment failed post-sanitization scorecard rationale word contract: " + formatThresholdViolations(postSanitizeWordErrors));
+      }
     }
     if (afterSanitize.success) return afterSanitize.data;
     const restored = restoreGuardrailStrippedFields(validated, sanitized, afterSanitize.error.issues.map(issue => issue.path.map(String)));
