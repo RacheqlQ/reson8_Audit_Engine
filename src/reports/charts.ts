@@ -516,7 +516,8 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  // adjacent nodes. In the empty state, the fallback message owns this space.
  if(adjacentRows.length>0){
   const primaryLabel=shown(visibleRows[0]?.value);
-  text(p,primaryLabel.slice(0,16),cx-31,cy-34,b,5.2,C.violet);
+  const label=wrap(primaryLabel,b,5.1,38).slice(0,2);
+  label.forEach((line,index)=>text(p,line,cx-b.widthOfTextAtSize(line,5.1)/2,cy+2-index*6,b,5.1,C.white));
  }
  adjacentRows.forEach((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
