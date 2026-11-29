@@ -718,7 +718,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const tableBottom=top-headerH-rows.length*rowH,summaryTop=tableBottom-10;
  const sourceName=(value:unknown)=>({apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer"} as Record<string,string>)[str(value,"").toLowerCase()]??str(value,"");
  const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No metadata source was checked.";
- const providerNames=arr(e.providerResponses).map(value=>{const item=rec(value);const raw=typeof value==="string"?value.replace(/:\\s*(?:recognized|partial|unavailable|failed).*$/i,""):item.platform??item.provider??item.source??item.name;return sourceName(raw);}).filter(Boolean);
+ const providerNames=arr(e.providerResponses).map(value=>{const item=rec(value);const raw=typeof value==="string"?value.replace(/:\s*(?:recognized|partial|unavailable|failed).*$/i,""):item.platform??item.provider??item.source??item.name;return sourceName(raw);}).filter(Boolean);
  const catalogSources=arr(e.catalogSources).map(value=>rec(value));
  const recognizedSources=catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean);
  const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No provider response was recorded.";
@@ -1158,7 +1158,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const sections=normalizeArrangementSections(arr(vocal.inferredSections)),transitions=normalizeTransitions(arr(vocal.detectedTransitions),sections);
  const keyRaw=buildCoverKeyLabel(input,data),keyLabel=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:data.key.value!==null?"Confirmed: "+keyRaw:/^Provisional:/i.test(keyRaw)?keyRaw:"Provisional: "+keyRaw;
- const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*·\s*CANDIDATE$/i,"").replace(/\s*·\s*CONFIRMED$/i,"");
+ const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*(?:·\s*)?(?:CANDIDATE|CONFIRMED)$/i,"");
  const tempoLabel=tempoRaw==="Not measured"?"Not measured":tempoRaw==="Not determined"?"Not analysed":tempoRaw+(data.tempo.value===null?" CANDIDATE":" CONFIRMED");
  const vocalStatus=!hasMasterAudio?noMasterLabel:vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Detected (inferred)":"Minimal / Instrumental";
  const rows:Array<[string,string,string,string]>=[
