@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildStrengthRiskChartRows, compactChartItemSummary, parseChartMetricValue, strengthRiskItemsForColumn, chartPanelStatus, chartPanelDisplayStatus, chartEvidenceIntegrityErrors, chartPanelHeight, chartPanelLayoutErrors, chartPanelLayoutRects, chartShapeBoundsErrors, countEvidenceLayers, draw3DSolidBar, drawChartPanel, radarScoreDisplayValue, wrapChartSummary, type ChartKind, type ChartRow } from "../src/reports/charts.js";
+import { buildStrengthRiskChartRows, compactChartItemSummary, parseChartMetricValue, strengthRiskItemsForColumn, chartPanelStatus, chartPanelDisplayStatus, chartEvidenceIntegrityErrors, constellationLaneColor, chartPanelHeight, chartPanelLayoutErrors, chartPanelLayoutRects, chartShapeBoundsErrors, countEvidenceLayers, draw3DSolidBar, drawChartPanel, radarScoreDisplayValue, wrapChartSummary, type ChartKind, type ChartRow } from "../src/reports/charts.js";
 import { checkLayout, reconciledAssessmentItems } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture, partialAudioFixture, metadataOnlyFixture, longFormAudioFixture, sampleReportInput } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
@@ -26,7 +26,7 @@ describe("strength and risk chart count reconciliation", () => {
   });
 });
 
-describe("native PDF chart helpers", () => {
+describe("native PDF chart helpers", () => {\n  it("assigns four distinct high-contrast lane colors without reusing the primary color", () => {\n    const lanes = [0, 1, 2, 3].map(constellationLaneColor);\n    expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(4);\n    expect(constellationLaneColor(0)).not.toEqual(constellationLaneColor(1));\n  });
   it("draws a solid bar with distinct isometric top, right, and front faces", () => {
     const calls: Array<{ kind: string; path?: string; options: Record<string, unknown> }> = [];
     const page = {
