@@ -6,6 +6,7 @@ import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLin
 import * as reportV2Render from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { partialAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
@@ -44,6 +45,20 @@ describe("public report language sanitization", () => {
       "Learned audio model: disabled.",
       "Detection model status: disabled.",
     ]) expect(sanitizePublicReportLine(notice)).toBe("");
+  });
+});
+
+describe("cross-section tempo and key consistency", () => {
+  it("replaces contradictory assessment copy with measured candidate values and agreement", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const lines = [
+      ...reportV2Render.buildMandatoryArAnswerLines(input),
+      ...reportV2Render.buildSwotSmartLines(input),
+      ...reportV2Render.buildPositioningLines(input),
+    ].join(" ");
+    expect(lines).toContain("100 BPM candidate tempo");
+    expect(lines).toContain("provisional F# major tonal centre (50% window agreement)");
+    expect(lines).not.toMatch(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus/i);
   });
 });
 
