@@ -228,7 +228,11 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       infoSpy.mockRestore();
     }
     expect(evidenceScoreBudgets.length).toBeGreaterThanOrEqual(2);
-    expect(evidenceScoreBudgets[1]).toBe(1000);
+    // Shared 7,000-token preflight may cap the 1,600-token section ceiling
+    // to the exact remaining headroom. Require a real increase after truncation,
+    // not an impossible fixed allowance that can exceed the total-token budget.
+    expect(evidenceScoreBudgets[1]).toBeGreaterThan(evidenceScoreBudgets[0]);
+    expect(evidenceScoreBudgets[1]).toBeLessThanOrEqual(1600);
     const evidenceBudgets = budgetLogs
       .map(line => { try { return JSON.parse(line); } catch { return null; } })
       .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");

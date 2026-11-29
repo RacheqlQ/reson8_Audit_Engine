@@ -2123,3 +2123,33 @@ describe("Groq usage-calibrated retry headroom", () => {
     expect(scoreBudgets[1]).toBeLessThanOrEqual(2000);
   });
 });
+
+
+describe("Groq JSON-object response-format recovery", () => {
+  it("retries evidence-score without response_format when Groq rejects JSON-object mode", async () => {
+    const scoreFormats: Array<string | undefined> = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        scoreFormats.push(body.response_format?.type);
+        if (body.response_format?.type === "json_object") {
+          return new Response(JSON.stringify({
+            error: {
+              code: "invalid_request_error",
+              type: "invalid_request_error",
+              message: "response_format json_object is not supported for this model",
+            },
+          }), { status: 400 });
+        }
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "JSON-object response-format fixture" }, sonicDna: null });
+
+    expect(result.evidenceLabels).toHaveLength(1);
+    expect(scoreFormats).toEqual(["json_object", undefined]);
+  });
+});
