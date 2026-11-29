@@ -507,9 +507,20 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   "7. Marketing/rollout: ", "8. Next decision trigger: "
  ];
  return intelligence.answers.map((item,index) => {
-  const answer=item.answer.replace(/\\s+/g," ").trim();
+  let answer=item.answer.replace(/\\s+/g," ").trim();
+  if(index===0){
+   const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures);
+   const tempo=finite(audio.tempoCandidateBpm)&&audio.tempoCandidateBpm>=40&&audio.tempoCandidateBpm<=220&&Number(audio.tempoConfidence??rhythm.confidence??1)>0?Number(audio.tempoCandidateBpm)+" BPM candidate tempo":null;
+   const resolution=rec(input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+   const key=resolution.tonic&&resolution.mode&&["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())?"provisional "+resolution.tonic+" "+resolution.mode+" tonal centre ("+(Number(resolution.windowAgreement??audio.keySegmentAgreement??0)*100).toFixed(0)+"% window agreement)":null;
+   const candidates=[tempo,key].filter(Boolean);if(candidates.length)answer=candidates.join("; ")+". "+answer;
+  }
+  if(index===1){
+   const sections=normalizeArrangementSections(arr(rec(rec(input.sonicDna).vocalFeatures).inferredSections));
+   if(sections.length)answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
+  }
   const limit=index===5?92:86;
-  const compact=answer.length>limit?answer.slice(0,limit-3).trimEnd()+"...":answer;
+  const compact=completeCardCopy(answer,limit);
   return (labels[index]??item.question+" ")+compact;
  });
 }
@@ -519,7 +530,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   evidence: rec(input.evidence), sonicDna: rec(input.sonicDna),
   assessment: rec(input.assessment), generatedAt: input.generatedAt
  });
- const compact = (value: string, max = 68) => value.length > max ? value.slice(0, max - 3).trimEnd() + "..." : value;
+ const compact = (value: string, max = 68) => completeCardCopy(value,max);
  const swot = intelligence.swot.map(group =>
   group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
  );
@@ -736,7 +747,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input,data),buildVocalCadenceSummaryLine(input),...buildPositioningLines(input)]},
+  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),buildVocalCadenceSummaryLine(input),...buildPositioningLines(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
 
 
@@ -839,6 +850,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  // The A&R Notes worksheet is temporarily disabled. Human-listening
  // prompts remain in the assessment data but are not rendered as a separate page.
  return pages;
+}
+export function buildReportSectionTitles(input:AuditReportInput,tier:AuditReportTier):string[]{
+ return buildReportSections(input,adaptReportV2(input),tier).map(page=>page.title);
 }
 
 export function metricCardValueLayout(label:string):{fontSize:number;lineHeight:number;maxLines:number;cardHeight:number}{
