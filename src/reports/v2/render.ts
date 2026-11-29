@@ -474,8 +474,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
  const activity=signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
- const register=signal.vocalMedianF0Hz!==null?"Median register estimate is "+signal.vocalMedianF0Hz.toFixed(1)+" Hz; confirm vocal identity by listening.":"";
- return [activity,register].filter(Boolean).join(" ");
+ const register=signal.vocalMedianF0Hz!==null?(()=>{const hz=signal.vocalMedianF0Hz!;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
+ const phrases=normalizeVocalPhrases(signal.vocalActivityIntervals,normalizeArrangementSections(signal.inferredSections));
+ const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("; ")+".":"";
+ return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
