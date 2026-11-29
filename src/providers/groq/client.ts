@@ -967,7 +967,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
   let jsonObjectContentRetries = 0;
   let promptOnlyContentRetries = 0;
   // Ollama Cloud supports JSON mode, not schema-constrained structured outputs.
-  let responseMode: "json_schema" | "json_object" | "prompt_only" = providerName === "groq" ? "json_schema" : "json_object";
+  // Groq's production group has repeatedly received `json_validate_failed` from
+  // the provider's strict-schema decoder. Start that group in JSON-object mode;
+  // the complete schema remains in the prompt and local Zod/word contracts remain
+  // mandatory, so this avoids spending the section deadline on a known 400 path.
+  let responseMode: "json_schema" | "json_object" | "prompt_only" =
+    providerName === "groq" && groupName !== "production" ? "json_schema" : "json_object";
   const cacheGroupName = groupName;
   const providerLabel = providerName === "gemini" ? "Gemini" : providerName === "ollama" ? "Ollama" : "Groq";
   const maxNetworkAttempts = providerName === "gemini" ? MAX_GEMINI_NETWORK_ATTEMPTS : MAX_NETWORK_ATTEMPTS;
@@ -1076,9 +1081,10 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     return false;
   };
 
-  // Recalibrate subsequent retries from Groq's reported prompt usage. The
-  // serialized JSON estimator is intentionally conservative on the first call,
-  // but a same-group retry should not keep reserving tokens the provider did not use.
+  // Recalibrate subsequent retries from provider-reported prompt usage. The
+  // serialized JSON estimator is intentionally conservative on the first call;
+  // Gemini's production telemetry showed 6,555 estimated vs 3,399 actual tokens.
+  // Retrying with the uncalibrated estimate needlessly clips completion headroom.
   let lastReportedPromptTokens: number | null = null;
   let lastReportedPromptBytes: number | null = null;
 
@@ -1195,7 +1201,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const serializedPromptBytes = new TextEncoder().encode(JSON.stringify({
       messages, response_format: requestBody.response_format,
     })).length;
-    if (providerName === "groq" && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
+    if ((providerName === "groq" || providerName === "gemini")
+        && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
       const usageCalibratedEstimate = Math.ceil(
         (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.25,
       ) + 128;
@@ -1206,13 +1213,11 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // telemetry is useful for diagnostics but must never be used to reserve
     // LESS input headroom than that estimator requires; doing so allowed
     // estimatedInput + completion to exceed the provider-specific ceiling on large evidence payloads.
-    // Once Groq has reported prompt usage for this exact request shape, use
-    // the usage-calibrated projection (with its 25% safety margin and framing
-    // reserve) for subsequent retries. Taking Math.max with the byte heuristic
-    // here nullifies calibration on large JSON prompts and can strand retries
-    // at the same tiny completion allowance even after successful compaction.
-    // Before the first usage report, retain the conservative byte-based estimate.
-    const enforcedInputTokens = providerName === "groq"
+    // Once Groq or Gemini has reported prompt usage for this exact request shape,
+    // use the usage-calibrated projection (25% safety margin + 128 framing tokens)
+    // for subsequent retries. The first request remains on the conservative
+    // byte-based estimate; no provider request can exceed the configured ceiling.
+    const enforcedInputTokens = (providerName === "groq" || providerName === "gemini")
       && lastReportedPromptTokens !== null
       && lastReportedPromptBytes !== null
       ? estimatedInputTokens
@@ -1455,7 +1460,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // assuming a specific token-usage field name.
     const reasoningContentPresent = payload.choices?.[0]?.message?.reasoning != null;
     console.info(JSON.stringify({ provider: providerName, event: "response_usage", group: groupName, estimatedInputTokens, usageStatus: actualUsage.status, actualPromptTokens: actualUsage.promptTokens, actualCompletionTokens: actualUsage.completionTokens, actualTotalTokens: actualUsage.totalTokens, actualReasoningTokens: reasoningTokens, reasoningContentPresent }));
-    if (providerName === "groq" && actualUsage.status === "reported" && actualUsage.promptTokens !== null) {
+    if ((providerName === "groq" || providerName === "gemini")
+        && actualUsage.status === "reported" && actualUsage.promptTokens !== null) {
       lastReportedPromptTokens = actualUsage.promptTokens;
       lastReportedPromptBytes = serializedPromptBytes;
     }
