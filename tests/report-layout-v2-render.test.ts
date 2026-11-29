@@ -17,8 +17,10 @@ describe("Phillo report prose normalization", () => {
     const swot = reportV2Render.buildSwotSmartLines(input);
     const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect([...positioning, ...swot].join(" ")).not.toContain("...");
-    expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy/i);
-    expect(vocal).toMatch(/stereo master|uploaded recording|not measured/i);
+    expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
+    expect(vocal).toMatch(/Vocal-like activity spans 41\.4%/i);
+    expect(vocal).toMatch(/median register estimate is 175 Hz \(F3\)/i);
+    expect(vocal).toMatch(/stereo master/i);
   });
 });
 
