@@ -205,6 +205,46 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
  for(const line of provenance){page.drawText(line,{x:x+pad,y:cy,size:provenanceFont,font:fonts.italic,color:C.muted});cy-=provenanceLine;}
  return height;
 }
+function drawStructuredReportTable(page:PDFPage,top:number,title:string,headers:string[],rows:string[][],fonts:Fonts):number{
+ if(!rows.length)return 0;
+ const x=M,width=W-2*M,headerH=18,rowH=27,height=headerH+rows.length*rowH+18;
+ if(top-height<78)return 0;
+ const y=top-height,usable=width-16;
+ page.drawRectangle({x,y,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
+ page.drawText(title.toUpperCase(),{x:x+10,y:top-14,size:6.8,font:fonts.bold,color:C.gold});
+ const tableTop=top-24,colWidths=headers.length===3?[width*.22,width*.43,width*.35]:headers.map(()=>width/headers.length);
+ let cx=x+8;
+ headers.forEach((header,index)=>{page.drawRectangle({x:cx,y:tableTop-headerH,width:colWidths[index]!,height:headerH,color:C.charcoal});drawWrapped(page,header,cx+5,tableTop-11,colWidths[index]!-10,fonts.bold,5.4,C.white,6);cx+=colWidths[index]!;});
+ rows.forEach((row,rowIndex)=>{const rowTop=tableTop-headerH-rowIndex*rowH;let cellX=x+8;page.drawRectangle({x:cellX,y:rowTop-rowH,width:usable,height:rowH,color:rowIndex%2?C.paper:C.white,borderColor:C.line,borderWidth:.35);row.forEach((value,col)=>{drawWrapped(page,value,cellX+5,rowTop-8,colWidths[col]!-10,fonts.regular,5.2,C.ink,6);cellX+=colWidths[col]!;});});
+ return height;
+}
+function drawMasterSignalTable(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),signed=(v:unknown)=>finite(v)?(v>0?"+":"")+v.toFixed(1):"";
+ const rows=[
+  finite(audio.integratedLoudnessLufs??audio.loudnessLufs)?["Integrated loudness",signed(audio.integratedLoudnessLufs??audio.loudnessLufs)+" LUFS","Measured from uploaded master"]:null,
+  finite(audio.truePeakDbfs)?["True peak",signed(audio.truePeakDbfs)+" dBFS vs. -1.0 dBTP target","Check delivery specification"]:null,
+  finite(audio.rmsLevelDbfs??audio.rmsDbfs)?["RMS",signed(audio.rmsLevelDbfs??audio.rmsDbfs)+" dBFS","Measured from uploaded master"]:null,
+  finite(audio.loudnessRangeLu)?["LRA",audio.loudnessRangeLu.toFixed(1)+" LU","Measured from uploaded master"]:null,
+  finite(analysis.vocalBandEnergyDbfs)?["Vocal-band energy",signed(analysis.vocalBandEnergyDbfs)+" dBFS","Signal-derived; not a stem measurement"]:null
+ ].filter((row):row is string[]=>row!==null);
+ return drawStructuredReportTable(page,top,"Master signal & delivery headroom",["Metric","Measured value","Review note"],rows,fonts);
+}
+function drawPlaylistPitchMatrix(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const promotion=rec(rec(input.assessment).promotionPlan),categories=arr(promotion.playlistCategories).map(v=>str(v,"")).filter(Boolean).slice(0,3),angles=arr(promotion.pitchingAngles).map(v=>firstCompleteSentence(str(v,""))).filter(Boolean);
+ const rows=categories.map((category,index)=>[category,angles[index]??angles[0]??"Prepare a concise, source-backed lane pitch.","Research target only; no placement or curator response is verified."]);
+ return drawStructuredReportTable(page,top,"DSP playlist & pitch matrix",["Playlist archetype","Pitch angle","Verification"],rows,fonts);
+}
+function drawExecutionVerificationTable(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const execution=rec(rec(input.assessment).executionPlan),kpis=arr(rec(input.marketPlacement?.commercialStrategy).kpis).map(v=>rec(v));
+ const rows:[string,string,string][]=[
+  ["Days 1–30",firstCompleteSentence(str(execution.days30,"Confirm identity, rights and approved master.")),"Attach dated evidence; do not estimate unavailable metrics."],
+  ["Days 31–60",firstCompleteSentence(str(execution.days60,"Prepare approved assets and delivery.")),"Record source, date and completion evidence."],
+  ["Days 61–90",firstCompleteSentence(str(execution.days90,"Review source-backed outcomes and decide next step.")),"Compare like-for-like reporting windows; document gaps."]
+ ];
+ for(const item of kpis.slice(0,2))rows.push([str(item.metric,"Verification gate"),str(item.target,"Target not supplied"),str(item.verification,"Verify against source records.")]);
+ return drawStructuredReportTable(page,top,"30/60/90-day execution & verification gates",["Window / gate","Action or target","Verification"],rows.slice(0,5),fonts);
+}
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
  page.drawText(title.slice(0,42),{x:M,y:27,size:6.5,font:fonts.regular,color:C.muted});
@@ -1338,6 +1378,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
     y-=axesHeight+5;
    }
+   if(spec.title==="Production and arrangement guidance"){const h=drawMasterSignalTable(page,input,fonts,y-4);y-=h? h+7:0;}
+   else if(spec.title==="Promotion and campaign strategy"){const h=drawPlaylistPitchMatrix(page,input,fonts,y-4);y-=h? h+7:0;}
+   else if(spec.title==="30 / 60 / 90-day execution plan"){const h=drawExecutionVerificationTable(page,input,fonts,y-4);y-=h? h+7:0;}
    if(y<76)throw new Error("Report v2 narrative page content exceeds safe footer clearance: "+spec.title);
   }else if(spec.kind==="axes"||spec.kind==="comparables"||spec.kind==="moments"){
    let y=H-92;for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:spec.kind==="moments"?(b.label.includes("Risk")?C.coral:C.teal):C.gold,provenance:b.provenance});y-=h+8;}

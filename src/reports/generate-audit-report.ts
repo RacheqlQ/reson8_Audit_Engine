@@ -466,10 +466,13 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    :[];
   const count=(status:string)=>sources.filter((item)=>String(item.status??"").toLowerCase()===status).length;
   const recognized=count("recognized"),partial=count("partial"),unavailable=Math.max(0,sources.length-recognized-partial);
+  const recognizedProviders=sources.filter(item=>String(item.status??"").toLowerCase()==="recognized").map(item=>String(item.provider??item.platform??item.source??"")).filter(Boolean);
+  const recognizedLabel=recognizedProviders.length?"Recognized ("+recognizedProviders.map(value=>value.replace(/_/g," ")).join(", ")+")":"Recognized";
   return [{title:"Music platform coverage",kind:"bars",evidenceClass:"provider-recognized",unavailable:sources.length===0,rows:[
-   {label:"Recognized",value:recognized},
+   {label:recognizedLabel,value:recognized},
    {label:"Partial",value:partial},
    {label:"Unavailable",value:unavailable},
+   {label:"Unchecked / pending",value:"Total platform coverage not enumerated"},
   ],shows:sources.length
    ?"Provider lookup outcomes across the submitted track links."
    :"No submitted DSP provider lookup outcomes were recorded; coverage is unavailable, not zero.",
