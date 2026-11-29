@@ -80,6 +80,22 @@ describe("GET /health", () => {
 });
 
 describe("GET /ready", () => {
+  it("reports database dependency failure without changing the liveness response", async () => {
+    const app = buildServer({
+      checkDatabaseReadiness: async () => { throw new Error("database unavailable"); },
+      createJobDependencies: () => deps(),
+    } as any);
+    const health = await app.inject({ method: "GET", url: "/health" });
+    const ready = await app.inject({ method: "GET", url: "/ready" });
+    expect(health.statusCode).toBe(200);
+    expect(ready.statusCode).toBe(503);
+    expect(ready.json()).toMatchObject({
+      status: "not_ready",
+      checks: { database: "unavailable" },
+    });
+    await app.close();
+  });
+
   it("keeps liveness healthy while reporting missing assessment providers as not ready", async () => {
     for (const key of ["GROQ_API_KEY", "GROQ_API", "GEMINI_API_KEY", "OLLAMA_API_KEY"]) vi.stubEnv(key, "");
     const app = buildServer({
