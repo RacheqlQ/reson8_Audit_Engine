@@ -269,7 +269,7 @@ function completeEvidenceScoreRationaleMinimums(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const scorecard = (value as Record<string, unknown>).scorecard;
   if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard)) return value;
-  const caveat = "This assessment remains limited to the supplied evidence; missing measurements and commercial records are not inferred.";
+  const caveat = "The available material is limited to the submitted sources; verify any additional observations independently before relying on them.";
   const dimensions = ["tempoLaneFit", "rhythmicConsistency", "tonalConsensus", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]
     .map(key => ({ key, value: (scorecard as Record<string, unknown>)[key] }))
     .filter(entry => entry.value && typeof entry.value === "object" && !Array.isArray(entry.value))
