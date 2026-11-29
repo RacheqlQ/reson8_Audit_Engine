@@ -30,7 +30,8 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2013\u2014]/g,"-")
   .replace(/\bIntra\/Outro\b/g,"Intro/Outro")
-  .replace(/\u2026/g,"...")
+  .replace(/\u2026/g,".")
+  .replace(/\.{3,}/g,".")
   .replace(/→/g,"->")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
@@ -58,7 +59,16 @@ function normalizeArrangementSections(values:unknown[],minimumSectionSeconds=12)
    if(previous.label!==label&&label==="Final chorus")previous.label=label;
   }else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
- return merged.slice(0,9).map((item,index)=>({...item,index:index+1}));
+ const capped=merged.slice(0,9);
+ if(merged.length>9&&capped.length===9)capped[8]!.endSeconds=merged[merged.length-1]!.endSeconds;
+ return capped.map((item,index)=>({...item,index:index+1}));
+}
+function normalizeTransitions(values:unknown[],minimumGapSeconds=12):Array<Record<string,unknown>>{
+ const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds))
+  .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
+ const result:Array<Record<string,unknown>>=[];
+ for(const item of sorted){const previous=result[result.length-1];if(!previous||Number(item.timestampSeconds)-Number(previous.timestampSeconds)>=minimumGapSeconds)result.push(item);}
+ return result.slice(0,8).map((item,index)=>({...item,id:"T"+(index+1)}));
 }
 
 function completeCardCopy(value:string,max=150):string{
@@ -172,7 +182,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,audio);
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),intervals=hasMasterAudio?arr(vocal.vocalActivityIntervals).slice(0,64).map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds):[];
+ const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),intervals=hasMasterAudio?normalizeVocalIntervals(arr(vocal.vocalActivityIntervals)):[];
  const tonal=rec(input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=tonal.mode==="major"||tonal.mode==="minor"?String(tonal.mode):"";
  const emotionalFrame=mode==="minor"?"tension-to-release":mode==="major"?"bright lift-to-release":"contrast-to-payoff";
@@ -389,7 +399,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
   checks.push("Listen to signal-active intervals "+intervals+" and decide whether each contains a human vocal or an instrument; verify the F0 candidate range.");
  }else checks.push("No vocal-band activity interval was detected; listen across the full master before assigning a vocal label.");
  if(signal.detectedTransitions.length){
-  const transitions=signal.detectedTransitions.slice(0,4).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds)+" "+item.fromLabel+" to "+item.toLabel+" ("+item.reason+")").join("; ");
+  const transitions=normalizeTransitions(signal.detectedTransitions).slice(0,4).map(item=>String(item.id)+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" to "+String(item.toLabel??"Section")+" ("+String(item.reason??"Section change")+")").join("; ");
   checks.push("Review transition markers "+transitions+" and confirm, revise or reject each provisional section label.");
  }else checks.push("No discrete structural transition crossed the provisional thresholds; confirm the arrangement arc by listening.");
  if(signal.vocalMedianF0Hz!==null)checks.push("Check whether the median "+signal.vocalMedianF0Hz.toFixed(1)+" Hz F0 candidate is a vocal fundamental or an instrumental harmonic.");
@@ -459,7 +469,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  if(!hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null))return "Vocal and arrangement signal: Not measured; no uploaded master audio was supplied.";
  const presence=finite(analysis.vocalPresencePct)?analysis.vocalPresencePct:null;
  const pitch=finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null;
- const phrases=arr(analysis.vocalActivityIntervals).map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds);
+ const phrases=normalizeVocalIntervals(arr(analysis.vocalActivityIntervals));
  const phraseText=phrases.length?" across "+Math.min(8,phrases.length)+" coalesced active phrases":"";
  const activity=presence===null?"Signal-derived mid-band activity was not measurable.":"Signal-derived mid-band activity appears in "+presence.toFixed(1)+"% of analysed windows"+phraseText+".";
  const periodicity=pitch===null?"No stable periodicity estimate is available.":"The median periodicity estimate is "+Math.round(pitch)+" Hz (F3-equivalent); this is not a validated singer pitch.";
@@ -850,7 +860,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
- const transitions=hasMasterAudio?arr(analysis.detectedTransitions).map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)).slice(0,3):[];
+ const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions)).slice(0,3):[];
  const intervals=hasMasterAudio?normalizeVocalIntervals(arr(analysis.vocalActivityIntervals)):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
@@ -989,7 +999,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(sonic).length?sonic:null);
  const duration=finite(sonic.durationSeconds)?sonic.durationSeconds:null;
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
- const sections=arr(vocal.inferredSections),transitions=arr(vocal.detectedTransitions);
+ const sections=normalizeArrangementSections(arr(vocal.inferredSections)),transitions=normalizeTransitions(arr(vocal.detectedTransitions));
  const keyRaw=buildRecordingOverviewKeyLabel(data),keyLabel=data.key.value!==null?"Confirmed: "+keyRaw:/^Provisional:/i.test(keyRaw)?keyRaw:keyRaw==="Unavailable"?"Unavailable":"Provisional: "+keyRaw;
  const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*·\s*CANDIDATE$/i,"").replace(/\s*·\s*CONFIRMED$/i,"");
  const tempoLabel=tempoRaw==="Not determined"?"Not analysed":tempoRaw+(data.tempo.value===null?" CANDIDATE":" CONFIRMED");
