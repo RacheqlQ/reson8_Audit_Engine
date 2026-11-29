@@ -127,11 +127,13 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  return "Not determined";
 }
 export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):string{
- const harmonic=rec(rec(input.sonicDna).harmonicFeatures);
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna),dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
+ if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
+ const harmonic=rec(audio.harmonicFeatures);
  // The adapted resolution is the report's canonical tonal state. Prefer it to
  // legacy key strings and raw candidate guardrails so the cover cannot diverge
  // from the recording overview or Circle of Fifths when legacy fields are stale.
- const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??rec(input.sonicDna).tonalResolution);
+ const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,"");
  const mode=str(resolution.mode,"");
  if(resolution.status==="UNAVAILABLE"){const evidence=rec(input.evidence),dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));return dspOnly&&!hasSubmittedMasterAudio(evidence,rec(input.sonicDna))?"Not measured":"Unavailable";}
@@ -146,23 +148,25 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  return "Not determined";
 }
 export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):string {
- const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
- if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
- const evidence=rec(input.evidence),dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
+ const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict),evidence=rec(input.evidence);
+ const dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
+ if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  if(candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · CANDIDATE";
  return "Not determined";
 }
 function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
- const hasAudio=hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna));
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna),hasAudio=hasSubmittedMasterAudio(evidence,audio);
+ const dspOnly=evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data);
- const resolution=rec(data.tonalResolution??input.tonalResolution??rec(input.sonicDna).tonalResolution);
+ const resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
  const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
- if(!hasAudio)return value
-  .replace(/tempo (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)/gi,"tempo not measured (no uploaded master audio)")
-  .replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)/gi,"key not measured (no uploaded master audio)")
-  .replace(/tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,"tonal centre not measured (no uploaded master audio)");
+ if(!hasAudio&&!dspOnly)return value;
+ if(!hasAudio&&dspOnly)return value
+  .replace(/tempo (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)/gi,"tempo not measured (DSP link only; no uploaded master audio)")
+  .replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)/gi,"key not measured (DSP link only; no uploaded master audio)")
+  .replace(/tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,"tonal centre not measured (DSP link only; no uploaded master audio)");
  let result=value;
  if(/CANDIDATE/i.test(tempo)){
   const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate");
