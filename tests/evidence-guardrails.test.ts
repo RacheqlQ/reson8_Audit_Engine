@@ -46,6 +46,24 @@ describe("Phillo evidence guardrails", () => {
     expect(sanitized.humanListeningChecklist).toEqual(prompts);
   });
 
+  it("preserves proposed playlist archetype labels while sanitizing unsupported genre claims", () => {
+    const categories = [
+      "Contemporary Afro Soul Vibes",
+      "Late Night R and B Essentials",
+      "Global African Soundscapes",
+    ];
+    const result = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      promotionPlan: { ...baseAssessment.promotionPlan, playlistCategories: categories },
+    }, {
+      bpm: null,
+      tempoConfidence: 0,
+      genreClassification: { primaryGenre: null, abstained: true },
+    }, {});
+    expect(result.promotionPlan.playlistCategories).toEqual(categories);
+    expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+  });
+
   it("rejects zero-confidence tempo even when a BPM value is present", () => {
     expect(isReliableTempo({ bpm: 156, tempoConfidence: 0, rhythmFeatures: { status: "measured" } })).toBe(false);
   });
