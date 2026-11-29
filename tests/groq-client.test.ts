@@ -85,6 +85,36 @@ describe("Groq strict-schema compatibility recovery", () => {
   });
 });
 
+describe("Gemini narrative threshold recovery", () => {
+  it("asks for a clear word-count safety margin after a narrative field misses its minimum", async () => {
+    let narrativeCalls = 0;
+    let correction = "";
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative") {
+        narrativeCalls++;
+        if (narrativeCalls > 1) correction = String(payload.correction ?? "");
+        if (narrativeCalls === 1) {
+          const value = p("narrative");
+          value.creativeIdentity = Array.from({ length: 33 }, (_, index) => "identity" + index).join(" ");
+          return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+        }
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini Narrative Repair Fixture" }, sonicDna: null });
+
+    expect(narrativeCalls).toBe(2);
+    expect(correction).toContain("creativeIdentity must contain at least 35 words");
+    expect(correction).toContain("executiveSummary must contain at least 45 words");
+    expect(correction).toContain("at least 12 words above its stated minimum");
+    expect(result.creativeIdentity.trim().split(/\\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
+  });
+});
+
 describe("GroqClient section groups",()=>{
  it("spells out the narrative minimums and corrects an under-length strengths array",async()=>{
   let narrativeCalls=0;
@@ -1882,6 +1912,27 @@ function assertSharedBudgetRespected(mock: ReturnType<typeof vi.fn>): void {
 }
 
 describe("Groq mode-preserving recovery (production truncation regression)", () => {
+  it("starts evidence-score in locally validated JSON-object mode to avoid Groq strict-schema HTTP 400", async () => {
+    const scoreFormats: string[] = [];
+    const groupsSeen = new Set<string>();
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      groupsSeen.add(payload.sectionGroup);
+      if (payload.sectionGroup === "evidence-score") scoreFormats.push(body.response_format?.type);
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Evidence Score Compatibility Fixture" }, sonicDna: null });
+
+    expect(result.evidenceLabels).toHaveLength(1);
+    expect(scoreFormats).toEqual(["json_object"]);
+    expect([...groupsSeen].sort()).toEqual([...ALL_SECTION_GROUPS].sort());
+    assertSharedBudgetRespected(mock);
+  });
+
+
   it("keeps strict JSON-schema mode across repeated narrative truncation and completes all nine sections", async () => {
     const narrativeFormats: string[] = [];
     const narrativeBudgets: number[] = [];
@@ -1916,7 +1967,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     assertSharedBudgetRespected(mock);
   });
 
-  it("keeps strict JSON-schema mode when a non-narrative section truncates, without dropping later sections", async () => {
+  it("keeps locally validated JSON-object mode when evidence-score truncates, without dropping later sections", async () => {
     const scoreFormats: string[] = [];
     const scoreBudgets: number[] = [];
     const groupsSeen = new Set<string>();
@@ -1938,7 +1989,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
       .assess({ evidence: { artist: "Score Truncation Fixture" }, sonicDna: null });
 
     expect(result.evidenceLabels).toHaveLength(1);
-    expect(scoreFormats).toEqual(["json_schema", "json_schema"]);
+    expect(scoreFormats).toEqual(["json_object", "json_object"]);
     expect(scoreBudgets[1]).toBeGreaterThan(scoreBudgets[0]);
     expect([...groupsSeen].sort()).toEqual([...ALL_SECTION_GROUPS].sort());
     assertSharedBudgetRespected(mock);
