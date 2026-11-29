@@ -505,12 +505,18 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Vocal-band energy",value:hasAudio?signed(vocal.vocalBandEnergyDbfs,"dBFS"):"Not measured",rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
- if(title==="Creative identity and A&R positioning")return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows:[{label:"Primary lane",value:a.aAndRPositioning.primaryLane},...a.aAndRPositioning.adjacentLanes.slice(0,3).map(v=>({label:"Adjacent lane",value:v}))],shows:"The stated primary and adjacent lane hypotheses.",cantShow:"Measured genre distance, verified market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
+ if(title==="Creative identity and A&R positioning"){
+  const rawPositioning=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).aAndRPositioning as Record<string,unknown>|undefined):undefined)??{};
+  const primaryLane=String(rawPositioning.primaryLane??a.aAndRPositioning.primaryLane??"").trim();
+  const adjacentLanes=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes.map(value=>String(value).trim()).filter(Boolean):a.aAndRPositioning.adjacentLanes;
+  return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows:[{label:"Primary lane",value:primaryLane},...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent lane",value}))],shows:"The stated primary and adjacent lane hypotheses.",cantShow:"Measured genre distance, verified market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
+ }
  if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
  if(title==="Strengths and creative leverage")return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(reconciledAssessmentItems(a.strengths),reconciledAssessmentItems(a.risks),10),shows:"Counts of all documented strengths and risks in the assessment; displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
  if(title==="Promotion plan")return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[{label:"Content",value:"Approved short-form excerpt"},{label:"Discovery",value:"Research proposed DSP playlist archetypes; no provider shortlist or placement is implied."},{label:"Listener action",value:"Review attributable source-reported responses when reporting becomes available."},{label:"3 short-form edits",value:"Three approved cutdowns, subject to rights and asset approval."},{label:"Clean instrumental",value:"One instrumental version if rights and production permit."},{label:"Artwork & metadata pack",value:"Approved artwork and verified artist, title, version, album and release details."}],shows:"An illustrative content-to-discovery-to-response pathway and proposed post-release deliverables.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["reportTemplates.discoveryPathway.v1"]}];
  if(title==="Promotion and campaign strategy"){
-  const categories=Array.isArray(a.promotionPlan?.playlistCategories)?a.promotionPlan.playlistCategories.map(value=>String(value)).filter(Boolean):[];
+  const rawPromotion=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).promotionPlan as Record<string,unknown>|undefined):undefined)??{};
+  const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value)).filter(Boolean):Array.isArray(a.promotionPlan?.playlistCategories)?a.promotionPlan.playlistCategories.map(value=>String(value)).filter(Boolean):[];
   // Keep the matrix evidence class aligned with its actual source. The rows
   // are assessment-derived hypotheses; do not attach a marketPlacement
   // reference to an illustrative template or claim external verification.
@@ -520,7 +526,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="30 / 60 / 90-day execution plan"){
   // This is a proposed execution template, not a record of completed KPIs.
   // Keep every row template-backed so the evidence class and references agree.
-  return [{title:"30 / 60 / 90-day execution & verification gates",kind:"timeline",evidenceClass:"illustrative",rows:[
+  return [{title:"30 / 60 / 90-day execution & verification gates",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
    {label:"Days 1–30",value:"Verify master, rights and identity"},
    {label:"Days 31–60",value:"Prepare approved assets and delivery"},
    {label:"Days 61–90",value:"Review evidence and decide next step"},
