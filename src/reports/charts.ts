@@ -9,7 +9,7 @@ export interface ChartRow {
   proportion?: number | null;
   group?: "strength" | "risk";
 }
-export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal";
+export type ChartKind = "bars" | "sonic" | "spectrum" | "constellation" | "layers" | "tension" | "timeline" | "chain" | "radar" | "signal" | "matrix";
 export type ChartEvidenceClass = "measured" | "provider-recognized" | "inferred" | "assessment-derived" | "illustrative";
 export interface ChartPanelInput {
   title: string; rows: ChartRow[]; shows: string; cantShow: string; evidenceRefs?: string[];
@@ -114,6 +114,7 @@ export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
  if(kind==="signal")return 190;
+ if(kind==="matrix")return 190;
  if(kind==="chain")return 260;
  if(kind==="bars")return 205;
  return 190;
@@ -540,6 +541,17 @@ function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
  const col=[g.x+12,g.x+180],gateRows=rows.slice(3,7);
  gateRows.forEach((row,index)=>{const yy=tableTop-13-index*10;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:9,color:C.paper,opacity:.8});text(p,row.label.slice(0,34),col[0],yy,b,5.1,C.ink);wrap(shown(row.value),f,4.9,250).slice(0,1).forEach(line=>text(p,line,col[1],yy,f,4.9,C.muted));});
 }
+function drawMatrix(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
+ const columns=[g.x+12,g.x+158,g.x+326],headers=["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"];
+ headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.1,C.muted));
+ rows.slice(0,3).forEach((row,index)=>{
+  const top=g.contentTop-24-index*39;
+  if(index%2===0)p.drawRectangle({x:g.x+8,y:top-31,width:g.width-16,height:35,color:C.paper,opacity:.8});
+  wrap(row.label,f,5.6,136).slice(0,2).forEach((line,j)=>text(p,line,columns[0],top-j*7,f,5.6,C.ink));
+  wrap(shown(row.value),f,5.4,158).slice(0,3).forEach((line,j)=>text(p,line,columns[1],top-j*7,f,5.4,C.ink));
+  wrap(row.rationale??"Check current fit and submission route; no placement is implied.",f,5.1,170).slice(0,3).forEach((line,j)=>text(p,line,columns[2],top-j*7,f,5.1,C.muted));
+ });
+}
 function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const columns=[g.x+13,g.x+166,g.x+315],headers=["MASTER MEASUREMENT","OBSERVED VALUE","DELIVERY CHECK"];
  headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.2,C.muted));
@@ -579,6 +591,7 @@ export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,b
   case "timeline":drawTimeline(page,cleanInput.rows,font,bold,g);break;
   case "chain":drawChain(page,cleanInput.rows,font,bold,g);break;
   case "signal":drawSignal(page,cleanInput.rows,font,bold,g);break;
+  case "matrix":drawMatrix(page,cleanInput.rows,font,bold,g);break;
   default:drawBars(page,cleanInput.rows,font,bold,g);
  }
 }
