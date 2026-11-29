@@ -4374,7 +4374,7 @@ export const philloAuditInput = {
       "playlistCategories": [
         "Contemporary Afro Soul Vibes",
         "Late Night R and B Essentials",
-        "Global African Independent Discoveries"
+        "Global African Soundscapes"
       ]
     },
     "commercialRead": {

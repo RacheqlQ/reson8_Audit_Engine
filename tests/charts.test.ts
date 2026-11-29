@@ -1,9 +1,26 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildStrengthRiskChartRows, compactChartItemSummary, parseChartMetricValue, strengthRiskItemsForColumn, chartPanelStatus, chartPanelDisplayStatus, chartEvidenceIntegrityErrors, chartPanelHeight, chartPanelLayoutErrors, chartPanelLayoutRects, chartShapeBoundsErrors, countEvidenceLayers, draw3DSolidBar, drawChartPanel, radarScoreDisplayValue, wrapChartSummary, type ChartKind, type ChartRow } from "../src/reports/charts.js";
+import { buildStrengthRiskChartRows, compactChartItemSummary, parseChartMetricValue, strengthRiskItemsForColumn, chartPanelStatus, chartPanelDisplayStatus, chartEvidenceIntegrityErrors, constellationLaneColor, chartPanelHeight, chartPanelLayoutErrors, chartPanelLayoutRects, chartShapeBoundsErrors, countEvidenceLayers, draw3DSolidBar, drawChartPanel, radarScoreDisplayValue, wrapChartSummary, type ChartKind, type ChartRow } from "../src/reports/charts.js";
 import { checkLayout, reconciledAssessmentItems } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture, partialAudioFixture, metadataOnlyFixture, longFormAudioFixture, sampleReportInput } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
+
+describe("DSP playlist matrix layout", () => {
+  it("keeps the third Global African Soundscapes row above the WHAT IT SHOWS divider", () => {
+    const rows: ChartRow[] = [
+      { label: "Late Night R and B Essentials", value: "Human-reviewed hook", rationale: "Verify current editorial fit." },
+      { label: "Afro-R&B New Releases", value: "Human-reviewed hook", rationale: "Verify current editorial fit." },
+      { label: "Global African Soundscapes", value: "Human-reviewed hook", rationale: "Verify current editorial fit." },
+    ];
+    const rects = chartPanelLayoutRects("matrix", rows);
+    const thirdRow = rects.find(rect => rect.id === "label-matrix-row-2-0");
+    const divider = rects.find(rect => rect.id === "shape-caption-divider");
+    expect(thirdRow).toBeDefined();
+    expect(divider).toBeDefined();
+    expect(thirdRow!.y).toBeGreaterThan(divider!.y + divider!.height);
+    expect(chartPanelLayoutErrors("matrix", rows)).toEqual([]);
+  });
+});
 
 describe("strength and risk chart count reconciliation", () => {
   it("retains complete source counts while limiting visible detail to ten items per group", () => {
@@ -27,6 +44,11 @@ describe("strength and risk chart count reconciliation", () => {
 });
 
 describe("native PDF chart helpers", () => {
+  it("assigns four distinct high-contrast lane colors without reusing the primary color", () => {
+    const lanes = [0, 1, 2, 3].map(constellationLaneColor);
+    expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(4);
+    expect(constellationLaneColor(0)).not.toEqual(constellationLaneColor(1));
+  });
   it("draws a solid bar with distinct isometric top, right, and front faces", () => {
     const calls: Array<{ kind: string; path?: string; options: Record<string, unknown> }> = [];
     const page = {

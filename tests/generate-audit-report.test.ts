@@ -152,6 +152,12 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(report).not.toContain("Assessment confidence");
   expect(chartLayoutIssuesForReport(input)).toEqual([]);
  });
+ it("omits empty partial and unavailable counts from the platform results chart",()=>{
+  const input=structuredClone(fullAudioFixture) as AuditReportInput;
+  input.evidence.catalogSources=[{platform:"apple_music",catalogId:"am-1",canonicalUrl:"https://music.apple.com/us/album/song/1?i=2",status:"recognized",error:null}];
+  const coverage=chartsForSection(input,"Identity and source reconciliation")[0];
+  expect(coverage?.rows.map(row=>row.label)).toEqual(["Recognized · Apple Music","Unchecked / pending · total not enumerated"]);
+ });
  it("keeps automatic ISRC lookup attempts out of submitted DSP coverage and the evidence chain",()=>{
    const input=structuredClone(fullAudioFixture) as AuditReportInput;
    input.evidence={

@@ -1,9 +1,45 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, normalizeCircleNote } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
+
+describe("vocal phrase badge formatting", () => {
+  it("merges a short breath gap but preserves the following macro-section boundary", () => {
+    const phrases = normalizeVocalPhrases(
+      [
+        { startSeconds: 0, endSeconds: 8 },
+        { startSeconds: 9, endSeconds: 19 },
+        { startSeconds: 19, endSeconds: 40 },
+      ],
+      [
+        { label: "Intro", startSeconds: 0, endSeconds: 9 },
+        { label: "Verse 1", startSeconds: 9, endSeconds: 19 },
+        { label: "Chorus 1", startSeconds: 19, endSeconds: 40 },
+      ],
+    );
+    expect(phrases).toEqual([
+      { startSeconds: 0, endSeconds: 19 },
+      { startSeconds: 19, endSeconds: 40 },
+    ]);
+  });
+});
+
+describe("PDF copy normalization regressions", () => {
+  it("repairs the reported typography defects without altering evidence labels", () => {
+    const copy = normalizePdfText("100 BPM. RMS-13.2 dBFS; source-retumed anly; Tums possible; emotional tum; cat catalog fragmentation; release release details fields; supported.5,");
+    expect(copy).toContain("100 BPM");
+    expect(copy).toContain("RMS -13.2 dBFS");
+    expect(copy).toContain("source-returned only");
+    expect(copy).toContain("Turns possible");
+    expect(copy).toContain("emotional turn");
+    expect(copy).toContain("catalog fragmentation");
+    expect(copy).toContain("release details fields");
+    expect(copy).toContain("supported,");
+    expect(copy).not.toMatch(/source-retumed|\banly\b|Tums possible|emotional tum|cat catalog|release release|supported\.5/i);
+  });
+});
 
 describe("Phillo signal and cover rendering regressions", () => {
   it("keeps DSP-link-only reports free of uploaded-master measurements", () => {
@@ -345,7 +381,7 @@ describe("v2 cover tempo label", () => {
       },
     };
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM · CANDIDATE");
+    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM CANDIDATE");
   });
 });
 

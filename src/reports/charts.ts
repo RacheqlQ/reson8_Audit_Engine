@@ -207,6 +207,16 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
    result.push({x:x+12+column*(labelWidth+12),y:rowTop-labelHeights[rowIndex]+2,width:labelWidth,height:labelHeights[rowIndex]-4,id:"label-constellation-value-"+i});
   });
+ }else if(kind==="matrix"){
+  const columns=[x+12,x+158,x+326],widths=[136,158,170];
+  {
+   const headerY=contentTop-12;
+   ["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"].forEach((_,index)=>result.push({x:columns[index]!,y:headerY-2,width:widths[index]!,height:8,id:"label-matrix-header-"+index}));
+  }
+  rows.slice(0,3).forEach((_,rowIndex)=>{
+   const rowTop=contentTop-20-rowIndex*30,rowY=rowTop-14;
+   columns.forEach((column,columnIndex)=>result.push({x:column,y:rowY,width:widths[columnIndex]!,height:14,id:"label-matrix-row-"+rowIndex+"-"+columnIndex}));
+  });
  }else if(kind==="timeline"){
   const lineY=contentBottom+80;
   result.push({x:x+42,y:lineY-1,width:width-84,height:2,id:"shape-timeline-line"});
@@ -505,34 +515,43 @@ function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
   else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
+const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255)];
+export function constellationLaneColor(index:number){return CONSTELLATION_LANE_COLORS[((Math.trunc(index)%4)+4)%4]!;}
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const visibleRows=rows.slice(0,5),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
+ const visibleRows=rows.slice(0,4),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
  const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
- solidNode(p,cx,cy,23,C.violet);
-
  const adjacentRows=visibleRows.slice(1);
- if(adjacentRows.length===0){
-  text(p,"No adjacent lanes established",cx-49,cy-34,f,6,C.muted);
- }
- // The primary label belongs inside the central node only when there are
- // adjacent nodes. In the empty state, the fallback message owns this space.
+ const nodes=adjacentRows.map((row,i)=>{
+  const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
+  return {row,i,x:px,y:py,color:constellationLaneColor(i+1)};
+ });
+ // Connectors stop at the perimeter of both circles and are painted first.
+ // The primary node and its white label therefore remain unobscured.
+ nodes.forEach(node=>{
+  const dx=node.x-cx,dy=node.y-cy,length=Math.max(1,Math.hypot(dx,dy));
+  solidStrut(p,cx+dx/length*24,cy+dy/length*24,node.x-dx/length*16,node.y-dy/length*16,node.color,3);
+ });
  if(adjacentRows.length>0){
+  solidNode(p,cx,cy,23,constellationLaneColor(0));
   const primaryLabel=compactConstellationNodeLabel(shown(visibleRows[0]?.value));
   text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
+ }else{
+  solidNode(p,cx,cy,23,constellationLaneColor(0));
+  text(p,"No adjacent lanes",cx-b.widthOfTextAtSize("No adjacent lanes",4.8)/2,cy-2,b,4.8,C.white);
  }
- adjacentRows.forEach((row,i)=>{
-  const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
-  solidStrut(p,cx,cy,px,py,color(i+1),3);solidNode(p,px,py,15,color(i+1));
-  const label=compactConstellationNodeLabel(shown(row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
-  const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,px-labelWidth/2));
-  const labelY=py+(py>=cy?20:-23);
+ nodes.forEach(node=>{
+  solidNode(p,node.x,node.y,15,node.color);
+  const label=compactConstellationNodeLabel(shown(node.row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
+  const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,node.x-labelWidth/2));
+  const labelY=node.y+(node.y>=cy?20:-23);
   text(p,label,labelX,labelY,f,5.2,C.ink);
  });
+ // Four-item, two-column legend uses the exact same lane colors as the nodes.
  visibleRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
   const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
-  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.2,color:color(i)});
+  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:constellationLaneColor(i)});
   const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
@@ -550,11 +569,11 @@ function drawMatrix(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<t
  const columns=[g.x+12,g.x+158,g.x+326],headers=["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"];
  headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.1,C.muted));
  rows.slice(0,3).forEach((row,index)=>{
-  const top=g.contentTop-24-index*39;
-  if(index%2===0)p.drawRectangle({x:g.x+8,y:top-31,width:g.width-16,height:35,color:C.paper,opacity:.8});
-  wrap(row.label,f,5.6,136).slice(0,2).forEach((line,j)=>text(p,line,columns[0],top-j*7,f,5.6,C.ink));
-  wrap(shown(row.value),f,5.4,158).slice(0,3).forEach((line,j)=>text(p,line,columns[1],top-j*7,f,5.4,C.ink));
-  wrap(row.rationale??"Check current fit and submission route; no placement is implied.",f,5.1,170).slice(0,3).forEach((line,j)=>text(p,line,columns[2],top-j*7,f,5.1,C.muted));
+  const top=g.contentTop-20-index*30;
+  if(index%2===0)p.drawRectangle({x:g.x+8,y:top-18,width:g.width-16,height:20,color:C.paper,opacity:.8});
+  wrap(row.label,f,5.6,136).slice(0,2).forEach((line,j)=>text(p,line,columns[0],top-j*6.5,f,5.6,C.ink));
+  wrap(shown(row.value),f,5.4,158).slice(0,2).forEach((line,j)=>text(p,line,columns[1],top-j*6.5,f,5.4,C.ink));
+  wrap(row.rationale??"Check current fit and submission route; no placement is implied.",f,5.1,170).slice(0,2).forEach((line,j)=>text(p,line,columns[2],top-j*6.5,f,5.1,C.muted));
  });
 }
 function drawSignal(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
@@ -578,13 +597,24 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
  const names=["CONTENT & HOOK CUTDOWN","DISCOVERY RESEARCH","LISTENER ACTION"];
  const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
  const y=g.contentBottom+128,nodes=[g.x+82,g.x+g.width/2,g.x+g.width-82];
- names.forEach((name,i)=>{const x=nodes[i];if(i<2)shadowBar(p,x+30,y-1,nodes[i+1]!-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));const labelWidth=b.widthOfTextAtSize(name,4.4);text(p,name,x-labelWidth/2,y-3,b,4.4,color(i));const value=shown(rows[i]?.value);const copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));});
+ // Draw the horizontal path behind the three circles; each segment terminates
+ // at the circle edge so neither labels nor nodes are struck by the connector.
+ for(let i=0;i<2;i++)shadowBar(p,nodes[i]!+25,y-1,nodes[i+1]!-25-(nodes[i]!+25),2,C.blue,i);
+ names.forEach((name,i)=>{
+  const x=nodes[i]!;
+  solidNode(p,x,y,25,color(i));
+  const titleLines=wrap(name,b,5.1,118).slice(0,2);
+  titleLines.forEach((part,j)=>text(p,part,x-b.widthOfTextAtSize(part,5.1)/2,y+35-j*7,b,5.1,C.ink));
+  const step=String(i+1);text(p,step,x-b.widthOfTextAtSize(step,10)/2,y-3,b,10,C.white);
+  const value=shown(rows[i]?.value),copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;
+  wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));
+ });
  const tableTop=g.contentBottom+46;
  text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
  const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","VERIFICATION"];
- headers.forEach((label,i)=>text(p,label,columns[i],tableTop-10,b,4.7,C.muted));
+ headers.forEach((label,i)=>text(p,label,columns[i]!,tableTop-10,b,4.7,C.muted));
  const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps verified"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
- deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column],yy,f,column===0?5.1:4.8,C.ink));});
+ deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column]!,yy,f,column===0?5.1:4.8,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
  const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});

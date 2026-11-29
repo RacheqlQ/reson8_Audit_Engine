@@ -30,6 +30,15 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2013\u2014]/g,"-")
   .replace(/\bIntra\/Outro\b/g,"Intro/Outro")
+  .replace(/\bsource-retumed\b/gi,"source-returned")
+  .replace(/\banly\b/gi,"only")
+  .replace(/\bTums possible\b/gi,"Turns possible")
+  .replace(/\bemotional tum\b/gi,"emotional turn")
+  .replace(/\bcat catalog fragmentation\b/gi,"catalog fragmentation")
+  .replace(/\brelease release details fields\b/gi,"release details fields")
+  .replace(/\bsupported\.5,/gi,"supported,")
+  .replace(/\b(\d{2,3}\s+BPM)\.(?=\s|$)/g,"$1")
+  .replace(/\bRMS-(?=[+-]?\d)/g,"RMS -")
   .replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2")
   .replace(/\bpossible:\s*([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"Provisional: $1")
   .replace(/\u2026/g,".")
@@ -51,7 +60,7 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
-function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.5):Array<{startSeconds:number;endSeconds:number}>{
+function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
@@ -59,22 +68,37 @@ function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.5):Array<{st
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
  return merged.length<=8?merged:merged.map((item,index)=>({item,index,duration:item.endSeconds-item.startSeconds})).sort((a,b)=>b.duration-a.duration||a.index-b.index).slice(0,8).sort((a,b)=>a.item.startSeconds-b.item.startSeconds).map(entry=>entry.item);
 }
-function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.5):Array<{startSeconds:number;endSeconds:number}>{
+export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
  const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
- if(!sections.length)return normalizeVocalIntervals(source,mergeGapSeconds).slice(0,8);
+ const sectionPhrases:Array<{startSeconds:number;endSeconds:number;sectionLabel:string}>=[];
+ const ranges=sections.length?sections.map(section=>({startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds),sectionLabel:String(section.label??"")})).filter(range=>Number.isFinite(range.startSeconds)&&Number.isFinite(range.endSeconds)&&range.endSeconds>range.startSeconds):[{startSeconds:0,endSeconds:Number.POSITIVE_INFINITY,sectionLabel:""}];
+ for(const range of ranges){
+  const local=source.map(item=>({startSeconds:Math.max(item.startSeconds,range.startSeconds),endSeconds:Math.min(item.endSeconds,range.endSeconds)})).filter(item=>item.endSeconds>item.startSeconds);
+  const merged:Array<{startSeconds:number;endSeconds:number}>=[];
+  for(const item of local){
+   const previous=merged[merged.length-1];
+   if(previous&&item.startSeconds-previous.endSeconds<=mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+   else merged.push({...item});
+  }
+  sectionPhrases.push(...merged.map(item=>({...item,sectionLabel:range.sectionLabel})));
+ }
  const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
- for(const section of sections){
-  const sectionStart=Number(section.startSeconds),sectionEnd=Number(section.endSeconds);
-  if(!Number.isFinite(sectionStart)||!Number.isFinite(sectionEnd)||sectionEnd<=sectionStart)continue;
-  const clipped=source.map(item=>({startSeconds:Math.max(item.startSeconds,sectionStart),endSeconds:Math.min(item.endSeconds,sectionEnd)})).filter(item=>item.endSeconds>item.startSeconds);
-  phrases.push(...normalizeVocalIntervals(clipped,mergeGapSeconds));
+ for(const item of sectionPhrases.sort((a,b)=>a.startSeconds-b.startSeconds)){
+  const previous=phrases[phrases.length-1];
+  if(!previous){phrases.push({...item});continue;}
+  const gap=item.startSeconds-previous.endSeconds;
+  const startsNewMacroPhrase=/^(?:pre[- ]?chorus|chorus(?:\s|$)|verse\s*[2-9]|bridge|breakdown|outro|final chorus)/i.test(item.sectionLabel);
+  if(gap<0||(gap>0&&gap<=mergeGapSeconds&&!startsNewMacroPhrase))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+  else phrases.push({...item});
  }
  return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
   .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
-  .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds);
+  .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds)
+  .map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}));
 }
+
 function normalizeArrangementLabel(value:string):string{
  const label=value.trim().replace(/\s+/g," ");
  if(/^final chorus$/i.test(label))return "Final Chorus";
@@ -204,7 +228,7 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · CANDIDATE";
+ if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM CANDIDATE";
  return "Not determined";
 }
 export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
@@ -289,27 +313,30 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const weights=rap?[7,19,13,18,18,10,10,5]:[7,17,9,16,16,13,9,9,4];
  const levels=rap?[.22,.48,.78,.88,.52,.82,.45,1]:[.2,.42,.62,.88,.48,.82,.38,1,.2];
  const emotions=["Set the scene","Establish identity","Build anticipation","Release and memorability","Renew momentum","Reinforce the hook","Contrast and emotional turn","Peak resolution","Intentional tail"];
- const total=weights.reduce((sum,value)=>sum+value,0);let cursor=0;
+ let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
  const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):arr(audio.energyOverTime??audio.energySeries).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,1.5):[];
+ const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],arrangementLabels=sections.length?sections.map(section=>String(section.label)):labels,arrangementWeights=sections.length?sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))):weights.slice(0,labels.length),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,1.2):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const emotionalFrame=mode==="minor"?"tension-to-release":mode==="major"?"bright lift-to-release":"contrast-to-payoff";
- const segments=labels.map((label,index)=>{
-  const startPct=cursor;cursor+=weights[index]!/total*100;const endPct=cursor,centerPct=(startPct+endPct)/2;
+ const segments=arrangementLabels.map((label,index)=>{
+  const section=sections[index];
+  const startPct=section&&duration!==null?Number(section.startSeconds)/duration*100:cursor;
+  const endPct=section&&duration!==null?Number(section.endSeconds)/duration*100:(cursor+=arrangementWeights[index]!/Math.max(1,total)*100);
+  cursor=endPct;const centerPct=(startPct+endPct)/2;
   const time=duration===null?null:duration*centerPct/100;
   const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(best.timeSeconds-time))?item:best,null as TimedPoint|null);
   const rawEnergy=nearest?nearest.value:null;
   const energyLevel=rawEnergy===null||energyMax===energyMin?null:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
-  const segmentStart=duration===null?null:duration*startPct/100,segmentEnd=duration===null?null:duration*endPct/100;
+  const segmentStart=section?Number(section.startSeconds):duration===null?null:duration*startPct/100,segmentEnd=section?Number(section.endSeconds):duration===null?null:duration*endPct/100;
   const hasVocalCue=segmentStart!==null&&segmentEnd!==null&&intervals.some(item=>Number(item.startSeconds)<segmentEnd&&Number(item.endSeconds)>segmentStart);
   const baseline=levels[index]??.5;
   const intensity=Math.max(.15,Math.min(1,energyLevel===null?baseline:baseline*.65+energyLevel*.35+((hasVocalCue ? 0.04 : 0))));
-  const emotion=hasVocalCue?"Vocal-led "+emotions[index]!.toLowerCase():emotions[index]??"Dynamic progression";
+  const emotion=hasVocalCue?"Vocal-led "+(emotions[index]??"section").toLowerCase():emotions[index]??"Dynamic progression";
   return {label,startPct,endPct,intensity,emotion};
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
@@ -475,8 +502,11 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
  const activity=signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
  const register=signal.vocalMedianF0Hz!==null?(()=>{const hz=signal.vocalMedianF0Hz!;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
- const phrases=normalizeVocalPhrases(signal.vocalActivityIntervals,normalizeArrangementSections(signal.inferredSections));
- const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("; ")+".":"";
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
+ const sections=normalizeArrangementSections(arr(analysis.inferredSections));
+ const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
+ const phrases=normalizeVocalPhrases(intervals,sections,1.2);
+ const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
@@ -643,8 +673,6 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
  const vocalLine=buildVocalCadenceSummaryLine(input);
  if(vocalLine)parts.push(vocalLine);
- const phrases=normalizeVocalPhrases(signal.vocalActivityIntervals,normalizeArrangementSections(signal.inferredSections));
- if(phrases.length)parts.push("Vocal phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("; ")+".");
  const sections=normalizeArrangementSections(signal.inferredSections);
  if(sections.length)parts.push("Normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
@@ -708,8 +736,11 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const tableBottom=top-headerH-rows.length*rowH,summaryTop=tableBottom-10;
  const sourceName=(value:unknown)=>({apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer"} as Record<string,string>)[str(value,"").toLowerCase()]??str(value,"");
  const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No metadata source was checked.";
- const providers=arr(e.providerResponses).map(sourceName).filter(Boolean).join(", ")||"No provider response was recorded.";
+ // Normalize response status suffixes before merging provider names with recognized catalogue records.
+ const providerNames=arr(e.providerResponses).map(value=>{const item=rec(value);const raw=typeof value==="string"?value.replace(/:\s*(?:recognized|partial|unavailable|failed).*$/i,""):item.platform??item.provider??item.source??item.name;return sourceName(raw);}).filter(Boolean);
  const catalogSources=arr(e.catalogSources).map(value=>rec(value));
+ const recognizedSources=catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean);
+ const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No provider response was recorded.";
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=str(e.platformCoverage,"");
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
@@ -1005,7 +1036,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const noMasterStatus=dspOnly?"NOT MEASURED":"NOT ANALYSED",noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":"Not analysed — no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
  const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
- const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.5):[];
+ const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.2):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
  const vocalDetected=hasMasterAudio&&analysis.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0;
@@ -1146,7 +1177,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const sections=normalizeArrangementSections(arr(vocal.inferredSections)),transitions=normalizeTransitions(arr(vocal.detectedTransitions),sections);
  const keyRaw=buildCoverKeyLabel(input,data),keyLabel=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:data.key.value!==null?"Confirmed: "+keyRaw:/^Provisional:/i.test(keyRaw)?keyRaw:"Provisional: "+keyRaw;
- const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*·\s*CANDIDATE$/i,"").replace(/\s*·\s*CONFIRMED$/i,"");
+ const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*(?:·\s*)?(?:CANDIDATE|CONFIRMED)$/i,"");
  const tempoLabel=tempoRaw==="Not measured"?"Not measured":tempoRaw==="Not determined"?"Not analysed":tempoRaw+(data.tempo.value===null?" CANDIDATE":" CONFIRMED");
  const vocalStatus=!hasMasterAudio?noMasterLabel:vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Detected (inferred)":"Minimal / Instrumental";
  const rows:Array<[string,string,string,string]>=[

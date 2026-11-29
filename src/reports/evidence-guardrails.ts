@@ -370,6 +370,23 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.humanListeningChecklist = assessment.humanListeningChecklist
       .filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0);
   }
+  // Playlist category names are explicitly proposed research targets, not provider-backed
+  // genre claims. Preserve their source labels while keeping the surrounding freeform
+  // genre assertions subject to the normal evidence sanitizer.
+  const originalPromotion = assessment.promotionPlan && typeof assessment.promotionPlan === "object" && !Array.isArray(assessment.promotionPlan)
+    ? assessment.promotionPlan as Record<string, unknown> : null;
+  if (Array.isArray(originalPromotion?.playlistCategories)) {
+    const promotion = mutable.promotionPlan && typeof mutable.promotionPlan === "object" && !Array.isArray(mutable.promotionPlan)
+      ? mutable.promotionPlan as Record<string, unknown> : {};
+    promotion.playlistCategories = originalPromotion.playlistCategories
+      .filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item: string) => stripUnsupportedClaims(
+        item.trim(), !reliableTempo, false, !hasVerifiedCommercialMetrics(evidence),
+        !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna),
+      ))
+      .filter((item: unknown): item is string => typeof item === "string" && item.trim().length > 0);
+    mutable.promotionPlan = promotion;
+  }
   const scorecardDefaults = {
     tempoLaneFit: { score: null, rationale: TEMPO_UNAVAILABLE_RATIONALE },
     rhythmicConsistency: { score: null, rationale: RHYTHM_UNAVAILABLE_RATIONALE },
