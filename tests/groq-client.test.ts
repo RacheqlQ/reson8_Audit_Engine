@@ -588,10 +588,10 @@ describe("GroqClient section groups",()=>{
   const client=new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{});
   const result=await client.assess({evidence:{artist:"Regression Artist",title:"Regression Track"},sonicDna:{provenance:"uploaded_audio_master",bpm:96},catalogMetadata:{apple_music:{title:"Regression Track",isrc:"USAAA2600001"}},recordProviderAttempt:async attempt=>{attempts.push(attempt);}});
   expect(evidenceScoreCalls).toBe(4);
-  expect(prompts[1]).toContain("validation failed");
+  expect(prompts[1]).toContain("JSON-object output was rejected");
   expect(prompts[1]).toContain("evidenceLabels");
   expect(systemPrompts[0]).toContain("Always include the evidenceLabels array");
-  expect(responseFormats).toEqual(["json_object","json_object","json_object", undefined]);
+  expect(responseFormats).toEqual(["json_object","json_object", undefined, undefined]);
   expect(payloads[0].evidence).toEqual(payloads[1].evidence);
   expect(payloads[1].evidence).toEqual(payloads[2].evidence);
   expect(payloads[2].evidence).toEqual(payloads[3].evidence);
@@ -1006,7 +1006,7 @@ describe("Groq JSON-object fallback schema contract", () => {
     const client = new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {});
     await client.assess({ evidence: {}, sonicDna: null });
     expect(fallbackPayloads).toHaveLength(4);
-    expect(responseModes).toEqual(["json_object", "json_object", "json_object", undefined]);
+    expect(responseModes).toEqual(["json_object", "json_object", undefined, undefined]);
     expect(fallbackPayloads[0].outputSchema).toBeDefined();
     expect(fallbackPayloads[3].outputSchema).toEqual(fallbackPayloads[0].outputSchema);
     expect(fallbackPayloads[3].correction).toContain("evidenceGaps");
