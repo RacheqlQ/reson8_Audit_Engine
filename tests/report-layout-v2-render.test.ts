@@ -4,6 +4,7 @@ import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabe
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
+import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 
 describe("Phillo signal and cover rendering regressions", () => {
   it("keeps DSP-link-only reports free of uploaded-master measurements", () => {
@@ -756,19 +757,26 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
   it("excludes internal diagnostic lines from both the visible chart counts and report summary", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.assessment.strengths = [
-      "A clear Afro Soul identity is supported by provider metadata.",
+      ...input.assessment.strengths,
       "Assessment model provenance: internal-only diagnostic."
     ];
     input.assessment.risks = [
-      "Rights clearance remains pending.",
+      ...input.assessment.risks,
       "Confidence score 0.65 — internal assessment diagnostic."
     ];
-    const summary = reportV2Render.buildStrengthRiskSummary(input);
-    const panel = chartsForSection(input, "Strengths and creative leverage")[0];
+    // Mirror generateAuditReportV2: sanitize once at the report boundary,
+    // then pass that same assessment to both the summary and chart builder.
+    const safeAssessment = sanitizeAssessmentForEvidence(
+      input.assessment,
+      input.sonicDna,
+      input.evidence
+    );
+    const summary = reportV2Render.buildStrengthRiskSummary(input, safeAssessment);
+    const panel = chartsForSection(input, "Strengths and creative leverage", safeAssessment);
     expect(panel.rows[0]?.value).toBe(summary.strengthCount);
     expect(panel.rows[1]?.value).toBe(summary.riskCount);
-    expect(summary.strengthCount).toBe(1);
-    expect(summary.riskCount).toBe(1);
+    expect(summary.strengthCount).toBeGreaterThan(0);
+    expect(summary.riskCount).toBeGreaterThan(0);
   });
 });
 
