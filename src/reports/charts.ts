@@ -513,8 +513,12 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  if(adjacentRows.length===0){
   text(p,"No adjacent lanes established",cx-49,cy-34,f,6,C.muted);
  }
- const primaryLabel=shown(visibleRows[0]?.value);
- text(p,primaryLabel.slice(0,16),cx-31,cy-34,b,5.2,C.violet);
+ // The primary label belongs inside the central node only when there are
+ // adjacent nodes. In the empty state, the fallback message owns this space.
+ if(adjacentRows.length>0){
+  const primaryLabel=shown(visibleRows[0]?.value);
+  text(p,primaryLabel.slice(0,16),cx-31,cy-34,b,5.2,C.violet);
+ }
  adjacentRows.forEach((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
   solidStrut(p,cx,cy,px,py,color(i+1),3);solidNode(p,px,py,15,color(i+1));
