@@ -289,27 +289,30 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const weights=rap?[7,19,13,18,18,10,10,5]:[7,17,9,16,16,13,9,9,4];
  const levels=rap?[.22,.48,.78,.88,.52,.82,.45,1]:[.2,.42,.62,.88,.48,.82,.38,1,.2];
  const emotions=["Set the scene","Establish identity","Build anticipation","Release and memorability","Renew momentum","Reinforce the hook","Contrast and emotional turn","Peak resolution","Intentional tail"];
- const total=weights.reduce((sum,value)=>sum+value,0);let cursor=0;
+ let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
  const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):arr(audio.energyOverTime??audio.energySeries).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,1.5):[];
+ const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],arrangementLabels=sections.length?sections.map(section=>String(section.label)):labels,arrangementWeights=sections.length?sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))):weights.slice(0,labels.length),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,1.2):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const emotionalFrame=mode==="minor"?"tension-to-release":mode==="major"?"bright lift-to-release":"contrast-to-payoff";
- const segments=labels.map((label,index)=>{
-  const startPct=cursor;cursor+=weights[index]!/total*100;const endPct=cursor,centerPct=(startPct+endPct)/2;
+ const segments=arrangementLabels.map((label,index)=>{
+  const section=sections[index];
+  const startPct=section&&duration!==null?Number(section.startSeconds)/duration*100:cursor;
+  const endPct=section&&duration!==null?Number(section.endSeconds)/duration*100:(cursor+=arrangementWeights[index]!/Math.max(1,total)*100);
+  cursor=endPct;const centerPct=(startPct+endPct)/2;
   const time=duration===null?null:duration*centerPct/100;
   const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(best.timeSeconds-time))?item:best,null as TimedPoint|null);
   const rawEnergy=nearest?nearest.value:null;
   const energyLevel=rawEnergy===null||energyMax===energyMin?null:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
-  const segmentStart=duration===null?null:duration*startPct/100,segmentEnd=duration===null?null:duration*endPct/100;
+  const segmentStart=section?Number(section.startSeconds):duration===null?null:duration*startPct/100,segmentEnd=section?Number(section.endSeconds):duration===null?null:duration*endPct/100;
   const hasVocalCue=segmentStart!==null&&segmentEnd!==null&&intervals.some(item=>Number(item.startSeconds)<segmentEnd&&Number(item.endSeconds)>segmentStart);
   const baseline=levels[index]??.5;
   const intensity=Math.max(.15,Math.min(1,energyLevel===null?baseline:baseline*.65+energyLevel*.35+((hasVocalCue ? 0.04 : 0))));
-  const emotion=hasVocalCue?"Vocal-led "+emotions[index]!.toLowerCase():emotions[index]??"Dynamic progression";
+  const emotion=hasVocalCue?"Vocal-led "+(emotions[index]??"section").toLowerCase():emotions[index]??"Dynamic progression";
   return {label,startPct,endPct,intensity,emotion};
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
