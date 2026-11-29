@@ -22,7 +22,7 @@ export interface AuditStore {
     sample: { available: boolean; version?: number };
     full: { available: boolean; version?: number };
     assessmentDiagnostics?: {
-      providerAttempts: Array<Record<string, unknown>>;
+      providerAttempts: unknown[];
       completedSections: Array<{ group: string; provider: string; model: string; createdAt: string }>;
     };
   }>;
