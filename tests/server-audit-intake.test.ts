@@ -147,6 +147,23 @@ describe("POST /v1/audits", () => {
     await app.close();
   });
 
+  it("rejects an empty WAV container before creating a job", async () => {
+    let createCalls = 0;
+    const app = buildServer({
+      createJobDependencies: () => ({ ...deps(), createJob: async () => { createCalls++; return "job-123"; } }),
+    } as any);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/audits",
+      payload: wavWithDuration(0),
+      headers: { "content-type": "audio/wav", "x-audio-filename": "empty.wav" },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: "INVALID_AUDIO_UPLOAD" });
+    expect(createCalls).toBe(0);
+    await app.close();
+  });
+
   it("rejects an uploaded master longer than eight minutes before creating a job", async () => {
     let createCalls = 0;
     const app = buildServer({
