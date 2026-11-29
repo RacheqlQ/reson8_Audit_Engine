@@ -251,9 +251,8 @@ export function wrapChartSummary(value:string,font:PDFFont,size:number,width:num
  for(const word of words){const next=current?current+" "+word:word;if(font.widthOfTextAtSize(next,size)>width&&current){lines.push(current);current=word;}else current=next;}
  if(current)lines.push(current);
  if(lines.length>maxLines){
-  const kept=lines.slice(0,maxLines),lastWords=kept[maxLines-1].split(/\s+/);
-  while(lastWords.length&&font.widthOfTextAtSize(lastWords.join(" ")+"…",size)>width)lastWords.pop();
-  kept[maxLines-1]=lastWords.length?lastWords.join(" ")+"…":"…";
+  const kept=lines.slice(0,maxLines);
+  kept[maxLines-1]=(kept[maxLines-1]??"").replace(/[,:;\\s]+$/,"")+".";
   return kept;
  }
  return lines;
@@ -515,7 +514,8 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  const visibleRows=rows.slice(0,5),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
  const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
  solidNode(p,cx,cy,23,C.violet);
- text(p,"PRIMARY",cx-12,cy-2,b,4.5,C.violet);
+ const primaryName=shown(visibleRows[0]?.value??"Primary lane"),primaryWidth=b.widthOfTextAtSize(primaryName,5.1);
+ text(p,primaryName,cx-primaryWidth/2,cy-2,b,5.1,C.white);
  const adjacentRows=visibleRows.slice(1);
  if(adjacentRows.length===0){
   text(p,"No adjacent lanes established",cx-49,cy-34,f,6,C.muted);
@@ -539,7 +539,6 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   const lx=px-labelWidth/2,ly=py+(i===0?20:i===2?-25:-3);
   p.drawRectangle({x:lx-2,y:ly-3,width:labelWidth+4,height:10,color:C.white,opacity:.88});
   text(p,label,lx,ly,b,5.1,C.ink);
- });
  });
 }
 function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
