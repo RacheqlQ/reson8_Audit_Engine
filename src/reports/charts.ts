@@ -95,7 +95,7 @@ function wrap(s:string,font:PDFFont,size:number,width:number):string[]{
 function text(p:PDFPage,s:string,x:number,y:number,font:PDFFont,size:number,c=C.ink){p.drawText(normalizeChartText(s),{x,y,font,size,color:c});}
 function tracked(p:PDFPage,s:string,x:number,y:number,font:PDFFont,size:number,c=C.ink,spacing=.55){let cursor=x;for(const ch of s){text(p,ch,cursor,y,font,size,c);cursor+=font.widthOfTextAtSize(ch,size)+spacing;}}
 export function constellationLabelLineCount(row:ChartRow,width:number):number{
- const label=shown(row.value),columnWidth=Math.max(42,(width-36)/2);
+ const label=cleanConstellationLabel(shown(row.value)),columnWidth=Math.max(42,(width-36)/2);
  return Math.max(1,Math.ceil(label.length/Math.max(8,Math.floor(columnWidth/8.5))));
 }
 function cleanConstellationLabel(value:string):string{return value.replace(/\s*\((?:fixture|hypothesis)\)\s*/gi,"").replace(/\s+/g," ").trim().slice(0,18);}
