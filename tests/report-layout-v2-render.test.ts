@@ -27,6 +27,14 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(blocks.find(block => block.label === "LOUDNESS / SIGNAL")?.value).toBe("Not measured");
     expect(blocks.find(block => block.label === "TEMPO")?.value).toBe("Not measured");
     expect(blocks.find(block => block.label === "SONG KEY")?.value).toBe("Not measured");
+    input.assessment = {
+      ...input.assessment,
+      positioningBasis: "The track has a 100 BPM candidate tempo and provisional F# major tonal centre (50% window agreement).",
+    };
+    const positioning = reportV2Render.buildPositioningLines(input).join(" ");
+    expect(positioning).not.toMatch(/100 BPM|F# major/i);
+    expect(positioning).toContain("tempo not measured");
+    expect(positioning).toContain("key not measured");
     const headroom = chartsForSection(input, "Production and arrangement guidance")[0];
     expect(headroom?.unavailable).toBe(true);
     expect(headroom?.rows.every(row => row.value === "Not measured")).toBe(true);
