@@ -34,6 +34,7 @@ export interface AuditStore {
   getAuditReportPayload?(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<unknown | null>;
   verifyAuditAccessToken?(jobId: string, token: string): Promise<boolean>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
+  checkDatabaseReadiness?(): Promise<void>;
 }
 
 const PUBLIC_RATE_LIMIT = Number(process.env.PUBLIC_AUDIT_RATE_LIMIT_PER_HOUR ?? 30);
@@ -167,6 +168,34 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message: "Unable to create catalog audit job",
       });
     }
+  });
+
+  // Liveness stays backward-compatible: it reports that the process can serve
+  // requests. Dependency readiness is exposed separately and checks the database
+  // plus at least one usable assessment provider.
+  app.get("/ready", async (request, reply) => {
+    const providers = getAssessmentProviderReadiness();
+    const assessmentProviderReady = providers.some((provider) => provider.usable);
+    let databaseReady = false;
+    try {
+      if (!store.checkDatabaseReadiness) throw new Error("Database readiness check is unavailable");
+      await store.checkDatabaseReadiness();
+      databaseReady = true;
+    } catch (error) {
+      request.log.error({ err: error }, "database readiness check failed");
+    }
+    const ready = databaseReady && assessmentProviderReady;
+    return reply.code(ready ? 200 : 503).send({
+      status: ready ? "ready" : "not_ready",
+      service: "reson8-audit-engine",
+      checks: {
+        database: databaseReady ? "ready" : "unavailable",
+        assessmentProvider: assessmentProviderReady ? "ready" : "unavailable",
+      },
+      providerReadiness: providers.map(({ provider, model, enabled, configured, usable, reason }) => ({
+        provider, model, enabled, configured, usable, reason,
+      })),
+    });
   });
 
   app.get("/health", async () => ({
