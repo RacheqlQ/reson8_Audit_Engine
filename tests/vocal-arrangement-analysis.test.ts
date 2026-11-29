@@ -129,6 +129,33 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
   });
 
+  it("anchors four-bar phrase boundaries to the detected downbeat offset", () => {
+    const windows: AnalysisWindow[] = [];
+    const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 2, 2, 0];
+    const downbeatOffsetSeconds = 0.75;
+    for (let phrase = 0; phrase < patterns.length; phrase++) {
+      const pitchClass = patterns[phrase]!;
+      for (let frame = 0; frame < 19; frame++) {
+        const startSeconds = downbeatOffsetSeconds + phrase * 9.6 + frame * 0.5;
+        windows.push({
+          startSeconds, endSeconds: startSeconds + 0.5,
+          rmsDbfs: pitchClass === 2 ? -10 : pitchClass === 0 ? -28 : -19,
+          midBandRatio: pitchClass === 2 ? 0.5 : 0.25,
+          harmonicity: 0.7, spectralFlux: frame === 0 ? 0.4 : 0.02,
+          chroma: Array.from({ length: 12 }, (_, index) => index === pitchClass * 2 ? 1 : 0),
+          vocalActivity: pitchClass !== 0,
+        });
+      }
+    }
+    const duration = downbeatOffsetSeconds + patterns.length * 9.6;
+    const result = segmentArrangement(windows, duration, 100, downbeatOffsetSeconds);
+    expect(result.sections.length).toBeGreaterThan(1);
+    for (const section of result.sections.slice(1)) {
+      expect((section.startSeconds - downbeatOffsetSeconds) / 9.6)
+        .toBeCloseTo(Math.round((section.startSeconds - downbeatOffsetSeconds) / 9.6), 5);
+    }
+  });
+
   it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
     const sampleRate = 16_000;
     const samples = join(voicedTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
