@@ -3,6 +3,16 @@ import { buildServer } from "../src/server.js";
 
 const OWNER_ID = "11111111-1111-1111-1111-111111111111";
 
+function validWavFixture(): Buffer {
+  const buffer = Buffer.alloc(46);
+  buffer.write("RIFF", 0); buffer.writeUInt32LE(38, 4); buffer.write("WAVE", 8);
+  buffer.write("fmt ", 12); buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22); buffer.writeUInt32LE(44100, 24); buffer.writeUInt32LE(88200, 28);
+  buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36); buffer.writeUInt32LE(2, 40); buffer.writeInt16LE(0, 44);
+  return buffer;
+}
+
 function deps() {
   return {
     ensureProfile: async () => {},
@@ -70,26 +80,52 @@ describe("GET /health", () => {
 });
 
 describe("POST /v1/audits", () => {
-  it("accepts a public full-audit submission without a bearer session", async () => {
-    const response = await buildServer({
+  it("accepts a valid public WAV master without a bearer session", async () => {
+    const app = buildServer({
       authenticate: async () => { throw new Error("must not authenticate public requests"); },
       resolvePublicOwnerId: async () => OWNER_ID,
       createJobDependencies: () => deps(),
-    } as any).inject({
+    } as any);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/audits",
+      payload: validWavFixture(),
+      headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav" },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({ jobId: "job-123", status: "queued" });
+    await app.close();
+  });
+
+  it("rejects a three-byte payload falsely labelled as WAV before creating a job", async () => {
+    let createCalls = 0;
+    const app = buildServer({
+      createJobDependencies: () => ({ ...deps(), createJob: async () => { createCalls++; return "job-123"; } }),
+    } as any);
+    const response = await app.inject({
       method: "POST",
       url: "/v1/audits",
       payload: Buffer.from([1, 2, 3]),
-      headers: {
-        "content-type": "audio/wav",
-        "x-audio-filename": "master.wav",
-      },
+      headers: { "content-type": "audio/wav", "x-audio-filename": "fake.wav" },
     });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: "INVALID_AUDIO_UPLOAD" });
+    expect(createCalls).toBe(0);
+    await app.close();
+  });
 
-    expect(response.statusCode).toBe(201);
-    expect(response.json()).toMatchObject({
-      jobId: "job-123",
-      status: "queued",
+  it("returns a server error when persistence fails after catalog URL validation", async () => {
+    const app = buildServer({
+      createJobDependencies: () => ({ ...deps(), createCatalogJob: async () => { throw new Error("database unavailable"); } }),
+    } as any);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/audits/catalog",
+      payload: { url: "https://open.spotify.com/track/3AcgT1ZcF0e9YknCUD269u" },
     });
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toMatchObject({ error: "AUDIT_JOB_CREATION_FAILED" });
+    await app.close();
   });
 
   it("accepts a public catalog submission without a bearer session", async () => {
