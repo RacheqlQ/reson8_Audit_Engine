@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { GroqClient } from "../src/providers/groq/client.js";
+import { GeminiClient, GroqClient } from "../src/providers/groq/client.js";
 
 const long = (text: string, minimum = 65): string => {
   const words = text.split(/\s+/);
@@ -126,7 +126,8 @@ describe("Groq release prompt budget regression", () => {
       })).length;
       const enforcedInput = Math.ceil(serialized / 2) + 256;
       expect(enforcedInput + request.body.max_completion_tokens).toBeLessThanOrEqual(7000);
-      if (request.group === "positioning" && request.body.response_format.type === "json_object") {
+      if (["positioning", "production"].includes(request.group)) {
+        expect(request.body.response_format.type).toBe("json_object");
         expect(request.payload).toHaveProperty("outputSchema");
       } else {
         expect(request.body.response_format.type).toBe("json_schema");
@@ -174,5 +175,54 @@ describe("Groq release prompt budget regression", () => {
       mood: { status: "provisional", labels: ["warm", "reflective"] },
       energy: { status: "provisional", label: "moderate", score: 62 },
     });
+  });
+});
+
+
+describe("provider recovery regressions from production job 75cdf2a2", () => {
+  it("starts the Groq production section in locally validated JSON-object mode", async () => {
+    const productionRequests: Array<Record<string, any>> = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "production") productionRequests.push({ body, payload });
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(section(payload.sectionGroup)) } }],
+        usage: { prompt_tokens: 2200, completion_tokens: 300, total_tokens: 2500 },
+      }), { status: 200 });
+    });
+    await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Fixture", title: "Production recovery" }, sonicDna: null });
+    expect(productionRequests.length).toBeGreaterThan(0);
+    expect(productionRequests[0].body.response_format).toEqual({ type: "json_object" });
+    expect(productionRequests[0].payload).toHaveProperty("outputSchema");
+  });
+
+  it("uses Gemini-reported prompt usage to recover completion headroom after evidence-score truncation", async () => {
+    const evidenceScoreBudgets: number[] = [];
+    let evidenceScoreCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        evidenceScoreBudgets.push(body.max_tokens);
+        evidenceScoreCalls++;
+        if (evidenceScoreCalls === 1) {
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: "length", message: { content: "" } }],
+            usage: { prompt_tokens: 3399, completion_tokens: 441, total_tokens: 3840 },
+          }), { status: 200 });
+        }
+      }
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(section(payload.sectionGroup)) } }],
+        usage: { prompt_tokens: 3399, completion_tokens: 300, total_tokens: 3699 },
+      }), { status: 200 });
+    });
+    await new GeminiClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Fixture", title: "Gemini usage calibration" }, sonicDna: null });
+    expect(evidenceScoreBudgets.length).toBeGreaterThanOrEqual(2);
+    expect(evidenceScoreBudgets[0]).toBeLessThan(1000);
+    expect(evidenceScoreBudgets[1]).toBe(1000);
   });
 });
