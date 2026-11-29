@@ -124,7 +124,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??rec(input.sonicDna).tonalResolution);
  const tonic=str(resolution.tonic,"");
  const mode=str(resolution.mode,"");
- if(resolution.status==="UNAVAILABLE")return "Unavailable";
+ if(resolution.status==="UNAVAILABLE")return hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))?"Unavailable":"Not measured";
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return "Possible: "+tonic+" "+mode;
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
@@ -142,15 +142,36 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  if(candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return candidate.toFixed(1)+" BPM · CANDIDATE";
  return "Not determined";
 }
+function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
+ const hasAudio=hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna));
+ const tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data);
+ const resolution=rec(data.tonalResolution??input.tonalResolution??rec(input.sonicDna).tonalResolution);
+ const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
+ if(!hasAudio)return value
+  .replace(/tempo (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)/gi,"tempo not measured (no uploaded master audio)")
+  .replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)/gi,"key not measured (no uploaded master audio)")
+  .replace(/tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,"tonal centre not measured (no uploaded master audio)");
+ let result=value;
+ if(/CANDIDATE/i.test(tempo)){
+  const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate");
+  result=result.replace(/tempo (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)|without confirmed tempo markers/gi,phrase);
+  result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation can use the measured "+phrase+" as a candidate");
+ }
+ if(/^Possible:/i.test(key)){
+  const phrase="provisional "+key.replace(/^Possible:\s*/i,"")+" tonal centre"+agreement;
+  result=result.replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)|tonal centre (?:is )?(?:unconfirmed|unavailable)/gi,phrase);
+ }
+ return result;
+}
 export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const provenance="Measured from the uploaded recording",audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
  const candidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.bpm)?audio.bpm:null;
  const tempoStatus=data.tempo.value!==null?"CONFIRMED":candidate!==null&&candidate>=40&&candidate<=220?"CANDIDATE":"NOT ANALYSED";
- const tempoDisplay=data.tempo.value!==null?data.tempo.value+" BPM · CONFIRMED":tempoStatus==="CANDIDATE"?candidate!.toFixed(1)+" BPM · CANDIDATE":"Not analysed";
+ const tempoDisplay=data.tempo.value!==null?data.tempo.value+" BPM · CONFIRMED":tempoStatus==="CANDIDATE"?candidate!.toFixed(1)+" BPM · CANDIDATE":hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured";
  const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyBase=buildCoverKeyLabel(input,data).replace(/^Confirmed:\s*/i,"").replace(/^Possible:\s*/i,"");
  const keyStatus=resolution.status==="CONFIRMED"||data.key.value!==null?"CONFIRMED":hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":"NOT ANALYSED";
- const keyDisplay=keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Possible: "+keyBase:"Not analysed";
+ const keyDisplay=keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Possible: "+keyBase:hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const lufs=finite(audio.loudnessLufs)?(audio.loudnessLufs>0?"-"+Math.abs(audio.loudnessLufs).toFixed(1):signed(audio.loudnessLufs))+" LUFS":"NOT ANALYSED";
  const sub=[
@@ -530,7 +551,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  }
  const basis = str(assessment.positioningBasis ?? assessment.positioningRationale, "");
  if (basis) lines.push("Positioning basis: " + basis);
- return lines;
+ return lines.map(line=>normalizeTempoKeyCopy(line,input));
 }
 
 function identityStatusLabel(status:string):string{
@@ -662,7 +683,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const isPostRelease=releaseStatus.verdict==="DETERMINED"&&releaseStatus.context==="POST-RELEASE";
   const paragraph=(label:string,value:unknown,fallback="Not supplied in the assessment."):Block=>{
    const rendered=str(value,fallback);
-   const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:sanitizePublicReportLine(rendered);
+   const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:normalizeTempoKeyCopy(sanitizePublicReportLine(rendered),input,data);
    return {label,value:candidate||fallback};
   };
   const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
