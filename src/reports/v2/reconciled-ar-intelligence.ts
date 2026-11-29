@@ -213,8 +213,21 @@ export function buildReconciledArIntelligence(input: {
   const market = commercial ? "PERFORMANCE VERIFIED — a source and reporting-period backed commercial metric is present; interpret only the metric actually supplied." : "PROPOSED — no verified commercial telemetry supports a performance verdict, audience-demand claim or forecast.";
   const tempoConfirmed = isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]);
   const keyConfirmed = isReliableKey(audio);
+  const rhythm = record(audio.rhythmFeatures), tempoVerdict = record(rhythm.tempoVerdict);
+  const tempoCandidate = finite(tempoVerdict.primary_candidate_bpm) ? tempoVerdict.primary_candidate_bpm
+    : finite(rhythm.tempoCandidateBpm) ? rhythm.tempoCandidateBpm
+    : finite(audio.tempoCandidateBpm) ? audio.tempoCandidateBpm
+    : finite(audio.bpm) && audio.bpm >= 40 && audio.bpm <= 220 ? audio.bpm : null;
+  const tonal = record(audio.tonalResolution ?? record(audio.harmonicFeatures).tonalResolution);
+  const tonalCandidate = text(tonal.tonic) && text(tonal.mode) ? text(tonal.tonic) + " " + text(tonal.mode) : null;
+  const tonalAgreement = finite(tonal.windowAgreement) ? " (" + Math.round(tonal.windowAgreement * 100) + "% window agreement)" : "";
   const answers = [
-    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + audio.bpm + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + text(audio.key) + " " + text(audio.mode) + "." : "Key is not confirmed.", signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
+    { question: "1. What is the sonic and groove identity?", answer: [
+      tempoConfirmed ? "Confirmed tempo: " + audio.bpm + " BPM." : tempoCandidate !== null ? "Tempo candidate: " + tempoCandidate.toFixed(1) + " BPM; not confirmed." : "Tempo was not measured from the uploaded master.",
+      keyConfirmed ? "Confirmed key: " + text(audio.key) + " " + text(audio.mode) + "." : tonal.status === "PROVISIONAL" && tonalCandidate ? "Provisional tonal centre: " + tonalCandidate + tonalAgreement + "." : "Song key was not measured with sufficient evidence.",
+      signal.vocalPresencePct !== null ? "Lead-vocal presence spans " + signal.vocalPresencePct.toFixed(1) + "% of the arrangement." : "Vocal-band activity was not measured.",
+      signal.vocalMedianF0Hz !== null ? "Median periodicity candidate: " + Math.round(signal.vocalMedianF0Hz) + " Hz." : "",
+    ].filter(Boolean).join(" ") },
     { question: "2. What is the hook and arrangement arc?", answer: signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
     { question: "3. Is the mix/master release-ready?", answer: "Technical descriptors can describe the submitted signal, but they do not certify mastering quality. Check clipping, translation, balance, distortion and destination delivery specifications with a human engineer; rights and approved-master gates remain separate." },
     { question: "4. Which primary and adjacent genre lanes should be tested?", answer: "PROPOSED primary lane: " + genre + ". Treat this as a positioning hypothesis unless a provider-backed genre classification is present; test adjacent lanes against verified references rather than inventing taxonomy labels." },
