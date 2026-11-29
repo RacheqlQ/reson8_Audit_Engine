@@ -637,6 +637,33 @@ describe("voting-confirmed tempo propagation",()=>{
 });
 
 
+describe("v2 Strengths, risks and actions adaptive layout", () => {
+  it("keeps long Phillo-shaped assessment notes and the evidence chart within both fixed report allocations", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence = { ...input.evidence, artist: "Stunixx", title: "Phillo" };
+    input.assessment.strengths = Array.from({ length: 12 }, (_, index) =>
+      `Strength ${index + 1}: the submitted master presents a distinctive musical identity and a potentially memorable hook that requires human listening review, source reconciliation and rights verification before any external positioning decision.`
+    );
+    input.assessment.risks = Array.from({ length: 12 }, (_, index) =>
+      `Risk ${index + 1}: the proposed release pathway depends on confirmation of the recording version, ownership, delivery readiness and source-attributed platform reporting; none of those outcomes should be inferred from the audio alone.`
+    );
+    input.sonicDna = {
+      ...input.sonicDna,
+      flaggedMoments: Array.from({ length: 16 }, (_, index) => ({
+        timestampSeconds: 8 + index * 11,
+        title: `Review moment ${index + 1}`,
+        note: `Human review cue ${index + 1}: compare the arrangement transition with the submitted master and validate its context before using it in a creative or commercial recommendation.`,
+        tag: index % 2 ? "Risk" : "Strength"
+      }))
+    };
+
+    const sample = await generateAuditReportV2(input, "sample");
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
+
 describe("v2 PDF renderer with verbose assessment context", () => {
 
   it("observes cancellation between rendered pages", async () => {
