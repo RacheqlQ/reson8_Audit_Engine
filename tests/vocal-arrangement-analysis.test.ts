@@ -80,6 +80,41 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.transitions.every(item => item.reason.length > 0 && item.fromLabel.length > 0 && item.toLabel.length > 0)).toBe(true);
   });
 
+  it("coalesces short vocal gaps into readable musical phrases", () => {
+    const windows: AnalysisWindow[] = [
+      { startSeconds: 0, endSeconds: 0.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+      { startSeconds: 0.5, endSeconds: 1, rmsDbfs: -40, midBandRatio: 0.05, harmonicity: 0.1, spectralFlux: 0.01, chroma: [], vocalActivity: false },
+      { startSeconds: 2, endSeconds: 2.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+      { startSeconds: 2.5, endSeconds: 3, rmsDbfs: -40, midBandRatio: 0.05, harmonicity: 0.1, spectralFlux: 0.01, chroma: [], vocalActivity: false },
+      { startSeconds: 5.1, endSeconds: 5.6, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+    ];
+    expect(detectVocalActivityIntervals(windows, 6)).toEqual([
+      { startSeconds: 0, endSeconds: 3 },
+      { startSeconds: 5.1, endSeconds: 5.6 },
+    ]);
+  });
+
+  it("limits arrangement chatter to at most nine ordered macro sections", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let i = 0; i < 240; i++) {
+      const phase = Math.floor(i / 6);
+      windows.push({
+        startSeconds: i * 0.5, endSeconds: (i + 1) * 0.5,
+        rmsDbfs: phase % 2 ? -10 : -24,
+        midBandRatio: 0.3, harmonicity: 0.7,
+        spectralFlux: i % 6 === 0 && i > 0 ? 0.9 : 0.02,
+        chroma: Array.from({ length: 12 }, (_, n) => n === phase % 12 ? 1 : 0),
+        vocalActivity: phase % 2 === 1,
+      });
+    }
+    const result = segmentArrangement(windows, 120);
+    expect(result.sections.length).toBeLessThanOrEqual(9);
+    expect(result.sections[0]?.startSeconds).toBe(0);
+    expect(result.sections.at(-1)?.endSeconds).toBe(120);
+    expect(result.sections.every((section, index) => index === 0 || section.startSeconds === result.sections[index - 1]!.endSeconds)).toBe(true);
+    expect(result.transitions.length).toBeLessThanOrEqual(8);
+  });
+
   it("returns bounded signal-derived vocal activity and candidate F0 on a tonal master", () => {
     const sampleRate = 16_000;
     const samples = join(voicedTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));

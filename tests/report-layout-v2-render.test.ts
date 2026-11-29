@@ -8,6 +8,20 @@ import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
+describe("v2 human-readable signal and narrative formatting", () => {
+  it("does not expose internal vocal proxy jargon in the vocal summary", () => {
+    const line = reportV2Render.buildVocalCadenceSummaryLine(fullAudioFixture as any);
+    expect(line).not.toContain("HEURISTIC_SIGNAL_DERIVED");
+    expect(line).not.toContain("Vocal-band activity proxy");
+    expect(line).not.toContain("F0 candidates:");
+  });
+
+  it("keeps SWOT copy sentence-complete rather than cutting words with ellipses", () => {
+    const lines = reportV2Render.buildSwotSmartLines(fullAudioFixture as any);
+    expect(lines.join(" ")).not.toMatch(/[A-Za-z]\.\.\./);
+  });
+});
+
 describe("public report language sanitization", () => {
   it("suppresses internal vocal-analysis and model-status notices", () => {
     for (const notice of [

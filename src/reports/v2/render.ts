@@ -30,6 +30,7 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2013\u2014]/g,"-")
   .replace(/\u2026/g,"...")
+  .replace(/\u2192/g,"->")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
@@ -204,6 +205,46 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
  for(const line of provenance){page.drawText(line,{x:x+pad,y:cy,size:provenanceFont,font:fonts.italic,color:C.muted});cy-=provenanceLine;}
  return height;
 }
+function drawStructuredReportTable(page:PDFPage,top:number,title:string,headers:string[],rows:string[][],fonts:Fonts):number{
+ if(!rows.length)return 0;
+ const x=M,width=W-2*M,headerH=18,rowH=27,height=headerH+rows.length*rowH+18;
+ if(top-height<78)return 0;
+ const y=top-height,usable=width-16;
+ page.drawRectangle({x,y,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
+ page.drawText(title.toUpperCase(),{x:x+10,y:top-14,size:6.8,font:fonts.bold,color:C.gold});
+ const tableTop=top-24,colWidths=headers.length===3?[width*.22,width*.43,width*.35]:headers.map(()=>width/headers.length);
+ let cx=x+8;
+ headers.forEach((header,index)=>{page.drawRectangle({x:cx,y:tableTop-headerH,width:colWidths[index]!,height:headerH,color:C.charcoal});drawWrapped(page,header,cx+5,tableTop-11,colWidths[index]!-10,fonts.bold,5.4,C.white,6);cx+=colWidths[index]!;});
+ rows.forEach((row,rowIndex)=>{const rowTop=tableTop-headerH-rowIndex*rowH;let cellX=x+8;page.drawRectangle({x:cellX,y:rowTop-rowH,width:usable,height:rowH,color:rowIndex%2?C.paper:C.white,borderColor:C.line,borderWidth:.35});row.forEach((value,col)=>{drawWrapped(page,value,cellX+5,rowTop-8,colWidths[col]!-10,fonts.regular,5.2,C.ink,6);cellX+=colWidths[col]!;});});
+ return height;
+}
+function drawMasterSignalTable(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),signed=(v:unknown)=>finite(v)?(v>0?"+":"")+v.toFixed(1):"";
+ const rows=[
+  finite(audio.integratedLoudnessLufs??audio.loudnessLufs)?["Integrated loudness",signed(audio.integratedLoudnessLufs??audio.loudnessLufs)+" LUFS","Measured from uploaded master"]:null,
+  finite(audio.truePeakDbfs)?["True peak",signed(audio.truePeakDbfs)+" dBFS vs. -1.0 dBTP target","Check delivery specification"]:null,
+  finite(audio.rmsLevelDbfs??audio.rmsDbfs)?["RMS",signed(audio.rmsLevelDbfs??audio.rmsDbfs)+" dBFS","Measured from uploaded master"]:null,
+  finite(audio.loudnessRangeLu)?["LRA",audio.loudnessRangeLu.toFixed(1)+" LU","Measured from uploaded master"]:null,
+  finite(analysis.vocalBandEnergyDbfs)?["Vocal-band energy",signed(analysis.vocalBandEnergyDbfs)+" dBFS","Signal-derived; not a stem measurement"]:null
+ ].filter((row):row is string[]=>row!==null);
+ return drawStructuredReportTable(page,top,"Master signal & delivery headroom",["Metric","Measured value","Review note"],rows,fonts);
+}
+function drawPlaylistPitchMatrix(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const promotion=rec(rec(input.assessment).promotionPlan),categories=arr(promotion.playlistCategories).map(v=>str(v,"")).filter(Boolean).slice(0,3),angles=arr(promotion.pitchingAngles).map(v=>firstCompleteSentence(str(v,""))).filter(Boolean);
+ const rows=categories.map((category,index)=>[category,angles[index]??angles[0]??"Prepare a concise, source-backed lane pitch.","Research target only; no placement or curator response is verified."]);
+ return drawStructuredReportTable(page,top,"DSP playlist & pitch matrix",["Playlist archetype","Pitch angle","Verification"],rows,fonts);
+}
+function drawExecutionVerificationTable(page:PDFPage,input:AuditReportInput,fonts:Fonts,top:number):number{
+ const execution=rec(rec(input.assessment).executionPlan),kpis=arr(rec(input.marketPlacement?.commercialStrategy).kpis).map(v=>rec(v));
+ const rows:[string,string,string][]=[
+  ["Days 1–30",firstCompleteSentence(str(execution.days30,"Confirm identity, rights and approved master.")),"Attach dated evidence; do not estimate unavailable metrics."],
+  ["Days 31–60",firstCompleteSentence(str(execution.days60,"Prepare approved assets and delivery.")),"Record source, date and completion evidence."],
+  ["Days 61–90",firstCompleteSentence(str(execution.days90,"Review source-backed outcomes and decide next step.")),"Compare like-for-like reporting windows; document gaps."]
+ ];
+ for(const item of kpis.slice(0,2))rows.push([str(item.metric,"Verification gate"),str(item.target,"Target not supplied"),str(item.verification,"Verify against source records.")]);
+ return drawStructuredReportTable(page,top,"30/60/90-day execution & verification gates",["Window / gate","Action or target","Verification"],rows.slice(0,5),fonts);
+}
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
  page.drawText(title.slice(0,42),{x:M,y:27,size:6.5,font:fonts.regular,color:C.muted});
@@ -329,13 +370,12 @@ export function buildDays6190Plan(input: AuditReportInput): string {
  return "Post-release catalog momentum, anchored to "+anchor+": review the prior release window and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around human-verified hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
- const signal=buildArIntelligence(input).vocalCadence,parts:string[]=[];
- if(signal.vocalPresencePct!==null)parts.push("Vocal-band activity proxy: "+signal.vocalPresencePct.toFixed(1)+"% of analysis windows.");
- if(signal.vocalMedianF0Hz!==null&&signal.vocalF0RangeHz)parts.push("F0 candidates: median "+signal.vocalMedianF0Hz.toFixed(1)+" Hz; 10th–90th percentile "+signal.vocalF0RangeHz.p10.toFixed(1)+"–"+signal.vocalF0RangeHz.p90.toFixed(1)+" Hz.");
- if(signal.vocalActivityIntervals.length)parts.push("Timestamped active intervals ("+signal.vocalActivityIntervals.length+"): "+signal.vocalActivityIntervals.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join(", ")+(signal.vocalActivityIntervals.length>2?" and "+(signal.vocalActivityIntervals.length-2)+" more":"")+".");
- if(signal.inferredSections.length)parts.push("Provisional sections ("+signal.inferredSections.length+"): "+signal.inferredSections.slice(0,3).map(item=>item.label+" "+formatSnapshotTime(item.startSeconds)).join("; ")+(signal.inferredSections.length>3?"; final "+signal.inferredSections[signal.inferredSections.length-1]!.label+" "+formatSnapshotTime(signal.inferredSections[signal.inferredSections.length-1]!.startSeconds):"")+".");
- if(signal.detectedTransitions.length)parts.push("Detected transitions ("+signal.detectedTransitions.length+"): "+signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds)+" "+item.reason).join("; ")+".");
- return parts.length?parts.join(" "):"Vocal-band activity, F0 and structural boundaries were not analysed or could not be determined from the available PCM.";
+ const signal=buildArIntelligence(input).vocalCadence;
+ const presence=signal.vocalPresencePct===null?null:signal.vocalPresencePct.toFixed(1)+"%";
+ const pitch=signal.vocalMedianF0Hz===null?null:Math.round(signal.vocalMedianF0Hz)+" Hz periodicity candidate";
+ const phrases=signal.vocalActivityIntervals.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
+ const sections=signal.inferredSections.slice(0,7).map(item=>item.label+" "+formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
+ return [presence?"Vocal-band activity spans "+presence+" of the analyzed arrangement.":null,pitch?"Median periodicity candidate: "+pitch+".":null,phrases.length?"Active phrases: "+phrases.join("; ")+".":null,sections.length?"Provisional arrangement: "+sections.join("; ")+".":null].filter(Boolean).join(" ")||"No uploaded-master vocal-band activity was measured.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
@@ -391,6 +431,32 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  });
 }
 
+function firstCompleteSentence(value:string):string{
+ const clean=value.replace(/\s+/g," ").trim();if(!clean)return "";
+ return clean.match(/^(.+?[.!?])(?:\s|$)/)?.[1]??clean;
+}
+function measuredCandidateContext(input:AuditReportInput):{tempo:string|null;key:string|null;agreement:string|null;combined:string|null}{
+ const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
+ const bpm=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.bpm)?audio.bpm:null;
+ const hasTempo=bpm!==null&&bpm>=40&&bpm<=220&&((finite(audio.tempoConfidence)&&audio.tempoConfidence>0)||verdict.confirmation_status==="CANDIDATE"||verdict.confirmation_status==="CONFIRMED");
+ const resolution=rec(input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const tonic=str(resolution.tonic,""),mode=str(resolution.mode,""),hasKey=resolution.status==="PROVISIONAL"&&tonic&&mode;
+ const rawAgreement=finite(resolution.windowAgreement)?resolution.windowAgreement:finite(audio.keySegmentAgreement)?audio.keySegmentAgreement:null;
+ const agreement=rawAgreement===null?null:Math.round(rawAgreement<=1?rawAgreement*100:rawAgreement)+"% window agreement";
+ const tempo=hasTempo?bpm!.toFixed(1)+" BPM candidate tempo":null,key=hasKey?"provisional "+tonic+" "+mode+" tonal center":null;
+ return {tempo,key,agreement,combined:tempo&&key?[tempo,key,agreement?"("+agreement+")":""].filter(Boolean).join(" and "):tempo??key};
+}
+function normalizeCrossSectionNarrative(value:string,input:AuditReportInput):string{
+ const candidate=measuredCandidateContext(input);if(!candidate.combined)return value;let clean=value;
+ clean=clean.replace(/Tempo is not confirmed\.\s*Key is not confirmed\./gi,candidate.combined+".");
+ clean=clean.replace(/Tempo and reliability metrics could not be fully determined, leaving rhythm-based curation parameters temporarily unverified\.?/gi,"The "+(candidate.tempo??"tempo candidate")+" remains provisional and should guide review, not be treated as confirmed.");
+ clean=clean.replace(/Tempo and metrics could not be fully determined, leaving rhythm-based curation parameters temporarily unverified\.?/gi,"The "+(candidate.tempo??"tempo candidate")+" remains provisional and should guide review, not be treated as confirmed.");
+ clean=clean.replace(/tempo unconfirmed/gi,candidate.tempo??"tempo not measured").replace(/tonal cent(?:er|re) unconfirmed/gi,candidate.key??"tonal center not measured");
+ clean=clean.replace(/without confirmed tempo markers/gi,"with "+(candidate.tempo??"no measured tempo candidate"));
+ clean=clean.replace(/unstable possible tempos/gi,"the provisional tempo candidate").replace(/when tonal centers or tempos remain possible/gi,"while "+candidate.combined+" remain under review");
+ clean=clean.replace(/the tonal center remains possible due to low window consensus/gi,"the "+(candidate.key??"tonal candidate")+" remains provisional because window agreement is limited");
+ return clean;
+}
 export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
  const intelligence = buildArIntelligence(input);
  const labels = [
@@ -399,28 +465,24 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   "7. Marketing/rollout: ", "8. Next decision trigger: "
  ];
  return intelligence.answers.map((item,index) => {
-  const answer=item.answer.replace(/\\s+/g," ").trim();
-  const limit=index===5?92:86;
-  const compact=answer.length>limit?answer.slice(0,limit-3).trimEnd()+"...":answer;
-  return (labels[index]??item.question+" ")+compact;
+  const answer=normalizeCrossSectionNarrative(item.answer.replace(/\\s+/g," ").trim(),input);
+  return (labels[index]??item.question+" ")+firstCompleteSentence(answer);
  });
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
- const signal=buildArIntelligence(input).vocalCadence,findings=signal.findings;
- const primary=findings.find(line=>/^Vocal-band activity proxy:/.test(line))
-  ??findings.find(line=>/^F0 candidates:/.test(line))
-  ??findings.find(line=>!/^HEURISTIC_SIGNAL_DERIVED/.test(line))
-  ??"Signal descriptors are not determined.";
- const intervals=signal.vocalActivityIntervals.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
- const transitions=signal.detectedTransitions.slice(0,3).map(item=>item.id+" "+formatSnapshotTime(item.timestampSeconds));
- return "Signal-derived vocal/cadence proxy: "+primary+(intervals.length?" Active intervals: "+intervals.join(", ")+".":"")+(transitions.length?" Transitions: "+transitions.join(", ")+".":"")+" [HEURISTIC_SIGNAL_DERIVED; not proof of human vocals].";
+ const signal=buildArIntelligence(input).vocalCadence;
+ const presence=signal.vocalPresencePct===null?null:signal.vocalPresencePct.toFixed(1)+"%";
+ const pitch=signal.vocalMedianF0Hz===null?null:Math.round(signal.vocalMedianF0Hz)+" Hz periodicity candidate";
+ const phrases=signal.vocalActivityIntervals.slice(0,6).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
+ const sections=signal.inferredSections.slice(0,7).map(item=>item.label+" "+formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds));
+ return [presence?"Vocal-band activity spans "+presence+" of the analyzed arrangement.":null,pitch?"The median periodicity candidate is "+pitch+".":null,phrases.length?"Active phrases: "+phrases.join("; ")+".":null,sections.length?"Arrangement blocks (provisional): "+sections.join("; ")+".":null,"Inferred from the mixed uploaded master; this does not confirm human vocals or singer pitch."].filter(Boolean).join(" ");
 }
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence = buildReconciledArIntelligence({
   evidence: rec(input.evidence), sonicDna: rec(input.sonicDna),
   assessment: rec(input.assessment), generatedAt: input.generatedAt
  });
- const compact = (value: string, max = 68) => value.length > max ? value.slice(0, max - 3).trimEnd() + "..." : value;
+ const compact = (value: string,_max=68) => firstCompleteSentence(value);
  const swot = intelligence.swot.map(group =>
   group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
  );
@@ -546,7 +608,7 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
  return postRelease?{
   preRelease:"Pre-release stage (historical; already passed)",
   releaseWindow:"Release window (historical; already passed)",
-  postRelease:"Post-release growth and reactivation",
+  postRelease:"Post-release growth and catalog reactivation",
   first30:"First 30 days · post-release (audit-relative)",
   days3160:"Days 31–60 · post-release (audit-relative)",
   days6190:"Days 61–90 · post-release (audit-relative)"
@@ -577,10 +639,10 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   ]},
   {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),buildVocalCadenceSummaryLine(input),...buildPositioningLines(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
-   "Strengths ("+buildStrengthRiskSummary(input).strengthCount+" documented): "+(buildStrengthRiskSummary(input).strengths.slice(0,2).map(value=>value.length>125?value.slice(0,122).trimEnd()+"...":value).join("; ")||"No measured strengths supplied.")+(buildStrengthRiskSummary(input).strengthCount>2?" · "+(buildStrengthRiskSummary(input).strengthCount-2)+" additional documented item(s).":""),
-   "Risks ("+buildStrengthRiskSummary(input).riskCount+" documented): "+(buildStrengthRiskSummary(input).risks.slice(0,2).map(value=>value.length>125?value.slice(0,122).trimEnd()+"...":value).join("; ")||"No evidenced risks supplied.")+(buildStrengthRiskSummary(input).riskCount>2?" · "+(buildStrengthRiskSummary(input).riskCount-2)+" additional documented item(s).":""),
+   "Strengths ("+buildStrengthRiskSummary(input).strengthCount+" documented): "+(buildStrengthRiskSummary(input).strengths.slice(0,2).map(value=>firstCompleteSentence(value)).join("; ")||"No measured strengths supplied.")+(buildStrengthRiskSummary(input).strengthCount>2?" · "+(buildStrengthRiskSummary(input).strengthCount-2)+" additional documented item(s).":""),
+   "Risks ("+buildStrengthRiskSummary(input).riskCount+" documented): "+(buildStrengthRiskSummary(input).risks.slice(0,2).map(value=>firstCompleteSentence(value)).join("; ")||"No evidenced risks supplied.")+(buildStrengthRiskSummary(input).riskCount>2?" · "+(buildStrengthRiskSummary(input).riskCount-2)+" additional documented item(s).":""),
 
-   "Priorities: "+arr(rec(a.releaseStrategy).priorities).map(v=>str(v)).join("; ")||"No priorities supplied.",
+   "Priorities: "+arr(rec(a.releaseStrategy).priorities).map(v=>str(v,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)$/i.test(v)).map(firstCompleteSentence).join("; ")||"No priorities supplied.",
    "Readiness: "+str(a.releaseReadiness,"Pending — no supplied readiness evidence."),
    ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input),
@@ -605,7 +667,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:sanitizePublicReportLine(rendered);
    return {label,value:candidate||fallback};
   };
-  const compact=(value:unknown,max=220):string=>{const clean=str(value,"");if(clean.length<=max)return clean;const shortened=clean.slice(0,max-1).replace(/\s+\S*$/,"").trimEnd();return (shortened||clean.slice(0,max-1).trimEnd())+"…";};
+  const compact=(value:unknown,_max=220):string=>firstCompleteSentence(str(value,""));
   const list=(label:string,value:unknown[],fallback="Not supplied in the assessment."):Block=>{
    const items=value.map(item=>sanitizePublicReportLine(str(item,""))).filter(Boolean);
    return {label,value:items.join("\n\n")||fallback};
@@ -677,6 +739,10 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  }
  // The A&R Notes worksheet is temporarily disabled. Human-listening
  // prompts remain in the assessment data but are not rendered as a separate page.
+ for(const page of pages){
+  if(page.lines)page.lines=page.lines.map(line=>normalizeCrossSectionNarrative(line,input));
+  if(page.blocks)page.blocks=page.blocks.map(block=>({...block,value:normalizeCrossSectionNarrative(block.value,input)}));
+ }
  return pages;
 }
 
@@ -859,7 +925,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   draw3DSolidBar(page,left+78+start/duration*(barWidth-78),vocalY,Math.max(1,(end-start)/duration*(barWidth-78)),5,C.teal);
  });
  const intervalText=!hasMasterAudio?"Not analysed — no uploaded master signal supplied.":intervals.length
-  ?intervals.slice(0,5).map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")+(intervals.length>5?" · +"+(intervals.length-5)+" more":"")
+  ?intervals.slice(0,8).map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")+(intervals.length>8?" · +"+(intervals.length-8)+" more":"")
   :"No active intervals · "+String(analysis.analysisReason??"Low vocal-band activity or insufficient PCM quality.").slice(0,118);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
  const legend=[["Intro/Outro",C.teal],["Verse",C.teal],["Pre-chorus",C.gold],["Chorus",C.coral],["Bridge",C.muted],["Instrumental/solo",C.muted],["Breakdown/drop",C.amber],["Vocal activity",C.teal]] as Array<[string,typeof C.teal]>;
@@ -877,7 +943,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   transitions.slice(0,3).forEach((item,index)=>{
    const cx=left+index*(calloutWidth+6);
    page.drawRectangle({x:cx,y:calloutY,width:calloutWidth,height:calloutHeight,color:C.paper,borderColor:C.line,borderWidth:.4});
-   const label=String(item.id??("T"+(index+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section");
+   const label=String(item.id??("T"+(index+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" -> "+String(item.toLabel??"Section");
    drawWrapped(page,label,cx+4,calloutTop-14,calloutWidth-8,fonts.bold,4.6,C.ink,5);
    drawWrapped(page,"Trigger: "+String(item.reason??"Spectral change"),cx+4,calloutTop-21,calloutWidth-8,fonts.regular,4.2,C.muted,4.6);
   });
@@ -1264,7 +1330,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(tier==="sample")page.drawText("TRACK AUDIT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
    drawWrapped(page,str(e.artist,"Artist not supplied"),M,H-155,W-2*M,fonts.bold,22,C.ink,27);
    drawWrapped(page,str(e.title,"Track not supplied"),M,H-186,W-2*M,fonts.regular,14,C.muted,18);
-   page.drawText("AUDIT "+input.auditId+"  ·  "+dateText(input.generatedAt)+"  ·  "+dateText(e.releaseDate),{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
+   page.drawText("AUDIT "+input.auditId+"  ·  Audit Date: "+dateText(input.generatedAt)+"  ·  Release Date: "+dateText(e.releaseDate),{x:M,y:H-210,size:6.5,font:fonts.regular,color:C.muted});
    const chipY=H-260,chipGap=8,chipWidth=(W-2*M-chipGap*3)/4;
    const chipColors=[C.teal,C.amber,C.coral,C.gold] as const;
    data.decisionDimensions.forEach((dimension,index)=>{
@@ -1312,6 +1378,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
     y-=axesHeight+5;
    }
+   if(spec.title==="Production and arrangement guidance"){const h=drawMasterSignalTable(page,input,fonts,y-4);y-=h? h+7:0;}
+   else if(spec.title==="Promotion and campaign strategy"){const h=drawPlaylistPitchMatrix(page,input,fonts,y-4);y-=h? h+7:0;}
+   else if(spec.title==="30 / 60 / 90-day execution plan"){const h=drawExecutionVerificationTable(page,input,fonts,y-4);y-=h? h+7:0;}
    if(y<76)throw new Error("Report v2 narrative page content exceeds safe footer clearance: "+spec.title);
   }else if(spec.kind==="axes"||spec.kind==="comparables"||spec.kind==="moments"){
    let y=H-92;for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:spec.kind==="moments"?(b.label.includes("Risk")?C.coral:C.teal):C.gold,provenance:b.provenance});y-=h+8;}
