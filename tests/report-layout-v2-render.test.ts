@@ -752,6 +752,26 @@ describe("v2 strengths and risks count integrity", () => {
 });
 
 
+describe("PDF chart reconciliation uses public reportable strength and risk items", () => {
+  it("excludes internal diagnostic lines from both the visible chart counts and report summary", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.strengths = [
+      "A clear Afro Soul identity is supported by provider metadata.",
+      "Assessment model provenance: internal-only diagnostic."
+    ];
+    input.assessment.risks = [
+      "Rights clearance remains pending.",
+      "Confidence score 0.65 — internal assessment diagnostic."
+    ];
+    const summary = reportV2Render.buildStrengthRiskSummary(input);
+    const panel = chartsForSection(input, "Strengths and creative leverage")[0];
+    expect(panel.rows[0]?.value).toBe(summary.strengthCount);
+    expect(panel.rows[1]?.value).toBe(summary.riskCount);
+    expect(summary.strengthCount).toBe(1);
+    expect(summary.riskCount).toBe(1);
+  });
+});
+
 describe("post-release campaign framing", () => {
   it("marks pre-release and release-window actions as historical when the date is determined in the past", () => {
     const input = structuredClone(fullAudioFixture) as any;
