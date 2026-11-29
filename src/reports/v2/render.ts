@@ -30,7 +30,7 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u2018\u2019]/g,"'")
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2013\u2014]/g,"-")
-  .replace(/\u2026/g,"...")
+  .replace(/[→➜➝]/g,"->").replace(/\u2026/g,".")
   .replace(/[→➜➝]/g,"->")
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
