@@ -5,7 +5,7 @@ import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
-import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
+import { partialAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
@@ -49,7 +49,18 @@ describe("public report language sanitization", () => {
 
 describe("tempo candidate confidence guard", () => {
   it("does not surface an explicit zero-confidence candidate in cover labels", () => {
-    const input = structuredClone(ambiguousAudioFixture) as any;
+    const input = structuredClone(partialAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: null,
+      tempoCandidateBpm: 128,
+      tempoConfidence: 0,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        confidence: 0,
+        tempoVerdict: { primary_candidate_bpm: 128, confirmation_status: "CANDIDATE", prominence_score: 0 },
+      },
+    };
     expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Not determined");
   });
 });
