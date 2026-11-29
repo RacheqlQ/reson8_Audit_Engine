@@ -18,8 +18,9 @@ describe("vocal phrase badge formatting", () => {
         { startSeconds: 19, endSeconds: 40 },
       ],
       [
-        { label: "Intro", startSeconds: 0, endSeconds: 19 },
-        { label: "Verse 1", startSeconds: 19, endSeconds: 40 },
+        { label: "Intro", startSeconds: 0, endSeconds: 9 },
+        { label: "Verse 1", startSeconds: 9, endSeconds: 19 },
+        { label: "Chorus 1", startSeconds: 19, endSeconds: 40 },
       ],
     );
     expect(phrases).toEqual([
