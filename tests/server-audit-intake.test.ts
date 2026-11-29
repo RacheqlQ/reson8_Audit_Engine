@@ -128,6 +128,18 @@ describe("POST /v1/audits", () => {
     await app.close();
   });
 
+  it("keeps invalid DSP URLs as client validation errors", async () => {
+    const app = buildServer({ createJobDependencies: () => deps() } as any);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/audits/catalog",
+      payload: { url: "https://example.com/not-a-track" },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: "INVALID_CATALOG_URL" });
+    await app.close();
+  });
+
   it("accepts a public catalog submission without a bearer session", async () => {
     const response = await buildServer({
       authenticate: async () => { throw new Error("must not authenticate public requests"); },
