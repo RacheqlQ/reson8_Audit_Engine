@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { createAuditJob } from "../src/jobs/create-audit-job.js";
+
+function validWavFixture(): Uint8Array {
+  const buffer = new Uint8Array(46);
+  const view = new DataView(buffer.buffer);
+  const write = (text: string, offset: number) => {
+    for (let index = 0; index < text.length; index++) buffer[offset + index] = text.charCodeAt(index);
+  };
+  write("RIFF", 0); view.setUint32(4, 38, true); write("WAVE", 8);
+  write("fmt ", 12); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true); view.setUint32(24, 44100, true); view.setUint32(28, 88200, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  write("data", 36); view.setUint32(40, 2, true); view.setInt16(44, 0, true);
+  return buffer;
+}
+
+
 
 describe("createAuditJob", () => {
   it("creates an anonymous queued job under the anonymous storage namespace", async () => {
@@ -9,7 +26,7 @@ describe("createAuditJob", () => {
         ownerId: null,
         filename: "My Song.wav",
         mimeType: "audio/wav",
-        bytes: new Uint8Array([1, 2, 3]),
+        bytes: validWavFixture(),
       },
       {
         ensureProfile: async () => {
@@ -21,7 +38,7 @@ describe("createAuditJob", () => {
           expect(input.sourceType).toBe("master");
           expect(input.catalogUrl).toBeNull();
           expect(input.reportAccessTokenHash).toMatch(/^[a-f0-9]{64}$/);
-          expect(input.sha256).toBe("039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81");
+          expect(input.sha256).toBe(createHash("sha256").update(validWavFixture()).digest("hex"));
           return "job-123";
         },
         createCatalogJob: async () => "catalog-job",
@@ -58,7 +75,7 @@ describe("createAuditJob", () => {
           ownerId: null,
           filename: "master.wav",
           mimeType: "audio/wav",
-          bytes: new Uint8Array([1]),
+          bytes: validWavFixture(),
         },
         {
           ensureProfile: async () => calls.push("profile"),
