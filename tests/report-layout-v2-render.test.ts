@@ -21,6 +21,10 @@ describe("Phillo report prose normalization", () => {
     expect(vocal).toMatch(/Vocal-like activity spans 41\.4%/i);
     expect(vocal).toMatch(/median register estimate is 175 Hz \(F3\)/i);
     expect(vocal).toMatch(/stereo master/i);
+    const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
+    expect(humanized).toContain("Vocal-like activity spans 41.4% of the arrangement.");
+    expect(humanized).toContain("Median register estimate: 174.7 Hz; confirm vocal identity by listening.");
+    expect(humanized).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|periodicity candidate|Vocal-band activity proxy/i);
   });
 });
 
