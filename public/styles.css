@@ -203,3 +203,20 @@ h3 { font-size:16px; }
 .status-not_applicable .pipeline-state{color:#8b93a7}
 @keyframes evidence-progress-glow{0%,100%{filter:brightness(.8);box-shadow:0 0 5px rgba(217,255,79,.45)}50%{filter:brightness(1.3);box-shadow:0 0 12px rgba(217,255,79,.9),0 0 22px rgba(217,255,79,.4)}}
 @media(prefers-reduced-motion:reduce){.progress-track>span{transition:none}.status-in_progress .stage-track>span{animation:none}}
+
+
+.assessment-diagnostics {
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.assessment-diagnostics strong { display: block; color: var(--text); letter-spacing: .04em; margin-bottom: 6px; }
+.assessment-diagnostics p { margin: 6px 0 10px; }
+.assessment-diagnostics ol { margin: 0; padding-left: 18px; }
+.assessment-diagnostics li { margin: 7px 0; }

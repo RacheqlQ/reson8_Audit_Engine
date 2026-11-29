@@ -21,6 +21,10 @@ export interface AuditStore {
     errorRetryable?: boolean;
     sample: { available: boolean; version?: number };
     full: { available: boolean; version?: number };
+    assessmentDiagnostics?: {
+      providerAttempts: unknown[];
+      completedSections: Array<{ group: string; provider: string; model: string; createdAt: string }>;
+    };
   }>;
   getAuditReport(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<{
     bytes: Uint8Array;

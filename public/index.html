@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0a0c0f" />
   <title>Reson8 A&R Audit Engine — Intake</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=20261129-1" />
 </head>
 <body>
   <div class="app-shell">
@@ -124,6 +124,7 @@
               <div><span>STATUS</span><strong class="queued" id="auditStatus">QUEUED</strong></div>
             </div>
             <p id="resultMessage">Your recording is now in the processing queue. Recognition, measurement and reconciliation run as separate evidence stages.</p>
+            <div class="assessment-diagnostics hidden" id="assessmentDiagnostics" aria-live="polite" aria-label="Technical assessment diagnostics"></div>
             <div class="capability-save">
               <p>Your private audit key is shown masked. Reveal it only when needed, or copy it securely. It is held in this page's memory only; closing or reloading the page loses it.</p>
               <div class="access-key-display">
@@ -178,6 +179,6 @@
       </footer>
     </main>
   </div>
-  <script src="/app.js?v=20261121-5" type="module"></script>
+  <script src="/app.js?v=20261129-2" type="module"></script>
 </body>
 </html>

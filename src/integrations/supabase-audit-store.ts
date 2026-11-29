@@ -64,6 +64,10 @@ export interface SupabaseAuditStore {
     full: { available: boolean; version?: number };
     catalogUrlsSubmitted?: string[];
     catalogSources?: Array<{ platform: string; canonicalUrl: string; status: string; reason: string }>;
+    assessmentDiagnostics: {
+      providerAttempts: unknown[];
+      completedSections: Array<{ group: string; provider: string; model: string; createdAt: string }>;
+    };
   }>;
   getAuditReport(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<{
     bytes: Uint8Array;
@@ -663,7 +667,7 @@ export function createSupabaseAuditStore(
 
       const { data: events, error: eventError } = await admin.from("audit_events")
         .select("event_type,status,created_at,payload").eq("audit_job_id", jobId)
-        .in("event_type", ["processing_claimed", "processing_started", "recognition", "catalog_ingestion", "sonic_dna", "evidence_reconciliation", "ar_assessment", "report_generated", "audit_completed", "catalog_links_submitted", "audit_failed"])
+        .in("event_type", ["processing_claimed", "processing_started", "recognition", "catalog_ingestion", "sonic_dna", "evidence_reconciliation", "ar_assessment", "report_generated", "audit_completed", "catalog_links_submitted", "audit_failed", "provider_attempt", "assessment_section_completed"])
         .order("created_at", { ascending: false });
       if (eventError) throw new Error("Unable to read audit events");
 
@@ -698,6 +702,67 @@ export function createSupabaseAuditStore(
       const currentStepIndex = getAuditProgressStep(orderedEvents, job.status);
       const progress = getAuditProgress(orderedEvents, job.status, typeof job.source_type === "string" ? job.source_type : null);
 
+      // Only allowlisted provider metadata is exposed through the existing
+      // per-job capability-token status endpoint. Never return prompt text,
+      // provider response bodies, or cached section result payloads.
+      const assessmentDiagnostics = {
+        providerAttempts: orderedEvents
+          .filter(event => event.event_type === "provider_attempt")
+          .slice(0, 40)
+          .reverse()
+          .map(event => {
+            const payload = event.payload as Record<string, unknown> | null;
+            if (!payload) return null;
+            const actualUsage = payload.actualUsage && typeof payload.actualUsage === "object"
+              ? payload.actualUsage as Record<string, unknown> : null;
+            const validationIssues = Array.isArray(payload.validationIssues)
+              ? payload.validationIssues.slice(0, 12).flatMap(issue => {
+                if (!issue || typeof issue !== "object") return [];
+                const item = issue as Record<string, unknown>;
+                return [{
+                  code: typeof item.code === "string" ? item.code.slice(0, 64) : "unknown",
+                  path: Array.isArray(item.path) ? item.path.filter(part => typeof part === "string").slice(0, 8) : [],
+                }];
+              }) : [];
+            return {
+              ...(typeof payload.provider === "string" ? { provider: payload.provider } : {}),
+              ...(typeof payload.model === "string" ? { model: payload.model } : {}),
+              ...(typeof payload.httpStatus === "number" ? { httpStatus: payload.httpStatus } : {}),
+              ...(typeof payload.errorType === "string" ? { errorType: payload.errorType } : {}),
+              ...(typeof payload.retryable === "boolean" ? { retryable: payload.retryable } : {}),
+              ...(typeof payload.attempt === "number" ? { attempt: payload.attempt } : {}),
+              ...(typeof payload.group === "string" ? { group: payload.group } : {}),
+              ...(typeof payload.failureKind === "string" ? { failureKind: payload.failureKind } : {}),
+              ...(typeof payload.failureClass === "string" ? { failureClass: payload.failureClass } : {}),
+              ...(typeof payload.estimatedInputTokens === "number" ? { estimatedInputTokens: payload.estimatedInputTokens } : {}),
+              ...(typeof payload.completionTokenBudget === "number" ? { completionTokenBudget: payload.completionTokenBudget } : {}),
+              ...(typeof payload.finishReason === "string" ? { finishReason: payload.finishReason } : {}),
+              ...(typeof payload.validationField === "string" ? { validationField: payload.validationField.slice(0, 160) } : {}),
+              ...(typeof payload.validationRule === "string" ? { validationRule: payload.validationRule } : {}),
+              ...(typeof payload.minimumWords === "number" ? { minimumWords: payload.minimumWords } : {}),
+              ...(typeof payload.actualWords === "number" ? { actualWords: payload.actualWords } : {}),
+              ...(typeof payload.minimumItems === "number" ? { minimumItems: payload.minimumItems } : {}),
+              ...(typeof payload.actualItems === "number" ? { actualItems: payload.actualItems } : {}),
+              ...(actualUsage ? { actualUsage: {
+                status: actualUsage.status === "reported" ? "reported" : "unavailable",
+                promptTokens: typeof actualUsage.promptTokens === "number" ? actualUsage.promptTokens : null,
+                completionTokens: typeof actualUsage.completionTokens === "number" ? actualUsage.completionTokens : null,
+                totalTokens: typeof actualUsage.totalTokens === "number" ? actualUsage.totalTokens : null,
+              } } : {}),
+              ...(validationIssues.length ? { validationIssues } : {}),
+              createdAt: event.created_at,
+            };
+          })
+          .filter(item => item !== null),
+        completedSections: [...new Map([...orderedEvents].reverse()
+          .filter(event => event.event_type === "assessment_section_completed")
+          .flatMap(event => {
+            const payload = event.payload as Record<string, unknown> | null;
+            if (typeof payload?.group !== "string" || typeof payload.provider !== "string" || typeof payload.model !== "string") return [];
+            return [[payload.group, { group: payload.group, provider: payload.provider, model: payload.model, createdAt: event.created_at }] as const];
+          })).values()].slice(-9),
+      };
+
       const { data: reports, error: reportError } = await admin.from("audit_reports")
         .select("tier,version,access_status").eq("audit_job_id", jobId).order("version", { ascending: false });
       if (reportError) throw new Error("Unable to read audit reports");
@@ -717,7 +782,7 @@ export function createSupabaseAuditStore(
           : job.status === "failed" ? "Audit processing: a required stage could not be completed. Please retry the audit." : null,
         sample: sample ? { available: sample.access_status === "available", version: sample.version } : { available: false },
         full: full ? { available: full.access_status === "available", version: full.version } : { available: false },
-        catalogUrlsSubmitted, catalogSources,
+        catalogUrlsSubmitted, catalogSources, assessmentDiagnostics,
       };
       console.info(JSON.stringify({ event: "audit_status_read_completed", durationMs: Date.now() - statusStartedAt, queryCount: 3 }));
       return result;
@@ -795,6 +860,14 @@ export function createSupabaseAuditStore(
           ...(attempt.failureKind ? { failureKind: attempt.failureKind } : {}),
           ...(attempt.failureClass ? { failureClass: attempt.failureClass } : {}),
           ...(typeof attempt.estimatedInputTokens === "number" ? { estimatedInputTokens: attempt.estimatedInputTokens } : {}),
+          ...(typeof attempt.completionTokenBudget === "number" ? { completionTokenBudget: attempt.completionTokenBudget } : {}),
+          ...(typeof attempt.finishReason === "string" ? { finishReason: attempt.finishReason } : {}),
+          ...(typeof attempt.validationField === "string" ? { validationField: attempt.validationField } : {}),
+          ...(typeof attempt.validationRule === "string" ? { validationRule: attempt.validationRule } : {}),
+          ...(typeof attempt.minimumWords === "number" ? { minimumWords: attempt.minimumWords } : {}),
+          ...(typeof attempt.actualWords === "number" ? { actualWords: attempt.actualWords } : {}),
+          ...(typeof attempt.minimumItems === "number" ? { minimumItems: attempt.minimumItems } : {}),
+          ...(typeof attempt.actualItems === "number" ? { actualItems: attempt.actualItems } : {}),
           ...(attempt.actualUsage ? { actualUsage: attempt.actualUsage } : {}),
           ...(attempt.validationIssues ? { validationIssues: attempt.validationIssues } : {}),
         },

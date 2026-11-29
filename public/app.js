@@ -120,10 +120,55 @@ function renderEvidenceChain(progress,currentStepIndex=0){
   if(overallFill)overallFill.style.width=overall+"%";
   if(overallCaption)overallCaption.textContent=(progress?.completedStages??resolved.filter(stage=>stage.status==="completed").length)+" complete · "+(progress?.notApplicableStages??resolved.filter(stage=>stage.status==="not_applicable").length)+" not applicable · "+(progress?.totalStages??resolved.length)+" total stages";
 }
+function renderAssessmentDiagnostics(payload){
+  const panel=document.querySelector("#assessmentDiagnostics");
+  if(!panel)return;
+  const diagnostics=payload.assessmentDiagnostics||{};
+  const attempts=Array.isArray(diagnostics.providerAttempts)?diagnostics.providerAttempts:[];
+  const completed=Array.isArray(diagnostics.completedSections)?diagnostics.completedSections:[];
+  panel.replaceChildren();
+  if(!attempts.length&&!completed.length){panel.classList.add("hidden");return;}
+  const heading=document.createElement("strong");
+  heading.textContent="Assessment diagnostics · "+completed.length+"/9 sections completed";
+  panel.appendChild(heading);
+  const sectionList=document.createElement("p");
+  sectionList.textContent="Completed sections: "+(completed.map(item=>item.group).join(", ")||"none yet");
+  panel.appendChild(sectionList);
+  if(attempts.length){
+    const list=document.createElement("ol");
+    for(const item of attempts.slice(-12)){
+      const li=document.createElement("li");
+      const usage=item.actualUsage?.status==="reported"
+        ? " · prompt "+(item.actualUsage.promptTokens??"?")+" / completion "+(item.actualUsage.completionTokens??"?")+" / total "+(item.actualUsage.totalTokens??"?")
+        : " · usage unavailable";
+      const validation=Array.isArray(item.validationIssues)&&item.validationIssues.length
+        ? " · validation: "+item.validationIssues.map(issue=>[issue.code,Array.isArray(issue.path)?issue.path.join("."):""].filter(Boolean).join(" ")).join("; ")
+        : "";
+      const threshold=item.validationField
+        ? " · threshold: "+item.validationField+" ("+(item.validationRule||"rule")+", actual "+(item.actualWords??item.actualItems??"?")+", minimum "+(item.minimumWords??item.minimumItems??"?")+")"
+        : "";
+      li.textContent=[
+        item.createdAt?new Date(item.createdAt).toLocaleTimeString():"",
+        item.group||"assessment",
+        item.provider||"provider",
+        item.model||"",
+        "attempt "+(item.attempt??"?"),
+        item.httpStatus==null?"no HTTP status":"HTTP "+item.httpStatus,
+        item.failureKind||item.failureClass||item.errorType||"completed",
+        item.finishReason?"finish "+item.finishReason:"",
+        typeof item.estimatedInputTokens==="number"?"estimated input "+item.estimatedInputTokens:"",
+      ].filter(Boolean).join(" · ")+usage+validation+threshold;
+      list.appendChild(li);
+    }
+    panel.appendChild(list);
+  }
+  panel.classList.remove("hidden");
+}
 function stopPolling(){auditPoller.stop();}
 function applyAuditPayload(payload){
   currentAuditPayload={...payload,displayName:currentAuditPayload?.displayName??payload.displayName};
   renderCatalogStatuses(payload);
+  renderAssessmentDiagnostics(payload);
   const sampleAvailable=payload.sample?.available===true;
   const fullAvailable=payload.full?.available===true;
   sampleReportButton.disabled=!sampleAvailable;

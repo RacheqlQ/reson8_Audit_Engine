@@ -98,6 +98,17 @@ describe("audit status query efficiency", () => {
       { event_type: "catalog_ingestion", status: "completed", created_at: "2026-11-18T10:00:02.000Z", payload: { platform: "spotify", canonicalUrl: "https://open.spotify.com/track/123", status: "recognized" } },
       { event_type: "catalog_ingestion", status: "partial", created_at: "2026-11-18T10:00:02.500Z", payload: { platform: "musicbrainz", canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USABC1234567", lookupType: "isrc", isrc: "USABC1234567", status: "partial", reason: "Multiple recording candidates returned; ambiguous fields were withheld." } },
       { event_type: "catalog_links_submitted", status: "recognized", created_at: "2026-11-18T10:00:01.000Z", payload: { submittedLinks: ["https://open.spotify.com/track/123"] } },
+      { event_type: "provider_attempt", status: "failed", created_at: "2026-11-18T10:00:02.700Z", payload: {
+        provider: "groq", model: "openai/gpt-oss-120b", httpStatus: 200, errorType: "malformed_output",
+        retryable: true, attempt: 2, group: "positioning", failureKind: "threshold_violation",
+        failureClass: "threshold_violation", estimatedInputTokens: 6120,
+        validationField: "aAndRPositioning.rationale", validationRule: "minimum_word_count", minimumWords: 40, actualWords: 22,
+        actualUsage: { status: "reported", promptTokens: 3204, completionTokens: 1670, totalTokens: 4874 },
+        validationIssues: [{ code: "too_small", path: ["aAndRPositioning", "rationale"] }],
+      } },
+      { event_type: "assessment_section_completed", status: "completed", created_at: "2026-11-18T10:00:02.800Z", payload: {
+        group: "narrative", provider: "groq", model: "openai/gpt-oss-120b", result: { privatePrompt: "must not leak" },
+      } },
     ];
     const reports = [{ tier: "full", version: 2, access_status: "available" }];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -115,8 +126,21 @@ describe("audit status query efficiency", () => {
       catalogSources: [
         { platform: "spotify", status: "recognized" },
       ],
+      assessmentDiagnostics: {
+        providerAttempts: [{
+          provider: "groq", model: "openai/gpt-oss-120b", httpStatus: 200, errorType: "malformed_output",
+          retryable: true, attempt: 2, group: "positioning", failureKind: "threshold_violation",
+          failureClass: "threshold_violation", estimatedInputTokens: 6120,
+          validationField: "aAndRPositioning.rationale", validationRule: "minimum_word_count", minimumWords: 40, actualWords: 22,
+          actualUsage: { status: "reported", promptTokens: 3204, completionTokens: 1670, totalTokens: 4874 },
+          validationIssues: [{ code: "too_small", path: ["aAndRPositioning", "rationale"] }],
+          createdAt: "2026-11-18T10:00:02.700Z",
+        }],
+        completedSections: [{ group: "narrative", provider: "groq", model: "openai/gpt-oss-120b", createdAt: "2026-11-18T10:00:02.800Z" }],
+      },
 
     });
+    expect(JSON.stringify(status.assessmentDiagnostics)).not.toContain("must not leak");
   });
   it("does not present automatic ISRC provider attempts as submitted DSP evidence", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
@@ -177,7 +201,8 @@ describe("DSP provider failure persistence", () => {
       provider: "gemini", model: "gemini-2.5-flash", status: 503,
       errorType: "provider_error", retryable: true, attempt: 2,
       group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503",
-      estimatedInputTokens: 5829,
+      estimatedInputTokens: 5829, completionTokenBudget: 512, finishReason: "length",
+      validationField: "evidenceGaps[0]", validationRule: "minimum_word_count", minimumWords: 8, actualWords: 3,
       actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }],
     });
@@ -186,7 +211,7 @@ describe("DSP provider failure persistence", () => {
       audit_job_id: "job-provider-attempt",
       event_type: "provider_attempt",
       status: "failed",
-      payload: { provider: "gemini", model: "gemini-2.5-flash", httpStatus: 503, errorType: "provider_error", retryable: true, attempt: 2, group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503", estimatedInputTokens: 5829, actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null }, validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }] },
+      payload: { provider: "gemini", model: "gemini-2.5-flash", httpStatus: 503, errorType: "provider_error", retryable: true, attempt: 2, group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503", estimatedInputTokens: 5829, completionTokenBudget: 512, finishReason: "length", validationField: "evidenceGaps[0]", validationRule: "minimum_word_count", minimumWords: 8, actualWords: 3, actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null }, validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }] },
     });
     expect(JSON.stringify(requestBody)).not.toContain("api_key");
     expect(JSON.stringify(requestBody)).not.toContain('"prompt":');
