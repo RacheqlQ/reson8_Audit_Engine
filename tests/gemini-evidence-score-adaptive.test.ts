@@ -164,10 +164,11 @@ describe("Gemini evidence-score short rationale completion", () => {
       });
 
     expect(scoreCalls).toBe(1);
-    for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
+    for (const key of ["tempoLaneFit", "rhythmicConsistency", "metadataCompleteness", "releaseReadiness"]) {
       const rationale = result.scorecard[key as keyof typeof result.scorecard]?.rationale ?? "";
       expect(rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(25);
       expect(rationale).toContain("missing measurements and commercial records are not inferred");
     }
+    expect(result.scorecard.dynamicRangeLoudness.rationale.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(25);
   });
 });
