@@ -164,12 +164,12 @@ function drawWrapped(page:PDFPage,value:string,x:number,y:number,width:number,fo
 }
 function isResolvedKeyLabel(value:unknown):boolean{
  if(typeof value!=="string"||!value.trim())return false;
- return !/^(?:n\s*\/\s*d|not determined|unavailable|unknown)$/i.test(value.trim());
+ return !/^(?:n\s*\/\s*d|not determined|unavailable|unknown|possible|provisional|candidate)\b/i.test(value.trim());
 }
 export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
  const resolution=data.tonalResolution;
- if(resolution?.status==="PROVISIONAL"&&resolution.tonic&&resolution.mode)
+ if(["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution?.status??"").toUpperCase())&&resolution.tonic&&resolution.mode)
   return "Provisional: "+resolution.tonic+" "+resolution.mode;
  if(resolution?.status==="UNAVAILABLE")return "Unavailable";
  return "Not determined";
@@ -186,7 +186,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const mode=str(resolution.mode,"");
  if(resolution.status==="UNAVAILABLE"){const evidence=rec(input.evidence),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));return dspOnly&&!hasSubmittedMasterAudio(evidence,rec(input.sonicDna))?"Not measured":"Unavailable";}
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
- if(resolution.status==="PROVISIONAL"&&tonic&&mode)return "Provisional: "+tonic+" "+mode;
+ if(["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())&&tonic&&mode)return "Provisional: "+tonic+" "+mode;
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
  const tonalAudio={...rec(input.sonicDna),tonalResolution:resolution};
  const candidates=hasReportableKeyCandidates(tonalAudio)
@@ -253,7 +253,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyRaw=buildCoverKeyLabel(input,data);
  const keyBase=keyRaw.replace(/^Confirmed:\s*/i,"").replace(/^(?:Possible|Provisional):\s*/i,"");
- const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":resolution.status==="CONFIRMED"||data.key.value!==null?"CONFIRMED":hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":"NOT ANALYSED";
+ const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":resolution.status==="CONFIRMED"||isResolvedKeyLabel(data.key.value)?"CONFIRMED":hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":"NOT ANALYSED";
  const keyDisplay=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?"Provisional: "+keyBase:hasMasterAudio?"Not analysed":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
@@ -272,7 +272,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  ];
 }
 export function buildProposedArrangement(input:AuditReportInput,chartSeries?:TimedPoint[]|null):{summary:string;segments:ProposedArrangementSegment[]}{
- const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna);
+ const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
  const lane=str(evidence.genre,str(position.primaryLane,"genre lane to validate"));
  const genre=lane.toLowerCase();
  const afro=/(afrobeat|afropop|afro.?r&b|afro.?fusion|afro.?soul)/.test(genre);
@@ -282,15 +282,14 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const levels=rap?[.22,.48,.78,.88,.52,.82,.45,1]:[.2,.42,.62,.88,.48,.82,.38,1,.2];
  const emotions=["Set the scene","Establish identity","Build anticipation","Release and memorability","Renew momentum","Reinforce the hook","Contrast and emotional turn","Peak resolution","Intentional tail"];
  const total=weights.reduce((sum,value)=>sum+value,0);let cursor=0;
- const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
- const energySeries:TimedPoint[]=chartSeries!==undefined?(chartSeries??[]):arr(audio.energyOverTime??audio.energySeries).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
+ const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
+ const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):arr(audio.energyOverTime??audio.energySeries).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
- const hasMasterAudio=hasSubmittedMasterAudio(evidence,audio);
  const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals),sections,1.5):[];
- const tonal=rec(input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
- const mode=tonal.mode==="major"||tonal.mode==="minor"?String(tonal.mode):"";
+ const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
+ const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const emotionalFrame=mode==="minor"?"tension-to-release":mode==="major"?"bright lift-to-release":"contrast-to-payoff";
  const segments=labels.map((label,index)=>{
   const startPct=cursor;cursor+=weights[index]!/total*100;const endPct=cursor,centerPct=(startPct+endPct)/2;
@@ -307,12 +306,11 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
- const tempo=isReliableTempo(audio)?String(audio.bpm)+" BPM · CONFIRMED":tempoCandidate!==null&&tempoCandidate>=40&&tempoCandidate<=220?tempoCandidate.toFixed(1)+" BPM · CANDIDATE":"tempo not measured";
- const keyAudio={...audio,tonalResolution:input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution};
- const keyTonal=rec(keyAudio.tonalResolution);
- const key=isReliableKey(keyAudio)?String(audio.key)+" "+String(audio.mode)+" · CONFIRMED":keyTonal.status==="PROVISIONAL"&&keyTonal.tonic&&keyTonal.mode?String(keyTonal.tonic)+" "+String(keyTonal.mode)+" · PROVISIONAL":"tonal centre not measured";
+ const tempo=hasMasterAudio?buildCoverTempoLabel(data,input):dspOnly?"Not measured":"Not analysed";
+ const keyLabel=hasMasterAudio?buildCoverKeyLabel(input,data):dspOnly?"Not measured":"Not analysed";
+ const key=/^Provisional:/i.test(keyLabel)?keyLabel.replace(/^Provisional:\s*/i,"")+" · PROVISIONAL":keyLabel==="Not measured"||keyLabel==="Not analysed"?keyLabel:keyLabel==="Not determined"||keyLabel==="Unavailable"?"tonal centre not measured":keyLabel+" · CONFIRMED";
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
- const mood=arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2);
+ const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
  const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
  const energyCue=energySeries.length?"Section intensity is blended with the supplied relative energy envelope.":"The intensity arc is a proposed creative contour because no timestamped energy series was supplied.";
  const moodCue=mood.length?"Mood context to validate by listening: "+mood.join(", ")+".":"Mood remains a human-listening decision.";
@@ -395,8 +393,8 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
   .slice(0,4).map(item=>String(item.bpm)+" BPM");
  if(confirmed)lines.push("Confirmed tempo: "+candidate+" BPM.");
  else if(candidate!==null)lines.push("Tempo candidate: "+candidate+" BPM; not confirmed.");
- if(!confirmed&&candidates.length)lines.push("Possible tempo readings: "+candidates.join("; ")+". Treat these as provisional until confirmed by listening.");
- else if(!confirmed&&candidate!==null)lines.push("Possible tempo readings: "+candidate+" BPM. Treat this as provisional until confirmed by listening.");
+ if(!confirmed&&candidates.length)lines.push("Candidate tempo readings: "+candidates.join("; ")+". Treat these as provisional until confirmed by listening.");
+ else if(!confirmed&&candidate!==null)lines.push("Candidate tempo readings: "+candidate+" BPM. Treat this as provisional until confirmed by listening.");
  if(alternatives.length)lines.push("Supported half/double-time alternatives: "+alternatives.join(" / ")+" BPM.");
  const alternate= rhythm.alternateTempo??audio.alternateTempo;
  if(!zeroProminence&&alternatives.length===0&&finite(alternate)&&alternate>=40&&alternate<=220)
@@ -422,7 +420,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  if(resolution.status==="CONFIRMED")lines.push("Confirmed audio-derived tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+".");
  else if(resolution.status==="PROVISIONAL")lines.push("Provisional audio-derived tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". It is not presented as confirmed.");
  else if(resolution.status==="UNAVAILABLE")lines.push("Tonal centre unavailable: stable harmonic evidence was insufficient.");
- if(candidates.length)lines.push("Possible song keys: "+candidates.join("; ")+".");
+ if(candidates.length)lines.push("Provisional song-key candidates: "+candidates.join("; ")+".");
  if(harmonic.independentEstimatorDisagrees===true)lines.push("Different key readings were returned; no single key is confirmed.");
  if(harmonic.relativeMajorMinorAmbiguity===true)lines.push("The leading candidates form a relative major/minor pair; no single key is asserted.");
  if(finite(resolution.windowAgreement))lines.push("Window agreement: "+(resolution.windowAgreement*100).toFixed(0)+"%.");
@@ -949,7 +947,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const rawCandidates=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
  const candidates=hasMasterAudio&&hasReportableKeyCandidates(tonalAudio)?rawCandidates.map(value=>rec(value)):[];
  const candidateNotes=new Set(candidates.map(item=>normalizeCircleNote(str(item.key??item.tonic,""))).filter(Boolean));
- const confirmed=hasMasterAudio&&data.key.value!==null?normalizeCircleNote(String(data.key.value)):"";
+ const confirmed=hasMasterAudio&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
  order.forEach((note,index)=>{
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
   const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&candidateNotes.has(note);
@@ -960,12 +958,12 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  });
  const status=!hasMasterAudio
   ?(dspOnly?"Not measured — no uploaded master audio; tonal analysis was not performed.":"Not analysed — no uploaded master audio was supplied.")
-  :resolution.status==="PROVISIONAL"
+  :["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())
    ?"Provisional tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". Highlighted notes are candidates, not a confirmed key."
    :resolution.status==="UNAVAILABLE"
     ?"Tonal centre unavailable: stable harmonic evidence was insufficient."
     :data.key.value===null
-     ?"No single root key is confirmed. Highlighted notes are possible tonal centres, not a final answer."
+     ?"No single root key is confirmed. Highlighted notes are provisional tonal centres, not a final answer."
      :"Confirmed song key: "+String(data.key.value)+".";
  drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
  const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
@@ -1422,7 +1420,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     .map(item=>[str(item.key,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,4);
    const keyLines=[data.key.value!==null
     ?"Confirmed song key: "+String(data.key.value)+"."
-    :candidates.length?"Song key not confirmed. Possible tonal centres: "+candidates.join(", ")+"."
+    :candidates.length?"Song key not confirmed. Provisional tonal centres: "+candidates.join(", ")+"."
     :"Song key not determined from the recording."];
    card(page,M,H-245,W-2*M,data.key.value===null?"Song key":"Song key · CONFIRMED",keyLines,fonts,{accent:data.key.value===null?C.amber:C.teal});
    const energy=data.energy.value===null?"Playback level was not measured.":"Playback level measurements are available from the uploaded recording.";
