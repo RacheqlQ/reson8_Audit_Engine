@@ -705,8 +705,8 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  });
  const tableBottom=top-headerH-rows.length*rowH,summaryTop=tableBottom-10;
  const sourceName=(value:unknown)=>({apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer"} as Record<string,string>)[str(value,"").toLowerCase()]??str(value,"");
- const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"Not supplied";
- const providers=arr(e.sourceProviders).map(sourceName).filter(Boolean).join(", ")||"Not supplied";
+ const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No metadata source was checked.";
+ const providers=arr(e.providerResponses).map(sourceName).filter(Boolean).join(", ")||"No provider response was recorded.";
  const catalogSources=arr(e.catalogSources).map(value=>rec(value));
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=str(e.platformCoverage,"");
@@ -783,13 +783,13 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const rawAssessment=rec(input.assessment),promotion=rec(rawAssessment.promotionPlan??a.promotionPlan),partner=rec(rawAssessment.labelPartnerFit??a.labelPartnerFit),execution=rec(rawAssessment.executionPlan??a.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
   const isPostRelease=releaseStatus.verdict==="DETERMINED"&&releaseStatus.context==="POST-RELEASE";
-  const paragraph=(label:string,value:unknown,fallback="Not supplied in the assessment."):Block=>{
+  const paragraph=(label:string,value:unknown,fallback="Confirm this item against source records before external outreach."):Block=>{
    const rendered=str(value,fallback);
    const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:normalizeTempoKeyCopy(sanitizePublicReportLine(rendered),input,data);
    return {label,value:candidate||fallback};
   };
   const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
-  const list=(label:string,value:unknown[],fallback="Not supplied in the assessment."):Block=>{
+  const list=(label:string,value:unknown[],fallback="Define and verify this item before external outreach."):Block=>{
    const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(str(item,"")),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
    return {label,value:items.join("\n\n")||fallback};
   };
