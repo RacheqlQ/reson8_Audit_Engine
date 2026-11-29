@@ -540,7 +540,7 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
  const fallback=["Prepare a rights-approved short-form excerpt.","Research relevant playlist categories and record source links.","Review attributable saves, visits and completion when platform reporting is available."];
  const y=g.contentBottom+128,nodes=[g.x+82,g.x+g.width/2,g.x+g.width-82];
  names.forEach((name,i)=>{const x=nodes[i];if(i<2)shadowBar(p,x+30,y-1,nodes[i+1]!-30-(x+30),2,C.blue,i);solidNode(p,x,y,25,color(i));const labelWidth=b.widthOfTextAtSize(name,4.4);text(p,name,x-labelWidth/2,y-3,b,4.4,color(i));const value=shown(rows[i]?.value);const copy=!value||/not available|not determined|not supplied/i.test(value)?fallback[i]!:value;wrap(copy,f,5.4,118).slice(0,3).forEach((line,j)=>text(p,line,x-58,y-39-j*7,f,5.4,C.ink));});
- const tableTop=g.contentBottom+29;
+ const tableTop=g.contentBottom+46;
  text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
  const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","VERIFICATION"];
  headers.forEach((label,i)=>text(p,label,columns[i],tableTop-10,b,4.7,C.muted));
