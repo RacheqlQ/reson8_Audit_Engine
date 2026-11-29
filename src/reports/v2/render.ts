@@ -600,6 +600,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  return [activity,registerEstimate].filter(Boolean).join(" ");
 }
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
+ const audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(rec(input.evidence),Object.keys(audio).length?audio:null);
  const intelligence = buildReconciledArIntelligence({
   evidence: rec(input.evidence), sonicDna: rec(input.sonicDna),
   assessment: rec(input.assessment), generatedAt: input.generatedAt
@@ -610,7 +611,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   const items=group.items.map(item=>str(item,"").trim())
    .filter(item=>item&&!isPlaceholder(item))
    .map(item=>/(?:signal-active intervals|inferred vocal phrases|active intervals|F0 median|periodicity candidate)/i.test(item)
-    ?"Vocal-like activity spans "+(finite(rec(input.vocalAndSectionPageData??rec(input.sonicDna).vocalArrangementAnalysis).vocalPresencePct)?Number(rec(input.vocalAndSectionPageData??rec(input.sonicDna).vocalArrangementAnalysis).vocalPresencePct).toFixed(1)+"%":"a measurable share")+" of the arrangement; review the merged phrases on page 3 before assigning vocal or hook labels."
+    ?hasMasterAudio?"Vocal-like activity spans "+(finite(rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis).vocalPresencePct)?Number(rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis).vocalPresencePct).toFixed(1)+"%":"a measurable share")+" of the arrangement; review the merged phrases on page 3 before assigning vocal or hook labels."
+     :"Vocal activity not measured; review vocal and hook assignments after an uploaded master is supplied."
     :item);
   if(items.length)return group.category.toUpperCase()+": "+items.map(item=>compact(item,112)).join(" ");
   if(/audience and campaign evidence/i.test(group.category))return "AUDIENCE AND CAMPAIGN EVIDENCE: No source-backed audience or campaign telemetry was supplied; report only platform-attributed responses.";
