@@ -43,7 +43,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(panels[0].shows).toContain("coverage is unavailable, not zero");
  });
  it("reserves enough wrapped rows for long lane constellation labels",()=>{
-  expect(constellationLabelLineCount({label:"Adjacent lane",value:"Alternative R&B (fixture lane hypothesis)"},499)).toBeGreaterThan(1);
+  expect(constellationLabelLineCount({label:"Adjacent lane",value:"Alternative Contemporary Rhythm and Blues"},499)).toBeGreaterThan(1);
  });
  it("collapses repeated industry-practice prefixes to one heading",()=>{
   const input=structuredClone(fullAudioFixture) as any;
