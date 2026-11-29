@@ -28,6 +28,7 @@ const REPORT_CLEANUP_TIMEOUT_MS = 2_000;
 
 export interface SupabaseAuditStore {
   admin: SupabaseClient;
+  checkDatabaseReadiness(): Promise<void>;
   createJobDependencies(): CreateAuditJobDependencies;
   claimNextQueuedJob(): Promise<AuditJobRecord | null>;
   failExpiredProcessingJobs(): Promise<number>;
