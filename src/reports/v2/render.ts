@@ -168,10 +168,10 @@ function isResolvedKeyLabel(value:unknown):boolean{
 }
 export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
- const resolution=data.tonalResolution;
- if(["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution?.status??"").toUpperCase())&&resolution.tonic&&resolution.mode)
+ const resolution=rec(data.tonalResolution);
+ if(["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())&&resolution.tonic&&resolution.mode)
   return "Provisional: "+resolution.tonic+" "+resolution.mode;
- if(resolution?.status==="UNAVAILABLE")return "Unavailable";
+ if(resolution.status==="UNAVAILABLE")return "Unavailable";
  return "Not determined";
 }
 export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):string{
