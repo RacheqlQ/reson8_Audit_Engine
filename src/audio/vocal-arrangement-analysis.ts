@@ -240,15 +240,18 @@ function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:numbe
  for(let i=1;i<phrases.length-1;i++)if(novelty[i]!>=threshold&&novelty[i]!>=novelty[i-1]!&&novelty[i]!>=novelty[i+1]!)peaks.push(i);
  const selected:number[]=[];
  for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=2))selected.push(peak);
- return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
+ return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).slice(0,8).map(index=>phrases[index]!.startSeconds)};
 }
-function sectionSignature(windows: AnalysisWindow[]): number[] {
-  if (!windows.length) return [];
-  const chroma = Array.from({ length: 12 }, (_, i) => windows.reduce((sum, window) => sum + (window.chroma[i] ?? 0), 0) / windows.length);
-  const rms = windows.reduce((sum, window) => sum + window.rmsDbfs, 0) / windows.length;
-  const vocal = windows.filter(window => window.vocalActivity).length / windows.length;
-  const harmonicity = windows.reduce((sum, window) => sum + window.harmonicity, 0) / windows.length;
-  return [...chroma, (rms + 60) / 60, vocal, harmonicity];
+function sectionSignature(windows:AnalysisWindow[]):number[]{
+ if(!windows.length)return [];
+ const mean=(pick:(window:AnalysisWindow)=>number)=>windows.reduce((sum,window)=>sum+pick(window),0)/windows.length;
+ const mfcc=Array.from({length:13},(_,i)=>mean(window=>window.mfcc?.[i]??0));
+ const chroma=Array.from({length:12},(_,i)=>mean(window=>window.chroma[i]??0));
+ const contrast=Array.from({length:6},(_,i)=>mean(window=>window.spectralContrast?.[i]??0));
+ const vocal=windows.filter(window=>window.vocalActivity).length/windows.length;
+ const vector=[...mfcc,...chroma,...contrast,(mean(window=>window.rmsDbfs)+60)/60,mean(window=>window.midBandRatio),mean(window=>window.harmonicity),mean(window=>window.spectralFlux),vocal];
+ const norm=Math.sqrt(vector.reduce((sum,value)=>sum+value*value,0));
+ return norm>EPSILON?vector.map(value=>value/norm):vector;
 }
 
 function assignSectionLabels(sections:InferredArrangementSection[],windows:AnalysisWindow[]):void{
@@ -404,7 +407,11 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   for(let index=0;index<windows.length;index++)if(windows[index]!.vocalActivity&&!hasSyllabicModulation(windows,index))windows[index]!.vocalActivity=false;
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const selectedIndices=activeIndices.length<=MAX_PITCH_FRAMES?activeIndices:Array.from({length:MAX_PITCH_FRAMES},(_,index)=>activeIndices[Math.floor(index*(activeIndices.length-1)/(MAX_PITCH_FRAMES-1))]!);
-  for(const index of selectedIndices){const start=index*HOP_SIZE;if(frameF0(mono,start,rate)!==null)pitchStarts.push(start);else windows[index]!.vocalActivity=false;}
+  const pitchTrack=selectedIndices.map(index=>({index,start:index*HOP_SIZE,hz:frameF0(mono,index*HOP_SIZE,rate)})).filter((item):item is {index:number;start:number;hz:number}=>item.hz!==null&&item.hz>=80&&item.hz<=450);
+  const pitchMedian=median(pitchTrack.map(item=>item.hz)),stablePitchCount=pitchTrack.filter(item=>Math.abs(item.hz-pitchMedian)<=80).length;
+  const pitchTrackStable=pitchTrack.length>=2&&stablePitchCount/Math.max(1,pitchTrack.length)>=.6;
+  if(pitchTrackStable)for(const item of pitchTrack)pitchStarts.push(item.start);
+  else for(const index of activeIndices)windows[index]!.vocalActivity=false;
   const intervals = detectVocalActivityIntervals(windows, durationSeconds, 1.2);
   const activeWindowCount = windows.filter(window=>window.vocalActivity).length;
   const vocalPresencePct = windows.length ? Number((activeWindowCount / windows.length * 100).toFixed(1)) : 0;
