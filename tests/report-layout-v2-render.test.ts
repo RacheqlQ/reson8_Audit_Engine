@@ -4,6 +4,27 @@ import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabe
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
+
+describe("arrangement section normalization", () => {
+  it("clips overlapping section estimates and merges adjacent duplicate labels", () => {
+    const sections = reportV2Render.normalizeArrangementSections([
+      { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+      { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 20, provisional: true },
+      { index: 3, label: "Verse 1", startSeconds: 20, endSeconds: 30, provisional: true },
+      { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true },
+    ]);
+    expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
+      { label: "Intro", startSeconds: 0, endSeconds: 10 },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 30 },
+      { label: "Chorus", startSeconds: 30, endSeconds: 45 },
+    ]);
+    expect(sections.every((section, index) =>
+      Number(section.endSeconds) > Number(section.startSeconds)
+      && (index === 0 || Number(section.startSeconds) >= Number(sections[index - 1]!.endSeconds))
+    )).toBe(true);
+  });
+});
+
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { partialAudioFixture, fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
