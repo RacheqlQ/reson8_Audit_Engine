@@ -1656,9 +1656,10 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       break;
     }
 
-    const acceptedData = (groupName === "evidence-score" && providerName === "gemini"
-      ? completeEvidenceScoreRationaleMinimums(result.data)
-      : result.data) as T;
+    // Validate provider output before any deterministic rationale completion.
+    // Short responses must enter the bounded repair/escalation path rather than
+    // being padded into apparent compliance before threshold validation.
+    const acceptedData = result.data as T;
     const wordErrors = thresholdViolations(groupName, acceptedData);
     if (wordErrors.length) {
       for (const violation of wordErrors) {
