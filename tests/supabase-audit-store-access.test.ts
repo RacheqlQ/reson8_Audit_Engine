@@ -100,8 +100,9 @@ describe("audit status query efficiency", () => {
       { event_type: "catalog_links_submitted", status: "recognized", created_at: "2026-11-18T10:00:01.000Z", payload: { submittedLinks: ["https://open.spotify.com/track/123"] } },
       { event_type: "provider_attempt", status: "failed", created_at: "2026-11-18T10:00:02.700Z", payload: {
         provider: "groq", model: "openai/gpt-oss-120b", httpStatus: 200, errorType: "malformed_output",
-        retryable: true, attempt: 2, group: "positioning", failureKind: "completion_truncated",
-        failureClass: "completion_truncated", estimatedInputTokens: 6120,
+        retryable: true, attempt: 2, group: "positioning", failureKind: "threshold_violation",
+        failureClass: "threshold_violation", estimatedInputTokens: 6120,
+        validationField: "aAndRPositioning.rationale", validationRule: "minimum_word_count", minimumWords: 40, actualWords: 22,
         actualUsage: { status: "reported", promptTokens: 3204, completionTokens: 1670, totalTokens: 4874 },
         validationIssues: [{ code: "too_small", path: ["aAndRPositioning", "rationale"] }],
       } },
@@ -128,8 +129,9 @@ describe("audit status query efficiency", () => {
       assessmentDiagnostics: {
         providerAttempts: [{
           provider: "groq", model: "openai/gpt-oss-120b", httpStatus: 200, errorType: "malformed_output",
-          retryable: true, attempt: 2, group: "positioning", failureKind: "completion_truncated",
-          failureClass: "completion_truncated", estimatedInputTokens: 6120,
+          retryable: true, attempt: 2, group: "positioning", failureKind: "threshold_violation",
+          failureClass: "threshold_violation", estimatedInputTokens: 6120,
+          validationField: "aAndRPositioning.rationale", validationRule: "minimum_word_count", minimumWords: 40, actualWords: 22,
           actualUsage: { status: "reported", promptTokens: 3204, completionTokens: 1670, totalTokens: 4874 },
           validationIssues: [{ code: "too_small", path: ["aAndRPositioning", "rationale"] }],
           createdAt: "2026-11-18T10:00:02.700Z",
@@ -200,6 +202,7 @@ describe("DSP provider failure persistence", () => {
       errorType: "provider_error", retryable: true, attempt: 2,
       group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503",
       estimatedInputTokens: 5829, completionTokenBudget: 512, finishReason: "length",
+      validationField: "evidenceGaps[0]", validationRule: "minimum_word_count", minimumWords: 8, actualWords: 3,
       actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }],
     });
@@ -208,7 +211,7 @@ describe("DSP provider failure persistence", () => {
       audit_job_id: "job-provider-attempt",
       event_type: "provider_attempt",
       status: "failed",
-      payload: { provider: "gemini", model: "gemini-2.5-flash", httpStatus: 503, errorType: "provider_error", retryable: true, attempt: 2, group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503", estimatedInputTokens: 5829, completionTokenBudget: 512, finishReason: "length", actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null }, validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }] },
+      payload: { provider: "gemini", model: "gemini-2.5-flash", httpStatus: 503, errorType: "provider_error", retryable: true, attempt: 2, group: "evidence-score", failureKind: "schema_violation", failureClass: "capacity_or_503", estimatedInputTokens: 5829, completionTokenBudget: 512, finishReason: "length", validationField: "evidenceGaps[0]", validationRule: "minimum_word_count", minimumWords: 8, actualWords: 3, actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null }, validationIssues: [{ code: "too_small", path: ["evidenceLabels"] }] },
     });
     expect(JSON.stringify(requestBody)).not.toContain("api_key");
     expect(JSON.stringify(requestBody)).not.toContain('"prompt":');
