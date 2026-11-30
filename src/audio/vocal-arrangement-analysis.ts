@@ -335,7 +335,7 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
  const measured=sectionEnergyProfile.map(item=>item.meanRmsDbfs).filter((value):value is number=>value!==null);
  const minEnergy=measured.length?Math.min(...measured):null,maxEnergy=measured.length?Math.max(...measured):null;
  for(const item of sectionEnergyProfile){
-  item.normalizedEnergy=item.meanRmsDbfs===null||minEnergy===null||maxEnergy===null?null:maxEnergy===minEnergy?.5:Number(((item.meanRmsDbfs-minEnergy)/(maxEnergy-minEnergy)).toFixed(3));
+  item.normalizedEnergy=item.meanRmsDbfs===null||minEnergy===null||maxEnergy===null?null:maxEnergy===minEnergy ? 0.5 : Number(((item.meanRmsDbfs-minEnergy)/(maxEnergy-minEnergy)).toFixed(3));
  }
  return {sections,transitions,sectionEnergyProfile};
 }
