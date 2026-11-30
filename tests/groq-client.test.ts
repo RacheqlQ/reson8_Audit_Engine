@@ -861,7 +861,7 @@ describe("evidence-score prompt budget compaction", () => {
     for (const item of observed) {
       expect(item.estimated, item.name).toBeLessThanOrEqual(6000);
       expect(item.completion, item.name).toBeGreaterThanOrEqual(256);
-      expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(8000);
+      expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(7000);
       expect(item.schemaBytes, item.name).toBeLessThan(2200);
     }
   });
@@ -1871,7 +1871,7 @@ describe("shared Groq and Gemini request token budget", () => {
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
       for (const budget of budgetLogs) {
         expect(budget.maxTotalTokens).toBe(7000);
-        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
+        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
         expect(Number(budget.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
       }
       console.log(JSON.stringify({ test: "gemini_shared_budget", requests: budgetLogs.map(({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens }) => ({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens })), compaction: recoveryLogs, sonicDnaProjection: projectionLogs }));
