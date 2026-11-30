@@ -27,7 +27,7 @@ describe("A&R external research", () => {
     expect(result.items).toHaveLength(3);
     expect(result.items[0]).toMatchObject({
       source: "musicbrainz", sourceUrl: "https://musicbrainz.org/artist/mb-artist-1",
-      sourceQuality: "high", use: "context_only",
+      sourceQuality: "community_catalog", use: "context_only",
     });
     expect(result.items[1]).toMatchObject({
       source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
