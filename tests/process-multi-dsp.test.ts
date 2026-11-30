@@ -39,7 +39,20 @@ describe("multi-DSP audit processing", () => {
         workerId: "multi-dsp-test",
       }),
       markProcessing: async () => {},
-      collectIsrcCatalogMetadata: async (isrc) => ({ isrc, metadata: [], outcomes: [{ provider: "musicbrainz", status: "partial", reason: "No fixture match; external lookup intentionally mocked." }] }),
+      collectIsrcCatalogMetadata: async (isrc) => {
+        const musicBrainz = source("musicbrainz", "https://musicbrainz.org/recording/musicbrainz-1");
+        // Keep this fixture focused on community-tag context rather than
+        // changing the identity conflict under test.
+        musicBrainz.artist = null;
+        musicBrainz.title = null;
+        musicBrainz.evidenceStatus = "partial";
+        musicBrainz.raw = { matchedRecordingCount: 1, tags: ["afrobeats", "alté"] };
+        return {
+          isrc,
+          metadata: [musicBrainz],
+          outcomes: [{ provider: "musicbrainz", status: "partial", reason: "MusicBrainz returned a recording reference but withheld unresolved identity fields." }],
+        };
+      },
       collectCatalogMetadata: async (url) => {
         collected.push(url);
         const platform = url.includes("spotify") ? "spotify"
@@ -54,8 +67,8 @@ describe("multi-DSP audit processing", () => {
       recognize: async () => ({ matched: false as const }),
       saveRecognition: async () => {},
       saveEvidence: async (_jobId, _claimToken, _recognition, reconciliation, _metadata, _signal, metadataSources) => {
-        expect(metadataSources).toHaveLength(5);
-        expect((metadataSources as CatalogMetadata[]).map((item) => item.platform)).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music"]);
+        expect(metadataSources).toHaveLength(6);
+        expect((metadataSources as CatalogMetadata[]).map((item) => item.platform)).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
         expect(reconciliation.status).toBe("conflict");
         expect(reconciliation.conflicts).toEqual([{ field: "artist", values: ["Tems", "Wrong Artist"] }]);
       },
@@ -79,17 +92,24 @@ describe("multi-DSP audit processing", () => {
 
     expect(result.status).toBe("completed");
     expect(collected).toEqual(links);
-    expect(saved).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music"]);
+    expect(saved).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
     expect(assessmentEvidence).toMatchObject({
       artist: null,
       reconciliation: { status: "conflict", conflicts: [{ field: "artist", values: ["Wrong Artist", "Tems"] }] },
       metadataSourcesChecked: ["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"],
+      musicBrainzCommunityTags: ["afrobeats", "alté"],
+      musicBrainzCommunityTagsNote: expect.stringContaining("community tags"),
 
     });
-    expect(assessmentEvidence?.catalogSources).toHaveLength(4);
-    expect((assessmentEvidence?.catalogSources as Array<{ platform: string }>).map((source) => source.platform))
-      .toEqual(["apple_music", "deezer", "tidal", "youtube_music"]);
+    expect(assessmentEvidence?.catalogSources).toHaveLength(5);
+    expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).map((source) => source.platform))
+      .toEqual(["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
+    expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).at(-1))
+      .toMatchObject({ platform: "musicbrainz", status: "partial" });
     expect(assessmentEvidence?.metadataSourcesChecked).toContain("musicbrainz");
+    expect((assessmentEvidence?.metadataSourcesChecked as string[]).filter((provider) => provider === "musicbrainz")).toHaveLength(1);
+    expect(new Set(assessmentEvidence?.metadataSourcesChecked as string[]).size)
+      .toBe((assessmentEvidence?.metadataSourcesChecked as string[]).length);
     expect(assessmentCatalogMetadata?.artist).toBeNull();
     expect(assessmentCatalogMetadata?.identity).toMatchObject({ artist: null });
     expect(assessmentEvidence?.sourceProviders).not.toContain("spotify");
@@ -97,9 +117,73 @@ describe("multi-DSP audit processing", () => {
     expect(reportEvidence).toMatchObject({
       artist: "Tems",
       reconciliation: { status: "conflict" },
+      canonicalEvidence: {
+        assessmentEvidence: { musicBrainzCommunityTags: ["afrobeats", "alté"] },
+      },
+      catalogSources: expect.arrayContaining([
+        expect.objectContaining({ platform: "musicbrainz", status: "partial" }),
+      ]),
+      metadataSourcesChecked: expect.arrayContaining(["musicbrainz"]),
     });
+    expect((reportEvidence?.catalogSources as Array<{ platform: string }>).filter((item) => item.platform === "musicbrainz")).toHaveLength(1);
+    expect((reportEvidence?.metadataSourcesChecked as string[]).filter((item) => item === "musicbrainz")).toHaveLength(1);
     expect(JSON.stringify(reportEvidence)).toContain("Wrong Artist");
   });
+
+  it("continues reconciliation and report generation when optional MusicBrainz ISRC lookup times out", async () => {
+    const url = "https://tidal.com/browse/track/tidal-isrc-timeout";
+    let assessmentEvidence: Record<string, unknown> | null = null;
+    let reportEvidence: Record<string, unknown> | null = null;
+    const stageFailures: string[] = [];
+    let completed = false;
+    const result = await processAuditJob("musicbrainz-timeout-job", {
+      getJob: async () => ({
+        id: "musicbrainz-timeout-job", ownerId: null, sourceAudioPath: null, mimeType: null,
+        sourceType: "dsp_link" as const, catalogUrl: url, catalogUrls: [url],
+        status: "processing" as const, claimToken, leaseExpiresAt: "2099-01-01T00:00:00.000Z",
+        workerId: "musicbrainz-timeout-test",
+      }),
+      markProcessing: async () => {},
+      collectCatalogMetadata: async () => source("tidal", url),
+      collectIsrcCatalogMetadata: async () => {
+        throw new Error("AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup");
+      },
+      recognizeUrl: async () => ({ matched: false as const }),
+      downloadMaster: async () => new Uint8Array(),
+      createRecognitionSample: async () => new Uint8Array(),
+      recognize: async () => ({ matched: false as const }),
+      saveRecognition: async () => {},
+      saveEvidence: async () => {},
+      saveCatalogMetadata: async () => {},
+      saveIsrcLookupOutcome: async () => {},
+      decode: async () => ({ samples: new Float32Array(), sampleRate: 44100, channels: 1 }),
+      saveSonicDna: async () => {},
+      generateAssessment: async (input) => {
+        assessmentEvidence = input.evidence;
+        return assessment;
+      },
+      saveAssessment: async () => {},
+      generateReport: async (input) => {
+        reportEvidence = input.evidence;
+        return new Uint8Array([37, 80, 68, 70, 45]);
+      },
+      saveReport: async () => {},
+      markCompleted: async () => { completed = true; },
+      markFailed: async (_jobId, _claimToken, message) => { throw new Error(message); },
+      onStageFailure: (failure) => { stageFailures.push(failure.stage); },
+    });
+
+    expect(result.status).toBe("completed");
+    expect(completed).toBe(true);
+    expect(stageFailures).not.toContain("isrc_catalog_lookup");
+    expect(assessmentEvidence?.metadataSourcesChecked).toContain("musicbrainz");
+    expect(assessmentEvidence?.catalogSources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "musicbrainz", status: "unavailable" }),
+    ]));
+    expect(reportEvidence?.catalogSources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "musicbrainz", status: "unavailable" }),
+    ]));
+  }, 15_000);
 
   it("persists a failed provider result while continuing with another DSP source", async () => {
     const failed: Array<{ platform: string; catalogId: string; error: string }> = [];

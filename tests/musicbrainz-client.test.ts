@@ -16,34 +16,46 @@ describe("MusicBrainz ISRC catalogue client", () => {
   });
 
   it("resolves an ISRC to recording identity and release label evidence", async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
-      recordings: [{
-        id: "recording-mbid",
-        title: "Example Track",
-        "artist-credit": [{ name: "Example Artist" }],
-        releases: [{
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const requestedUrl = new URL(String(input));
+      if (requestedUrl.pathname === "/ws/2/release/release-mbid") {
+        return new Response(JSON.stringify({
           id: "release-mbid",
-          title: "Example EP",
-          date: "2024-03-01",
           "label-info": [{ label: { name: "Example Records" } }],
-          "release-group": { id: "release-group-mbid", title: "Example Release Group" },
-          tags: [{ name: "afrobeats" }],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({
+        recordings: [{
+          id: "recording-mbid",
+          title: "Example Track",
+          "artist-credit": [{ name: "Example Artist" }],
+          releases: [{
+            id: "release-mbid",
+            title: "Example EP",
+            date: "2024-03-01",
+            "release-group": { id: "release-group-mbid", title: "Example Release Group" },
+            tags: [{ name: "afrobeats" }],
+          }],
+          tags: [{ name: "afro-fusion" }],
+          relations: [{ type: "streaming", url: { resource: "https://open.spotify.com/track/spotify-track-id" } }],
         }],
-        tags: [{ name: "afro-fusion" }],
-        relations: [{ type: "streaming", url: { resource: "https://open.spotify.com/track/spotify-track-id" } }],
-      }],
-    }), { status: 200, headers: { "content-type": "application/json" } }));
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await new MusicBrainzClient().lookupIsrc("GB-AYE-12-12345");
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const requestedUrl = new URL(String(fetchMock.mock.calls[0][0]));
-    expect(requestedUrl.pathname).toBe("/ws/2/isrc/GBAYE1212345");
-    expect(requestedUrl.searchParams.get("inc")).toBe("artist-credits+releases+tags+url-rels");
-    expect(requestedUrl.searchParams.get("inc")).not.toContain("labels");
-    expect(requestedUrl.searchParams.get("inc")).not.toContain("recordings");
-    expect(requestedUrl.searchParams.get("fmt")).toBe("json");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const isrcUrl = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(isrcUrl.pathname).toBe("/ws/2/isrc/GBAYE1212345");
+    expect(isrcUrl.searchParams.get("inc")).toBe("artist-credits+releases+tags+url-rels");
+    expect(isrcUrl.searchParams.get("inc")).not.toContain("labels");
+    expect(isrcUrl.searchParams.get("inc")).not.toContain("recordings");
+    expect(isrcUrl.searchParams.get("fmt")).toBe("json");
+    const releaseUrl = new URL(String(fetchMock.mock.calls[1][0]));
+    expect(releaseUrl.pathname).toBe("/ws/2/release/release-mbid");
+    expect(releaseUrl.searchParams.get("inc")).toBe("labels");
+    expect(releaseUrl.searchParams.get("fmt")).toBe("json");
     const requestInit = fetchMock.mock.calls[0][1] as RequestInit;
     expect((requestInit.headers as Record<string, string>)["User-Agent"]).toContain("https://reson8-audit-engine.onrender.com");
     expect(result).toEqual([{
@@ -90,6 +102,34 @@ describe("MusicBrainz ISRC catalogue client", () => {
     });
   });
 
+  it("keeps a valid recording match when the optional release-label lookup is unavailable", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const requestedUrl = new URL(String(input));
+      if (requestedUrl.pathname === "/ws/2/release/release-mbid") {
+        return new Response("temporarily unavailable", { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        recordings: [{
+          id: "recording-mbid",
+          title: "Example Track",
+          "artist-credit": [{ name: "Example Artist" }],
+          releases: [{ id: "release-mbid", title: "Example EP" }],
+        }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await new MusicBrainzClient().lookupIsrc("GBAYE1212345");
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      recordingId: "recording-mbid",
+      title: "Example Track",
+      artist: "Example Artist",
+      releases: [{ releaseId: "release-mbid", title: "Example EP", label: null }],
+    });
+  });
+
   it("returns an empty result for a valid ISRC with no recording match", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ recordings: [] }), { status: 200 })));
     await expect(new MusicBrainzClient().lookupIsrc("GBAYE1212345")).resolves.toEqual([]);
@@ -124,7 +164,7 @@ describe("MusicBrainz ISRC catalogue client", () => {
     expect(providerDecision("musicbrainz")).toMatchObject({ enabled: true, commercialStatus: "unverified" });
     const result = await collectIsrcCatalogMetadata("GBAYE1212345");
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.metadata[0]).toMatchObject({
       platform: "musicbrainz",
       artist: "Evaluation Artist",

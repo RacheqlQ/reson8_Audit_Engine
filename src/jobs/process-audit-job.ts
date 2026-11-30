@@ -263,6 +263,7 @@ async function awaitWithStage<T>(
   stage: string,
   timeoutMs: number,
   operation: (signal?: AbortSignal) => Promise<T>,
+  reportFailure = true,
 ): Promise<T> {
   return await awaitWithLease(deps, async (leaseSignal) => {
     const captureMemory = MEMORY_DIAGNOSTIC_STAGES.has(stage);
@@ -284,8 +285,10 @@ async function awaitWithStage<T>(
         leaseAbort,
       ]);
     } catch (error) {
-      try { deps.onStageFailure?.(buildAuditStageFailureDiagnostic(stage, error, Date.now() - stageStartedAt)); }
-      catch { /* Diagnostics must never replace the original processing failure. */ }
+      if (reportFailure) {
+        try { deps.onStageFailure?.(buildAuditStageFailureDiagnostic(stage, error, Date.now() - stageStartedAt)); }
+        catch { /* Diagnostics must never replace the original processing failure. */ }
+      }
       throw error;
     } finally {
       if (onAbort && leaseSignal) leaseSignal.removeEventListener("abort", onAbort);
@@ -749,9 +752,35 @@ export async function processAuditJob(
       || (process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET && providerDecision("spotify").enabled),
     );
     if (normalizedIsrc && isrcLookupAvailable) {
-      isrcLookup = await awaitWithStage(deps, "isrc_catalog_lookup", 30_000, (signal) =>
-        (deps.collectIsrcCatalogMetadata ?? collectIsrcCatalogMetadata)(normalizedIsrc!, signal),
-      );
+      try {
+        // Catalogue enrichment is optional. A slow external MusicBrainz
+        // request must not block deterministic reconciliation from evidence
+        // already collected from the master or submitted DSP links.
+        isrcLookup = await awaitWithStage(deps, "isrc_catalog_lookup", 12_000, (signal) =>
+          (deps.collectIsrcCatalogMetadata ?? collectIsrcCatalogMetadata)(normalizedIsrc!, signal),
+          false,
+        );
+      } catch (error) {
+        if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+        const lookupTimedOut = error instanceof Error && /AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup/.test(error.message);
+        const deferredReason = lookupTimedOut
+          ? "ISRC catalogue lookup timed out before provider results were available."
+          : "ISRC catalogue lookup was unavailable before provider results were available.";
+        const deferredOutcomes: IsrcProviderOutcome[] = [];
+        if (providerDecision("musicbrainz").enabled) {
+          deferredOutcomes.push({ provider: "musicbrainz", status: "unavailable", reason: deferredReason });
+        }
+        if (process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET && providerDecision("spotify").enabled) {
+          deferredOutcomes.push({ provider: "spotify", status: "unavailable", reason: deferredReason });
+        }
+        isrcLookup = { isrc: normalizedIsrc, metadata: [], outcomes: deferredOutcomes };
+        console.warn(JSON.stringify({
+          worker: "audit",
+          jobId,
+          event: "isrc_catalog_lookup_deferred",
+          reason: lookupTimedOut ? "external_lookup_timeout" : "external_lookup_unavailable",
+        }));
+      }
       for (const outcome of isrcLookup.outcomes) {
         if (deps.saveIsrcLookupOutcome) {
           await awaitWithStage(deps, "catalog_persist", 15_000, (signal) =>
@@ -924,6 +953,72 @@ export async function processAuditJob(
     };
     const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
     delete assessmentRecognition.spotifyId;
+    // Keep the assessment/report provider inventory complete: submitted DSP
+    // links and the independent ISRC-resolved MusicBrainz lookup are distinct
+    // sources. Prefer a returned MusicBrainz record over its outcome summary,
+    // and include the outcome when no recording was returned.
+    const assessmentCatalogSources: Array<{
+      platform: string;
+      catalogId: string | null;
+      canonicalUrl: string | null;
+      status: string;
+      reason: string;
+    }> = [
+      ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => ({
+        platform: result.link.platform,
+        catalogId: result.link.catalogId,
+        canonicalUrl: result.link.canonicalUrl,
+        status: result.status,
+        reason: catalogLookupReason(result.status),
+      })),
+      ...metadataSources.filter((source) => source.platform === "musicbrainz").map((source) => ({
+        platform: source.platform,
+        catalogId: source.catalogId,
+        canonicalUrl: source.canonicalUrl,
+        status: source.evidenceStatus,
+        reason: source.evidenceStatus === "recognized"
+          ? "MusicBrainz returned a single recording match for the supplied ISRC."
+          : "MusicBrainz returned partial or ambiguous recording evidence; unresolved identity fields were withheld.",
+      })),
+    ];
+    // Collapse duplicate references to the same provider record while
+    // preserving distinct catalogue IDs from the same DSP.
+    const uniqueAssessmentCatalogSources = [...new Map(
+      assessmentCatalogSources.map((source) => [
+        `${source.platform}:${source.catalogId ?? source.canonicalUrl ?? source.status}`,
+        source,
+      ] as const),
+    ).values()];
+    const knownAssessmentProviders = new Set(uniqueAssessmentCatalogSources.map((source) => source.platform));
+    for (const outcome of isrcLookup?.outcomes ?? []) {
+      if (outcome.provider === "spotify" || knownAssessmentProviders.has(outcome.provider)) continue;
+      uniqueAssessmentCatalogSources.push({
+        platform: outcome.provider,
+        catalogId: null,
+        canonicalUrl: null,
+        status: outcome.status,
+        reason: outcome.reason,
+      });
+      knownAssessmentProviders.add(outcome.provider);
+    }
+    const metadataSourcesChecked = [...new Set([
+      ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => result.link.platform),
+      ...(isrcLookup?.outcomes.filter((outcome) => outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
+      ...(masterTags ? ["id3"] : []),
+      ...(job.filename ? ["filename"] : []),
+      ...attemptedRecognitionProviders,
+    ])];
+    const musicBrainzCommunityTags = [...new Map(
+      metadataSources
+        .filter((source) => source.platform === "musicbrainz")
+        .flatMap((source) => {
+          const raw = source.raw && typeof source.raw === "object" ? source.raw as Record<string, unknown> : {};
+          return Array.isArray(raw.tags)
+            ? raw.tags.filter((tag): tag is string => typeof tag === "string" && tag.trim().length > 0).map((tag) => tag.trim())
+            : [];
+        })
+        .map((tag) => [tag.toLowerCase(), tag] as const),
+    ).values()].slice(0, 12);
     const assessmentEvidence = {
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
       ...assessmentRecognition,
@@ -935,20 +1030,15 @@ export async function processAuditJob(
       reconciliation: assessmentReconciliationEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       genreClassification,
-      metadataSourcesChecked: [
-        ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => result.link.platform),
-        ...(isrcLookup?.outcomes.filter((outcome) => outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
-        ...(masterTags ? ["id3"] : []),
-        ...(job.filename ? ["filename"] : []),
-        ...attemptedRecognitionProviders,
-      ],
+      metadataSourcesChecked,
+      musicBrainzCommunityTags,
+      musicBrainzCommunityTagsNote: "MusicBrainz community tags are user-contributed annotations, not verified genre labels or audio measurements; use only as secondary context.",
       ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
       auddRecognitionStatus: recognitionProviderOutcome,
       // The assessment input also distinguishes submitted DSP links from
       // automatically resolved ISRC metadata; MusicBrainz remains available
       // through the reconciled identity and field-level provenance.
-      catalogSources: catalogResults.filter((result) => result.link.platform !== "spotify")
-        .map((result) => ({ platform: result.link.platform, catalogId: result.link.catalogId, canonicalUrl: result.link.canonicalUrl, status: result.status, reason: catalogLookupReason(result.status) })),
+      catalogSources: uniqueAssessmentCatalogSources,
       sourceCombination: evidence.sourceCombination,
       ...(hasMaster ? { masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } } : {}),
     };
@@ -1028,6 +1118,13 @@ export async function processAuditJob(
         isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
         externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
       })),
+      // The PDF renderers consume the report evidence projection, not only
+      // the private assessment input. Keep the exact same deduplicated source
+      // inventory and cautious community-tag context visible to both.
+      catalogSources: uniqueAssessmentCatalogSources,
+      metadataSourcesChecked,
+      musicBrainzCommunityTags,
+      musicBrainzCommunityTagsNote: "MusicBrainz community tags are user-contributed annotations, not verified genre labels or audio measurements; use only as secondary context.",
     };
     const executionMode = hasMaster && hasCatalog ? "combined" : hasMaster ? "master" : "dsp_link";
     let realMasterContract: RealMasterAuditContract | null = null;
