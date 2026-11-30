@@ -259,6 +259,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
       vocalActivityIntervals: [{ startSeconds: 0.4, endSeconds: 1.2 }],
     });
     expect(result.inferredSections).toEqual(base.inferredSections);
+    expect(result.detectedTransitions.map(item => item.reason)).toEqual(expect.arrayContaining(["Vocal onset", "Vocal offset"]));
     expect(result.vocalModel?.artifactSha256).toBe("a".repeat(64));
   });
 
