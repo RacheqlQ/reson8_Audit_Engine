@@ -321,23 +321,33 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
  const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],arrangementLabels=sections.length?sections.map(section=>String(section.label)):labels,arrangementWeights=sections.length?sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))):weights.slice(0,labels.length),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,1.2):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
- const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
- const emotionalFrame=mode==="minor"?"tension-to-release":mode==="major"?"bright lift-to-release":"contrast-to-payoff";
+ const tonalStatus=String(tonal.status??tonal.resolutionStatus??"").toUpperCase();
+ const mode=hasMasterAudio&&tonalStatus==="CONFIRMED"&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
+ const emotionalFrame=mode==="minor"?"minor-mode tension-to-release proposal":mode==="major"?"major-mode lift-to-release proposal":"dynamic-contrast-to-payoff proposal";
  const segments=arrangementLabels.map((label,index)=>{
   const section=sections[index];
   const startPct=section&&duration!==null?Number(section.startSeconds)/duration*100:cursor;
   const endPct=section&&duration!==null?Number(section.endSeconds)/duration*100:(cursor+=arrangementWeights[index]!/Math.max(1,total)*100);
   cursor=endPct;const centerPct=(startPct+endPct)/2;
   const time=duration===null?null:duration*centerPct/100;
-  const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(best.timeSeconds-time))?item:best,null as TimedPoint|null);
-  const rawEnergy=nearest?nearest.value:null;
-  const energyLevel=rawEnergy===null||energyMax===energyMin?null:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
+  const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(item.timeSeconds-time))?item:best,null as TimedPoint|null);
   const segmentStart=section?Number(section.startSeconds):duration===null?null:duration*startPct/100,segmentEnd=section?Number(section.endSeconds):duration===null?null:duration*endPct/100;
+  const segmentReadings=segmentStart===null||segmentEnd===null?[]:energySeries.filter(item=>item.timeSeconds>=segmentStart&&item.timeSeconds<segmentEnd);
+  const rawEnergy=segmentReadings.length?segmentReadings.reduce((sum,item)=>sum+item.value,0)/segmentReadings.length:nearest?.value??null;
+  const energyLevel=rawEnergy===null||energyMax===energyMin?null:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
   const hasVocalCue=segmentStart!==null&&segmentEnd!==null&&intervals.some(item=>Number(item.startSeconds)<segmentEnd&&Number(item.endSeconds)>segmentStart);
-  const baseline=levels[index]??.5;
-  const intensity=Math.max(.15,Math.min(1,energyLevel===null?baseline:baseline*.65+energyLevel*.35+((hasVocalCue ? 0.04 : 0))));
-  const emotion=hasVocalCue?"Vocal-led "+(emotions[index]??"section").toLowerCase():emotions[index]??"Dynamic progression";
-  return {label,startPct,endPct,intensity,emotion};
+  const previousEnergyLevel=index>0?(()=>{const previous=segments[index-1];return previous?.intensity??null;})():null;
+  const delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
+  const intensity=Math.max(.15,Math.min(1,energyLevel===null?(levels[index]??.5):energyLevel+(hasVocalCue?0.04:0)));
+  const emotion=energyLevel===null
+   ?"Creative contour suggestion; section dynamics were not measured"
+   :index===0?(energyLevel<.45?"Restrained opening / anticipation":"Immediate energy / identity")
+    :delta>=.18?"Lift / rising momentum"
+    :delta<=-.18?"Pullback / contrast"
+    :energyLevel>=.78?"Peak intensity / release"
+    :energyLevel<=.3?"Low-density space / reset"
+    :"Sustained momentum / continuity";
+  return {label,startPct,endPct,intensity,emotion:hasVocalCue?"Signal-derived vocal-like activity overlaps; "+emotion:emotion};
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
@@ -349,7 +359,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
  const energyCue=energySeries.length?"Section intensity is blended with the supplied relative energy envelope.":"The intensity arc is a proposed creative contour because no timestamped energy series was supplied.";
  const moodCue=mood.length?"Mood context to validate by listening: "+mood.join(", ")+".":"Mood remains a human-listening decision.";
- return {summary:"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+(mode?mode+"-mode "+emotionalFrame:emotionalFrame)+". Build from a concise identity-setting opening into a clear verse-to-hook lift, create contrast before the final payoff, and retain an intentional outro. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; sections and emotional framing are proposals, not claims about the existing master.",segments};
+ return {summary:"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+emotionalFrame+". The emotional progression is shaped from the measured section-level energy contour and signal-derived vocal-like activity where available; it is not a claim about the artist's intended emotion. "+(energySeries.length?"Prioritize the observed rises, pullbacks and peaks when shaping the arrangement.":"Use the section sequence as a creative starting point; no timestamped energy envelope was available to ground an emotional contour.")+" "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; sections and emotional framing are proposals, not claims about the existing master.",segments};
 }
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
  const x=M+12,width=W-2*M-24,barY=top-22,barH=18;
