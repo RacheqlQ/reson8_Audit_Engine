@@ -7,7 +7,6 @@ import { isPdf } from "../reports/pdf-output.js";
 import type { SonicDnaFeatures } from "../audio/sonic-dna.js";
 import { parseRealMasterAuditContract, buildUnavailableMetric, requireRealMasterInput, type RealMasterAuditContract } from "../audio/real-master-contract.js";
 import { analyzePcmWithTimeout } from "../audio/sonic-dna-worker-client.js";
-import { analyzeVocalsWithTimeout, VOCAL_ANALYSIS_TIMEOUT_MS } from "../audio/vocal-analysis-worker-client.js";
 import { applyVocalStemAnalysis } from "../audio/vocal-arrangement-analysis.js";
 import { unavailableVocalAnalysis, type VocalAnalysisResult } from "../audio/vocal-analysis.js";
 import { fuseGenreEvidence, type ProviderGenreTags } from "../genre/fusion.js";
@@ -704,10 +703,9 @@ export async function processAuditJob(
           deps,
           "vocal_analysis",
           VOCAL_ANALYSIS_TIMEOUT_MS + 10_000,
-          (signal) => (deps.analyzeVocals ?? ((pcm, rate, channelCount, stageSignal) =>
-            analyzeVocalsWithTimeout(pcm, rate, channelCount, VOCAL_ANALYSIS_TIMEOUT_MS, stageSignal)))(
-              decoded.samples, decoded.sampleRate, decoded.channels, signal,
-            ),
+          (signal) => deps.analyzeVocals
+            ? deps.analyzeVocals(decoded.samples, decoded.sampleRate, decoded.channels, signal)
+            : Promise.resolve(unavailableVocalAnalysis("Separated vocal analysis is not configured for this audit worker.")),
           false,
         );
       } catch (error) {
