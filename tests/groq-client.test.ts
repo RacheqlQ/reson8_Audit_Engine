@@ -114,6 +114,41 @@ describe("Gemini meaning-first content validation", () => {
     expect(result.industryPractice).toBe(completeSentence);
   });
 
+  it("accepts concise complete scorecard rationales and evidence claims for both providers", async () => {
+    const rationale = "The measured groove remains consistent across analyzed sections, although a full listening review is still needed to clearly confirm perceived rhythmic stability.";
+    expect(rationale.trim().split(/\s+/)).toHaveLength(22);
+
+    for (const Provider of [GroqClient, GeminiClient]) {
+      let evidenceScoreCalls = 0;
+      let providerRationale = "";
+      const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const payload = JSON.parse(body.messages[1].content);
+        if (payload.sectionGroup === "evidence-score") {
+          evidenceScoreCalls++;
+          const value = p("evidence-score") as Record<string, any>;
+          for (const score of Object.values(value.scorecard) as Array<Record<string, unknown>>) {
+            score.rationale = rationale;
+          }
+          providerRationale = value.scorecard.dynamicRangeLoudness.rationale;
+          value.evidenceLabels = [{ label: "OBSERVED", claim: "Source identity requires verification", source: "musicbrainz" }];
+          return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+        }
+        return okSectionResponse(payload.sectionGroup);
+      });
+      const client = Provider === GroqClient
+        ? new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+        : new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {});
+      const result = await client.assess({ evidence: { artist: "Concise Evidence Fixture" }, sonicDna: null });
+      expect(evidenceScoreCalls).toBe(1);
+      // The evidence guardrail intentionally replaces rhythmic scoring when no confirmed beat grid is supplied.
+      // The provider accepted the concise rationale without a repair; downstream report guardrails may replace unsupported score dimensions.
+      expect(providerRationale).toBe(rationale);
+      expect(result.scorecard.rhythmicConsistency.rationale).toContain("Not scored:");
+      expect(result.evidenceLabels[0].claim).toBe("Source identity requires verification");
+    }
+  });
+
   it("still repairs content that falls materially below the flexible quality floor", async () => {
     let narrativeCalls = 0;
     let correction = "";
@@ -125,7 +160,7 @@ describe("Gemini meaning-first content validation", () => {
         if (narrativeCalls > 1) correction = String(payload.correction ?? "");
         if (narrativeCalls === 1) {
           const value = p("narrative");
-          value.creativeIdentity = Array.from({ length: 28 }, (_, index) => "identity" + index).join(" ");
+          value.creativeIdentity = Array.from({ length: 27 }, (_, index) => "identity" + index).join(" ");
           return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
         }
       }
@@ -2073,8 +2108,8 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
         }
         if (narrativeCalls === 1) {
           const value = p("narrative");
-          // 28 words is materially below the flexible floor for the 35-word target.
-          value.creativeIdentity = Array.from({ length: 28 }, (_, index) => "identity" + index).join(" ");
+          // 27 words is below the flexible floor (28) for the 35-word target.
+          value.creativeIdentity = Array.from({ length: 27 }, (_, index) => "identity" + index).join(" ");
           return new Response(JSON.stringify({
             choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
             usage: { prompt_tokens: 2500, completion_tokens: 500, total_tokens: 3000 },
@@ -2322,10 +2357,10 @@ describe("Gemini completion recovery across assessment groups", () => {
   it.each([
     { group: "positioning", path: "aAndRPositioning.rationale", words: 22 },
     { group: "release", path: "releaseStrategy.recommendation", words: 22 },
-    { group: "production", path: "industryPractice", words: 22 },
+    { group: "production", path: "industryPractice", words: 19 },
     { group: "comparables", path: "laneHypothesis", words: 10 },
     { group: "promotion", path: "promotionPlan.preRelease", words: 10 },
-    { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 22 },
+    { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 19 },
     { group: "timeline", path: "executionPlan.days30", words: 10 },
   ])("increases the completion allowance after an under-length $group response", async ({ group, path, words }) => {
     const budgets: number[] = [];

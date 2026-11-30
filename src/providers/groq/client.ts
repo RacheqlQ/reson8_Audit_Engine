@@ -8,7 +8,7 @@ export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
   label: z.enum(["OBSERVED", "RECOGNIZED", "RECONCILED", "INFERRED", "INDUSTRY PRACTICE"]),
-  claim: z.string().min(24),
+  claim: z.string().min(8),
   source: z.string().min(2),
 });
 const ScoreSchema = z.object({ score: z.number().min(0).max(100).nullable(), rationale: z.string().min(80) });
@@ -286,8 +286,8 @@ function restoreGuardrailStrippedFields(
 
 function flexibleWordFloor(targetWords: number): number {
   // Word counts are a depth guide, not a proxy for completeness. Allow a
-  // 10% tolerance (at least one word) so concise, complete sentences pass.
-  return Math.max(1, targetWords - Math.max(1, Math.floor(targetWords * 0.1)));
+  // 20% tolerance (at least one word) so concise, complete sentences pass.
+  return Math.max(1, targetWords - Math.max(1, Math.floor(targetWords * 0.2)));
 }
 
 function thresholdViolations(group: string, value: unknown): ThresholdViolation[] {
