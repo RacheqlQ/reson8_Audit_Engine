@@ -116,6 +116,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
           await store.saveExternalResearchMemory(job.id, job.claimToken, artist, title, research, signal);
         } catch (error) {
           if (signal?.aborted) throw signal.reason;
+          if (error instanceof Error && error.message === "AUDIT_LEASE_LOST") throw error;
           console.warn(JSON.stringify({ worker: "audit", jobId: job.id, event: "external_research_memory_write_failed", errorName: error instanceof Error ? error.name : "UnknownError" }));
         }
       }
