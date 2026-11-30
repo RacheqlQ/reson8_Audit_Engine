@@ -57,7 +57,7 @@ describe("vocal and section timeline normalization", () => {
   });
 });
 
-describe("vocal and section Page 3 report integration", () =>
+describe("vocal and section Page 3 report integration", () => {
   it("renders explicit in-process vocal data without changing Sample or Full page counts", async () => {
     const vocalAndSectionPageData = buildVocalAndSectionPageData(voicedMaster(), 16_000, 1);
     expect(vocalAndSectionPageData.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
