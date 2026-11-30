@@ -1030,6 +1030,18 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  page.drawText("Source: supplied Sonic DNA axis values and notes; scores are not independently validated by this report.",{x:x+12,y:bottom+5,size:4.8,font:fonts.italic,color:C.muted});
  return height;
 }
+export function buildTransitionCalloutColumns(values:unknown[]):string[][]{
+ const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds))
+  .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds)).slice(0,9);
+ const lines=sorted.map((item,index)=>{
+  const id=str(item.id,"T"+(index+1));
+  const time=formatSnapshotTime(Number(item.timestampSeconds));
+  const from=str(item.fromLabel,"Section"),to=str(item.toLabel,"Section");
+  const reason=str(item.reason,"Structural change");
+  return id+" "+time+" "+from+" → "+to+" · "+reason;
+ });
+ return [0,1,2].map(column=>lines.filter((_,index)=>index%3===column));
+}
 function formatSnapshotTime(seconds:number):string{
  const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
@@ -1040,7 +1052,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterStatus=dspOnly?"NOT MEASURED":"NOT ANALYSED",noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":"Not analysed — no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
- const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
+ const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections):[];
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.2):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
@@ -1111,12 +1123,14 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("TRANSITION CALLOUT GRID",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
  const calloutWidth=(barWidth-12)/3,calloutHeight=23,calloutY=calloutTop-7-calloutHeight;
  if(transitions.length){
-  transitions.slice(0,3).forEach((item,index)=>{
+  const columns=buildTransitionCalloutColumns(transitions),calloutHeight=29;
+  columns.forEach((column,index)=>{
+   if(!column.length)return;
    const cx=left+index*(calloutWidth+6);
-   page.drawRectangle({x:cx,y:calloutY,width:calloutWidth,height:calloutHeight,color:C.paper,borderColor:C.line,borderWidth:.4});
-   const label=String(item.id??("T"+(index+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section");
-   drawWrapped(page,label,cx+4,calloutTop-14,calloutWidth-8,fonts.bold,4.6,C.ink,5);
-   drawWrapped(page,"Trigger: "+String(item.reason??"Spectral change"),cx+4,calloutTop-21,calloutWidth-8,fonts.regular,4.2,C.muted,4.6);
+   page.drawRectangle({x:cx,y:calloutTop-7-calloutHeight,width:calloutWidth,height:calloutHeight,color:C.paper,borderColor:C.line,borderWidth:.4});
+   column.forEach((line,row)=>{
+    drawWrapped(page,line,cx+4,calloutTop-14-row*6.1,calloutWidth-8,fonts.regular,4.1,C.ink,4.6);
+   });
   });
  }else{
   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:calloutTop-19,size:4.8,font:fonts.italic,color:C.muted});
