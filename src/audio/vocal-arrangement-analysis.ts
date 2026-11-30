@@ -382,7 +382,7 @@ function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
  if(envelope.length<18)return false;
  const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length,signal=envelope.map(value=>value-mean),energy=signal.reduce((sum,value)=>sum+value*value,0);
  if(energy<1e-10)return false;
- let best=0;for(let lag=2;lag<=8;lag++){let cross=0,left=0,right=0;for(let i=0;i<signal.length-lag;i++){cross+=signal[i]!*signal[i+lag]!;left+=signal[i]!**2;right+=signal[i+lag]!**2;}best=Math.max(best,cross/Math.sqrt(Math.max(EPSILON,left*right)));}
+ let best=0;for(let lag=2;lag<=12;lag++){let cross=0,left=0,right=0;for(let i=0;i<signal.length-lag;i++){cross+=signal[i]!*signal[i+lag]!;left+=signal[i]!**2;right+=signal[i+lag]!**2;}best=Math.max(best,cross/Math.sqrt(Math.max(EPSILON,left*right)));}
  return best>=.18;
 }
 
