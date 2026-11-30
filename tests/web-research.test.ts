@@ -4,11 +4,8 @@ import { researchArtistAndRelease } from "../src/providers/research/web-research
 afterEach(() => vi.restoreAllMocks());
 
 describe("A&R external research", () => {
-  it("retrieves bounded MusicBrainz and Wikipedia context with source URLs and quality labels", async () => {
+  it("retrieves bounded Wikimedia context with canonical source URLs and quality labels", async () => {
     const fetcher = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        artists: [{ id: "mb-artist-1", name: "Test Artist", country: "NG", disambiguation: "Nigerian singer", tags: [{ name: "afrobeats", count: 12 }] }],
-      }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         query: { search: [{ title: "Test Artist", snippet: "Artist background" }, { title: "Example Song", snippet: "Track context" }] },
       }), { status: 200 }))
@@ -24,13 +21,13 @@ describe("A&R external research", () => {
     });
 
     expect(result.status).toBe("available");
-    expect(result.items).toHaveLength(3);
+    expect(result.items).toHaveLength(2);
     expect(result.items[0]).toMatchObject({
-      source: "musicbrainz", sourceUrl: "https://musicbrainz.org/artist/mb-artist-1",
-      sourceQuality: "community_catalog", use: "context_only",
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+      sourceQuality: "secondary", use: "context_only",
     });
     expect(result.items[1]).toMatchObject({
-      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Example_Song",
       sourceQuality: "secondary", use: "context_only",
     });
     expect(result.items.every(item => item.retrievedAt && item.confidence > 0 && item.confidence <= 1)).toBe(true);
@@ -49,7 +46,6 @@ describe("A&R external research", () => {
 
   it("uses Last.fm community tags without importing its audience or play-count metrics", async () => {
     const fetcher = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ artists: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         track: { name: "Example Song", artist: { name: "Test Artist" }, url: "https://www.last.fm/music/Test+Artist/_/Example+Song", toptags: { tag: [{ name: "alt-R&B" }, { name: "Afrobeats" }] }, listeners: "999999", playcount: "888888" },
       }), { status: 200 }))
@@ -68,7 +64,6 @@ describe("A&R external research", () => {
 
   it("continues Wikipedia research when Last.fm returns a mismatched track", async () => {
     const fetcher = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ artists: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         track: { name: "Different Song", artist: { name: "Another Artist" }, toptags: { tag: [{ name: "pop" }] } },
       }), { status: 200 }))
