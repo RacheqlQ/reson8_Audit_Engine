@@ -8,6 +8,7 @@ import type { SonicDnaFeatures } from "../audio/sonic-dna.js";
 import { parseRealMasterAuditContract, buildUnavailableMetric, requireRealMasterInput, type RealMasterAuditContract } from "../audio/real-master-contract.js";
 import { analyzePcmWithTimeout } from "../audio/sonic-dna-worker-client.js";
 import { applyVocalStemAnalysis } from "../audio/vocal-arrangement-analysis.js";
+import { VOCAL_ANALYSIS_TIMEOUT_MS } from "../audio/vocal-analysis-worker-client.js";
 import { unavailableVocalAnalysis, type VocalAnalysisResult } from "../audio/vocal-analysis.js";
 import { fuseGenreEvidence, type ProviderGenreTags } from "../genre/fusion.js";
 import { DEFAULT_GENRE_MODEL } from "../genre/model.js";
