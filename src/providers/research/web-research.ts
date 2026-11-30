@@ -185,9 +185,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       if (input.signal?.aborted) throw input.signal.reason;
       limitations.push("Last.fm track context unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
     }
-  } else if (shouldResearch("lastfm") && title && !lastFmApiKey) {
-    limitations.push("Last.fm context was not attempted because LASTFM_API_KEY is not configured.");
-  } else if (shouldResearch("lastfm") && title) {
+  } else if (shouldResearch("lastfm") && lastFmApiKey && title) {
     limitations.push("Last.fm research is disabled by source policy.");
   }
 
