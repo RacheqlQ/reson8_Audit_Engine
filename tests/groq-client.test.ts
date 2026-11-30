@@ -114,6 +114,36 @@ describe("Gemini meaning-first content validation", () => {
     expect(result.industryPractice).toBe(completeSentence);
   });
 
+  it("accepts concise complete scorecard rationales and evidence claims for both providers", async () => {
+    const rationale = "The measured groove remains consistent across analyzed sections, although a full listening review is still needed to clearly confirm perceived rhythmic stability.";
+    expect(rationale.trim().split(/\\s+/)).toHaveLength(22);
+
+    for (const Provider of [GroqClient, GeminiClient]) {
+      let evidenceScoreCalls = 0;
+      const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const payload = JSON.parse(body.messages[1].content);
+        if (payload.sectionGroup === "evidence-score") {
+          evidenceScoreCalls++;
+          const value = p("evidence-score") as Record<string, any>;
+          for (const score of Object.values(value.scorecard) as Array<Record<string, unknown>>) {
+            score.rationale = rationale;
+          }
+          value.evidenceLabels = [{ label: "OBSERVED", claim: "Tempo: 92 BPM", source: "sonic_dna" }];
+          return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+        }
+        return okSectionResponse(payload.sectionGroup);
+      });
+      const client = Provider === GroqClient
+        ? new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+        : new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {});
+      const result = await client.assess({ evidence: { artist: "Concise Evidence Fixture" }, sonicDna: null });
+      expect(evidenceScoreCalls).toBe(1);
+      expect(result.scorecard.rhythmicConsistency.rationale).toBe(rationale);
+      expect(result.evidenceLabels[0].claim).toBe("Tempo: 92 BPM");
+    }
+  });
+
   it("still repairs content that falls materially below the flexible quality floor", async () => {
     let narrativeCalls = 0;
     let correction = "";
