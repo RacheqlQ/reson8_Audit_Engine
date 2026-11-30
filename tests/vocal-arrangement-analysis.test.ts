@@ -151,6 +151,8 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const duration = downbeatOffsetSeconds + patterns.length * 9.6;
     const result = segmentArrangement(windows, duration, 100, downbeatOffsetSeconds);
     expect(result.sections.length).toBeGreaterThan(1);
+    expect(result.sectionEnergyProfile).toHaveLength(result.sections.length);
+    expect(result.sectionEnergyProfile.some(item => item.normalizedEnergy !== null)).toBe(true);
     for (const section of result.sections.slice(1)) {
       expect((section.startSeconds - downbeatOffsetSeconds) / 9.6)
         .toBeCloseTo(Math.round((section.startSeconds - downbeatOffsetSeconds) / 9.6), 5);
