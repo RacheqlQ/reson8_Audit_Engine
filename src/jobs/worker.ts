@@ -107,7 +107,20 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     recognizeUrl: (url, signal) => audd ? audd.recognizeUrl(url, signal) : Promise.resolve({ matched: false }),
     collectCatalogMetadata: (url, signal) => collectCatalogMetadata(url, signal),
     discoverPlaylists: (input, signal) => discoverPlaylistCandidates(input, {}, signal),
-    researchExternalContext: (artist, title, signal) => researchArtistAndRelease({ artist, title, signal }),
+    researchExternalContext: async (artist, title, signal) => {
+      const cached = await store.loadExternalResearchMemory(artist ?? "", title);
+      if (cached) return { ...cached, cacheStatus: "hit" };
+      const research = await researchArtistAndRelease({ artist, title, signal });
+      if (research.items.length && artist) {
+        try {
+          await store.saveExternalResearchMemory(job.id, job.claimToken, artist, title, research, signal);
+        } catch (error) {
+          if (signal?.aborted) throw signal.reason;
+          console.warn(JSON.stringify({ worker: "audit", jobId: job.id, event: "external_research_memory_write_failed", errorName: error instanceof Error ? error.name : "UnknownError" }));
+        }
+      }
+      return { ...research, cacheStatus: "miss" };
+    },
     saveRecognition: async (jobId, _claimToken, recognition, signal) => store.saveRecognition(jobId, _claimToken, recognition, signal),
     saveSonicDna: async (jobId, _claimToken, dna, signal) => store.saveSonicDna(jobId, _claimToken, dna, signal),
     saveEvidence: async (jobId, _claimToken, recognition, reconciliation, metadata, signal, metadataSources) =>
