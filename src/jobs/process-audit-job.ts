@@ -952,10 +952,18 @@ export async function processAuditJob(
           : "MusicBrainz returned partial or ambiguous recording evidence; unresolved identity fields were withheld.",
       })),
     ];
-    const knownAssessmentProviders = new Set(assessmentCatalogSources.map((source) => source.platform));
+    // Collapse duplicate references to the same provider record while
+    // preserving distinct catalogue IDs from the same DSP.
+    const uniqueAssessmentCatalogSources = [...new Map(
+      assessmentCatalogSources.map((source) => [
+        `${source.platform}:${source.catalogId ?? source.canonicalUrl ?? source.status}`,
+        source,
+      ] as const),
+    ).values()];
+    const knownAssessmentProviders = new Set(uniqueAssessmentCatalogSources.map((source) => source.platform));
     for (const outcome of isrcLookup?.outcomes ?? []) {
       if (outcome.provider === "spotify" || knownAssessmentProviders.has(outcome.provider)) continue;
-      assessmentCatalogSources.push({
+      uniqueAssessmentCatalogSources.push({
         platform: outcome.provider,
         catalogId: null,
         canonicalUrl: null,
@@ -988,7 +996,7 @@ export async function processAuditJob(
       // The assessment input also distinguishes submitted DSP links from
       // automatically resolved ISRC metadata; MusicBrainz remains available
       // through the reconciled identity and field-level provenance.
-      catalogSources: assessmentCatalogSources,
+      catalogSources: uniqueAssessmentCatalogSources,
       sourceCombination: evidence.sourceCombination,
       ...(hasMaster ? { masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } } : {}),
     };
