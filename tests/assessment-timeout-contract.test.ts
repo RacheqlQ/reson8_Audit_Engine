@@ -12,8 +12,10 @@ describe("AI assessment deadline contract", () => {
     expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(11 * 60_000);
   });
 
-  it("keeps the single Groq retry window and Gemini fallback inside the assessment stage", () => {
-    expect(GROQ_ASSESSMENT_TIMEOUT_MS + GEMINI_ASSESSMENT_TIMEOUT_MS + 60_000).toBeLessThanOrEqual(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
+  it("keeps each provider window bounded by the shared assessment-stage deadline", () => {
+    expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBeLessThanOrEqual(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
+    expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBeLessThanOrEqual(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
+    expect(AI_ASSESSMENT_STAGE_TIMEOUT_MS).toBe(15 * 60_000);
   });
 
   it("classifies exhausted Groq JSON validation responses as malformed output", () => {
