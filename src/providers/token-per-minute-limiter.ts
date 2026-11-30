@@ -71,3 +71,19 @@ export const GROQ_TPM_EFFECTIVE_BUDGET = resolveGroqTokenBudget(process.env.GROQ
 export const sharedGroqTokenLimiter = new SharedTokenPerMinuteLimiter(
   GROQ_TPM_EFFECTIVE_BUDGET,
 );
+
+
+export const GEMINI_TPM_HARD_CAP = 8_000;
+
+/** Gemini has an independent rolling TPM allowance; lower operator overrides remain supported. */
+export function resolveGeminiTokenBudget(rawValue: string | undefined): number {
+  const configuredBudget = Number(rawValue ?? GEMINI_TPM_HARD_CAP);
+  if (!Number.isFinite(configuredBudget) || configuredBudget < 256) return GEMINI_TPM_HARD_CAP;
+  return Math.min(Math.floor(configuredBudget), GEMINI_TPM_HARD_CAP);
+}
+
+export const GEMINI_TPM_EFFECTIVE_BUDGET = resolveGeminiTokenBudget(process.env.GEMINI_TPM_BUDGET);
+
+export const sharedGeminiTokenLimiter = new SharedTokenPerMinuteLimiter(
+  GEMINI_TPM_EFFECTIVE_BUDGET,
+);
