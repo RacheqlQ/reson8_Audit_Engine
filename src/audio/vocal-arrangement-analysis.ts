@@ -212,7 +212,7 @@ function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,temp
  const hasConfirmedTempo=typeof tempoBpm==="number"&&Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220;
  // A four-bar grid is only defensible when tempo is confirmed. Otherwise use
  // an unanchored 8-second analysis window instead of inventing 100 BPM.
- const phraseSeconds=hasConfirmedTempo?240/tempoBpm:8;
+ const phraseSeconds=hasConfirmedTempo?960/tempoBpm:8;
  const rawOffset=hasConfirmedTempo&&Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
  const anchorSeconds=rawOffset%phraseSeconds;
  const gridStartSeconds=anchorSeconds+Math.floor((0-anchorSeconds)/phraseSeconds)*phraseSeconds;
@@ -457,7 +457,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     analysisReason: activityDetected
       ? "Percentage counts windows exceeding provisional 250–3500 Hz band-salience and spectral-harmonicity thresholds; it is not a calibrated probability of human vocals."
       : "No windows crossed the provisional 250–3500 Hz salience and harmonicity thresholds; vocal-band activity is low or undetermined.",
-    labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Labels use track position and repeated-section similarity; all labels are provisional.",
+    labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Repeated-section similarity and measured boundary energy/vocal contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "No source separation or human-voice classifier is used; singing versus rap, lead versus backing, singer count, lyrics and delivery quality are not determined.",
