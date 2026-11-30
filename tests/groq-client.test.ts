@@ -2236,6 +2236,10 @@ describe("external research prompt routing", () => {
       .assess({ evidence: { artist: "Test Artist", title: "Test Track", externalResearch }, sonicDna: null });
     expect(prompts.find(item => item.group === "narrative")?.evidence.externalResearch).toEqual(externalResearch);
     expect(prompts.find(item => item.group === "comparables")?.evidence.externalResearch).toEqual(externalResearch);
+    for (const group of ["positioning", "release", "promotion", "label-fit", "timeline"]) {
+      expect(prompts.find(item => item.group === group)?.evidence.externalResearch).toEqual(externalResearch);
+    }
+    expect(prompts.find(item => item.group === "evidence-score")?.evidence.externalResearch).toBeUndefined();
     const narrativeResearch = prompts.find(item => item.group === "narrative")?.evidence.externalResearch as {
       items?: Array<{ summary?: string; sourceUrl?: string }>;
     };
