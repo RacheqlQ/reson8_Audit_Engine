@@ -158,9 +158,16 @@ describe("processAuditJob", () => {
         expect(_input.sonicDna?.harmonicFeatures).toEqual(persistedDna?.harmonicFeatures);
         signalMeasurementTimestamp = (_input.realMasterContract as { directSignalMeasurements: Array<{ name: string; measuredAt?: string }> }).directSignalMeasurements.find((metric) => metric.name === "sample_rate_hz")?.measuredAt;
         expect(_input.realMasterContract).toMatchObject({ schemaVersion: "1.0.0", auditId: "job-123", source: { sourceKind: "uploaded_master", sourceAudioPath: "owner-123/job-123/master.wav", mimeType: "audio/mpeg", byteLength: id3Fixture().byteLength } });
-        expect((_input.realMasterContract as { externalRecords: Array<{ provider: string; status: string }> }).externalRecords).toEqual(expect.arrayContaining([
-          expect.objectContaining({ provider: "musicbrainz", status: "unavailable" }),
-        ]));
+        const externalRecords = (_input.realMasterContract as { externalRecords: Array<{ provider: string; status: string }> }).externalRecords;
+        if (isrcLookupMode === "timeout") {
+          expect(externalRecords).not.toEqual(expect.arrayContaining([
+            expect.objectContaining({ provider: "musicbrainz" }),
+          ]));
+        } else {
+          expect(externalRecords).toEqual(expect.arrayContaining([
+            expect.objectContaining({ provider: "musicbrainz", status: "unavailable" }),
+          ]));
+        }
         expect((_input.realMasterContract as { calibratedPredictions: Array<{ name: string; status: string }> }).calibratedPredictions).toEqual(expect.arrayContaining([
           expect.objectContaining({ name: "calibrated_audio_mood", status: "unavailable" }),
           expect.objectContaining({ name: "calibrated_key_mode_probability", status: "unavailable" }),
