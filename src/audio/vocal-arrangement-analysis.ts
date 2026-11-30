@@ -461,7 +461,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: activityDetected
       ? "Percentage counts windows exceeding provisional 250–3500 Hz band-salience and spectral-harmonicity thresholds; it is not a calibrated probability of human vocals."
-      : "No reliable vocal-like activity was detected by the mixed-master signal proxy; human vocal presence remains undetermined and the recording must not be described as instrumental from this result.",
+      : "Low vocal-like activity was detected by the mixed-master signal proxy; human vocal presence remains undetermined and the recording must not be described as instrumental from this result.",
     labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Repeated-section similarity and measured boundary energy/vocal contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
