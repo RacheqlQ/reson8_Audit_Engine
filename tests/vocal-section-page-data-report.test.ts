@@ -1,7 +1,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildVocalAndSectionPageData } from "../src/audio/vocal-arrangement-analysis.js";
-import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
+import { generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
 function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
@@ -15,6 +15,16 @@ function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
   }
   return samples;
 }
+
+describe("arrangement section identity colors", () => {
+  it("assigns stable, distinct colors to section identities", () => {
+    const labels = ["Intro", "Verse 1", "Pre-chorus", "Chorus", "Bridge", "Instrumental", "Outro"];
+    const colors = labels.map((label, index) => getArrangementSectionColor(label, index));
+    expect(new Set(colors).size).toBe(labels.length);
+    expect(getArrangementSectionColor("Verse 2", 8)).toBe(getArrangementSectionColor("Verse 1", 1));
+    expect(getArrangementSectionColor("Final Chorus", 4)).toBe(getArrangementSectionColor("Chorus", 3));
+  });
+});
 
 describe("vocal and section timeline normalization", () => {
   it("retains every chronological vocal interval instead of truncating to the eight longest", () => {
