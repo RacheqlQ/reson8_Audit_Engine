@@ -238,6 +238,6 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");
     expect(evidenceBudgets.length).toBeGreaterThanOrEqual(2);
     expect(evidenceBudgets[1].enforcedInputTokens).toBeLessThan(evidenceBudgets[0].enforcedInputTokens);
-    expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(8000);
+    expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(7000);
   });
 });
