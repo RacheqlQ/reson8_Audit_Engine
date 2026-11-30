@@ -180,4 +180,51 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.analysisReason).toMatch(/silence|insufficient|low/i);
     expect(result.inferredSections.length).toBeGreaterThan(0);
   });
+
+  it("does not label the first and last detected segments Intro and Outro solely by position", () => {
+    const windows: AnalysisWindow[] = [];
+    const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 0];
+    for (let phrase = 0; phrase < patterns.length; phrase++) {
+      const pitchClass = patterns[phrase]!;
+      for (let frame = 0; frame < 19; frame++) {
+        const startSeconds = phrase * 9.6 + frame * 0.5;
+        windows.push({
+          startSeconds, endSeconds: startSeconds + 0.5,
+          rmsDbfs: -18, midBandRatio: 0.3, harmonicity: 0.7,
+          spectralFlux: frame === 0 ? 0.4 : 0.02,
+          chroma: Array.from({ length: 12 }, (_, index) => index === pitchClass * 2 ? 1 : 0),
+          vocalActivity: true,
+        });
+      }
+    }
+    const result = segmentArrangement(windows, patterns.length * 9.6, 100);
+    expect(result.sections.length).toBeGreaterThan(1);
+    expect(result.sections[0]?.label).not.toBe("Intro");
+    expect(result.sections.at(-1)?.label).not.toBe("Outro");
+  });
+
+  it("uses an unanchored time grid rather than inventing 100 BPM when tempo is unconfirmed", () => {
+    const windows: AnalysisWindow[] = [];
+    const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 0];
+    for (let phrase = 0; phrase < patterns.length; phrase++) {
+      const pitchClass = patterns[phrase]!;
+      for (let frame = 0; frame < 16; frame++) {
+        const startSeconds = phrase * 8 + frame * 0.5;
+        windows.push({
+          startSeconds, endSeconds: startSeconds + 0.5,
+          rmsDbfs: pitchClass === 2 ? -10 : -20,
+          midBandRatio: 0.3, harmonicity: 0.7,
+          spectralFlux: frame === 0 ? 0.4 : 0.02,
+          chroma: Array.from({ length: 12 }, (_, index) => index === pitchClass * 2 ? 1 : 0),
+          vocalActivity: pitchClass !== 0,
+        });
+      }
+    }
+    const result = segmentArrangement(windows, patterns.length * 8, null);
+    expect(result.sections.length).toBeGreaterThan(1);
+    for (const section of result.sections.slice(1)) {
+      expect(section.startSeconds / 8).toBeCloseTo(Math.round(section.startSeconds / 8), 5);
+    }
+  });
+
 });
