@@ -19,7 +19,19 @@ const C={
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(239/255,159/255,39/255),coral:rgb(216/255,90/255,48/255),violet:rgb(99/255,107/255,184/255)
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
-export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;intensity:number;emotion:string};
+export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;startSeconds?:number;endSeconds?:number;intensity:number;emotion:string;color:keyof typeof C};
+export function getArrangementSectionColor(label:string,index=0):keyof typeof C {
+ const value=label.toLowerCase();
+ if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "gold";
+ if(/outro|ending|coda/.test(value))return "label";
+ if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "amber";
+ if(/chorus|hook|refrain/.test(value))return "coral";
+ if(/verse/.test(value))return "teal";
+ if(/bridge|middle[ -]?eight/.test(value))return "violet";
+ if(/instrumental|loop|solo|interlude/.test(value))return "muted";
+ if(/breakdown|drop/.test(value))return "charcoal";
+ return (["gold","teal","amber","coral","violet","muted","label","charcoal"] as const)[index%8]!;
+}
 export type Block={label:string;value:string;provenance?:string;confidence?:string;color?:keyof typeof C;arrangementBar?:ProposedArrangementSegment[]};
 type PageSpec={title:string;blocks:Block[];lines?:string[];kind?:string};
 const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
@@ -93,9 +105,8 @@ export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<str
   if(gap<0||(gap>0&&gap<=mergeGapSeconds&&!startsNewMacroPhrase))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
   else phrases.push({...item});
  }
- return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
-  .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
-  .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds)
+ return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.35)
+  .sort((a,b)=>a.startSeconds-b.startSeconds)
   .map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}));
 }
 
@@ -122,30 +133,14 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
   else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
- // Collapse rapid 2–7 second novelty labels into their neighbouring musical
- // block. Keep the first/last musical identity, but avoid a stream of tiny
- // labels that cannot be read or distinguished on an A4 timeline.
- for(let index=0;index<merged.length&&merged.length>5;){
-  const current=merged[index],duration=Number(current.endSeconds)-Number(current.startSeconds);
-  if(duration>=8){index++;continue;}
-  if(index===0){
-   merged[1]!.startSeconds=Number(current.startSeconds);
-   merged.splice(0,1);
-  }else{
-   merged[index-1]!.endSeconds=Math.max(Number(merged[index-1]!.endSeconds),Number(current.endSeconds));
-   merged.splice(index,1);
-   index=Math.max(0,index-1);
-  }
- }
- const capped=merged.slice(0,9);
- if(merged.length>9&&capped.length===9)capped[8]!.endSeconds=merged[merged.length-1]!.endSeconds;
- return capped.map((item,index)=>({...item,index:index+1}));
+ // Preserve all measured structural intervals, including short fills and turnarounds.
+ return merged.map((item,index)=>({...item,index:index+1}));
 }
-function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
+export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds))
   .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
  if(sections&&sections.length>1){
-  return sections.slice(1,9).map((section,index)=>{
+  return sections.slice(1).map((section,index)=>{
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
    return {id:"T"+(index+1),timestampSeconds:boundary,fromLabel:String(sections[index]?.label??"Section"),toLabel:String(section.label??"Section"),reason:matched?String(matched.reason??"Structural change"):"Structural change"};
@@ -153,7 +148,7 @@ function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unk
  }
  const result:Array<Record<string,unknown>>=[];
  for(const item of sorted){const previous=result[result.length-1];if(!previous||Number(item.timestampSeconds)-Number(previous.timestampSeconds)>=minimumGapSeconds)result.push(item);}
- return result.slice(0,8).map((item,index)=>({...item,id:"T"+(index+1)}));
+ return result.map((item,index)=>({...item,id:"T"+(index+1)}));
 }
 
 function completeCardCopy(value:string,max=150):string{
@@ -342,7 +337,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
    :energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space")
    :(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
-  return {label,startPct,endPct,intensity,emotion};
+  return {label,startPct,endPct,startSeconds:segmentStart??undefined,endSeconds:segmentEnd??undefined,intensity,emotion,color:getArrangementSectionColor(label,index)};
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
@@ -357,17 +352,18 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  return {summary:"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+tonalContext+". Shape the opening, verse-to-hook lift, contrast section and final payoff around the detected section timeline rather than a fixed genre template. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent, and section labels remain provisional.",segments};
 }
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
- const x=M+12,width=W-2*M-24,barY=top-22,barH=18;
- page.drawText("PROPOSED TRACK FLOW · NORMALIZED TIMELINE",{x,y:top-9,size:6.3,font:fonts.bold,color:C.muted});
- segments.forEach(segment=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100,shade=Math.max(.25,Math.min(.95,segment.intensity));draw3DSolidBar(page,sx,barY,Math.max(1,sw),barH,rgb(.12+.35*shade,.34+.32*shade,.34+.2*shade));});
- const labelY=barY-11;
- segments.forEach(segment=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100;if(sw>31)drawWrapped(page,segment.label,sx+1,labelY,sw-2,fonts.bold,5.1,C.ink,5.6);});
- const arcY=barY-29,points=segments.map(segment=>({x:x+width*(segment.startPct+segment.endPct)/200,y:arcY-10*segment.intensity}));
- for(let i=0;i<points.length-1;i++)page.drawLine({start:points[i]!,end:points[i+1]!,color:C.coral,thickness:1.5});
- points.forEach(point=>draw3DSolidSphere(page,point.x,point.y,2.2,C.coral));
- page.drawText("Intensity / emotional arc",{x,y:arcY-18,size:5.7,font:fonts.italic,color:C.muted});
- drawWrapped(page,"Emotional progression: "+segments.map(segment=>segment.emotion).join(" > "),x,arcY-27,width,fonts.italic,5.2,C.muted,6);
- return 88;
+ const x=M+12,width=W-2*M-24,barY=top-20,barH=9;
+ page.drawText("PROPOSED TRACK FLOW · SECTION-BY-SECTION TIMELINE",{x,y:top-8,size:6.3,font:fonts.bold,color:C.muted});
+ segments.forEach((segment,index)=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100;draw3DSolidBar(page,sx,barY,Math.max(1,sw),barH,C[segment.color]);if(index>0)page.drawLine({start:{x:sx,y:barY-1},end:{x:sx,y:barY+barH+1},color:C.white,thickness:1});});
+ const labelY=barY-10;
+ segments.forEach(segment=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100;if(sw>24){const label=segment.label.length>16?segment.label.slice(0,15)+"…":segment.label;drawWrapped(page,label,sx+1,labelY,sw-2,fonts.bold,4.5,C.ink,5);}});
+ const columns=3,columnGap=8,columnWidth=(width-columnGap*2)/3,rows=Math.ceil(segments.length/columns),detailsTop=barY-23;
+ segments.forEach((segment,index)=>{const col=index%columns,row=Math.floor(index/columns),sx=x+col*(columnWidth+columnGap),sy=detailsTop-row*13;page.drawRectangle({x:sx,y:sy-2,width:4,height:7,color:C[segment.color]});const start=Number.isFinite(segment.startPct)?Math.round(segment.startPct):0,end=Number.isFinite(segment.endPct)?Math.round(segment.endPct):0;const timeRange=segment.startSeconds!==undefined&&segment.endSeconds!==undefined?formatSnapshotTime(segment.startSeconds)+"–"+formatSnapshotTime(segment.endSeconds):start+"–"+end+"%";drawWrapped(page,segment.label+" · "+timeRange,sx+7,sy,columnWidth-8,fonts.bold,4.6,C.ink,5);drawWrapped(page,segment.emotion,sx+7,sy-5,columnWidth-8,fonts.italic,4.1,C.muted,4.5);});
+ const arcY=detailsTop-rows*13-8,points=segments.map(segment=>({x:x+width*(segment.startPct+segment.endPct)/200,y:arcY-9*segment.intensity,color:C[segment.color]}));
+ for(let i=0;i<points.length-1;i++)page.drawLine({start:points[i]!,end:points[i+1]!,color:C.muted,thickness:1});
+ points.forEach(point=>draw3DSolidSphere(page,point.x,point.y,2.1,point.color));
+ page.drawText("MEASURED ENERGY CONTOUR · EMOTIONAL INTERPRETATION PROPOSED",{x,y:arcY-13,size:5.2,font:fonts.bold,color:C.muted});
+ return Math.max(80,top-(arcY-18));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
@@ -1040,7 +1036,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterStatus=dspOnly?"NOT MEASURED":"NOT ANALYSED",noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":"Not analysed — no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
- const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
+ const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections):[];
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.2):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
@@ -1060,32 +1056,22 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:left,y:timelineTop,size:5.8,font:fonts.bold,color:C.ink});
  page.drawText(hasMasterAudio?"INFERRED · PROVISIONAL LABELS":noMasterStatus+" · MASTER NOT SUPPLIED",{x:right-142,y:timelineTop,size:5.1,font:fonts.bold,color:C.amber});
  const barY=timelineTop-30;
- const colorFor=(label:string)=>{
-  const value=label.toLowerCase();
-  if(/intro|outro/.test(value))return C.teal;
-  if(/pre-chorus/.test(value))return C.gold;
-  if(/chorus/.test(value))return C.coral;
-  if(/verse/.test(value))return C.teal;
-  if(/bridge/.test(value))return C.muted;
-  if(/instrumental|loop|solo/.test(value))return C.muted;
-  if(/breakdown|drop/.test(value))return C.amber;
-  return C.label;
- };
- page.drawRectangle({x:left,y:barY,width:barWidth,height:14,color:C.paper,borderColor:C.line,borderWidth:.4});
+
+ page.drawRectangle({x:left,y:barY,width:barWidth,height:8,color:C.paper,borderColor:C.line,borderWidth:.4});
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
    const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
-   draw3DSolidBar(page,bx,barY,bw,14,colorFor(str(section.label,"Section")));
-   if(bw>42){const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental").slice(0,13);const labelWidth=fonts.bold.widthOfTextAtSize(label,4.4);page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+4,size:4.4,font:fonts.bold,color:C.white});}
+   draw3DSolidBar(page,bx,barY,bw,8,C[getArrangementSectionColor(str(section.label,"Section"),index)]);
+   if(bw>28){const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental").slice(0,11);const labelWidth=fonts.bold.widthOfTextAtSize(label,4.1);page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+2,size:4.1,font:fonts.bold,color:C.white});}
   });
  }else page.drawText(hasMasterAudio?"Section boundaries not confidently inferred":noMasterText,{x:left+5,y:barY+4,size:5,font:fonts.italic,color:C.muted});
  page.drawText(hasMasterAudio?"0:00":noMasterStatus,{x:left,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
  page.drawText(hasMasterAudio?formatSnapshotTime(duration):noMasterStatus,{x:right-42,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
- transitions.slice(0,16).forEach((item,index)=>{
+ transitions.forEach((item,index)=>{
   const tx=left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth;
-  page.drawLine({start:{x:tx,y:barY-1},end:{x:tx,y:barY+20},color:C.ink,thickness:.6});
-  page.drawText(String(item.id??("T"+(index+1))),{x:Math.max(left,Math.min(right-12,tx-4)),y:barY+16,size:4.5,font:fonts.bold,color:C.ink});
+  page.drawLine({start:{x:tx,y:barY-1},end:{x:tx,y:barY+14},color:C.ink,thickness:.6});
+  page.drawText(String(item.id??("T"+(index+1))),{x:Math.max(left,Math.min(right-12,tx-4)),y:barY+10,size:4.5,font:fonts.bold,color:C.ink});
  });
  const vocalY=barY-20;
  page.drawText("VOCAL ACTIVITY",{x:left,y:vocalY+6,size:4.9,font:fonts.bold,color:C.muted});
@@ -1096,33 +1082,34 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   draw3DSolidBar(page,left+78+start/duration*(barWidth-78),vocalY,Math.max(1,(end-start)/duration*(barWidth-78)),5,C.teal);
  });
  const intervalText=!hasMasterAudio?noMasterText:intervals.length
-  ?intervals.slice(0,8).map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
+  ?intervals.map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
   :"No reliable vocal-like intervals detected; vocal presence remains undetermined · "+String(analysis.analysisReason??"The mixed-master proxy did not identify reliable activity.").slice(0,82);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
- const legend=[["Intro/Outro",C.teal],["Verse",C.teal],["Pre-chorus",C.gold],["Chorus",C.coral],["Bridge",C.muted],["Instrumental/solo",C.muted],["Breakdown/drop",C.amber],["Vocal activity",C.teal]] as Array<[string,typeof C.teal]>;
- let legendX=left;
- legend.forEach(([label,color])=>{
-  page.drawRectangle({x:legendX,y:vocalY-20,width:5,height:5,color});
-  page.drawText(label,{x:legendX+7,y:vocalY-19,size:4.35,font:fonts.regular,color:C.muted});
-  legendX+=Math.min(65,fonts.regular.widthOfTextAtSize(label,4.35)+13);
-  if(legendX>right-58)legendX=right-58;
+ const legend=[["Intro","gold"],["Verse","teal"],["Pre-chorus","amber"],["Chorus","coral"],["Bridge","violet"],["Instrumental","muted"],["Outro","label"],["Breakdown","charcoal"],["Vocal activity","teal"]] as Array<[string,keyof typeof C]>;
+ legend.forEach(([label,color],index)=>{
+  const row=Math.floor(index/5),col=index%5,legendX=left+col*98,legendY=vocalY-20-row*8;
+  page.drawRectangle({x:legendX,y:legendY,width:5,height:5,color:C[color]});
+  page.drawText(label,{x:legendX+7,y:legendY+1,size:4.15,font:fonts.regular,color:C.muted});
  });
- const calloutTop=vocalY-31;
- page.drawText("TRANSITION CALLOUT GRID",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
- const calloutWidth=(barWidth-12)/3,calloutHeight=23,calloutY=calloutTop-7-calloutHeight;
- if(transitions.length){
-  transitions.slice(0,3).forEach((item,index)=>{
-   const cx=left+index*(calloutWidth+6);
-   page.drawRectangle({x:cx,y:calloutY,width:calloutWidth,height:calloutHeight,color:C.paper,borderColor:C.line,borderWidth:.4});
-   const label=String(item.id??("T"+(index+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section");
-   drawWrapped(page,label,cx+4,calloutTop-14,calloutWidth-8,fonts.bold,4.6,C.ink,5);
-   drawWrapped(page,"Trigger: "+String(item.reason??"Spectral change"),cx+4,calloutTop-21,calloutWidth-8,fonts.regular,4.2,C.muted,4.6);
-  });
- }else{
-  page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:calloutTop-19,size:4.8,font:fonts.italic,color:C.muted});
- }
- drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,calloutTop-38,barWidth,fonts.italic,4.4,C.muted,4.8);
- const kpiTop=calloutTop-47,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
+ const calloutTop=vocalY-38;
+  page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
+  let detailCursor=calloutTop-9;
+  const detailFont=Math.max(3.1,4.0-Math.max(0,sections.length+transitions.length-14)*0.035);
+  if(sections.length){
+   const sectionLog=sections.map(section=>String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  ·  ");
+   const sectionLogHeight=drawWrapped(page,sectionLog,left,detailCursor,barWidth,fonts.bold,detailFont,C.ink,detailFont+0.5);
+   detailCursor-=sectionLogHeight+3;
+  }
+  if(transitions.length){
+   const transitionLog=transitions.map(item=>String(item.id??"T")+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")").join("  ·  ");
+   const transitionHeight=drawWrapped(page,transitionLog,left,detailCursor,barWidth,fonts.regular,Math.max(3.0,detailFont-0.2),C.muted,detailFont+0.3);
+   detailCursor-=transitionHeight+4;
+  }else if(!sections.length){
+   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:detailCursor,size:4.8,font:fonts.italic,color:C.muted});
+   detailCursor-=7;
+  }
+  const provenanceHeight=drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,detailCursor,barWidth,fonts.italic,4.0,C.muted,4.5);
+  const kpiTop=detailCursor-provenanceHeight-7,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
  const kpis=[
   ["VOCAL-LIKE ACTIVITY",!hasMasterAudio?noMasterStatus:presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
   ["MID-BAND ENERGY",!hasMasterAudio?noMasterStatus:energy===null?"NOT ANALYSED":energy.toFixed(1)+" dBFS"],
