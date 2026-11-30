@@ -2226,7 +2226,7 @@ describe("external research prompt routing", () => {
       items: [{
         source: "wikipedia", sourceName: "Wikipedia",
         sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
-        title: "Test Artist", summary: "Dated artist background context.",
+        title: "Test Artist", summary: "A dated secondary-source biography describing the artist background, documented career milestones, earlier releases, and cultural context that can inform positioning without proving this track sound or audience demand.",
         sourceQuality: "secondary", confidence: 0.62,
         retrievedAt: "2026-11-30T12:00:00.000Z", use: "context_only",
       }],
@@ -2236,6 +2236,11 @@ describe("external research prompt routing", () => {
       .assess({ evidence: { artist: "Test Artist", title: "Test Track", externalResearch }, sonicDna: null });
     expect(prompts.find(item => item.group === "narrative")?.evidence.externalResearch).toEqual(externalResearch);
     expect(prompts.find(item => item.group === "comparables")?.evidence.externalResearch).toEqual(externalResearch);
+    const narrativeResearch = prompts.find(item => item.group === "narrative")?.evidence.externalResearch as {
+      items?: Array<{ summary?: string; sourceUrl?: string }>;
+    };
+    expect(narrativeResearch.items?.[0]?.summary?.length).toBeGreaterThan(100);
+    expect(narrativeResearch.items?.[0]?.sourceUrl).toBe("https://en.wikipedia.org/wiki/Test_Artist");
     expect(prompts.find(item => item.group === "production")?.evidence.externalResearch).toBeUndefined();
   });
 });
