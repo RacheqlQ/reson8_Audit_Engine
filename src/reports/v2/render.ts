@@ -311,8 +311,6 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const rap=/(hip.?hop|rap|drill|trap)/.test(genre);
  const labels=afro?["Intro / hook tease","Verse 1","Pre-hook lift","Hook / chorus","Verse 2","Hook reprise","Bridge / breakdown","Final hook","Outro"]:rap?["Intro / motif","Verse 1","Hook","Verse 2","Hook reprise","Bridge / beat variation","Final hook","Outro"]:["Intro","Verse 1","Pre-chorus","Chorus","Verse 2","Chorus reprise","Bridge / breakdown","Final chorus","Outro"];
  const weights=rap?[7,19,13,18,18,10,10,5]:[7,17,9,16,16,13,9,9,4];
- const levels=rap?[.22,.48,.78,.88,.52,.82,.45,1]:[.2,.42,.62,.88,.48,.82,.38,1,.2];
- const emotions=["Set the scene","Establish identity","Build anticipation","Release and memorability","Renew momentum","Reinforce the hook","Contrast and emotional turn","Peak resolution","Intentional tail"];
  let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
  const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):arr(audio.energyOverTime??audio.energySeries).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
@@ -322,7 +320,8 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],arrangementLabels=sections.length?sections.map(section=>String(section.label)):labels,arrangementWeights=sections.length?sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))):weights.slice(0,labels.length),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,1.2):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
- const emotionalFrame=mode==="minor"?"tension-to-release":mode==="major"?"bright lift-to-release":"contrast-to-payoff";
+ const tonalContext=mode?mode+" tonal context (not an emotion classification)":"tonal centre unconfirmed";
+ let previousEnergyLevel:number|null=null;
  const segments=arrangementLabels.map((label,index)=>{
   const section=sections[index];
   const startPct=section&&duration!==null?Number(section.startSeconds)/duration*100:cursor;
@@ -331,12 +330,18 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const time=duration===null?null:duration*centerPct/100;
   const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(best.timeSeconds-time))?item:best,null as TimedPoint|null);
   const rawEnergy=nearest?nearest.value:null;
-  const energyLevel=rawEnergy===null||energyMax===energyMin?null:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
+  const energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
   const segmentStart=section?Number(section.startSeconds):duration===null?null:duration*startPct/100,segmentEnd=section?Number(section.endSeconds):duration===null?null:duration*endPct/100;
   const hasVocalCue=segmentStart!==null&&segmentEnd!==null&&intervals.some(item=>Number(item.startSeconds)<segmentEnd&&Number(item.endSeconds)>segmentStart);
-  const baseline=levels[index]??.5;
-  const intensity=Math.max(.15,Math.min(1,energyLevel===null?baseline:baseline*.65+energyLevel*.35+((hasVocalCue ? 0.04 : 0))));
-  const emotion=hasVocalCue?"Vocal-led "+(emotions[index]??"section").toLowerCase():emotions[index]??"Dynamic progression";
+  const intensity=Math.max(.15,Math.min(1,energyLevel??.5));
+  const energyDelta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
+  const emotion=energyLevel===null?"Dynamics not measured · creative contour only"
+   :energyLevel>=.8?"Peak energy / payoff"
+   :energyDelta>=.12?"Building anticipation / lift"
+   :energyDelta<=-.12?"Release / breathing space"
+   :energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space")
+   :(hasVocalCue?"Vocal-forward connection":"Steady momentum");
+  previousEnergyLevel=energyLevel;
   return {label,startPct,endPct,intensity,emotion};
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
@@ -347,9 +352,9 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
  const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
- const energyCue=energySeries.length?"Section intensity is blended with the supplied relative energy envelope.":"The intensity arc is a proposed creative contour because no timestamped energy series was supplied.";
- const moodCue=mood.length?"Mood context to validate by listening: "+mood.join(", ")+".":"Mood remains a human-listening decision.";
- return {summary:"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+(mode?mode+"-mode "+emotionalFrame:emotionalFrame)+". Build from a concise identity-setting opening into a clear verse-to-hook lift, create contrast before the final payoff, and retain an intentional outro. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; sections and emotional framing are proposals, not claims about the existing master.",segments};
+ const energyCue=energySeries.length?"Section intensity follows the measured one-second RMS dBFS envelope; arc language is a creative interpretation, not automated emotion recognition.":"The intensity arc is a proposed creative contour because no timestamped energy series was supplied.";
+ const moodCue=mood.length?"Provisional mood tags for human review only: "+mood.join(", ")+".":"Emotional intent remains a human-listening decision.";
+ return {summary:"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+tonalContext+". Shape the opening, verse-to-hook lift, contrast section and final payoff around the detected section timeline rather than a fixed genre template. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent, and section labels remain provisional.",segments};
 }
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
  const x=M+12,width=W-2*M-24,barY=top-22,barH=18;
