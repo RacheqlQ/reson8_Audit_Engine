@@ -463,7 +463,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     "auditType", "artist", "title", "album", "releaseDate", "label", "isrc", "upc",
     "genres", "sourceProviders", "fieldProvenance", "identity", "reconciliation",
     "genreClassification", "catalogSources", "sourceCombination", "masterAudio",
-    "metadataSourcesChecked", "evidenceClass", "fixture",
+    "metadataSourcesChecked", "externalResearch", "evidenceClass", "fixture",
   ];
   const groupFields: Record<string, string[]> = {
     narrative: ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
@@ -490,10 +490,10 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     // full 12-field provider provenance and identity reconciliation are used
     // by narrative and evidence-score, not repeated across every section.
     const keys: Record<string, string[]> = {
-      promotion: ["auditType", "artist", "title", "releaseDate", "sourceProviders", "genres", "genreClassification", "releaseStatus", "evidenceClass", "fixture"],
-      comparables: ["auditType", "genres", "genreClassification", "sourceProviders", "evidenceClass", "fixture"],
-      "label-fit": ["auditType", "genres", "genreClassification", "sourceProviders", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved", "evidenceClass", "fixture"],
-      timeline: ["auditType", "artist", "title", "releaseDate", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved", "evidenceClass", "fixture"],
+      promotion: ["auditType", "artist", "title", "releaseDate", "sourceProviders", "genres", "genreClassification", "externalResearch", "releaseStatus", "evidenceClass", "fixture"],
+      comparables: ["auditType", "genres", "genreClassification", "sourceProviders", "externalResearch", "evidenceClass", "fixture"],
+      "label-fit": ["auditType", "genres", "genreClassification", "sourceProviders", "externalResearch", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved", "evidenceClass", "fixture"],
+      timeline: ["auditType", "artist", "title", "releaseDate", "externalResearch", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved", "evidenceClass", "fixture"],
     };
     const selected = Object.fromEntries(keys[group].filter(key => evidence[key] !== undefined)
       .map(key => [key, evidence[key]]));
