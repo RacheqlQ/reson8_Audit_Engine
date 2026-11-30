@@ -330,7 +330,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const time=duration===null?null:duration*centerPct/100;
   const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(best.timeSeconds-time))?item:best,null as TimedPoint|null);
   const rawEnergy=nearest?nearest.value:null;
-  const energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
+  const energyLevel=rawEnergy===null?null:energyMax===energyMin ? 0.5 :.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
   const segmentStart=section?Number(section.startSeconds):duration===null?null:duration*startPct/100,segmentEnd=section?Number(section.endSeconds):duration===null?null:duration*endPct/100;
   const hasVocalCue=segmentStart!==null&&segmentEnd!==null&&intervals.some(item=>Number(item.startSeconds)<segmentEnd&&Number(item.endSeconds)>segmentStart);
   const intensity=Math.max(.15,Math.min(1,energyLevel??.5));
