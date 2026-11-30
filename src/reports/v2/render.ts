@@ -1085,28 +1085,31 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   ?intervals.map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
   :"No reliable vocal-like intervals detected; vocal presence remains undetermined · "+String(analysis.analysisReason??"The mixed-master proxy did not identify reliable activity.").slice(0,82);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
- const legend=[["Intro/Outro",C.teal],["Verse",C.teal],["Pre-chorus",C.gold],["Chorus",C.coral],["Bridge",C.muted],["Instrumental/solo",C.muted],["Breakdown/drop",C.amber],["Vocal activity",C.teal]] as Array<[string,typeof C.teal]>;
- let legendX=left;
- legend.forEach(([label,color])=>{
-  page.drawRectangle({x:legendX,y:vocalY-20,width:5,height:5,color});
-  page.drawText(label,{x:legendX+7,y:vocalY-19,size:4.35,font:fonts.regular,color:C.muted});
-  legendX+=Math.min(65,fonts.regular.widthOfTextAtSize(label,4.35)+13);
-  if(legendX>right-58)legendX=right-58;
+ const legend=[["Intro","gold"],["Verse","teal"],["Pre-chorus","amber"],["Chorus","coral"],["Bridge","violet"],["Instrumental","muted"],["Outro","label"],["Breakdown","charcoal"],["Vocal activity","teal"]] as Array<[string,keyof typeof C]>;
+ legend.forEach(([label,color],index)=>{
+  const row=Math.floor(index/5),col=index%5,legendX=left+col*98,legendY=vocalY-20-row*8;
+  page.drawRectangle({x:legendX,y:legendY,width:5,height:5,color:C[color]});
+  page.drawText(label,{x:legendX+7,y:legendY+1,size:4.15,font:fonts.regular,color:C.muted});
  });
-  const calloutTop=vocalY-31;
+ const calloutTop=vocalY-38;
   page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
+  let detailCursor=calloutTop-9;
   if(sections.length){
    const sectionLog=sections.map(section=>String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  ·  ");
-   drawWrapped(page,sectionLog,left,calloutTop-9,barWidth,fonts.bold,4.0,C.ink,4.5);
+   const detailFont=Math.max(3.1,4.0-Math.max(0,sections.length+transitions.length-14)*0.035);
+   const sectionLogHeight=drawWrapped(page,sectionLog,left,detailCursor,barWidth,fonts.bold,detailFont,C.ink,detailFont+0.5);
+   detailCursor-=sectionLogHeight+3;
   }
   if(transitions.length){
    const transitionLog=transitions.map(item=>String(item.id??"T")+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")").join("  ·  ");
-   drawWrapped(page,transitionLog,left,calloutTop-16,barWidth,fonts.regular,3.8,C.muted,4.2);
+   const transitionHeight=drawWrapped(page,transitionLog,left,detailCursor,barWidth,fonts.regular,Math.max(3.0,detailFont-0.2),C.muted,detailFont+0.3);
+   detailCursor-=transitionHeight+4;
   }else if(!sections.length){
-   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:calloutTop-15,size:4.8,font:fonts.italic,color:C.muted});
+   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:detailCursor,size:4.8,font:fonts.italic,color:C.muted});
+   detailCursor-=7;
   }
- drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,calloutTop-38,barWidth,fonts.italic,4.4,C.muted,4.8);
- const kpiTop=calloutTop-47,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
+  const provenanceHeight=drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,detailCursor,barWidth,fonts.italic,4.0,C.muted,4.5);
+  const kpiTop=detailCursor-provenanceHeight-7,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
  const kpis=[
   ["VOCAL-LIKE ACTIVITY",!hasMasterAudio?noMasterStatus:presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
   ["MID-BAND ENERGY",!hasMasterAudio?noMasterStatus:energy===null?"NOT ANALYSED":energy.toFixed(1)+" dBFS"],
