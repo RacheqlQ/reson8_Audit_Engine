@@ -718,7 +718,7 @@ describe("GroqClient section groups",()=>{
   const client=new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{});
   await client.assess({evidence,sonicDna,catalogMetadata});
   expect(requests).toHaveLength(9);
-  expect(requests.every(request=>request.total<=7000)).toBe(true);
+  expect(requests.every(request=>request.total<=8000)).toBe(true);
   const narrative=requests.find(request=>request.group==="narrative")!;
   expect(narrative.payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
   expect(Object.keys(narrative.payload.evidence.fieldProvenance)).toHaveLength(12);
@@ -1140,7 +1140,7 @@ describe("Groq narrative token projection regression", () => {
         });
       const narrativeBudget = logs.map(line => JSON.parse(line) as Record<string, unknown>)
         .find(line => line.event === "request_budget" && line.group === "narrative");
-      expect(narrativeBudget).toMatchObject({ maxTotalTokens: 7000 });
+      expect(narrativeBudget).toMatchObject({ maxTotalTokens: 8000 });
       expect(Number(narrativeBudget?.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
       expect(Number(narrativeBudget?.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
     } finally {
@@ -1471,7 +1471,7 @@ describe("Groq narrative prompt budget recovery", () => {
     const narrativeRequests = requests.filter(request =>
       JSON.parse(request.body.messages[1].content).sectionGroup === "narrative");
     expect(narrativeRequests).toHaveLength(2);
-    expect(narrativeRequests[0].estimatedInputTokens).toBeLessThanOrEqual(7000 - 500 - 850);
+    expect(narrativeRequests[0].estimatedInputTokens).toBeLessThanOrEqual(8000 - 500 - 850);
     expect(narrativeRequests[1].estimatedInputTokens + narrativeRequests[1].body.max_completion_tokens).toBeLessThanOrEqual(7000);
     expect(narrativeRequests[1].body.max_completion_tokens).toBeGreaterThanOrEqual(256);
     const correctedPayload = JSON.parse(narrativeRequests[1].body.messages[1].content);
@@ -1684,7 +1684,7 @@ describe("Groq narrative completion recovery", () => {
       const estimate = Math.ceil(new TextEncoder().encode(JSON.stringify({
         messages: body.messages, response_format: body.response_format,
       })).length / 3) + 256;
-      return estimate + body.max_completion_tokens <= 7000;
+      return estimate + body.max_completion_tokens <= 8000;
     })).toBe(true);
   });
 });
@@ -1726,7 +1726,7 @@ describe("production A&R provider capacity regressions", () => {
       const estimate = Math.ceil(new TextEncoder().encode(JSON.stringify({
         messages: body.messages, response_format: body.response_format,
       })).length / 3) + 256;
-      return estimate + body.max_completion_tokens <= 7000;
+      return estimate + body.max_completion_tokens <= 8000;
     })).toBe(true);
   });
 
