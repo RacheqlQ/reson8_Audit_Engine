@@ -2209,3 +2209,33 @@ describe("Groq evidence-score rate-limit recovery", () => {
     expect(delays[0]).toBeLessThanOrEqual(150_000);
   });
 });
+
+
+describe("external research prompt routing", () => {
+  it("gives sourced research to strategic sections but not production/audio analysis", async () => {
+    const prompts: Array<{ group: string; evidence: Record<string, unknown> }> = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      prompts.push({ group: payload.sectionGroup, evidence: payload.evidence });
+      return okSectionResponse(payload.sectionGroup);
+    });
+    const externalResearch = {
+      status: "available",
+      query: { artist: "Test Artist", title: "Test Track" },
+      items: [{
+        source: "wikipedia", sourceName: "Wikipedia",
+        sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+        title: "Test Artist", summary: "Dated artist background context.",
+        sourceQuality: "secondary", confidence: 0.62,
+        retrievedAt: "2026-11-30T12:00:00.000Z", use: "context_only",
+      }],
+      limitations: [],
+    };
+    await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Test Artist", title: "Test Track", externalResearch }, sonicDna: null });
+    expect(prompts.find(item => item.group === "narrative")?.evidence.externalResearch).toEqual(externalResearch);
+    expect(prompts.find(item => item.group === "comparables")?.evidence.externalResearch).toEqual(externalResearch);
+    expect(prompts.find(item => item.group === "production")?.evidence.externalResearch).toBeUndefined();
+  });
+});
