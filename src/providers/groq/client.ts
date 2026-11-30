@@ -3,7 +3,7 @@ import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails
 import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v11-balanced-8000-tpm-2026-11-30";
+export const GROQ_PROMPT_VERSION = "audit-ar-v12-resumable-gemini-8000-tpm-2026-11-30";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -85,6 +85,9 @@ const GenerationProvenanceSchema = z.object({
   promptVersion: z.string().min(1),
   generatedAt: z.string().datetime(),
   fieldGroups: z.record(z.string(), z.enum(["narrative", "positioning", "release", "evidence-score", "production", "comparables", "promotion", "label-fit", "timeline"])),
+  // Mixed-provider assessments record the actual generator for each section.
+  // Optional for backward compatibility with previously persisted assessments.
+  fieldGroupProviders: z.record(z.string(), z.enum(["groq", "gemini", "ollama"])).optional(),
 }).strict();
 const AssessmentSchema = NarrativeSchema.extend(PositioningSchema.shape).extend(ReleaseSchema.shape)
   .extend(EvidenceScoreSchema.shape).extend(ProductionSchema.shape).extend(ComparableSchema.shape)
