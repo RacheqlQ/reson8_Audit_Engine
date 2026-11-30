@@ -44,7 +44,7 @@ describe("SharedTokenPerMinuteLimiter usage reconciliation", () => {
     const limiter = new SharedTokenPerMinuteLimiter(8000, 60_000, () => now);
 
     const reservation = await limiter.acquire(3000, sleep);
-    limiter.settle(reservation, 5000);
+    limiter.settle(reservation, 6000);
     await limiter.acquire(3000, sleep);
 
     expect(waits).toEqual([60_000]);
