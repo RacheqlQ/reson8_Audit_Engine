@@ -358,7 +358,10 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const key=/^Provisional:/i.test(keyLabel)?keyLabel.replace(/^Provisional:\s*/i,"")+" · PROVISIONAL":keyLabel==="Not measured"||keyLabel==="Not analysed"?keyLabel:keyLabel==="Not determined"||keyLabel==="Unavailable"?"tonal centre not measured":keyLabel+" · CONFIRMED";
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
- const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
+ const vocalSource=str(vocal.vocalSource,"MIXED_MASTER_SIGNAL_PROXY");
+ const cue=intervals.length
+  ?vocalSource==="SEPARATED_VOCAL_STEM"?"Use "+intervals.length+" separated-stem vocal interval(s) as candidate vocal-entry and hook cues; human-confirm lead/backing roles and lyrical meaning.":"Use "+intervals.length+" mixed-master vocal-like interval(s) as candidate entry cues; confirm human voice and hook placement by listening."
+  :presence===null?"Place lead-vocal entry and hook through full-track human listening; no reliable vocal interval was measured.":"Use "+presence.toFixed(1)+"% vocal activity only as a signal cue, then human-confirm lead-vocal and hook placement.";
  const energyCue=energySeries.length?"Section intensity is blended with the supplied relative energy envelope.":"The intensity arc is a proposed creative contour because no timestamped energy series was supplied.";
  const moodCue=mood.length?"Mood context to validate by listening: "+mood.join(", ")+".":"Mood remains a human-listening decision.";
  return {summary:"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+emotionalFrame+". The emotional progression is shaped from the measured section-level energy contour and signal-derived vocal-like activity where available; it is not a claim about the artist's intended emotion. "+(energySeries.length?"Prioritize the observed rises, pullbacks and peaks when shaping the arrangement.":"Use the section sequence as a creative starting point; no timestamped energy envelope was available to ground an emotional contour.")+" "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; sections and emotional framing are proposals, not claims about the existing master.",segments};
@@ -515,11 +518,17 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const activity=signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
  const register=signal.vocalMedianF0Hz!==null?(()=>{const hz=signal.vocalMedianF0Hz!;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
+ const vocalSource=str(analysis.vocalSource,"MIXED_MASTER_SIGNAL_PROXY");
+ const sourceLine=vocalSource==="SEPARATED_VOCAL_STEM"
+  ?"Time-coded activity and pitch candidates come from the separated Open-Unmix vocal stem; human identity, lead/backing role and delivery remain unverified."
+  :analysis.vocalSeparationStatus==="UNAVAILABLE"
+   ?"Vocal separation was unavailable; these activity cues remain mixed-master signal proxies, not confirmed human vocals."
+   :"Vocal activity remains a mixed-master signal proxy and may include instruments.";
  const sections=normalizeArrangementSections(arr(analysis.inferredSections));
  const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
  const phrases=normalizeVocalPhrases(intervals,sections,1.2);
  const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
- return [activity,register,phraseLine].filter(Boolean).join(" ");
+ return [activity,register,phraseLine,sourceLine].filter(Boolean).join(" ");
 }
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
