@@ -8,6 +8,7 @@ import { researchArtistAndRelease } from "../providers/research/web-research.js"
 import { DEFAULT_GROQ_MODEL, GeminiClient, GroqClient, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import { ensurePdfReport } from "../reports/pdf-output.js";
 import { createSupabaseAuditStore } from "../integrations/supabase-audit-store.js";
+import { analyzeVocalsWithTimeout, VOCAL_ANALYSIS_TIMEOUT_MS } from "../audio/vocal-analysis-worker-client.js";
 import { processAuditJob, type AuditProcessorDependencies } from "./process-audit-job.js";
 import { createResumableAssessmentSectionCache, runAssessmentProviderChain } from "./assessment-provider-chain.js";
 import { runQueueWorkerLoop } from "./worker-loop.js";
@@ -150,6 +151,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     saveIsrcLookupOutcome: async (jobId, _claimToken, isrc, outcome, signal) =>
       store.saveIsrcLookupOutcome(jobId, _claimToken, isrc, outcome, signal),
     decode: async (bytes, _mimeType, signal) => decoder.decode(bytes, signal),
+    analyzeVocals: (samples, sampleRate, channels, signal) => analyzeVocalsWithTimeout(samples, sampleRate, channels, VOCAL_ANALYSIS_TIMEOUT_MS, signal),
     generateAssessment: async (input, signal) => {
       const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
       const sectionCache = createResumableAssessmentSectionCache({
