@@ -143,11 +143,15 @@ describe("GroqClient section groups",()=>{
   expect(narrativePayloads[1].correction).toContain("strengths");
   expect(result.strengths).toHaveLength(3);
  });
- it("allocates the existing Groq-plus-Gemini assessment window without restarting Groq recovery",()=>{
+ it("gives Gemini a larger fallback window while the shared stage deadline remains authoritative",()=>{
   expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(11*60_000);
-  expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(3*60_000);
+  expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(9*60_000);
+  expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBeGreaterThan(3*60_000);
   expect(OLLAMA_ASSESSMENT_TIMEOUT_MS).toBe(2*60_000);
-  expect(GROQ_ASSESSMENT_TIMEOUT_MS+GEMINI_ASSESSMENT_TIMEOUT_MS+60_000).toBeLessThanOrEqual(15*60_000);
+  // Provider windows are per-provider ceilings, not additive stage allowances.
+  // process-audit-job aborts the whole chain at the shared 15-minute deadline.
+  expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBeLessThanOrEqual(15*60_000);
+  expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBeLessThanOrEqual(15*60_000);
   expect(OLLAMA_ASSESSMENT_TIMEOUT_MS).toBeLessThan(15*60_000);
  });
  it("uses the bounded provider-specific deadline defaults",async()=>{
