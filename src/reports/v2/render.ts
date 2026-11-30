@@ -93,9 +93,8 @@ export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<str
   if(gap<0||(gap>0&&gap<=mergeGapSeconds&&!startsNewMacroPhrase))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
   else phrases.push({...item});
  }
- return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.75)
-  .sort((a,b)=>(b.endSeconds-b.startSeconds)-(a.endSeconds-a.startSeconds)||a.startSeconds-b.startSeconds)
-  .slice(0,8).sort((a,b)=>a.startSeconds-b.startSeconds)
+ return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.35)
+  .sort((a,b)=>a.startSeconds-b.startSeconds)
   .map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}));
 }
 
@@ -122,24 +121,8 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
   else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
- // Collapse rapid 2–7 second novelty labels into their neighbouring musical
- // block. Keep the first/last musical identity, but avoid a stream of tiny
- // labels that cannot be read or distinguished on an A4 timeline.
- for(let index=0;index<merged.length&&merged.length>5;){
-  const current=merged[index],duration=Number(current.endSeconds)-Number(current.startSeconds);
-  if(duration>=8){index++;continue;}
-  if(index===0){
-   merged[1]!.startSeconds=Number(current.startSeconds);
-   merged.splice(0,1);
-  }else{
-   merged[index-1]!.endSeconds=Math.max(Number(merged[index-1]!.endSeconds),Number(current.endSeconds));
-   merged.splice(index,1);
-   index=Math.max(0,index-1);
-  }
- }
- const capped=merged.slice(0,9);
- if(merged.length>9&&capped.length===9)capped[8]!.endSeconds=merged[merged.length-1]!.endSeconds;
- return capped.map((item,index)=>({...item,index:index+1}));
+ // Preserve all measured structural intervals, including short fills and turnarounds.
+ return merged.map((item,index)=>({...item,index:index+1}));
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds))
@@ -153,7 +136,7 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
  }
  const result:Array<Record<string,unknown>>=[];
  for(const item of sorted){const previous=result[result.length-1];if(!previous||Number(item.timestampSeconds)-Number(previous.timestampSeconds)>=minimumGapSeconds)result.push(item);}
- return result.slice(0,8).map((item,index)=>({...item,id:"T"+(index+1)}));
+ return result.map((item,index)=>({...item,id:"T"+(index+1)}));
 }
 
 function completeCardCopy(value:string,max=150):string{
@@ -1040,7 +1023,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterStatus=dspOnly?"NOT MEASURED":"NOT ANALYSED",noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":"Not analysed — no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
- const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections).slice(0,3):[];
+ const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections):[];
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.2):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
@@ -1096,7 +1079,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   draw3DSolidBar(page,left+78+start/duration*(barWidth-78),vocalY,Math.max(1,(end-start)/duration*(barWidth-78)),5,C.teal);
  });
  const intervalText=!hasMasterAudio?noMasterText:intervals.length
-  ?intervals.slice(0,8).map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
+  ?intervals.map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
   :"No reliable vocal-like intervals detected; vocal presence remains undetermined · "+String(analysis.analysisReason??"The mixed-master proxy did not identify reliable activity.").slice(0,82);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
  const legend=[["Intro/Outro",C.teal],["Verse",C.teal],["Pre-chorus",C.gold],["Chorus",C.coral],["Bridge",C.muted],["Instrumental/solo",C.muted],["Breakdown/drop",C.amber],["Vocal activity",C.teal]] as Array<[string,typeof C.teal]>;
