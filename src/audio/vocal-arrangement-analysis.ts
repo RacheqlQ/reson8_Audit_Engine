@@ -1,3 +1,4 @@
+import type { VocalAnalysisResult } from "./vocal-analysis.js";
 export type VocalActivityInterval = { startSeconds: number; endSeconds: number };
 export type InferredArrangementSection = {
   index: number;
@@ -31,7 +32,7 @@ export type AnalysisWindow = {
 };
 export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
-  provenance: "SIGNAL_DERIVED_NO_STEM_WORKER";
+  provenance: "SIGNAL_DERIVED_NO_STEM_WORKER" | "SIGNAL_DERIVED_WITH_OPEN_UNMIX_VOCAL_STEM";
   method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION";
   analysisStatus: "MEASURED_SIGNAL" | "INSUFFICIENT_SIGNAL";
   vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED" | "LOW_VOCAL_ACTIVITY";
@@ -47,6 +48,11 @@ export type VocalArrangementAnalysis = {
   analysisReason: string;
   labelBasis: string;
   limitations: string[];
+  vocalSource?: "MIXED_MASTER_SIGNAL_PROXY" | "SEPARATED_VOCAL_STEM";
+  vocalSeparationStatus?: "ANALYZED" | "UNAVAILABLE" | "INSUFFICIENT_EVIDENCE";
+  vocalMethod?: "MIXED_MASTER_SIGNAL_PROXY" | "open_unmix_umxhq_vocal_stem" | "not_run";
+  vocalModel?: VocalAnalysisResult["model"];
+  vocalStemAnalysis?: VocalAnalysisResult;
 };
 
 const FFT_SIZE = 2048;
@@ -322,6 +328,71 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
   return {id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,reason};
  });
  return {sections,transitions};
+}
+
+export function applyVocalStemAnalysis(
+  arrangement: VocalArrangementAnalysis,
+  stem: VocalAnalysisResult,
+): VocalArrangementAnalysis {
+  if (stem.status !== "analyzed") {
+    return {
+      ...arrangement,
+      vocalSource: "MIXED_MASTER_SIGNAL_PROXY",
+      vocalSeparationStatus: stem.status === "insufficient_evidence" ? "INSUFFICIENT_EVIDENCE" : "UNAVAILABLE",
+      vocalMethod: "not_run",
+      vocalModel: stem.model,
+      vocalStemAnalysis: stem,
+      limitations: [...new Set([...arrangement.limitations, ...stem.limitations])],
+    };
+  }
+
+  const intervals = stem.activitySegments
+    .filter(segment => Number.isFinite(segment.startSeconds) && Number.isFinite(segment.endSeconds) && segment.endSeconds > segment.startSeconds)
+    .map(segment => ({ startSeconds: Math.max(0, segment.startSeconds), endSeconds: Math.max(0, segment.endSeconds) }));
+  const vocalPresencePct = stem.vocalActivityRatio === null
+    ? 0
+    : Number((Math.max(0, Math.min(1, stem.vocalActivityRatio)) * 100).toFixed(1));
+  const activeWindowCount = Math.round(arrangement.analysisWindowCount * vocalPresencePct / 100);
+  const detectedTransitions = arrangement.detectedTransitions.map(transition => {
+    const time = transition.timestampSeconds;
+    const beforeActive = intervals.some(interval => interval.startSeconds < time && interval.endSeconds > time - 1.2);
+    const afterActive = intervals.some(interval => interval.startSeconds < time + 1.2 && interval.endSeconds > time);
+    if (!beforeActive && afterActive) {
+      const appearedEarlier = intervals.some(interval => interval.endSeconds <= time - 1.2);
+      return { ...transition, reason: appearedEarlier ? "Vocal re-entry" as const : "Vocal onset" as const };
+    }
+    if (beforeActive && !afterActive) return { ...transition, reason: "Vocal offset" as const };
+    if (transition.reason === "Vocal onset" || transition.reason === "Vocal re-entry" || transition.reason === "Vocal offset") {
+      return { ...transition, reason: "Spectral change" as const };
+    }
+    return transition;
+  });
+
+  return {
+    ...arrangement,
+    provenance: "SIGNAL_DERIVED_WITH_OPEN_UNMIX_VOCAL_STEM",
+    vocalSource: "SEPARATED_VOCAL_STEM",
+    vocalSeparationStatus: "ANALYZED",
+    vocalMethod: stem.method,
+    vocalModel: stem.model,
+    vocalStemAnalysis: stem,
+    analysisStatus: "MEASURED_SIGNAL",
+    vocalActivityStatus: stem.voicePresence === "likely_present"
+      ? "SIGNAL_ACTIVITY_DETECTED"
+      : stem.voicePresence === "not_detected" ? "LOW_VOCAL_ACTIVITY" : arrangement.vocalActivityStatus,
+    vocalPresencePct,
+    vocalBandEnergyDbfs: stem.vocalStemRmsDbfs,
+    vocalMedianF0Hz: stem.pitch.medianHz,
+    vocalF0RangeHz: stem.pitch.lowerHz !== null && stem.pitch.upperHz !== null
+      ? { p10: stem.pitch.lowerHz, p90: stem.pitch.upperHz }
+      : null,
+    vocalActivityIntervals: intervals,
+    activeWindowCount,
+    detectedTransitions,
+    analysisReason: "Vocal activity, energy and pitch were measured from a separated Open-Unmix vocal stem. Voice presence is a conservative stem-based interpretation, not a calibrated probability.",
+    labelBasis: arrangement.labelBasis + " Vocal activity intervals and vocal transition cues use the separated Open-Unmix stem where analysis completed.",
+    limitations: [...new Set([...arrangement.limitations, ...stem.limitations])],
+  };
 }
 
 function melFrequency(hz:number):number{return 2595*Math.log10(1+hz/700);}
