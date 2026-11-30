@@ -346,8 +346,9 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
  const downbeatOffsetSeconds=tempo.bpm===null?0:(tempo.downbeatCandidateTimesSeconds.find(time=>Number.isFinite(time)&&time>=0)??0);
  const vocalArrangementAnalysis=buildVocalAndSectionPageData(a,rate,1,tempo.bpm,downbeatOffsetSeconds);
  const energyOverTime:Array<{timeSeconds:number;value:number}>=[];
- if(rate>0)for(let start=0;start<a.length;start+=rate){
-  const end=Math.min(a.length,start+rate);
+ const energyWindowSamples=Math.max(1,Math.round(rate));
+ if(rate>0)for(let start=0;start<a.length;start+=energyWindowSamples){
+  const end=Math.min(a.length,start+energyWindowSamples);
   let sumSquares=0;
   for(let i=start;i<end;i++)sumSquares+=a[i]! * a[i]!;
   const windowRms=Math.sqrt(sumSquares/Math.max(1,end-start));
