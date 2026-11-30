@@ -8,7 +8,7 @@ import { DEFAULT_GROQ_MODEL, GeminiClient, GroqClient, type ProviderAttemptDiagn
 import { ensurePdfReport } from "../reports/pdf-output.js";
 import { createSupabaseAuditStore } from "../integrations/supabase-audit-store.js";
 import { processAuditJob, type AuditProcessorDependencies } from "./process-audit-job.js";
-import { runAssessmentProviderChain } from "./assessment-provider-chain.js";
+import { createResumableAssessmentSectionCache, runAssessmentProviderChain } from "./assessment-provider-chain.js";
 import { runQueueWorkerLoop } from "./worker-loop.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 import { startRenderFreeServiceKeepalive } from "./render-free-service-keepalive.js";
@@ -117,13 +117,17 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       store.saveIsrcLookupOutcome(jobId, _claimToken, isrc, outcome, signal),
     decode: async (bytes, _mimeType, signal) => decoder.decode(bytes, signal),
     generateAssessment: async (input, signal) => {
+      const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
+      const sectionCache = createResumableAssessmentSectionCache({
+        load: (group, provider, model) => store.loadAssessmentSectionGroup(job.id, group, provider, model),
+        save: (group, result, provider, model) => store.saveAssessmentSectionGroup(job.id, job.claimToken, group, result, provider, model, signal),
+      }, groqModel);
       const assessmentInput = {
         ...input,
         recordProviderAttempt: (attempt: ProviderAttemptDiagnostic) => store.recordProviderAttempt(job.id, attempt),
-        loadCompletedSectionGroup: (group: string, provider: "groq" | "gemini" | "ollama", model: string) => store.loadAssessmentSectionGroup(job.id, group, provider, model),
-        saveCompletedSectionGroup: (group: string, result: unknown, provider: "groq" | "gemini" | "ollama", model: string) => store.saveAssessmentSectionGroup(job.id, job.claimToken, group, result, provider, model, signal),
+        loadCompletedSectionGroup: sectionCache.loadCompletedSectionGroup,
+        saveCompletedSectionGroup: sectionCache.saveCompletedSectionGroup,
       };
-      const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
       const providers = [
         // Keep the complete Groq retry/escalation sequence inside one client so
         // calibrated prompt usage, completion escalation and the TPM wait state
@@ -134,7 +138,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
         // Gemini remains a last-resort fallback after Groq exhausts its bounded window.
         { provider: "gemini" as const, model: readiness.find((item) => item.provider === "gemini")?.model ?? "gemini-3.5-flash-lite", client: gemini },
       ];
-      return runAssessmentProviderChain(providers, assessmentInput, signal, {
+      const assessment = await runAssessmentProviderChain(providers, assessmentInput, signal, {
         onSkipped: async (candidate) => {
           const status = readiness.find((item) => item.provider === candidate.provider);
           await store.recordProviderAttempt(job.id, {
@@ -148,6 +152,8 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
           console.warn(JSON.stringify({ worker: "audit", jobId: job.id, event: "provider_fallback", provider: candidate.provider, model: candidate.model, reason: safeFailureCategory(error) }));
         },
       });
+      assessment.generationProvenance.fieldGroupProviders = sectionCache.getFieldGroupProviders();
+      return assessment;
     },
     saveAssessment: async (jobId, _claimToken, assessment, signal) => store.saveAssessment(jobId, _claimToken, assessment, signal),
     generateReport: ensurePdfReport,
