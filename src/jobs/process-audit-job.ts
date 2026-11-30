@@ -881,19 +881,33 @@ export async function processAuditJob(
       }),
     });
     let externalResearch: ExternalResearchResult | null = null;
-    if (deps.researchExternalContext && assessmentIdentity.artist) {
-      try {
-        externalResearch = await awaitWithStage(deps, "external_research", 25_000, (signal) =>
-          deps.researchExternalContext!(assessmentIdentity.artist, assessmentIdentity.title, signal),
-        );
-      } catch (error) {
-        if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+    if (deps.researchExternalContext) {
+      const artistIdentityReconciled = Boolean(
+        assessmentIdentity.artist
+        && !conflictedFields.has("artist")
+        && assessmentReconciliation.reconciledRecordingFields.includes("artist"),
+      );
+      if (!artistIdentityReconciled) {
         externalResearch = {
-          status: "unavailable",
+          status: "not_attempted",
           query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
           items: [],
-          limitations: ["External context research was unavailable; the audio and reconciled catalogue evidence remain authoritative."],
+          limitations: ["External research was not attempted because artist identity was not independently reconciled across at least two agreeing sources."],
         };
+      } else {
+        try {
+          externalResearch = await awaitWithStage(deps, "external_research", 25_000, (signal) =>
+            deps.researchExternalContext!(assessmentIdentity.artist, assessmentIdentity.title, signal),
+          );
+        } catch (error) {
+          if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+          externalResearch = {
+            status: "unavailable",
+            query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
+            items: [],
+            limitations: ["External context research was unavailable; the audio and reconciled catalogue evidence remain authoritative."],
+          };
+        }
       }
     }
     const assessmentReconciliationEvidence = {
