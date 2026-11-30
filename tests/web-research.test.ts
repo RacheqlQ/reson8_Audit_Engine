@@ -20,7 +20,7 @@ describe("A&R external research", () => {
       }), { status: 200 }));
 
     const result = await researchArtistAndRelease({
-      artist: "Test Artist", title: "Example Song", fetcher: fetcher as typeof fetch,
+      artist: "Test Artist", title: "Example Song", fetcher: fetcher as typeof fetch, lastFmApiKey: "",
     });
 
     expect(result.status).toBe("available");
@@ -39,11 +39,31 @@ describe("A&R external research", () => {
 
   it("returns an explicit unavailable state rather than inventing research when sources fail", async () => {
     const result = await researchArtistAndRelease({
-      artist: "Unknown Artist", title: "Unknown Track",
+      artist: "Unknown Artist", title: "Unknown Track", lastFmApiKey: "",
       fetcher: vi.fn().mockResolvedValue(new Response("unavailable", { status: 503 })) as typeof fetch,
     });
     expect(result.status).toBe("unavailable");
     expect(result.items).toEqual([]);
+  });
+
+
+  it("uses Last.fm community tags without importing its audience or play-count metrics", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ artists: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        track: { toptags: { tag: [{ name: "alt-R&B" }, { name: "Afrobeats" }] }, listeners: "999999", playcount: "888888" },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ query: { search: [] } }), { status: 200 }));
+    const result = await researchArtistAndRelease({
+      artist: "Test Artist", title: "Example Song", lastFmApiKey: "test-key",
+      fetcher: fetcher as typeof fetch,
+    });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      source: "lastfm", sourceQuality: "community_catalog",
+      summary: "Community-applied track tags: alt-R&B, Afrobeats",
+    });
+    expect(JSON.stringify(result)).not.toMatch(/999999|888888|listeners|playcount/i);
   });
 
   it("does not research when artist identity is missing or conflicted", async () => {
