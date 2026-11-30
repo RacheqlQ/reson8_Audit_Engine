@@ -210,11 +210,11 @@ describe("in-process vocal and arrangement signal analysis", () => {
         const startSeconds = block * 8 + frame * 0.5;
         windows.push({
           startSeconds, endSeconds: startSeconds + 0.5,
-          rmsDbfs: block % 3 === 1 ? -10 : -22,
-          midBandRatio: block % 3 === 1 ? 0.45 : 0.18,
-          harmonicity: 0.7, spectralFlux: frame === 0 ? 0.4 : 0.02,
-          chroma: Array.from({ length: 12 }, (_, index) => index === (block % 3) * 2 ? 1 : 0),
-          vocalActivity: block % 3 === 1,
+          rmsDbfs: block % 2 === 1 ? -8 : -28,
+          midBandRatio: 0.12 + block * 0.025,
+          harmonicity: 0.2 + (block % 4) * 0.18, spectralFlux: frame === 0 ? 0.9 : 0.02,
+          chroma: Array.from({ length: 12 }, (_, index) => index === block ? 1 : 0),
+          vocalActivity: block >= 6,
         });
       }
     }
