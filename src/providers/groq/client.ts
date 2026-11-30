@@ -379,7 +379,7 @@ const MAX_GROQ_COMPLETION_TOKENS = 2000; // Bounded output ceiling; the 8,000-to
 const MAX_GEMINI_TOTAL_TOKENS = GEMINI_TPM_EFFECTIVE_BUDGET; // Gemini input + completion share its independent effective 8,000-token budget.
 const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET; // Groq input + reserved completion share the effective request budget (8,000 default).
 const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
-  narrative: 1200, positioning: 550, release: 500, "evidence-score": 1000,
+  narrative: 850, positioning: 550, release: 500, "evidence-score": 1000,
   production: 650, comparables: 450, promotion: 900, "label-fit": 650, timeline: 500,
 };
 const MIN_COMPLETION_TOKENS = 256;
@@ -1091,7 +1091,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if (cached.success && thresholdViolations(groupName, cached.data).length === 0) return cached.data;
   }
 
-  let adaptiveCompletionTokenBudget = Math.min(maxCompletionTokens, SECTION_COMPLETION_BUDGETS[groupName] ?? 600);
+  let adaptiveCompletionTokenBudget = Math.min(maxCompletionTokens, providerName === "gemini" && groupName === "narrative" ? 1200 : SECTION_COMPLETION_BUDGETS[groupName] ?? 600);
   // Track the allowance actually SENT on the request that truncated. A recovery
   // retry is only useful if the next request is sent with a strictly larger
   // allowance; otherwise it is a byte-for-byte duplicate that wastes the bounded
