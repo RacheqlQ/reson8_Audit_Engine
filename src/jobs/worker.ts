@@ -109,7 +109,23 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     discoverPlaylists: (input, signal) => discoverPlaylistCandidates(input, {}, signal),
     researchExternalContext: async (artist, title, signal) => {
       const cached = await store.loadExternalResearchMemory(artist ?? "", title);
-      if (cached) return { ...cached, cacheStatus: "hit" };
+      if (cached) {
+        // Refresh the evaluation-only MusicBrainz artist record on each audit;
+        // only policy-compatible Wikimedia/Last.fm context is reused from cache.
+        const freshMusicBrainz = await researchArtistAndRelease({ artist, title, signal, sources: ["musicbrainz"] });
+        const items = [...freshMusicBrainz.items, ...cached.items].slice(0, 4);
+        const limitations = [
+          ...freshMusicBrainz.limitations,
+          ...cached.limitations.filter(reason => !/MusicBrainz/i.test(reason)),
+        ];
+        return {
+          ...cached,
+          status: items.length === 0 ? "unavailable" as const : limitations.length ? "partial" as const : "available" as const,
+          items,
+          limitations,
+          cacheStatus: "hit" as const,
+        };
+      }
       const research = await researchArtistAndRelease({ artist, title, signal });
       if (research.items.length && artist) {
         try {
