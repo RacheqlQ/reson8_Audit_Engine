@@ -1,5 +1,5 @@
-export type ExternalResearchSource = "musicbrainz" | "wikipedia";
-export type ExternalResearchQuality = "high" | "secondary";
+export type ExternalResearchSource = "musicbrainz" | "wikipedia" | "lastfm";
+export type ExternalResearchQuality = "community_catalog" | "secondary";
 
 export interface ExternalResearchItem {
   source: ExternalResearchSource;
@@ -27,6 +27,7 @@ interface ResearchInput {
   fetcher?: typeof fetch;
   signal?: AbortSignal;
   now?: () => Date;
+  lastFmApiKey?: string;
 }
 
 const MB_BASE = "https://musicbrainz.org/ws/2";
@@ -101,7 +102,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
         sourceUrl: "https://musicbrainz.org/artist/" + encodeURIComponent(exact.id),
         title: "MusicBrainz artist record",
         summary: [...descriptors, ...(tags.length ? ["Community tags: " + tags.join(", ")] : [])].join(". ").slice(0, MAX_SUMMARY_CHARS),
-        sourceQuality: "high", confidence: 0.88, retrievedAt: now, use: "context_only",
+        sourceQuality: "community_catalog", confidence: 0.78, retrievedAt: now, use: "context_only",
       });
     } else {
       limitations.push("MusicBrainz did not return an exact artist-name match; no approximate artist record was used.");
@@ -109,6 +110,45 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   } catch (error) {
     if (input.signal?.aborted) throw input.signal.reason;
     limitations.push("MusicBrainz artist search unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
+  }
+
+  const lastFmApiKey = input.lastFmApiKey ?? process.env.LASTFM_API_KEY;
+  if (lastFmApiKey && title) {
+    try {
+      input.signal?.throwIfAborted();
+      const lastFmUrl = new URL("https://ws.audioscrobbler.com/2.0/");
+      lastFmUrl.searchParams.set("method", "track.getInfo");
+      lastFmUrl.searchParams.set("api_key", lastFmApiKey);
+      lastFmUrl.searchParams.set("format", "json");
+      lastFmUrl.searchParams.set("artist", artist);
+      lastFmUrl.searchParams.set("track", title);
+      const response = await fetcher(lastFmUrl, { headers: { Accept: "application/json" }, signal: input.signal, redirect: "error" });
+      if (!response.ok) throw new Error("Last.fm track context HTTP " + response.status);
+      const payload = await response.json() as { track?: { toptags?: { tag?: Array<{ name?: string }> } } };
+      const tags = Array.isArray(payload.track?.toptags?.tag)
+        ? payload.track!.toptags!.tag!.flatMap(tag => {
+            const name = clean(tag?.name, 60);
+            return name ? [name] : [];
+          }).slice(0, 8)
+        : [];
+      if (tags.length) {
+        items.push({
+          source: "lastfm", sourceName: "Last.fm",
+          sourceUrl: "https://www.last.fm/music/" + encodeURIComponent(artist) + "/" + encodeURIComponent(title),
+          title: "Community track tags",
+          summary: "Community-applied track tags: " + tags.join(", "),
+          sourceQuality: "community_catalog", confidence: 0.58,
+          retrievedAt: now, use: "context_only",
+        });
+      } else {
+        limitations.push("Last.fm returned no usable community tags for this artist and track.");
+      }
+    } catch (error) {
+      if (input.signal?.aborted) throw input.signal.reason;
+      limitations.push("Last.fm track context unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
+    }
+  } else if (title) {
+    limitations.push("Last.fm context was not attempted because LASTFM_API_KEY is not configured.");
   }
 
   try {
