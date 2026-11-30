@@ -1006,6 +1006,7 @@ export async function processAuditJob(
     const reportEvidence = {
       ...reportSourceEvidence,
       canonicalEvidence,
+      ...(externalResearch ? { externalResearch } : {}),
       generatedAt,
       metadataSources: metadataSources.map(source => ({
         platform: source.platform, catalogId: source.catalogId, canonicalUrl: source.canonicalUrl,
