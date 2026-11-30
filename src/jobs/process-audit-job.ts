@@ -732,7 +732,6 @@ export async function processAuditJob(
         vocalFeatures: {
           ...currentDna.vocalFeatures,
           ...(vocalArrangementAnalysis ?? {}),
-          vocalStemAnalysis: vocalStem,
         },
       };
       console.info(JSON.stringify({
