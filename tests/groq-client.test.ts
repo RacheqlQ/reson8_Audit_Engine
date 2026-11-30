@@ -2298,6 +2298,7 @@ describe("Groq daily-cap retry reset", () => {
     vi.setSystemTime(new Date("2026-11-30T14:00:00.000Z"));
     vi.stubEnv("NODE_ENV", "production");
     clearAssessmentProviderUnavailable();
+    const limiterReservation = vi.spyOn(sharedGroqTokenLimiter, "acquire").mockResolvedValue({ at: Date.now(), tokens: 1 });
     let narrativeCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
@@ -2322,6 +2323,7 @@ describe("Groq daily-cap retry reset", () => {
       expect(getAssessmentProviderReadiness({ GROQ_API_KEY: "test-groq-key" }).find(item => item.provider === "groq"))
         .toMatchObject({ usable: true, reason: null });
     } finally {
+      limiterReservation.mockRestore();
       vi.useRealTimers();
       vi.unstubAllEnvs();
       clearAssessmentProviderUnavailable();
