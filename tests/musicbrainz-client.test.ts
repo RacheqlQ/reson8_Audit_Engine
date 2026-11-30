@@ -102,6 +102,34 @@ describe("MusicBrainz ISRC catalogue client", () => {
     });
   });
 
+  it("keeps a valid recording match when the optional release-label lookup is unavailable", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const requestedUrl = new URL(String(input));
+      if (requestedUrl.pathname === "/ws/2/release/release-mbid") {
+        return new Response("temporarily unavailable", { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        recordings: [{
+          id: "recording-mbid",
+          title: "Example Track",
+          "artist-credit": [{ name: "Example Artist" }],
+          releases: [{ id: "release-mbid", title: "Example EP" }],
+        }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await new MusicBrainzClient().lookupIsrc("GBAYE1212345");
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      recordingId: "recording-mbid",
+      title: "Example Track",
+      artist: "Example Artist",
+      releases: [{ releaseId: "release-mbid", title: "Example EP", label: null }],
+    });
+  });
+
   it("returns an empty result for a valid ISRC with no recording match", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ recordings: [] }), { status: 200 })));
     await expect(new MusicBrainzClient().lookupIsrc("GBAYE1212345")).resolves.toEqual([]);
