@@ -80,7 +80,7 @@ describe("Gemini evidence-score adaptive completion recovery", () => {
         scoreBudgets.push(body.max_tokens);
         if (scoreCalls === 1) {
           const short = section("evidence-score") as any;
-          short.scorecard.tempoLaneFit.rationale = words(23);
+          short.scorecard.tempoLaneFit.rationale = words(22);
           return jsonResponse(short);
         }
         if (scoreCalls === 2) {
