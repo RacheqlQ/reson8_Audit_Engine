@@ -270,7 +270,7 @@ function assignSectionLabels(sections:InferredArrangementSection[],windows:Analy
  const first=groups[0]!,second=groups[1]!,penultimate=groups[groups.length-2]!,last=groups[groups.length-1]!;
  if(first.length&&second.length&&activity(first)<=.1&&energy(first)<=energy(second)-4)sections[0]!.label="Intro";
  if(last.length&&penultimate.length&&activity(last)<=.1&&energy(last)<=energy(penultimate)-4)sections[sections.length-1]!.label="Outro";
- const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.index>0&&item.index<sections.length-1);
+ const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
  if(!inner.length)return;
  const clusters:Array<{items:typeof inner;centroid:number[]}>= [];
  for(const item of inner){
