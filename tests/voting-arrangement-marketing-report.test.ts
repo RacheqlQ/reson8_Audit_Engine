@@ -103,7 +103,7 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(proposal.summary).toContain("PROPOSED");
     expect(proposal.summary).toContain("Afrobeats");
     expect(proposal.summary).toContain("A minor · CONFIRMED");
-    expect(proposal.summary).toContain("relative energy envelope");
+    expect(proposal.summary).toContain("measured master energy contour");
     expect(proposal.summary).toContain("1 mixed-master vocal-like interval");
     expect(proposal.segments[0].intensity).not.toBe(proposal.segments.at(-1)?.intensity);
     expect(proposal.segments[0].emotion).toMatch(/restrained opening/i);
