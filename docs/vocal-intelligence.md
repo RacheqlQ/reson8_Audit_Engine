@@ -2,9 +2,9 @@
 
 ## In-process PCM path
 
-The production audit pipeline derives time-resolved vocal-band and arrangement descriptors from the complete decoded uploaded master during the audit (batch analysis, not live microphone monitoring). It does not invoke Demucs, Spleeter, Open-Unmix, an ONNX separation model, an external vocal worker, or an external PDF-render worker.
+The production audit pipeline derives time-resolved arrangement descriptors from the complete decoded uploaded master and runs pinned Open-Unmix UMX-HQ vocal separation in a dedicated in-process Node worker thread. This is full-track batch analysis during an audit, not live microphone monitoring. It does not add a separate Render service, external inference API, or external PDF-render worker.
 
-The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` and is called by the existing Sonic DNA PCM analysis after the tempo estimate is available:
+The mixed-master structural path is implemented in `src/audio/vocal-arrangement-analysis.ts` and is called by the existing Sonic DNA PCM analysis after tempo estimation. The separated-stem vocal path is implemented in `src/audio/vocal-separation.ts` and invoked after core Sonic DNA has been persisted:
 
 - Bounded mono PCM is processed in overlapping 2,048-sample Hann windows with a 1,024-sample hop.
 - A radix-2 FFT computes a median-filter harmonic/percussive mask from three-frame temporal medians and within-frame frequency medians, then estimates harmonic-band salience, 13 MFCC coefficients, six-band spectral contrast, chroma, centroid, rolloff and RMS descriptors.
