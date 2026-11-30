@@ -263,6 +263,7 @@ async function awaitWithStage<T>(
   stage: string,
   timeoutMs: number,
   operation: (signal?: AbortSignal) => Promise<T>,
+  reportFailure = true,
 ): Promise<T> {
   return await awaitWithLease(deps, async (leaseSignal) => {
     const captureMemory = MEMORY_DIAGNOSTIC_STAGES.has(stage);
@@ -284,8 +285,10 @@ async function awaitWithStage<T>(
         leaseAbort,
       ]);
     } catch (error) {
-      try { deps.onStageFailure?.(buildAuditStageFailureDiagnostic(stage, error, Date.now() - stageStartedAt)); }
-      catch { /* Diagnostics must never replace the original processing failure. */ }
+      if (reportFailure) {
+        try { deps.onStageFailure?.(buildAuditStageFailureDiagnostic(stage, error, Date.now() - stageStartedAt)); }
+        catch { /* Diagnostics must never replace the original processing failure. */ }
+      }
       throw error;
     } finally {
       if (onAbort && leaseSignal) leaseSignal.removeEventListener("abort", onAbort);
@@ -749,9 +752,28 @@ export async function processAuditJob(
       || (process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET && providerDecision("spotify").enabled),
     );
     if (normalizedIsrc && isrcLookupAvailable) {
-      isrcLookup = await awaitWithStage(deps, "isrc_catalog_lookup", 30_000, (signal) =>
-        (deps.collectIsrcCatalogMetadata ?? collectIsrcCatalogMetadata)(normalizedIsrc!, signal),
-      );
+      try {
+        // ISRC enrichment is optional: a slow external catalogue must never
+        // prevent deterministic metadata reconciliation or fail an otherwise
+        // valid master/DSP audit. Keep the bound short and preserve lease/job
+        // cancellation as fatal, while treating this stage's own timeout as
+        // unavailable enrichment.
+        isrcLookup = await awaitWithStage(deps, "isrc_catalog_lookup", 12_000, (signal) =>
+          (deps.collectIsrcCatalogMetadata ?? collectIsrcCatalogMetadata)(normalizedIsrc!, signal),
+          false,
+        );
+      } catch (error) {
+        if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+        isrcLookup = { isrc: normalizedIsrc, metadata: [], outcomes: [] };
+        console.warn(JSON.stringify({
+          worker: "audit",
+          jobId,
+          event: "isrc_catalog_lookup_deferred",
+          reason: error instanceof Error && /AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup/.test(error.message)
+            ? "external_lookup_timeout"
+            : "external_lookup_unavailable",
+        }));
+      }
       for (const outcome of isrcLookup.outcomes) {
         if (deps.saveIsrcLookupOutcome) {
           await awaitWithStage(deps, "catalog_persist", 15_000, (signal) =>
