@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   analyzeVocalArrangement,
+  applyVocalStemAnalysis,
   buildVocalAndSectionPageData,
   detectVocalActivityIntervals,
   estimateF0Candidates,
@@ -222,6 +223,68 @@ describe("in-process vocal and arrangement signal analysis", () => {
     for (const section of result.sections.slice(1)) {
       expect(section.startSeconds / 8).toBeCloseTo(Math.round(section.startSeconds / 8), 5);
     }
+  });
+
+
+  it("uses separated-stem vocal intervals and pitch while retaining mixed-master arrangement evidence", () => {
+    const base = analyzeVocalArrangement(tone(220, 2), 16_000, 1);
+    const stem = {
+      status: "analyzed" as const,
+      method: "open_unmix_umxhq_vocal_stem" as const,
+      model: { name: "Open-Unmix UMX-HQ vocals" as const, artifactSha256: "a".repeat(64) },
+      voicePresence: "likely_present" as const,
+      vocalStemRmsDbfs: -18,
+      vocalEnergyShare: 0.12,
+      vocalActivityRatio: 0.4,
+      activeDurationSeconds: 0.8,
+      activitySegments: [{ startSeconds: 0.4, endSeconds: 1.2, meanLevelDbfs: -20, peakLevelDbfs: -14 }],
+      pitch: { medianHz: 220, lowerHz: 180, upperHz: 260, voicedFrameRatio: 0.7, track: [{ timeSeconds: 0.5, fundamentalHz: 220 }] },
+      delivery: "not_classified" as const,
+      layering: "not_classified" as const,
+      lyrics: "not_requested" as const,
+      reviewStatus: "not_human_reviewed" as const,
+      limitations: ["Separated stem estimates can contain instrumental leakage."],
+    };
+    const result = applyVocalStemAnalysis(base, stem);
+    expect(result).toMatchObject({
+      provenance: "SIGNAL_DERIVED_WITH_OPEN_UNMIX_VOCAL_STEM",
+      vocalSource: "SEPARATED_VOCAL_STEM",
+      vocalSeparationStatus: "ANALYZED",
+      vocalPresencePct: 40,
+      vocalBandEnergyDbfs: -18,
+      vocalMedianF0Hz: 220,
+      vocalF0RangeHz: { p10: 180, p90: 260 },
+      vocalActivityIntervals: [{ startSeconds: 0.4, endSeconds: 1.2 }],
+    });
+    expect(result.inferredSections).toEqual(base.inferredSections);
+    expect(result.vocalStemAnalysis).toEqual(stem);
+  });
+
+  it("retains mixed-master vocal proxy when separated-stem analysis is unavailable", () => {
+    const base = analyzeVocalArrangement(voicedTone(220, 3), 16_000, 1);
+    const before = base.vocalActivityIntervals;
+    const result = applyVocalStemAnalysis(base, {
+      status: "unavailable",
+      method: "not_run",
+      model: { name: "Open-Unmix UMX-HQ vocals", artifactSha256: "a".repeat(64) },
+      voicePresence: "uncertain",
+      vocalStemRmsDbfs: null,
+      vocalEnergyShare: null,
+      vocalActivityRatio: null,
+      activeDurationSeconds: 0,
+      activitySegments: [],
+      pitch: { medianHz: null, lowerHz: null, upperHz: null, voicedFrameRatio: null, track: [] },
+      delivery: "not_classified",
+      layering: "not_classified",
+      lyrics: "not_requested",
+      reviewStatus: "not_human_reviewed",
+      limitations: ["Model download failed."],
+      reason: "Model download failed.",
+    });
+    expect(result.vocalSource).toBe("MIXED_MASTER_SIGNAL_PROXY");
+    expect(result.vocalSeparationStatus).toBe("UNAVAILABLE");
+    expect(result.vocalActivityIntervals).toEqual(before);
+    expect(result.limitations).toContain("Model download failed.");
   });
 
 });
