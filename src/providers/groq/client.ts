@@ -1107,7 +1107,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
   // Keep the current response mode and bound these retries separately.
   const MAX_MODE_PRESERVING_CONTENT_RETRIES = 6;
   let modePreservingContentRetries = 0;
-  const preserveGeminiEvidenceScoreMode = providerName === "gemini" && groupName === "evidence-score";
+  const preserveGeminiContentMode = providerName === "gemini";
   const scheduleCorrection = (reason: string, preserveResponseMode = false): boolean => {
     lastError = reason;
     if (preserveResponseMode) {
@@ -1143,13 +1143,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     return false;
   };
 
-  // Gemini's evidence-score section is the largest structured response. Production
-  // telemetry showed that a fixed 1,000-token allowance repeatedly produced
-  // under-length rationales and malformed JSON after the prompt had been compacted.
-  // Increase only this section's bounded completion allowance on content repairs;
-  // the independent 8,000-token Gemini preflight still clips every request to available headroom.
+  // Gemini's nine assessment groups can all return valid-but-under-length content
+  // or truncated completions. Apply the same bounded recovery to every group;
+  // the independent 8,000-token Gemini preflight still clips each request to
+  // available headroom, and the per-section ceiling remains 1,600 tokens.
   const escalateGeminiStructuredSectionCompletionBudget = (completionTruncated = false): void => {
-    if (providerName !== "gemini" || !["evidence-score", "narrative"].includes(groupName)) return;
+    if (providerName !== "gemini") return;
     // A provider finish_reason=length proves that the allowance actually sent was
     // insufficient. Jump to Gemini's bounded section ceiling on the next attempt;
     // other validation repairs use a smaller step-up to avoid needless token spend.
@@ -1406,6 +1405,15 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       }
       const dailyLimit = providerName === "groq" && response.status === 429
         && /tokens?\s+per\s+day|\bTPD\b|daily[\s_-]*limit|limit[\s_-]*reached.*daily/i.test(errorBody);
+      if (providerName === "groq" && response.status === 429) {
+        // Keep the provider response private; record only the quota class needed
+        // to distinguish a daily token gate from a transient rate/capacity 429.
+        console.info(JSON.stringify({
+          provider: "groq", event: "provider_quota_classification", model, group: groupName,
+          quotaScope: dailyLimit ? "daily_token_limit" : "temporary_rate_limit_or_capacity",
+          retryAfterMs: providerRetryAfterMs(response),
+        }));
+      }
       let malformedProviderOutput = false;
       let providerErrorCode: string | undefined;
       let providerErrorTypeName: string | undefined;
@@ -1615,8 +1623,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       // truncated, repeating it is a byte-for-byte duplicate: it burns all six
       // bounded content retries and the assessment deadline without any chance
       // of recovering the section.
-      const tracksTruncationEscalation = providerName === "groq"
-        || (providerName === "gemini" && groupName === "evidence-score");
+      const tracksTruncationEscalation = providerName === "groq" || providerName === "gemini";
       if (tracksTruncationEscalation && truncationRecoveryPending
           && completionTokenBudget <= lastTruncatedCompletionAllowance) {
         const providerLabel = providerName === "gemini" ? "Gemini" : "Groq";
@@ -1646,10 +1653,10 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
             Math.max(completionTokenBudget + MIN_COMPLETION_TOKENS, Math.ceil(completionTokenBudget * 1.5)),
           );
           adaptiveCompletionTokenBudget = Math.max(completionTokenBudget, nextBudget);
-        } else if (providerName === "gemini" && groupName === "evidence-score") {
-          // The helper above has already moved Gemini to its bounded 1,600-token
-          // section ceiling. Remember that target so a second truncation at the
-          // same allowance fails fast instead of repeating an identical request.
+        } else if (providerName === "gemini") {
+          // The helper above has already raised this Gemini section to its bounded
+          // ceiling. Remember the target so repeated truncation fails fast instead
+          // of repeating an identical request.
           lastTruncatedCompletionAllowance = adaptiveCompletionTokenBudget;
           truncationRecoveryPending = true;
         }
@@ -1661,7 +1668,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const content = payload.choices?.[0]?.message?.content;
     if (!content) {
       await recordProviderAttempt(input, { provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status, errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName, failureKind: "empty_content", failureClass: "malformed_output" });
-      if (scheduleCorrection("The response contained no JSON content. Return one complete JSON object matching outputSchema.", preserveGeminiEvidenceScoreMode)) {
+      if (scheduleCorrection("The response contained no JSON content. Return one complete JSON object matching outputSchema.", preserveGeminiContentMode)) {
         escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
@@ -1681,7 +1688,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         estimatedInputTokens, actualUsage, finishReason, completionTokenBudget,
       });
       const correction = "The previous response failed JSON.parse (" + parseDiagnostic + "). Repair the JSON syntax and return exactly one complete JSON object, with double-quoted keys and strings, no markdown, no comments, and no trailing prose. Preserve every required field and evidence constraint.";
-      if (scheduleCorrection(correction, preserveGeminiEvidenceScoreMode)) {
+      if (scheduleCorrection(correction, preserveGeminiContentMode)) {
         escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
@@ -1701,7 +1708,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const detail = responseMode === "json_object" || responseMode === "prompt_only"
         ? "The " + responseMode + " response failed local Zod validation: " + result.error.message + "."
         : "Strict structured output failed local Zod validation: " + result.error.message + ".";
-      if (scheduleCorrection(detail + " Correct every reported field and return the complete schema object.", preserveGeminiEvidenceScoreMode)) {
+      if (scheduleCorrection(detail + " Correct every reported field and return the complete schema object.", preserveGeminiContentMode)) {
         escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
@@ -1722,7 +1729,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       const correction = formatThresholdViolations(wordErrors);
       // A pure word-count miss must not cost Groq its strict schema enforcement.
       // The correction already names each deficient field and its exact minimum.
-      if (scheduleCorrection(correction + " Repair every named field and preserve the evidence-bounded meaning.", providerName === "groq" || preserveGeminiEvidenceScoreMode)) {
+      if (scheduleCorrection(correction + " Repair every named field and preserve the evidence-bounded meaning.", providerName === "groq" || preserveGeminiContentMode)) {
         escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
