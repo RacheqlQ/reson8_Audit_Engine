@@ -1360,7 +1360,7 @@ describe("complete local A&R provider contract", () => {
     const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
       .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
     expect(request).toBeDefined();
-    expect(request.messages[0].content).toContain("Mandatory word minima (all enforced locally)");
+    expect(request.messages[0].content).toContain("Preferred depth targets (flexible guidance, not rigid word-count cutoffs)");
     expect(request.messages[0].content).toContain(firstRule);
     expect(request.messages[0].content).toContain(secondRule);
     expect(request.messages[0].content).toContain("Compacted local schema bounds (all mandatory)");
@@ -2073,8 +2073,8 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
         }
         if (narrativeCalls === 1) {
           const value = p("narrative");
-          // 33 words against the 35-word creativeIdentity minimum.
-          value.creativeIdentity = Array.from({ length: 33 }, (_, index) => "identity" + index).join(" ");
+          // 28 words is materially below the flexible floor for the 35-word target.
+          value.creativeIdentity = Array.from({ length: 28 }, (_, index) => "identity" + index).join(" ");
           return new Response(JSON.stringify({
             choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
             usage: { prompt_tokens: 2500, completion_tokens: 500, total_tokens: 3000 },
