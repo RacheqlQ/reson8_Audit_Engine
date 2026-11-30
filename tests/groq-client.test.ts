@@ -2259,3 +2259,72 @@ describe("external research prompt routing", () => {
     expect(prompts.find(item => item.group === "production")?.evidence.externalResearch).toBeUndefined();
   });
 });
+
+
+describe("Gemini narrative completion headroom recovery", () => {
+  it("increases the narrative completion allowance after a successful but under-length response", async () => {
+    const narrativeBudgets: number[] = [];
+    let narrativeCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative") {
+        narrativeBudgets.push(Number(body.max_tokens));
+        narrativeCalls++;
+        if (narrativeCalls === 1) {
+          const value = p("narrative");
+          value.executiveSummary = Array.from({ length: 40 }, (_, index) => "summary" + index).join(" ");
+          value.creativeIdentity = Array.from({ length: 16 }, (_, index) => "identity" + index).join(" ");
+          return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+        }
+      }
+      return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini Narrative Budget Fixture" }, sonicDna: null });
+
+    expect(result.executiveSummary.trim().split(/\\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(45);
+    expect(result.creativeIdentity.trim().split(/\\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
+    expect(narrativeCalls).toBe(2);
+    expect(narrativeBudgets[1]).toBeGreaterThan(narrativeBudgets[0]);
+    expect(narrativeBudgets[1]).toBeLessThanOrEqual(1600);
+  });
+});
+
+describe("Groq daily-cap retry reset", () => {
+  it("uses a finite provider Retry-After as the daily-cap expiry instead of blocking Groq until UTC midnight", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T14:00:00.000Z"));
+    vi.stubEnv("NODE_ENV", "production");
+    clearAssessmentProviderUnavailable();
+    let narrativeCalls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "narrative" && narrativeCalls++ === 0) {
+        return new Response(JSON.stringify({ error: { message: "Rate limit reached: tokens per day (TPD) limit exceeded. Try again shortly." } }), {
+          status: 429,
+          headers: { "retry-after": "164" },
+        });
+      }
+      return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
+    });
+    const client = new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {});
+    try {
+      await expect(client.assess({ evidence: {}, sonicDna: null })).rejects.toThrow("AI capacity reached for now");
+      expect(getAssessmentProviderReadiness({ GROQ_API_KEY: "test-groq-key" }).find(item => item.provider === "groq"))
+        .toMatchObject({ usable: false, reason: "daily_capacity" });
+
+      await vi.advanceTimersByTimeAsync(165_000);
+      const result = await client.assess({ evidence: {}, sonicDna: null });
+      expect(result.assessmentVersion).toBe("3.0");
+      expect(getAssessmentProviderReadiness({ GROQ_API_KEY: "test-groq-key" }).find(item => item.provider === "groq"))
+        .toMatchObject({ usable: true, reason: null });
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      clearAssessmentProviderUnavailable();
+    }
+  });
+});
