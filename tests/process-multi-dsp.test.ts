@@ -39,7 +39,15 @@ describe("multi-DSP audit processing", () => {
         workerId: "multi-dsp-test",
       }),
       markProcessing: async () => {},
-      collectIsrcCatalogMetadata: async (isrc) => ({ isrc, metadata: [], outcomes: [{ provider: "musicbrainz", status: "partial", reason: "No fixture match; external lookup intentionally mocked." }] }),
+      collectIsrcCatalogMetadata: async (isrc) => {
+        const musicBrainz = source("musicbrainz", "https://musicbrainz.org/recording/musicbrainz-1");
+        musicBrainz.raw = { matchedRecordingCount: 1, tags: ["afrobeats", "alté"] };
+        return {
+          isrc,
+          metadata: [musicBrainz],
+          outcomes: [{ provider: "musicbrainz", status: "recognized", reason: "MusicBrainz returned a single recording match for the supplied ISRC." }],
+        };
+      },
       collectCatalogMetadata: async (url) => {
         collected.push(url);
         const platform = url.includes("spotify") ? "spotify"
@@ -54,8 +62,8 @@ describe("multi-DSP audit processing", () => {
       recognize: async () => ({ matched: false as const }),
       saveRecognition: async () => {},
       saveEvidence: async (_jobId, _claimToken, _recognition, reconciliation, _metadata, _signal, metadataSources) => {
-        expect(metadataSources).toHaveLength(5);
-        expect((metadataSources as CatalogMetadata[]).map((item) => item.platform)).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music"]);
+        expect(metadataSources).toHaveLength(6);
+        expect((metadataSources as CatalogMetadata[]).map((item) => item.platform)).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
         expect(reconciliation.status).toBe("conflict");
         expect(reconciliation.conflicts).toEqual([{ field: "artist", values: ["Tems", "Wrong Artist"] }]);
       },
@@ -79,18 +87,20 @@ describe("multi-DSP audit processing", () => {
 
     expect(result.status).toBe("completed");
     expect(collected).toEqual(links);
-    expect(saved).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music"]);
+    expect(saved).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
     expect(assessmentEvidence).toMatchObject({
       artist: null,
       reconciliation: { status: "conflict", conflicts: [{ field: "artist", values: ["Wrong Artist", "Tems"] }] },
       metadataSourcesChecked: ["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"],
+      musicBrainzCommunityTags: ["afrobeats", "alté"],
+      musicBrainzCommunityTagsNote: expect.stringContaining("community tags"),
 
     });
     expect(assessmentEvidence?.catalogSources).toHaveLength(5);
     expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).map((source) => source.platform))
       .toEqual(["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
     expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).at(-1))
-      .toMatchObject({ platform: "musicbrainz", status: "partial" });
+      .toMatchObject({ platform: "musicbrainz", status: "recognized" });
     expect(assessmentEvidence?.metadataSourcesChecked).toContain("musicbrainz");
     expect((assessmentEvidence?.metadataSourcesChecked as string[]).filter((provider) => provider === "musicbrainz")).toHaveLength(1);
     expect(new Set(assessmentEvidence?.metadataSourcesChecked as string[]).size)
@@ -102,6 +112,9 @@ describe("multi-DSP audit processing", () => {
     expect(reportEvidence).toMatchObject({
       artist: "Tems",
       reconciliation: { status: "conflict" },
+      canonicalEvidence: {
+        assessmentEvidence: { musicBrainzCommunityTags: ["afrobeats", "alté"] },
+      },
     });
     expect(JSON.stringify(reportEvidence)).toContain("Wrong Artist");
   });
