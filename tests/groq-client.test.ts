@@ -85,8 +85,36 @@ describe("Groq strict-schema compatibility recovery", () => {
   });
 });
 
-describe("Gemini narrative threshold recovery", () => {
-  it("asks for a clear word-count safety margin after a narrative field misses its minimum", async () => {
+describe("Gemini meaning-first content validation", () => {
+  it("accepts a complete 24-word production sentence when the nominal target is 25", async () => {
+    let productionCalls = 0;
+    let correction = "";
+    const completeSentence = "Industry practice recommends checking translation across playback systems, preserving headroom, documenting processing decisions, and comparing the finished master against appropriate release references before approval.";
+    expect(completeSentence.trim().split(/\s+/)).toHaveLength(24);
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "production") {
+        productionCalls++;
+        correction = String(payload.correction ?? "");
+        if (productionCalls === 1) {
+          const value = p("production");
+          value.industryPractice = completeSentence;
+          return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
+        }
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini Meaning First Fixture" }, sonicDna: null });
+
+    expect(productionCalls).toBe(1);
+    expect(correction).toBe("");
+    expect(result.industryPractice).toBe(completeSentence);
+  });
+
+  it("still repairs content that falls materially below the flexible quality floor", async () => {
     let narrativeCalls = 0;
     let correction = "";
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -97,7 +125,7 @@ describe("Gemini narrative threshold recovery", () => {
         if (narrativeCalls > 1) correction = String(payload.correction ?? "");
         if (narrativeCalls === 1) {
           const value = p("narrative");
-          value.creativeIdentity = Array.from({ length: 33 }, (_, index) => "identity" + index).join(" ");
+          value.creativeIdentity = Array.from({ length: 28 }, (_, index) => "identity" + index).join(" ");
           return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }] }), { status: 200 });
         }
       }
@@ -108,9 +136,7 @@ describe("Gemini narrative threshold recovery", () => {
       .assess({ evidence: { artist: "Gemini Narrative Repair Fixture" }, sonicDna: null });
 
     expect(narrativeCalls).toBe(2);
-    expect(correction).toContain("creativeIdentity must contain at least 35 words");
-    expect(correction).not.toContain("executiveSummary must contain at least 45 words");
-    expect(correction).toContain("at least 12 words above its stated minimum");
+    expect(correction).toContain("creativeIdentity");
     expect(result.creativeIdentity.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
   });
 });
@@ -1334,7 +1360,7 @@ describe("complete local A&R provider contract", () => {
     const request = mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
       .find(body => JSON.parse(body.messages[1].content).sectionGroup === group);
     expect(request).toBeDefined();
-    expect(request.messages[0].content).toContain("Mandatory word minima (all enforced locally)");
+    expect(request.messages[0].content).toContain("Preferred depth targets (flexible guidance, not rigid word-count cutoffs)");
     expect(request.messages[0].content).toContain(firstRule);
     expect(request.messages[0].content).toContain(secondRule);
     expect(request.messages[0].content).toContain("Compacted local schema bounds (all mandatory)");
@@ -2047,8 +2073,8 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
         }
         if (narrativeCalls === 1) {
           const value = p("narrative");
-          // 33 words against the 35-word creativeIdentity minimum.
-          value.creativeIdentity = Array.from({ length: 33 }, (_, index) => "identity" + index).join(" ");
+          // 28 words is materially below the flexible floor for the 35-word target.
+          value.creativeIdentity = Array.from({ length: 28 }, (_, index) => "identity" + index).join(" ");
           return new Response(JSON.stringify({
             choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
             usage: { prompt_tokens: 2500, completion_tokens: 500, total_tokens: 3000 },
