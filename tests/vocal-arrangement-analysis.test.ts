@@ -242,6 +242,26 @@ describe("in-process vocal and arrangement signal analysis", () => {
   });
 
 
+  it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
+    const sampleRate = 16_000;
+    const seconds = 4;
+    const vocal = vibratoTone(220, seconds, sampleRate);
+    const backing = new Float32Array(vocal.length);
+    for (let i = 0; i < backing.length; i++) {
+      const time = i / sampleRate;
+      backing[i] = 0.12 * (
+        Math.sin(2 * Math.PI * 110 * time) +
+        0.8 * Math.sin(2 * Math.PI * 165 * time) +
+        0.7 * Math.sin(2 * Math.PI * 277 * time) +
+        0.5 * Math.sin(2 * Math.PI * 440 * time)
+      );
+    }
+    const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
+    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
+    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.activeWindowCount).toBeGreaterThan(0);
+  });
+
   it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
     const sampleRate = 16_000;
     const seconds = 4;
