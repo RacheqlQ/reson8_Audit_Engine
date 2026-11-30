@@ -83,6 +83,14 @@ function validHttpUrl(value: unknown): string | null {
     return url.protocol === "https:" && (url.hostname === "en.wikipedia.org" || url.hostname.endsWith(".wikipedia.org")) ? url.toString() : null;
   } catch { return null; }
 }
+function validLastFmUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && (url.hostname === "www.last.fm" || url.hostname === "last.fm")
+      ? url.toString() : null;
+  } catch { return null; }
+}
 function unavailable(artist: string | null, title: string | null, status: ExternalResearchResult["status"], reason: string): ExternalResearchResult {
   return { status, query: { artist, title }, items: [], limitations: [reason] };
 }
@@ -118,7 +126,8 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
     if (!mbResponse.ok) throw new Error("MusicBrainz artist search HTTP " + mbResponse.status);
     const payload = await mbResponse.json() as { artists?: Array<Record<string, unknown>> };
     const artists = Array.isArray(payload.artists) ? payload.artists : [];
-    const exact = artists.find(row => normalized(clean(row.name, 160)) === normalized(artist));
+    const exactMatches = artists.filter(row => normalized(clean(row.name, 160)) === normalized(artist));
+    const exact = exactMatches.length === 1 ? exactMatches[0] : null;
     if (exact && typeof exact.id === "string") {
       const tags = Array.isArray(exact.tags) ? exact.tags.flatMap(tag => {
         if (!tag || typeof tag !== "object") return [];
@@ -140,7 +149,9 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
         sourceQuality: "community_catalog", confidence: 0.78, retrievedAt: now, use: "context_only",
       });
     } else {
-      limitations.push("MusicBrainz did not return an exact artist-name match; no approximate artist record was used.");
+      limitations.push(exactMatches.length > 1
+        ? "MusicBrainz returned multiple exact artist-name matches; identity was ambiguous and no record was used."
+        : "MusicBrainz did not return an exact artist-name match; no approximate artist record was used.");
     }
   } catch (error) {
     if (input.signal?.aborted) throw input.signal.reason;
@@ -165,6 +176,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       const payload = await response.json() as {
         track?: {
           name?: string;
+          url?: string;
           artist?: { name?: string } | string;
           toptags?: { tag?: Array<{ name?: string }> };
         };
@@ -180,23 +192,24 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
           query: { artist, title }, items, limitations,
         };
       }
+      const lastFmTrackUrl = validLastFmUrl(payload.track?.url);
       const tags = Array.isArray(payload.track?.toptags?.tag)
         ? payload.track!.toptags!.tag!.flatMap(tag => {
             const name = clean(tag?.name, 60);
             return name ? [name] : [];
           }).slice(0, 8)
         : [];
-      if (tags.length) {
+      if (tags.length && lastFmTrackUrl) {
         items.push({
           source: "lastfm", sourceName: "Last.fm",
-          sourceUrl: "https://www.last.fm/music/" + encodeURIComponent(artist) + "/" + encodeURIComponent(title),
+          sourceUrl: lastFmTrackUrl,
           title: "Community track tags",
           summary: "Community-applied track tags: " + tags.join(", "),
           sourceQuality: "community_catalog", confidence: 0.58,
           retrievedAt: now, use: "context_only",
         });
       } else {
-        limitations.push("Last.fm returned no usable community tags for this artist and track.");
+        limitations.push("Last.fm returned no usable community tags or canonical track URL for this artist and track.");
       }
     } catch (error) {
       if (input.signal?.aborted) throw input.signal.reason;
