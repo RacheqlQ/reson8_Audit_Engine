@@ -51,7 +51,7 @@ describe("A&R external research", () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ artists: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        track: { name: "Example Song", artist: { name: "Test Artist" }, toptags: { tag: [{ name: "alt-R&B" }, { name: "Afrobeats" }] }, listeners: "999999", playcount: "888888" },
+        track: { name: "Example Song", artist: { name: "Test Artist" }, url: "https://www.last.fm/music/Test+Artist/_/Example+Song", toptags: { tag: [{ name: "alt-R&B" }, { name: "Afrobeats" }] }, listeners: "999999", playcount: "888888" },
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ query: { search: [] } }), { status: 200 }));
     const result = await researchArtistAndRelease({
