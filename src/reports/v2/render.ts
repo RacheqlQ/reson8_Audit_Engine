@@ -324,6 +324,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const tonalStatus=String(tonal.status??tonal.resolutionStatus??"").toUpperCase();
  const mode=hasMasterAudio&&tonalStatus==="CONFIRMED"&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const emotionalFrame=mode==="minor"?"minor-mode tension-to-release proposal":mode==="major"?"major-mode lift-to-release proposal":"dynamic-contrast-to-payoff proposal";
+ const sectionEnergyLevels:number[]=[];
  const segments=arrangementLabels.map((label,index)=>{
   const section=sections[index];
   const startPct=section&&duration!==null?Number(section.startSeconds)/duration*100:cursor;
@@ -336,8 +337,9 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const rawEnergy=segmentReadings.length?segmentReadings.reduce((sum,item)=>sum+item.value,0)/segmentReadings.length:nearest?.value??null;
   const energyLevel=rawEnergy===null||energyMax===energyMin?null:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
   const hasVocalCue=segmentStart!==null&&segmentEnd!==null&&intervals.some(item=>Number(item.startSeconds)<segmentEnd&&Number(item.endSeconds)>segmentStart);
-  const previousEnergyLevel=index>0?(()=>{const previous=segments[index-1];return previous?.intensity??null;})():null;
+  const previousEnergyLevel=index>0&&Number.isFinite(sectionEnergyLevels[index-1])?sectionEnergyLevels[index-1]!:null;
   const delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
+  sectionEnergyLevels[index]=energyLevel??Number.NaN;
   const intensity=Math.max(.15,Math.min(1,energyLevel===null?(levels[index]??.5):energyLevel+(hasVocalCue?0.04:0)));
   const emotion=energyLevel===null
    ?"Creative contour suggestion; section dynamics were not measured"
