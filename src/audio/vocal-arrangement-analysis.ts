@@ -43,6 +43,7 @@ export type VocalArrangementAnalysis = {
   vocalActivityIntervals: VocalActivityInterval[];
   inferredSections: InferredArrangementSection[];
   detectedTransitions: DetectedArrangementTransition[];
+  sectionEnergyProfile?: Array<{ startSeconds: number; endSeconds: number; meanRmsDbfs: number | null; normalizedEnergy: number | null }>;
   analysisWindowCount: number;
   activeWindowCount: number;
   analysisReason: string;
@@ -308,11 +309,11 @@ function assignSectionLabels(sections:InferredArrangementSection[],windows:Analy
  }
 }
 export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm?:number,downbeatOffsetSeconds=0):{
- sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
+ sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];sectionEnergyProfile:Array<{startSeconds:number;endSeconds:number;meanRmsDbfs:number|null;normalizedEnergy:number|null}>;
 }{
  const duration=Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:0;
- if(!duration)return {sections:[],transitions:[]};
- if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true}],transitions:[]};
+ if(!duration)return {sections:[],transitions:[],sectionEnergyProfile:[]};
+ if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true}],transitions:[],sectionEnergyProfile:[{startSeconds:0,endSeconds:duration,meanRmsDbfs:null,normalizedEnergy:null}]};
  const grid=phraseBoundaryCandidates(windows,duration,tempoBpm,downbeatOffsetSeconds),boundaries=[0,...grid.boundaries.filter(time=>time>0&&time<duration),duration];
  const rawSections:InferredArrangementSection[]=boundaries.slice(0,-1).map((start,index)=>({index:index+1,label:"Section "+(index+1),startSeconds:start,endSeconds:boundaries[index+1]!,provisional:true}));
  assignSectionLabels(rawSections,windows);
@@ -326,7 +327,17 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
   else if(before&&after&&after.rmsDbfs-before.rmsDbfs<=-4)reason="Energy drop";
   return {id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,reason};
  });
- return {sections,transitions};
+ const sectionEnergyProfile=sections.map(section=>{
+  const group=windows.filter(window=>window.startSeconds>=section.startSeconds&&window.startSeconds<section.endSeconds);
+  const meanRmsDbfs=group.length?group.reduce((sum,window)=>sum+window.rmsDbfs,0)/group.length:null;
+  return {startSeconds:section.startSeconds,endSeconds:section.endSeconds,meanRmsDbfs:meanRmsDbfs===null?null:Number(meanRmsDbfs.toFixed(1)),normalizedEnergy:null as number|null};
+ });
+ const measured=sectionEnergyProfile.map(item=>item.meanRmsDbfs).filter((value):value is number=>value!==null);
+ const minEnergy=measured.length?Math.min(...measured):null,maxEnergy=measured.length?Math.max(...measured):null;
+ for(const item of sectionEnergyProfile){
+  item.normalizedEnergy=item.meanRmsDbfs===null||minEnergy===null||maxEnergy===null?null:maxEnergy===minEnergy?.5:Number(((item.meanRmsDbfs-minEnergy)/(maxEnergy-minEnergy)).toFixed(3));
+ }
+ return {sections,transitions,sectionEnergyProfile};
 }
 
 export function applyVocalStemAnalysis(
@@ -525,6 +536,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalActivityIntervals: intervals,
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
+    sectionEnergyProfile: arrangement.sectionEnergyProfile,
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: activityDetected
       ? "Percentage counts windows exceeding provisional 250–3500 Hz band-salience and spectral-harmonicity thresholds; it is not a calibrated probability of human vocals."
