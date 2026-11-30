@@ -74,7 +74,7 @@ describe("combined master and DSP processing", () => {
           sourceUrl: "https://musicbrainz.org/artist/test-artist",
           title: "MusicBrainz artist record",
           summary: "Verified artist record with a matching canonical name.",
-          sourceQuality: "high" as const, confidence: 0.88,
+          sourceQuality: "community_catalog" as const, confidence: 0.88,
           retrievedAt: "2026-11-30T12:00:00.000Z", use: "context_only" as const,
         }],
         limitations: [],
