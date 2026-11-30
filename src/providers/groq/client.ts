@@ -616,8 +616,12 @@ function compactCorrectionInstruction(reason: string): string {
 function compactNarrativeContext(value: unknown, field = ""): unknown {
   if (value === null || typeof value !== "object") {
     if (typeof value !== "string") return value;
-    const preserveLongValue = /^(claim|value|normalizedValue|source|provider|artist|title|isrc)$/i.test(field);
-    const limit = preserveLongValue ? 120 : /^(description|commentary|notes|detail|reason|rawPayload)$/i.test(field) ? 24 : 32;
+    const preserveLongValue = /^(claim|value|normalizedValue|source|provider|sourceName|sourceQuality|sourceUrl|retrievedAt|artist|title|isrc)$/i.test(field);
+    // Keep enough of each attributed research excerpt for strategic reasoning;
+    // the prior generic 32-character compactor made web research effectively unusable.
+    const limit = /^summary$/i.test(field) ? 220
+      : preserveLongValue ? 160
+      : /^(description|commentary|notes|detail|reason|rawPayload)$/i.test(field) ? 24 : 32;
     return value.length > limit ? value.slice(0, limit) + "…" : value;
   }
   if (Array.isArray(value)) {
