@@ -245,6 +245,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
     const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
     expect(result.vocalPresencePct).toBeGreaterThan(0);
+    expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.analysisReason).not.toMatch(/No windows crossed/i);
   });
