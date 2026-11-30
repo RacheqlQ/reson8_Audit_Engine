@@ -162,7 +162,24 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       lastFmUrl.searchParams.set("track", title);
       const response = await fetcher(lastFmUrl, { headers: { Accept: "application/json" }, signal: input.signal, redirect: "error" });
       if (!response.ok) throw new Error("Last.fm track context HTTP " + response.status);
-      const payload = await response.json() as { track?: { toptags?: { tag?: Array<{ name?: string }> } } };
+      const payload = await response.json() as {
+        track?: {
+          name?: string;
+          artist?: { name?: string } | string;
+          toptags?: { tag?: Array<{ name?: string }> };
+        };
+      };
+      const returnedArtist = typeof payload.track?.artist === "string"
+        ? payload.track.artist
+        : payload.track?.artist?.name ?? "";
+      if (normalized(clean(payload.track?.name, 160)) !== normalized(title)
+        || normalized(clean(returnedArtist, 160)) !== normalized(artist)) {
+        limitations.push("Last.fm did not return an exact artist-and-track match; its tags were excluded.");
+        return {
+          status: items.length === 0 ? "unavailable" : "partial",
+          query: { artist, title }, items, limitations,
+        };
+      }
       const tags = Array.isArray(payload.track?.toptags?.tag)
         ? payload.track!.toptags!.tag!.flatMap(tag => {
             const name = clean(tag?.name, 60);
@@ -206,6 +223,10 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
     for (const page of pages.slice(0, MAX_WIKIPEDIA_PAGES)) {
       const pageTitle = clean(page.title, 180);
       if (!pageTitle) continue;
+      const pageKey = normalized(pageTitle);
+      const matchesArtist = pageKey.includes(normalized(artist));
+      const matchesTrack = Boolean(title && pageKey.includes(normalized(title)));
+      if (!matchesArtist && !matchesTrack) continue;
       input.signal?.throwIfAborted();
       try {
         const summaryResponse = await fetcher(WIKIPEDIA_SUMMARY + encodeURIComponent(pageTitle), {
