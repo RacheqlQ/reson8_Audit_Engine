@@ -382,16 +382,29 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,hnrDb},midRmsDbfs,magnitudes};
 }
 function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
- const half=16,start=Math.max(0,center-half),end=Math.min(windows.length,center+half+1),envelope=windows.slice(start,end).map(window=>window.midBandRmsDbfs===undefined?0:Math.pow(10,window.midBandRmsDbfs/20));
- if(envelope.length<18)return false;
- const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length,signal=envelope.map(value=>value-mean),energy=signal.reduce((sum,value)=>sum+value*value,0);
- if(energy<1e-10||mean<=EPSILON)return false;
- // Autocorrelation alone mistakes small FFT-window beating in steady tonal beds
- // for syllabic phrasing. Require meaningful envelope depth as well as periodicity.
- const modulationDepth=Math.sqrt(energy/envelope.length)/mean;
- if(modulationDepth<.12)return false;
- let best=0;for(let lag=2;lag<=12;lag++){let cross=0,left=0,right=0;for(let i=0;i<signal.length-lag;i++){cross+=signal[i]!*signal[i+lag]!;left+=signal[i]!**2;right+=signal[i+lag]!**2;}best=Math.max(best,cross/Math.sqrt(Math.max(EPSILON,left*right)));}
- return best>=.18;
+ const half=16,start=Math.max(0,center-half),end=Math.min(windows.length,center+half+1),group=windows.slice(start,end);
+ if(group.length<18)return false;
+ const hasPeriodicVariation=(values:number[],minimumRelativeDepth:number):boolean=>{
+  const mean=values.reduce((sum,value)=>sum+value,0)/values.length;
+  if(!Number.isFinite(mean)||Math.abs(mean)<=EPSILON)return false;
+  const signal=values.map(value=>value-mean),energy=signal.reduce((sum,value)=>sum+value*value,0);
+  if(energy<1e-10||Math.sqrt(energy/values.length)/Math.abs(mean)<minimumRelativeDepth)return false;
+  let best=0;
+  for(let lag=2;lag<=12;lag++){
+   let cross=0,left=0,right=0;
+   for(let i=0;i<signal.length-lag;i++){cross+=signal[i]!*signal[i+lag]!;left+=signal[i]!**2;right+=signal[i+lag]!**2;}
+   best=Math.max(best,cross/Math.sqrt(Math.max(EPSILON,left*right)));
+  }
+  return best>=.18;
+ };
+ const envelope=group.map(window=>window.midBandRmsDbfs===undefined?0:Math.pow(10,window.midBandRmsDbfs/20));
+ // Amplitude modulation captures syllabic phrasing, but accompaniment can mask it.
+ // Retain a lower floor for mixed masters and also inspect periodic spectral motion:
+ // bowed-string vibrato can create signal activity without syllabic amplitude pulses.
+ const amplitudeModulation=hasPeriodicVariation(envelope,.025);
+ const centroids=group.map(window=>window.spectralCentroidHz??0).filter(value=>value>0&&Number.isFinite(value));
+ const spectralModulation=centroids.length>=18&&hasPeriodicVariation(centroids,.002);
+ return amplitudeModulation||spectralModulation;
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
