@@ -152,7 +152,7 @@ const EVIDENCE_SCORE_SYSTEM_PROMPT = [
   "Release date DETERMINED only from verified evidence; preserve PRE_RELEASE/POST_RELEASE. Without verified commercial telemetry, marketability=undetermined and verdict PROPOSED. Mood/energy are heuristics, not probabilities/demand.",
   "Vocal claims only if status=analyzed; otherwise no voice, lyrics or arrangement; require explicit section boundaries. Null score=insufficient evidence.",
   "RMS/dBFS do not prove mastering readiness; loudness changes require measured fault+destination target. Centroid<=2,000Hz is not bright; mono is risk, not incompatibility proof.",
-  "Do not score taste/hook/originality/production/replay/lane clarity; keep in unscored human-listening checklist. Always include the evidenceLabels array (label, claim, actual source); each rationale>=25 words."
+  "Do not score taste/hook/originality/production/replay/lane clarity; keep in unscored human-listening checklist. Always include the evidenceLabels array (label, claim, actual source). Aim for concise, substantive rationales; completeness and evidence quality take priority over exact word counts."
 ].join(" ");
 
 function words(value: string): number { return value.trim().split(/\s+/).filter(Boolean).length; }
@@ -720,7 +720,7 @@ function compactProviderPromptForBudget(
   let after = estimatePromptInputTokens(messages, responseFormat);
   let deepCompactionPasses = 0;
   const preserveMinima = (target: Record<string, unknown>): void => {
-    target.correction = (COMPACT_REPAIR_BASE + (minima ? " " + minima : "")).trim();
+    target.correction = (COMPACT_REPAIR_BASE + (minima ? " " + minima : "") + " Word counts are flexible depth guidance; preserve complete evidence-grounded sentences and never pad.").trim();
   };
   if (after > targetInputTokens && groupName === "narrative") {
     const compactPayload = JSON.parse(messages[1].content) as Record<string, unknown>;
@@ -1621,8 +1621,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         finishReason, completionTokenBudget,
       });
       const conciseRecovery = groupName === "narrative"
-        ? "The previous narrative was truncated. Use the larger bounded completion allowance available on this retry, but keep the requested fields concise. Return exactly 3 concise strengths and 2 concise risks; keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Preserve every schema minimum and evidence constraint."
-        : "The previous section was truncated. Use the larger bounded completion allowance available on this retry; keep every field concise at the minimum length required by outputSchema and the word contract. Return JSON only.";
+        ? "The previous narrative was truncated. Use the larger bounded completion allowance available on this retry, but keep the requested fields concise. Return exactly 3 concise strengths and 2 concise risks; aim for the requested summary and identity depth without padding. Preserve schema shape and evidence constraints."
+        : "The previous section was truncated. Use the larger bounded completion allowance available on this retry; keep every field concise and complete; treat word targets flexibly and never pad to satisfy a count. Return JSON only.";
       // Stop explicitly when escalation stalls. If the next request cannot be
       // sent with a strictly larger allowance than the request that just
       // truncated, repeating it is a byte-for-byte duplicate: it burns all six
