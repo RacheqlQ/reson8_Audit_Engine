@@ -2234,17 +2234,24 @@ describe("external research prompt routing", () => {
     };
     await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
       .assess({ evidence: { artist: "Test Artist", title: "Test Track", externalResearch }, sonicDna: null });
-    expect(prompts.find(item => item.group === "narrative")?.evidence.externalResearch).toEqual(externalResearch);
-    expect(prompts.find(item => item.group === "comparables")?.evidence.externalResearch).toEqual(externalResearch);
+    const assertSourcedResearch = (group: string, minSummaryLength: number) => {
+      const research = prompts.find(item => item.group === group)?.evidence.externalResearch as {
+        items?: Array<{ summary?: string; sourceUrl?: string; retrievedAt?: string; sourceName?: string }>;
+      };
+      expect(research?.items?.[0]).toMatchObject({
+        sourceName: "Wikipedia",
+        sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+        retrievedAt: "2026-11-30T12:00:00.000Z",
+      });
+      expect(research?.items?.[0]?.summary?.length).toBeGreaterThan(minSummaryLength);
+    };
+    assertSourcedResearch("narrative", 100);
+    assertSourcedResearch("comparables", 100);
     for (const group of ["positioning", "release", "promotion", "label-fit", "timeline"]) {
-      expect(prompts.find(item => item.group === group)?.evidence.externalResearch).toEqual(externalResearch);
+      assertSourcedResearch(group, 100);
     }
     expect(prompts.find(item => item.group === "evidence-score")?.evidence.externalResearch).toBeUndefined();
-    const narrativeResearch = prompts.find(item => item.group === "narrative")?.evidence.externalResearch as {
-      items?: Array<{ summary?: string; sourceUrl?: string }>;
-    };
-    expect(narrativeResearch.items?.[0]?.summary?.length).toBeGreaterThan(100);
-    expect(narrativeResearch.items?.[0]?.sourceUrl).toBe("https://en.wikipedia.org/wiki/Test_Artist");
+
     expect(prompts.find(item => item.group === "production")?.evidence.externalResearch).toBeUndefined();
   });
 });
