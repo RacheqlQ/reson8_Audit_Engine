@@ -764,14 +764,23 @@ export async function processAuditJob(
         );
       } catch (error) {
         if (deps.signal?.aborted) throw leaseLostError(deps.signal);
-        isrcLookup = { isrc: normalizedIsrc, metadata: [], outcomes: [] };
+        const lookupTimedOut = error instanceof Error && /AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup/.test(error.message);
+        const deferredReason = lookupTimedOut
+          ? "ISRC catalogue lookup timed out before provider results were available."
+          : "ISRC catalogue lookup was unavailable before provider results were available.";
+        const deferredOutcomes: IsrcProviderOutcome[] = [];
+        if (providerDecision("musicbrainz").enabled) {
+          deferredOutcomes.push({ provider: "musicbrainz", status: "unavailable", reason: deferredReason });
+        }
+        if (process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET && providerDecision("spotify").enabled) {
+          deferredOutcomes.push({ provider: "spotify", status: "unavailable", reason: deferredReason });
+        }
+        isrcLookup = { isrc: normalizedIsrc, metadata: [], outcomes: deferredOutcomes };
         console.warn(JSON.stringify({
           worker: "audit",
           jobId,
           event: "isrc_catalog_lookup_deferred",
-          reason: error instanceof Error && /AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup/.test(error.message)
-            ? "external_lookup_timeout"
-            : "external_lookup_unavailable",
+          reason: lookupTimedOut ? "external_lookup_timeout" : "external_lookup_unavailable",
         }));
       }
       for (const outcome of isrcLookup.outcomes) {
