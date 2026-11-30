@@ -1863,9 +1863,10 @@ describe("shared Groq and Gemini request token budget", () => {
       expect(budgetLogs).toHaveLength(9);
       expect(projectionLogs).toHaveLength(1);
       expect(Number(projectionLogs[0].estimatedSonicDnaTokensAfter)).toBeLessThan(Number(projectionLogs[0].estimatedSonicDnaTokensBefore));
-      const evidenceScoreCompaction = recoveryLogs.find(event => event.group === "evidence-score");
-      expect(evidenceScoreCompaction).toBeDefined();
-      expect(Number(evidenceScoreCompaction?.estimatedInputTokensAfter)).toBeLessThan(Number(evidenceScoreCompaction?.estimatedInputTokensBefore));
+      // The 8,000-token Gemini allowance now fits this production-sized
+      // evidence-score prompt without deep compaction; retain the full bounded
+      // evidence projection and spend the saved headroom on completion.
+      expect(recoveryLogs.some(event => event.group === "evidence-score")).toBe(false);
       const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
       expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(6000);
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
