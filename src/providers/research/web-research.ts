@@ -199,7 +199,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   return {
     status: items.length === 0 ? "unavailable" : limitations.length ? "partial" : "available",
     query: { artist, title },
-    items: items.slice(0, 1 + MAX_WIKIPEDIA_PAGES),
+    items: items.slice(0, 2 + MAX_WIKIPEDIA_PAGES),
     limitations,
   };
 }
