@@ -116,7 +116,7 @@ describe("Gemini meaning-first content validation", () => {
 
   it("accepts concise complete scorecard rationales and evidence claims for both providers", async () => {
     const rationale = "The measured groove remains consistent across analyzed sections, although a full listening review is still needed to clearly confirm perceived rhythmic stability.";
-    expect(rationale.trim().split(/\\s+/)).toHaveLength(22);
+    expect(rationale.trim().split(/\s+/)).toHaveLength(22);
 
     for (const Provider of [GroqClient, GeminiClient]) {
       let evidenceScoreCalls = 0;
