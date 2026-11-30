@@ -1,6 +1,6 @@
 import { providerDecision } from "../provider-policy.js";
 
-export type ExternalResearchSource = "musicbrainz" | "wikipedia" | "lastfm";
+export type ExternalResearchSource = "wikipedia" | "lastfm";
 export type ExternalResearchQuality = "community_catalog" | "secondary";
 
 export interface ExternalResearchItem {
@@ -33,41 +33,10 @@ interface ResearchInput {
   sources?: ExternalResearchSource[];
 }
 
-const MB_BASE = "https://musicbrainz.org/ws/2";
 const WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php";
 const WIKIPEDIA_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/";
 const MAX_SUMMARY_CHARS = 720;
 const MAX_WIKIPEDIA_PAGES = 2;
-let musicBrainzQueue: Promise<void> = Promise.resolve();
-let musicBrainzLastRequestAt = 0;
-
-async function acquireMusicBrainzSlot(signal?: AbortSignal): Promise<void> {
-  const previous = musicBrainzQueue;
-  let release!: () => void;
-  musicBrainzQueue = new Promise<void>(resolve => { release = resolve; });
-  await previous;
-  try {
-    signal?.throwIfAborted();
-    const delay = Math.max(0, 1_000 - (Date.now() - musicBrainzLastRequestAt));
-    if (delay > 0) {
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, delay);
-        const abort = () => {
-          clearTimeout(timer);
-          reject(signal?.reason ?? new Error("MusicBrainz request aborted"));
-        };
-        signal?.addEventListener("abort", abort, { once: true });
-        if (signal?.aborted) abort();
-      });
-    }
-    signal?.throwIfAborted();
-    musicBrainzLastRequestAt = Date.now();
-  } finally {
-    release();
-  }
-}
-
-
 function clean(value: unknown, max = MAX_SUMMARY_CHARS): string {
   if (typeof value !== "string") return "";
   return value.replace(/<[^>]*>/g, " ").replace(/&(?:amp|quot|#39|lt|gt);/g, " ")
@@ -96,8 +65,8 @@ function unavailable(artist: string | null, title: string | null, status: Extern
 }
 
 /**
- * Retrieves public, source-attributed artist/release context from MusicBrainz
- * and Wikimedia's documented APIs. This is not a general-purpose web scraper:
+ * Retrieves public, source-attributed artist/release context from documented
+ * Wikimedia APIs and optional Last.fm community tags. This is not a general-purpose web scraper:
  * arbitrary page URLs, lyrics, comments, social posts and engagement counts
  * are deliberately excluded. Retrieved text is untrusted context, never proof
  * of audio quality, rights, commercial performance or audience demand.
@@ -113,53 +82,6 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   const limitations: string[] = [];
   const shouldResearch = (source: ExternalResearchSource) => !input.sources || input.sources.includes(source);
   const headers = { Accept: "application/json", "User-Agent": "Reson8AuditEngine/1.0 (https://reson8-audit-engine.onrender.com)" };
-
-  if (shouldResearch("musicbrainz") && providerDecision("musicbrainz").enabled) {
-    try {
-    input.signal?.throwIfAborted();
-    await acquireMusicBrainzSlot(input.signal);
-    const mbUrl = new URL(MB_BASE + "/artist/");
-    mbUrl.searchParams.set("query", 'artist:"' + artist.replace(/["\\]/g, " ") + '"');
-    mbUrl.searchParams.set("fmt", "json");
-    mbUrl.searchParams.set("limit", "3");
-    const mbResponse = await fetcher(mbUrl, { headers, signal: input.signal, redirect: "error" });
-    if (!mbResponse.ok) throw new Error("MusicBrainz artist search HTTP " + mbResponse.status);
-    const payload = await mbResponse.json() as { artists?: Array<Record<string, unknown>> };
-    const artists = Array.isArray(payload.artists) ? payload.artists : [];
-    const exactMatches = artists.filter(row => normalized(clean(row.name, 160)) === normalized(artist));
-    const exact = exactMatches.length === 1 ? exactMatches[0] : null;
-    if (exact && typeof exact.id === "string") {
-      const tags = Array.isArray(exact.tags) ? exact.tags.flatMap(tag => {
-        if (!tag || typeof tag !== "object") return [];
-        const row = tag as Record<string, unknown>;
-        const name = clean(row.name, 60);
-        return name ? [name] : [];
-      }).slice(0, 8) : [];
-      const descriptors = [
-        clean(exact.type, 60), clean(exact.country, 60),
-        clean(exact["life-span"] && typeof exact["life-span"] === "object"
-          ? (exact["life-span"] as Record<string, unknown>).begin : "", 30),
-        clean(exact.disambiguation, 120),
-      ].filter(Boolean);
-      items.push({
-        source: "musicbrainz", sourceName: "MusicBrainz",
-        sourceUrl: "https://musicbrainz.org/artist/" + encodeURIComponent(exact.id),
-        title: "MusicBrainz artist record",
-        summary: [...descriptors, ...(tags.length ? ["Community tags: " + tags.join(", ")] : [])].join(". ").slice(0, MAX_SUMMARY_CHARS),
-        sourceQuality: "community_catalog", confidence: 0.78, retrievedAt: now, use: "context_only",
-      });
-    } else {
-      limitations.push(exactMatches.length > 1
-        ? "MusicBrainz returned multiple exact artist-name matches; identity was ambiguous and no record was used."
-        : "MusicBrainz did not return an exact artist-name match; no approximate artist record was used.");
-    }
-  } catch (error) {
-    if (input.signal?.aborted) throw input.signal.reason;
-    limitations.push("MusicBrainz artist search unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
-    }
-  } else if (shouldResearch("musicbrainz")) {
-    limitations.push("MusicBrainz research is disabled by source policy.");
-  }
 
   const lastFmApiKey = input.lastFmApiKey ?? process.env.LASTFM_API_KEY;
   if (shouldResearch("lastfm") && lastFmApiKey && title && providerDecision("lastfm").enabled) {
