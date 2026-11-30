@@ -201,4 +201,27 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.sections.at(-1)?.label).not.toBe("Outro");
   });
 
+
+  it("uses non-musical acoustic blocks instead of an invented 100 BPM grid when tempo is unconfirmed", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let block = 0; block < 12; block++) {
+      for (let frame = 0; frame < 16; frame++) {
+        const startSeconds = block * 8 + frame * 0.5;
+        windows.push({
+          startSeconds, endSeconds: startSeconds + 0.5,
+          rmsDbfs: block % 3 === 1 ? -10 : -22,
+          midBandRatio: block % 3 === 1 ? 0.45 : 0.18,
+          harmonicity: 0.7, spectralFlux: frame === 0 ? 0.4 : 0.02,
+          chroma: Array.from({ length: 12 }, (_, index) => index === (block % 3) * 2 ? 1 : 0),
+          vocalActivity: block % 3 === 1,
+        });
+      }
+    }
+    const result = segmentArrangement(windows, 96);
+    expect(result.sections.length).toBeGreaterThan(1);
+    for (const section of result.sections.slice(1)) {
+      expect(section.startSeconds / 8).toBeCloseTo(Math.round(section.startSeconds / 8), 5);
+    }
+  });
+
 });
