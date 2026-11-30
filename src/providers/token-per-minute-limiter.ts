@@ -55,9 +55,9 @@ export class SharedTokenPerMinuteLimiter {
   }
 }
 
-export const GROQ_TPM_HARD_CAP = 7_000;
+export const GROQ_TPM_HARD_CAP = 8_000;
 
-/** Lower operator overrides are allowed; environment settings can never raise Groq above its application safety cap. */
+/** Lower operator overrides are allowed; environment settings can never raise Groq above its confirmed 8,000-token rolling TPM cap. */
 export function resolveGroqTokenBudget(rawValue: string | undefined): number {
   const configuredBudget = Number(rawValue ?? GROQ_TPM_HARD_CAP);
   if (!Number.isFinite(configuredBudget) || configuredBudget < 256) return GROQ_TPM_HARD_CAP;
