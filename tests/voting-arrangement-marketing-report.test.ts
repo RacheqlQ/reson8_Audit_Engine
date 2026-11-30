@@ -106,6 +106,8 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(proposal.summary).toContain("relative energy envelope");
     expect(proposal.summary).toContain("1 signal-derived vocal activity interval");
     expect(proposal.segments[0].intensity).not.toBe(proposal.segments.at(-1)?.intensity);
+    expect(proposal.segments[0].emotion).toMatch(/restrained opening/i);
+    expect(proposal.segments.at(-1)?.emotion).toMatch(/peak intensity/i);
     expect(proposal.segments[0].startPct).toBe(0);
     expect(proposal.segments.at(-1)?.endPct).toBeCloseTo(100, 5);
     expect(proposal.segments.map(segment => segment.label).join(" ")).toMatch(/hook|chorus/i);
