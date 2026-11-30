@@ -208,10 +208,12 @@ function median(values: number[]): number {
   return result ?? 0;
 }
 
-function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
- const safeTempo=Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220?tempoBpm:100;
- const phraseSeconds=240/safeTempo;
- const rawOffset=Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
+function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0){
+ const hasConfirmedTempo=typeof tempoBpm==="number"&&Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220;
+ // A four-bar grid is only defensible when tempo is confirmed. Otherwise use
+ // an unanchored 8-second analysis window instead of inventing 100 BPM.
+ const phraseSeconds=hasConfirmedTempo?240/tempoBpm:8;
+ const rawOffset=hasConfirmedTempo&&Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
  const anchorSeconds=rawOffset%phraseSeconds;
  const gridStartSeconds=anchorSeconds+Math.floor((0-anchorSeconds)/phraseSeconds)*phraseSeconds;
  const phrases:Array<{startSeconds:number;endSeconds:number;features:number[];windows:AnalysisWindow[]}>= [];
@@ -236,7 +238,7 @@ function checkerboardNovelty(similarity:number[][],index:number,halfWidth=2):num
  return sameCount&&crossCount?same/sameCount-cross/crossCount:0;
 }
 function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>features.map(b=>Math.max(0,1-cosineDistance(a,b))));}
-function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
+function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0){
  const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
  const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,2));
@@ -261,11 +263,15 @@ function sectionSignature(windows:AnalysisWindow[]):number[]{
 function assignSectionLabels(sections:InferredArrangementSection[],windows:AnalysisWindow[]):void{
  const groups=sections.map(section=>windows.filter(window=>window.startSeconds>=section.startSeconds&&window.startSeconds<section.endSeconds));
  if(sections.length===1){sections[0]!.label="Section 1";return;}
- sections[0]!.label="Intro";sections[sections.length-1]!.label="Outro";
- const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.index>0&&item.index<sections.length-1);
- if(!inner.length)return;
  const activity=(group:AnalysisWindow[])=>group.filter(window=>window.vocalActivity).length/Math.max(1,group.length);
  const energy=(group:AnalysisWindow[])=>group.reduce((sum,window)=>sum+window.rmsDbfs,0)/Math.max(1,group.length);
+ // Intro/outro are only proposed when the boundary segment is measurably
+ // quieter and has materially less vocal-band activity than its neighbour.
+ const first=groups[0]!,second=groups[1]!,penultimate=groups[groups.length-2]!,last=groups[groups.length-1]!;
+ if(first.length&&second.length&&activity(first)<=.1&&energy(first)<=energy(second)-4)sections[0]!.label="Intro";
+ if(last.length&&penultimate.length&&activity(last)<=.1&&energy(last)<=energy(penultimate)-4)sections[sections.length-1]!.label="Outro";
+ const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.index>0&&item.index<sections.length-1);
+ if(!inner.length)return;
  const clusters:Array<{items:typeof inner;centroid:number[]}>= [];
  for(const item of inner){
   const signature=sectionSignature(item.group);
@@ -292,7 +298,7 @@ function assignSectionLabels(sections:InferredArrangementSection[],windows:Analy
   else if(item.index>1&&item.index<sections.length-2&&(Math.max(prevDistance,nextDistance)>=.25||a>=.08))item.section.label="Bridge";
  }
 }
-export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100,downbeatOffsetSeconds=0):{
+export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0):{
  sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
 }{
  const duration=Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:0;
@@ -377,7 +383,7 @@ function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
-export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds);
 }
 
@@ -385,7 +391,7 @@ export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: 
  * Zero-cost whole-master signal analysis. Vocal-band activity and F0 are
  * inferred proxies: periodic instruments can satisfy the same thresholds.
  */
-export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
