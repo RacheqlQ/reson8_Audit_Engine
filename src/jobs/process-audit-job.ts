@@ -979,6 +979,17 @@ export async function processAuditJob(
       ...(job.filename ? ["filename"] : []),
       ...attemptedRecognitionProviders,
     ])];
+    const musicBrainzCommunityTags = [...new Map(
+      metadataSources
+        .filter((source) => source.platform === "musicbrainz")
+        .flatMap((source) => {
+          const raw = source.raw && typeof source.raw === "object" ? source.raw as Record<string, unknown> : {};
+          return Array.isArray(raw.tags)
+            ? raw.tags.filter((tag): tag is string => typeof tag === "string" && tag.trim().length > 0).map((tag) => tag.trim())
+            : [];
+        })
+        .map((tag) => [tag.toLowerCase(), tag] as const),
+    ).values()].slice(0, 12);
     const assessmentEvidence = {
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
       ...assessmentRecognition,
@@ -991,6 +1002,8 @@ export async function processAuditJob(
       ...(externalResearch ? { externalResearch } : {}),
       genreClassification,
       metadataSourcesChecked,
+      musicBrainzCommunityTags,
+      musicBrainzCommunityTagsNote: "MusicBrainz community tags are user-contributed annotations, not verified genre labels or audio measurements; use only as secondary context.",
       ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
       auddRecognitionStatus: recognitionProviderOutcome,
       // The assessment input also distinguishes submitted DSP links from
