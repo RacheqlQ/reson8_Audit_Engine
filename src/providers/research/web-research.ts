@@ -15,6 +15,7 @@ export interface ExternalResearchItem {
 
 export interface ExternalResearchResult {
   status: "available" | "partial" | "unavailable" | "not_attempted";
+  cacheStatus?: "hit" | "miss";
   query: { artist: string | null; title: string | null };
   items: ExternalResearchItem[];
   limitations: string[];
