@@ -38,7 +38,7 @@ Human listening is required to confirm or revise each timestamp, F0 candidate an
 
 ## Runtime and deployment boundary
 
-The queue worker calls the in-process Sonic DNA analysis and persists its result before A&R assessment and PDF generation. The optional `ENABLE_VOCAL_ANALYSIS` stem-separation hook has been removed from the production worker dependency path. Legacy separation modules and package entries are not invoked by this pipeline.
+The queue worker calls the in-process Sonic DNA analysis and persists its result before A&R assessment and PDF generation. Sonic DNA also stores a one-second RMS dBFS envelope (`energyOverTime`) with timestamps; the proposed arrangement contour uses it for relative section intensity. This contour is not an automated emotion classifier, and emotional wording remains creative guidance for human review. The optional `ENABLE_VOCAL_ANALYSIS` stem-separation hook has been removed from the production worker dependency path. Legacy separation modules and package entries are not invoked by this pipeline.
 
 The report continues to use the existing PDF renderer and the existing Full/Sample page allocations. No additional page, external render service, database migration, Render configuration change or secret change is required by this implementation.
 
