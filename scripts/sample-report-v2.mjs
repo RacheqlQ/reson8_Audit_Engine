@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { generateAuditReportV2 } from "../dist/reports/v2/render.js";
+import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../dist/reports/v2/render.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
 
@@ -74,7 +74,11 @@ if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error(
 if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("VOCAL ANALYSIS, SECTIONS AND TRANSITIONS"))throw new Error("Page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
 if(!page4.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 4 or 5 is missing a required chart.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
+const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
+const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,1.2);
+const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
 const macroCount=Number(page3.match(/Sections\s+(\d+)\s+INFERRED/i)?.[1]??0),activityIntervalCount=Number(page3.match(/(\d+) merged (?:phrases|intervals)/i)?.[1]??0);
+if(macroCount!==expectedSections.length||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must preserve every normalized vocal interval, section and section-boundary transition, plus measured tempo/key candidates.");
 if(macroCount<5||macroCount>9||activityIntervalCount<6||activityIntervalCount>8||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must show 6–8 merged vocal activity intervals, 5–9 macro sections and measured tempo/key candidates.");
 if(!/\b(?:Intro|Verse 1|Chorus|Bridge)\s*->\s*(?:Verse 1|Chorus|Bridge|Final Chorus|Outro)/i.test(page3)||/\buploaded mas\b/i.test(philloFullText))throw new Error("Page 3 transition arrow or uploaded-master label is truncated.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
