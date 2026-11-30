@@ -19,7 +19,19 @@ const C={
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(239/255,159/255,39/255),coral:rgb(216/255,90/255,48/255),violet:rgb(99/255,107/255,184/255)
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
-export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;intensity:number;emotion:string};
+export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;intensity:number;emotion:string;color:keyof typeof C};
+export function getArrangementSectionColor(label:string,index=0):keyof typeof C {
+ const value=label.toLowerCase();
+ if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "gold";
+ if(/outro|ending|coda/.test(value))return "label";
+ if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "amber";
+ if(/chorus|hook|refrain/.test(value))return "coral";
+ if(/verse/.test(value))return "teal";
+ if(/bridge|middle[ -]?eight/.test(value))return "violet";
+ if(/instrumental|loop|solo|interlude/.test(value))return "muted";
+ if(/breakdown|drop/.test(value))return "charcoal";
+ return (["gold","teal","amber","coral","violet","muted","label","charcoal"] as const)[index%8]!;
+}
 export type Block={label:string;value:string;provenance?:string;confidence?:string;color?:keyof typeof C;arrangementBar?:ProposedArrangementSegment[]};
 type PageSpec={title:string;blocks:Block[];lines?:string[];kind?:string};
 const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
@@ -325,7 +337,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
    :energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space")
    :(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
-  return {label,startPct,endPct,intensity,emotion};
+  return {label,startPct,endPct,intensity,emotion,color:getArrangementSectionColor(label,index)};
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
@@ -340,17 +352,18 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  return {summary:"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+tonalContext+". Shape the opening, verse-to-hook lift, contrast section and final payoff around the detected section timeline rather than a fixed genre template. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent, and section labels remain provisional.",segments};
 }
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
- const x=M+12,width=W-2*M-24,barY=top-22,barH=18;
- page.drawText("PROPOSED TRACK FLOW · NORMALIZED TIMELINE",{x,y:top-9,size:6.3,font:fonts.bold,color:C.muted});
- segments.forEach(segment=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100,shade=Math.max(.25,Math.min(.95,segment.intensity));draw3DSolidBar(page,sx,barY,Math.max(1,sw),barH,rgb(.12+.35*shade,.34+.32*shade,.34+.2*shade));});
- const labelY=barY-11;
- segments.forEach(segment=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100;if(sw>31)drawWrapped(page,segment.label,sx+1,labelY,sw-2,fonts.bold,5.1,C.ink,5.6);});
- const arcY=barY-29,points=segments.map(segment=>({x:x+width*(segment.startPct+segment.endPct)/200,y:arcY-10*segment.intensity}));
- for(let i=0;i<points.length-1;i++)page.drawLine({start:points[i]!,end:points[i+1]!,color:C.coral,thickness:1.5});
- points.forEach(point=>draw3DSolidSphere(page,point.x,point.y,2.2,C.coral));
- page.drawText("Intensity / emotional arc",{x,y:arcY-18,size:5.7,font:fonts.italic,color:C.muted});
- drawWrapped(page,"Emotional progression: "+segments.map(segment=>segment.emotion).join(" > "),x,arcY-27,width,fonts.italic,5.2,C.muted,6);
- return 88;
+ const x=M+12,width=W-2*M-24,barY=top-20,barH=9;
+ page.drawText("PROPOSED TRACK FLOW · SECTION-BY-SECTION TIMELINE",{x,y:top-8,size:6.3,font:fonts.bold,color:C.muted});
+ segments.forEach((segment,index)=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100;draw3DSolidBar(page,sx,barY,Math.max(1,sw),barH,C[segment.color]);if(index>0)page.drawLine({start:{x:sx,y:barY-1},end:{x:sx,y:barY+barH+1},color:C.white,thickness:1});});
+ const labelY=barY-10;
+ segments.forEach(segment=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100;if(sw>24){const label=segment.label.length>16?segment.label.slice(0,15)+"…":segment.label;drawWrapped(page,label,sx+1,labelY,sw-2,fonts.bold,4.5,C.ink,5);}});
+ const columns=3,columnGap=8,columnWidth=(width-columnGap*2)/3,rows=Math.ceil(segments.length/columns),detailsTop=barY-23;
+ segments.forEach((segment,index)=>{const col=index%columns,row=Math.floor(index/columns),sx=x+col*(columnWidth+columnGap),sy=detailsTop-row*13;page.drawRectangle({x:sx,y:sy-2,width:4,height:7,color:C[segment.color]});const start=Number.isFinite(segment.startPct)?Math.round(segment.startPct):0,end=Number.isFinite(segment.endPct)?Math.round(segment.endPct):0;drawWrapped(page,segment.label+" · "+start+"–"+end+"%",sx+7,sy,columnWidth-8,fonts.bold,4.6,C.ink,5);drawWrapped(page,segment.emotion,sx+7,sy-5,columnWidth-8,fonts.italic,4.1,C.muted,4.5);});
+ const arcY=detailsTop-rows*13-8,points=segments.map(segment=>({x:x+width*(segment.startPct+segment.endPct)/200,y:arcY-9*segment.intensity,color:C[segment.color]}));
+ for(let i=0;i<points.length-1;i++)page.drawLine({start:points[i]!,end:points[i+1]!,color:C.muted,thickness:1});
+ points.forEach(point=>draw3DSolidSphere(page,point.x,point.y,2.1,point.color));
+ page.drawText("MEASURED ENERGY CONTOUR · EMOTIONAL INTERPRETATION PROPOSED",{x,y:arcY-13,size:5.2,font:fonts.bold,color:C.muted});
+ return Math.max(80,top-(arcY-18));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
@@ -1043,32 +1056,22 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:left,y:timelineTop,size:5.8,font:fonts.bold,color:C.ink});
  page.drawText(hasMasterAudio?"INFERRED · PROVISIONAL LABELS":noMasterStatus+" · MASTER NOT SUPPLIED",{x:right-142,y:timelineTop,size:5.1,font:fonts.bold,color:C.amber});
  const barY=timelineTop-30;
- const colorFor=(label:string)=>{
-  const value=label.toLowerCase();
-  if(/intro|outro/.test(value))return C.teal;
-  if(/pre-chorus/.test(value))return C.gold;
-  if(/chorus/.test(value))return C.coral;
-  if(/verse/.test(value))return C.teal;
-  if(/bridge/.test(value))return C.muted;
-  if(/instrumental|loop|solo/.test(value))return C.muted;
-  if(/breakdown|drop/.test(value))return C.amber;
-  return C.label;
- };
- page.drawRectangle({x:left,y:barY,width:barWidth,height:14,color:C.paper,borderColor:C.line,borderWidth:.4});
+
+ page.drawRectangle({x:left,y:barY,width:barWidth,height:8,color:C.paper,borderColor:C.line,borderWidth:.4});
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
    const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
-   draw3DSolidBar(page,bx,barY,bw,14,colorFor(str(section.label,"Section")));
-   if(bw>42){const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental").slice(0,13);const labelWidth=fonts.bold.widthOfTextAtSize(label,4.4);page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+4,size:4.4,font:fonts.bold,color:C.white});}
+   draw3DSolidBar(page,bx,barY,bw,8,C[getArrangementSectionColor(str(section.label,"Section"),index)]);
+   if(bw>28){const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental").slice(0,11);const labelWidth=fonts.bold.widthOfTextAtSize(label,4.1);page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+2,size:4.1,font:fonts.bold,color:C.white});}
   });
  }else page.drawText(hasMasterAudio?"Section boundaries not confidently inferred":noMasterText,{x:left+5,y:barY+4,size:5,font:fonts.italic,color:C.muted});
  page.drawText(hasMasterAudio?"0:00":noMasterStatus,{x:left,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
  page.drawText(hasMasterAudio?formatSnapshotTime(duration):noMasterStatus,{x:right-42,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
  transitions.forEach((item,index)=>{
   const tx=left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth;
-  page.drawLine({start:{x:tx,y:barY-1},end:{x:tx,y:barY+20},color:C.ink,thickness:.6});
-  page.drawText(String(item.id??("T"+(index+1))),{x:Math.max(left,Math.min(right-12,tx-4)),y:barY+16,size:4.5,font:fonts.bold,color:C.ink});
+  page.drawLine({start:{x:tx,y:barY-1},end:{x:tx,y:barY+14},color:C.ink,thickness:.6});
+  page.drawText(String(item.id??("T"+(index+1))),{x:Math.max(left,Math.min(right-12,tx-4)),y:barY+10,size:4.5,font:fonts.bold,color:C.ink});
  });
  const vocalY=barY-20;
  page.drawText("VOCAL ACTIVITY",{x:left,y:vocalY+6,size:4.9,font:fonts.bold,color:C.muted});
