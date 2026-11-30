@@ -367,9 +367,9 @@ export const GROQ_ASSESSMENT_TIMEOUT_MS = 11 * 60_000;
 export const GEMINI_ASSESSMENT_TIMEOUT_MS = 3 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;
-const MAX_GROQ_COMPLETION_TOKENS = 2000; // 25% of the 8,000-token request ceiling; retries may use less when input needs more headroom.
+const MAX_GROQ_COMPLETION_TOKENS = 2000; // Bounded output ceiling; the 8,000-token default leaves the rest for input.
 const MAX_SHARED_PROVIDER_TOTAL_TOKENS = 7000; // Gemini's independent shared request budget.
-const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET; // Groq input + reserved completion share the full rolling TPM budget.
+const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET; // Groq input + reserved completion share the effective request budget (8,000 default).
 const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
   narrative: 850, positioning: 550, release: 500, "evidence-score": 1000,
   production: 650, comparables: 450, promotion: 900, "label-fit": 650, timeline: 500,
@@ -1191,9 +1191,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // supplied to the model, and no response is accepted without local Zod checks.
     // Use the conservative 2-bytes-per-token estimate over the complete
     // serialized prompt and structured-output schema, plus 256 framing tokens.
-    // Groq then assigns the remaining 8,000-token request headroom to completion
-    // using the section's adaptive reserve; the rolling limiter separately caps
-    // all requests together at 8,000 tokens per minute.
+    // Groq assigns the remaining effective request headroom (8,000 by default)
+    // using the section's adaptive completion reserve; the rolling limiter also
+    // caps all Groq requests together at 8,000 tokens per minute.
     // The same estimator is used by preflight, diagnostics and regression tests
     // so no provider request can bypass the configured total-token ceiling.
     let estimatedInputTokens = estimatePromptInputTokens(messages, requestBody.response_format);
