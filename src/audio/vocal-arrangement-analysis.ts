@@ -211,8 +211,8 @@ function median(values: number[]): number {
 function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0){
  const hasConfirmedTempo=typeof tempoBpm==="number"&&Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220;
  // A four-bar grid is only defensible when tempo is confirmed. Otherwise use
- // an unanchored 8-second analysis window instead of inventing 100 BPM.
- const phraseSeconds=hasConfirmedTempo?960/tempoBpm:8;
+ // two-second structural cells and multi-cell novelty context; do not invent a BPM.
+ const phraseSeconds=hasConfirmedTempo?960/tempoBpm:2;
  const rawOffset=hasConfirmedTempo&&Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
  const anchorSeconds=rawOffset%phraseSeconds;
  const gridStartSeconds=anchorSeconds+Math.floor((0-anchorSeconds)/phraseSeconds)*phraseSeconds;
@@ -241,11 +241,12 @@ function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>f
 function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0){
  const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
- const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,2));
+ const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,hasConfirmedTempo?2:4));
  const positive=novelty.filter(value=>value>0),threshold=Math.max(.015,median(positive)*.55),peaks:number[]=[];
  for(let i=1;i<phrases.length-1;i++)if(novelty[i]!>=threshold&&novelty[i]!>=novelty[i-1]!&&novelty[i]!>=novelty[i+1]!)peaks.push(i);
  const selected:number[]=[];
- for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=1))selected.push(peak);
+ const minSeparation=hasConfirmedTempo?1:4;
+ for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=minSeparation))selected.push(peak);
  return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).slice(0,8).map(index=>phrases[index]!.startSeconds)};
 }
 function sectionSignature(windows:AnalysisWindow[]):number[]{
@@ -369,7 +370,9 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  for(let index=0;index<harmonicMagnitudes.length;index++){const hz=(index+1)*sampleRate/FFT_SIZE;if(hz<250||hz>3500)continue;bandCumulative+=harmonicMagnitudes[index]!**2;if(bandCumulative>=bandPower*.85){rolloffHz=hz;break;}}
  const spectralFlux=previousMagnitudes&&previousMagnitudes.length===magnitudes.length?magnitudes.reduce((sum,value,index)=>sum+Math.max(0,value-previousMagnitudes[index]!),0)/Math.max(EPSILON,magnitudes.reduce((sum,value)=>sum+value,0)):0;
  const chromaNorm=Math.sqrt(chroma.reduce((sum,value)=>sum+value*value,0)),normalizedChroma=chromaNorm>EPSILON?chroma.map(value=>value/chromaNorm):chroma;
- const vocalActivity=midBandRatio>=.12&&midRmsDbfs>=-48&&harmonicity>=.48&&hnrDb>=3&&spectralCentroidHz>=300&&spectralCentroidHz<=3400&&rolloffHz<=3400;
+ // HNR is deliberately not a hard gate: a lead vocal inside a dense mixed master
+ // can have lower harmonic-to-percussive ratio than an isolated voice.
+ const vocalActivity=midBandRatio>=.12&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=300&&spectralCentroidHz<=3400&&rolloffHz<=3400;
  const mfcc=mfccFromSpectrum(harmonicMagnitudes,sampleRate),spectralContrast=spectralContrastFromSpectrum(harmonicMagnitudes,sampleRate);
  return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,hnrDb},midRmsDbfs,magnitudes};
 }
@@ -428,8 +431,9 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const selectedIndices=activeIndices.length<=MAX_PITCH_FRAMES?activeIndices:Array.from({length:MAX_PITCH_FRAMES},(_,index)=>activeIndices[Math.floor(index*(activeIndices.length-1)/(MAX_PITCH_FRAMES-1))]!);
   const pitchTrack=selectedIndices.map(index=>({index,start:index*HOP_SIZE,hz:frameF0(mono,index*HOP_SIZE,rate)})).filter((item):item is {index:number;start:number;hz:number}=>item.hz!==null&&item.hz>=80&&item.hz<=450);
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
+  // Pitch stability only controls whether an F0 summary is reported. It must not
+  // erase vocal-like activity: sung notes naturally move and mixed-master F0 is polyphonic.
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
-  else for(const index of activeIndices)windows[index]!.vocalActivity=false;
   const intervals = detectVocalActivityIntervals(windows, durationSeconds, 1.2);
   const activeWindowCount = windows.filter(window=>window.vocalActivity).length;
   const vocalPresencePct = windows.length ? Number((activeWindowCount / windows.length * 100).toFixed(1)) : 0;
