@@ -187,29 +187,26 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       if (normalized(clean(payload.track?.name, 160)) !== normalized(title)
         || normalized(clean(returnedArtist, 160)) !== normalized(artist)) {
         limitations.push("Last.fm did not return an exact artist-and-track match; its tags were excluded.");
-        return {
-          status: items.length === 0 ? "unavailable" : "partial",
-          query: { artist, title }, items, limitations,
-        };
-      }
-      const lastFmTrackUrl = validLastFmUrl(payload.track?.url);
-      const tags = Array.isArray(payload.track?.toptags?.tag)
-        ? payload.track!.toptags!.tag!.flatMap(tag => {
-            const name = clean(tag?.name, 60);
-            return name ? [name] : [];
-          }).slice(0, 8)
-        : [];
-      if (tags.length && lastFmTrackUrl) {
-        items.push({
-          source: "lastfm", sourceName: "Last.fm",
-          sourceUrl: lastFmTrackUrl,
-          title: "Community track tags",
-          summary: "Community-applied track tags: " + tags.join(", "),
-          sourceQuality: "community_catalog", confidence: 0.58,
-          retrievedAt: now, use: "context_only",
-        });
       } else {
-        limitations.push("Last.fm returned no usable community tags or canonical track URL for this artist and track.");
+        const lastFmTrackUrl = validLastFmUrl(payload.track?.url);
+        const tags = Array.isArray(payload.track?.toptags?.tag)
+          ? payload.track!.toptags!.tag!.flatMap(tag => {
+              const name = clean(tag?.name, 60);
+              return name ? [name] : [];
+            }).slice(0, 8)
+          : [];
+        if (tags.length && lastFmTrackUrl) {
+          items.push({
+            source: "lastfm", sourceName: "Last.fm",
+            sourceUrl: lastFmTrackUrl,
+            title: "Community track tags",
+            summary: "Community-applied track tags: " + tags.join(", "),
+            sourceQuality: "community_catalog", confidence: 0.58,
+            retrievedAt: now, use: "context_only",
+          });
+        } else {
+          limitations.push("Last.fm returned no usable community tags or canonical track URL for this artist and track.");
+        }
       }
     } catch (error) {
       if (input.signal?.aborted) throw input.signal.reason;
