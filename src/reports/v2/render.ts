@@ -1094,9 +1094,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const calloutTop=vocalY-38;
   page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
   let detailCursor=calloutTop-9;
+  const detailFont=Math.max(3.1,4.0-Math.max(0,sections.length+transitions.length-14)*0.035);
   if(sections.length){
    const sectionLog=sections.map(section=>String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  ·  ");
-   const detailFont=Math.max(3.1,4.0-Math.max(0,sections.length+transitions.length-14)*0.035);
    const sectionLogHeight=drawWrapped(page,sectionLog,left,detailCursor,barWidth,fonts.bold,detailFont,C.ink,detailFont+0.5);
    detailCursor-=sectionLogHeight+3;
   }
