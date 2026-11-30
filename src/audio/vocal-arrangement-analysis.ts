@@ -388,7 +388,7 @@ export function applyVocalStemAnalysis(
     detectedTransitions,
     analysisReason: "Vocal activity, energy and pitch were measured from a separated Open-Unmix vocal stem. Voice presence is a conservative stem-based interpretation, not a calibrated probability.",
     labelBasis: arrangement.labelBasis + " Vocal activity intervals and vocal transition cues use the separated Open-Unmix stem where analysis completed.",
-    limitations: [...new Set([...arrangement.limitations, ...stem.limitations])],
+    limitations: [...new Set([...arrangement.limitations.filter(item => !item.startsWith("No source separation")), ...stem.limitations])],
   };
 }
 
