@@ -224,7 +224,6 @@ function userSafeFailureMessage(error: unknown): string {
 async function awaitWithLease<T>(
   deps: AuditProcessorDependencies,
   operation: (signal?: AbortSignal) => Promise<T>,
-  reportFailure = true,
 ): Promise<T> {
   assertLeaseActive(deps);
   // Do not race the operation against the signal. A race can report the
@@ -264,6 +263,7 @@ async function awaitWithStage<T>(
   stage: string,
   timeoutMs: number,
   operation: (signal?: AbortSignal) => Promise<T>,
+  reportFailure = true,
 ): Promise<T> {
   return await awaitWithLease(deps, async (leaseSignal) => {
     const captureMemory = MEMORY_DIAGNOSTIC_STAGES.has(stage);
