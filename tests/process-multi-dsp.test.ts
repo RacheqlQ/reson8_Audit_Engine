@@ -115,7 +115,13 @@ describe("multi-DSP audit processing", () => {
       canonicalEvidence: {
         assessmentEvidence: { musicBrainzCommunityTags: ["afrobeats", "alté"] },
       },
+      catalogSources: expect.arrayContaining([
+        expect.objectContaining({ platform: "musicbrainz", status: "recognized" }),
+      ]),
+      metadataSourcesChecked: expect.arrayContaining(["musicbrainz"]),
     });
+    expect((reportEvidence?.catalogSources as Array<{ platform: string }>).filter((item) => item.platform === "musicbrainz")).toHaveLength(1);
+    expect((reportEvidence?.metadataSourcesChecked as string[]).filter((item) => item === "musicbrainz")).toHaveLength(1);
     expect(JSON.stringify(reportEvidence)).toContain("Wrong Artist");
   });
 
