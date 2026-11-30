@@ -924,6 +924,53 @@ export async function processAuditJob(
     };
     const assessmentRecognition = recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted);
     delete assessmentRecognition.spotifyId;
+    // Keep the assessment/report provider inventory complete: submitted DSP
+    // links and the independent ISRC-resolved MusicBrainz lookup are distinct
+    // sources. Prefer a returned MusicBrainz record over its outcome summary,
+    // and include the outcome when no recording was returned.
+    const assessmentCatalogSources: Array<{
+      platform: string;
+      catalogId: string | null;
+      canonicalUrl: string | null;
+      status: string;
+      reason: string;
+    }> = [
+      ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => ({
+        platform: result.link.platform,
+        catalogId: result.link.catalogId,
+        canonicalUrl: result.link.canonicalUrl,
+        status: result.status,
+        reason: catalogLookupReason(result.status),
+      })),
+      ...metadataSources.filter((source) => source.platform === "musicbrainz").map((source) => ({
+        platform: source.platform,
+        catalogId: source.catalogId,
+        canonicalUrl: source.canonicalUrl,
+        status: source.evidenceStatus,
+        reason: source.evidenceStatus === "recognized"
+          ? "MusicBrainz returned a single recording match for the supplied ISRC."
+          : "MusicBrainz returned partial or ambiguous recording evidence; unresolved identity fields were withheld.",
+      })),
+    ];
+    const knownAssessmentProviders = new Set(assessmentCatalogSources.map((source) => source.platform));
+    for (const outcome of isrcLookup?.outcomes ?? []) {
+      if (outcome.provider === "spotify" || knownAssessmentProviders.has(outcome.provider)) continue;
+      assessmentCatalogSources.push({
+        platform: outcome.provider,
+        catalogId: null,
+        canonicalUrl: null,
+        status: outcome.status,
+        reason: outcome.reason,
+      });
+      knownAssessmentProviders.add(outcome.provider);
+    }
+    const metadataSourcesChecked = [...new Set([
+      ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => result.link.platform),
+      ...(isrcLookup?.outcomes.filter((outcome) => outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
+      ...(masterTags ? ["id3"] : []),
+      ...(job.filename ? ["filename"] : []),
+      ...attemptedRecognitionProviders,
+    ])];
     const assessmentEvidence = {
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
       ...assessmentRecognition,
@@ -935,20 +982,13 @@ export async function processAuditJob(
       reconciliation: assessmentReconciliationEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       genreClassification,
-      metadataSourcesChecked: [
-        ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => result.link.platform),
-        ...(isrcLookup?.outcomes.filter((outcome) => outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
-        ...(masterTags ? ["id3"] : []),
-        ...(job.filename ? ["filename"] : []),
-        ...attemptedRecognitionProviders,
-      ],
+      metadataSourcesChecked,
       ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
       auddRecognitionStatus: recognitionProviderOutcome,
       // The assessment input also distinguishes submitted DSP links from
       // automatically resolved ISRC metadata; MusicBrainz remains available
       // through the reconciled identity and field-level provenance.
-      catalogSources: catalogResults.filter((result) => result.link.platform !== "spotify")
-        .map((result) => ({ platform: result.link.platform, catalogId: result.link.catalogId, canonicalUrl: result.link.canonicalUrl, status: result.status, reason: catalogLookupReason(result.status) })),
+      catalogSources: assessmentCatalogSources,
       sourceCombination: evidence.sourceCombination,
       ...(hasMaster ? { masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } } : {}),
     };
