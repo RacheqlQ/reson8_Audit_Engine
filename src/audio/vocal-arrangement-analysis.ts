@@ -373,7 +373,11 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  const chromaNorm=Math.sqrt(chroma.reduce((sum,value)=>sum+value*value,0)),normalizedChroma=chromaNorm>EPSILON?chroma.map(value=>value/chromaNorm):chroma;
  // HNR is deliberately not a hard gate: a lead vocal inside a dense mixed master
  // can have lower harmonic-to-percussive ratio than an isolated voice.
- const vocalActivity=midBandRatio>=.12&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=250&&spectralCentroidHz<=3400&&rolloffHz<=3400;
+ // Low-register voices can place their fundamental and second harmonic below 250 Hz;
+ // requiring 12% of total harmonic power in the mid band rejects those voices.
+ // Keep a lower salience floor and retain the independent syllabic-modulation gate
+ // applied across windows to reject steady harmonic instrument beds.
+ const vocalActivity=midBandRatio>=.06&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=250&&spectralCentroidHz<=3400&&rolloffHz<=3400;
  const mfcc=mfccFromSpectrum(harmonicMagnitudes,sampleRate),spectralContrast=spectralContrastFromSpectrum(harmonicMagnitudes,sampleRate);
  return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,hnrDb},midRmsDbfs,magnitudes};
 }
