@@ -1,3 +1,5 @@
+import { providerDecision } from "../provider-policy.js";
+
 export type ExternalResearchSource = "musicbrainz" | "wikipedia" | "lastfm";
 export type ExternalResearchQuality = "community_catalog" | "secondary";
 
@@ -48,7 +50,7 @@ function validHttpUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" ? url.toString() : null;
+    return url.protocol === "https:" && (url.hostname === "en.wikipedia.org" || url.hostname.endsWith(".wikipedia.org")) ? url.toString() : null;
   } catch { return null; }
 }
 function unavailable(artist: string | null, title: string | null, status: ExternalResearchResult["status"], reason: string): ExternalResearchResult {
@@ -73,7 +75,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   const limitations: string[] = [];
   const headers = { Accept: "application/json", "User-Agent": "Reson8AuditEngine/1.0 (https://reson8-audit-engine.onrender.com)" };
 
-  try {
+  if (providerDecision("musicbrainz").enabled) try {
     input.signal?.throwIfAborted();
     const mbUrl = new URL(MB_BASE + "/artist/");
     mbUrl.searchParams.set("query", 'artist:"' + artist.replace(/["\\]/g, " ") + '"');
@@ -110,10 +112,12 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   } catch (error) {
     if (input.signal?.aborted) throw input.signal.reason;
     limitations.push("MusicBrainz artist search unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
+  } else {
+    limitations.push("MusicBrainz research is disabled by source policy.");
   }
 
   const lastFmApiKey = input.lastFmApiKey ?? process.env.LASTFM_API_KEY;
-  if (lastFmApiKey && title) {
+  if (lastFmApiKey && title && providerDecision("lastfm").enabled) {
     try {
       input.signal?.throwIfAborted();
       const lastFmUrl = new URL("https://ws.audioscrobbler.com/2.0/");
@@ -147,11 +151,13 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       if (input.signal?.aborted) throw input.signal.reason;
       limitations.push("Last.fm track context unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
     }
-  } else if (title) {
+  } else if (title && !lastFmApiKey) {
     limitations.push("Last.fm context was not attempted because LASTFM_API_KEY is not configured.");
+  } else if (title) {
+    limitations.push("Last.fm research is disabled by source policy.");
   }
 
-  try {
+  if (providerDecision("wikipedia").enabled) try {
     input.signal?.throwIfAborted();
     const searchUrl = new URL(WIKIPEDIA_API);
     searchUrl.searchParams.set("action", "query");
@@ -194,6 +200,8 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   } catch (error) {
     if (input.signal?.aborted) throw input.signal.reason;
     limitations.push("Wikimedia artist/release context search unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
+  } else {
+    limitations.push("Wikimedia research is disabled by source policy.");
   }
 
   return {
