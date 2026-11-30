@@ -1089,7 +1089,7 @@ describe("safe assessment validation diagnostics", () => {
 });
 
 describe("Groq narrative token projection regression", () => {
-  it("keeps a production-shaped verbose evidence payload under the 7,000-token ceiling", async () => {
+  it("keeps a production-shaped verbose evidence payload under the 8,000-token ceiling", async () => {
     const logs: string[] = [];
     const info = vi.spyOn(console, "info").mockImplementation((message?: unknown) => { if (typeof message === "string") logs.push(message); });
     try {
@@ -1403,7 +1403,7 @@ describe("complete local A&R provider contract", () => {
 
 
 describe("Groq narrative prompt budget recovery", () => {
-  it("compacts an HTTP 400 correction prompt under the 7,000-token ceiling without losing canonical evidence", async () => {
+  it("compacts an HTTP 400 correction prompt under the 8,000-token ceiling without losing canonical evidence", async () => {
     const provenance = Object.fromEntries(Array.from({ length: 24 }, (_, index) => ["field" + index, {
       source: "musicbrainz_catalog_provider_" + index,
       provider: "musicbrainz",
