@@ -2293,7 +2293,15 @@ describe("Gemini narrative completion headroom recovery", () => {
 });
 
 describe("Gemini completion recovery across assessment groups", () => {
-  it.each(["production", "label-fit"])("increases the completion allowance after an under-length %s response", async group => {
+  it.each([
+    { group: "positioning", path: "aAndRPositioning.rationale", words: 22 },
+    { group: "release", path: "releaseStrategy.recommendation", words: 22 },
+    { group: "production", path: "industryPractice", words: 22 },
+    { group: "comparables", path: "laneHypothesis", words: 10 },
+    { group: "promotion", path: "promotionPlan.preRelease", words: 10 },
+    { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 22 },
+    { group: "timeline", path: "executionPlan.days30", words: 10 },
+  ])("increases the completion allowance after an under-length $group response", async ({ group, path, words }) => {
     const budgets: number[] = [];
     let calls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -2304,12 +2312,10 @@ describe("Gemini completion recovery across assessment groups", () => {
         calls++;
         if (calls === 1) {
           const value = p(group);
-          if (group === "production") {
-            value.industryPractice = Array.from({ length: 22 }, (_, index) => "practice" + index).join(" ");
-          } else {
-            const partnerFit = value.labelPartnerFit as Record<string, unknown>;
-            partnerFit.industryPractice = Array.from({ length: 22 }, (_, index) => "practice" + index).join(" ");
-          }
+          const parts = path.split(".");
+          let target = value as Record<string, any>;
+          for (const part of parts.slice(0, -1)) target = target[part] as Record<string, any>;
+          target[parts[parts.length - 1]] = Array.from({ length: words }, (_, index) => "short" + index).join(" ");
           return new Response(JSON.stringify({
             choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
           }), { status: 200 });
