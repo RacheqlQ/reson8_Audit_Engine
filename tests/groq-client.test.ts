@@ -2292,6 +2292,44 @@ describe("Gemini narrative completion headroom recovery", () => {
   });
 });
 
+describe("Gemini completion recovery across assessment groups", () => {
+  it.each(["production", "label-fit"])("increases the completion allowance after an under-length %s response", async group => {
+    const budgets: number[] = [];
+    let calls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === group) {
+        budgets.push(Number(body.max_tokens));
+        calls++;
+        if (calls === 1) {
+          const value = p(group);
+          if (group === "production") {
+            value.industryPractice = Array.from({ length: 22 }, (_, index) => "practice" + index).join(" ");
+          } else {
+            const partnerFit = value.labelPartnerFit as Record<string, unknown>;
+            partnerFit.industryPractice = Array.from({ length: 22 }, (_, index) => "practice" + index).join(" ");
+          }
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
+          }), { status: 200 });
+        }
+      }
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
+      }), { status: 200 });
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini Section Recovery Fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(calls).toBe(2);
+    expect(budgets[1]).toBeGreaterThan(budgets[0]);
+    expect(budgets[1]).toBeLessThanOrEqual(1600);
+  });
+});
+
 describe("Groq daily-cap retry reset", () => {
   it("uses a finite provider Retry-After as the daily-cap expiry instead of blocking Groq until UTC midnight", async () => {
     vi.useFakeTimers();
