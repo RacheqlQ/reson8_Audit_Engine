@@ -17,7 +17,7 @@ describe("SharedTokenPerMinuteLimiter", () => {
     await expect(limiter.acquire(6, async () => {})).rejects.toThrow("TOKEN_BUDGET_EXCEEDED");
   });
 
-  it("allows a 8,000-token app budget but never lets environment configuration exceed it", async () => {
+  it("allows an 8,000-token app budget but never lets environment configuration exceed it", async () => {
     const { resolveGroqTokenBudget } = await import("../src/providers/token-per-minute-limiter.js");
     expect(resolveGroqTokenBudget("12000")).toBe(8000);
     expect(resolveGroqTokenBudget("6000")).toBe(6000);
