@@ -2,7 +2,7 @@
 
 ## In-process PCM path
 
-The production audit pipeline derives vocal-band and arrangement descriptors directly from the decoded uploaded master. It does not invoke Demucs, Spleeter, Open-Unmix, an ONNX separation model, an external vocal worker, or an external PDF-render worker.
+The production audit pipeline derives time-resolved vocal-band and arrangement descriptors from the complete decoded uploaded master during the audit (batch analysis, not live microphone monitoring). It does not invoke Demucs, Spleeter, Open-Unmix, an ONNX separation model, an external vocal worker, or an external PDF-render worker.
 
 The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` and is called by the existing Sonic DNA PCM analysis after the tempo estimate is available:
 
@@ -11,8 +11,8 @@ The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` a
 - Vocal activity requires harmonic-band salience, harmonicity, a 3 dB minimum harmonic-to-noise ratio (HNR), 300–3,400 Hz spectral-centroid and rolloff bounds, a local 2–8 Hz amplitude-envelope modulation cue, and a stable sampled F0 candidate track in the 80–450 Hz range. This is still a signal proxy, not a human-voice classifier.
 - Candidate F0 is estimated with lightweight autocorrelation in the 70–500 Hz range on selected active windows. The median and 10th–90th percentile range are reported only when enough candidates exist.
 - Contiguous active windows are merged into timestamped intervals.
-- Four-bar phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal activity. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries on the tempo-derived four-bar grid; accepted internal boundaries are separated by at least two phrases (eight bars). Repeated section signatures are clustered to propose recurring chorus/verse labels.
-- Section labels use deterministic repeated-cluster, energy and vocal-activity heuristics. They are always marked provisional and abstain to generic section labels when evidence is insufficient.
+- Phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal activity. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries. A four-bar grid is used only when the tempo estimate is confirmed; otherwise the analyzer uses coarse 8-second acoustic blocks and does not pretend those blocks are musical bars. Accepted beat-grid boundaries are separated by at least two phrases (eight bars). Repeated section signatures are clustered to propose recurring chorus/verse labels.
+- Section labels use deterministic repeated-cluster, energy and vocal-activity heuristics. They are always marked provisional. Intro/Outro now require a short edge section plus a measured energy contrast and low vocal-activity share; track position alone is not enough. If repeated signatures or edge evidence are weak, generic section labels are retained.
 - Work is bounded by the existing PCM analysis sample cap and a maximum of 96 pitch frames; no neural model weights are loaded.
 
 The persisted Sonic DNA fields are `vocalArrangementAnalysis` and the compatible `vocalFeatures` projection. The report uses the same data in the Executive Summary, A&R questions, SWOT, SMART actions, arrangement guidance and human listening checks.
