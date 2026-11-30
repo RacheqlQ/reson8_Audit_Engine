@@ -203,7 +203,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.sections.at(-1)?.label).not.toBe("Outro");
   });
 
-  it("uses an unanchored time grid rather than inventing 100 BPM when tempo is unconfirmed", () => {
+  it("uses two-second structural cells rather than inventing 100 BPM when tempo is unconfirmed", () => {
     const windows: AnalysisWindow[] = [];
     const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 0];
     for (let phrase = 0; phrase < patterns.length; phrase++) {
@@ -223,7 +223,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const result = segmentArrangement(windows, patterns.length * 8, null);
     expect(result.sections.length).toBeGreaterThan(1);
     for (const section of result.sections.slice(1)) {
-      expect(section.startSeconds / 8).toBeCloseTo(Math.round(section.startSeconds / 8), 5);
+      expect(section.startSeconds / 2).toBeCloseTo(Math.round(section.startSeconds / 2), 5);
     }
   });
 
