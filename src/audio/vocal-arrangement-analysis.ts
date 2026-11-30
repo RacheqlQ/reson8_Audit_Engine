@@ -385,7 +385,11 @@ function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
  const half=16,start=Math.max(0,center-half),end=Math.min(windows.length,center+half+1),envelope=windows.slice(start,end).map(window=>window.midBandRmsDbfs===undefined?0:Math.pow(10,window.midBandRmsDbfs/20));
  if(envelope.length<18)return false;
  const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length,signal=envelope.map(value=>value-mean),energy=signal.reduce((sum,value)=>sum+value*value,0);
- if(energy<1e-10)return false;
+ if(energy<1e-10||mean<=EPSILON)return false;
+ // Autocorrelation alone mistakes small FFT-window beating in steady tonal beds
+ // for syllabic phrasing. Require meaningful envelope depth as well as periodicity.
+ const modulationDepth=Math.sqrt(energy/envelope.length)/mean;
+ if(modulationDepth<.12)return false;
  let best=0;for(let lag=2;lag<=12;lag++){let cross=0,left=0,right=0;for(let i=0;i<signal.length-lag;i++){cross+=signal[i]!*signal[i+lag]!;left+=signal[i]!**2;right+=signal[i+lag]!**2;}best=Math.max(best,cross/Math.sqrt(Math.max(EPSILON,left*right)));}
  return best>=.18;
 }
