@@ -284,4 +284,13 @@ describe("vocal signal diagnostics",()=>{
   expect(analyzeVocalSignalDiagnostics(new Float32Array(8000*2),8000).status).toBe("insufficient_evidence");
   expect(analyzeVocalSignalDiagnostics(new Float32Array(800),8000).status).toBe("insufficient_evidence");
  });
+ it("records a timestamped one-second RMS energy envelope for arrangement contouring",()=>{
+  const sampleRate=8000,first=Float32Array.from({length:sampleRate*3},(_,i)=>0.08*Math.sin(2*Math.PI*220*i/sampleRate)),second=Float32Array.from({length:sampleRate*3},(_,i)=>0.3*Math.sin(2*Math.PI*220*i/sampleRate));
+  const result=analyzePcm(Float32Array.from([...first,...second]),sampleRate);
+  expect(result.energyOverTime?.length).toBe(6);
+  expect(result.energyOverTime?.[0]?.timeSeconds).toBeCloseTo(.5,5);
+  expect(result.energyOverTime?.[5]?.timeSeconds).toBeCloseTo(5.5,5);
+  expect(result.energyOverTime?.[4]?.value).toBeGreaterThan((result.energyOverTime?.[1]?.value??-100)+8);
+ });
+
 });
