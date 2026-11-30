@@ -1807,7 +1807,7 @@ describe("provider completion finish-reason precedence", () => {
 
 
 describe("shared Groq and Gemini request token budget", () => {
-  it("enforces the 7,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
+  it("enforces the 8,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
     const budgetLogs: Array<Record<string, unknown>> = [];
     const recoveryLogs: Array<Record<string, unknown>> = [];
     const projectionLogs: Array<Record<string, unknown>> = [];
@@ -1870,8 +1870,8 @@ describe("shared Groq and Gemini request token budget", () => {
       expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(6000);
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
       for (const budget of budgetLogs) {
-        expect(budget.maxTotalTokens).toBe(7000);
-        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
+        expect(budget.maxTotalTokens).toBe(8000);
+        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
         expect(Number(budget.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
       }
       console.log(JSON.stringify({ test: "gemini_shared_budget", requests: budgetLogs.map(({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens }) => ({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens })), compaction: recoveryLogs, sonicDnaProjection: projectionLogs }));
