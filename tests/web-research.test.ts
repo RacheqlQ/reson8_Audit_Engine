@@ -66,6 +66,28 @@ describe("A&R external research", () => {
     expect(JSON.stringify(result)).not.toMatch(/999999|888888|listeners|playcount/i);
   });
 
+  it("continues Wikipedia research when Last.fm returns a mismatched track", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ artists: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        track: { name: "Different Song", artist: { name: "Another Artist" }, toptags: { tag: [{ name: "pop" }] } },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { search: [{ title: "Test Artist" }] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Test Artist", extract: "Independent artist background.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Test_Artist" } },
+      }), { status: 200 }));
+    const result = await researchArtistAndRelease({
+      artist: "Test Artist", title: "Example Song", lastFmApiKey: "test-key",
+      fetcher: fetcher as typeof fetch,
+    });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].source).toBe("wikipedia");
+    expect(result.limitations.some(item => item.includes("exact artist-and-track match"))).toBe(true);
+  });
+
   it("does not research when artist identity is missing or conflicted", async () => {
     const fetcher = vi.fn();
     const result = await researchArtistAndRelease({ artist: null, title: "Unknown Track", fetcher: fetcher as typeof fetch });
