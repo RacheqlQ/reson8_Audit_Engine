@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROQ_TPM_HARD_CAP, resolveGroqTokenBudget, SharedTokenPerMinuteLimiter } from "../src/providers/token-per-minute-limiter.js";
+import { GROQ_TPM_HARD_CAP, resolveGroqTokenBudget, GEMINI_TPM_HARD_CAP, resolveGeminiTokenBudget, SharedTokenPerMinuteLimiter } from "../src/providers/token-per-minute-limiter.js";
 
 describe("Groq assessment token ceiling", () => {
   it("defaults the Groq TPM and per-request ceiling to the agreed 8000 tokens", () => {
@@ -14,6 +14,15 @@ describe("Groq assessment token ceiling", () => {
 
   it("continues to allow a deliberately lower operator budget", () => {
     expect(resolveGroqTokenBudget("5800")).toBe(5800);
+  });
+});
+
+describe("Gemini assessment token ceiling", () => {
+  it("defaults Gemini to an independent 8000-token rolling TPM budget", () => {
+    expect(GEMINI_TPM_HARD_CAP).toBe(8000);
+    expect(resolveGeminiTokenBudget(undefined)).toBe(8000);
+    expect(resolveGeminiTokenBudget("12000")).toBe(8000);
+    expect(resolveGeminiTokenBudget("5200")).toBe(5200);
   });
 });
 
