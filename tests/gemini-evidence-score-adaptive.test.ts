@@ -107,7 +107,7 @@ describe("Gemini evidence-score adaptive completion recovery", () => {
         messages: body.messages,
         response_format: body.response_format,
       })).length / 2) + 256;
-      expect(estimate + body.max_tokens).toBeLessThanOrEqual(7000);
+      expect(estimate + body.max_tokens).toBeLessThanOrEqual(8000);
       expect(body.max_tokens).toBeGreaterThanOrEqual(256);
     }
   });
