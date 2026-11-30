@@ -141,11 +141,11 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  if(merged.length>9&&capped.length===9)capped[8]!.endSeconds=merged[merged.length-1]!.endSeconds;
  return capped.map((item,index)=>({...item,index:index+1}));
 }
-function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
+export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds))
   .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
  if(sections&&sections.length>1){
-  return sections.slice(1,9).map((section,index)=>{
+  return sections.slice(1).map((section,index)=>{
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
    return {id:"T"+(index+1),timestampSeconds:boundary,fromLabel:String(sections[index]?.label??"Section"),toLabel:String(section.label??"Section"),reason:matched?String(matched.reason??"Structural change"):"Structural change"};
