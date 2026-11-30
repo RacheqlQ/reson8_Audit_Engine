@@ -22,6 +22,22 @@ function harmonicVoice(
   return samples;
 }
 
+function vibratoLikeInstrument(fundamentalHz: number, seconds: number): Float32Array {
+  const samples = new Float32Array(Math.floor(seconds * SAMPLE_RATE));
+  const harmonics = [1, 0.65, 0.38, 0.2, 0.1];
+  for (let i = 0; i < samples.length; i++) {
+    const time = i / SAMPLE_RATE;
+    const phase = 2 * Math.PI * fundamentalHz * time +
+      2 * Math.PI * 5.2 * 0.004 * Math.sin(2 * Math.PI * 5.2 * time);
+    samples[i] = harmonics.reduce(
+      (sum, amplitude, index) =>
+        sum + amplitude * Math.sin((index + 1) * phase),
+      0,
+    ) * 0.055;
+  }
+  return samples;
+}
+
 function mixWithDenseBacking(lead: Float32Array): Float32Array {
   const backing = new Float32Array(lead.length);
   for (let i = 0; i < backing.length; i++) {
@@ -74,8 +90,7 @@ describe("cross-genre vocal-arrangement validation signals", () => {
   });
 
   it("keeps bowed-string-like vibrato explicitly ambiguous rather than identifying a human singer", () => {
-    const samples = harmonicVoice(220, 4, 5.2);
-    const result = analyzeVocalArrangement(samples, SAMPLE_RATE, 1);
+    const result = analyzeVocalArrangement(vibratoLikeInstrument(220, 4), SAMPLE_RATE, 1);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
