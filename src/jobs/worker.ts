@@ -119,10 +119,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
           if (!bySourceUrl.has(item.sourceUrl)) bySourceUrl.set(item.sourceUrl, item);
         }
         const items = [...bySourceUrl.values()].slice(0, 4);
-        const limitations = [
-          ...freshResearch.limitations,
-          ...cached.limitations.filter(reason => !freshResearch.limitations.includes(reason)),
-        ];
+        const limitations = freshResearch.limitations;
         return {
           ...freshResearch,
           status: items.length === 0 ? "unavailable" as const : limitations.length ? "partial" as const : "available" as const,
