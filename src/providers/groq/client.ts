@@ -3,7 +3,7 @@ import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails
 import { GROQ_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v10-contract-recovery-2026-11-25";
+export const GROQ_PROMPT_VERSION = "audit-ar-v11-balanced-8000-tpm-2026-11-30";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -367,9 +367,9 @@ export const GROQ_ASSESSMENT_TIMEOUT_MS = 11 * 60_000;
 export const GEMINI_ASSESSMENT_TIMEOUT_MS = 3 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;
-const MAX_GROQ_COMPLETION_TOKENS = 2000;
-const MAX_SHARED_PROVIDER_TOTAL_TOKENS = 7000;
-const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET;
+const MAX_GROQ_COMPLETION_TOKENS = 2000; // 25% of the 8,000-token request ceiling; retries may use less when input needs more headroom.
+const MAX_SHARED_PROVIDER_TOTAL_TOKENS = 7000; // Gemini's independent shared request budget.
+const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET; // Groq input + reserved completion share the full rolling TPM budget.
 const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
   narrative: 850, positioning: 550, release: 500, "evidence-score": 1000,
   production: 650, comparables: 450, promotion: 900, "label-fit": 650, timeline: 500,
@@ -1191,6 +1191,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     // supplied to the model, and no response is accepted without local Zod checks.
     // Use the conservative 2-bytes-per-token estimate over the complete
     // serialized prompt and structured-output schema, plus 256 framing tokens.
+    // Groq then assigns the remaining 8,000-token request headroom to completion
+    // using the section's adaptive reserve; the rolling limiter separately caps
+    // all requests together at 8,000 tokens per minute.
     // The same estimator is used by preflight, diagnostics and regression tests
     // so no provider request can bypass the configured total-token ceiling.
     let estimatedInputTokens = estimatePromptInputTokens(messages, requestBody.response_format);
