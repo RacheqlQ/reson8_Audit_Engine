@@ -1107,20 +1107,18 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   legendX+=Math.min(65,fonts.regular.widthOfTextAtSize(label,4.35)+13);
   if(legendX>right-58)legendX=right-58;
  });
- const calloutTop=vocalY-31;
- page.drawText("TRANSITION CALLOUT GRID",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
- const calloutWidth=(barWidth-12)/3,calloutHeight=23,calloutY=calloutTop-7-calloutHeight;
- if(transitions.length){
-  transitions.slice(0,3).forEach((item,index)=>{
-   const cx=left+index*(calloutWidth+6);
-   page.drawRectangle({x:cx,y:calloutY,width:calloutWidth,height:calloutHeight,color:C.paper,borderColor:C.line,borderWidth:.4});
-   const label=String(item.id??("T"+(index+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+" "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section");
-   drawWrapped(page,label,cx+4,calloutTop-14,calloutWidth-8,fonts.bold,4.6,C.ink,5);
-   drawWrapped(page,"Trigger: "+String(item.reason??"Spectral change"),cx+4,calloutTop-21,calloutWidth-8,fonts.regular,4.2,C.muted,4.6);
-  });
- }else{
-  page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:calloutTop-19,size:4.8,font:fonts.italic,color:C.muted});
- }
+  const calloutTop=vocalY-31;
+  page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
+  if(sections.length){
+   const sectionLog=sections.map(section=>String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  ·  ");
+   drawWrapped(page,sectionLog,left,calloutTop-9,barWidth,fonts.bold,4.0,C.ink,4.5);
+  }
+  if(transitions.length){
+   const transitionLog=transitions.map(item=>String(item.id??"T")+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")").join("  ·  ");
+   drawWrapped(page,transitionLog,left,calloutTop-16,barWidth,fonts.regular,3.8,C.muted,4.2);
+  }else if(!sections.length){
+   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:calloutTop-15,size:4.8,font:fonts.italic,color:C.muted});
+  }
  drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,calloutTop-38,barWidth,fonts.italic,4.4,C.muted,4.8);
  const kpiTop=calloutTop-47,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
  const kpis=[
