@@ -405,14 +405,32 @@ function reasoningEffortForModel(providerName: string, model: string): "low" | "
   return REASONING_EFFORT_VALUES.find(value => value === configured) ?? "low";
 }
 
-async function providerRetryDelayMs(response: Response, fallbackAttempt: number): Promise<number> {
+function providerRetryAfterMs(response: Response): number | null {
   const retryAfter = response.headers.get("retry-after");
-  if (retryAfter) {
-    const seconds = Number(retryAfter);
-    const headerDelay = Number.isFinite(seconds)
-      ? seconds * 1000
-      : Date.parse(retryAfter) - Date.now();
-    if (Number.isFinite(headerDelay) && headerDelay >= 0) {
+  if (!retryAfter) return null;
+  const seconds = Number(retryAfter);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
+  const date = Date.parse(retryAfter);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : null;
+}
+
+function groqDailyCapacityExpiry(response: Response): { until: number; source: "retry_after" | "utc_midnight" } {
+  const retryAfterMs = providerRetryAfterMs(response);
+  // A provider-supplied reset shorter than one day is more precise than the
+  // UTC-midnight fallback. Do not strand a worker for the rest of the day when
+  // the account's explicit daily-cap response also includes a short reset.
+  if (retryAfterMs !== null && retryAfterMs > 0 && retryAfterMs <= 24 * 60 * 60 * 1000) {
+    return { until: Date.now() + retryAfterMs, source: "retry_after" };
+  }
+  const tomorrow = new Date();
+  tomorrow.setUTCHours(24, 0, 0, 0);
+  return { until: tomorrow.getTime(), source: "utc_midnight" };
+}
+
+async function providerRetryDelayMs(response: Response, fallbackAttempt: number): Promise<number> {
+  const headerDelay = providerRetryAfterMs(response);
+  if (headerDelay !== null) {
+    if (headerDelay >= 0) {
       return Math.min(MAX_PROVIDER_RETRY_DELAY_MS, Math.ceil(headerDelay * (1 + Math.random() * 0.2)));
     }
   }
@@ -1073,7 +1091,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if (cached.success && thresholdViolations(groupName, cached.data).length === 0) return cached.data;
   }
 
-  let adaptiveCompletionTokenBudget = Math.min(maxCompletionTokens, SECTION_COMPLETION_BUDGETS[groupName] ?? 600);
+  let adaptiveCompletionTokenBudget = Math.min(maxCompletionTokens, providerName === "gemini" && groupName === "narrative" ? 1200 : SECTION_COMPLETION_BUDGETS[groupName] ?? 600);
   // Track the allowance actually SENT on the request that truncated. A recovery
   // retry is only useful if the next request is sent with a strictly larger
   // allowance; otherwise it is a byte-for-byte duplicate that wastes the bounded
@@ -1130,8 +1148,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
   // under-length rationales and malformed JSON after the prompt had been compacted.
   // Increase only this section's bounded completion allowance on content repairs;
   // the independent 8,000-token Gemini preflight still clips every request to available headroom.
-  const escalateGeminiEvidenceScoreCompletionBudget = (completionTruncated = false): void => {
-    if (providerName !== "gemini" || groupName !== "evidence-score") return;
+  const escalateGeminiStructuredSectionCompletionBudget = (completionTruncated = false): void => {
+    if (providerName !== "gemini" || !["evidence-score", "narrative"].includes(groupName)) return;
     // A provider finish_reason=length proves that the allowance actually sent was
     // insufficient. Jump to Gemini's bounded section ceiling on the next attempt;
     // other validation repairs use a smaller step-up to avoid needless token spend.
@@ -1429,12 +1447,15 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         actualUsage: { status: "unavailable", promptTokens: null, completionTokens: null, totalTokens: null },
       });
       if (dailyLimit) {
-        const tomorrow = new Date();
-        tomorrow.setUTCHours(24, 0, 0, 0);
+        const cooldown = groqDailyCapacityExpiry(response);
         if (process.env.NODE_ENV !== "test") {
-          groqDailyCapUntil = tomorrow.getTime();
-          markAssessmentProviderUnavailable("groq", "daily_capacity", tomorrow.getTime());
+          groqDailyCapUntil = cooldown.until;
+          markAssessmentProviderUnavailable("groq", "daily_capacity", cooldown.until);
         }
+        console.info(JSON.stringify({
+          provider: "groq", event: "daily_capacity_cooldown",
+          cooldownSource: cooldown.source, cooldownMs: Math.max(0, cooldown.until - Date.now()),
+        }));
         throw new Error("AI capacity reached for now, please try again later", { cause: new Error("GROQ_DAILY_CAP_REACHED") });
       }
       if (response.ok) break;
@@ -1606,7 +1627,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       // Groq keeps strict JSON-schema mode across truncation retries. Gemini
       // deliberately retains its existing recovery ladder (out of scope here).
       if (scheduleCorrection(conciseRecovery, providerName === "groq")) {
-        escalateGeminiEvidenceScoreCompletionBudget(true);
+        escalateGeminiStructuredSectionCompletionBudget(true);
         // A length finish proves the allowance ACTUALLY SENT was too small.
         // Escalate from that sent value. Do not cap the escalation by the
         // headroom of the CURRENT prompt estimate: that headroom is exactly
@@ -1641,7 +1662,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if (!content) {
       await recordProviderAttempt(input, { provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status, errorType: "malformed_output", retryable: true, attempt: attempt + 1, group: groupName, failureKind: "empty_content", failureClass: "malformed_output" });
       if (scheduleCorrection("The response contained no JSON content. Return one complete JSON object matching outputSchema.", preserveGeminiEvidenceScoreMode)) {
-        escalateGeminiEvidenceScoreCompletionBudget();
+        escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
       break;
@@ -1661,7 +1682,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       });
       const correction = "The previous response failed JSON.parse (" + parseDiagnostic + "). Repair the JSON syntax and return exactly one complete JSON object, with double-quoted keys and strings, no markdown, no comments, and no trailing prose. Preserve every required field and evidence constraint.";
       if (scheduleCorrection(correction, preserveGeminiEvidenceScoreMode)) {
-        escalateGeminiEvidenceScoreCompletionBudget();
+        escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
       break;
@@ -1681,7 +1702,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         ? "The " + responseMode + " response failed local Zod validation: " + result.error.message + "."
         : "Strict structured output failed local Zod validation: " + result.error.message + ".";
       if (scheduleCorrection(detail + " Correct every reported field and return the complete schema object.", preserveGeminiEvidenceScoreMode)) {
-        escalateGeminiEvidenceScoreCompletionBudget();
+        escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
       break;
@@ -1702,7 +1723,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       // A pure word-count miss must not cost Groq its strict schema enforcement.
       // The correction already names each deficient field and its exact minimum.
       if (scheduleCorrection(correction + " Repair every named field and preserve the evidence-bounded meaning.", providerName === "groq" || preserveGeminiEvidenceScoreMode)) {
-        escalateGeminiEvidenceScoreCompletionBudget();
+        escalateGeminiStructuredSectionCompletionBudget();
         continue;
       }
       break;
