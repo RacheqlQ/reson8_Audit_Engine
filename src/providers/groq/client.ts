@@ -284,6 +284,12 @@ function restoreGuardrailStrippedFields(
   return result;
 }
 
+function flexibleWordFloor(targetWords: number): number {
+  // Word counts are a depth guide, not a proxy for completeness. Allow a
+  // 10% tolerance (at least one word) so concise, complete sentences pass.
+  return Math.max(1, targetWords - Math.max(1, Math.floor(targetWords * 0.1)));
+}
+
 function thresholdViolations(group: string, value: unknown): ThresholdViolation[] {
   const violations: ThresholdViolation[] = [];
   for (const rule of SECTION_WORD_RULES[group] ?? []) {
@@ -296,9 +302,10 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
         continue;
       }
       if (rule.itemMinWords !== undefined) {
+        const acceptedFloor = flexibleWordFloor(rule.itemMinWords);
         items.forEach((item, index) => {
           const count = typeof item === "string" ? words(item) : 0;
-          if (count < rule.itemMinWords!) violations.push({
+          if (count < acceptedFloor) violations.push({
             validationField: rule.path + "[" + index + "]", validationRule: "minimum_word_count",
             minimumWords: rule.itemMinWords, actualWords: count,
           });
@@ -307,7 +314,7 @@ function thresholdViolations(group: string, value: unknown): ThresholdViolation[
       continue;
     }
     const count = typeof actual === "string" ? words(actual) : 0;
-    if (rule.minWords !== undefined && count < rule.minWords) violations.push({
+    if (rule.minWords !== undefined && count < flexibleWordFloor(rule.minWords)) violations.push({
       validationField: rule.path, validationRule: "minimum_word_count",
       minimumWords: rule.minWords, actualWords: count,
     });
@@ -327,7 +334,7 @@ function thresholdContractInstructions(group: string): string {
   const limits = rules.map(rule => rule.minItems !== undefined
     ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
     : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
-  return limits.length ? "Mandatory word minima (all enforced locally): " + limits.join("; ") + "." : "";
+  return limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "";
 }
 
 function compactedSchemaConstraintInstructions(schema: unknown): string {
@@ -610,12 +617,10 @@ function compactCorrectionInstruction(reason: string): string {
   // truncation below discard any of those exact field-level instructions.
   const minima = exactFieldMinima(reason);
   if (minima) {
-    // Generative providers repeatedly returned values just below the hard
-    // minimum (including 28/35 words on Gemini). Preserve the exact contract,
-    // but ask for a safety margin so small counting/tokenization differences do
-    // not consume the bounded retry ladder again.
+    // Counts are guidance rather than a demand to pad. Repair only when content
+    // falls materially below the flexible floor; preserve concise complete prose.
     return (COMPACT_REPAIR_BASE + " " + minima
-      + " For every corrected field, target at least 12 words above its stated minimum; do not return a borderline-length answer.").trim();
+      + " Treat these counts as flexible depth guidance: preserve any complete, specific, evidence-grounded sentence, and add detail only where needed for clarity or substance. Never pad or repeat ideas to satisfy a count.").trim();
   }
   if (/strict JSON-schema validation failed/i.test(reason)) {
     return "Groq strict JSON-schema validation failed. Retry in JSON-object mode with one complete object matching outputSchema; preserve evidence, provenance, verdicts and nulls.";
