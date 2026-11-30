@@ -146,7 +146,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
     if (input.signal?.aborted) throw input.signal.reason;
     limitations.push("MusicBrainz artist search unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
     }
-  } else {
+  } else if (shouldResearch("musicbrainz")) {
     limitations.push("MusicBrainz research is disabled by source policy.");
   }
 
@@ -236,7 +236,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
     if (input.signal?.aborted) throw input.signal.reason;
     limitations.push("Wikimedia artist/release context search unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
     }
-  } else {
+  } else if (shouldResearch("wikipedia")) {
     limitations.push("Wikimedia research is disabled by source policy.");
   }
 
