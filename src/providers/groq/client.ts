@@ -1116,7 +1116,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
   // telemetry showed that a fixed 1,000-token allowance repeatedly produced
   // under-length rationales and malformed JSON after the prompt had been compacted.
   // Increase only this section's bounded completion allowance on content repairs;
-  // the shared 7,000-token preflight still clips every request to available headroom.
+  // the independent 8,000-token Gemini preflight still clips every request to available headroom.
   const escalateGeminiEvidenceScoreCompletionBudget = (completionTruncated = false): void => {
     if (providerName !== "gemini" || groupName !== "evidence-score") return;
     // A provider finish_reason=length proves that the allowance actually sent was
