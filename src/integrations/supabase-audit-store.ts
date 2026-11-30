@@ -525,7 +525,8 @@ export function createSupabaseAuditStore(
     },
     async saveExternalResearchMemory(jobId, claimToken, artist, title, research, signal) {
       signal?.throwIfAborted();
-      if (!research.items.length || !artist.trim()) return;
+      const cacheableResearch = { ...research, items: research.items.filter(item => item.source !== "musicbrainz") };
+      if (!cacheableResearch.items.length || !artist.trim()) return;
       const { data: activeJob, error: activeJobError } = await admin.from("audit_jobs")
         .select("status,claim_token").eq("id", jobId).maybeSingle();
       if (activeJobError || !activeJob || activeJob.status !== "processing" || activeJob.claim_token !== claimToken) {
@@ -540,7 +541,7 @@ export function createSupabaseAuditStore(
         audit_job_id: jobId,
         event_type: "ar_external_research_memory",
         status: "cached",
-        payload: { artistKey, titleKey, expiresAt, result: research },
+        payload: { artistKey, titleKey, expiresAt, result: cacheableResearch },
       });
       if (error) throw new Error("Unable to persist external A&R research memory");
     },
