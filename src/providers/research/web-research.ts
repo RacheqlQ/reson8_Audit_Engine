@@ -30,6 +30,7 @@ interface ResearchInput {
   signal?: AbortSignal;
   now?: () => Date;
   lastFmApiKey?: string;
+  sources?: ExternalResearchSource[];
 }
 
 const MB_BASE = "https://musicbrainz.org/ws/2";
@@ -37,6 +38,35 @@ const WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php";
 const WIKIPEDIA_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/";
 const MAX_SUMMARY_CHARS = 720;
 const MAX_WIKIPEDIA_PAGES = 2;
+let musicBrainzQueue: Promise<void> = Promise.resolve();
+let musicBrainzLastRequestAt = 0;
+
+async function acquireMusicBrainzSlot(signal?: AbortSignal): Promise<void> {
+  const previous = musicBrainzQueue;
+  let release!: () => void;
+  musicBrainzQueue = new Promise<void>(resolve => { release = resolve; });
+  await previous;
+  try {
+    signal?.throwIfAborted();
+    const delay = Math.max(0, 1_000 - (Date.now() - musicBrainzLastRequestAt));
+    if (delay > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, delay);
+        const abort = () => {
+          clearTimeout(timer);
+          reject(signal?.reason ?? new Error("MusicBrainz request aborted"));
+        };
+        signal?.addEventListener("abort", abort, { once: true });
+        if (signal?.aborted) abort();
+      });
+    }
+    signal?.throwIfAborted();
+    musicBrainzLastRequestAt = Date.now();
+  } finally {
+    release();
+  }
+}
+
 
 function clean(value: unknown, max = MAX_SUMMARY_CHARS): string {
   if (typeof value !== "string") return "";
@@ -73,11 +103,13 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   const now = (input.now ?? (() => new Date()))().toISOString();
   const items: ExternalResearchItem[] = [];
   const limitations: string[] = [];
+  const shouldResearch = (source: ExternalResearchSource) => !input.sources || input.sources.includes(source);
   const headers = { Accept: "application/json", "User-Agent": "Reson8AuditEngine/1.0 (https://reson8-audit-engine.onrender.com)" };
 
-  if (providerDecision("musicbrainz").enabled) {
+  if (shouldResearch("musicbrainz") && providerDecision("musicbrainz").enabled) {
     try {
     input.signal?.throwIfAborted();
+    await acquireMusicBrainzSlot(input.signal);
     const mbUrl = new URL(MB_BASE + "/artist/");
     mbUrl.searchParams.set("query", 'artist:"' + artist.replace(/["\\]/g, " ") + '"');
     mbUrl.searchParams.set("fmt", "json");
@@ -119,7 +151,7 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
   }
 
   const lastFmApiKey = input.lastFmApiKey ?? process.env.LASTFM_API_KEY;
-  if (lastFmApiKey && title && providerDecision("lastfm").enabled) {
+  if (shouldResearch("lastfm") && lastFmApiKey && title && providerDecision("lastfm").enabled) {
     try {
       input.signal?.throwIfAborted();
       const lastFmUrl = new URL("https://ws.audioscrobbler.com/2.0/");
@@ -153,13 +185,13 @@ export async function researchArtistAndRelease(input: ResearchInput): Promise<Ex
       if (input.signal?.aborted) throw input.signal.reason;
       limitations.push("Last.fm track context unavailable: " + (error instanceof Error ? error.message.slice(0, 100) : "request failed"));
     }
-  } else if (title && !lastFmApiKey) {
+  } else if (shouldResearch("lastfm") && title && !lastFmApiKey) {
     limitations.push("Last.fm context was not attempted because LASTFM_API_KEY is not configured.");
-  } else if (title) {
+  } else if (shouldResearch("lastfm") && title) {
     limitations.push("Last.fm research is disabled by source policy.");
   }
 
-  if (providerDecision("wikipedia").enabled) {
+  if (shouldResearch("wikipedia") && providerDecision("wikipedia").enabled) {
     try {
     input.signal?.throwIfAborted();
     const searchUrl = new URL(WIKIPEDIA_API);
