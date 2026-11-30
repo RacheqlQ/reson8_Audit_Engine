@@ -24,6 +24,14 @@ describe("Gemini assessment token ceiling", () => {
     expect(resolveGeminiTokenBudget("12000")).toBe(8000);
     expect(resolveGeminiTokenBudget("5200")).toBe(5200);
   });
+
+  it("keeps Gemini and Groq rolling reservations independent", async () => {
+    const groq = new SharedTokenPerMinuteLimiter(8000);
+    const gemini = new SharedTokenPerMinuteLimiter(8000);
+    const noWait = async () => {};
+    await expect(groq.acquire(8000, noWait)).resolves.toMatchObject({ tokens: 8000 });
+    await expect(gemini.acquire(8000, noWait)).resolves.toMatchObject({ tokens: 8000 });
+  });
 });
 
 describe("SharedTokenPerMinuteLimiter usage reconciliation", () => {
