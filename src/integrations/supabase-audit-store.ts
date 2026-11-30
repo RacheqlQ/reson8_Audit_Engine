@@ -526,7 +526,7 @@ export function createSupabaseAuditStore(
     },
     async saveExternalResearchMemory(jobId, claimToken, artist, title, research, signal) {
       signal?.throwIfAborted();
-      const cacheableResearch = { ...research, items: research.items.filter(item => item.source !== "musicbrainz") };
+      const cacheableResearch = { ...research, items: research.items.filter(item => item.source === "wikipedia") };
       if (!cacheableResearch.items.length || !artist.trim()) return;
       const { data: activeJob, error: activeJobError } = await admin.from("audit_jobs")
         .select("status,claim_token").eq("id", jobId).maybeSingle();
