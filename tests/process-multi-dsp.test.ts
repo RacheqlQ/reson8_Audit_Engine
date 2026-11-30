@@ -130,6 +130,61 @@ describe("multi-DSP audit processing", () => {
     expect(JSON.stringify(reportEvidence)).toContain("Wrong Artist");
   });
 
+  it("continues reconciliation and report generation when optional MusicBrainz ISRC lookup times out", async () => {
+    const url = "https://tidal.com/browse/track/tidal-isrc-timeout";
+    let assessmentEvidence: Record<string, unknown> | null = null;
+    let reportEvidence: Record<string, unknown> | null = null;
+    const stageFailures: string[] = [];
+    let completed = false;
+    const result = await processAuditJob("musicbrainz-timeout-job", {
+      getJob: async () => ({
+        id: "musicbrainz-timeout-job", ownerId: null, sourceAudioPath: null, mimeType: null,
+        sourceType: "dsp_link" as const, catalogUrl: url, catalogUrls: [url],
+        status: "processing" as const, claimToken, leaseExpiresAt: "2099-01-01T00:00:00.000Z",
+        workerId: "musicbrainz-timeout-test",
+      }),
+      markProcessing: async () => {},
+      collectCatalogMetadata: async () => source("tidal", url),
+      collectIsrcCatalogMetadata: async () => {
+        throw new Error("AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup");
+      },
+      recognizeUrl: async () => ({ matched: false as const }),
+      downloadMaster: async () => new Uint8Array(),
+      createRecognitionSample: async () => new Uint8Array(),
+      recognize: async () => ({ matched: false as const }),
+      saveRecognition: async () => {},
+      saveEvidence: async () => {},
+      saveCatalogMetadata: async () => {},
+      saveIsrcLookupOutcome: async () => {},
+      decode: async () => ({ samples: new Float32Array(), sampleRate: 44100, channels: 1 }),
+      saveSonicDna: async () => {},
+      generateAssessment: async (input) => {
+        assessmentEvidence = input.evidence;
+        return assessment;
+      },
+      saveAssessment: async () => {},
+      generateReport: async (input) => {
+        reportEvidence = input.evidence;
+        return new Uint8Array([37, 80, 68, 70, 45]);
+      },
+      saveReport: async () => {},
+      markCompleted: async () => { completed = true; },
+      markFailed: async (_jobId, _claimToken, message) => { throw new Error(message); },
+      onStageFailure: (failure) => { stageFailures.push(failure.stage); },
+    });
+
+    expect(result.status).toBe("completed");
+    expect(completed).toBe(true);
+    expect(stageFailures).not.toContain("isrc_catalog_lookup");
+    expect(assessmentEvidence?.metadataSourcesChecked).toContain("musicbrainz");
+    expect(assessmentEvidence?.catalogSources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "musicbrainz", status: "unavailable" }),
+    ]));
+    expect(reportEvidence?.catalogSources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "musicbrainz", status: "unavailable" }),
+    ]));
+  }, 15_000);
+
   it("persists a failed provider result while continuing with another DSP source", async () => {
     const failed: Array<{ platform: string; catalogId: string; error: string }> = [];
     const isrcLookups: string[] = [];
