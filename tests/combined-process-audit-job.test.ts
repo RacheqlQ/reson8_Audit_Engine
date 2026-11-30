@@ -66,10 +66,27 @@ describe("combined master and DSP processing", () => {
         expect(reconciliation.identity.isrc).toBe("USABC1234567");
       },
       decode: async () => ({ samples: new Float32Array([0,0,0.1,0.1,-0.1,-0.1,0,0]), sampleRate: 44100, channels: 2 }),
+      researchExternalContext: async (artist, title) => ({
+        status: "available" as const,
+        query: { artist, title },
+        items: [{
+          source: "musicbrainz" as const, sourceName: "MusicBrainz",
+          sourceUrl: "https://musicbrainz.org/artist/test-artist",
+          title: "MusicBrainz artist record",
+          summary: "Verified artist record with a matching canonical name.",
+          sourceQuality: "high" as const, confidence: 0.88,
+          retrievedAt: "2026-11-30T12:00:00.000Z", use: "context_only" as const,
+        }],
+        limitations: [],
+      }),
       saveSonicDna: async (_id, _token, dna) => { events.push("dna-saved"); expect(dna.sampleRate).toBe(44100); },
       generateAssessment: async (input) => {
         events.push("assessment");
         assessmentInput = input;
+        expect(input.evidence.externalResearch).toMatchObject({
+          status: "available",
+          items: [expect.objectContaining({ source: "musicbrainz", use: "context_only" })],
+        });
         return assessment;
       },
       saveAssessment: async () => { events.push("assessment-saved"); },
