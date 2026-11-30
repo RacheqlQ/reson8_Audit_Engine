@@ -463,12 +463,12 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     "auditType", "artist", "title", "album", "releaseDate", "label", "isrc", "upc",
     "genres", "sourceProviders", "fieldProvenance", "identity", "reconciliation",
     "genreClassification", "catalogSources", "sourceCombination", "masterAudio",
-    "metadataSourcesChecked", "externalResearch", "evidenceClass", "fixture",
+    "metadataSourcesChecked", "evidenceClass", "fixture",
   ];
   const groupFields: Record<string, string[]> = {
-    narrative: ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
-    positioning: ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity"],
-    release: ["rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
+    narrative: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
+    positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity"],
+    release: ["externalResearch", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     "evidence-score": ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     production: [],
     comparables: [],
