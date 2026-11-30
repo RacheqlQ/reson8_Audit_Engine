@@ -52,7 +52,6 @@ export type VocalArrangementAnalysis = {
   vocalSeparationStatus?: "ANALYZED" | "UNAVAILABLE" | "INSUFFICIENT_EVIDENCE";
   vocalMethod?: "MIXED_MASTER_SIGNAL_PROXY" | "open_unmix_umxhq_vocal_stem" | "not_run";
   vocalModel?: VocalAnalysisResult["model"];
-  vocalStemAnalysis?: VocalAnalysisResult;
 };
 
 const FFT_SIZE = 2048;
@@ -341,7 +340,6 @@ export function applyVocalStemAnalysis(
       vocalSeparationStatus: stem.status === "insufficient_evidence" ? "INSUFFICIENT_EVIDENCE" : "UNAVAILABLE",
       vocalMethod: "not_run",
       vocalModel: stem.model,
-      vocalStemAnalysis: stem,
       limitations: [...new Set([...arrangement.limitations, ...stem.limitations])],
     };
   }
@@ -375,7 +373,6 @@ export function applyVocalStemAnalysis(
     vocalSeparationStatus: "ANALYZED",
     vocalMethod: stem.method,
     vocalModel: stem.model,
-    vocalStemAnalysis: stem,
     analysisStatus: "MEASURED_SIGNAL",
     vocalActivityStatus: stem.voicePresence === "likely_present"
       ? "SIGNAL_ACTIVITY_DETECTED"
