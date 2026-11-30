@@ -31,7 +31,7 @@ export interface SonicDnaFeatures {
  acousticFeatureProfile:AcousticFeatureProfile;
  sampleRate:number; channels:number; durationSeconds:number; rhythmFeatures:Record<string,unknown>; harmonicFeatures:Record<string,unknown>; vocalFeatures:Record<string,unknown>; vocalArrangementAnalysis?:VocalArrangementAnalysis; bpm:number|null; tempoCandidateBpm:number|null; alternateTempo:number|null; tempoConfidence:number|null;
  key:string|null; mode:"major"|"minor"|null; keyConfidence:number|null; keyTuningCents:number|null; keySegmentAgreement:number|null; keyCandidates:Array<{key:string;mode:"major"|"minor";score:number}>; tonalResolution:TonalResolution; tuningEvidenceWindows:number; keyAnalysisFftButterflyCount:number; limitations:string[];
- loudnessLufs:number|null; loudnessRangeLu?:number|null; truePeakDbfs?:number|null; rmsLevelDbfs:number; rmsEnergy:number; dynamicRangeDb:number; spectralCentroidHz:number; spectralBandwidthHz:number;
+ loudnessLufs:number|null; loudnessRangeLu?:number|null; truePeakDbfs?:number|null; energyOverTime?:Array<{timeSeconds:number;value:number}>; rmsLevelDbfs:number; rmsEnergy:number; dynamicRangeDb:number; spectralCentroidHz:number; spectralBandwidthHz:number;
  spectralRolloffHz:number; zeroCrossingRate:number; moodTags:string[]; genreContext:string[]; genreClassification?: GenreFusionResult;
 }
 const EPSILON=1e-12;
@@ -345,6 +345,14 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
  const p10=Math.max(EPSILON,percentile(frames,0.1)),p95=Math.max(p10,percentile(frames,0.95)),tempo=estimateTempo(a,rate),key=estimateKey(a,rate,tempo.downbeatCandidateTimesSeconds),independentKey:IndependentKeyEstimate=estimateGoertzelKey(a,rate),independentKeyDisagrees=key.key!==null&&independentKey.key!==null&&(key.key!==independentKey.key||key.mode!==independentKey.mode);
  const downbeatOffsetSeconds=tempo.bpm===null?0:(tempo.downbeatCandidateTimesSeconds.find(time=>Number.isFinite(time)&&time>=0)??0);
  const vocalArrangementAnalysis=buildVocalAndSectionPageData(a,rate,1,tempo.bpm,downbeatOffsetSeconds);
+ const energyOverTime:Array<{timeSeconds:number;value:number}>=[];
+ if(rate>0)for(let start=0;start<a.length;start+=rate){
+  const end=Math.min(a.length,start+rate);
+  let sumSquares=0;
+  for(let i=start;i<end;i++)sumSquares+=a[i]! * a[i]!;
+  const windowRms=Math.sqrt(sumSquares/Math.max(1,end-start));
+  energyOverTime.push({timeSeconds:(start+end)/(2*rate),value:20*Math.log10(Math.max(EPSILON,windowRms))});
+ }
  const relativeMajorMinorAmbiguity=key.tonalResolution.reasonCodes.includes("RELATIVE_MAJOR_MINOR_AMBIGUITY")
   || classifyRelativeMajorMinorAmbiguity(key,independentKey);
  // Independent disagreement is retained as a diagnostic; the deterministic
@@ -366,7 +374,7 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
   vocalArrangementAnalysis,
   bpm:tempo.bpm,tempoCandidateBpm:tempo.topCandidateBpm,alternateTempo:tempo.alternateTempo,tempoConfidence:tempo.confidence,
   key:resolvedKey.key,mode:resolvedKey.mode,keyConfidence:resolvedKey.confidence,keyTuningCents:resolvedKey.tuningCents,keySegmentAgreement:resolvedKey.segmentAgreement,keyCandidates:resolvedKey.topCandidates,tonalResolution:resolvedKey.tonalResolution,tuningEvidenceWindows:resolvedKey.tuningEvidenceWindows,keyAnalysisFftButterflyCount:resolvedKey.fftButterflyCount,limitations,
-  loudnessLufs:null,rmsLevelDbfs:20*Math.log10(Math.max(EPSILON,energy)),rmsEnergy:energy,
+  loudnessLufs:null,energyOverTime,rmsLevelDbfs:20*Math.log10(Math.max(EPSILON,energy)),rmsEnergy:energy,
   // Legacy field name retained for storage compatibility: p95/p10 RMS envelope spread, not conventional mastering dynamic range or EBU LRA.
   dynamicRangeDb:20*Math.log10(p95/p10),spectralCentroidHz:centroid,spectralBandwidthHz:bandwidth,
   spectralRolloffHz:rolloff,zeroCrossingRate:crossings/Math.max(1,a.length-1),
