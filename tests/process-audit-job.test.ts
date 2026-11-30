@@ -135,7 +135,9 @@ describe("processAuditJob", () => {
         expect(input.evidence).not.toHaveProperty("playlistDiscovery");
         expect(input.evidence).toMatchObject({
           auditType: "MASTER-BASED AUDIT",
-          metadataSourcesChecked: ["musicbrainz", "id3", "filename"],
+          metadataSourcesChecked: isrcLookupMode === "timeout"
+            ? ["id3", "filename"]
+            : ["musicbrainz", "id3", "filename"],
           metadataSourcesUnavailable: [{ provider: "audd", status: "not_configured", reason: "AudD recognition is not configured." }],
           artist: "Embedded Artist",
           title: "Embedded Title",
