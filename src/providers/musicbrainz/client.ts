@@ -130,9 +130,14 @@ async function acquireRateLimitSlot(signal?: AbortSignal): Promise<void> {
     const delay = Math.max(0, 1_000 - (Date.now() - lastRequestStartedAt));
     if (delay > 0) {
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, delay);
+        const cleanup = () => signal?.removeEventListener("abort", abort);
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve();
+        }, delay);
         const abort = () => {
           clearTimeout(timer);
+          cleanup();
           reject(signal?.reason ?? new Error("MusicBrainz request aborted"));
         };
         signal?.addEventListener("abort", abort, { once: true });
@@ -144,6 +149,26 @@ async function acquireRateLimitSlot(signal?: AbortSignal): Promise<void> {
   } finally {
     release();
   }
+}
+
+async function lookupReleaseLabel(releaseId: string, signal?: AbortSignal): Promise<string | null> {
+  await acquireRateLimitSlot(signal);
+  const url = new URL(`${API_BASE}/release/${encodeURIComponent(releaseId)}`);
+  url.searchParams.set("inc", "labels");
+  url.searchParams.set("fmt", "json");
+  const response = await fetch(url, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": musicBrainzUserAgent(),
+    },
+    signal,
+    redirect: "error",
+  });
+  if (!response.ok) {
+    throw new Error(`MusicBrainz release-label lookup failed with HTTP ${response.status}`);
+  }
+  const payload = await response.json() as Record<string, unknown>;
+  return firstLabel(payload);
 }
 
 export class MusicBrainzClient {
@@ -171,8 +196,23 @@ export class MusicBrainzClient {
     }
     const payload = await response.json() as { recordings?: unknown };
     if (!Array.isArray(payload.recordings)) return [];
-    return payload.recordings
+    const recordings = payload.recordings
       .map(normalizeRecording)
       .filter((recording): recording is MusicBrainzRecordingEvidence => recording !== null);
+
+    // Release labels are not part of the ISRC lookup response. Enrich only a
+    // single, unambiguous recording with a single release; never guess which
+    // release/label belongs to an ambiguous ISRC. This second call is separately
+    // rate-limited and best-effort so label-service failure cannot erase a
+    // valid recording identity.
+    if (recordings.length === 1 && recordings[0].releases.length === 1 && !recordings[0].releases[0].label) {
+      try {
+        const label = await lookupReleaseLabel(recordings[0].releases[0].releaseId, signal);
+        if (label) recordings[0].releases[0] = { ...recordings[0].releases[0], label };
+      } catch (error) {
+        if (signal?.aborted) throw signal.reason ?? error;
+      }
+    }
+    return recordings;
   }
 }
