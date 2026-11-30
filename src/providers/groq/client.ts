@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails.js";
-import { GROQ_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter } from "../token-per-minute-limiter.js";
+import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 
 export const GROQ_PROMPT_VERSION = "audit-ar-v11-balanced-8000-tpm-2026-11-30";
@@ -368,7 +368,7 @@ export const GEMINI_ASSESSMENT_TIMEOUT_MS = 3 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;
 const MAX_GROQ_COMPLETION_TOKENS = 2000; // Bounded output ceiling; the 8,000-token default leaves the rest for input.
-const MAX_SHARED_PROVIDER_TOTAL_TOKENS = 7000; // Gemini's independent shared request budget.
+const MAX_GEMINI_TOTAL_TOKENS = GEMINI_TPM_EFFECTIVE_BUDGET; // Gemini input + completion share its independent effective 8,000-token budget.
 const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET; // Groq input + reserved completion share the effective request budget (8,000 default).
 const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
   narrative: 850, positioning: 550, release: 500, "evidence-score": 1000,
@@ -1135,7 +1135,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       provider: providerName, event: "completion_budget_recovery", group: groupName,
       reason: completionTruncated ? "completion_truncated" : "content_validation_repair",
       previousBudget, nextBudget, maxCompletionTokens,
-      maxTotalTokens: MAX_SHARED_PROVIDER_TOTAL_TOKENS,
+      maxTotalTokens: MAX_GEMINI_TOTAL_TOKENS,
     }));
   };
 
@@ -1199,7 +1199,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     let estimatedInputTokens = estimatePromptInputTokens(messages, requestBody.response_format);
     const sectionOutputBudget = adaptiveCompletionTokenBudget;
     const sharedTotalBudgetApplies = providerName === "groq" || providerName === "gemini";
-    const maxTotalTokens = providerName === "groq" ? MAX_GROQ_TOTAL_TOKENS : MAX_SHARED_PROVIDER_TOTAL_TOKENS;
+    const maxTotalTokens = providerName === "groq" ? MAX_GROQ_TOTAL_TOKENS : MAX_GEMINI_TOTAL_TOKENS;
     const targetInputTokens = maxTotalTokens
       - Math.max(MIN_COMPLETION_TOKENS, sectionOutputBudget)
       - (groupName === "narrative" && attempt === 0 ? NARRATIVE_INITIAL_HEADROOM_TOKENS : 0);
@@ -1319,8 +1319,9 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       signal?.throwIfAborted();
       // Each retry is a new provider request and must consume its own rolling TPM reservation.
       tokenReservation = null;
-      if (providerName === "groq" && process.env.NODE_ENV !== "test") {
-        tokenReservation = await sharedGroqTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
+      if (process.env.NODE_ENV !== "test") {
+        if (providerName === "groq") tokenReservation = await sharedGroqTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
+        else if (providerName === "gemini") tokenReservation = await sharedGeminiTokenLimiter.acquire(enforcedInputTokens + completionTokenBudget, sleepImpl, signal);
       }
       const requestTimeoutSignal = AbortSignal.timeout(requestTimeoutMs);
       const requestSignal = signal
@@ -1529,14 +1530,14 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const actualUsage = payload.usage && [payload.usage.prompt_tokens, payload.usage.completion_tokens, payload.usage.total_tokens].some(value => typeof value === "number")
       ? { status: "reported" as const, promptTokens: payload.usage.prompt_tokens ?? null, completionTokens: payload.usage.completion_tokens ?? null, totalTokens: payload.usage.total_tokens ?? null, ...reasoningUsage }
       : { status: "unavailable" as const, promptTokens: null, completionTokens: null, totalTokens: null, ...reasoningUsage };
-    if (providerName === "groq" && tokenReservation && actualUsage.status === "reported") {
+    if ((providerName === "groq" || providerName === "gemini") && tokenReservation && actualUsage.status === "reported") {
       const actualTokens = actualUsage.totalTokens
         ?? (actualUsage.promptTokens !== null && actualUsage.completionTokens !== null
           ? actualUsage.promptTokens + actualUsage.completionTokens
           : null);
       if (actualTokens !== null) {
         const reservedTokens = enforcedInputTokens + completionTokenBudget;
-        sharedGroqTokenLimiter.settle(tokenReservation, actualTokens);
+        (providerName === "gemini" ? sharedGeminiTokenLimiter : sharedGroqTokenLimiter).settle(tokenReservation, actualTokens);
         console.info(JSON.stringify({
           provider: providerName, event: "token_reservation_reconciled", group: groupName,
           reservedTokens, actualTokens, releasedTokens: Math.max(0, reservedTokens - actualTokens),
