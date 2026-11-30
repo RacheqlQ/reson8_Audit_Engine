@@ -7,6 +7,9 @@ import { isPdf } from "../reports/pdf-output.js";
 import type { SonicDnaFeatures } from "../audio/sonic-dna.js";
 import { parseRealMasterAuditContract, buildUnavailableMetric, requireRealMasterInput, type RealMasterAuditContract } from "../audio/real-master-contract.js";
 import { analyzePcmWithTimeout } from "../audio/sonic-dna-worker-client.js";
+import { analyzeVocalsWithTimeout, VOCAL_ANALYSIS_TIMEOUT_MS } from "../audio/vocal-analysis-worker-client.js";
+import { applyVocalStemAnalysis } from "../audio/vocal-arrangement-analysis.js";
+import { unavailableVocalAnalysis, type VocalAnalysisResult } from "../audio/vocal-analysis.js";
 import { fuseGenreEvidence, type ProviderGenreTags } from "../genre/fusion.js";
 import { DEFAULT_GENRE_MODEL } from "../genre/model.js";
 import type { TrackIdentity } from "../metadata/MetadataEngine.js";
@@ -63,6 +66,12 @@ export interface AuditProcessorDependencies {
   ): Promise<void>;
   decode(bytes: Uint8Array, mimeType?: string, signal?: AbortSignal): Promise<{ samples: Float32Array; sampleRate: number; channels: number; loudnessLufs?: number | null; loudnessRangeLu?: number | null; truePeakDbfs?: number | null }>;
   saveSonicDna(jobId: string, claimToken: string, dna: SonicDnaFeatures, signal?: AbortSignal): Promise<void>;
+  analyzeVocals?(
+    samples: Float32Array,
+    sampleRate: number,
+    channels: number,
+    signal?: AbortSignal,
+  ): Promise<VocalAnalysisResult>;
   generateAssessment(input: {
     evidence: Record<string, unknown>;
     sonicDna: Record<string, unknown> | null;
@@ -683,11 +692,74 @@ export async function processAuditJob(
         channels: decoded.channels,
         durationSeconds: Math.floor(decoded.samples.length / Math.max(1, decoded.channels)) / decoded.sampleRate,
       };
-      // Persist the completed measurement before optional, memory-intensive vocal
-      // separation. A worker OOM during vocal analysis must not erase Sonic DNA.
+      // Persist the core Sonic DNA first. Vocal separation runs in its own bounded
+      // worker so a model download/inference failure cannot discard the core audit.
       await awaitWithStage(deps, "sonic_dna_persist", 15_000, (signal) =>
         deps.saveSonicDna(jobId, job.claimToken, masterDna!, signal),
       );
+
+      let vocalStem: VocalAnalysisResult;
+      try {
+        vocalStem = await awaitWithStage(
+          deps,
+          "vocal_analysis",
+          VOCAL_ANALYSIS_TIMEOUT_MS + 10_000,
+          (signal) => (deps.analyzeVocals ?? ((pcm, rate, channelCount, stageSignal) =>
+            analyzeVocalsWithTimeout(pcm, rate, channelCount, VOCAL_ANALYSIS_TIMEOUT_MS, stageSignal)))(
+              decoded.samples, decoded.sampleRate, decoded.channels, signal,
+            ),
+          false,
+        );
+      } catch (error) {
+        if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+        vocalStem = unavailableVocalAnalysis(
+          error instanceof Error ? error.message.slice(0, 240) : "Vocal separation did not complete.",
+        );
+        console.warn(JSON.stringify({
+          worker: "audit",
+          event: "vocal_analysis_unavailable",
+          reason: vocalStem.reason ?? "Vocal separation did not complete.",
+        }));
+      }
+
+      const currentDna = masterDna!;
+      const vocalArrangementAnalysis = currentDna.vocalArrangementAnalysis
+        ? applyVocalStemAnalysis(currentDna.vocalArrangementAnalysis, vocalStem)
+        : currentDna.vocalArrangementAnalysis;
+      masterDna = {
+        ...currentDna,
+        vocalStemAnalysis: vocalStem,
+        ...(vocalArrangementAnalysis ? { vocalArrangementAnalysis } : {}),
+        vocalFeatures: {
+          ...currentDna.vocalFeatures,
+          ...(vocalArrangementAnalysis ?? {}),
+          vocalStemAnalysis: vocalStem,
+        },
+      };
+      console.info(JSON.stringify({
+        worker: "audit",
+        event: "vocal_analysis_result",
+        status: vocalStem.status,
+        voicePresence: vocalStem.voicePresence,
+        method: vocalStem.method,
+        activitySegments: vocalStem.activitySegments.length,
+        pitchTrackPoints: vocalStem.pitch.track.length,
+      }));
+      // The first Sonic DNA save is already durable. A second save enriches it
+      // with the stem result; failure here must not fail the audit or erase core DNA.
+      try {
+        await awaitWithStage(deps, "vocal_analysis_persist", 15_000, (signal) =>
+          deps.saveSonicDna(jobId, job.claimToken, masterDna!, signal),
+          false,
+        );
+      } catch (error) {
+        if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+        console.warn(JSON.stringify({
+          worker: "audit",
+          event: "vocal_analysis_persist_failed",
+          error: error instanceof Error ? error.message.slice(0, 200) : "Vocal analysis persistence failed.",
+        }));
+      }
     }
 
     let catalogRecognition: AuditRecognition | null = null;
