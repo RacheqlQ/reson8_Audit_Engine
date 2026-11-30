@@ -257,7 +257,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
       vocalActivityIntervals: [{ startSeconds: 0.4, endSeconds: 1.2 }],
     });
     expect(result.inferredSections).toEqual(base.inferredSections);
-    expect(result.vocalStemAnalysis).toEqual(stem);
+    expect(result.vocalModel?.artifactSha256).toBe("a".repeat(64));
   });
 
   it("retains mixed-master vocal proxy when separated-stem analysis is unavailable", () => {
