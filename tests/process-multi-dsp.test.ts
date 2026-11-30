@@ -86,10 +86,15 @@ describe("multi-DSP audit processing", () => {
       metadataSourcesChecked: ["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"],
 
     });
-    expect(assessmentEvidence?.catalogSources).toHaveLength(4);
-    expect((assessmentEvidence?.catalogSources as Array<{ platform: string }>).map((source) => source.platform))
-      .toEqual(["apple_music", "deezer", "tidal", "youtube_music"]);
+    expect(assessmentEvidence?.catalogSources).toHaveLength(5);
+    expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).map((source) => source.platform))
+      .toEqual(["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
+    expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).at(-1))
+      .toMatchObject({ platform: "musicbrainz", status: "partial" });
     expect(assessmentEvidence?.metadataSourcesChecked).toContain("musicbrainz");
+    expect((assessmentEvidence?.metadataSourcesChecked as string[]).filter((provider) => provider === "musicbrainz")).toHaveLength(1);
+    expect(new Set(assessmentEvidence?.metadataSourcesChecked as string[]).size)
+      .toBe((assessmentEvidence?.metadataSourcesChecked as string[]).length);
     expect(assessmentCatalogMetadata?.artist).toBeNull();
     expect(assessmentCatalogMetadata?.identity).toMatchObject({ artist: null });
     expect(assessmentEvidence?.sourceProviders).not.toContain("spotify");
