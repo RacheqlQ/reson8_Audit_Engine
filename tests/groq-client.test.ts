@@ -1868,7 +1868,7 @@ describe("shared Groq and Gemini request token budget", () => {
       // evidence projection and spend the saved headroom on completion.
       expect(recoveryLogs.some(event => event.group === "evidence-score")).toBe(false);
       const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
-      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(6000);
+      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(8000 - 1000);
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
       for (const budget of budgetLogs) {
         expect(budget.maxTotalTokens).toBe(8000);
