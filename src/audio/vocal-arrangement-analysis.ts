@@ -1,3 +1,4 @@
+import type { VocalAnalysisResult } from "./vocal-analysis.js";
 export type VocalActivityInterval = { startSeconds: number; endSeconds: number };
 export type InferredArrangementSection = {
   index: number;
@@ -31,7 +32,7 @@ export type AnalysisWindow = {
 };
 export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
-  provenance: "SIGNAL_DERIVED_NO_STEM_WORKER";
+  provenance: "SIGNAL_DERIVED_NO_STEM_WORKER" | "SIGNAL_DERIVED_WITH_OPEN_UNMIX_VOCAL_STEM";
   method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION";
   analysisStatus: "MEASURED_SIGNAL" | "INSUFFICIENT_SIGNAL";
   vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED" | "LOW_VOCAL_ACTIVITY";
@@ -42,11 +43,16 @@ export type VocalArrangementAnalysis = {
   vocalActivityIntervals: VocalActivityInterval[];
   inferredSections: InferredArrangementSection[];
   detectedTransitions: DetectedArrangementTransition[];
+  sectionEnergyProfile?: Array<{ startSeconds: number; endSeconds: number; meanRmsDbfs: number | null; normalizedEnergy: number | null }>;
   analysisWindowCount: number;
   activeWindowCount: number;
   analysisReason: string;
   labelBasis: string;
   limitations: string[];
+  vocalSource?: "MIXED_MASTER_SIGNAL_PROXY" | "SEPARATED_VOCAL_STEM";
+  vocalSeparationStatus?: "ANALYZED" | "UNAVAILABLE" | "INSUFFICIENT_EVIDENCE";
+  vocalMethod?: "MIXED_MASTER_SIGNAL_PROXY" | "open_unmix_umxhq_vocal_stem" | "not_run";
+  vocalModel?: VocalAnalysisResult["model"];
 };
 
 const FFT_SIZE = 2048;
@@ -208,10 +214,11 @@ function median(values: number[]): number {
   return result ?? 0;
 }
 
-function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
- const safeTempo=Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220?tempoBpm:100;
- const phraseSeconds=240/safeTempo;
- const rawOffset=Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
+function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm?:number,downbeatOffsetSeconds=0){
+ const hasConfirmedTempo=Number.isFinite(tempoBpm)&&tempoBpm!>=40&&tempoBpm!<=220;
+ // Without a confirmed tempo/downbeat, use coarse 8-second acoustic blocks rather than inventing a 100-BPM musical grid.
+ const phraseSeconds=hasConfirmedTempo?240/tempoBpm!:8;
+ const rawOffset=hasConfirmedTempo&&Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
  const anchorSeconds=rawOffset%phraseSeconds;
  const gridStartSeconds=anchorSeconds+Math.floor((0-anchorSeconds)/phraseSeconds)*phraseSeconds;
  const phrases:Array<{startSeconds:number;endSeconds:number;features:number[];windows:AnalysisWindow[]}>= [];
@@ -236,7 +243,7 @@ function checkerboardNovelty(similarity:number[][],index:number,halfWidth=2):num
  return sameCount&&crossCount?same/sameCount-cross/crossCount:0;
 }
 function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>features.map(b=>Math.max(0,1-cosineDistance(a,b))));}
-function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
+function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm?:number,downbeatOffsetSeconds=0){
  const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
  const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,2));
@@ -261,7 +268,16 @@ function sectionSignature(windows:AnalysisWindow[]):number[]{
 function assignSectionLabels(sections:InferredArrangementSection[],windows:AnalysisWindow[]):void{
  const groups=sections.map(section=>windows.filter(window=>window.startSeconds>=section.startSeconds&&window.startSeconds<section.endSeconds));
  if(sections.length===1){sections[0]!.label="Section 1";return;}
- sections[0]!.label="Intro";sections[sections.length-1]!.label="Outro";
+ const totalDuration=sections[sections.length-1]!.endSeconds-sections[0]!.startSeconds;
+ const meanEnergy=(group:AnalysisWindow[])=>group.reduce((sum,window)=>sum+window.rmsDbfs,0)/Math.max(1,group.length);
+ const vocalShare=(group:AnalysisWindow[])=>group.filter(window=>window.vocalActivity).length/Math.max(1,group.length);
+ const first=sections[0]!,last=sections[sections.length-1]!,firstGroup=groups[0]!,lastGroup=groups[groups.length-1]!;
+ const introEvidence=first.endSeconds-first.startSeconds<=totalDuration*.16
+  &&meanEnergy(firstGroup)<=meanEnergy(groups[1]!)-3&&vocalShare(firstGroup)<=.12;
+ const outroEvidence=last.endSeconds-last.startSeconds<=totalDuration*.16
+  &&meanEnergy(lastGroup)<=meanEnergy(groups[groups.length-2]!)-4&&vocalShare(lastGroup)<=.12;
+ if(introEvidence)first.label="Intro";
+ if(outroEvidence)last.label="Outro";
  const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.index>0&&item.index<sections.length-1);
  if(!inner.length)return;
  const activity=(group:AnalysisWindow[])=>group.filter(window=>window.vocalActivity).length/Math.max(1,group.length);
@@ -292,12 +308,12 @@ function assignSectionLabels(sections:InferredArrangementSection[],windows:Analy
   else if(item.index>1&&item.index<sections.length-2&&(Math.max(prevDistance,nextDistance)>=.25||a>=.08))item.section.label="Bridge";
  }
 }
-export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100,downbeatOffsetSeconds=0):{
- sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
+export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm?:number,downbeatOffsetSeconds=0):{
+ sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];sectionEnergyProfile:Array<{startSeconds:number;endSeconds:number;meanRmsDbfs:number|null;normalizedEnergy:number|null}>;
 }{
  const duration=Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:0;
- if(!duration)return {sections:[],transitions:[]};
- if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true}],transitions:[]};
+ if(!duration)return {sections:[],transitions:[],sectionEnergyProfile:[]};
+ if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true}],transitions:[],sectionEnergyProfile:[{startSeconds:0,endSeconds:duration,meanRmsDbfs:null,normalizedEnergy:null}]};
  const grid=phraseBoundaryCandidates(windows,duration,tempoBpm,downbeatOffsetSeconds),boundaries=[0,...grid.boundaries.filter(time=>time>0&&time<duration),duration];
  const rawSections:InferredArrangementSection[]=boundaries.slice(0,-1).map((start,index)=>({index:index+1,label:"Section "+(index+1),startSeconds:start,endSeconds:boundaries[index+1]!,provisional:true}));
  assignSectionLabels(rawSections,windows);
@@ -311,7 +327,107 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
   else if(before&&after&&after.rmsDbfs-before.rmsDbfs<=-4)reason="Energy drop";
   return {id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,reason};
  });
- return {sections,transitions};
+ const sectionEnergyProfile=sections.map(section=>{
+  const group=windows.filter(window=>window.startSeconds>=section.startSeconds&&window.startSeconds<section.endSeconds);
+  const meanRmsDbfs=group.length?group.reduce((sum,window)=>sum+window.rmsDbfs,0)/group.length:null;
+  return {startSeconds:section.startSeconds,endSeconds:section.endSeconds,meanRmsDbfs:meanRmsDbfs===null?null:Number(meanRmsDbfs.toFixed(1)),normalizedEnergy:null as number|null};
+ });
+ const measured=sectionEnergyProfile.map(item=>item.meanRmsDbfs).filter((value):value is number=>value!==null);
+ const minEnergy=measured.length?Math.min(...measured):null,maxEnergy=measured.length?Math.max(...measured):null;
+ for(const item of sectionEnergyProfile){
+  item.normalizedEnergy=item.meanRmsDbfs===null||minEnergy===null||maxEnergy===null?null:maxEnergy===minEnergy ? 0.5 : Number(((item.meanRmsDbfs-minEnergy)/(maxEnergy-minEnergy)).toFixed(3));
+ }
+ return {sections,transitions,sectionEnergyProfile};
+}
+
+export function applyVocalStemAnalysis(
+  arrangement: VocalArrangementAnalysis,
+  stem: VocalAnalysisResult,
+): VocalArrangementAnalysis {
+  if (stem.status !== "analyzed") {
+    return {
+      ...arrangement,
+      vocalSource: "MIXED_MASTER_SIGNAL_PROXY",
+      vocalSeparationStatus: stem.status === "insufficient_evidence" ? "INSUFFICIENT_EVIDENCE" : "UNAVAILABLE",
+      vocalMethod: "not_run",
+      vocalModel: stem.model,
+      limitations: [...new Set([...arrangement.limitations, ...stem.limitations])],
+    };
+  }
+
+  const intervals = stem.activitySegments
+    .filter(segment => Number.isFinite(segment.startSeconds) && Number.isFinite(segment.endSeconds) && segment.endSeconds > segment.startSeconds)
+    .map(segment => ({ startSeconds: Math.max(0, segment.startSeconds), endSeconds: Math.max(0, segment.endSeconds) }));
+  const vocalPresencePct = stem.vocalActivityRatio === null
+    ? 0
+    : Number((Math.max(0, Math.min(1, stem.vocalActivityRatio)) * 100).toFixed(1));
+  const activeWindowCount = Math.round(arrangement.analysisWindowCount * vocalPresencePct / 100);
+  const detectedTransitions = arrangement.detectedTransitions.map(transition => {
+    const time = transition.timestampSeconds;
+    const beforeActive = intervals.some(interval => interval.startSeconds < time && interval.endSeconds > time - 1.2);
+    const afterActive = intervals.some(interval => interval.startSeconds < time + 1.2 && interval.endSeconds > time);
+    if (!beforeActive && afterActive) {
+      const appearedEarlier = intervals.some(interval => interval.endSeconds <= time - 1.2);
+      return { ...transition, reason: appearedEarlier ? "Vocal re-entry" as const : "Vocal onset" as const };
+    }
+    if (beforeActive && !afterActive) return { ...transition, reason: "Vocal offset" as const };
+    if (transition.reason === "Vocal onset" || transition.reason === "Vocal re-entry" || transition.reason === "Vocal offset") {
+      return { ...transition, reason: "Spectral change" as const };
+    }
+    return transition;
+  });
+  const vocalEvents: DetectedArrangementTransition[] = [];
+  for (const interval of intervals) {
+    const appearedEarlier = intervals.some(other => other.endSeconds <= interval.startSeconds - 1.2);
+    if (interval.startSeconds > 0.1 && !detectedTransitions.some(item => Math.abs(item.timestampSeconds - interval.startSeconds) <= 1.2)) {
+      vocalEvents.push({
+        id: "TV" + (vocalEvents.length + 1),
+        timestampSeconds: interval.startSeconds,
+        fromLabel: appearedEarlier ? "Vocal break" : "No vocal activity",
+        toLabel: appearedEarlier ? "Vocal re-entry" : "Vocal activity",
+        reason: appearedEarlier ? "Vocal re-entry" : "Vocal onset",
+      });
+    }
+    const duration = arrangement.inferredSections.at(-1)?.endSeconds ?? interval.endSeconds;
+    if (interval.endSeconds < duration - 0.1 && !detectedTransitions.some(item => Math.abs(item.timestampSeconds - interval.endSeconds) <= 1.2)) {
+      vocalEvents.push({
+        id: "TV" + (vocalEvents.length + 1),
+        timestampSeconds: interval.endSeconds,
+        fromLabel: "Vocal activity",
+        toLabel: "Vocal break",
+        reason: "Vocal offset",
+      });
+    }
+  }
+  const mergedTransitions = [...detectedTransitions, ...vocalEvents]
+    .sort((left, right) => left.timestampSeconds - right.timestampSeconds)
+    .slice(0, 32)
+    .map((transition, index) => ({ ...transition, id: "T" + (index + 1) }));
+
+  return {
+    ...arrangement,
+    provenance: "SIGNAL_DERIVED_WITH_OPEN_UNMIX_VOCAL_STEM",
+    vocalSource: "SEPARATED_VOCAL_STEM",
+    vocalSeparationStatus: "ANALYZED",
+    vocalMethod: stem.method,
+    vocalModel: stem.model,
+    analysisStatus: "MEASURED_SIGNAL",
+    vocalActivityStatus: stem.voicePresence === "likely_present"
+      ? "SIGNAL_ACTIVITY_DETECTED"
+      : stem.voicePresence === "not_detected" ? "LOW_VOCAL_ACTIVITY" : arrangement.vocalActivityStatus,
+    vocalPresencePct,
+    vocalBandEnergyDbfs: stem.vocalStemRmsDbfs,
+    vocalMedianF0Hz: stem.pitch.medianHz,
+    vocalF0RangeHz: stem.pitch.lowerHz !== null && stem.pitch.upperHz !== null
+      ? { p10: stem.pitch.lowerHz, p90: stem.pitch.upperHz }
+      : null,
+    vocalActivityIntervals: intervals,
+    activeWindowCount,
+    detectedTransitions: mergedTransitions,
+    analysisReason: "Vocal activity, energy and pitch were measured from a separated Open-Unmix vocal stem. Voice presence is a conservative stem-based interpretation, not a calibrated probability.",
+    labelBasis: arrangement.labelBasis + " Vocal activity intervals and vocal transition cues use the separated Open-Unmix stem where analysis completed.",
+    limitations: [...new Set([...arrangement.limitations.filter(item => !item.startsWith("No source separation")), ...stem.limitations])],
+  };
 }
 
 function melFrequency(hz:number):number{return 2595*Math.log10(1+hz/700);}
@@ -377,7 +493,7 @@ function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
-export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm?: number, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds);
 }
 
@@ -385,7 +501,7 @@ export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: 
  * Zero-cost whole-master signal analysis. Vocal-band activity and F0 are
  * inferred proxies: periodic instruments can satisfy the same thresholds.
  */
-export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm?: number, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
@@ -447,11 +563,12 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalActivityIntervals: intervals,
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
+    sectionEnergyProfile: arrangement.sectionEnergyProfile,
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: activityDetected
       ? "Percentage counts windows exceeding provisional 250–3500 Hz band-salience and spectral-harmonicity thresholds; it is not a calibrated probability of human vocals."
       : "No windows crossed the provisional 250–3500 Hz salience and harmonicity thresholds; vocal-band activity is low or undetermined.",
-    labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Labels use track position and repeated-section similarity; all labels are provisional.",
+    labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Intro/Outro labels require short edge sections plus measured energy and vocal-state evidence; repeated-section labels remain provisional hypotheses.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "No source separation or human-voice classifier is used; singing versus rap, lead versus backing, singer count, lyrics and delivery quality are not determined.",

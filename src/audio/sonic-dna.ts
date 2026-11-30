@@ -1,3 +1,4 @@
+import type { VocalAnalysisResult } from "./vocal-analysis.js";
 import { estimateKey, MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT, type KeyEstimate } from "./key-estimation.js";
 import type { TonalResolution } from "./tonal-resolution.js";
 import { estimateGoertzelKey, estimateLowFrequencyEnvelopeTempo, type IndependentKeyEstimate, type IndependentTempoEstimate } from "./independent-estimators.js";
@@ -29,7 +30,7 @@ export interface TempoEstimate {
 }
 export interface SonicDnaFeatures {
  acousticFeatureProfile:AcousticFeatureProfile;
- sampleRate:number; channels:number; durationSeconds:number; rhythmFeatures:Record<string,unknown>; harmonicFeatures:Record<string,unknown>; vocalFeatures:Record<string,unknown>; vocalArrangementAnalysis?:VocalArrangementAnalysis; bpm:number|null; tempoCandidateBpm:number|null; alternateTempo:number|null; tempoConfidence:number|null;
+ sampleRate:number; channels:number; durationSeconds:number; rhythmFeatures:Record<string,unknown>; harmonicFeatures:Record<string,unknown>; vocalFeatures:Record<string,unknown>; vocalArrangementAnalysis?:VocalArrangementAnalysis; vocalStemAnalysis?:VocalAnalysisResult; bpm:number|null; tempoCandidateBpm:number|null; alternateTempo:number|null; tempoConfidence:number|null;
  key:string|null; mode:"major"|"minor"|null; keyConfidence:number|null; keyTuningCents:number|null; keySegmentAgreement:number|null; keyCandidates:Array<{key:string;mode:"major"|"minor";score:number}>; tonalResolution:TonalResolution; tuningEvidenceWindows:number; keyAnalysisFftButterflyCount:number; limitations:string[];
  loudnessLufs:number|null; loudnessRangeLu?:number|null; truePeakDbfs?:number|null; rmsLevelDbfs:number; rmsEnergy:number; dynamicRangeDb:number; spectralCentroidHz:number; spectralBandwidthHz:number;
  spectralRolloffHz:number; zeroCrossingRate:number; moodTags:string[]; genreContext:string[]; genreClassification?: GenreFusionResult;
@@ -344,7 +345,7 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
  frames.sort((x,y)=>x-y);
  const p10=Math.max(EPSILON,percentile(frames,0.1)),p95=Math.max(p10,percentile(frames,0.95)),tempo=estimateTempo(a,rate),key=estimateKey(a,rate,tempo.downbeatCandidateTimesSeconds),independentKey:IndependentKeyEstimate=estimateGoertzelKey(a,rate),independentKeyDisagrees=key.key!==null&&independentKey.key!==null&&(key.key!==independentKey.key||key.mode!==independentKey.mode);
  const downbeatOffsetSeconds=tempo.downbeatCandidateTimesSeconds.find(time=>Number.isFinite(time)&&time>=0)??0;
- const vocalArrangementAnalysis=buildVocalAndSectionPageData(a,rate,1,tempo.bpm??tempo.topCandidateBpm??100,downbeatOffsetSeconds);
+ const vocalArrangementAnalysis=buildVocalAndSectionPageData(a,rate,1,tempo.bpm??undefined,tempo.bpm===null?0:downbeatOffsetSeconds);
  const relativeMajorMinorAmbiguity=key.tonalResolution.reasonCodes.includes("RELATIVE_MAJOR_MINOR_AMBIGUITY")
   || classifyRelativeMajorMinorAmbiguity(key,independentKey);
  // Independent disagreement is retained as a diagnostic; the deterministic

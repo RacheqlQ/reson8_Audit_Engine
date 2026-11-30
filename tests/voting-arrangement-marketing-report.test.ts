@@ -103,9 +103,12 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(proposal.summary).toContain("PROPOSED");
     expect(proposal.summary).toContain("Afrobeats");
     expect(proposal.summary).toContain("A minor · CONFIRMED");
-    expect(proposal.summary).toContain("relative energy envelope");
-    expect(proposal.summary).toContain("1 signal-derived vocal activity interval");
+    expect(proposal.summary).toContain("measured master energy contour");
+    expect(proposal.summary).toContain("1 mixed-master vocal-like interval");
     expect(proposal.segments[0].intensity).not.toBe(proposal.segments.at(-1)?.intensity);
+    expect(proposal.segments[0].emotion).toMatch(/restrained opening/i);
+    expect(proposal.segments[4]?.emotion).toMatch(/peak intensity/i);
+    expect(proposal.segments.at(-1)?.emotion).toMatch(/low-density space|pullback|creative contour/i);
     expect(proposal.segments[0].startPct).toBe(0);
     expect(proposal.segments.at(-1)?.endPct).toBeCloseTo(100, 5);
     expect(proposal.segments.map(segment => segment.label).join(" ")).toMatch(/hook|chorus/i);
@@ -116,4 +119,35 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(sample.getPageCount()).toBe(6);
     expect(full.getPageCount()).toBe(11);
   });
+  it("derives the proposed emotional arc from section RMS when no time-series chart is available", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.durationSeconds = 180;
+    input.sonicDna.energyOverTime = null;
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 30 },
+        { label: "Verse", startSeconds: 30, endSeconds: 60 },
+        { label: "Chorus", startSeconds: 60, endSeconds: 90 },
+        { label: "Bridge", startSeconds: 90, endSeconds: 120 },
+        { label: "Final chorus", startSeconds: 120, endSeconds: 150 },
+        { label: "Outro", startSeconds: 150, endSeconds: 180 },
+      ],
+      sectionEnergyProfile: [
+        { startSeconds: 0, endSeconds: 30, meanRmsDbfs: -28, normalizedEnergy: 0 },
+        { startSeconds: 30, endSeconds: 60, meanRmsDbfs: -22, normalizedEnergy: 0.35 },
+        { startSeconds: 60, endSeconds: 90, meanRmsDbfs: -12, normalizedEnergy: 1 },
+        { startSeconds: 90, endSeconds: 120, meanRmsDbfs: -26, normalizedEnergy: 0.12 },
+        { startSeconds: 120, endSeconds: 150, meanRmsDbfs: -10, normalizedEnergy: 1 },
+        { startSeconds: 150, endSeconds: 180, meanRmsDbfs: -30, normalizedEnergy: 0 },
+      ],
+      vocalActivityIntervals: [],
+      vocalPresencePct: 0,
+    };
+    const proposal = buildProposedArrangement(input);
+    expect(proposal.segments[0].emotion).toMatch(/restrained opening/i);
+    expect(proposal.segments.map(segment => segment.emotion).join(" ")).toMatch(/lift \/ rising momentum/i);
+    expect(proposal.segments.map(segment => segment.emotion).join(" ")).toMatch(/pullback \/ contrast/i);
+    expect(proposal.summary).toContain("measured master energy contour");
+  });
+
 });

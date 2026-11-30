@@ -113,6 +113,13 @@ describe("processAuditJob", () => {
           analysisStatus: "INSUFFICIENT_SIGNAL",
           vocalPresencePct: 0,
         });
+        if (dna.vocalStemAnalysis) {
+          expect(dna.vocalStemAnalysis).toMatchObject({ status: "unavailable" });
+          expect(dna.vocalArrangementAnalysis).toMatchObject({
+            vocalSource: "MIXED_MASTER_SIGNAL_PROXY",
+            vocalSeparationStatus: "UNAVAILABLE",
+          });
+        }
         expect(dna.sampleRate).toBe(44100);
         expect(dna.channels).toBe(2);
         expect(dna.durationSeconds).toBe(4 / 44100);
@@ -176,6 +183,7 @@ describe("processAuditJob", () => {
     expect(Number.isNaN(Date.parse(signalMeasurementTimestamp!))).toBe(false);
     expect(events).toEqual([
       "processing",
+      "dna-in-process",
       "dna-in-process",
       "recognition",
       "isrc-catalog-lookup",

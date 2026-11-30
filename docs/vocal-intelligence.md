@@ -2,27 +2,28 @@
 
 ## In-process PCM path
 
-The production audit pipeline derives vocal-band and arrangement descriptors directly from the decoded uploaded master. It does not invoke Demucs, Spleeter, Open-Unmix, an ONNX separation model, an external vocal worker, or an external PDF-render worker.
+The production audit pipeline derives time-resolved arrangement descriptors from the complete decoded uploaded master and runs pinned Open-Unmix UMX-HQ vocal separation in a dedicated in-process Node worker thread. This is full-track batch analysis during an audit, not live microphone monitoring. It does not add a separate Render service, external inference API, or external PDF-render worker.
 
-The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` and is called by the existing Sonic DNA PCM analysis after the tempo estimate is available:
+The mixed-master structural path is implemented in `src/audio/vocal-arrangement-analysis.ts` and is called by the existing Sonic DNA PCM analysis after tempo estimation. The separated-stem vocal path is implemented in `src/audio/vocal-separation.ts` and invoked after core Sonic DNA has been persisted:
 
 - Bounded mono PCM is processed in overlapping 2,048-sample Hann windows with a 1,024-sample hop.
 - A radix-2 FFT computes a median-filter harmonic/percussive mask from three-frame temporal medians and within-frame frequency medians, then estimates harmonic-band salience, 13 MFCC coefficients, six-band spectral contrast, chroma, centroid, rolloff and RMS descriptors.
-- Vocal activity requires harmonic-band salience, harmonicity, a 3 dB minimum harmonic-to-noise ratio (HNR), 300–3,400 Hz spectral-centroid and rolloff bounds, a local 2–8 Hz amplitude-envelope modulation cue, and a stable sampled F0 candidate track in the 80–450 Hz range. This is still a signal proxy, not a human-voice classifier.
-- Candidate F0 is estimated with lightweight autocorrelation in the 70–500 Hz range on selected active windows. The median and 10th–90th percentile range are reported only when enough candidates exist.
-- Contiguous active windows are merged into timestamped intervals.
-- Four-bar phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal activity. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries on the tempo-derived four-bar grid; accepted internal boundaries are separated by at least two phrases (eight bars). Repeated section signatures are clustered to propose recurring chorus/verse labels.
-- Section labels use deterministic repeated-cluster, energy and vocal-activity heuristics. They are always marked provisional and abstain to generic section labels when evidence is insufficient.
-- Work is bounded by the existing PCM analysis sample cap and a maximum of 96 pitch frames; no neural model weights are loaded.
+- When Open-Unmix completes, vocal activity intervals, stem RMS, energy share and F0 candidates are measured from the separated vocal stem. The model artifact is pinned by SHA-256, size-limited to 40 MiB, cached under the existing audio model cache, and run with bounded 20-second chunks and 2-second overlap. Stem-based voice presence is a conservative rule using energy share, active-frame ratio and periodic pitch evidence; it is not a trained human-voice classifier or calibrated probability. If separation is unavailable, the prior mixed-master signal proxy remains available and is explicitly labelled as such.
+- Stem F0 candidates are estimated with autocorrelation over 70–1,000 Hz using 40 ms frames, with a maximum of 512 sampled frames. The median, 10th–90th percentile range and bounded pitch track are retained as stem diagnostics; only the compact summary is passed into A&R evidence.
+- Vocal stem activity is grouped into timestamped intervals at 100 ms frame resolution, merging only short gaps. The mixed-master proxy remains the fallback when the stem is unavailable.
+- Structural phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal activity. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries. A four-bar grid is used only when the tempo estimate is confirmed; otherwise the analyzer uses coarse 8-second acoustic blocks and does not pretend those blocks are musical bars. Accepted beat-grid boundaries are separated by at least two phrases (eight bars). Repeated section signatures are clustered to propose recurring chorus/verse labels. Vocal-stem intervals replace mixed-master vocal cues for transition reasoning when separation succeeds.
+- Section labels use deterministic repeated-cluster, energy and vocal-activity heuristics. They are always marked provisional. Intro/Outro now require a short edge section plus a measured energy contrast and low vocal-activity share; track position alone is not enough. If repeated signatures or edge evidence are weak, generic section labels are retained.
+- `sectionEnergyProfile` stores the mean measured RMS level for each inferred section and a normalized within-track energy value. The proposed arrangement uses this profile when no time-indexed energy chart is available, so its lift/pullback/peak contour follows the analyzed master rather than a fixed emotional template.
+- Mixed-master structural analysis remains bounded by the existing PCM sample cap and 96 sampled F0 frames. Vocal separation runs in a separate worker thread with a 150-second bound and memory diagnostics. A separation timeout, model-download failure or inference error does not fail the audit: the persisted core Sonic DNA remains intact and the report explicitly falls back to mixed-master proxy cues.
 
 The persisted Sonic DNA fields are `vocalArrangementAnalysis` and the compatible `vocalFeatures` projection. The report uses the same data in the Executive Summary, A&R questions, SWOT, SMART actions, arrangement guidance and human listening checks.
 
 ## What the measurements mean
 
-- `vocalPresencePct` is the percentage of analysis windows that cross the configured 250–3,500 Hz salience and harmonicity thresholds. It is not a calibrated probability of human vocals.
-- `vocalBandEnergyDbfs` is an estimated whole-master vocal-band RMS descriptor.
-- `vocalMedianF0Hz` and `vocalF0RangeHz` are periodicity-derived F0 candidates from active windows, not validated singer pitches.
-- `vocalActivityIntervals` are timestamps where the signal proxy is active.
+- `vocalPresencePct` is the separated-stem active-frame ratio expressed as a percentage when Open-Unmix succeeds; otherwise it is the mixed-master proxy-window ratio. Neither is a calibrated probability of human vocals. `vocalSource` and `vocalSeparationStatus` identify which path supplied the report.
+- `vocalBandEnergyDbfs` is the separated-stem RMS when available, or the estimated whole-master vocal-band RMS on fallback.
+- `vocalMedianF0Hz` and `vocalF0RangeHz` are periodicity-derived candidates from the separated stem when available; they are not validated singer pitches.
+- `vocalActivityIntervals` are stem-derived timestamps when separation succeeds and mixed-master proxy timestamps otherwise.
 - `inferredSections` and `detectedTransitions` are structural hypotheses, not verified musical form.
 
 Periodic instruments, synths, guitars, bass harmonics and resonant percussion can satisfy similar thresholds. The system therefore does not assert that every active interval contains a human voice.
@@ -34,17 +35,17 @@ The report explicitly does not determine:
 - Lyrics, language, intelligibility, delivery quality or emotional intent.
 - Mix/master readiness, audience response or commercial performance.
 
-Human listening is required to confirm or revise each timestamp, F0 candidate and section label. No stem is created or claimed.
+Human listening is required to confirm or revise each timestamp, F0 candidate and section label. The report does not claim singing versus rap, lead versus backing, singer count, lyrics, delivery quality or emotional intent. Source separation can leak instruments or suppress difficult vocal material.
 
 ## Runtime and deployment boundary
 
-The queue worker calls the in-process Sonic DNA analysis and persists its result before A&R assessment and PDF generation. The optional `ENABLE_VOCAL_ANALYSIS` stem-separation hook has been removed from the production worker dependency path. Legacy separation modules and package entries are not invoked by this pipeline.
+The queue worker calls in-process Sonic DNA analysis, persists that core result, then invokes the existing vocal-separation worker thread and persists its compact vocal/arrangement summary before A&R assessment and PDF generation. The 35.6 MB Open-Unmix model is downloaded only when the worker cache misses, verified against its pinned SHA-256, and stored in the existing model cache. No additional Render service, external inference API, database migration, or new dependency is introduced.
 
 The report continues to use the existing PDF renderer and the existing Full/Sample page allocations. No additional page, external render service, database migration, Render configuration change or secret change is required by this implementation.
 
 ## Verification
 
-Unit tests cover F0 candidate tracking, static-tone rejection, modulation-qualified vocal activity, 1.2-second phrase merging, four-bar phrase-grid alignment, repeated-section segmentation, low-signal abstention and report layout/page-count preservation. CI must also run the full suite, TypeScript build, sample report generation and the five acceptance passes.
+Unit tests cover the Open-Unmix separator adapter, bounded worker PCM transfer, stem-derived vocal presence/pitch/intervals, explicit fallback on separation failure, evidence-gated Intro/Outro, tempo abstention, four-bar alignment when confirmed, repeated-section segmentation and report layout/page-count preservation. CI must also run the full suite, TypeScript build, sample report generation and the five acceptance passes.
 
 A real uploaded master is required for final signal-quality review. The recorded Phillo master is:
 - Audit: `503069b9-3f2c-40c0-af8b-8c0540a7e4ab`
@@ -58,6 +59,6 @@ The source object remains in the private `audit-audio` bucket. This document doe
 
 - In-process vocal-band and F0 candidate extraction: implemented; CI and synthetic signal tests pending for this revision.
 - In-process arrangement boundary/transition hypotheses: implemented; CI and synthetic signal tests pending for this revision.
-- Human vocal classification, source separation and calibrated vocal-presence accuracy: not implemented.
+- Human voice/singing classification, lead/backing separation, lyric recognition and calibrated vocal-presence accuracy: not implemented.
 - Human review of Phillo timestamps/labels: pending.
 - Production deployment: not performed.
