@@ -180,4 +180,25 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.analysisReason).toMatch(/silence|insufficient|low/i);
     expect(result.inferredSections.length).toBeGreaterThan(0);
   });
+
+  it("does not invent Intro or Outro labels solely from track position", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let i = 0; i < 90; i++) {
+      const phase = Math.floor(i / 30);
+      windows.push({
+        startSeconds: i * 0.5, endSeconds: (i + 1) * 0.5,
+        rmsDbfs: phase === 1 ? -10 : -24,
+        midBandRatio: phase === 1 ? 0.45 : 0.12,
+        harmonicity: phase === 1 ? 0.8 : 0.25,
+        spectralFlux: i % 30 === 0 && i > 0 ? 0.8 : 0.02,
+        chroma: Array.from({ length: 12 }, (_, n) => n === phase * 4 ? 1 : 0),
+        vocalActivity: phase === 1,
+      });
+    }
+    const result = segmentArrangement(windows, 45);
+    expect(result.sections.length).toBeGreaterThan(1);
+    expect(result.sections[0]?.label).not.toBe("Intro");
+    expect(result.sections.at(-1)?.label).not.toBe("Outro");
+  });
+
 });
