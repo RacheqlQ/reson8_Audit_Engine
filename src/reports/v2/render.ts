@@ -19,7 +19,7 @@ const C={
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(239/255,159/255,39/255),coral:rgb(216/255,90/255,48/255),violet:rgb(99/255,107/255,184/255)
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
-export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;intensity:number;emotion:string;color:keyof typeof C};
+export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;startSeconds?:number;endSeconds?:number;intensity:number;emotion:string;color:keyof typeof C};
 export function getArrangementSectionColor(label:string,index=0):keyof typeof C {
  const value=label.toLowerCase();
  if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "gold";
@@ -337,7 +337,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
    :energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space")
    :(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
-  return {label,startPct,endPct,intensity,emotion,color:getArrangementSectionColor(label,index)};
+  return {label,startPct,endPct,startSeconds:segmentStart??undefined,endSeconds:segmentEnd??undefined,intensity,emotion,color:getArrangementSectionColor(label,index)};
  });
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
@@ -358,7 +358,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  const labelY=barY-10;
  segments.forEach(segment=>{const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100;if(sw>24){const label=segment.label.length>16?segment.label.slice(0,15)+"…":segment.label;drawWrapped(page,label,sx+1,labelY,sw-2,fonts.bold,4.5,C.ink,5);}});
  const columns=3,columnGap=8,columnWidth=(width-columnGap*2)/3,rows=Math.ceil(segments.length/columns),detailsTop=barY-23;
- segments.forEach((segment,index)=>{const col=index%columns,row=Math.floor(index/columns),sx=x+col*(columnWidth+columnGap),sy=detailsTop-row*13;page.drawRectangle({x:sx,y:sy-2,width:4,height:7,color:C[segment.color]});const start=Number.isFinite(segment.startPct)?Math.round(segment.startPct):0,end=Number.isFinite(segment.endPct)?Math.round(segment.endPct):0;drawWrapped(page,segment.label+" · "+start+"–"+end+"%",sx+7,sy,columnWidth-8,fonts.bold,4.6,C.ink,5);drawWrapped(page,segment.emotion,sx+7,sy-5,columnWidth-8,fonts.italic,4.1,C.muted,4.5);});
+ segments.forEach((segment,index)=>{const col=index%columns,row=Math.floor(index/columns),sx=x+col*(columnWidth+columnGap),sy=detailsTop-row*13;page.drawRectangle({x:sx,y:sy-2,width:4,height:7,color:C[segment.color]});const start=Number.isFinite(segment.startPct)?Math.round(segment.startPct):0,end=Number.isFinite(segment.endPct)?Math.round(segment.endPct):0;const timeRange=segment.startSeconds!==undefined&&segment.endSeconds!==undefined?formatSnapshotTime(segment.startSeconds)+"–"+formatSnapshotTime(segment.endSeconds):start+"–"+end+"%";drawWrapped(page,segment.label+" · "+timeRange,sx+7,sy,columnWidth-8,fonts.bold,4.6,C.ink,5);drawWrapped(page,segment.emotion,sx+7,sy-5,columnWidth-8,fonts.italic,4.1,C.muted,4.5);});
  const arcY=detailsTop-rows*13-8,points=segments.map(segment=>({x:x+width*(segment.startPct+segment.endPct)/200,y:arcY-9*segment.intensity,color:C[segment.color]}));
  for(let i=0;i<points.length-1;i++)page.drawLine({start:points[i]!,end:points[i+1]!,color:C.muted,thickness:1});
  points.forEach(point=>draw3DSolidSphere(page,point.x,point.y,2.1,point.color));
