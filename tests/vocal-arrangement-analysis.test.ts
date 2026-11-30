@@ -227,4 +227,26 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
   });
 
+
+  it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
+    const sampleRate = 16_000;
+    const seconds = 4;
+    const vocal = voicedTone(220, seconds, sampleRate, 4);
+    const backing = new Float32Array(vocal.length);
+    for (let i = 0; i < backing.length; i++) {
+      const time = i / sampleRate;
+      backing[i] = 0.12 * (
+        Math.sin(2 * Math.PI * 110 * time) +
+        0.8 * Math.sin(2 * Math.PI * 165 * time) +
+        0.7 * Math.sin(2 * Math.PI * 277 * time) +
+        0.5 * Math.sin(2 * Math.PI * 440 * time)
+      );
+    }
+    const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
+    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
+    expect(result.vocalPresencePct).toBeGreaterThan(0);
+    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.analysisReason).not.toMatch(/No windows crossed/i);
+  });
+
 });
