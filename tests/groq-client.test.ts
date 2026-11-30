@@ -2292,6 +2292,50 @@ describe("Gemini narrative completion headroom recovery", () => {
   });
 });
 
+describe("Gemini completion recovery across assessment groups", () => {
+  it.each([
+    { group: "positioning", path: "aAndRPositioning.rationale", words: 22 },
+    { group: "release", path: "releaseStrategy.recommendation", words: 22 },
+    { group: "production", path: "industryPractice", words: 22 },
+    { group: "comparables", path: "laneHypothesis", words: 10 },
+    { group: "promotion", path: "promotionPlan.preRelease", words: 10 },
+    { group: "label-fit", path: "labelPartnerFit.partnerProfile", words: 22 },
+    { group: "timeline", path: "executionPlan.days30", words: 10 },
+  ])("increases the completion allowance after an under-length $group response", async ({ group, path, words }) => {
+    const budgets: number[] = [];
+    let calls = 0;
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === group) {
+        budgets.push(Number(body.max_tokens));
+        calls++;
+        if (calls === 1) {
+          const value = p(group);
+          const parts = path.split(".");
+          let target = value as Record<string, any>;
+          for (const part of parts.slice(0, -1)) target = target[part] as Record<string, any>;
+          target[parts[parts.length - 1]] = Array.from({ length: words }, (_, index) => "short" + index).join(" ");
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
+          }), { status: 200 });
+        }
+      }
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
+      }), { status: 200 });
+    });
+
+    const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Gemini Section Recovery Fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(calls).toBe(2);
+    expect(budgets[1]).toBeGreaterThan(budgets[0]);
+    expect(budgets[1]).toBeLessThanOrEqual(1600);
+  });
+});
+
 describe("Groq daily-cap retry reset", () => {
   it("uses a finite provider Retry-After as the daily-cap expiry instead of blocking Groq until UTC midnight", async () => {
     vi.useFakeTimers();
