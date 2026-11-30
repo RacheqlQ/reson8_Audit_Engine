@@ -262,6 +262,20 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.activeWindowCount).toBeGreaterThan(0);
   });
 
+  it("keeps a bowed-string vibrato false positive explicitly classified as signal activity, not confirmed vocals", () => {
+    const sampleRate = 16_000;
+    const seconds = 4;
+    // A sustained bowed-string-like harmonic tone can share periodicity and vibrato
+    // with a sung vowel. The zero-cost mixed-master proxy cannot identify its source.
+    const instrumental = vibratoTone(220, seconds, sampleRate);
+    const result = analyzeVocalArrangement(instrumental, sampleRate, 1);
+    expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
+    expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
+    expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
+    expect(result.limitations.join(" ")).toMatch(/instruments can produce similar energy and periodicity/i);
+    expect(result.limitations.join(" ")).toMatch(/No source separation or human-voice classifier/i);
+  });
+
   it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
     const sampleRate = 16_000;
     const seconds = 4;
