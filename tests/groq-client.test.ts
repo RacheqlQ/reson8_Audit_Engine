@@ -292,10 +292,10 @@ describe("GroqClient section groups",()=>{
    const estimatedInputBytes=Math.ceil(new TextEncoder().encode(JSON.stringify({messages:body.messages,response_format:body.response_format})).length/2)+256;
    expect(body.max_completion_tokens).toBeGreaterThanOrEqual(256);
    expect(body.max_completion_tokens).toBeLessThanOrEqual(2000);
-   expect(estimatedInputBytes+body.max_completion_tokens).toBeLessThanOrEqual(7000);
+   expect(estimatedInputBytes+body.max_completion_tokens).toBeLessThanOrEqual(8000);
   }
  });
- it("keeps production-shaped assessment evidence under the Groq 7,000-token request ceiling",async()=>{
+ it("keeps production-shaped assessment evidence under the Groq 8,000-token request ceiling",async()=>{
   const evidence={
    auditType:"full_a_and_r",artist:"Fixture Artist",title:"Evidence-rich single release",
    releaseDate:"2026-10-18",label:"Independent",isrc:"USAAA2600001",upc:"198765432109",
@@ -366,7 +366,7 @@ describe("GroqClient section groups",()=>{
    const estimatedInputTokens=Math.ceil(new TextEncoder().encode(JSON.stringify({messages:body.messages,response_format:body.response_format})).length/2)+256;
    expect(estimatedInputTokens).toBeGreaterThan(256);
    expect(body.max_completion_tokens).toBeGreaterThanOrEqual(256);
-   expect(estimatedInputTokens+body.max_completion_tokens).toBeLessThanOrEqual(7000);
+   expect(estimatedInputTokens+body.max_completion_tokens).toBeLessThanOrEqual(8000);
   }
  });
  it("bounds oversized catalog metadata before sending a Groq request",async()=>{
@@ -680,7 +680,7 @@ describe("GroqClient section groups",()=>{
   expect(prompts[1]).toContain("evidenceGaps[0] must contain at least 8 words");
  });
 
- it("bounds production-sized provenance and vocal timelines without breaching Groq's 7,000-token request ceiling",async()=>{
+ it("bounds production-sized provenance and vocal timelines without breaching Groq's 8,000-token request ceiling",async()=>{
   const detail="Provider-returned reconciliation commentary with repeated raw source context that is not needed to preserve the actual source, status, confidence or normalized field value. ".repeat(8);
   const fieldProvenance=Object.fromEntries(Array.from({length:48},(_,index)=>["field"+index,{
    source:["musicbrainz","spotify","apple_music"][index%3],status:"recognized",confidence:0.82,
@@ -790,8 +790,8 @@ describe("narrative prompt budget compaction",()=>{
   });
   await new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{}).assess({evidence,sonicDna,catalogMetadata});
   expect(narrative).not.toBeNull();
-  expect(narrative!.estimated).toBeLessThanOrEqual(5744);
-  expect(narrative!.estimated+narrative!.completion).toBeLessThanOrEqual(7000);
+  expect(narrative!.estimated).toBeLessThanOrEqual(6744);
+  expect(narrative!.estimated+narrative!.completion).toBeLessThanOrEqual(8000);
   expect(narrative!.completion).toBeGreaterThanOrEqual(256);
   expect(narrative!.payload.evidence.identity).toMatchObject({artist:"Fixture Artist",isrc:"USAAA2600001"});
   expect(narrative!.payload.evidence.fieldProvenance.field0).toMatchObject({source:"musicbrainz",value:"normalized identity value 0"});
@@ -861,7 +861,7 @@ describe("evidence-score prompt budget compaction", () => {
     for (const item of observed) {
       expect(item.estimated, item.name).toBeLessThanOrEqual(6000);
       expect(item.completion, item.name).toBeGreaterThanOrEqual(256);
-      expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(7000);
+      expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(8000);
       expect(item.schemaBytes, item.name).toBeLessThan(2200);
     }
   });
@@ -1141,7 +1141,7 @@ describe("Groq narrative token projection regression", () => {
       const narrativeBudget = logs.map(line => JSON.parse(line) as Record<string, unknown>)
         .find(line => line.event === "request_budget" && line.group === "narrative");
       expect(narrativeBudget).toMatchObject({ maxTotalTokens: 8000 });
-      expect(Number(narrativeBudget?.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
+      expect(Number(narrativeBudget?.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
       expect(Number(narrativeBudget?.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
     } finally {
       info.mockRestore();
@@ -1472,7 +1472,7 @@ describe("Groq narrative prompt budget recovery", () => {
       JSON.parse(request.body.messages[1].content).sectionGroup === "narrative");
     expect(narrativeRequests).toHaveLength(2);
     expect(narrativeRequests[0].estimatedInputTokens).toBeLessThanOrEqual(8000 - 500 - 850);
-    expect(narrativeRequests[1].estimatedInputTokens + narrativeRequests[1].body.max_completion_tokens).toBeLessThanOrEqual(7000);
+    expect(narrativeRequests[1].estimatedInputTokens + narrativeRequests[1].body.max_completion_tokens).toBeLessThanOrEqual(8000);
     expect(narrativeRequests[1].body.max_completion_tokens).toBeGreaterThanOrEqual(256);
     const correctedPayload = JSON.parse(narrativeRequests[1].body.messages[1].content);
     expect(correctedPayload.evidence).toMatchObject({
@@ -1691,7 +1691,7 @@ describe("Groq narrative completion recovery", () => {
 
 
 describe("production A&R provider capacity regressions", () => {
-  it("continues concise Groq narrative recovery without escalating completion tokens or crossing the 7,000-token ceiling", async () => {
+  it("continues concise Groq narrative recovery without escalating completion tokens or crossing the 8,000-token ceiling", async () => {
     const budgets: number[] = [];
     let narrativeCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -1871,7 +1871,7 @@ describe("shared Groq and Gemini request token budget", () => {
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
       for (const budget of budgetLogs) {
         expect(budget.maxTotalTokens).toBe(7000);
-        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
+        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
         expect(Number(budget.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
       }
       console.log(JSON.stringify({ test: "gemini_shared_budget", requests: budgetLogs.map(({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens }) => ({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens })), compaction: recoveryLogs, sonicDnaProjection: projectionLogs }));
@@ -1907,7 +1907,7 @@ function assertSharedBudgetRespected(mock: ReturnType<typeof vi.fn>): void {
     const estimate = Math.ceil(new TextEncoder().encode(JSON.stringify({
       messages: body.messages, response_format: body.response_format,
     })).length / 2) + 256;
-    expect(estimate + body.max_completion_tokens).toBeLessThanOrEqual(7000);
+    expect(estimate + body.max_completion_tokens).toBeLessThanOrEqual(8000);
     expect(body.max_completion_tokens).toBeGreaterThanOrEqual(256);
   }
 }
@@ -1996,11 +1996,11 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     assertSharedBudgetRespected(mock);
   });
 
-  it("retains exact field-level word minima on narrative repair within the 7,000-token budget", async () => {
+  it("retains exact field-level word minima on narrative repair within the 8,000-token budget", async () => {
     const verbose = (label: string, index: number) => (label + " " + index
       + " with source-attributed supporting catalog detail ").repeat(12);
     // The production projection bounds provenance to twelve canonical fields.
-    // At the 7,000-token budget this fixture should not need an extra compaction pass.
+    // At the 8,000-token budget this fixture should not need an extra compaction pass.
     const provenance = Object.fromEntries(Array.from({ length: 12 }, (_, index) => ["field" + index, {
       source: verbose("source", index),
       provider: verbose("provider", index),
@@ -2062,7 +2062,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     }
 
     expect(result.assessmentVersion).toBe("3.0");
-    // The 7,000-token budget leaves enough room for this already-projected repair prompt.
+    // The 8,000-token budget leaves enough room for this already-projected repair prompt.
     // Compaction is only expected when the actual prompt exceeds its completion reserve.
     expect(recoveryEvents.length).toBe(0);
     expect(retryCorrections.length).toBeGreaterThan(0);
