@@ -245,7 +245,7 @@ function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:numbe
  const positive=novelty.filter(value=>value>0),threshold=Math.max(.015,median(positive)*.55),peaks:number[]=[];
  for(let i=1;i<phrases.length-1;i++)if(novelty[i]!>=threshold&&novelty[i]!>=novelty[i-1]!&&novelty[i]!>=novelty[i+1]!)peaks.push(i);
  const selected:number[]=[];
- for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=2))selected.push(peak);
+ for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=1))selected.push(peak);
  return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).slice(0,8).map(index=>phrases[index]!.startSeconds)};
 }
 function sectionSignature(windows:AnalysisWindow[]):number[]{
