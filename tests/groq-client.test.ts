@@ -90,7 +90,7 @@ describe("Gemini meaning-first content validation", () => {
     let productionCalls = 0;
     let correction = "";
     const completeSentence = "Industry practice recommends checking translation across playback systems, preserving headroom, documenting processing decisions, and comparing the finished master against appropriate release references before approval.";
-    expect(completeSentence.trim().split(/\\s+/)).toHaveLength(24);
+    expect(completeSentence.trim().split(/\s+/)).toHaveLength(24);
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       const payload = JSON.parse(body.messages[1].content);
@@ -137,7 +137,7 @@ describe("Gemini meaning-first content validation", () => {
 
     expect(narrativeCalls).toBe(2);
     expect(correction).toContain("creativeIdentity");
-    expect(result.creativeIdentity.trim().split(/\\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
+    expect(result.creativeIdentity.trim().split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(35);
   });
 });
 
