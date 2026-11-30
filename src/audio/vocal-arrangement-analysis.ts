@@ -208,10 +208,11 @@ function median(values: number[]): number {
   return result ?? 0;
 }
 
-function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
- const safeTempo=Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220?tempoBpm:100;
- const phraseSeconds=240/safeTempo;
- const rawOffset=Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
+function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm?:number,downbeatOffsetSeconds=0){
+ const hasConfirmedTempo=Number.isFinite(tempoBpm)&&tempoBpm!>=40&&tempoBpm!<=220;
+ // Without a confirmed tempo/downbeat, use coarse 8-second acoustic blocks rather than inventing a 100-BPM musical grid.
+ const phraseSeconds=hasConfirmedTempo?240/tempoBpm!:8;
+ const rawOffset=hasConfirmedTempo&&Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
  const anchorSeconds=rawOffset%phraseSeconds;
  const gridStartSeconds=anchorSeconds+Math.floor((0-anchorSeconds)/phraseSeconds)*phraseSeconds;
  const phrases:Array<{startSeconds:number;endSeconds:number;features:number[];windows:AnalysisWindow[]}>= [];
@@ -236,7 +237,7 @@ function checkerboardNovelty(similarity:number[][],index:number,halfWidth=2):num
  return sameCount&&crossCount?same/sameCount-cross/crossCount:0;
 }
 function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>features.map(b=>Math.max(0,1-cosineDistance(a,b))));}
-function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number,downbeatOffsetSeconds=0){
+function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm?:number,downbeatOffsetSeconds=0){
  const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
  const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,2));
@@ -261,7 +262,16 @@ function sectionSignature(windows:AnalysisWindow[]):number[]{
 function assignSectionLabels(sections:InferredArrangementSection[],windows:AnalysisWindow[]):void{
  const groups=sections.map(section=>windows.filter(window=>window.startSeconds>=section.startSeconds&&window.startSeconds<section.endSeconds));
  if(sections.length===1){sections[0]!.label="Section 1";return;}
- sections[0]!.label="Intro";sections[sections.length-1]!.label="Outro";
+ const totalDuration=sections[sections.length-1]!.endSeconds-sections[0]!.startSeconds;
+ const meanEnergy=(group:AnalysisWindow[])=>group.reduce((sum,window)=>sum+window.rmsDbfs,0)/Math.max(1,group.length);
+ const vocalShare=(group:AnalysisWindow[])=>group.filter(window=>window.vocalActivity).length/Math.max(1,group.length);
+ const first=sections[0]!,last=sections[sections.length-1]!,firstGroup=groups[0]!,lastGroup=groups[groups.length-1]!;
+ const introEvidence=first.endSeconds-first.startSeconds<=totalDuration*.16
+  &&meanEnergy(firstGroup)<=meanEnergy(groups[1]!)-3&&vocalShare(firstGroup)<=.12;
+ const outroEvidence=last.endSeconds-last.startSeconds<=totalDuration*.16
+  &&meanEnergy(lastGroup)<=meanEnergy(groups[groups.length-2]!)-4&&vocalShare(lastGroup)<=.12;
+ if(introEvidence)first.label="Intro";
+ if(outroEvidence)last.label="Outro";
  const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.index>0&&item.index<sections.length-1);
  if(!inner.length)return;
  const activity=(group:AnalysisWindow[])=>group.filter(window=>window.vocalActivity).length/Math.max(1,group.length);
@@ -292,7 +302,7 @@ function assignSectionLabels(sections:InferredArrangementSection[],windows:Analy
   else if(item.index>1&&item.index<sections.length-2&&(Math.max(prevDistance,nextDistance)>=.25||a>=.08))item.section.label="Bridge";
  }
 }
-export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm=100,downbeatOffsetSeconds=0):{
+export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm?:number,downbeatOffsetSeconds=0):{
  sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
 }{
  const duration=Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:0;
@@ -377,7 +387,7 @@ function hasSyllabicModulation(windows:AnalysisWindow[],center:number):boolean{
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
-export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm?: number, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds);
 }
 
@@ -385,7 +395,7 @@ export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: 
  * Zero-cost whole-master signal analysis. Vocal-band activity and F0 are
  * inferred proxies: periodic instruments can satisfy the same thresholds.
  */
-export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm = 100, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm?: number, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
@@ -451,7 +461,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     analysisReason: activityDetected
       ? "Percentage counts windows exceeding provisional 250–3500 Hz band-salience and spectral-harmonicity thresholds; it is not a calibrated probability of human vocals."
       : "No windows crossed the provisional 250–3500 Hz salience and harmonicity thresholds; vocal-band activity is low or undetermined.",
-    labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Labels use track position and repeated-section similarity; all labels are provisional.",
+    labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Intro/Outro labels require short edge sections plus measured energy and vocal-state evidence; repeated-section labels remain provisional hypotheses."
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "No source separation or human-voice classifier is used; singing versus rap, lead versus backing, singer count, lyrics and delivery quality are not determined.",
