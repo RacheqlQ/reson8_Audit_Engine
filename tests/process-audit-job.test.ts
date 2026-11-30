@@ -58,7 +58,9 @@ describe("audit failure classification", () => {
 });
 
 describe("processAuditJob", () => {
-  it("persists Sonic DNA before reconciliation, then assesses and completes a queued master", async () => {
+  it.each(["success", "timeout"] as const)(
+    "persists Sonic DNA before reconciliation and completes a queued master when ISRC lookup is %s",
+    async (isrcLookupMode) => {
     const events: string[] = [];
     let failureMessage = "";
     let failureCode = "";
@@ -84,6 +86,9 @@ describe("processAuditJob", () => {
       collectCatalogMetadata: async () => { throw new Error("not used for master audits"); },
       collectIsrcCatalogMetadata: async () => {
         events.push("isrc-catalog-lookup");
+        if (isrcLookupMode === "timeout") {
+          throw new Error("AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup");
+        }
         return { isrc: "NGABC2600001", metadata: [], outcomes: [{ provider: "musicbrainz", status: "partial", reason: "No fixture match; external lookup intentionally mocked." }] };
       },
       recognizeUrl: async () => ({ matched: false as const }),
@@ -189,7 +194,8 @@ describe("processAuditJob", () => {
       "report-saved-full",
       "completed",
     ]);
-  });
+    },
+  );
 
   it("merges DSP identity with partial AudD enrichment before Groq and PDF generation", async () => {
     const assessmentInputs: Record<string, unknown>[] = [];
