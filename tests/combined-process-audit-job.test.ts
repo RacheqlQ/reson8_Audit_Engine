@@ -70,11 +70,11 @@ describe("combined master and DSP processing", () => {
         status: "available" as const,
         query: { artist, title },
         items: [{
-          source: "musicbrainz" as const, sourceName: "MusicBrainz",
-          sourceUrl: "https://musicbrainz.org/artist/test-artist",
-          title: "MusicBrainz artist record",
-          summary: "Verified artist record with a matching canonical name.",
-          sourceQuality: "community_catalog" as const, confidence: 0.88,
+          source: "wikipedia" as const, sourceName: "Wikipedia",
+          sourceUrl: "https://en.wikipedia.org/wiki/Master_Artist",
+          title: "Master Artist",
+          summary: "Secondary-source artist background context.",
+          sourceQuality: "secondary" as const, confidence: 0.62,
           retrievedAt: "2026-11-30T12:00:00.000Z", use: "context_only" as const,
         }],
         limitations: [],
@@ -85,7 +85,7 @@ describe("combined master and DSP processing", () => {
         assessmentInput = input;
         expect(input.evidence.externalResearch).toMatchObject({
           status: "available",
-          items: [expect.objectContaining({ source: "musicbrainz", use: "context_only" })],
+          items: [expect.objectContaining({ source: "wikipedia", use: "context_only" })],
         });
         return assessment;
       },
