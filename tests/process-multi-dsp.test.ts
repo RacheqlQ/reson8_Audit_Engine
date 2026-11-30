@@ -50,7 +50,7 @@ describe("multi-DSP audit processing", () => {
         return {
           isrc,
           metadata: [musicBrainz],
-          outcomes: [{ provider: "musicbrainz", status: "recognized", reason: "MusicBrainz returned a single recording match for the supplied ISRC." }],
+          outcomes: [{ provider: "musicbrainz", status: "partial", reason: "MusicBrainz returned a recording reference but withheld unresolved identity fields." }],
         };
       },
       collectCatalogMetadata: async (url) => {
