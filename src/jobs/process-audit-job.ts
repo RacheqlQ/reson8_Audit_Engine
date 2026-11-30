@@ -1089,6 +1089,13 @@ export async function processAuditJob(
         isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
         externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
       })),
+      // The PDF renderers consume the report evidence projection, not only
+      // the private assessment input. Keep the exact same deduplicated source
+      // inventory and cautious community-tag context visible to both.
+      catalogSources: uniqueAssessmentCatalogSources,
+      metadataSourcesChecked,
+      musicBrainzCommunityTags,
+      musicBrainzCommunityTagsNote: "MusicBrainz community tags are user-contributed annotations, not verified genre labels or audio measurements; use only as secondary context.",
     };
     const executionMode = hasMaster && hasCatalog ? "combined" : hasMaster ? "master" : "dsp_link";
     let realMasterContract: RealMasterAuditContract | null = null;
