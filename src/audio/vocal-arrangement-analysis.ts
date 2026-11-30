@@ -239,6 +239,7 @@ function checkerboardNovelty(similarity:number[][],index:number,halfWidth=2):num
 }
 function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>features.map(b=>Math.max(0,1-cosineDistance(a,b))));}
 function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0){
+ const hasConfirmedTempo=typeof tempoBpm==="number"&&Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220;
  const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
  const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,hasConfirmedTempo?2:4));
