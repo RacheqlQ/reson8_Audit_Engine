@@ -224,6 +224,7 @@ function userSafeFailureMessage(error: unknown): string {
 async function awaitWithLease<T>(
   deps: AuditProcessorDependencies,
   operation: (signal?: AbortSignal) => Promise<T>,
+  reportFailure = true,
 ): Promise<T> {
   assertLeaseActive(deps);
   // Do not race the operation against the signal. A race can report the
@@ -284,8 +285,10 @@ async function awaitWithStage<T>(
         leaseAbort,
       ]);
     } catch (error) {
-      try { deps.onStageFailure?.(buildAuditStageFailureDiagnostic(stage, error, Date.now() - stageStartedAt)); }
-      catch { /* Diagnostics must never replace the original processing failure. */ }
+      if (reportFailure) {
+        try { deps.onStageFailure?.(buildAuditStageFailureDiagnostic(stage, error, Date.now() - stageStartedAt)); }
+        catch { /* Diagnostics must never replace the original processing failure. */ }
+      }
       throw error;
     } finally {
       if (onAbort && leaseSignal) leaseSignal.removeEventListener("abort", onAbort);
@@ -749,9 +752,35 @@ export async function processAuditJob(
       || (process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET && providerDecision("spotify").enabled),
     );
     if (normalizedIsrc && isrcLookupAvailable) {
-      isrcLookup = await awaitWithStage(deps, "isrc_catalog_lookup", 30_000, (signal) =>
-        (deps.collectIsrcCatalogMetadata ?? collectIsrcCatalogMetadata)(normalizedIsrc!, signal),
-      );
+      try {
+        // Catalogue enrichment is optional. A slow external MusicBrainz
+        // request must not block deterministic reconciliation from evidence
+        // already collected from the master or submitted DSP links.
+        isrcLookup = await awaitWithStage(deps, "isrc_catalog_lookup", 12_000, (signal) =>
+          (deps.collectIsrcCatalogMetadata ?? collectIsrcCatalogMetadata)(normalizedIsrc!, signal),
+          false,
+        );
+      } catch (error) {
+        if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+        const lookupTimedOut = error instanceof Error && /AUDIT_STAGE_TIMEOUT:isrc_catalog_lookup/.test(error.message);
+        const deferredReason = lookupTimedOut
+          ? "ISRC catalogue lookup timed out before provider results were available."
+          : "ISRC catalogue lookup was unavailable before provider results were available.";
+        const deferredOutcomes: IsrcProviderOutcome[] = [];
+        if (providerDecision("musicbrainz").enabled) {
+          deferredOutcomes.push({ provider: "musicbrainz", status: "unavailable", reason: deferredReason });
+        }
+        if (process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET && providerDecision("spotify").enabled) {
+          deferredOutcomes.push({ provider: "spotify", status: "unavailable", reason: deferredReason });
+        }
+        isrcLookup = { isrc: normalizedIsrc, metadata: [], outcomes: deferredOutcomes };
+        console.warn(JSON.stringify({
+          worker: "audit",
+          jobId,
+          event: "isrc_catalog_lookup_deferred",
+          reason: lookupTimedOut ? "external_lookup_timeout" : "external_lookup_unavailable",
+        }));
+      }
       for (const outcome of isrcLookup.outcomes) {
         if (deps.saveIsrcLookupOutcome) {
           await awaitWithStage(deps, "catalog_persist", 15_000, (signal) =>
