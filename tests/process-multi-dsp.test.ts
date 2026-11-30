@@ -41,6 +41,11 @@ describe("multi-DSP audit processing", () => {
       markProcessing: async () => {},
       collectIsrcCatalogMetadata: async (isrc) => {
         const musicBrainz = source("musicbrainz", "https://musicbrainz.org/recording/musicbrainz-1");
+        // Keep this fixture focused on community-tag context rather than
+        // changing the identity conflict under test.
+        musicBrainz.artist = null;
+        musicBrainz.title = null;
+        musicBrainz.evidenceStatus = "partial";
         musicBrainz.raw = { matchedRecordingCount: 1, tags: ["afrobeats", "alté"] };
         return {
           isrc,
@@ -100,7 +105,7 @@ describe("multi-DSP audit processing", () => {
     expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).map((source) => source.platform))
       .toEqual(["apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
     expect((assessmentEvidence?.catalogSources as Array<{ platform: string; status?: string }>).at(-1))
-      .toMatchObject({ platform: "musicbrainz", status: "recognized" });
+      .toMatchObject({ platform: "musicbrainz", status: "partial" });
     expect(assessmentEvidence?.metadataSourcesChecked).toContain("musicbrainz");
     expect((assessmentEvidence?.metadataSourcesChecked as string[]).filter((provider) => provider === "musicbrainz")).toHaveLength(1);
     expect(new Set(assessmentEvidence?.metadataSourcesChecked as string[]).size)
@@ -116,7 +121,7 @@ describe("multi-DSP audit processing", () => {
         assessmentEvidence: { musicBrainzCommunityTags: ["afrobeats", "alté"] },
       },
       catalogSources: expect.arrayContaining([
-        expect.objectContaining({ platform: "musicbrainz", status: "recognized" }),
+        expect.objectContaining({ platform: "musicbrainz", status: "partial" }),
       ]),
       metadataSourcesChecked: expect.arrayContaining(["musicbrainz"]),
     });
