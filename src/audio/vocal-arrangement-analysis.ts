@@ -376,6 +376,33 @@ export function applyVocalStemAnalysis(
     }
     return transition;
   });
+  const vocalEvents: DetectedArrangementTransition[] = [];
+  for (const interval of intervals) {
+    const appearedEarlier = intervals.some(other => other.endSeconds <= interval.startSeconds - 1.2);
+    if (interval.startSeconds > 0.1 && !detectedTransitions.some(item => Math.abs(item.timestampSeconds - interval.startSeconds) <= 1.2)) {
+      vocalEvents.push({
+        id: "TV" + (vocalEvents.length + 1),
+        timestampSeconds: interval.startSeconds,
+        fromLabel: appearedEarlier ? "Vocal break" : "No vocal activity",
+        toLabel: appearedEarlier ? "Vocal re-entry" : "Vocal activity",
+        reason: appearedEarlier ? "Vocal re-entry" : "Vocal onset",
+      });
+    }
+    const duration = arrangement.inferredSections.at(-1)?.endSeconds ?? interval.endSeconds;
+    if (interval.endSeconds < duration - 0.1 && !detectedTransitions.some(item => Math.abs(item.timestampSeconds - interval.endSeconds) <= 1.2)) {
+      vocalEvents.push({
+        id: "TV" + (vocalEvents.length + 1),
+        timestampSeconds: interval.endSeconds,
+        fromLabel: "Vocal activity",
+        toLabel: "Vocal break",
+        reason: "Vocal offset",
+      });
+    }
+  }
+  const mergedTransitions = [...detectedTransitions, ...vocalEvents]
+    .sort((left, right) => left.timestampSeconds - right.timestampSeconds)
+    .slice(0, 32)
+    .map((transition, index) => ({ ...transition, id: "T" + (index + 1) }));
 
   return {
     ...arrangement,
@@ -396,7 +423,7 @@ export function applyVocalStemAnalysis(
       : null,
     vocalActivityIntervals: intervals,
     activeWindowCount,
-    detectedTransitions,
+    detectedTransitions: mergedTransitions,
     analysisReason: "Vocal activity, energy and pitch were measured from a separated Open-Unmix vocal stem. Voice presence is a conservative stem-based interpretation, not a calibrated probability.",
     labelBasis: arrangement.labelBasis + " Vocal activity intervals and vocal transition cues use the separated Open-Unmix stem where analysis completed.",
     limitations: [...new Set([...arrangement.limitations.filter(item => !item.startsWith("No source separation")), ...stem.limitations])],
