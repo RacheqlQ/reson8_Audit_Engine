@@ -10,13 +10,13 @@ describe("A&R external research", () => {
         artists: [{ id: "mb-artist-1", name: "Test Artist", country: "NG", disambiguation: "Nigerian singer", tags: [{ name: "afrobeats", count: 12 }] }],
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        query: { search: [{ title: "Test Artist", snippet: "Artist background" }, { title: "Example Album", snippet: "Album context" }] },
+        query: { search: [{ title: "Test Artist", snippet: "Artist background" }, { title: "Example Song", snippet: "Track context" }] },
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         title: "Test Artist", extract: "A concise, sourced artist biography.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Test_Artist" } },
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        title: "Example Album", extract: "A concise release-context summary.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Example_Album" } },
+        title: "Example Song", extract: "A concise track-context summary.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Example_Song" } },
       }), { status: 200 }));
 
     const result = await researchArtistAndRelease({
@@ -51,7 +51,7 @@ describe("A&R external research", () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ artists: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        track: { toptags: { tag: [{ name: "alt-R&B" }, { name: "Afrobeats" }] }, listeners: "999999", playcount: "888888" },
+        track: { name: "Example Song", artist: { name: "Test Artist" }, toptags: { tag: [{ name: "alt-R&B" }, { name: "Afrobeats" }] }, listeners: "999999", playcount: "888888" },
       }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ query: { search: [] } }), { status: 200 }));
     const result = await researchArtistAndRelease({
