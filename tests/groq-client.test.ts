@@ -292,10 +292,10 @@ describe("GroqClient section groups",()=>{
    const estimatedInputBytes=Math.ceil(new TextEncoder().encode(JSON.stringify({messages:body.messages,response_format:body.response_format})).length/2)+256;
    expect(body.max_completion_tokens).toBeGreaterThanOrEqual(256);
    expect(body.max_completion_tokens).toBeLessThanOrEqual(2000);
-   expect(estimatedInputBytes+body.max_completion_tokens).toBeLessThanOrEqual(7000);
+   expect(estimatedInputBytes+body.max_completion_tokens).toBeLessThanOrEqual(8000);
   }
  });
- it("keeps production-shaped assessment evidence under the Groq 7,000-token request ceiling",async()=>{
+ it("keeps production-shaped assessment evidence under the Groq 8,000-token request ceiling",async()=>{
   const evidence={
    auditType:"full_a_and_r",artist:"Fixture Artist",title:"Evidence-rich single release",
    releaseDate:"2026-10-18",label:"Independent",isrc:"USAAA2600001",upc:"198765432109",
@@ -366,7 +366,7 @@ describe("GroqClient section groups",()=>{
    const estimatedInputTokens=Math.ceil(new TextEncoder().encode(JSON.stringify({messages:body.messages,response_format:body.response_format})).length/2)+256;
    expect(estimatedInputTokens).toBeGreaterThan(256);
    expect(body.max_completion_tokens).toBeGreaterThanOrEqual(256);
-   expect(estimatedInputTokens+body.max_completion_tokens).toBeLessThanOrEqual(7000);
+   expect(estimatedInputTokens+body.max_completion_tokens).toBeLessThanOrEqual(8000);
   }
  });
  it("bounds oversized catalog metadata before sending a Groq request",async()=>{
@@ -680,7 +680,7 @@ describe("GroqClient section groups",()=>{
   expect(prompts[1]).toContain("evidenceGaps[0] must contain at least 8 words");
  });
 
- it("bounds production-sized provenance and vocal timelines without breaching Groq's 7,000-token request ceiling",async()=>{
+ it("bounds production-sized provenance and vocal timelines without breaching Groq's 8,000-token request ceiling",async()=>{
   const detail="Provider-returned reconciliation commentary with repeated raw source context that is not needed to preserve the actual source, status, confidence or normalized field value. ".repeat(8);
   const fieldProvenance=Object.fromEntries(Array.from({length:48},(_,index)=>["field"+index,{
    source:["musicbrainz","spotify","apple_music"][index%3],status:"recognized",confidence:0.82,
@@ -718,7 +718,7 @@ describe("GroqClient section groups",()=>{
   const client=new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{});
   await client.assess({evidence,sonicDna,catalogMetadata});
   expect(requests).toHaveLength(9);
-  expect(requests.every(request=>request.total<=7000)).toBe(true);
+  expect(requests.every(request=>request.total<=8000)).toBe(true);
   const narrative=requests.find(request=>request.group==="narrative")!;
   expect(narrative.payload.sonicDna).not.toHaveProperty("vocalArrangementAnalysis");
   expect(Object.keys(narrative.payload.evidence.fieldProvenance)).toHaveLength(12);
@@ -790,8 +790,8 @@ describe("narrative prompt budget compaction",()=>{
   });
   await new GroqClient("test-key","test-model",mock as typeof fetch,async()=>{}).assess({evidence,sonicDna,catalogMetadata});
   expect(narrative).not.toBeNull();
-  expect(narrative!.estimated).toBeLessThanOrEqual(5744);
-  expect(narrative!.estimated+narrative!.completion).toBeLessThanOrEqual(7000);
+  expect(narrative!.estimated).toBeLessThanOrEqual(6744);
+  expect(narrative!.estimated+narrative!.completion).toBeLessThanOrEqual(8000);
   expect(narrative!.completion).toBeGreaterThanOrEqual(256);
   expect(narrative!.payload.evidence.identity).toMatchObject({artist:"Fixture Artist",isrc:"USAAA2600001"});
   expect(narrative!.payload.evidence.fieldProvenance.field0).toMatchObject({source:"musicbrainz",value:"normalized identity value 0"});
@@ -806,7 +806,7 @@ describe("narrative prompt budget compaction",()=>{
 
 
 describe("evidence-score prompt budget compaction", () => {
-  it("fits all three previously failing large-context profiles within Gemini's 7,000-token total budget", async () => {
+  it("fits all three previously failing large-context profiles within Gemini's 8,000-token total budget", async () => {
     const profiles = [
       { name: "prior-5991", provenance: 14, conflicts: 12, segments: 24 },
       { name: "prior-6152", provenance: 32, conflicts: 28, segments: 48 },
@@ -861,7 +861,7 @@ describe("evidence-score prompt budget compaction", () => {
     for (const item of observed) {
       expect(item.estimated, item.name).toBeLessThanOrEqual(6000);
       expect(item.completion, item.name).toBeGreaterThanOrEqual(256);
-      expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(7000);
+      expect(item.estimated + item.completion, item.name).toBeLessThanOrEqual(8000);
       expect(item.schemaBytes, item.name).toBeLessThan(2200);
     }
   });
@@ -1089,7 +1089,7 @@ describe("safe assessment validation diagnostics", () => {
 });
 
 describe("Groq narrative token projection regression", () => {
-  it("keeps a production-shaped verbose evidence payload under the 7,000-token ceiling", async () => {
+  it("keeps a production-shaped verbose evidence payload under the 8,000-token ceiling", async () => {
     const logs: string[] = [];
     const info = vi.spyOn(console, "info").mockImplementation((message?: unknown) => { if (typeof message === "string") logs.push(message); });
     try {
@@ -1140,8 +1140,8 @@ describe("Groq narrative token projection regression", () => {
         });
       const narrativeBudget = logs.map(line => JSON.parse(line) as Record<string, unknown>)
         .find(line => line.event === "request_budget" && line.group === "narrative");
-      expect(narrativeBudget).toMatchObject({ maxTotalTokens: 7000 });
-      expect(Number(narrativeBudget?.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
+      expect(narrativeBudget).toMatchObject({ maxTotalTokens: 8000 });
+      expect(Number(narrativeBudget?.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
       expect(Number(narrativeBudget?.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
     } finally {
       info.mockRestore();
@@ -1403,7 +1403,7 @@ describe("complete local A&R provider contract", () => {
 
 
 describe("Groq narrative prompt budget recovery", () => {
-  it("compacts an HTTP 400 correction prompt under the 7,000-token ceiling without losing canonical evidence", async () => {
+  it("compacts an HTTP 400 correction prompt under the 8,000-token ceiling without losing canonical evidence", async () => {
     const provenance = Object.fromEntries(Array.from({ length: 24 }, (_, index) => ["field" + index, {
       source: "musicbrainz_catalog_provider_" + index,
       provider: "musicbrainz",
@@ -1471,8 +1471,8 @@ describe("Groq narrative prompt budget recovery", () => {
     const narrativeRequests = requests.filter(request =>
       JSON.parse(request.body.messages[1].content).sectionGroup === "narrative");
     expect(narrativeRequests).toHaveLength(2);
-    expect(narrativeRequests[0].estimatedInputTokens).toBeLessThanOrEqual(7000 - 500 - 850);
-    expect(narrativeRequests[1].estimatedInputTokens + narrativeRequests[1].body.max_completion_tokens).toBeLessThanOrEqual(7000);
+    expect(narrativeRequests[0].estimatedInputTokens).toBeLessThanOrEqual(8000 - 500 - 850);
+    expect(narrativeRequests[1].estimatedInputTokens + narrativeRequests[1].body.max_completion_tokens).toBeLessThanOrEqual(8000);
     expect(narrativeRequests[1].body.max_completion_tokens).toBeGreaterThanOrEqual(256);
     const correctedPayload = JSON.parse(narrativeRequests[1].body.messages[1].content);
     expect(correctedPayload.evidence).toMatchObject({
@@ -1684,14 +1684,14 @@ describe("Groq narrative completion recovery", () => {
       const estimate = Math.ceil(new TextEncoder().encode(JSON.stringify({
         messages: body.messages, response_format: body.response_format,
       })).length / 3) + 256;
-      return estimate + body.max_completion_tokens <= 7000;
+      return estimate + body.max_completion_tokens <= 8000;
     })).toBe(true);
   });
 });
 
 
 describe("production A&R provider capacity regressions", () => {
-  it("continues concise Groq narrative recovery without escalating completion tokens or crossing the 7,000-token ceiling", async () => {
+  it("continues concise Groq narrative recovery without escalating completion tokens or crossing the 8,000-token ceiling", async () => {
     const budgets: number[] = [];
     let narrativeCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -1726,7 +1726,7 @@ describe("production A&R provider capacity regressions", () => {
       const estimate = Math.ceil(new TextEncoder().encode(JSON.stringify({
         messages: body.messages, response_format: body.response_format,
       })).length / 3) + 256;
-      return estimate + body.max_completion_tokens <= 7000;
+      return estimate + body.max_completion_tokens <= 8000;
     })).toBe(true);
   });
 
@@ -1807,7 +1807,7 @@ describe("provider completion finish-reason precedence", () => {
 
 
 describe("shared Groq and Gemini request token budget", () => {
-  it("enforces the 7,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
+  it("enforces the 8,000-token total ceiling and 256-token completion floor on every Gemini section", async () => {
     const budgetLogs: Array<Record<string, unknown>> = [];
     const recoveryLogs: Array<Record<string, unknown>> = [];
     const projectionLogs: Array<Record<string, unknown>> = [];
@@ -1863,15 +1863,16 @@ describe("shared Groq and Gemini request token budget", () => {
       expect(budgetLogs).toHaveLength(9);
       expect(projectionLogs).toHaveLength(1);
       expect(Number(projectionLogs[0].estimatedSonicDnaTokensAfter)).toBeLessThan(Number(projectionLogs[0].estimatedSonicDnaTokensBefore));
-      const evidenceScoreCompaction = recoveryLogs.find(event => event.group === "evidence-score");
-      expect(evidenceScoreCompaction).toBeDefined();
-      expect(Number(evidenceScoreCompaction?.estimatedInputTokensAfter)).toBeLessThan(Number(evidenceScoreCompaction?.estimatedInputTokensBefore));
+      // The 8,000-token Gemini allowance now fits this production-sized
+      // evidence-score prompt without deep compaction; retain the full bounded
+      // evidence projection and spend the saved headroom on completion.
+      expect(recoveryLogs.some(event => event.group === "evidence-score")).toBe(false);
       const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
-      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(6000);
+      expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(8000 - 1000);
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
       for (const budget of budgetLogs) {
-        expect(budget.maxTotalTokens).toBe(7000);
-        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(7000);
+        expect(budget.maxTotalTokens).toBe(8000);
+        expect(Number(budget.estimatedTotalTokens)).toBeLessThanOrEqual(8000);
         expect(Number(budget.maxCompletionTokens)).toBeGreaterThanOrEqual(256);
       }
       console.log(JSON.stringify({ test: "gemini_shared_budget", requests: budgetLogs.map(({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens }) => ({ group, estimatedInputTokens, maxCompletionTokens, estimatedTotalTokens })), compaction: recoveryLogs, sonicDnaProjection: projectionLogs }));
@@ -1907,7 +1908,7 @@ function assertSharedBudgetRespected(mock: ReturnType<typeof vi.fn>): void {
     const estimate = Math.ceil(new TextEncoder().encode(JSON.stringify({
       messages: body.messages, response_format: body.response_format,
     })).length / 2) + 256;
-    expect(estimate + body.max_completion_tokens).toBeLessThanOrEqual(7000);
+    expect(estimate + body.max_completion_tokens).toBeLessThanOrEqual(8000);
     expect(body.max_completion_tokens).toBeGreaterThanOrEqual(256);
   }
 }
@@ -1996,11 +1997,11 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     assertSharedBudgetRespected(mock);
   });
 
-  it("retains exact field-level word minima on narrative repair within the 7,000-token budget", async () => {
+  it("retains exact field-level word minima on narrative repair within the 8,000-token budget", async () => {
     const verbose = (label: string, index: number) => (label + " " + index
       + " with source-attributed supporting catalog detail ").repeat(12);
     // The production projection bounds provenance to twelve canonical fields.
-    // At the 7,000-token budget this fixture should not need an extra compaction pass.
+    // At the 8,000-token budget this fixture should not need an extra compaction pass.
     const provenance = Object.fromEntries(Array.from({ length: 12 }, (_, index) => ["field" + index, {
       source: verbose("source", index),
       provider: verbose("provider", index),
@@ -2062,7 +2063,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     }
 
     expect(result.assessmentVersion).toBe("3.0");
-    // The 7,000-token budget leaves enough room for this already-projected repair prompt.
+    // The 8,000-token budget leaves enough room for this already-projected repair prompt.
     // Compaction is only expected when the actual prompt exceeds its completion reserve.
     expect(recoveryEvents.length).toBe(0);
     expect(retryCorrections.length).toBeGreaterThan(0);
@@ -2206,5 +2207,51 @@ describe("Groq evidence-score rate-limit recovery", () => {
     expect(result.assessmentVersion).toBe("3.0");
     expect(delays[0]).toBeGreaterThanOrEqual(125_000);
     expect(delays[0]).toBeLessThanOrEqual(150_000);
+  });
+});
+
+
+describe("external research prompt routing", () => {
+  it("gives sourced research to strategic sections but not production/audio analysis", async () => {
+    const prompts: Array<{ group: string; evidence: Record<string, unknown> }> = [];
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      prompts.push({ group: payload.sectionGroup, evidence: payload.evidence });
+      return okSectionResponse(payload.sectionGroup);
+    });
+    const externalResearch = {
+      status: "available",
+      query: { artist: "Test Artist", title: "Test Track" },
+      items: [{
+        source: "wikipedia", sourceName: "Wikipedia",
+        sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+        title: "Test Artist", summary: "A dated secondary-source biography describing the artist background, documented career milestones, earlier releases, and cultural context that can inform positioning without proving this track sound or audience demand.",
+        sourceQuality: "secondary", confidence: 0.62,
+        retrievedAt: "2026-11-30T12:00:00.000Z", use: "context_only",
+      }],
+      limitations: [],
+    };
+    await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Test Artist", title: "Test Track", externalResearch }, sonicDna: null });
+    const assertSourcedResearch = (group: string, minSummaryLength: number) => {
+      const research = prompts.find(item => item.group === group)?.evidence.externalResearch as {
+        items?: Array<{ summary?: string; sourceUrl?: string; retrievedAt?: string; sourceName?: string }>;
+      };
+      expect(research?.items?.[0]).toMatchObject({
+        sourceName: "Wikipedia",
+        sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+        retrievedAt: "2026-11-30T12:00:00.000Z",
+      });
+      expect(research?.items?.[0]?.summary?.length).toBeGreaterThan(minSummaryLength);
+    };
+    assertSourcedResearch("narrative", 100);
+    assertSourcedResearch("comparables", 100);
+    for (const group of ["positioning", "release", "promotion", "label-fit", "timeline"]) {
+      assertSourcedResearch(group, 100);
+    }
+    expect(prompts.find(item => item.group === "evidence-score")?.evidence.externalResearch).toBeUndefined();
+
+    expect(prompts.find(item => item.group === "production")?.evidence.externalResearch).toBeUndefined();
   });
 });

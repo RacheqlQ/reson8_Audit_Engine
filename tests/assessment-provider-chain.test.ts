@@ -172,3 +172,45 @@ describe("Gemini capacity recovery back to Groq", () => {
     expect(gemini.assess).toHaveBeenCalledOnce();
   });
 });
+
+
+describe("resumable cross-provider assessment sections", () => {
+  it("lets Gemini reuse Groq's validated completed sections and generate only the remaining groups", async () => {
+    const { createResumableAssessmentSectionCache } = await import("../src/jobs/assessment-provider-chain.js");
+    const rows = new Map<string, unknown>([
+      ["groq:openai/gpt-oss-120b:narrative", { executiveSummary: "validated Groq narrative" }],
+    ]);
+    const cache = createResumableAssessmentSectionCache({
+      load: async (group, provider, model) => rows.get(provider + ":" + model + ":" + group) ?? null,
+      save: async (group, value, provider, model) => { rows.set(provider + ":" + model + ":" + group, value); },
+    }, "openai/gpt-oss-120b");
+
+    const reusedNarrative = await cache.loadCompletedSectionGroup("narrative", "gemini", "gemini-3.5-flash-lite");
+    expect(reusedNarrative).toEqual({ executiveSummary: "validated Groq narrative" });
+
+    await cache.saveCompletedSectionGroup("positioning", { primaryLane: "validated Gemini positioning" }, "gemini", "gemini-3.5-flash-lite");
+
+    expect(await cache.loadCompletedSectionGroup("positioning", "gemini", "gemini-3.5-flash-lite"))
+      .toEqual({ primaryLane: "validated Gemini positioning" });
+    expect(cache.getFieldGroupProviders()).toEqual({
+      narrative: "groq",
+      positioning: "gemini",
+    });
+  });
+
+  it("prefers a validated Gemini section cache before falling back to Groq's cache", async () => {
+    const { createResumableAssessmentSectionCache } = await import("../src/jobs/assessment-provider-chain.js");
+    const rows = new Map<string, unknown>([
+      ["groq:openai/gpt-oss-120b:narrative", { source: "groq" }],
+      ["gemini:gemini-3.5-flash-lite:narrative", { source: "gemini" }],
+    ]);
+    const cache = createResumableAssessmentSectionCache({
+      load: async (group, provider, model) => rows.get(provider + ":" + model + ":" + group) ?? null,
+      save: async () => {},
+    }, "openai/gpt-oss-120b");
+
+    await expect(cache.loadCompletedSectionGroup("narrative", "gemini", "gemini-3.5-flash-lite"))
+      .resolves.toEqual({ source: "gemini" });
+    expect(cache.getFieldGroupProviders()).toEqual({ narrative: "gemini" });
+  });
+});

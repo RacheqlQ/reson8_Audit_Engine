@@ -9,6 +9,7 @@ import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { getAuditProgress, getAuditProgressStep, type AuditProgressSnapshot } from "../jobs/audit-progress.js";
 import type { MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
 import type { SonicDnaFeatures } from "../audio/sonic-dna.js";
+import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
 import { ensurePdfReport, isPdf } from "../reports/pdf-output.js";
@@ -66,6 +67,8 @@ export interface SupabaseAuditStore {
   saveSonicDna(jobId: string, claimToken: string, dna: SonicDnaFeatures, signal?: AbortSignal): Promise<void>;
   saveAssessment(jobId: string, claimToken: string, assessment: ArAssessment, signal?: AbortSignal): Promise<void>;
   loadAssessmentSectionGroup(jobId: string, group: string, provider: "groq" | "gemini" | "ollama", model: string): Promise<unknown | null>;
+  loadExternalResearchMemory(artist: string, title: string | null): Promise<ExternalResearchResult | null>;
+  saveExternalResearchMemory(jobId: string, claimToken: string, artist: string, title: string | null, research: ExternalResearchResult, signal?: AbortSignal): Promise<void>;
   saveAssessmentSectionGroup(jobId: string, claimToken: string, group: string, result: unknown, provider: "groq" | "gemini" | "ollama", model: string, signal?: AbortSignal): Promise<void>;
   saveReport(jobId: string, claimToken: string, tier: AuditReportTier, pdf: Uint8Array, reportInput?: AuditReportInput, signal?: AbortSignal): Promise<void>;
   markCompleted(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
@@ -493,6 +496,55 @@ export function createSupabaseAuditStore(
           ...(genreFeatureCapture ? { genreFeatureCapture } : {}),
         },
       }, signal);
+    },
+    async loadExternalResearchMemory(artist, title) {
+      const normalizeKey = (value: string | null) => (value ?? "").normalize("NFKD")
+        .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const artistKey = normalizeKey(artist);
+      const titleKey = normalizeKey(title);
+      if (!artistKey) return null;
+      const { data, error } = await admin.from("audit_events")
+        .select("payload,created_at")
+        .eq("event_type", "ar_external_research_memory")
+        .contains("payload", { artistKey, titleKey })
+        .order("created_at", { ascending: false })
+        .limit(5);
+      if (error) {
+        console.warn(JSON.stringify({ event: "external_research_memory_read_failed", errorName: "DatabaseReadError" }));
+        return null;
+      }
+      const now = Date.now();
+      for (const row of data ?? []) {
+        const payload = row.payload as Record<string, unknown> | null;
+        const expiresAt = typeof payload?.expiresAt === "string" ? Date.parse(payload.expiresAt) : 0;
+        const result = payload?.result;
+        if (expiresAt > now && result && typeof result === "object" && Array.isArray((result as Record<string, unknown>).items)) {
+          return result as ExternalResearchResult;
+        }
+      }
+      return null;
+    },
+    async saveExternalResearchMemory(jobId, claimToken, artist, title, research, signal) {
+      signal?.throwIfAborted();
+      const cacheableResearch = { ...research, items: research.items.filter(item => item.source === "wikipedia") };
+      if (!cacheableResearch.items.length || !artist.trim()) return;
+      const { data: activeJob, error: activeJobError } = await admin.from("audit_jobs")
+        .select("status,claim_token").eq("id", jobId).maybeSingle();
+      if (activeJobError || !activeJob || activeJob.status !== "processing" || activeJob.claim_token !== claimToken) {
+        throw new Error("AUDIT_LEASE_LOST");
+      }
+      const normalizeKey = (value: string | null) => (value ?? "").normalize("NFKD")
+        .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const artistKey = normalizeKey(artist);
+      const titleKey = normalizeKey(title);
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString();
+      const { error } = await admin.from("audit_events").insert({
+        audit_job_id: jobId,
+        event_type: "ar_external_research_memory",
+        status: "cached",
+        payload: { artistKey, titleKey, expiresAt, result: cacheableResearch },
+      });
+      if (error) throw new Error("Unable to persist external A&R research memory");
     },
     async loadAssessmentSectionGroup(jobId, group) {
       const { data, error } = await admin.from("audit_events")

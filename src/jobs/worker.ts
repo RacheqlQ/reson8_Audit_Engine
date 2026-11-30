@@ -4,11 +4,12 @@ import { AuddClient } from "../providers/audd/client.js";
 import { getAssessmentProviderReadiness, providerDecision } from "../providers/provider-policy.js";
 import { collectCatalogMetadata } from "../providers/dsp/catalog.js";
 import { discoverPlaylistCandidates } from "../providers/dsp/playlist-discovery.js";
+import { researchArtistAndRelease } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GeminiClient, GroqClient, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import { ensurePdfReport } from "../reports/pdf-output.js";
 import { createSupabaseAuditStore } from "../integrations/supabase-audit-store.js";
 import { processAuditJob, type AuditProcessorDependencies } from "./process-audit-job.js";
-import { runAssessmentProviderChain } from "./assessment-provider-chain.js";
+import { createResumableAssessmentSectionCache, runAssessmentProviderChain } from "./assessment-provider-chain.js";
 import { runQueueWorkerLoop } from "./worker-loop.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 import { startRenderFreeServiceKeepalive } from "./render-free-service-keepalive.js";
@@ -106,6 +107,39 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     recognizeUrl: (url, signal) => audd ? audd.recognizeUrl(url, signal) : Promise.resolve({ matched: false }),
     collectCatalogMetadata: (url, signal) => collectCatalogMetadata(url, signal),
     discoverPlaylists: (input, signal) => discoverPlaylistCandidates(input, {}, signal),
+    researchExternalContext: async (artist, title, signal) => {
+      const cached = await store.loadExternalResearchMemory(artist ?? "", title);
+      if (cached) {
+        // Refresh public context on each audit so the system does not learn
+        // indefinitely from stale summaries. Fall back to the still-fresh cache
+        // only when the current source request yields no usable items.
+        const freshResearch = await researchArtistAndRelease({ artist, title, signal });
+        const bySourceUrl = new Map<string, (typeof freshResearch.items)[number]>();
+        for (const item of [...freshResearch.items, ...cached.items]) {
+          if (!bySourceUrl.has(item.sourceUrl)) bySourceUrl.set(item.sourceUrl, item);
+        }
+        const items = [...bySourceUrl.values()].slice(0, 4);
+        const limitations = freshResearch.limitations;
+        return {
+          ...freshResearch,
+          status: items.length === 0 ? "unavailable" as const : limitations.length ? "partial" as const : "available" as const,
+          items,
+          limitations,
+          cacheStatus: "hit" as const,
+        };
+      }
+      const research = await researchArtistAndRelease({ artist, title, signal });
+      if (research.items.length && artist) {
+        try {
+          await store.saveExternalResearchMemory(job.id, job.claimToken, artist, title, research, signal);
+        } catch (error) {
+          if (signal?.aborted) throw signal.reason;
+          if (error instanceof Error && error.message === "AUDIT_LEASE_LOST") throw error;
+          console.warn(JSON.stringify({ worker: "audit", jobId: job.id, event: "external_research_memory_write_failed", errorName: error instanceof Error ? error.name : "UnknownError" }));
+        }
+      }
+      return { ...research, cacheStatus: "miss" };
+    },
     saveRecognition: async (jobId, _claimToken, recognition, signal) => store.saveRecognition(jobId, _claimToken, recognition, signal),
     saveSonicDna: async (jobId, _claimToken, dna, signal) => store.saveSonicDna(jobId, _claimToken, dna, signal),
     saveEvidence: async (jobId, _claimToken, recognition, reconciliation, metadata, signal, metadataSources) =>
@@ -117,13 +151,17 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       store.saveIsrcLookupOutcome(jobId, _claimToken, isrc, outcome, signal),
     decode: async (bytes, _mimeType, signal) => decoder.decode(bytes, signal),
     generateAssessment: async (input, signal) => {
+      const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
+      const sectionCache = createResumableAssessmentSectionCache({
+        load: (group, provider, model) => store.loadAssessmentSectionGroup(job.id, group, provider, model),
+        save: (group, result, provider, model) => store.saveAssessmentSectionGroup(job.id, job.claimToken, group, result, provider, model, signal),
+      }, groqModel);
       const assessmentInput = {
         ...input,
         recordProviderAttempt: (attempt: ProviderAttemptDiagnostic) => store.recordProviderAttempt(job.id, attempt),
-        loadCompletedSectionGroup: (group: string, provider: "groq" | "gemini" | "ollama", model: string) => store.loadAssessmentSectionGroup(job.id, group, provider, model),
-        saveCompletedSectionGroup: (group: string, result: unknown, provider: "groq" | "gemini" | "ollama", model: string) => store.saveAssessmentSectionGroup(job.id, job.claimToken, group, result, provider, model, signal),
+        loadCompletedSectionGroup: sectionCache.loadCompletedSectionGroup,
+        saveCompletedSectionGroup: sectionCache.saveCompletedSectionGroup,
       };
-      const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
       const providers = [
         // Keep the complete Groq retry/escalation sequence inside one client so
         // calibrated prompt usage, completion escalation and the TPM wait state
@@ -134,7 +172,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
         // Gemini remains a last-resort fallback after Groq exhausts its bounded window.
         { provider: "gemini" as const, model: readiness.find((item) => item.provider === "gemini")?.model ?? "gemini-3.5-flash-lite", client: gemini },
       ];
-      return runAssessmentProviderChain(providers, assessmentInput, signal, {
+      const assessment = await runAssessmentProviderChain(providers, assessmentInput, signal, {
         onSkipped: async (candidate) => {
           const status = readiness.find((item) => item.provider === candidate.provider);
           await store.recordProviderAttempt(job.id, {
@@ -148,6 +186,8 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
           console.warn(JSON.stringify({ worker: "audit", jobId: job.id, event: "provider_fallback", provider: candidate.provider, model: candidate.model, reason: safeFailureCategory(error) }));
         },
       });
+      assessment.generationProvenance.fieldGroupProviders = sectionCache.getFieldGroupProviders();
+      return assessment;
     },
     saveAssessment: async (jobId, _claimToken, assessment, signal) => store.saveAssessment(jobId, _claimToken, assessment, signal),
     generateReport: ensurePdfReport,

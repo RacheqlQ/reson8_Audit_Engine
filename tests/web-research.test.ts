@@ -1,0 +1,92 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { researchArtistAndRelease } from "../src/providers/research/web-research.js";
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("A&R external research", () => {
+  it("retrieves bounded Wikimedia context with canonical source URLs and quality labels", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { search: [{ title: "Test Artist", snippet: "Artist background" }, { title: "Example Song", snippet: "Track context" }] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Test Artist", extract: "A concise, sourced artist biography.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Test_Artist" } },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Example Song", extract: "A concise track-context summary.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Example_Song" } },
+      }), { status: 200 }));
+
+    const result = await researchArtistAndRelease({
+      artist: "Test Artist", title: "Example Song", fetcher: fetcher as typeof fetch, lastFmApiKey: "",
+    });
+
+    expect(result.status).toBe("available");
+    expect(result.items).toHaveLength(2);
+    expect(result.items[0]).toMatchObject({
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Test_Artist",
+      sourceQuality: "secondary", use: "context_only",
+    });
+    expect(result.items[1]).toMatchObject({
+      source: "wikipedia", sourceUrl: "https://en.wikipedia.org/wiki/Example_Song",
+      sourceQuality: "secondary", use: "context_only",
+    });
+    expect(result.items.every(item => item.retrievedAt && item.confidence > 0 && item.confidence <= 1)).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("Artist background");
+  });
+
+  it("returns an explicit unavailable state rather than inventing research when sources fail", async () => {
+    const result = await researchArtistAndRelease({
+      artist: "Unknown Artist", title: "Unknown Track", lastFmApiKey: "",
+      fetcher: vi.fn().mockResolvedValue(new Response("unavailable", { status: 503 })) as typeof fetch,
+    });
+    expect(result.status).toBe("unavailable");
+    expect(result.items).toEqual([]);
+  });
+
+
+  it("uses Last.fm community tags without importing its audience or play-count metrics", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        track: { name: "Example Song", artist: { name: "Test Artist" }, url: "https://www.last.fm/music/Test+Artist/_/Example+Song", toptags: { tag: [{ name: "alt-R&B" }, { name: "Afrobeats" }] }, listeners: "999999", playcount: "888888" },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ query: { search: [] } }), { status: 200 }));
+    const result = await researchArtistAndRelease({
+      artist: "Test Artist", title: "Example Song", lastFmApiKey: "test-key",
+      fetcher: fetcher as typeof fetch,
+    });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      source: "lastfm", sourceQuality: "community_catalog",
+      summary: "Community-applied track tags: alt-R&B, Afrobeats",
+    });
+    expect(JSON.stringify(result)).not.toMatch(/999999|888888|listeners|playcount/i);
+  });
+
+  it("continues Wikipedia research when Last.fm returns a mismatched track", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        track: { name: "Different Song", artist: { name: "Another Artist" }, toptags: { tag: [{ name: "pop" }] } },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { search: [{ title: "Test Artist" }] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        title: "Test Artist", extract: "Independent artist background.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Test_Artist" } },
+      }), { status: 200 }));
+    const result = await researchArtistAndRelease({
+      artist: "Test Artist", title: "Example Song", lastFmApiKey: "test-key",
+      fetcher: fetcher as typeof fetch,
+    });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].source).toBe("wikipedia");
+    expect(result.limitations.some(item => item.includes("exact artist-and-track match"))).toBe(true);
+  });
+
+  it("does not research when artist identity is missing or conflicted", async () => {
+    const fetcher = vi.fn();
+    const result = await researchArtistAndRelease({ artist: null, title: "Unknown Track", fetcher: fetcher as typeof fetch });
+    expect(result.status).toBe("not_attempted");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

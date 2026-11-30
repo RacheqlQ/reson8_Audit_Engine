@@ -125,7 +125,7 @@ describe("Groq release prompt budget regression", () => {
         response_format: request.body.response_format,
       })).length;
       const enforcedInput = Math.ceil(serialized / 2) + 256;
-      expect(enforcedInput + request.body.max_completion_tokens).toBeLessThanOrEqual(7000);
+      expect(enforcedInput + request.body.max_completion_tokens).toBeLessThanOrEqual(8000);
       if (request.group === "production" || request.group === "evidence-score" || (request.group === "positioning" && request.payload.outputSchema)) {
         expect(request.body.response_format.type).toBe("json_object");
         expect(request.payload).toHaveProperty("outputSchema");
@@ -228,7 +228,7 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       infoSpy.mockRestore();
     }
     expect(evidenceScoreBudgets.length).toBeGreaterThanOrEqual(2);
-    // Shared 7,000-token preflight may cap the 1,600-token section ceiling
+    // Shared 8,000-token preflight may cap the 1,600-token section ceiling
     // to the exact remaining headroom. Require a real increase after truncation,
     // not an impossible fixed allowance that can exceed the total-token budget.
     expect(evidenceScoreBudgets[1]).toBeGreaterThan(evidenceScoreBudgets[0]);
@@ -238,6 +238,6 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");
     expect(evidenceBudgets.length).toBeGreaterThanOrEqual(2);
     expect(evidenceBudgets[1].enforcedInputTokens).toBeLessThan(evidenceBudgets[0].enforcedInputTokens);
-    expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(7000);
+    expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(8000);
   });
 });

@@ -138,3 +138,53 @@ export async function runAssessmentProviderChain<TInput, TResult>(
   if (failedCandidates.length) throw new AssessmentProviderChainError(failedCandidates, lastProviderError);
   throw lastProviderError ?? new Error("AI_PROVIDERS_UNAVAILABLE: no assessment provider could be attempted");
 }
+
+
+export interface AssessmentSectionCacheStore {
+  load(group: string, provider: AssessmentProviderName, model: string): Promise<unknown | null>;
+  save(group: string, value: unknown, provider: AssessmentProviderName, model: string): Promise<void>;
+}
+
+export interface ResumableAssessmentSectionCache {
+  loadCompletedSectionGroup(group: string, provider: AssessmentProviderName, model: string): Promise<unknown | null>;
+  saveCompletedSectionGroup(group: string, value: unknown, provider: AssessmentProviderName, model: string): Promise<void>;
+  getFieldGroupProviders(): Record<string, AssessmentProviderName>;
+}
+
+/**
+ * Makes the primary provider's already-validated section outputs available to
+ * Gemini when it takes over. Provider-specific Gemini cache entries win; when
+ * absent, Gemini reuses the matching Groq section for this same audit. New
+ * sections are saved under the provider that actually generated them.
+ */
+export function createResumableAssessmentSectionCache(
+  store: AssessmentSectionCacheStore,
+  groqModel: string,
+): ResumableAssessmentSectionCache {
+  const fieldGroupProviders: Record<string, AssessmentProviderName> = {};
+
+  return {
+    async loadCompletedSectionGroup(group, provider, model) {
+      const own = await store.load(group, provider, model);
+      if (own !== null && own !== undefined) {
+        fieldGroupProviders[group] = provider;
+        return own;
+      }
+      if (provider === "gemini") {
+        const primary = await store.load(group, "groq", groqModel);
+        if (primary !== null && primary !== undefined) {
+          fieldGroupProviders[group] = "groq";
+          return primary;
+        }
+      }
+      return null;
+    },
+    async saveCompletedSectionGroup(group, value, provider, model) {
+      await store.save(group, value, provider, model);
+      fieldGroupProviders[group] = provider;
+    },
+    getFieldGroupProviders() {
+      return { ...fieldGroupProviders };
+    },
+  };
+}

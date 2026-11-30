@@ -66,10 +66,27 @@ describe("combined master and DSP processing", () => {
         expect(reconciliation.identity.isrc).toBe("USABC1234567");
       },
       decode: async () => ({ samples: new Float32Array([0,0,0.1,0.1,-0.1,-0.1,0,0]), sampleRate: 44100, channels: 2 }),
+      researchExternalContext: async (artist, title) => ({
+        status: "available" as const,
+        query: { artist, title },
+        items: [{
+          source: "wikipedia" as const, sourceName: "Wikipedia",
+          sourceUrl: "https://en.wikipedia.org/wiki/Master_Artist",
+          title: "Master Artist",
+          summary: "Secondary-source artist background context.",
+          sourceQuality: "secondary" as const, confidence: 0.62,
+          retrievedAt: "2026-11-30T12:00:00.000Z", use: "context_only" as const,
+        }],
+        limitations: [],
+      }),
       saveSonicDna: async (_id, _token, dna) => { events.push("dna-saved"); expect(dna.sampleRate).toBe(44100); },
       generateAssessment: async (input) => {
         events.push("assessment");
         assessmentInput = input;
+        expect(input.evidence.externalResearch).toMatchObject({
+          status: "available",
+          items: [expect.objectContaining({ source: "wikipedia", use: "context_only" })],
+        });
         return assessment;
       },
       saveAssessment: async () => { events.push("assessment-saved"); },

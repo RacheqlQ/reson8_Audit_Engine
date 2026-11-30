@@ -1,5 +1,6 @@
 import type { AuditRecognition } from "../providers/audd/normalize.js";
 import type { CatalogMetadata } from "../providers/dsp/catalog.js";
+import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import type { ArAssessment } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
 import { isPdf } from "../reports/pdf-output.js";
@@ -44,6 +45,7 @@ export interface AuditProcessorDependencies {
   collectIsrcCatalogMetadata?(isrc: string, signal?: AbortSignal): Promise<IsrcCatalogLookup>;
   saveIsrcLookupOutcome?(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   discoverPlaylists?(input: PlaylistDiscoveryInput, signal?: AbortSignal): Promise<PlaylistDiscoveryResult>;
+  researchExternalContext?(artist: string | null, title: string | null, signal?: AbortSignal): Promise<ExternalResearchResult>;
   recognizeUrl(url: string, signal?: AbortSignal): Promise<AuditRecognition>;
   recognitionProviderStatus?: "available" | "disabled" | "not_configured";
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
@@ -878,6 +880,36 @@ export async function processAuditJob(
         releaseDate: conflictedFields.has("releaseDate") ? null : sourceIdentity.fieldProvenance.releaseDate,
       }),
     });
+    let externalResearch: ExternalResearchResult | null = null;
+    if (deps.researchExternalContext) {
+      const artistIdentityReconciled = Boolean(
+        assessmentIdentity.artist
+        && !conflictedFields.has("artist")
+        && assessmentReconciliation.reconciledRecordingFields.includes("artist"),
+      );
+      if (!artistIdentityReconciled) {
+        externalResearch = {
+          status: "not_attempted",
+          query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
+          items: [],
+          limitations: ["External research was not attempted because artist identity was not independently reconciled across at least two agreeing sources."],
+        };
+      } else {
+        try {
+          externalResearch = await awaitWithStage(deps, "external_research", 25_000, (signal) =>
+            deps.researchExternalContext!(assessmentIdentity.artist, assessmentIdentity.title, signal),
+          );
+        } catch (error) {
+          if (deps.signal?.aborted) throw leaseLostError(deps.signal);
+          externalResearch = {
+            status: "unavailable",
+            query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
+            items: [],
+            limitations: ["External context research was unavailable; the audio and reconciled catalogue evidence remain authoritative."],
+          };
+        }
+      }
+    }
     const assessmentReconciliationEvidence = {
       status: assessmentReconciliation.status,
       evidenceClass: assessmentReconciliation.status === "reconciled"
@@ -901,6 +933,7 @@ export async function processAuditJob(
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(assessmentIdentity),
       reconciliation: assessmentReconciliationEvidence,
+      ...(externalResearch ? { externalResearch } : {}),
       genreClassification,
       metadataSourcesChecked: [
         ...catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => result.link.platform),
@@ -932,13 +965,14 @@ export async function processAuditJob(
     const assessment = await awaitWithStage(deps, "ai_assessment", AI_ASSESSMENT_STAGE_TIMEOUT_MS, (signal) => deps.generateAssessment({
       evidence: assessmentEvidence,
       sonicDna,
-      catalogMetadata: assessmentMetadata
+      catalogMetadata: assessmentMetadata || externalResearch
         ? {
-            ...catalogEvidence(assessmentMetadata, assessmentIdentity),
+            ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : {}),
             ...identityEvidence(assessmentIdentity),
             identity: identityEvidence(assessmentIdentity),
             reconciliation: assessmentReconciliationEvidence,
             catalogSources: assessmentEvidence.catalogSources,
+            ...(externalResearch ? { externalResearch } : {}),
           }
         : null,
     }, signal));
@@ -986,6 +1020,7 @@ export async function processAuditJob(
     const reportEvidence = {
       ...reportSourceEvidence,
       canonicalEvidence,
+      ...(externalResearch ? { externalResearch } : {}),
       generatedAt,
       metadataSources: metadataSources.map(source => ({
         platform: source.platform, catalogId: source.catalogId, canonicalUrl: source.canonicalUrl,

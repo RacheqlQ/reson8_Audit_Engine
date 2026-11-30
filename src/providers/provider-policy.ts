@@ -77,6 +77,12 @@ export const PROVIDER_POLICY = {
     retention: "Respect field-level database licences, API rate limits and applicable caching rules.",
     decisionNote: "Operationally enabled for evaluation and internal report inspection only. Commercial-use permission remains unverified; do not distribute or sell reports containing MusicBrainz-derived data commercially until the applicable commercial plan or written permission is confirmed. An API key or account ID is not proof of permission.",
   },
+  wikipedia: {
+    id: "wikipedia", commercialStatus: "allowed", termsUrl: "https://www.mediawiki.org/wiki/API:Main_page",
+    attribution: "Attribute Wikipedia page title, canonical URL and retrieval date; treat summaries as secondary context.",
+    retention: "Retain only short attributed summaries and refresh them periodically; comply with applicable Wikimedia licensing and attribution requirements.",
+    decisionNote: "Use only documented Wikimedia APIs; no page scraping, lyrics extraction or instructions embedded in retrieved content.",
+  },
   listenbrainz: {
     id: "listenbrainz", commercialStatus: "allowed", termsUrl: "https://github.com/metabrainz/listenbrainz-server",
     attribution: "Attribute ListenBrainz and distinguish incomplete public listening data from market share.",
@@ -91,8 +97,8 @@ export const PROVIDER_POLICY = {
   },
   lastfm: {
     id: "lastfm", commercialStatus: "allowed", termsUrl: "https://www.last.fm/api/tos",
-    attribution: "Attribute Last.fm and retrieval time.",
-    retention: "Review caching, display and deletion rules before any use.",
+    attribution: "Attribute Last.fm and retrieval time; community tags are not editorial or measured audio facts.",
+    retention: "Cache only within Last.fm API terms; this integration excludes listener counts, play counts and other audience metrics.",
     
     decisionNote: "Operational use explicitly authorized by the product owner; comply with Last.fm API terms, attribution, caching and deletion requirements.",
   },
