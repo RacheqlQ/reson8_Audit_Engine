@@ -74,8 +74,8 @@ if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error(
 if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("VOCAL ANALYSIS, SECTIONS AND TRANSITIONS"))throw new Error("Page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
 if(!page4.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 4 or 5 is missing a required chart.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
-const macroCount=Number(page3.match(/Sections\s+(\d+)\s+INFERRED/i)?.[1]??0),phraseCount=Number(page3.match(/(\d+) merged phrases/i)?.[1]??0);
-if(macroCount<5||macroCount>9||phraseCount<6||phraseCount>8||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must show 6–8 merged vocal phrases, 5–9 macro sections and measured tempo/key candidates.");
+const macroCount=Number(page3.match(/Sections\s+(\d+)\s+INFERRED/i)?.[1]??0),activityIntervalCount=Number(page3.match(/(\d+) merged (?:phrases|intervals)/i)?.[1]??0);
+if(macroCount<5||macroCount>9||activityIntervalCount<6||activityIntervalCount>8||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must show 6–8 merged vocal activity intervals, 5–9 macro sections and measured tempo/key candidates.");
 if(!/\b(?:Intro|Verse 1|Chorus|Bridge)\s*->\s*(?:Verse 1|Chorus|Bridge|Final Chorus|Outro)/i.test(page3)||/\buploaded mas\b/i.test(philloFullText))throw new Error("Page 3 transition arrow or uploaded-master label is truncated.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");

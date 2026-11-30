@@ -34,6 +34,20 @@ function voicedTone(fundamentalHz: number, seconds: number, sampleRate = 16_000,
   return samples;
 }
 
+
+function vibratoTone(fundamentalHz: number, seconds: number, sampleRate = 16_000): Float32Array {
+  const samples = new Float32Array(Math.floor(seconds * sampleRate));
+  const harmonics = [1, 0.65, 0.38, 0.2, 0.1];
+  for (let i = 0; i < samples.length; i++) {
+    const time = i / sampleRate;
+    const phase = 2 * Math.PI * fundamentalHz * time + 2 * Math.PI * 5.2 * 0.004 * Math.sin(2 * Math.PI * 5.2 * time);
+    samples[i] = harmonics.reduce((sum, amplitude, index) =>
+      sum + amplitude * Math.sin((index + 1) * phase), 0
+    ) * 0.055;
+  }
+  return samples;
+}
+
 describe("in-process vocal and arrangement signal analysis", () => {
   it("tracks 70–500 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
     const sampleRate = 16_000;
@@ -203,7 +217,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.sections.at(-1)?.label).not.toBe("Outro");
   });
 
-  it("uses an unanchored time grid rather than inventing 100 BPM when tempo is unconfirmed", () => {
+  it("uses two-second structural cells rather than inventing 100 BPM when tempo is unconfirmed", () => {
     const windows: AnalysisWindow[] = [];
     const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 0];
     for (let phrase = 0; phrase < patterns.length; phrase++) {
@@ -223,8 +237,65 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const result = segmentArrangement(windows, patterns.length * 8, null);
     expect(result.sections.length).toBeGreaterThan(1);
     for (const section of result.sections.slice(1)) {
-      expect(section.startSeconds / 8).toBeCloseTo(Math.round(section.startSeconds / 8), 5);
+      expect(section.startSeconds / 2).toBeCloseTo(Math.round(section.startSeconds / 2), 5);
     }
+  });
+
+
+  it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
+    const sampleRate = 16_000;
+    const seconds = 4;
+    const vocal = vibratoTone(220, seconds, sampleRate);
+    const backing = new Float32Array(vocal.length);
+    for (let i = 0; i < backing.length; i++) {
+      const time = i / sampleRate;
+      backing[i] = 0.12 * (
+        Math.sin(2 * Math.PI * 110 * time) +
+        0.8 * Math.sin(2 * Math.PI * 165 * time) +
+        0.7 * Math.sin(2 * Math.PI * 277 * time) +
+        0.5 * Math.sin(2 * Math.PI * 440 * time)
+      );
+    }
+    const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
+    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
+    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.activeWindowCount).toBeGreaterThan(0);
+  });
+
+  it("keeps a bowed-string vibrato false positive explicitly classified as signal activity, not confirmed vocals", () => {
+    const sampleRate = 16_000;
+    const seconds = 4;
+    // A sustained bowed-string-like harmonic tone can share periodicity and vibrato
+    // with a sung vowel. The zero-cost mixed-master proxy cannot identify its source.
+    const instrumental = vibratoTone(220, seconds, sampleRate);
+    const result = analyzeVocalArrangement(instrumental, sampleRate, 1);
+    expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
+    expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
+    expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
+    expect(result.limitations.join(" ")).toMatch(/instruments can produce similar energy and periodicity/i);
+    expect(result.limitations.join(" ")).toMatch(/No source separation or human-voice classifier/i);
+  });
+
+  it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
+    const sampleRate = 16_000;
+    const seconds = 4;
+    const vocal = voicedTone(220, seconds, sampleRate, 4);
+    const backing = new Float32Array(vocal.length);
+    for (let i = 0; i < backing.length; i++) {
+      const time = i / sampleRate;
+      backing[i] = 0.12 * (
+        Math.sin(2 * Math.PI * 110 * time) +
+        0.8 * Math.sin(2 * Math.PI * 165 * time) +
+        0.7 * Math.sin(2 * Math.PI * 277 * time) +
+        0.5 * Math.sin(2 * Math.PI * 440 * time)
+      );
+    }
+    const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
+    const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
+    expect(result.vocalPresencePct).toBeGreaterThan(0);
+    expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
+    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.analysisReason).not.toMatch(/No windows crossed/i);
   });
 
 });

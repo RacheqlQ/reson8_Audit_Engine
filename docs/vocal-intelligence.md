@@ -8,10 +8,10 @@ The zero-cost path is implemented in `src/audio/vocal-arrangement-analysis.ts` a
 
 - Bounded mono PCM is processed in overlapping 2,048-sample Hann windows with a 1,024-sample hop.
 - A radix-2 FFT computes a median-filter harmonic/percussive mask from three-frame temporal medians and within-frame frequency medians, then estimates harmonic-band salience, 13 MFCC coefficients, six-band spectral contrast, chroma, centroid, rolloff and RMS descriptors.
-- Vocal activity requires harmonic-band salience, harmonicity, a 3 dB minimum harmonic-to-noise ratio (HNR), 300–3,400 Hz spectral-centroid and rolloff bounds, a local 2–8 Hz amplitude-envelope modulation cue, and a stable sampled F0 candidate track in the 80–450 Hz range. This is still a signal proxy, not a human-voice classifier.
+- Vocal-like activity uses harmonic-band salience, harmonicity, 300–3,400 Hz spectral-centroid and rolloff bounds, and a local 2–8 Hz amplitude-envelope modulation cue. HNR is retained as a diagnostic but is not a hard gate because dense mixed masters can have low HNR even when a lead vocal is audible. Stable F0 is optional: failure to find a stable pitch track must not erase otherwise detected vocal-like activity. This remains a signal proxy, not a human-voice classifier.
 - Candidate F0 is estimated with lightweight autocorrelation in the 70–500 Hz range on selected active windows. The median and 10th–90th percentile range are reported only when enough candidates exist.
 - Contiguous active windows are merged into timestamped intervals.
-- Four-bar phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal activity. When tempo is confirmed, the four-bar grid uses 16 beats per phrase (960 / BPM) and the detected downbeat offset; when tempo is unconfirmed, the analyzer uses unanchored 8-second feature windows and does not invent a 100 BPM grid. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries; accepted internal boundaries can be one analysis phrase apart when each boundary independently clears the novelty threshold. Repeated section signatures are clustered to propose recurring chorus/verse labels.
+- Phrase descriptors combine MFCC, chroma, spectral contrast, RMS, harmonicity, spectral flux and vocal-like activity. When tempo is confirmed, the four-bar grid uses 16 beats per phrase (960 / BPM) and the detected downbeat offset. When tempo is unconfirmed, the analyzer uses unanchored two-second structural cells with wider multi-cell novelty context; it does not invent a BPM or snap boundaries to arbitrary eight-second blocks. A cosine self-similarity matrix and checkerboard novelty peaks propose boundaries, with wider minimum separation in the unanchored mode. Repeated section signatures are clustered to propose recurring chorus/verse labels.
 - Section labels use deterministic repeated-cluster, energy and vocal-activity heuristics. Intro/Outro are proposed only when the opening/closing segment is materially quieter (at least 4 dB) and has low vocal-band activity relative to its adjacent segment; track position alone never establishes either label. All labels remain provisional and generic section labels are retained when evidence is insufficient.
 - Work is bounded by the existing PCM analysis sample cap and a maximum of 96 pitch frames; no neural model weights are loaded.
 
@@ -19,7 +19,7 @@ The persisted Sonic DNA fields are `vocalArrangementAnalysis` and the compatible
 
 ## What the measurements mean
 
-- `vocalPresencePct` is the percentage of analysis windows that cross the configured 250–3,500 Hz salience and harmonicity thresholds. It is not a calibrated probability of human vocals.
+- `vocalPresencePct` is the percentage of analysis windows that cross the configured 250–3,500 Hz salience, harmonicity and modulation cues. It is an activity-coverage proxy, not a calibrated probability of human vocals.
 - `vocalBandEnergyDbfs` is an estimated whole-master vocal-band RMS descriptor.
 - `vocalMedianF0Hz` and `vocalF0RangeHz` are periodicity-derived F0 candidates from active windows, not validated singer pitches.
 - `vocalActivityIntervals` are timestamps where the signal proxy is active.
@@ -44,7 +44,7 @@ The report continues to use the existing PDF renderer and the existing Full/Samp
 
 ## Verification
 
-Unit tests cover F0 candidate tracking, static-tone rejection, modulation-qualified vocal activity, 1.2-second phrase merging, four-bar phrase-grid alignment, repeated-section segmentation, low-signal abstention and report layout/page-count preservation. CI must also run the full suite, TypeScript build, sample report generation and the five acceptance passes.
+Unit tests cover F0 candidate tracking, static-tone rejection, modulation-qualified vocal activity, mixed vocal-plus-instrumental accompaniment, 1.2-second phrase merging, confirmed four-bar alignment, unanchored structural-cell resolution, repeated-section segmentation, low-signal abstention and report layout/page-count preservation. CI must also run the full suite, TypeScript build, sample report generation and the five acceptance passes.
 
 A real uploaded master is required for final signal-quality review. The recorded Phillo master is:
 - Audit: `503069b9-3f2c-40c0-af8b-8c0540a7e4ab`
