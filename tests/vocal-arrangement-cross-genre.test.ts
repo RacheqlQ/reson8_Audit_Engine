@@ -9,10 +9,17 @@ function harmonicVoice(
   syllablesPerSecond = 4,
 ): Float32Array {
   const samples = new Float32Array(Math.floor(seconds * SAMPLE_RATE));
-  const harmonics = [1, 0.65, 0.38, 0.2, 0.1];
   for (let i = 0; i < samples.length; i++) {
     const time = i / SAMPLE_RATE;
     const envelope = 0.55 + 0.45 * Math.sin(2 * Math.PI * syllablesPerSecond * time);
+    const vowelMotion = 0.5 + 0.5 * Math.sin(2 * Math.PI * 2.6 * time);
+    const harmonics = [
+      0.7 + 0.25 * vowelMotion,
+      0.3 + 0.5 * (1 - vowelMotion),
+      0.25 + 0.3 * vowelMotion,
+      0.15 + 0.35 * (1 - vowelMotion),
+      0.1 + 0.2 * vowelMotion,
+    ];
     samples[i] = harmonics.reduce(
       (sum, amplitude, index) =>
         sum + amplitude * Math.sin(2 * Math.PI * fundamentalHz * (index + 1) * time),
@@ -76,7 +83,7 @@ describe("cross-genre vocal-arrangement validation signals", () => {
   ])("%s produces timestamped vocal-like activity without identity claims", (_name, makeSignal) => {
     const result = analyzeVocalArrangement(makeSignal(), SAMPLE_RATE, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
-    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.vocalActivityIntervals.length, result.analysisReason).toBeGreaterThan(0);
     expect(result.vocalPresencePct).toBeGreaterThan(0);
     expect(result.vocalPresencePct).toBeLessThanOrEqual(100);
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);

@@ -49,6 +49,27 @@ function vibratoTone(fundamentalHz: number, seconds: number, sampleRate = 16_000
   return samples;
 }
 
+function formantVibratoTone(fundamentalHz: number, seconds: number, sampleRate = 16_000): Float32Array {
+  const samples = new Float32Array(Math.floor(seconds * sampleRate));
+  for (let i = 0; i < samples.length; i++) {
+    const time = i / sampleRate;
+    const vowelMotion = 0.5 + 0.5 * Math.sin(2 * Math.PI * 2.6 * time);
+    const harmonics = [
+      0.7 + 0.25 * vowelMotion,
+      0.3 + 0.5 * (1 - vowelMotion),
+      0.25 + 0.3 * vowelMotion,
+      0.15 + 0.35 * (1 - vowelMotion),
+      0.1 + 0.2 * vowelMotion,
+    ];
+    const phase = 2 * Math.PI * fundamentalHz * time +
+      2 * Math.PI * 5.2 * 0.004 * Math.sin(2 * Math.PI * 5.2 * time);
+    samples[i] = harmonics.reduce((sum, amplitude, index) =>
+      sum + amplitude * Math.sin((index + 1) * phase), 0
+    ) * 0.055;
+  }
+  return samples;
+}
+
 describe("in-process vocal and arrangement signal analysis", () => {
   it("retains up to 1024 evenly distributed measured RMS samples across the full analysis duration", async () => {
     const { buildMeasuredEnergyEnvelope } = await import("../src/audio/vocal-arrangement-analysis.js");
@@ -220,6 +241,23 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.vocalPresencePct).toBe(0);
   });
 
+  it("rejects a sustained chordal accompaniment through the production FFT scoring path", () => {
+    const sampleRate = 16_000, seconds = 8;
+    const samples = new Float32Array(sampleRate * seconds);
+    const chord = [110, 164.81, 220, 277.18, 329.63];
+    for (let i = 0; i < samples.length; i++) {
+      const time = i / sampleRate;
+      samples[i] = chord.reduce((sum, hz, index) =>
+        sum + (0.11 / (index + 1)) * Math.sin(2 * Math.PI * hz * time), 0);
+    }
+    const result = analyzeVocalArrangement(samples, sampleRate, 1);
+    expect(result.analysisStatus).toBe("MEASURED_SIGNAL");
+    expect(result.analysisWindowCount).toBeGreaterThan(20);
+    expect(result.vocalActivityIntervals).toEqual([]);
+    expect(result.vocalPresencePct).toBe(0);
+    expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
+  });
+
   it("snaps structural novelty boundaries to four-bar phrase grids at the supplied tempo", () => {
     const windows: AnalysisWindow[] = [];
     const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 2, 2, 0];
@@ -354,7 +392,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
   it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
     const sampleRate = 16_000;
     const seconds = 4;
-    const vocal = vibratoTone(220, seconds, sampleRate);
+    const vocal = formantVibratoTone(220, seconds, sampleRate);
     const backing = new Float32Array(vocal.length);
     for (let i = 0; i < backing.length; i++) {
       const time = i / sampleRate;
@@ -380,6 +418,9 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const result = analyzeVocalArrangement(instrumental, sampleRate, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
+    // Bowed vibrato may be retained as signal activity, but must not become a vocal interval.
+    expect(result.vocalActivityIntervals).toEqual([]);
+    expect(result.vocalPresencePct).toBe(0);
     expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
     expect(result.limitations.join(" ")).toMatch(/instruments can produce similar energy and periodicity/i);
     expect(result.limitations.join(" ")).toMatch(/No source separation or human-voice classifier/i);
@@ -418,9 +459,12 @@ describe("composite vocal-window scoring", () => {
       harmonicity: 0.78, hnrDb: 9, spectralCentroidHz: 1450,
       spectralRolloffHz: 2800, spectralFlux: 0.018 + (index % 2) * 0.012,
       spectralContrast: 8, f0Hz: 210 + index * 5,
+      syllabicModulationHz: 4.2, syllabicModulationDepth: 0.8,
     }));
     const staticPad = Array.from({ length: 5 }, (_, index) => ({
       ...vocal[index]!, midBandRmsDb: -22, spectralFlux: 0.0001,
+      // A static pad must not inherit the vocal fixture's measured modulation metadata.
+      syllabicModulationHz: null, syllabicModulationDepth: null,
       f0Hz: 220, harmonicity: 0.92,
     }));
     const vocalScores = scoreVocalWindows(vocal);
@@ -442,6 +486,36 @@ describe("composite vocal-window scoring", () => {
     const scored = scoreVocalWindows(chordalBed);
     expect(scored.every(item => item.verdict !== "vocal_like")).toBe(true);
     expect(scored.some(item => item.instrumentOverlapRisk)).toBe(true);
+  });
+
+  it("uses measured 2–7 Hz envelope modulation as corroborating articulation evidence", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const articulated = Array.from({ length: 7 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -20, midBandEnergyRatio: 0.4, midBandRmsDb: -20 + (index % 2) * 1.5,
+      harmonicity: 0.82, hnrDb: 9, spectralCentroidHz: 1450,
+      spectralRolloffHz: 2800, spectralFlux: 0.18, spectralContrast: 8,
+      f0Hz: 220 + index * 1.5, f0Confidence: 0.9,
+      syllabicModulationHz: 4.1, syllabicModulationDepth: 0.8,
+      transientRatio: 0.08,
+    }));
+    const scored = scoreVocalWindows(articulated);
+    expect(scored.some(item => item.verdict === "vocal_like")).toBe(true);
+    expect(scored.every(item => item.evidence.syllabicScore > 0.5)).toBe(true);
+    expect(scored.every(item => Number.isFinite(item.score))).toBe(true);
+  });
+
+  it("abstains on near-silence even when optional acoustic descriptors are populated", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const silence = scoreVocalWindows([{
+      startSec: 0, endSec: 0.1, rmsDb: -70, midBandEnergyRatio: 0.8,
+      harmonicity: 1, hnrDb: 20, spectralCentroidHz: 1200,
+      spectralFlux: 0.4, spectralContrast: 20, f0Hz: 220,
+      syllabicModulationHz: 4.2, syllabicModulationDepth: 1,
+    }]);
+    expect(silence[0]?.verdict).toBe("non_vocal");
+    expect(silence[0]?.score).toBe(0);
+    expect(silence[0]?.evidence.silencePenalty).toBe(1);
   });
 
   it("flags broadband percussive bleed as ambiguous or non-vocal", async () => {

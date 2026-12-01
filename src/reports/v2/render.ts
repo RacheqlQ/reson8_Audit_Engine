@@ -13,10 +13,11 @@ import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=282,SNAPSHOT_OVERVIEW_HEIGHT=105;
 const C={
- paper:rgb(247/255,243/255,236/255),white:rgb(1,1,1),ink:rgb(43/255,40/255,37/255),
- muted:rgb(108/255,101/255,92/255),line:rgb(226/255,219/255,207/255),
- charcoal:rgb(43/255,40/255,37/255),gold:rgb(176/255,141/255,87/255),
- teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(239/255,159/255,39/255),coral:rgb(216/255,90/255,48/255),violet:rgb(99/255,107/255,184/255),
+ paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
+ muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
+ charcoal:rgb(15/255,23/255,42/255),gold:rgb(176/255,141/255,87/255),
+ teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(194/255,139/255,52/255),coral:rgb(216/255,90/255,78/255),violet:rgb(99/255,107/255,184/255),
+ intro:rgb(190/255,151/255,91/255),verse:rgb(29/255,158/255,117/255),chorus:rgb(216/255,90/255,78/255),bridge:rgb(99/255,107/255,184/255),outro:rgb(111/255,73/255,48/255),preChorus:rgb(205/255,156/255,76/255),finalChorus:rgb(183/255,76/255,66/255),instrumental:rgb(112/255,125/255,142/255),vocal:rgb(29/255,158/255,117/255),
  blue:rgb(38/255,132/255,232/255),purple:rgb(151/255,58/255,214/255),orange:rgb(239/255,139/255,31/255),cyan:rgb(27/255,184/255,199/255),magenta:rgb(205/255,57/255,190/255)
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
@@ -32,6 +33,18 @@ export function getArrangementSectionColor(label:string,index=0):keyof typeof C 
  if(/instrumental|loop|solo|interlude/.test(value))return "muted";
  if(/breakdown|drop/.test(value))return "charcoal";
  return (["blue","purple","amber","cyan","magenta","muted","orange","teal"] as const)[index%8]!;
+}
+export function getArrangementIdentityColor(label:string,index=0):keyof typeof C {
+ const value=label.toLowerCase();
+ if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "intro";
+ if(/outro|ending|coda/.test(value))return "outro";
+ if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "preChorus";
+ if(/final chorus/.test(value))return "finalChorus";
+ if(/chorus|hook|refrain/.test(value))return "chorus";
+ if(/verse/.test(value))return "verse";
+ if(/bridge|middle[ -]?eight|interlude/.test(value))return "bridge";
+ if(/instrumental|loop|solo|breakdown|drop/.test(value))return "instrumental";
+ return (["intro","verse","chorus","bridge","outro"] as const)[index%5]!;
 }
 export type Block={label:string;value:string;provenance?:string;confidence?:string;color?:keyof typeof C;arrangementBar?:ProposedArrangementSegment[]};
 type PageSpec={title:string;blocks:Block[];lines?:string[];kind?:string};
@@ -366,34 +379,39 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  return {summary,segments};
 }
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
- const x=M+12,width=W-2*M-24,barY=top-22,barH=14;
- page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.magenta});
- page.drawText("SECTION FLOW + CREATIVE ENERGY CONTOUR · PROPOSED",{x:x+250,y:top-8,size:4.3,font:fonts.bold,color:C.muted});
+ const x=M+12,width=W-2*M-24;
+ page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
+ page.drawText("PROPOSED · HUMAN-LISTENING CONTOUR",{x:x+width-132,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
  if(!segments.length){
-  page.drawText("No supported section sequence is available to map. Confirm the arrangement by listening before proposing section-specific changes.",{x,y:barY-2,size:5.2,font:fonts.italic,color:C.muted});
-  return 38;
+  page.drawText("No supported section sequence is available to map. Confirm the arrangement by listening.",{x,y:top-25,size:5.2,font:fonts.italic,color:C.muted});
+  return 36;
  }
- segments.forEach(segment=>{
-  const sx=x+width*segment.startPct/100,sw=width*(segment.endPct-segment.startPct)/100,color=C[segment.color];
-  page.drawRectangle({x:sx,y:barY,width:Math.max(1,sw),height:barH,color,borderColor:C.white,borderWidth:.45});
-  const size=sw>55?4.7:3.8,tw=fonts.bold.widthOfTextAtSize(segment.label,size);
-  if(sw>tw+4)page.drawText(segment.label,{x:sx+(sw-tw)/2,y:barY+5,size,font:fonts.bold,color:C.white});
+ // Raised contour sits below the narrative card. The layered strokes are a
+ // vector 3D-style illustration of proposed dynamics, not measured waveform data.
+ const chartTop=top-23,baseY=chartTop-32,chartH=26,cols=segments.length;
+ page.drawLine({start:{x:x+4,y:baseY-3},end:{x:x+width-4,y:baseY-3},color:C.line,thickness:1.2});
+ const points=segments.map((segment,index)=>{
+  const center=x+width*(segment.startPct+segment.endPct)/200;
+  const intensity=Math.max(.12,Math.min(1,segment.intensity));
+  return {x:center,y:baseY+4+intensity*chartH,color:C[segment.color],segment,intensity};
  });
- const mid=barY+barH+13;
- page.drawLine({start:{x,y:mid},end:{x:x+width,y:mid},color:C.line,thickness:.5});
- const points=segments.map(s=>({x:x+width*(s.startPct+s.endPct)/200,y:mid+(Math.max(.15,Math.min(1,s.intensity))-.5)*9,color:C[s.color]}));
- points.forEach((p,i)=>{if(i<points.length-1)page.drawLine({start:p,end:points[i+1]!,color:C.muted,thickness:1});page.drawCircle({x:p.x,y:p.y,size:2.2,color:p.color});});
- const cols=3,gap=8,colW=(width-gap*2)/3,rows=Math.ceil(segments.length/cols),detailsTop=mid-12;
- segments.forEach((s,i)=>{
-  const col=i%cols,row=Math.floor(i/cols),sx=x+col*(colW+gap),sy=detailsTop-row*12;
-  page.drawRectangle({x:sx,y:sy-2,width:4,height:6,color:C[s.color]});
-  const range=s.startSeconds!==undefined&&s.endSeconds!==undefined?formatSnapshotTime(s.startSeconds)+"-"+formatSnapshotTime(s.endSeconds):Math.round(s.startPct)+"-"+Math.round(s.endPct)+"%";
-  drawWrapped(page,s.label+" · "+range,sx+7,sy,colW-8,fonts.bold,4.2,C.ink,4.7);
-  drawWrapped(page,s.emotion,sx+7,sy-5,colW-8,fonts.italic,3.8,C.muted,4.2);
+ // Back extrusion and front contour create depth without inventing sampled audio.
+ points.forEach((point,index)=>{
+  const next=points[index+1];
+  if(next){
+   page.drawLine({start:{x:point.x+2,y:point.y-3},end:{x:next.x+2,y:next.y-3},color:C.line,thickness:3});
+   page.drawLine({start:point,end:next,color:point.color,thickness:2.2});
+  }
+  for(let layer=1;layer<=3;layer++){
+   page.drawLine({start:{x:point.x-layer,y:baseY-2},end:{x:point.x-layer,y:point.y-layer*1.2},color:point.color,thickness:.65,opacity:.22});
+  }
+  page.drawCircle({x:point.x,y:point.y,size:2.7,color:point.color,borderColor:C.white,borderWidth:.6});
+  const label=point.segment.label,size=4.2,tw=fonts.bold.widthOfTextAtSize(label,size);
+  page.drawText(label,{x:Math.max(x,Math.min(x+width-tw,point.x-tw/2)),y:baseY-12,size,font:fonts.bold,color:point.color});
  });
- const height=Math.max(50,top-(detailsTop-rows*12-4));
- page.drawText("Energy shape follows the available measured envelope; emotional language is a creative proposal, not automated emotion recognition.",{x,y:top-height+2,size:3.9,font:fonts.italic,color:C.muted});
- return height;
+ const disclaimer="Illustrative proposed energy contour from section-level creative intensity; not a measured waveform or automated emotion finding.";
+ page.drawText(disclaimer,{x,y:baseY-21,size:4.0,font:fonts.italic,color:C.muted});
+ return Math.max(58,top-(baseY-27));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
@@ -425,7 +443,7 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
 }
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
- page.drawText(title.slice(0,42),{x:M,y:27,size:6.5,font:fonts.regular,color:C.muted});
+ page.drawText("Reson8 A&R Audit",{x:M,y:27,size:6.5,font:fonts.bold,color:C.ink});
  page.drawText("AUDIT "+auditId.slice(0,22),{x:W-M-170,y:27,size:6.5,font:fonts.regular,color:C.muted});
  page.drawText("PAGE "+n+" OF "+total,{x:W-M-52,y:27,size:6.5,font:fonts.bold,color:C.ink});
 }
@@ -1110,7 +1128,13 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
    for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
    const amp=2+(.08+.42*(nearest.value-min)/span)*(waveH/2-2),bx=left+time/duration*barWidth;
-   page.drawRectangle({x:bx-.65,y:waveMid-amp,width:1.3,height:amp*2,color:i%3===0?C.teal:C.gold});
+   const sectionIndex=sections.findIndex(item=>time>=Number(item.startSeconds)&&time<Number(item.endSeconds));
+   const section=sectionIndex>=0?sections[sectionIndex]:undefined;
+   // Uncovered timeline gaps stay neutral instead of indexing the role palette at -1.
+   const color=section?C[getArrangementIdentityColor(String(section.label??"Section"),sectionIndex)]:C.muted;
+   // Offset shadow + face gives each measured RMS bar a restrained 3D relief.
+   page.drawRectangle({x:bx-.55,y:waveMid-amp+1.1,width:1.35,height:amp*2,color:C.line});
+   page.drawRectangle({x:bx-.9,y:waveMid-amp,width:1.25,height:amp*2,color});
   }
  }else page.drawText(hasMasterAudio?"Measured waveform unavailable: no timestamped RMS samples were persisted.":noMasterText,{x:left+4,y:waveMid-2,size:4.5,font:fonts.italic,color:C.muted});
  if(energyPoints.length>=2)page.drawText("MEASURED RMS ENVELOPE · dBFS",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
@@ -1118,7 +1142,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));if(end<=start)return;
-   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth),color=C[getArrangementSectionColor(String(section.label??"Section"),index)];
+   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth),color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
    page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,borderColor:C.white,borderWidth:.45});
    if(bw>=42){
     const label=String(section.label??("Section "+(index+1))),size=bw<58?4.1:5.1,tw=fonts.bold.widthOfTextAtSize(label,size),time=formatSnapshotTime(start)+"-"+formatSnapshotTime(end),ttw=fonts.regular.widthOfTextAtSize(time,3.8);
@@ -1134,7 +1158,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText(formatSnapshotTime(duration),{x:right-22,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
  const markerXs=transitions.map(t=>left+Math.max(0,Math.min(duration,Number(t.timestampSeconds)))/duration*barWidth),markerRows=staggerTransitionMarkerRows(markerXs,18,3),markerBase=sectionY+sectionH+4;
  transitions.forEach((item,index)=>{
-  const tx=markerXs[index]!,row=markerRows[index],destination=sections[index+1],color=C[getArrangementSectionColor(String(destination?.label??item.toLabel??"Section"),index+1)];
+  const tx=markerXs[index]!,row=markerRows[index],destination=sections[index+1],color=C[getArrangementIdentityColor(String(destination?.label??item.toLabel??"Section"),index+1)];
   page.drawLine({start:{x:tx,y:sectionY-1},end:{x:tx,y:markerBase+10},color,thickness:.8});
   if(row!==null&&row!==undefined){
    const id="T"+(index+1),iw=fonts.bold.widthOfTextAtSize(id,4.1),time=formatSnapshotTime(Number(item.timestampSeconds)),tw=fonts.regular.widthOfTextAtSize(time,3.7);
@@ -1146,17 +1170,25 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
   const col=index%cols,row=Math.floor(index/cols),gx=left+col*(guideW+6),gy=guideY-6-row*guideRowHeight;
-  page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementSectionColor(String(section.label??"Section"),index)]});
+  page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   drawWrapped(page,"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds)),gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
  });
  const vocalY=top-185-guideRows*guideRowHeight;
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-3;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:10,color:C.white,borderColor:C.line,borderWidth:.35});
- if(intervals.length)intervals.forEach(interval=>{const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));if(end>start)page.drawRectangle({x:laneX+start/duration*laneW,y:laneY+1,width:Math.max(1,(end-start)/duration*laneW),height:8,color:C.magenta});});
+ if(intervals.length)intervals.forEach(interval=>{
+  const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
+  if(end>start){
+   const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);
+   page.drawRectangle({x:ix,y:laneY+1,width:iw,height:8,color:C.line});
+   page.drawRectangle({x:ix,y:laneY+2,width:iw,height:6,color:C.vocal});
+   page.drawLine({start:{x:ix,y:laneY+9},end:{x:ix+iw,y:laneY+9},color:C.white,thickness:.6});
+  }
+ });
  else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
- const legendY=laneY-20,legend=[["Intro","blue"],["Verse","purple"],["Chorus","amber"],["Bridge","cyan"],["Outro","magenta"],["Vocal activity","magenta"]] as Array<[string,keyof typeof C]>;
+ const legendY=laneY-20,legend=[["Intro","intro"],["Verse","verse"],["Chorus","chorus"],["Bridge","bridge"],["Outro","outro"],["Vocal activity","vocal"]] as Array<[string,keyof typeof C]>;
  legend.forEach(([label,color],i)=>{const lx=left+i*72;page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:legendY+1,size:3.8,font:fonts.regular,color:C.ink});});
  const metricsY=legendY-12,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
