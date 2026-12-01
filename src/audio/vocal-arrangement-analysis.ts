@@ -261,7 +261,14 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       prev&&finiteValue(prev.spectralCentroidHz)&&finiteValue(win.spectralCentroidHz)?Math.abs(win.spectralCentroidHz-prev.spectralCentroidHz)/900:0,
       next&&finiteValue(next.spectralCentroidHz)&&finiteValue(win.spectralCentroidHz)?Math.abs(next.spectralCentroidHz-win.spectralCentroidHz)/900:0
     );
-    const localArticulation=clamp(.45*fluxNorm+.3*clamp(deltaRms,0,1)+.25*clamp(deltaCentroid,0,1),0,1);
+    const localLevels=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9))
+      .map(item=>item.midBandRmsDb).filter(finiteValue);
+    const localMidSwing=localLevels.length>=3
+      ?clamp((Math.max(...localLevels)-Math.min(...localLevels)-.4)/3,0,1):0;
+    // Adjacent-window deltas alone miss syllabic pulses when accompaniment masks
+    // the immediate envelope. Retain a bounded local mid-band swing measure.
+    const localArticulation=clamp(.25*fluxNorm+.2*clamp(deltaRms,0,1)+
+      .15*clamp(deltaCentroid,0,1)+.4*localMidSwing,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
     const directMod=finiteValue(modulationHz)&&modulationHz>=1.8&&modulationHz<=7.5
       ?clamp(1-Math.abs(modulationHz-4.2)/3.5,0,1)*(.4+.6*modulationDepth):0;
@@ -781,7 +788,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     analysisReason: activeWindowCount>0
       ? "Percentage counts windows classified vocal_like by a composite mixed-master score using band salience, harmonicity, modulation, pitch motion and spectral shape; it is not a calibrated probability of human vocals."
       : ambiguousWindowCount>0
-        ? "Ambiguous instrument-overlap activity was detected in the mixed-master vocal band; it is excluded from vocal-like intervals and human vocal presence remains undetermined."
+        ? "Ambiguous instrument-overlap activity was detected in the mixed-master vocal band; this is not a calibrated probability of human vocals, is excluded from vocal-like intervals, and human vocal presence remains undetermined."
         : "Low composite vocal-like activity was detected; no windows exceeded the provisional threshold, and human vocal presence remains undetermined.",
     labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
