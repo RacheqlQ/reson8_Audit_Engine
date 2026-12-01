@@ -89,7 +89,6 @@ if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
 const vocalProvenanceCaption="Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.";
 const vocalProvenanceCount=philloFullText.split(vocalProvenanceCaption).length-1;
-if(vocalProvenanceCount!==1)throw new Error("The report must contain one concise uploaded-master vocal provenance caption.");"),"g"))||[]).length;
 if(vocalProvenanceCount!==1)throw new Error("The report must contain exactly one concise provisional uploaded-mixed-master provenance caption.");
 if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
