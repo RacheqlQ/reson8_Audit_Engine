@@ -304,8 +304,13 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // contrast envelope moves independently. Accept that second formant cue
     // only when an in-register F0 track is smooth and locally moving; this
     // avoids promoting static pads or broadband contrast fluctuations.
+    // Contrast spread can fluctuate from pitch vibrato alone (e.g. bowed strings).
+    // Treat it as formant evidence only when a separate mid-band envelope trajectory
+    // corroborates articulation; this trajectory survives whole-mix masking better
+    // than broadband RMS while remaining distinct from the contrast feature itself.
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
-      pitchMotion>=.1&&localContrastMotion>=.65&&flux>=.03&&syllabicScore>=.25;
+      pitchMotion>=.1&&localContrastMotion>=.65&&flux>=.03&&
+      (directMod>=.18||localMidSwing>=.12);
     const corroboratedArticulation=directMod>=.18||
       (f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4)||
       contrastFormantMotion;
