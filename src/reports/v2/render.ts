@@ -1158,13 +1158,13 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   if(sections.length){
    // Keep every section in a chronological two-column ledger. This avoids a
    // single dense wrapped sentence and gives each role a readable identity.
-   const sectionColumnWidth=(barWidth-8)/2,sectionRowGap=0.8;
-   for(let index=0;index<sections.length;index+=2){
-    const rowItems=sections.slice(index,index+2);
+   const sectionColumnCount=3,sectionColumnWidth=(barWidth-16)/sectionColumnCount,sectionRowGap=0.5;
+   for(let index=0;index<sections.length;index+=sectionColumnCount){
+    const rowItems=sections.slice(index,index+sectionColumnCount);
     let rowHeight=0;
     rowItems.forEach((section,column)=>{
      const sectionText="S"+(index+column+1)+" · "+String(section.label??"Section")+" · "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds));
-     const sx=left+column*(sectionColumnWidth+8),used=drawWrapped(page,sectionText,sx,detailCursor,sectionColumnWidth,fonts.bold,4.6,C.ink,5.1);
+     const sx=left+column*(sectionColumnWidth+8),used=drawWrapped(page,sectionText,sx,detailCursor,sectionColumnWidth,fonts.bold,4.1,C.ink,4.5);
      rowHeight=Math.max(rowHeight,used);
     });
     detailCursor-=rowHeight+sectionRowGap;
@@ -1173,13 +1173,13 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   if(transitions.length){
    // Each transition gets its own stable row in a two-column ledger. This
    // prevents wrapped, separator-delimited strings from running into neighbors.
-   const columnWidth=(barWidth-8)/2,rowGap=0.8;
-   for(let index=0;index<transitions.length;index+=2){
-    const rowItems=transitions.slice(index,index+2);
+   const transitionColumnCount=3,columnWidth=(barWidth-16)/transitionColumnCount,rowGap=0.5;
+   for(let index=0;index<transitions.length;index+=transitionColumnCount){
+    const rowItems=transitions.slice(index,index+transitionColumnCount);
     let rowHeight=0;
     rowItems.forEach((item,column)=>{
      const transitionText=String(item.id??("T"+(index+column+1)))+" · "+formatSnapshotTime(Number(item.timestampSeconds))+" · "+String(item.fromLabel??"Section")+" -> "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")";
-     const tx=left+column*(columnWidth+8),used=drawWrapped(page,transitionText,tx,detailCursor,columnWidth,fonts.regular,4.0,C.muted,4.5);
+     const tx=left+column*(columnWidth+8),used=drawWrapped(page,transitionText,tx,detailCursor,columnWidth,fonts.regular,3.6,C.muted,4.0);
      rowHeight=Math.max(rowHeight,used);
     });
     detailCursor-=rowHeight+rowGap;
