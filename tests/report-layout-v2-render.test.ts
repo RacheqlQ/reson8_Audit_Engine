@@ -68,6 +68,11 @@ describe("PDF copy normalization regressions", () => {
     expect(copy).toContain("catalog fragmentation");
     expect(copy).toContain("release details fields");
     expect(copy).toContain("supported,");
+    const punctuation = normalizePdfText("release?date · music platform such as Spotify · R&B?tinged · high?resolution");
+    expect(punctuation).toContain("release-date");
+    expect(punctuation).toContain("music platforms such as Spotify");
+    expect(punctuation).toContain("R&B-tinged");
+    expect(punctuation).toContain("high-resolution");
     expect(copy).not.toMatch(/source-retumed|\banly\b|Tums possible|emotional tum|cat catalog|release release|supported\.5/i);
   });
 });
