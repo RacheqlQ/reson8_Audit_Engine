@@ -46,7 +46,7 @@ describe("strength and risk chart count reconciliation", () => {
 describe("native PDF chart helpers", () => {
   it("assigns five distinct high-contrast lane colors without reusing the primary color", () => {
     const lanes = [0, 1, 2, 3, 4].map(constellationLaneColor);
-    expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(4);
+    expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(5);
     expect(constellationLaneColor(0)).not.toEqual(constellationLaneColor(1));
   });
   it("renders lane names once in the constellation legend without duplicate node captions", async () => {
@@ -72,9 +72,9 @@ describe("native PDF chart helpers", () => {
       cantShow: "Measured genre distance or audience overlap",
       width: 500, y: 760,
     }, font, bold);
-    expect(renderedText).toContain("Pop");
+    expect(renderedText.filter(value => value === "PRIMARY")).toHaveLength(1);
     for (const lane of ["Pop", "R&B", "Hip-Hop", "House"]) {
-      expect(renderedText.filter(value => value === lane)).toHaveLength(lane === "Pop" ? 2 : 1);
+      expect(renderedText.filter(value => value === lane)).toHaveLength(1);
     }
     expect(await pdf.save()).toBeInstanceOf(Uint8Array);
   });
