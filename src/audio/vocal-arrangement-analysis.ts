@@ -625,8 +625,35 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  // applied across windows to reject steady harmonic instrument beds.
  const vocalActivity=midBandRatio>=.06&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=250&&spectralCentroidHz<=3400&&rolloffHz<=3400;
  const mfcc=mfccFromSpectrum(harmonicMagnitudes,sampleRate),spectralContrast=spectralContrastFromSpectrum(harmonicMagnitudes,sampleRate);
- return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,hnrDb},midRmsDbfs,magnitudes};
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,hnrDb,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
+/** Estimate 1.8–7.5 Hz modulation from the measured mid-band amplitude envelope. */
+function attachSyllabicModulation(windows:AnalysisWindow[]):void {
+  const hopSeconds=HOP_SIZE/16_000;
+  const halfWidth=16;
+  for(let index=0;index<windows.length;index++){
+    const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
+    if(local.length<20)continue;
+    const envelope=local.map(window=>Math.pow(10,window.midBandRmsDbfs/20));
+    const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length;
+    if(mean<=EPSILON)continue;
+    const centered=envelope.map(value=>value-mean);
+    let bestHz=0,bestAmplitude=0;
+    for(let hz=1.8;hz<=7.5001;hz+=.25){
+      let real=0,imag=0;
+      for(let sample=0;sample<centered.length;sample++){
+        const phase=2*Math.PI*hz*sample*hopSeconds;
+        real+=centered[sample]!*Math.cos(phase);
+        imag-=centered[sample]!*Math.sin(phase);
+      }
+      const amplitude=2*Math.hypot(real,imag)/centered.length;
+      if(amplitude>bestAmplitude){bestAmplitude=amplitude;bestHz=hz;}
+    }
+    const depth=clamp(bestAmplitude/mean,0,1);
+    if(depth>=.08){windows[index]!.syllabicModulationHz=Number(bestHz.toFixed(2));windows[index]!.syllabicModulationDepth=Number(depth.toFixed(3));}
+  }
+}
+
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
 export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds);
@@ -668,7 +695,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
   }
-  // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
+  attachSyllabicModulation(windows);\n  // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
   // neighboring candidates as weak evidence; it never treats F0 as voice identity.
   const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
     Math.floor(index*(windows.length-1)/Math.max(1,Math.min(MAX_PITCH_FRAMES,windows.length)-1)));
