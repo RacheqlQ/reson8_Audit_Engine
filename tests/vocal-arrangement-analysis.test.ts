@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   analyzeVocalArrangement,
+  assignSectionLabels,
   buildVocalAndSectionPageData,
   detectVocalActivityIntervals,
   estimateF0Candidates,
@@ -117,6 +118,58 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.sections.at(-1)?.endSeconds).toBe(45);
     expect(result.transitions.every((item, index) => index === 0 || item.timestampSeconds > result.transitions[index - 1]!.timestampSeconds)).toBe(true);
     expect(result.transitions.every(item => item.reason.length > 0 && item.fromLabel.length > 0 && item.toLabel.length > 0)).toBe(true);
+  });
+
+  it("labels a recurring verse and higher-energy recurring chorus without promoting every section to chorus", () => {
+    const profiles = [
+      { role: "Intro", chroma: 0, energy: -30, vocal: false },
+      { role: "Verse", chroma: 2, energy: -22, vocal: true },
+      { role: "Chorus", chroma: 7, energy: -12, vocal: true },
+      { role: "Verse", chroma: 2, energy: -22, vocal: true },
+      { role: "Chorus", chroma: 7, energy: -12, vocal: true },
+      { role: "Bridge", chroma: 4, energy: -18, vocal: true },
+      { role: "Chorus", chroma: 7, energy: -12, vocal: true },
+      { role: "Outro", chroma: 0, energy: -32, vocal: false },
+    ];
+    const sections = profiles.map((item, index) => ({
+      index: index + 1, label: "Section " + (index + 1),
+      startSeconds: index * 12, endSeconds: (index + 1) * 12, provisional: true as const,
+    }));
+    const windows: AnalysisWindow[] = profiles.flatMap((profile, index) =>
+      Array.from({ length: 12 }, (_, frame) => ({
+        startSeconds: index * 12 + frame, endSeconds: index * 12 + frame + 1,
+        rmsDbfs: profile.energy, midBandRatio: profile.vocal ? 0.42 : 0.08,
+        harmonicity: 0.72, spectralFlux: frame === 0 ? 0.4 : 0.02,
+        chroma: Array.from({ length: 12 }, (_, pitch) => pitch === profile.chroma ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === profile.chroma ? 1 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, band) => band === profile.chroma % 6 ? 1 : 0),
+        vocalActivity: profile.vocal && (profile.role !== "Verse" || frame % 5 !== 0),
+      }))
+    );
+    assignSectionLabels(sections, windows);
+    expect(sections.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+      "Chorus 2", "Bridge", "Final Chorus", "Outro",
+    ]);
+  });
+
+  it("abstains from chorus labels when every section has the same undifferentiated signature", () => {
+    const sections = Array.from({ length: 6 }, (_, index) => ({
+      index: index + 1, label: "Section " + (index + 1),
+      startSeconds: index * 12, endSeconds: (index + 1) * 12, provisional: true as const,
+    }));
+    const windows: AnalysisWindow[] = sections.flatMap(section =>
+      Array.from({ length: 12 }, (_, frame) => ({
+        startSeconds: section.startSeconds + frame, endSeconds: section.startSeconds + frame + 1,
+        rmsDbfs: -18, midBandRatio: 0.3, harmonicity: 0.7, spectralFlux: 0.02,
+        chroma: Array.from({ length: 12 }, (_, pitch) => pitch === 3 ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === 2 ? 1 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, band) => band === 1 ? 1 : 0),
+        vocalActivity: true,
+      }))
+    );
+    assignSectionLabels(sections, windows);
+    expect(sections.every(section => !/^(?:Chorus|Final Chorus)/.test(section.label))).toBe(true);
   });
 
   it("rejects a static sustained harmonic tone without syllabic modulation", () => {
