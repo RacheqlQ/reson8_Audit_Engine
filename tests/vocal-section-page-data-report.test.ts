@@ -38,7 +38,7 @@ describe("PDF copy normalization and provider diagnostics", () => {
     expect(lines[0]).toContain("provider service returned an error");
     expect(lines[0]).not.toContain("api.example.test");
     expect(lines[0]).not.toContain("abc123");
-    expect(lines[0]).not.toContain("HTTP 503");
+    expect(lines[0]).toContain("HTTP 503");
   });
 });
 
