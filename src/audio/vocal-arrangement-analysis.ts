@@ -463,7 +463,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const penultimateChorusSimilarity=!!penultimateItem&&chorusCluster?.centroid.length
     ? 1-cosineDistance(penultimateItem.signature,chorusCluster.centroid) : 0;
   const penultimateIsFinalChorus=!!penultimateItem&&penultimateItem.section.label==="Section "+(penultimateItem.index+1)&&
-    penultimateChorusSimilarity>=.8&&penultimateItem.energy>=top!.energy-5&&finalTailDrops;
+    penultimateChorusSimilarity>=.5&&penultimateItem.energy>=top!.energy-12&&finalTailDrops;
   if(penultimateIsFinalChorus)penultimateItem.section.label="Final Chorus";
   else if(closesSong&&finalItem)finalItem.section.label="Final Chorus";
  }
