@@ -385,6 +385,20 @@ describe("composite vocal-window scoring", () => {
     expect(padScores.some(item => item.instrumentOverlapRisk)).toBe(true);
   });
 
+  it("rejects sustained chordal pad and Rhodes-like accompaniment without independent vocal articulation", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const chordalBed = Array.from({ length: 9 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -18, midBandEnergyRatio: 0.38, midBandRmsDb: -21.5,
+      harmonicity: 0.84, hnrDb: 10, spectralCentroidHz: 1320,
+      spectralRolloffHz: 2950, spectralFlux: 0.0004,
+      spectralContrast: 7.5, f0Hz: null,
+    }));
+    const scored = scoreVocalWindows(chordalBed);
+    expect(scored.every(item => item.verdict !== "vocal_like")).toBe(true);
+    expect(scored.some(item => item.instrumentOverlapRisk)).toBe(true);
+  });
+
   it("flags broadband percussive bleed as ambiguous or non-vocal", async () => {
     const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
     const percussion = Array.from({ length: 5 }, (_, index) => ({
