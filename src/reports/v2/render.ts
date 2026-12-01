@@ -425,7 +425,7 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
 }
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
- page.drawText(title.slice(0,42),{x:M,y:27,size:6.5,font:fonts.regular,color:C.muted});
+ page.drawText("Reson8 A&R Audit",{x:M,y:27,size:6.5,font:fonts.bold,color:C.ink});
  page.drawText("AUDIT "+auditId.slice(0,22),{x:W-M-170,y:27,size:6.5,font:fonts.regular,color:C.muted});
  page.drawText("PAGE "+n+" OF "+total,{x:W-M-52,y:27,size:6.5,font:fonts.bold,color:C.ink});
 }
@@ -1110,7 +1110,11 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
    for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
    const amp=2+(.08+.42*(nearest.value-min)/span)*(waveH/2-2),bx=left+time/duration*barWidth;
-   page.drawRectangle({x:bx-.65,y:waveMid-amp,width:1.3,height:amp*2,color:i%3===0?C.teal:C.gold});
+   const section=sections.find(item=>time>=Number(item.startSeconds)&&time<Number(item.endSeconds));
+   const color=C[getArrangementSectionColor(String(section?.label??"Section"),sections.indexOf(section as never))];
+   // Offset shadow + face gives each measured RMS bar a restrained 3D relief.
+   page.drawRectangle({x:bx-.55,y:waveMid-amp+1.1,width:1.35,height:amp*2,color:C.line});
+   page.drawRectangle({x:bx-.9,y:waveMid-amp,width:1.25,height:amp*2,color});
   }
  }else page.drawText(hasMasterAudio?"Measured waveform unavailable: no timestamped RMS samples were persisted.":noMasterText,{x:left+4,y:waveMid-2,size:4.5,font:fonts.italic,color:C.muted});
  if(energyPoints.length>=2)page.drawText("MEASURED RMS ENVELOPE · dBFS",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
@@ -1153,7 +1157,15 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-3;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:10,color:C.white,borderColor:C.line,borderWidth:.35});
- if(intervals.length)intervals.forEach(interval=>{const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));if(end>start)page.drawRectangle({x:laneX+start/duration*laneW,y:laneY+1,width:Math.max(1,(end-start)/duration*laneW),height:8,color:C.magenta});});
+ if(intervals.length)intervals.forEach(interval=>{
+  const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
+  if(end>start){
+   const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);
+   page.drawRectangle({x:ix,y:laneY+1,width:iw,height:8,color:C.line});
+   page.drawRectangle({x:ix,y:laneY+2,width:iw,height:6,color:C.vocal});
+   page.drawLine({start:{x:ix,y:laneY+9},end:{x:ix+iw,y:laneY+9},color:C.white,thickness:.6});
+  }
+ });
  else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
  const legendY=laneY-20,legend=[["Intro","blue"],["Verse","purple"],["Chorus","amber"],["Bridge","cyan"],["Outro","magenta"],["Vocal activity","magenta"]] as Array<[string,keyof typeof C]>;
