@@ -73,7 +73,6 @@ describe("native PDF chart helpers", () => {
       width: 500, y: 760,
     }, font, bold);
     expect(renderedText).toContain("PRIMARY");
-    expect(renderedText).not.toContain("PRIMARY");
     for (const lane of ["Pop", "R&B", "Hip-Hop", "House"]) {
       expect(renderedText.filter(value => value === lane)).toHaveLength(1);
     }
