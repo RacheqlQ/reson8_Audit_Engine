@@ -754,7 +754,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralCentroidHz:window.spectralCentroidHz,spectralRolloffHz:window.spectralRolloffHz,
     spectralFlux:window.spectralFlux,transientRatio:window.transientRatio,
     syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
-    spectralContrast:window.spectralContrast?.length?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
+    spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
   })));
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
