@@ -363,3 +363,55 @@ describe("in-process vocal and arrangement signal analysis", () => {
   });
 
 });
+
+describe("composite vocal-window scoring", () => {
+  it("distinguishes syllabically modulated vocal-like windows from static harmonic sustain", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const vocal = Array.from({ length: 5 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -20, midBandEnergyRatio: 0.32, midBandRmsDb: -22 + (index % 2) * 4,
+      harmonicity: 0.78, hnrDb: 9, spectralCentroidHz: 1450,
+      spectralRolloffHz: 2800, spectralFlux: 0.018 + (index % 2) * 0.012,
+      spectralContrast: 8, f0Hz: 210 + index * 5,
+    }));
+    const staticPad = Array.from({ length: 5 }, (_, index) => ({
+      ...vocal[index]!, midBandRmsDb: -22, spectralFlux: 0.0001,
+      f0Hz: 220, harmonicity: 0.92,
+    }));
+    const vocalScores = scoreVocalWindows(vocal);
+    const padScores = scoreVocalWindows(staticPad);
+    expect(vocalScores.some(item => item.verdict === "vocal_like")).toBe(true);
+    expect(padScores.every(item => item.verdict !== "vocal_like")).toBe(true);
+    expect(padScores.some(item => item.instrumentOverlapRisk)).toBe(true);
+  });
+
+  it("flags broadband percussive bleed as ambiguous or non-vocal", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const percussion = Array.from({ length: 5 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -16, midBandEnergyRatio: 0.22, midBandRmsDb: -20,
+      harmonicity: 0.2, hnrDb: -1, spectralCentroidHz: 3100,
+      spectralRolloffHz: 6200, spectralFlux: 0.08,
+      spectralContrast: 5, f0Hz: null,
+    }));
+    expect(scoreVocalWindows(percussion).every(item => item.verdict !== "vocal_like")).toBe(true);
+  });
+});
+
+describe("refined vocal phrases", () => {
+  it("merges short breath gaps but splits sustained pauses and removes micro-slivers", async () => {
+    const { refineVocalPhrases } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const windows = [
+      { startSec: 0, endSec: 0.2, vocalScore: 0.8, verdict: "vocal_like" as const },
+      { startSec: 0.2, endSec: 0.4, vocalScore: 0.8, verdict: "vocal_like" as const },
+      { startSec: 0.6, endSec: 0.8, vocalScore: 0.8, verdict: "vocal_like" as const },
+      { startSec: 1.8, endSec: 2.0, vocalScore: 0.8, verdict: "vocal_like" as const },
+      { startSec: 2.0, endSec: 2.2, vocalScore: 0.8, verdict: "vocal_like" as const },
+      { startSec: 3.0, endSec: 3.05, vocalScore: 0.8, verdict: "vocal_like" as const },
+    ];
+    expect(refineVocalPhrases(windows, 4, { mergeGapSeconds: 0.3, minimumPhraseSeconds: 0.15 })).toEqual([
+      { startSeconds: 0, endSeconds: 0.8 },
+      { startSeconds: 1.8, endSeconds: 2.2 },
+    ]);
+  });
+});
