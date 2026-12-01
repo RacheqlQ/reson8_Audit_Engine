@@ -1030,9 +1030,14 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  page.drawText("Source: supplied Sonic DNA axis values and notes; scores are not independently validated by this report.",{x:x+12,y:bottom+5,size:4.8,font:fonts.italic,color:C.muted});
  return height;
 }
-function formatSnapshotTime(seconds:number):string{
+export function formatSnapshotTime(seconds:number):string{
  const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
+}
+export function formatVocalActivityInterval(startSeconds:number,endSeconds:number):string{
+ const start=Math.max(0,Number.isFinite(startSeconds)?startSeconds:0);
+ const end=Math.max(start,Number.isFinite(endSeconds)?endSeconds:start);
+ return formatSnapshotTime(start)+"–"+formatSnapshotTime(end);
 }
 export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12,maxRows=3):Array<number|null>{
  const occupied=Array.from({length:Math.max(1,maxRows)},()=>[] as number[]);
@@ -1103,7 +1108,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   draw3DSolidBar(page,left+78+start/duration*(barWidth-78),vocalY,Math.max(1,(end-start)/duration*(barWidth-78)),5,C.teal);
  });
  const intervalText=!hasMasterAudio?noMasterText:intervals.length
-  ?intervals.map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
+  ?intervals.map(item=>formatVocalActivityInterval(Number(item.startSeconds),Number(item.endSeconds))).join("  |  ")
   :"No reliable vocal-like intervals detected; vocal presence remains undetermined · "+String(analysis.analysisReason??"The mixed-master proxy did not identify reliable activity.").slice(0,82);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
  const legend=[["Intro","gold"],["Verse","teal"],["Pre-chorus","amber"],["Chorus","coral"],["Bridge","violet"],["Instrumental","muted"],["Outro","label"],["Breakdown","charcoal"],["Vocal activity","teal"]] as Array<[string,keyof typeof C]>;
