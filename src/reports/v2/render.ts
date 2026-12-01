@@ -55,6 +55,7 @@ export function normalizePdfText(value:string):string {
   .replace(/\bRMS-(?=[+-]?\d)/g,"RMS -")
   .replace(/\brelease\?date\b/gi,"release-date")
   .replace(/\bmusic platform such as\b/gi,"music platforms such as")
+  .replace(/\bg\.\s*(?=Vocal presence\b)/gi,"")
   .replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2")
   .replace(/\bpossible:\s*([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"Provisional: $1")
   .replace(/\u2026/g,".")
@@ -136,6 +137,21 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(end<=start)continue;
   if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
   else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
+ }
+ // "Final Chorus" is a singular terminal designation. Assessment prose or
+ // upstream classifiers can occasionally repeat it on earlier refrain-like
+ // sections; preserve the last occurrence and demote earlier ones to numbered
+ // Chorus sections so the timeline and A&R arrangement arc share one canonical role.
+ const finalChorusIndexes=merged.map((item,index)=>item.label==="Final Chorus"?index:-1).filter(index=>index>=0);
+ const finalChorusIndex=finalChorusIndexes.at(-1)??-1;
+ let chorusNumber=0;
+ for(let index=0;index<merged.length;index++){
+  const item=merged[index]!;
+  if(item.label==="Chorus"||/^Chorus\s+\d+$/i.test(String(item.label)))chorusNumber++;
+  if(item.label==="Final Chorus"&&index!==finalChorusIndex){
+   chorusNumber++;
+   item.label="Chorus "+chorusNumber;
+  }
  }
  // Preserve all measured structural intervals, including short fills and turnarounds.
  return merged.map((item,index)=>({...item,index:index+1}));
@@ -514,6 +530,22 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
+function safeProviderReason(value:unknown):string {
+ const reason=typeof value==="string"?value.toLowerCase():"";
+ const status=reason.match(/\bhttp\s*(\d{3})\b/)?.[1];
+ const disclosure="A music-platform search could not be completed.";
+ if(status==="401"||status==="403")return disclosure+" HTTP "+status+": the provider connection needs authorization.";
+ if(status==="429"||/rate.?limit|too many requests/.test(reason))return disclosure+(status?" HTTP "+status+": ":" ")+ "the provider rate limit was reached.";
+ if(status&&Number(status)>=500)return disclosure+" HTTP "+status+": the provider service returned an error.";
+ if(/music.platform search could not be completed/.test(reason))return disclosure;
+ if(/not configured|missing.{0,24}(?:credential|api key)|api key.{0,24}missing/.test(reason))return "provider credentials are not configured.";
+ if(/timeout|timed out|deadline exceeded/.test(reason))return "the provider did not respond in time.";
+ if(/unauthori[sz]ed|\b401\b|\b403\b|invalid.{0,16}credential/.test(reason))return "the provider connection needs authorization.";
+ if(/\b5\d\d\b|server error|service unavailable/.test(reason))return "the provider service returned an error.";
+ if(/network|fetch failed|econn|enotfound|connection refused/.test(reason))return "the provider could not be reached.";
+ return "the provider did not return a usable availability result.";
+}
+
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
@@ -523,7 +555,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  return outcomes.flatMap(outcome=>{
   const provider=outcome.provider==="spotify"?"Spotify":outcome.provider==="apple_music"?"Apple Music":str(outcome.provider,"DSP provider");
   const status=str(outcome.status,"unavailable");
-  const reason=str(outcome.reason,"No provider reason was persisted.");
+  const reason=safeProviderReason(outcome.reason);
   if(status==="not_configured"||status==="unavailable") {
    return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
   }
@@ -1030,9 +1062,14 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  page.drawText("Source: supplied Sonic DNA axis values and notes; scores are not independently validated by this report.",{x:x+12,y:bottom+5,size:4.8,font:fonts.italic,color:C.muted});
  return height;
 }
-function formatSnapshotTime(seconds:number):string{
+export function formatSnapshotTime(seconds:number):string{
  const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
+}
+export function formatVocalActivityInterval(startSeconds:number,endSeconds:number):string{
+ const start=Math.max(0,Number.isFinite(startSeconds)?startSeconds:0);
+ const end=Math.max(start,Number.isFinite(endSeconds)?endSeconds:start);
+ return formatSnapshotTime(start)+"–"+formatSnapshotTime(end);
 }
 export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12,maxRows=3):Array<number|null>{
  const occupied=Array.from({length:Math.max(1,maxRows)},()=>[] as number[]);
@@ -1103,7 +1140,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   draw3DSolidBar(page,left+78+start/duration*(barWidth-78),vocalY,Math.max(1,(end-start)/duration*(barWidth-78)),5,C.teal);
  });
  const intervalText=!hasMasterAudio?noMasterText:intervals.length
-  ?intervals.map(item=>formatSnapshotTime(Number(item.startSeconds))+"–"+formatSnapshotTime(Number(item.endSeconds))).join(" · ")
+  ?intervals.map(item=>formatVocalActivityInterval(Number(item.startSeconds),Number(item.endSeconds))).join("  |  ")
   :"No reliable vocal-like intervals detected; vocal presence remains undetermined · "+String(analysis.analysisReason??"The mixed-master proxy did not identify reliable activity.").slice(0,82);
  drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
  const legend=[["Intro","gold"],["Verse","teal"],["Pre-chorus","amber"],["Chorus","coral"],["Bridge","violet"],["Instrumental","muted"],["Outro","label"],["Breakdown","charcoal"],["Vocal activity","teal"]] as Array<[string,keyof typeof C]>;
@@ -1115,21 +1152,40 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const calloutTop=vocalY-38;
   page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
   let detailCursor=calloutTop-9;
-  const detailFont=Math.max(3.1,4.0-Math.max(0,sections.length+transitions.length-14)*0.035);
   if(sections.length){
-   const sectionLog=sections.map(section=>String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  ·  ");
-   const sectionLogHeight=drawWrapped(page,sectionLog,left,detailCursor,barWidth,fonts.bold,detailFont,C.ink,detailFont+0.5);
-   detailCursor-=sectionLogHeight+3;
+   // Keep every section in a chronological two-column ledger. This avoids a
+   // single dense wrapped sentence and gives each role a readable identity.
+   const sectionColumnWidth=(barWidth-8)/2,sectionRowGap=0.8;
+   for(let index=0;index<sections.length;index+=2){
+    const rowItems=sections.slice(index,index+2);
+    let rowHeight=0;
+    rowItems.forEach((section,column)=>{
+     const sectionText="S"+(index+column+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds));
+     const sx=left+column*(sectionColumnWidth+8),used=drawWrapped(page,sectionText,sx,detailCursor,sectionColumnWidth,fonts.bold,4.6,C.ink,5.1);
+     rowHeight=Math.max(rowHeight,used);
+    });
+    detailCursor-=rowHeight+sectionRowGap;
+   }
   }
   if(transitions.length){
-   const transitionLog=transitions.map(item=>String(item.id??"T")+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")").join("  ·  ");
-   const transitionHeight=drawWrapped(page,transitionLog,left,detailCursor,barWidth,fonts.regular,Math.max(3.0,detailFont-0.2),C.muted,detailFont+0.3);
-   detailCursor-=transitionHeight+4;
+   // Each transition gets its own stable row in a two-column ledger. This
+   // prevents wrapped, separator-delimited strings from running into neighbors.
+   const columnWidth=(barWidth-8)/2,rowGap=0.8;
+   for(let index=0;index<transitions.length;index+=2){
+    const rowItems=transitions.slice(index,index+2);
+    let rowHeight=0;
+    rowItems.forEach((item,column)=>{
+     const transitionText=String(item.id??("T"+(index+column+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" -> "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")";
+     const tx=left+column*(columnWidth+8),used=drawWrapped(page,transitionText,tx,detailCursor,columnWidth,fonts.regular,4.0,C.muted,4.5);
+     rowHeight=Math.max(rowHeight,used);
+    });
+    detailCursor-=rowHeight+rowGap;
+   }
   }else if(!sections.length){
-   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:detailCursor,size:4.8,font:fonts.italic,color:C.muted});
-   detailCursor-=7;
+   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:detailCursor,size:4.4,font:fonts.italic,color:C.muted});
+   detailCursor-=6;
   }
-  const provenanceHeight=drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,detailCursor,barWidth,fonts.italic,4.0,C.muted,4.5);
+  const provenanceHeight=drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,detailCursor,barWidth,fonts.italic,3.8,C.muted,4.2);
   const kpiTop=detailCursor-provenanceHeight-7,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
  const kpis=[
   ["VOCAL-LIKE ACTIVITY",!hasMasterAudio?noMasterStatus:presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],

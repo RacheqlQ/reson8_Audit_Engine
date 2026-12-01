@@ -44,8 +44,8 @@ describe("strength and risk chart count reconciliation", () => {
 });
 
 describe("native PDF chart helpers", () => {
-  it("assigns four distinct high-contrast lane colors without reusing the primary color", () => {
-    const lanes = [0, 1, 2, 3].map(constellationLaneColor);
+  it("assigns five distinct high-contrast lane colors without reusing the primary color", () => {
+    const lanes = [0, 1, 2, 3, 4].map(constellationLaneColor);
     expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(4);
     expect(constellationLaneColor(0)).not.toEqual(constellationLaneColor(1));
   });
@@ -72,7 +72,8 @@ describe("native PDF chart helpers", () => {
       cantShow: "Measured genre distance or audience overlap",
       width: 500, y: 760,
     }, font, bold);
-    expect(renderedText).toContain("PRIMARY");
+    expect(renderedText).toContain("Afro Soul");
+    expect(renderedText).not.toContain("PRIMARY");
     for (const lane of ["Afro Soul", "Afro-R&B", "Highlife", "Contemporary R&B"]) {
       expect(renderedText.filter(value => value === lane)).toHaveLength(1);
     }

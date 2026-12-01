@@ -1,7 +1,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildVocalAndSectionPageData } from "../src/audio/vocal-arrangement-analysis.js";
-import { generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
+import { buildPlaylistProviderStatusLines, formatSnapshotTime, formatVocalActivityInterval, generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizePdfText, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
 function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
@@ -16,6 +16,65 @@ function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
   return samples;
 }
 
+describe("canonical arrangement section labels", () => {
+  it("keeps only the final closing section labelled Final Chorus", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 8 },
+      { label: "Chorus", startSeconds: 8, endSeconds: 24 },
+      { label: "Final Chorus", startSeconds: 24, endSeconds: 40 },
+      { label: "Bridge", startSeconds: 40, endSeconds: 52 },
+      { label: "Final Chorus", startSeconds: 52, endSeconds: 68 },
+      { label: "Outro", startSeconds: 68, endSeconds: 76 },
+    ]);
+    expect(sections.filter(section => section.label === "Final Chorus")).toHaveLength(1);
+    expect(sections.map(section => section.label)).toEqual([
+      "Intro", "Chorus", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+    ]);
+  });
+});
+
+describe("PDF copy normalization and provider diagnostics", () => {
+  it("repairs known vocal-presence and report typography artifacts", () => {
+    expect(normalizePdfText("g. Vocal presence detected; RMS-18.7 dBFS; release?date; music platform such as Spotify"))
+      .toBe("Vocal presence detected; RMS -18.7 dBFS; release-date; music platforms such as Spotify");
+  });
+
+  it("preserves the report's explicit provider-availability disclosure", () => {
+    const lines = buildPlaylistProviderStatusLines({
+      evidence: {
+        playlistDiscovery: {
+          outcomes: [{
+            provider: "spotify",
+            status: "unavailable",
+            reason: "A music-platform search could not be completed.",
+          }],
+        },
+      },
+    } as any);
+    expect(lines.join(" ")).toContain("A music-platform search could not be completed.");
+  });
+
+  it("replaces raw provider errors with safe, actionable status language", () => {
+    const lines = buildPlaylistProviderStatusLines({
+      evidence: {
+        playlistDiscovery: {
+          outcomes: [{
+            provider: "spotify",
+            status: "unavailable",
+            reason: "HTTP 503 Internal Server Error at https://api.example.test/v1/search with token abc123",
+          }],
+        },
+      },
+    } as any);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("A music-platform search could not be completed.");
+    expect(lines[0]).toContain("provider service returned an error");
+    expect(lines[0]).not.toContain("api.example.test");
+    expect(lines[0]).not.toContain("abc123");
+    expect(lines[0]).toContain("HTTP 503");
+  });
+});
+
 describe("arrangement section identity colors", () => {
   it("assigns stable, distinct colors to section identities", () => {
     const labels = ["Intro", "Verse 1", "Pre-chorus", "Chorus", "Bridge", "Instrumental", "Outro"];
@@ -27,6 +86,13 @@ describe("arrangement section identity colors", () => {
 });
 
 describe("vocal and section timeline normalization", () => {
+  it("formats vocal activity intervals as colon-separated mm:ss ranges", () => {
+    expect(formatSnapshotTime(138)).toBe("2:18");
+    expect(formatVocalActivityInterval(138, 147)).toBe("2:18–2:27");
+    expect(formatVocalActivityInterval(2, 8)).toBe("0:02–0:08");
+    expect(formatVocalActivityInterval(69.9, 74.2)).toBe("1:09–1:14");
+  });
+
   it("retains every chronological vocal interval instead of truncating to the eight longest", () => {
     const intervals = Array.from({ length: 10 }, (_, index) => ({
       startSeconds: index * 3,

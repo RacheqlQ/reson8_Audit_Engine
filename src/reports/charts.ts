@@ -106,7 +106,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
  return heights;
 }
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
- if(kind==="constellation")return 218+constellationLabelRowHeights(rows,width).reduce((sum,height)=>sum+height,0);
+ if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(1,5),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
  if(kind==="layers")return 180;if(kind==="tension")return 205;
  if(kind==="sonic")return 340;
@@ -195,16 +195,19 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    result.push({x:x+13,y:baseline-3,width:320,height:11,id:"label-bar-row-"+i});
   });
  }else if(kind==="constellation"){
-  const labelHeights=constellationLabelRowHeights(rows,width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
-  const cx=x+width/2,graphBottom=contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(width*.2,88),radiusY=38;
+  const adjacentRows=rows.slice(1,5),legendRows=adjacentRows.length?adjacentRows:rows.slice(0,1),labelHeights=constellationLabelRowHeights(legendRows,width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
+  const cx=x+width/2,graphBottom=contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.max(0,Math.min(width*.2,88,width/2-17)),radiusY=38;
   result.push({x:cx-23,y:cy-23,width:46,height:46,id:"shape-constellation-core"});
-  rows.slice(0,5).forEach((row,i)=>{
-   const angle=-Math.PI/2+i*2*Math.PI/5,px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
+  result.push({x:cx-20,y:cy-10,width:40,height:20,id:"label-constellation-value-0"});
+  adjacentRows.forEach((row,i)=>{
+   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
    result.push({x:Math.min(cx,px)-1,y:Math.min(cy,py)-1,width:Math.abs(px-cx)+2,height:Math.abs(py-cy)+2,id:"shape-constellation-link-"+i});
    result.push({x:px-15,y:py-15,width:30,height:30,id:"shape-constellation-node-"+i});
+  });
+  legendRows.forEach((row,i)=>{
    const labelWidth=(width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
    const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
-   result.push({x:x+12+column*(labelWidth+12),y:rowTop-labelHeights[rowIndex]+2,width:labelWidth,height:labelHeights[rowIndex]-4,id:"label-constellation-value-"+i});
+   result.push({x:x+12+column*(labelWidth+12),y:rowTop-labelHeights[rowIndex]+2,width:labelWidth,height:labelHeights[rowIndex]-4,id:"label-constellation-value-"+(adjacentRows.length?i+1:0)});
   });
  }else if(kind==="matrix"){
   const columns=[x+12,x+158,x+326],widths=[136,158,170];
@@ -514,12 +517,12 @@ function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
   else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
-const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255)];
+const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255),rgb(22/255,163/255,74/255)];
 export function constellationLaneColor(index:number){return CONSTELLATION_LANE_COLORS[((Math.trunc(index)%4)+4)%4]!;}
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const visibleRows=rows.slice(0,4),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
- const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
- const adjacentRows=visibleRows.slice(1);
+ const visibleRows=rows.slice(0,5),adjacentRows=visibleRows.slice(1),legendRows=adjacentRows.length?adjacentRows:visibleRows.slice(0,1);
+ const labelHeights=constellationLabelRowHeights(legendRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
+ const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.max(0,Math.min(g.width*.2,88,g.width/2-17)),radiusY=38;
  const nodes=adjacentRows.map((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
   return {row,i,x:px,y:py,color:constellationLaneColor(i+1)};
@@ -530,23 +533,19 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   const dx=node.x-cx,dy=node.y-cy,length=Math.max(1,Math.hypot(dx,dy));
   solidStrut(p,cx+dx/length*24.5,cy+dy/length*24.5,node.x-dx/length*16.5,node.y-dy/length*16.5,node.color,3);
  });
- if(adjacentRows.length>0){
-  solidNode(p,cx,cy,23,constellationLaneColor(0));
-  const primaryLabel="PRIMARY";
-  text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
- }else{
-  solidNode(p,cx,cy,23,constellationLaneColor(0));
-  text(p,"No adjacent lanes",cx-b.widthOfTextAtSize("No adjacent lanes",4.8)/2,cy-2,b,4.8,C.white);
- }
+ const primaryLabel=cleanConstellationLabel(shown(visibleRows[0]?.value??visibleRows[0]?.label??"Primary lane"));
+ solidNode(p,cx,cy,23,constellationLaneColor(0));
+ const primaryLines=wrap(primaryLabel,b,4.2,40).slice(0,3);
+ primaryLines.forEach((line,lineIndex)=>text(p,line,cx-b.widthOfTextAtSize(line,4.2)/2,cy+(primaryLines.length-1)*2.7-2-lineIndex*5.4,b,4.2,C.white));
  // Lane names are rendered once in the aligned legend below. Omitting
  // duplicate node captions prevents labels from colliding with legend rows.
  nodes.forEach(node=>solidNode(p,node.x,node.y,15,node.color));
- // Four-item, two-column legend uses the exact same lane colors as the nodes.
- visibleRows.forEach((row,i)=>{
+ // Adjacent-lane legend uses the exact same lane colors as the nodes; the primary lane is named in the centre.
+ legendRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
   const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
-  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:constellationLaneColor(i)});
+  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:constellationLaneColor(adjacentRows.length?i+1:0)});
   const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
