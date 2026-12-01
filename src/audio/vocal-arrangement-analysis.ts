@@ -483,6 +483,13 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
  return {sections,transitions};
 }
 
+/** Genre-agnostic arrangement entry point; roles remain provisional and require listening confirmation. */
+export function analyzeSongArrangement(
+  windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0
+):{sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[]}{
+  return segmentArrangement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
+}
+
 function melFrequency(hz:number):number{return 2595*Math.log10(1+hz/700);}
 function inverseMel(mel:number):number{return 700*(Math.pow(10,mel/2595)-1);}
 function mfccFromSpectrum(magnitudes:number[],sampleRate:number):number[]{
@@ -613,7 +620,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
-  const arrangement = segmentArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
+  const arrangement = analyzeSongArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
   const activityDetected = activeWindowCount > 0;
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
@@ -628,8 +635,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: activityDetected
-      ? "Percentage counts windows exceeding provisional 250–3500 Hz band-salience and spectral-harmonicity thresholds; it is not a calibrated probability of human vocals."
-      : "Low vocal-like activity was detected by the mixed-master signal proxy; human vocal presence remains undetermined and the recording must not be described as instrumental from this result.",
+      ? "Percentage counts windows classified vocal_like by a composite mixed-master score using band salience, harmonicity, modulation, pitch motion and spectral shape; it is not a calibrated probability of human vocals."
+      : "No windows exceeded the provisional composite vocal-likeness threshold; ambiguous instrument overlap is excluded from the vocal-like percentage, and human vocal presence remains undetermined.",
     labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
