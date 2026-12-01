@@ -61,10 +61,10 @@ describe("native PDF chart helpers", () => {
       return originalDrawText(value, options);
     }) as typeof page.drawText;
     const rows: ChartRow[] = [
-      { label: "Primary lane", value: "Afro Soul" },
-      { label: "Adjacent lane", value: "Afro-R&B" },
-      { label: "Adjacent lane", value: "Highlife" },
-      { label: "Adjacent lane", value: "Contemporary R&B" },
+      { label: "Primary lane", value: "Pop" },
+      { label: "Adjacent lane", value: "R&B" },
+      { label: "Adjacent lane", value: "Hip-Hop" },
+      { label: "Adjacent lane", value: "House" },
     ];
     drawChartPanel(page, {
       title: "Lane constellation", kind: "constellation", rows,
@@ -72,9 +72,9 @@ describe("native PDF chart helpers", () => {
       cantShow: "Measured genre distance or audience overlap",
       width: 500, y: 760,
     }, font, bold);
-    expect(renderedText).toContain("Afro Soul");
+    expect(renderedText).toContain("PRIMARY");
     expect(renderedText).not.toContain("PRIMARY");
-    for (const lane of ["Afro Soul", "Afro-R&B", "Highlife", "Contemporary R&B"]) {
+    for (const lane of ["Pop", "R&B", "Hip-Hop", "House"]) {
       expect(renderedText.filter(value => value === lane)).toHaveLength(1);
     }
     expect(await pdf.save()).toBeInstanceOf(Uint8Array);
