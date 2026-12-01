@@ -361,7 +361,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const intensity=Math.max(.15,Math.min(1,energyLevel??.5)),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
   const emotion=energyLevel===null?"Dynamics not measured · creative contour only":energyLevel>=.8?"Peak energy / payoff":delta>=.12?"Building anticipation / lift":delta<=-.12?"Release / breathing space":energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space"):(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
-  return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementSectionColor(label,index)};
+  return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementIdentityColor(label,index)};
  }):[]; 
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
@@ -1140,7 +1140,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));if(end<=start)return;
-   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth),color=C[getArrangementSectionColor(String(section.label??"Section"),index)];
+   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth),color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
    page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,borderColor:C.white,borderWidth:.45});
    if(bw>=42){
     const label=String(section.label??("Section "+(index+1))),size=bw<58?4.1:5.1,tw=fonts.bold.widthOfTextAtSize(label,size),time=formatSnapshotTime(start)+"-"+formatSnapshotTime(end),ttw=fonts.regular.widthOfTextAtSize(time,3.8);
@@ -1156,7 +1156,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText(formatSnapshotTime(duration),{x:right-22,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
  const markerXs=transitions.map(t=>left+Math.max(0,Math.min(duration,Number(t.timestampSeconds)))/duration*barWidth),markerRows=staggerTransitionMarkerRows(markerXs,18,3),markerBase=sectionY+sectionH+4;
  transitions.forEach((item,index)=>{
-  const tx=markerXs[index]!,row=markerRows[index],destination=sections[index+1],color=C[getArrangementSectionColor(String(destination?.label??item.toLabel??"Section"),index+1)];
+  const tx=markerXs[index]!,row=markerRows[index],destination=sections[index+1],color=C[getArrangementIdentityColor(String(destination?.label??item.toLabel??"Section"),index+1)];
   page.drawLine({start:{x:tx,y:sectionY-1},end:{x:tx,y:markerBase+10},color,thickness:.8});
   if(row!==null&&row!==undefined){
    const id="T"+(index+1),iw=fonts.bold.widthOfTextAtSize(id,4.1),time=formatSnapshotTime(Number(item.timestampSeconds)),tw=fonts.regular.widthOfTextAtSize(time,3.7);
@@ -1168,7 +1168,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
   const col=index%cols,row=Math.floor(index/cols),gx=left+col*(guideW+6),gy=guideY-6-row*guideRowHeight;
-  page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementSectionColor(String(section.label??"Section"),index)]});
+  page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   drawWrapped(page,"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds)),gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
  });
  const vocalY=top-185-guideRows*guideRowHeight;
@@ -1186,7 +1186,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  });
  else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
- const legendY=laneY-20,legend=[["Intro","blue"],["Verse","purple"],["Chorus","amber"],["Bridge","cyan"],["Outro","magenta"],["Vocal activity","magenta"]] as Array<[string,keyof typeof C]>;
+ const legendY=laneY-20,legend=[["Intro","intro"],["Verse","verse"],["Chorus","chorus"],["Bridge","bridge"],["Outro","outro"],["Vocal activity","vocal"]] as Array<[string,keyof typeof C]>;
  legend.forEach(([label,color],i)=>{const lx=left+i*72;page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:legendY+1,size:3.8,font:fonts.regular,color:C.ink});});
  const metricsY=legendY-12,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
