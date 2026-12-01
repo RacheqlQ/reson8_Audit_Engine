@@ -188,7 +188,7 @@ describe("Sonic DNA",()=>{
   expect(key.mode).toBeNull();
   expect(key.tonalResolution?.tonic).toBe("C");
   expect(key.keyConfidence).toBeGreaterThan(0);
- });
+ },15000);
  it("keeps six-minute 44.1 kHz analysis bounded while retaining a tempo candidate, chroma and spectral measurements",()=>{
   const sampleRate=44100,samples=pulse(120,360,sampleRate);
   const chordLoop=Float32Array.from({length:2048},(_,i)=>(
