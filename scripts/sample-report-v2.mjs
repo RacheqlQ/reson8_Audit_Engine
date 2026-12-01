@@ -75,7 +75,7 @@ if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("VOCAL ANALYSIS, SECTION
 if(!page4.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 4 or 5 is missing a required chart.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
-const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,1.2);
+const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,0.55);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
 const macroCount=Number(page3.match(/Sections\s+(\d+)\s+INFERRED/i)?.[1]??0),activityIntervalCount=Number(page3.match(/(\d+) merged (?:phrases|intervals)/i)?.[1]??0);
 if(macroCount!==expectedSections.length||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must preserve every normalized vocal interval, section and section-boundary transition, plus measured tempo/key candidates.");

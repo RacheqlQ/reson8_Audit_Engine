@@ -49,6 +49,36 @@ describe("native PDF chart helpers", () => {
     expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(4);
     expect(constellationLaneColor(0)).not.toEqual(constellationLaneColor(1));
   });
+  it("renders lane names once in the constellation legend without duplicate node captions", async () => {
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    const page = pdf.addPage([595.28, 841.89]);
+    const renderedText: string[] = [];
+    const originalDrawText = page.drawText.bind(page);
+    page.drawText = ((value: string, options?: Parameters<typeof page.drawText>[1]) => {
+      renderedText.push(value);
+      return originalDrawText(value, options);
+    }) as typeof page.drawText;
+    const rows: ChartRow[] = [
+      { label: "Primary lane", value: "Afro Soul" },
+      { label: "Adjacent lane", value: "Afro-R&B" },
+      { label: "Adjacent lane", value: "Highlife" },
+      { label: "Adjacent lane", value: "Contemporary R&B" },
+    ];
+    drawChartPanel(page, {
+      title: "Lane constellation", kind: "constellation", rows,
+      shows: "Primary and adjacent lane hypotheses",
+      cantShow: "Measured genre distance or audience overlap",
+      width: 500, y: 760,
+    }, font, bold);
+    expect(renderedText).toContain("PRIMARY");
+    for (const lane of ["Afro Soul", "Afro-R&B", "Highlife", "Contemporary R&B"]) {
+      expect(renderedText.filter(value => value === lane)).toHaveLength(1);
+    }
+    expect(await pdf.save()).toBeInstanceOf(Uint8Array);
+  });
+
   it("draws a solid bar with distinct isometric top, right, and front faces", () => {
     const calls: Array<{ kind: string; path?: string; options: Record<string, unknown> }> = [];
     const page = {

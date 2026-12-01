@@ -29,6 +29,11 @@ describe("public report language", () => {
     expect(lines).toEqual(["Verify the release title across music platforms."]);
   });
 
+  it("replaces raw provider API exceptions and URLs with a safe public explanation", () => {
+    const raw = "Spotify API returned HTTP 403 Forbidden for https://api.spotify.com/v1/search. Spotify message: user not registered.";
+    expect(sanitizePublicReportLine(raw)).toBe("A music-platform search could not be completed.");
+  });
+
   it("never prints any confidence wording in public report text", () => {
     expect(sanitizePublicReportLine("High confidence · Confidence: 0.91 · confidence-qualified key"))
       .not.toMatch(/confidence/i);

@@ -40,7 +40,9 @@ export function normalizePdfText(value:string):string {
  return value
   .replace(/[\u2018\u2019]/g,"'")
   .replace(/[\u201c\u201d]/g,'"')
-  .replace(/[\u2013\u2014]/g,"-")
+  .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g,"-")
+  .replace(/([A-Za-z])\?([A-Za-z])/g,"$1-$2")
+  .replace(/\?(?=\s+[A-Z])/g,".")
   .replace(/\bIntra\/Outro\b/g,"Intro/Outro")
   .replace(/\bsource-retumed\b/gi,"source-returned")
   .replace(/\banly\b/gi,"only")
@@ -51,6 +53,8 @@ export function normalizePdfText(value:string):string {
   .replace(/\bsupported\.5,/gi,"supported,")
   .replace(/\b(\d{2,3}\s+BPM)\.(?=\s|$)/g,"$1")
   .replace(/\bRMS-(?=[+-]?\d)/g,"RMS -")
+  .replace(/\brelease\?date\b/gi,"release-date")
+  .replace(/\bmusic platform such as\b/gi,"music platforms such as")
   .replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2")
   .replace(/\bpossible:\s*([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"Provisional: $1")
   .replace(/\u2026/g,".")
@@ -72,15 +76,15 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
-function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
+function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=0.55):Array<{startSeconds:number;endSeconds:number}>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
  const merged:Array<{startSeconds:number;endSeconds:number}>=[];
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
- return merged.length<=8?merged:merged.map((item,index)=>({item,index,duration:item.endSeconds-item.startSeconds})).sort((a,b)=>b.duration-a.duration||a.index-b.index).slice(0,8).sort((a,b)=>a.item.startSeconds-b.item.startSeconds).map(entry=>entry.item);
+ return merged;
 }
-export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=1.2):Array<{startSeconds:number;endSeconds:number}>{
+export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=0.55):Array<{startSeconds:number;endSeconds:number}>{
  const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
@@ -312,7 +316,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],arrangementLabels=sections.length?sections.map(section=>String(section.label)):labels,arrangementWeights=sections.length?sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))):weights.slice(0,labels.length),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,1.2):[];
+ const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=hasMasterAudio?normalizeArrangementSections(arr(vocal.inferredSections)):[],arrangementLabels=sections.length?sections.map(section=>String(section.label)):labels,arrangementWeights=sections.length?sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))):weights.slice(0,labels.length),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const tonalContext=mode?mode+" tonal context (not an emotion classification)":"tonal centre unconfirmed";
@@ -506,7 +510,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const sections=normalizeArrangementSections(arr(analysis.inferredSections));
  const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
- const phrases=normalizeVocalPhrases(intervals,sections,1.2);
+ const phrases=normalizeVocalPhrases(intervals,sections,0.55);
  const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
@@ -1030,6 +1034,15 @@ function formatSnapshotTime(seconds:number):string{
  const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
 }
+export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12,maxRows=3):Array<number|null>{
+ const occupied=Array.from({length:Math.max(1,maxRows)},()=>[] as number[]);
+ return positions.map(position=>{
+  const row=occupied.findIndex(values=>values.every(existing=>Math.abs(existing-position)>=minimumSpacing));
+  if(row<0)return null;
+  occupied[row]!.push(position);
+  return row;
+ });
+}
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
@@ -1037,7 +1050,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const noMasterStatus=dspOnly?"NOT MEASURED":"NOT ANALYSED",noMasterText=dspOnly?"Not measured — no uploaded master signal supplied.":"Not analysed — no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[];
  const transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections):[];
- const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,1.2):[];
+ const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,0.55):[];
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(item=>Number(item.endSeconds)));
  const presence=hasMasterAudio&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
  const vocalDetected=hasMasterAudio&&analysis.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0;
@@ -1063,15 +1076,23 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
    const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
    draw3DSolidBar(page,bx,barY,bw,8,C[getArrangementSectionColor(str(section.label,"Section"),index)]);
-   if(bw>28){const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental").slice(0,11);const labelWidth=fonts.bold.widthOfTextAtSize(label,4.1);page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+2,size:4.1,font:fonts.bold,color:C.white});}
+   const label=String(section.label??("Section "+(index+1))).replace(/Instrumental \/ loop/i,"Instrumental");const labelWidth=fonts.bold.widthOfTextAtSize(label,4.1);if(bw>labelWidth+8){page.drawText(label,{x:Math.max(left+1,Math.min(right-labelWidth-1,bx+(bw-labelWidth)/2)),y:barY+2,size:4.1,font:fonts.bold,color:C.white});}
   });
  }else page.drawText(hasMasterAudio?"Section boundaries not confidently inferred":noMasterText,{x:left+5,y:barY+4,size:5,font:fonts.italic,color:C.muted});
  page.drawText(hasMasterAudio?"0:00":noMasterStatus,{x:left,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
  page.drawText(hasMasterAudio?formatSnapshotTime(duration):noMasterStatus,{x:right-42,y:barY-9,size:5.1,font:fonts.regular,color:C.muted});
+ const markerPositions=transitions.map(item=>left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth);
+ const markerRows=staggerTransitionMarkerRows(markerPositions,12,3);
  transitions.forEach((item,index)=>{
-  const tx=left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth;
+  const tx=markerPositions[index]!;
   page.drawLine({start:{x:tx,y:barY-1},end:{x:tx,y:barY+14},color:C.ink,thickness:.6});
-  page.drawText(String(item.id??("T"+(index+1))),{x:Math.max(left,Math.min(right-12,tx-4)),y:barY+10,size:4.5,font:fonts.bold,color:C.ink});
+  const row=markerRows[index];
+  // Dense boundaries remain visible as ticks and in the complete chronological
+  // log; only marker text that can be placed without collision is drawn here.
+  if(row!==null&&row!==undefined){
+   const id=String(item.id??("T"+(index+1))),labelWidth=fonts.bold.widthOfTextAtSize(id,4.2);
+   page.drawText(id,{x:Math.max(left,Math.min(right-labelWidth,tx-labelWidth/2)),y:barY+10+row*4.5,size:4.2,font:fonts.bold,color:C.ink});
+  }
  });
  const vocalY=barY-20;
  page.drawText("VOCAL ACTIVITY",{x:left,y:vocalY+6,size:4.9,font:fonts.bold,color:C.muted});

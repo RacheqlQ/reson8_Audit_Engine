@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -49,11 +49,33 @@ describe("vocal phrase badge formatting", () => {
         { label: "Verse 1", startSeconds: 9, endSeconds: 19 },
         { label: "Chorus 1", startSeconds: 19, endSeconds: 40 },
       ],
+      1.2,
     );
     expect(phrases).toEqual([
       { startSeconds: 0, endSeconds: 19 },
       { startSeconds: 19, endSeconds: 40 },
     ]);
+  });
+});
+
+describe("complete vocal phrase rendering", () => {
+  it("retains every detected phrase rather than truncating the timeline to eight", () => {
+    const intervals = Array.from({ length: 12 }, (_, index) => ({
+      startSeconds: index * 2, endSeconds: index * 2 + 0.6,
+    }));
+    const phrases = normalizeVocalPhrases(intervals, [
+      { label: "Intro", startSeconds: 0, endSeconds: 24 },
+    ], 0.55);
+    expect(phrases).toHaveLength(12);
+  });
+});
+
+describe("transition marker collision layout", () => {
+  it("stacks close transition labels into separate rows and suppresses only overflow labels", () => {
+    expect(staggerTransitionMarkerRows([100, 101, 102, 103, 104], 12, 3))
+      .toEqual([0, 1, 2, null, null]);
+    expect(staggerTransitionMarkerRows([10, 40, 80], 12, 3))
+      .toEqual([0, 0, 0]);
   });
 });
 
@@ -68,6 +90,12 @@ describe("PDF copy normalization regressions", () => {
     expect(copy).toContain("catalog fragmentation");
     expect(copy).toContain("release details fields");
     expect(copy).toContain("supported,");
+    const punctuation = normalizePdfText("release?date · music platform such as Spotify · R&B?tinged · high?resolution");
+    expect(punctuation).toContain("release-date");
+    expect(punctuation).toContain("music platforms such as Spotify");
+    expect(punctuation).toContain("R&B-tinged");
+    expect(punctuation).toContain("high-resolution");
+    expect(normalizePdfText("WEAKNESSES: Vocal presence is undetermined due to signal? Review the inferred sections.")).toBe("WEAKNESSES: Vocal presence is undetermined due to signal. Review the inferred sections.");
     expect(copy).not.toMatch(/source-retumed|\banly\b|Tums possible|emotional tum|cat catalog|release release|supported\.5/i);
   });
 });

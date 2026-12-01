@@ -16,6 +16,12 @@ export function sanitizePublicReportLine(value: string): string {
   if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
   if (/^required environment variables?:/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
+  // Provider exceptions can contain endpoint URLs, account diagnostics and raw
+  // response bodies. Keep the public report useful without exposing internals.
+  if (/\b(?:API returned HTTP \d{3}|HTTP \d{3} (?:Forbidden|Unauthorized)|(?:Spotify|TIDAL|Apple Music|Deezer) message:|provider response body:|request failed with HTTP \d{3})\b/i.test(line) ||
+      /\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND)\b/i.test(line)) {
+    return "A music-platform search could not be completed.";
+  }
 
   const keyFinding = line.match(/^Not yet measured:\s*(.+?)\s*\(provisional harmonic candidate; alternatives:\s*(.*?);\s*no single key asserted\)\.?$/i);
   if (keyFinding) {

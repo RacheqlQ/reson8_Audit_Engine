@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeVocalArrangement } from "../src/audio/vocal-arrangement-analysis.js";
+import { analyzeVocalArrangement, detectVocalActivityIntervals, type AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 const SAMPLE_RATE = 16_000;
 
@@ -81,6 +81,20 @@ describe("cross-genre vocal-arrangement validation signals", () => {
     expect(result.vocalPresencePct).toBeLessThanOrEqual(100);
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);
   });
+
+  it.each(["Pop", "R&B", "Afro-Soul", "Afrobeats", "Hip-Hop", "Rock", "Jazz", "Electronic"])(
+    "preserves a 700 ms phrase boundary for %s without genre-specific tuning",
+    (_genre) => {
+      const windows: AnalysisWindow[] = [
+        { startSeconds: 0, endSeconds: 0.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+        { startSeconds: 1.2, endSeconds: 1.7, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+      ];
+      expect(detectVocalActivityIntervals(windows, 2)).toEqual([
+        { startSeconds: 0, endSeconds: 0.5 },
+        { startSeconds: 1.2, endSeconds: 1.7 },
+      ]);
+    },
+  );
 
   it("does not report vocal-like activity for a stable harmonic instrumental bed", () => {
     const result = analyzeVocalArrangement(staticInstrumental(4), SAMPLE_RATE, 1);

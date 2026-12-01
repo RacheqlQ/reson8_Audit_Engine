@@ -178,7 +178,7 @@ export function estimateF0Candidates(samples: Float32Array, sampleRate: number):
   return candidates;
 }
 
-export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 1.2): VocalActivityInterval[] {
+export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 0.55): VocalActivityInterval[] {
   const active = windows.filter(window => window.vocalActivity);
   if (!active.length) return [];
   const intervals: VocalActivityInterval[] = [];
@@ -248,56 +248,115 @@ function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:numbe
  const selected:number[]=[];
  const minSeparation=hasConfirmedTempo?1:4;
  for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=minSeparation))selected.push(peak);
- return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).slice(0,8).map(index=>phrases[index]!.startSeconds)};
+ return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
+}
+function hasTimbralEvidence(windows:AnalysisWindow[]):boolean{
+ return windows.some(window=>
+  (window.chroma??[]).some(value=>Math.abs(value)>1e-6)||
+  (window.mfcc??[]).some(value=>Math.abs(value)>1e-6)||
+  (window.spectralContrast??[]).some(value=>Math.abs(value)>1e-6)
+ );
 }
 function sectionSignature(windows:AnalysisWindow[]):number[]{
- if(!windows.length)return [];
+ if(!windows.length||!hasTimbralEvidence(windows))return [];
  const mean=(pick:(window:AnalysisWindow)=>number)=>windows.reduce((sum,window)=>sum+pick(window),0)/windows.length;
  const mfcc=Array.from({length:13},(_,i)=>mean(window=>window.mfcc?.[i]??0));
  const chroma=Array.from({length:12},(_,i)=>mean(window=>window.chroma[i]??0));
  const contrast=Array.from({length:6},(_,i)=>mean(window=>window.spectralContrast?.[i]??0));
- const vocal=windows.filter(window=>window.vocalActivity).length/windows.length;
- const vector=[...mfcc.map((value,index)=>value/(index===0?1000:150)),...chroma,...contrast.map(value=>value/40),(mean(window=>window.rmsDbfs)+60)/60,mean(window=>window.midBandRatio),mean(window=>window.harmonicity),mean(window=>window.spectralFlux),mean(window=>window.hnrDb??0)/20,vocal];
+ const vector=[...mfcc.map((value,index)=>value/(index===0?1000:150)),...chroma,...contrast.map(value=>value/40)];
  const norm=Math.sqrt(vector.reduce((sum,value)=>sum+value*value,0));
- return norm>EPSILON?vector.map(value=>value/norm):vector;
+ return norm>EPSILON?vector.map(value=>value/norm):[];
 }
 
-function assignSectionLabels(sections:InferredArrangementSection[],windows:AnalysisWindow[]):void{
+/**
+ * Assign labels only where recurrence and musical contrast support them.
+ * Repetition establishes a structural family; relative energy/vocal density
+ * distinguishes a likely refrain from a verse. If all sections collapse into
+ * one undifferentiated family, abstain instead of calling every section Chorus.
+ */
+export function assignSectionLabels(sections:InferredArrangementSection[],windows:AnalysisWindow[]):void{
  const groups=sections.map(section=>windows.filter(window=>window.startSeconds>=section.startSeconds&&window.startSeconds<section.endSeconds));
- if(sections.length===1){sections[0]!.label="Section 1";return;}
  const activity=(group:AnalysisWindow[])=>group.filter(window=>window.vocalActivity).length/Math.max(1,group.length);
- const energy=(group:AnalysisWindow[])=>group.reduce((sum,window)=>sum+window.rmsDbfs,0)/Math.max(1,group.length);
- // Intro/outro are only proposed when the boundary segment is measurably
- // quieter and has materially less vocal-band activity than its neighbour.
- const first=groups[0]!,second=groups[1]!,penultimate=groups[groups.length-2]!,last=groups[groups.length-1]!;
- if(first.length&&second.length&&activity(first)<=.1&&energy(first)<=energy(second)-4)sections[0]!.label="Intro";
- if(last.length&&penultimate.length&&activity(last)<=.1&&energy(last)<=energy(penultimate)-4)sections[sections.length-1]!.label="Outro";
- const inner=sections.map((section,index)=>({section,index,group:groups[index]!})).filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
+ const energy=(group:AnalysisWindow[])=>median(group.map(window=>window.rmsDbfs).filter(Number.isFinite));
+ const entries=sections.map((section,index)=>({
+  section,index,group:groups[index]!,signature:sectionSignature(groups[index]!),
+  activity:activity(groups[index]!),energy:energy(groups[index]!),
+ }));
+ for(const entry of entries)entry.section.label="Section "+(entry.index+1);
+ if(entries.length===1)return;
+
+ // Intro/outro need both a quiet boundary and lower vocal activity; position
+ // alone is not sufficient evidence for a song-form label.
+ const first=entries[0]!,second=entries[1]!,last=entries[entries.length-1]!,penultimate=entries[entries.length-2]!;
+ if(first.group.length>=3&&first.activity<=.1&&first.energy<=second.energy-3)first.section.label="Intro";
+ if(last.group.length>=3&&last.activity<=.1&&last.energy<=penultimate.energy-3)last.section.label="Outro";
+
+ const inner=entries.filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
  if(!inner.length)return;
- const clusters:Array<{items:typeof inner;centroid:number[]}>= [];
+ const clusters:Array<{items:typeof inner;centroid:number[]}>=[];
  for(const item of inner){
-  const signature=sectionSignature(item.group);
-  const match=clusters.map(cluster=>({cluster,similarity:1-cosineDistance(signature,cluster.centroid)})).sort((x,y)=>y.similarity-x.similarity)[0];
-  if(match&&match.similarity>=.86){
+  if(!item.signature.length)continue;
+  const match=clusters.map(cluster=>({
+   cluster,
+   similarity:1-cosineDistance(item.signature,cluster.centroid),
+  })).filter(candidate=>candidate.cluster.centroid.length>0)
+    .sort((a,b)=>b.similarity-a.similarity)[0];
+  if(match&&match.similarity>=.92){
    match.cluster.items.push(item);
-   const vectors=match.cluster.items.map(entry=>sectionSignature(entry.group));
-   match.cluster.centroid=Array.from({length:signature.length},(_,i)=>vectors.reduce((sum,vector)=>sum+(vector[i]??0),0)/vectors.length);
-  }else clusters.push({items:[item],centroid:signature});
+   const vectors=match.cluster.items.map(entry=>entry.signature);
+   match.cluster.centroid=Array.from({length:item.signature.length},(_,i)=>
+    vectors.reduce((sum,vector)=>sum+(vector[i]??0),0)/vectors.length
+   );
+  }else clusters.push({items:[item],centroid:item.signature});
  }
- const repeated=clusters.filter(cluster=>cluster.items.length>=2);
- const score=(cluster:{items:typeof inner})=>cluster.items.reduce((sum,item)=>sum+activity(item.group)*.65+(energy(item.group)+60)/60*.35,0)/cluster.items.length;
- const chorusCluster=[...repeated].sort((a,b)=>score(b)-score(a))[0];
- const verseCluster=[...repeated].filter(cluster=>cluster!==chorusCluster).sort((a,b)=>score(b)-score(a))[0];
- if(chorusCluster)chorusCluster.items.sort((a,b)=>a.index-b.index).forEach((item,index)=>{item.section.label=index===chorusCluster.items.length-1?"Final Chorus":"Chorus "+(index+1);});
- if(verseCluster)verseCluster.items.sort((a,b)=>a.index-b.index).forEach((item,index)=>{item.section.label="Verse "+(index+1);});
+ // A single family containing virtually every section is not meaningful
+ // recurrence; it is usually a stable groove or missing discriminative data.
+ const repeated=clusters.filter(cluster=>
+  cluster.items.length>=2&&cluster.items.length<inner.length*.8
+ );
+ const clusterMetrics=(cluster:{items:typeof inner})=>({
+  energy:median(cluster.items.map(item=>item.energy)),
+  activity:median(cluster.items.map(item=>item.activity)),
+  score:median(cluster.items.map(item=>item.energy))*.06+
+        median(cluster.items.map(item=>item.activity))*.8,
+ });
+ const ranked=[...repeated].map(cluster=>({cluster,...clusterMetrics(cluster)}))
+  .sort((a,b)=>b.score-a.score);
+ const top=ranked[0],runner=ranked[1];
+ const allEnergy=median(inner.map(item=>item.energy)),allActivity=median(inner.map(item=>item.activity));
+ const chorusDistinct=!!top&&(runner
+  ? top.energy-runner.energy>=2.0||top.activity-runner.activity>=.18
+  : top.energy>=allEnergy+2.5||top.activity>=allActivity+.2);
+ const chorusCluster=chorusDistinct?top?.cluster:undefined;
+ const verseCluster=chorusCluster?ranked.find(item=>item.cluster!==chorusCluster)?.cluster:undefined;
+
+ const numberRepeated=(cluster:{items:typeof inner},role:"chorus"|"verse")=>{
+  const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
+  ordered.forEach((item,index)=>{
+   item.section.label=role==="chorus"
+    ?(index===ordered.length-1?"Final Chorus":"Chorus "+(index+1))
+    :"Verse "+(index+1);
+  });
+ };
+ if(chorusCluster)numberRepeated(chorusCluster,"chorus");
+ if(verseCluster)numberRepeated(verseCluster,"verse");
+
  for(const item of inner){
   if(item.section.label!=="Section "+(item.index+1))continue;
-  const a=activity(item.group),e=energy(item.group),previous=inner.find(candidate=>candidate.index===item.index-1),next=inner.find(candidate=>candidate.index===item.index+1);
-  const prevDistance=previous?cosineDistance(sectionSignature(item.group),sectionSignature(previous.group)):0;
-  const nextDistance=next?cosineDistance(sectionSignature(item.group),sectionSignature(next.group)):0;
-  if(next&&chorusCluster?.items.includes(next)&&(a>=.08||e>=(energy(previous?.group??item.group)+2)))item.section.label="Pre-Chorus";
-  else if(a<.08&&e< -28)item.section.label="Breakdown";
-  else if(item.index>1&&item.index<sections.length-2&&(Math.max(prevDistance,nextDistance)>=.25||a>=.08))item.section.label="Bridge";
+  const previous=entries[item.index-1],next=entries[item.index+1];
+  const prevDistance=previous?.signature.length&&item.signature.length?cosineDistance(item.signature,previous.signature):0;
+  const nextDistance=next?.signature.length&&item.signature.length?cosineDistance(item.signature,next.signature):0;
+  const adjacentEnergy=[previous?.energy,next?.energy].filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));
+  const lowerThanNeighbours=adjacentEnergy.length>0&&item.energy<=median(adjacentEnergy)-3;
+  if(item.activity<.08){
+   item.section.label=lowerThanNeighbours?"Breakdown":"Instrumental";
+  }else if(item.index>1&&item.index<entries.length-2&&Math.max(prevDistance,nextDistance)>=.28){
+   item.section.label="Bridge";
+  }else if(next&&/^Chorus(?:\s|$)/i.test(next.section.label)&&
+    item.section.endSeconds-item.section.startSeconds<=24&&
+    (next.energy-item.energy>=2||next.activity-item.activity>=.18)){
+   item.section.label="Pre-Chorus";
+  }
  }
 }
 export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0):{
@@ -456,7 +515,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   // Pitch stability only controls whether an F0 summary is reported. It must not
   // erase vocal-like activity: sung notes naturally move and mixed-master F0 is polyphonic.
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
-  const intervals = detectVocalActivityIntervals(windows, durationSeconds, 1.2);
+  const intervals = detectVocalActivityIntervals(windows, durationSeconds, 0.55);
   const activeWindowCount = windows.filter(window=>window.vocalActivity).length;
   const vocalPresencePct = windows.length ? Number((activeWindowCount / windows.length * 100).toFixed(1)) : 0;
   const totalMidPower = midPowers.reduce((sum, value) => sum + value, 0);
