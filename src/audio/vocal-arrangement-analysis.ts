@@ -702,7 +702,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
   }
-  attachSyllabicModulation(windows,rate);\n  // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
+  attachSyllabicModulation(windows,rate);
+  // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
   // neighboring candidates as weak evidence; it never treats F0 as voice identity.
   const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
     Math.floor(index*(windows.length-1)/Math.max(1,Math.min(MAX_PITCH_FRAMES,windows.length)-1)));
