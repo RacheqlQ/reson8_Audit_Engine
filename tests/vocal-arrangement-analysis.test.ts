@@ -545,5 +545,3 @@ describe("refined vocal phrases", () => {
     ]);
   });
 });
-
-// Keep the mixed-master detector diagnostic regression anchored to this test suite.
