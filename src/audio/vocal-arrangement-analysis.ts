@@ -28,6 +28,9 @@ export type AnalysisWindow = {
   mfcc?: number[];
   spectralContrast?: number[];
   hnrDb?: number;
+  transientRatio?: number;
+  syllabicModulationHz?: number;
+  syllabicModulationDepth?: number;
 };
 export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
@@ -628,8 +631,8 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,hnrDb,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
 /** Estimate 1.8–7.5 Hz modulation from the measured mid-band amplitude envelope. */
-function attachSyllabicModulation(windows:AnalysisWindow[]):void {
-  const hopSeconds=HOP_SIZE/16_000;
+function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number):void {
+  const hopSeconds=HOP_SIZE/sampleRate;
   const halfWidth=16;
   for(let index=0;index<windows.length;index++){
     const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
@@ -695,7 +698,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
   }
-  attachSyllabicModulation(windows);\n  // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
+  attachSyllabicModulation(windows,rate);\n  // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
   // neighboring candidates as weak evidence; it never treats F0 as voice identity.
   const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
     Math.floor(index*(windows.length-1)/Math.max(1,Math.min(MAX_PITCH_FRAMES,windows.length)-1)));
@@ -706,7 +709,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     midBandEnergyRatio:window.midBandRatio,midBandRmsDb:window.midBandRmsDbfs,
     harmonicity:window.harmonicity,hnrDb:window.hnrDb,
     spectralCentroidHz:window.spectralCentroidHz,spectralRolloffHz:window.spectralRolloffHz,
-    spectralFlux:window.spectralFlux,
+    spectralFlux:window.spectralFlux,transientRatio:window.transientRatio,
+    syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
   })),{vocalThreshold:.48});
