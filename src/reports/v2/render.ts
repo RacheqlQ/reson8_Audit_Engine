@@ -147,7 +147,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  let chorusNumber=0;
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
-  if(item.label==="Chorus"||/^Chorus\\s+\\d+$/i.test(String(item.label)))chorusNumber++;
+  if(item.label==="Chorus"||/^Chorus\s+\d+$/i.test(String(item.label)))chorusNumber++;
   if(item.label==="Final Chorus"&&index!==finalChorusIndex){
    chorusNumber++;
    item.label="Chorus "+chorusNumber;
