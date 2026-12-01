@@ -1128,8 +1128,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
    for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
    const amp=2+(.08+.42*(nearest.value-min)/span)*(waveH/2-2),bx=left+time/duration*barWidth;
-   const section=sections.find(item=>time>=Number(item.startSeconds)&&time<Number(item.endSeconds));
-   const color=C[getArrangementIdentityColor(String(section?.label??"Section"),sections.indexOf(section as never))];
+   const sectionIndex=sections.findIndex(item=>time>=Number(item.startSeconds)&&time<Number(item.endSeconds));
+   const section=sectionIndex>=0?sections[sectionIndex]:undefined;
+   // Uncovered timeline gaps stay neutral instead of indexing the role palette at -1.
+   const color=section?C[getArrangementIdentityColor(String(section.label??"Section"),sectionIndex)]:C.muted;
    // Offset shadow + face gives each measured RMS bar a restrained 3D relief.
    page.drawRectangle({x:bx-.55,y:waveMid-amp+1.1,width:1.35,height:amp*2,color:C.line});
    page.drawRectangle({x:bx-.9,y:waveMid-amp,width:1.25,height:amp*2,color});
