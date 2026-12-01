@@ -22,9 +22,9 @@ const C={
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
 export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;startSeconds?:number;endSeconds?:number;intensity:number;emotion:string;color:keyof typeof C};
-export export function getArrangementSectionColor(label:string,index=0):keyof typeof C {
+export function getArrangementSectionColor(label:string,index=0):keyof typeof C {
  const value=label.toLowerCase();
- if(/^(?:intro|opening)(?:\\b|\\s)/.test(value))return "intro";
+ if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "intro";
  if(/outro|ending|coda/.test(value))return "outro";
  if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "preChorus";
  if(/final chorus/.test(value))return "finalChorus";
