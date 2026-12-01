@@ -261,14 +261,18 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       prev&&finiteValue(prev.spectralCentroidHz)&&finiteValue(win.spectralCentroidHz)?Math.abs(win.spectralCentroidHz-prev.spectralCentroidHz)/900:0,
       next&&finiteValue(next.spectralCentroidHz)&&finiteValue(win.spectralCentroidHz)?Math.abs(next.spectralCentroidHz-win.spectralCentroidHz)/900:0
     );
-    const localLevels=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9))
-      .map(item=>item.midBandRmsDb).filter(finiteValue);
+    const localWindow=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9));
+    const localLevels=localWindow.map(item=>item.midBandRmsDb).filter(finiteValue);
     const localMidSwing=localLevels.length>=3
       ?clamp((Math.max(...localLevels)-Math.min(...localLevels)-.4)/3,0,1):0;
-    // Adjacent-window deltas alone miss syllabic pulses when accompaniment masks
-    // the immediate envelope. Retain a bounded local mid-band swing measure.
-    const localArticulation=clamp(.25*fluxNorm+.2*clamp(deltaRms,0,1)+
-      .15*clamp(deltaCentroid,0,1)+.4*localMidSwing,0,1);
+    const localContrastLevels=localWindow.map(item=>item.spectralContrast).filter(finiteValue);
+    // Formant/timbral movement can remain visible when accompaniment masks
+    // whole-band loudness modulation. Use the local contrast trajectory as
+    // independent articulation evidence; static harmonic instruments stay low.
+    const localContrastMotion=localContrastLevels.length>=3
+      ?clamp((Math.max(...localContrastLevels)-Math.min(...localContrastLevels)-.5)/5,0,1):0;
+    const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
+      .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
     const directMod=finiteValue(modulationHz)&&modulationHz>=1.8&&modulationHz<=7.5
       ?clamp(1-Math.abs(modulationHz-4.2)/3.5,0,1)*(.4+.6*modulationDepth):0;
@@ -750,16 +754,9 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralCentroidHz:window.spectralCentroidHz,spectralRolloffHz:window.spectralRolloffHz,
     spectralFlux:window.spectralFlux,transientRatio:window.transientRatio,
     syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
-    spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
+    spectralContrast:window.spectralContrast?.length?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
   })));
-  if(durationSeconds>=3.9&&durationSeconds<=4.1){
-    console.log("VOCAL_SCORE_DIAGNOSTIC",JSON.stringify({
-      count:scored.length,verdicts:scored.reduce((out,item)=>{out[item.verdict]=(out[item.verdict]??0)+1;return out;},{} as Record<string,number>),
-      top:[...scored].sort((a,b)=>b.score-a.score).slice(0,5),
-      raw:windows.filter((_,index)=>pitchByIndex.has(index)).slice(0,5).map(w=>({rms:w.rmsDbfs,mid:w.midBandRatio,midDb:w.midBandRmsDbfs,harm:w.harmonicity,flux:w.spectralFlux,centroid:w.spectralCentroidHz,rolloff:w.spectralRolloffHz,mod:w.syllabicModulationHz,depth:w.syllabicModulationDepth}))
-    }));
-  }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
