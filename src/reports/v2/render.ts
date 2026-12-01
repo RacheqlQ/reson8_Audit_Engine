@@ -1156,7 +1156,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
   let detailCursor=calloutTop-9;
   if(sections.length){
-   // Keep every section in a chronological two-column ledger. This avoids a
+   // Keep every section in a chronological three-column ledger. This avoids a
    // single dense wrapped sentence and gives each role a readable identity.
    const sectionColumnCount=3,sectionColumnWidth=(barWidth-16)/sectionColumnCount,sectionRowGap=0.5;
    for(let index=0;index<sections.length;index+=sectionColumnCount){
@@ -1171,7 +1171,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   }
   if(transitions.length){
-   // Each transition gets its own stable row in a two-column ledger. This
+   // Each transition gets its own stable slot in a three-column ledger. This
    // prevents wrapped, separator-delimited strings from running into neighbors.
    const transitionColumnCount=3,columnWidth=(barWidth-16)/transitionColumnCount,rowGap=0.5;
    for(let index=0;index<transitions.length;index+=transitionColumnCount){
