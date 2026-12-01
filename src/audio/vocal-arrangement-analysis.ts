@@ -27,6 +27,7 @@ export type AnalysisWindow = {
   spectralRolloffHz?: number;
   mfcc?: number[];
   spectralContrast?: number[];
+  spectralBandEnergy?: number[];
   hnrDb?: number;
   transientRatio?: number;
   syllabicModulationHz?: number;
@@ -196,7 +197,7 @@ export interface AudioAnalysisWindow {
   midBandEnergyRatio?: number | null; midBandRmsDb?: number | null;
   harmonicity?: number | null; hnrDb?: number | null;
   spectralCentroidHz?: number | null; spectralRolloffHz?: number | null;
-  spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; mfcc?: number[] | null; f0Hz?: number | null;
+  spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; spectralBandEnergy?: number[] | null; mfcc?: number[] | null; f0Hz?: number | null;
   f0Confidence?: number | null; syllabicModulationHz?: number | null;
   syllabicModulationDepth?: number | null; transientRatio?: number | null;
 }
@@ -204,7 +205,7 @@ export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vo
 export interface ScoredVocalWindow {
   index: number; startSec: number; endSec: number; vocalScore: number; score: number;
   classification: VocalWindowVerdict;
-  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
+  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; spectralBandMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
   evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
 }
@@ -282,6 +283,13 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       .map(item=>cosineDistance(currentShape,item.mfcc!.slice(1))):[];
     const robustShapeDistance=percentile(shapeDistances,.75)??0;
     const spectralShapeMotion=clamp(robustShapeDistance/.15,0,1);
+    const currentBandProfile=Array.isArray(win.spectralBandEnergy)&&win.spectralBandEnergy.length===6?win.spectralBandEnergy:null;
+    const bandProfileDistances=currentBandProfile?localWindow.filter((item,localIndex)=>{
+      const offset=Math.max(0,index-8)+localIndex-index;
+      return Math.abs(offset)>=2&&Math.abs(offset)<=8&&Array.isArray(item.spectralBandEnergy)&&item.spectralBandEnergy.length===6;
+    }).map(item=>Math.sqrt(.5*currentBandProfile.reduce((sum,value,band)=>
+      sum+(Math.sqrt(Math.max(0,value))-Math.sqrt(Math.max(0,item.spectralBandEnergy![band]!)))**2,0))):[];
+    const spectralBandMotion=clamp((percentile(bandProfileDistances,.75)??0)/.08,0,1);
     const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
       .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
@@ -310,7 +318,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // than broadband RMS while remaining distinct from the contrast feature itself.
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
       pitchMotion>=.1&&localContrastMotion>=.65&&flux>=.03&&
-      (directMod>=.18||localMidSwing>=.12);
+      (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
     const corroboratedArticulation=directMod>=.18||
       (f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4)||
       contrastFormantMotion;
@@ -351,7 +359,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       components:{
         bandAndHarmonic:rounded(.4*harmonicity+.6*bandRatio),
         syllabicModulation:rounded(syllabicScore),pitchContourMotion:rounded(f0Smoothness),
-        spectralShape:rounded(harmonicFormantScore),spectralShapeMotion:rounded(spectralShapeMotion),instrumentPenalty:rounded(instrumentPenalty),
+        spectralShape:rounded(harmonicFormantScore),spectralShapeMotion:rounded(spectralShapeMotion),spectralBandMotion:rounded(spectralBandMotion),instrumentPenalty:rounded(instrumentPenalty),
         f0Smoothness:rounded(f0Smoothness),harmonicFormantScore:rounded(harmonicFormantScore)
       },
       evidence:{f0InRegister, f0Smoothness:rounded(f0Smoothness),syllabicScore:rounded(syllabicScore),
@@ -684,7 +692,14 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  // applied across windows to reject steady harmonic instrument beds.
  const vocalActivity=midBandRatio>=.06&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=250&&spectralCentroidHz<=3400&&rolloffHz<=3400;
  const mfcc=mfccFromSpectrum(harmonicMagnitudes,sampleRate),spectralContrast=spectralContrastFromSpectrum(harmonicMagnitudes,sampleRate);
- return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,hnrDb,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
+ const bandEdges=[250,500,1000,2000,3500,5000,8000],bandEnergy=new Array<number>(6).fill(0);
+ for(let index=0;index<harmonicMagnitudes.length;index++){
+  const hz=(index+1)*sampleRate/FFT_SIZE;
+  for(let band=0;band<6;band++)if(hz>=bandEdges[band]!&&hz<bandEdges[band+1]!){bandEnergy[band]+=harmonicMagnitudes[index]!**2;break;}
+ }
+ const bandTotal=bandEnergy.reduce((sum,value)=>sum+value,0);
+ const spectralBandEnergy=bandTotal>EPSILON?bandEnergy.map(value=>value/bandTotal):bandEnergy;
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
 /** Estimate 1.8–7.5 Hz modulation from the measured mid-band amplitude envelope. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number):void {
@@ -788,6 +803,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     spectralContrastSpread:window.spectralContrast?.length?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
+    spectralBandEnergy:window.spectralBandEnergy??null,
     mfcc:window.mfcc??null,
     f0Hz:pitchByIndex.get(index)??null
   })));
