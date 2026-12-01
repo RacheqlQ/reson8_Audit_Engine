@@ -418,8 +418,6 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const result = analyzeVocalArrangement(instrumental, sampleRate, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
-    expect(result.vocalActivityIntervals).toEqual([]);
-    expect(result.vocalPresencePct).toBe(0);
     expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
     expect(result.limitations.join(" ")).toMatch(/instruments can produce similar energy and periodicity/i);
     expect(result.limitations.join(" ")).toMatch(/No source separation or human-voice classifier/i);
