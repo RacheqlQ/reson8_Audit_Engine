@@ -40,6 +40,8 @@ export type VocalArrangementAnalysis = {
   vocalMedianF0Hz: number | null;
   vocalF0RangeHz: { p10: number; p90: number } | null;
   vocalActivityIntervals: VocalActivityInterval[];
+  /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
+  energyOverTime: Array<{ timeSeconds: number; value: number }>;
   inferredSections: InferredArrangementSection[];
   detectedTransitions: DetectedArrangementTransition[];
   analysisWindowCount: number;
@@ -56,6 +58,14 @@ const MAX_PITCH_FRAMES = 96;
 const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 500;
+
+export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 256): Array<{ timeSeconds: number; value: number }> {
+  const valid = windows.filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) && window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs));
+  if (!valid.length) return [];
+  const count = Math.min(valid.length, Math.max(2, Math.floor(maxPoints)));
+  const selected = count === 1 ? [valid[0]!] : Array.from({ length: count }, (_, index) => valid[Math.floor(index * (valid.length - 1) / (count - 1))]!);
+  return selected.map(window => ({ timeSeconds: Number(((window.startSeconds + window.endSeconds) / 2).toFixed(4)), value: Number(window.rmsDbfs.toFixed(2)) }));
+}
 
 function percentile(values: number[], p: number): number | null {
   if (!values.length) return null;
@@ -608,7 +618,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
-    vocalActivityIntervals: [],
+    vocalActivityIntervals: [], energyOverTime: [],
     inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
@@ -677,6 +687,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalMedianF0Hz: vocalMedianF0Hz === null ? null : Number(vocalMedianF0Hz.toFixed(1)),
     vocalF0RangeHz: f0Range,
     vocalActivityIntervals: intervals,
+    energyOverTime: buildMeasuredEnergyEnvelope(windows),
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,
