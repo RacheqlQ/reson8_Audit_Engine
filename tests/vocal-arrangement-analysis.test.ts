@@ -475,7 +475,7 @@ describe("composite vocal-window scoring", () => {
     const scored = scoreVocalWindows(articulated);
     expect(scored.some(item => item.verdict === "vocal_like")).toBe(true);
     expect(scored.every(item => item.evidence.syllabicScore > 0.5)).toBe(true);
-    expect(scored.every(item => item.score).toBeDefined();
+    expect(scored.every(item => Number.isFinite(item.score))).toBe(true);
   });
 
   it("abstains on near-silence even when optional acoustic descriptors are populated", async () => {
