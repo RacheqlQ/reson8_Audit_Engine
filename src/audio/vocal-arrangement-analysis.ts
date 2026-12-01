@@ -452,7 +452,20 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const closesSong=!!finalItem&&(finalItem.index===closingIndex||
    (trailingItems.length>0&&trailingItems.length<=4&&
     (trailingItems.every(item=>item.section.label==="Outro")||terminalCoda)));
-  if(closesSong&&finalItem)finalItem.section.label="Final Chorus";
+  // The final refrain can be acoustically similar but not identical to the
+  // earlier chorus cluster after a bridge or arrangement lift. Admit only the
+  // penultimate structural section when it matches the chorus family and the
+  // final tail is measurably quieter / low-activity.
+  const penultimateItem=entries[closingIndex-1];
+  const finalTail=entries[closingIndex];
+  const finalTailDrops=!!penultimateItem&&!!finalTail&&
+    (finalTail.activity<=.1||finalTail.energy<=penultimateItem.energy-3);
+  const penultimateChorusSimilarity=!!penultimateItem&&chorusCluster?.centroid.length
+    ? 1-cosineDistance(penultimateItem.signature,chorusCluster.centroid) : 0;
+  const penultimateIsFinalChorus=!!penultimateItem&&penultimateItem.section.label==="Section "+(penultimateItem.index+1)&&
+    penultimateChorusSimilarity>=.8&&penultimateItem.energy>=top!.energy-5&&finalTailDrops;
+  if(penultimateIsFinalChorus)penultimateItem.section.label="Final Chorus";
+  else if(closesSong&&finalItem)finalItem.section.label="Final Chorus";
  }
 
  for(const item of inner){
