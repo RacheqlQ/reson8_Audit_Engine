@@ -818,11 +818,11 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,
-    analysisReason: activeWindowCount>0
+    analysisReason: (activeWindowCount>0
       ? "Percentage counts windows classified vocal_like by a composite mixed-master score using band salience, harmonicity, modulation, pitch motion and spectral shape; it is not a calibrated probability of human vocals."
       : ambiguousWindowCount>0
         ? "Ambiguous instrument-overlap activity was detected in the mixed-master vocal band; this is not a calibrated probability of human vocals, is excluded from vocal-like intervals, and human vocal presence remains undetermined."
-        : "Low composite vocal-like activity was detected; no windows exceeded the provisional threshold, and human vocal presence remains undetermined. DSP_DEBUG="+diagnosticSummary,
+        : "Low composite vocal-like activity was detected; no windows exceeded the provisional threshold, and human vocal presence remains undetermined.")+" DSP_DEBUG="+diagnosticSummary,
     labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
