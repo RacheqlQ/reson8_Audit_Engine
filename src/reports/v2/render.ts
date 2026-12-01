@@ -339,9 +339,12 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const section=sections[index]!,startPct=duration!==null?Number(section.startSeconds)/duration*100:cursor;
   const endPct=duration!==null?Number(section.endSeconds)/duration*100:(cursor+=arrangementWeights[index]!/Math.max(1,total)*100);
   cursor=endPct;const centerPct=(startPct+endPct)/2,time=duration===null?null:duration*centerPct/100;
-  const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(item.timeSeconds-time))?item:best,null as TimedPoint|null);
-  const rawEnergy=nearest?nearest.value:null,energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
-  const start=Number(section.startSeconds),end=Number(section.endSeconds),hasVocalCue=intervals.some(item=>Number(item.startSeconds)<end&&Number(item.endSeconds)>start);
+  const start=Number(section.startSeconds),end=Number(section.endSeconds);
+  const sectionSamples=time===null?[]:energySeries.filter(item=>item.timeSeconds>=start&&item.timeSeconds<end);
+  const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(best.timeSeconds-time))?item:best,null as TimedPoint|null);
+  const rawEnergy=sectionSamples.length?sectionSamples.reduce((sum,item)=>sum+item.value,0)/sectionSamples.length:nearest?.value??null;
+  const energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
+  const hasVocalCue=intervals.some(item=>Number(item.startSeconds)<end&&Number(item.endSeconds)>start);
   const intensity=Math.max(.15,Math.min(1,energyLevel??.5)),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
   const emotion=energyLevel===null?"Dynamics not measured · creative contour only":energyLevel>=.8?"Peak energy / payoff":delta>=.12?"Building anticipation / lift":delta<=-.12?"Release / breathing space":energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space"):(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
