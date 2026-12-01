@@ -78,7 +78,7 @@ export function normalizePdfText(value:string):string {
   .replace(/periodicity candidate/gi,"register estimate")
   .replace(/[–—]/g,"-")
   .replace(/[‘’]/g,"\'")
-  .replace(/[“”]/g,\'"\')
+  .replace(/[“”]/g,'"')
   .replace(/[^\u0000-\u00ff]/gu,"?");
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
