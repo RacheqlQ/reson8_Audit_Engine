@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -54,6 +54,15 @@ describe("vocal phrase badge formatting", () => {
       { startSeconds: 0, endSeconds: 19 },
       { startSeconds: 19, endSeconds: 40 },
     ]);
+  });
+});
+
+describe("transition marker collision layout", () => {
+  it("stacks close transition labels into separate rows and suppresses only overflow labels", () => {
+    expect(staggerTransitionMarkerRows([100, 101, 102, 103, 104], 12, 3))
+      .toEqual([0, 1, 2, null, null]);
+    expect(staggerTransitionMarkerRows([10, 40, 80], 12, 3))
+      .toEqual([0, 0, 0]);
   });
 });
 
