@@ -298,15 +298,17 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const steadyEnvelope=(!prev||!finiteValue(prev.rmsDb)||Math.abs(rms-prev.rmsDb)<2)&&
       (!next||!finiteValue(next.rmsDb)||Math.abs(next.rmsDb-rms)<2);
     const lowFlux=flux<.12,lowModulation=syllabicScore<.25;
-    const corroboratedArticulation=syllabicScore>=.2||
+    // A generic local contrast fluctuation is not enough to waive instrument
+    // penalties. Require measured envelope modulation or coherent pitch + shape motion.
+    const corroboratedArticulation=directMod>=.18||
       (f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4);
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
     // is not syllabic articulation and must not turn a sustained instrument into vocals.
-    if(harmonicity>=.9&&f0Smoothness>=.6&&syllabicScore<.15&&steadyEnvelope&&
+    if(harmonicity>=.9&&f0Smoothness>=.6&&directMod<.18&&steadyEnvelope&&
       !(f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4))instrumentPenalty+=.35;
-    if(harmonicity>=.72&&flux<.01&&syllabicScore<.22&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
+    if(harmonicity>=.72&&flux<.01&&directMod<.18&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
     const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
     if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
     if(bandRatio>.45&&f0Smoothness<.2&&syllabicScore<.22)instrumentPenalty+=.14;
@@ -316,7 +318,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       .08*bandRatio+.12*spectralShapeMotion-instrumentPenalty,0,1);
     let verdict:VocalWindowVerdict="non_vocal";
     const corroboratedMixedLead=!silent&&f0InRegister&&f0Smoothness>=.5&&
-      (syllabicScore>=.18||(pitchMotion>=.1&&spectralShapeMotion>=.4))&&score>=.4;
+      (directMod>=.18||(pitchMotion>=.1&&spectralShapeMotion>=.4))&&score>=.4;
     if(!silent&&((score>=vocalThreshold&&(f0InRegister||syllabicScore>=.45))||corroboratedMixedLead))verdict="vocal_like";
     else if(!silent&&score>=ambiguousThreshold)verdict="ambiguous_instrument";
     // A narrow-band bowed/synth sustain can have modest mid-band energy and a
