@@ -233,7 +233,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
   const contrastValues=windows.map(w=>w.spectralContrast).filter(finiteValue);
   const medFlux=Math.max(1e-4,median(fluxValues)),medContrast=Math.max(1e-4,median(contrastValues));
   const adjacent=(a:AudioAnalysisWindow|undefined,b:AudioAnalysisWindow)=>!!a&&
-    Math.abs(a.endSec-b.startSec)<=Math.max(.12,(b.endSec-b.startSec)*.2);
+    Math.abs(a.endSec-b.startSec)<=Math.max(.12,(b.endSec-b.startSec)*.55);
   return windows.map((win,index)=>{
     const validTime=finiteValue(win.startSec)&&finiteValue(win.endSec)&&win.endSec>win.startSec;
     const rms=finiteValue(win.rmsDb)?win.rmsDb:-120;
