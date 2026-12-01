@@ -1105,7 +1105,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  page.drawLine({start:{x:left,y:waveMid},end:{x:right,y:waveMid},color:C.line,thickness:.45});
  if(energyPoints.length>=2){
-  const vals=energyPoints.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1,count=Math.min(110,Math.max(36,energyPoints.length));
+  const vals=energyPoints.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1,count=Math.min(220,Math.max(36,energyPoints.length));
   for(let i=0;i<count;i++){
    const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
    for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
