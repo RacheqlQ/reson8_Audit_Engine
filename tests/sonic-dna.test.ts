@@ -57,7 +57,7 @@ describe("Sonic DNA",()=>{
   const result=analyzePcm(samples,sampleRate);
   expect(result.vocalArrangementAnalysis).toMatchObject({
    provenance:"SIGNAL_DERIVED_NO_STEM_WORKER",
-   method:"WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
+   method:"WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
    analysisStatus:"MEASURED_SIGNAL"
   });
   expect(result.vocalArrangementAnalysis?.vocalPresencePct).toBeGreaterThan(0);
