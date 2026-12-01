@@ -232,7 +232,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const longEnvelopeScore=Math.max(clamp((longSwingDb-.4)/3,0,1),envelopeVariationScore);
     const syllabicModulation=fluxModScore*.3+syllabicSwingScore*.2+longEnvelopeScore*.5;
     const localF0s=[prev?.f0Hz,win.f0Hz,next?.f0Hz].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=70&&v<=500);
-    let pitchContourMotion=.25;
+    let pitchContourMotion=.45;
     if(localF0s.length>=2){const spread=Math.max(...localF0s)-Math.min(...localF0s);pitchContourMotion=spread<1?.35:clamp(.4+(spread/Math.max(1,minPitchMotionHz*3))*.6,.4,1);}
     else if(localF0s.length===1)pitchContourMotion=.55;
     const centroid=win.spectralCentroidHz,rolloff=win.spectralRolloffHz;
@@ -245,7 +245,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // When the sampled pitch track is absent, do not treat the mixed-master
     // periodicity as positive vocal evidence. Sustained chordal beds commonly
     // have high harmonicity/HNR but lack syllabic envelope and spectral motion.
-    const staticHarmonicBed=localF0s.length===0&&harmonicScore>=.72&&
+    const staticHarmonicBed=(localF0s.length===0||pitchContourMotion<=.35)&&harmonicScore>=.72&&
       (neighborFlux<.01||fluxRatio<.35)&&localMidSwingDb<1.8&&longEnvelopeScore<.22;
     if(staticHarmonicBed)instrumentPenalty+=.48;
     // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
@@ -494,7 +494,8 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const adjacentEnergy=[previous?.energy,next?.energy].filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));
   const lowerThanNeighbours=adjacentEnergy.length>0&&item.energy<=median(adjacentEnergy)-3;
   if(item.activity<.08){
-   item.section.label=lowerThanNeighbours?"Breakdown":"Instrumental";
+   const distinctInstrumental=item.index>1&&item.index<entries.length-2&&Math.max(prevDistance,nextDistance)>=.28;
+   item.section.label=distinctInstrumental?"Interlude":lowerThanNeighbours?"Breakdown":"Instrumental";
   }else if(item.index>1&&item.index<entries.length-2&&Math.max(prevDistance,nextDistance)>=.28){
    item.section.label="Bridge";
   }else if(next&&/^Chorus(?:\s|$)/i.test(next.section.label)&&
