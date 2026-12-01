@@ -517,7 +517,7 @@ function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
   else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
-const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255),rgb(22/255,163/255,74/255)];
+const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(225/255,29/255,72/255),rgb(22/255,163/255,74/255),rgb(217/255,119/255,6/255)];
 export function constellationLaneColor(index:number){return CONSTELLATION_LANE_COLORS[((Math.trunc(index)%4)+4)%4]!;}
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const visibleRows=rows.slice(0,5),adjacentRows=visibleRows.slice(1),legendRows=visibleRows;
