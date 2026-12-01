@@ -1163,7 +1163,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     const rowItems=sections.slice(index,index+2);
     let rowHeight=0;
     rowItems.forEach((section,column)=>{
-     const sectionText="S"+(index+column+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds));
+     const sectionText="S"+(index+column+1)+" · "+String(section.label??"Section")+" · "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds));
      const sx=left+column*(sectionColumnWidth+8),used=drawWrapped(page,sectionText,sx,detailCursor,sectionColumnWidth,fonts.bold,4.6,C.ink,5.1);
      rowHeight=Math.max(rowHeight,used);
     });
@@ -1178,7 +1178,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     const rowItems=transitions.slice(index,index+2);
     let rowHeight=0;
     rowItems.forEach((item,column)=>{
-     const transitionText=String(item.id??("T"+(index+column+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" -> "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")";
+     const transitionText=String(item.id??("T"+(index+column+1)))+" · "+formatSnapshotTime(Number(item.timestampSeconds))+" · "+String(item.fromLabel??"Section")+" -> "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")";
      const tx=left+column*(columnWidth+8),used=drawWrapped(page,transitionText,tx,detailCursor,columnWidth,fonts.regular,4.0,C.muted,4.5);
      rowHeight=Math.max(rowHeight,used);
     });
@@ -1217,7 +1217,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("70 Hz",{x:rangeX,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
  page.drawText(!hasMasterAudio?(dspOnly?"Register estimate not measured":"Register estimate not analysed"):pitch===null?"Register estimate range not analysed":"Median "+pitch.toFixed(1)+" Hz",{x:rangeX+rangeW/2-32,y:rangeBarY-9,size:4.5,font:fonts.bold,color:C.muted});
  page.drawText("500 Hz",{x:rangeX+rangeW-24,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
- const footerY=bottom+8;
+ const footerY=bottom+2;
  drawWrapped(page,hasMasterAudio?"WHAT IT SHOWS: Vocal-band energy locations, estimated register range and inferred section transitions from the uploaded master.":"WHAT IT SHOWS: No vocal or section measurements are available because this submission contains no uploaded master audio.",left,footerY+15,barWidth,fonts.regular,4.7,C.ink,5.1);
  drawWrapped(page,"WHAT IT DOES NOT SHOW: Exact labels, singing vs rap, lead vs backing, singer count, lyrics, delivery quality or audience response.",left,footerY+7,barWidth,fonts.italic,4.5,C.muted,4.9);
  return height;
