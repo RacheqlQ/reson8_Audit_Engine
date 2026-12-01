@@ -72,7 +72,8 @@ describe("native PDF chart helpers", () => {
       cantShow: "Measured genre distance or audience overlap",
       width: 500, y: 760,
     }, font, bold);
-    expect(renderedText).toContain("PRIMARY");
+    expect(renderedText).toContain("Afro Soul");
+    expect(renderedText).not.toContain("PRIMARY");
     for (const lane of ["Afro Soul", "Afro-R&B", "Highlife", "Contemporary R&B"]) {
       expect(renderedText.filter(value => value === lane)).toHaveLength(1);
     }
