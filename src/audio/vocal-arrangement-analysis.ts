@@ -278,6 +278,10 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const lowFlux=flux<.12,lowModulation=syllabicScore<.25;
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
+    // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
+    // is not syllabic articulation and must not turn a sustained instrument into vocals.
+    if(harmonicity>=.9&&f0Smoothness>=.6&&syllabicScore<.15&&steadyEnvelope)instrumentPenalty+=.35;
+    if(harmonicity>=.72&&flux<.01&&syllabicScore<.22&&steadyEnvelope)instrumentPenalty+=.32;
     const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
     if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
     if(bandRatio>.45&&f0Smoothness<.2&&syllabicScore<.22)instrumentPenalty+=.14;
