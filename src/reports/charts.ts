@@ -533,7 +533,7 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   const dx=node.x-cx,dy=node.y-cy,length=Math.max(1,Math.hypot(dx,dy));
   solidStrut(p,cx+dx/length*24.5,cy+dy/length*24.5,node.x-dx/length*16.5,node.y-dy/length*16.5,node.color,3);
  });
- const primaryLabel="PRIMARY";
+ const primaryLabel=cleanConstellationLabel(shown(visibleRows[0]?.value??visibleRows[0]?.label??"Primary lane"));
  solidNode(p,cx,cy,23,constellationLaneColor(0));
  const primaryLines=wrap(primaryLabel,b,4.2,40).slice(0,3);
  primaryLines.forEach((line,lineIndex)=>text(p,line,cx-b.widthOfTextAtSize(line,4.2)/2,cy+(primaryLines.length-1)*2.7-2-lineIndex*5.4,b,4.2,C.white));
