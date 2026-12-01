@@ -384,7 +384,6 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
     const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    console.log("VIBRATO_MIX_DIAGNOSTIC", JSON.stringify(result));
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.activeWindowCount).toBeGreaterThan(0);
   });
@@ -419,7 +418,6 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
     const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    console.log("DENSE_MIX_DIAGNOSTIC", JSON.stringify(result));
     expect(result.vocalPresencePct).toBeGreaterThan(0);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
