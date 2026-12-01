@@ -637,10 +637,11 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
 /** Estimate 1.8–7.5 Hz modulation from the measured mid-band amplitude envelope. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number):void {
   const hopSeconds=HOP_SIZE/sampleRate;
-  const halfWidth=16;
+  // Keep approximately two seconds of envelope context across supported sample rates.
+  const halfWidth=Math.min(64,Math.max(16,Math.ceil(sampleRate/HOP_SIZE)));
   for(let index=0;index<windows.length;index++){
     const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
-    if(local.length<20)continue;
+    if(local.length*hopSeconds<1.25)continue;
     const envelope=local.map(window=>Math.pow(10,window.midBandRmsDbfs/20));
     const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length;
     if(mean<=EPSILON)continue;
