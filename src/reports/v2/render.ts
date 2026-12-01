@@ -1061,6 +1061,17 @@ export function formatVocalActivityInterval(startSeconds:number,endSeconds:numbe
  const end=Math.max(start,Number.isFinite(endSeconds)?endSeconds:start);
  return formatSnapshotTime(start)+"–"+formatSnapshotTime(end);
 }
+
+export function buildVocalTimelineEnergyPoints(input:AuditReportInput):Array<{time:number;value:number}>{
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
+ return arr(analysis.energyOverTime??audio.energyOverTime??audio.energySeries??audio.loudnessTimeSeries)
+  .map(value=>rec(value))
+  .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
+  .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
+  .filter(item=>item.time>=0)
+  .sort((a,b)=>a.time-b.time)
+  .filter((item,index,items)=>index===0||item.time>items[index-1]!.time);
+}
 export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12,maxRows=3):Array<number|null>{
  const occupied=Array.from({length:Math.max(1,maxRows)},()=>[] as number[]);
  return positions.map(position=>{
@@ -1081,45 +1092,45 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const pitch=hasMasterAudio&&finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null,range=rec(analysis.vocalF0RangeHz);
  const low=hasMasterAudio&&finite(range.p10)?range.p10:null,high=hasMasterAudio&&finite(range.p90)?range.p90:null;
  const x=M,width=W-2*M,height=SNAPSHOT_VOCAL_MODULE_HEIGHT,bottom=top-height,pad=10,left=x+pad,right=x+width-pad,barWidth=right-left;
- page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.line,borderWidth:.7});
- page.drawRectangle({x,y:top-3,width,height:3,color:C.magenta});
- page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.white});
+ page.drawRectangle({x,y:bottom,width,height,color:C.paper,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
+ page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
  const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":presence!==null&&presence>0?"SIGNAL-DERIVED VOCAL-LIKE ACTIVITY":"VOCAL-LIKE ACTIVITY NOT ESTABLISHED";
  page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,4.8)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:4.8,font:fonts.bold,color:C.white});
  const headingY=top-44;
- page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.cyan});
+ page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
  page.drawText(hasMasterAudio?"INFERRED LABELS · PROVISIONAL":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
  const waveTop=top-54,waveBottom=top-82,waveMid=(waveTop+waveBottom)/2,waveH=waveTop-waveBottom;
- const energyPoints=hasMasterAudio?arr(audio.energyOverTime??audio.energySeries).map(v=>rec(v)).filter(v=>finite(v.timeSeconds??v.time)&&finite(v.value??v.energy??v.loudness)).map(v=>({time:Number(v.timeSeconds??v.time),value:Number(v.value??v.energy??v.loudness)})).filter(v=>v.time>=0&&v.time<=duration).sort((a,b)=>a.time-b.time):[];
- page.drawLine({start:{x:left,y:waveMid},end:{x:right,y:waveMid},color:C.muted,thickness:.45});
+ const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
+ page.drawLine({start:{x:left,y:waveMid},end:{x:right,y:waveMid},color:C.line,thickness:.45});
  if(energyPoints.length){
   const vals=energyPoints.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1,count=Math.min(110,Math.max(36,energyPoints.length));
   for(let i=0;i<count;i++){
    const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
    for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
    const amp=2+(.08+.42*(nearest.value-min)/span)*(waveH/2-2),bx=left+time/duration*barWidth;
-   page.drawRectangle({x:bx-.65,y:waveMid-amp,width:1.3,height:amp*2,color:i%3===0?C.cyan:C.violet});
+   page.drawRectangle({x:bx-.65,y:waveMid-amp,width:1.3,height:amp*2,color:i%3===0?C.teal:C.gold});
   }
- }else page.drawText(hasMasterAudio?"No timestamped energy envelope supplied; waveform unavailable.":noMasterText,{x:left+4,y:waveMid-2,size:4.5,font:fonts.italic,color:C.white});
- page.drawText("MEASURED ENERGY ENVELOPE",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
+ }else page.drawText(hasMasterAudio?"Measured waveform unavailable: no timestamped RMS samples were persisted.":noMasterText,{x:left+4,y:waveMid-2,size:4.5,font:fonts.italic,color:C.muted});
+ if(energyPoints.length)page.drawText("MEASURED RMS ENVELOPE · dBFS",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
  const sectionY=top-113,sectionH=25;
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));if(end<=start)return;
    const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth),color=C[getArrangementSectionColor(String(section.label??"Section"),index)];
-   page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,borderColor:C.charcoal,borderWidth:.45});
+   page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,borderColor:C.white,borderWidth:.45});
    if(bw>=42){
     const label=String(section.label??("Section "+(index+1))),size=bw<58?4.1:5.1,tw=fonts.bold.widthOfTextAtSize(label,size),time=formatSnapshotTime(start)+"-"+formatSnapshotTime(end),ttw=fonts.regular.widthOfTextAtSize(time,3.8);
     if(tw<=bw-4)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+14,size,font:fonts.bold,color:C.white});
-    if(ttw<=bw-3)page.drawText(time,{x:bx+(bw-ttw)/2,y:sectionY+5,size:3.8,font:fonts.regular,color:C.white});
+    if(ttw<=bw-3)page.drawText(time,{x:bx+(bw-ttw)/2,y:sectionY+5,size:3.8,font:fonts.regular,color:C.ink});
    }else if(bw>=8){const tag=String(index+1),tw=fonts.bold.widthOfTextAtSize(tag,4.2);page.drawText(tag,{x:bx+(bw-tw)/2,y:sectionY+9,size:4.2,font:fonts.bold,color:C.white});}
   });
  }else{
-  page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH,color:C.charcoal,borderColor:C.muted,borderWidth:.5});
-  page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+9,size:4.5,font:fonts.italic,color:C.white});
+  page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH,color:C.white,borderColor:C.line,borderWidth:.5});
+  page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+9,size:4.5,font:fonts.italic,color:C.muted});
  }
- page.drawText("0:00",{x:left,y:sectionY-7,size:4.2,font:fonts.regular,color:C.white});
+ page.drawText("0:00",{x:left,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
  page.drawText(formatSnapshotTime(duration),{x:right-22,y:sectionY-7,size:4.2,font:fonts.regular,color:C.white});
  const markerXs=transitions.map(t=>left+Math.max(0,Math.min(duration,Number(t.timestampSeconds)))/duration*barWidth),markerRows=staggerTransitionMarkerRows(markerXs,18,3),markerBase=sectionY+sectionH+4;
  transitions.forEach((item,index)=>{
@@ -1127,31 +1138,31 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawLine({start:{x:tx,y:sectionY-1},end:{x:tx,y:markerBase+10},color,thickness:.8});
   if(row!==null&&row!==undefined){
    const id="T"+(index+1),iw=fonts.bold.widthOfTextAtSize(id,4.1),time=formatSnapshotTime(Number(item.timestampSeconds)),tw=fonts.regular.widthOfTextAtSize(time,3.7);
-   page.drawText(id,{x:Math.max(left,Math.min(right-iw,tx-iw/2)),y:markerBase+row*5,size:4.1,font:fonts.bold,color:C.white});
+   page.drawText(id,{x:Math.max(left,Math.min(right-iw,tx-iw/2)),y:markerBase+row*5,size:4.1,font:fonts.bold,color:C.ink});
    page.drawText(time,{x:Math.max(left,Math.min(right-tw,tx-tw/2)),y:markerBase-5-row*5,size:3.7,font:fonts.regular,color:C.muted});
   }
  });
  const guideY=top-146,cols=6,guideW=(barWidth-30)/cols,guideRows=Math.ceil(sections.length/cols),guideRowHeight=guideRows>4?4.8:6;
- page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.cyan});
+ page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
   const col=index%cols,row=Math.floor(index/cols),gx=left+col*(guideW+6),gy=guideY-6-row*guideRowHeight;
   page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementSectionColor(String(section.label??"Section"),index)]});
-  drawWrapped(page,"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds)),gx+6,gy+2,guideW-6,fonts.regular,3.2,C.white,3.6);
+  drawWrapped(page,"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds)),gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
  });
  const vocalY=top-185-guideRows*guideRowHeight;
- page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.cyan});
+ page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-3;
- page.drawRectangle({x:laneX,y:laneY,width:laneW,height:10,color:C.paper,borderColor:C.muted,borderWidth:.35});
+ page.drawRectangle({x:laneX,y:laneY,width:laneW,height:10,color:C.white,borderColor:C.line,borderWidth:.35});
  if(intervals.length)intervals.forEach(interval=>{const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));if(end>start)page.drawRectangle({x:laneX+start/duration*laneW,y:laneY+1,width:Math.max(1,(end-start)/duration*laneW),height:8,color:C.magenta});});
  else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
  const legendY=laneY-20,legend=[["Intro","blue"],["Verse","purple"],["Chorus","amber"],["Bridge","cyan"],["Outro","magenta"],["Vocal activity","magenta"]] as Array<[string,keyof typeof C]>;
  legend.forEach(([label,color],i)=>{const lx=left+i*72;page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:legendY+1,size:3.8,font:fonts.regular,color:C.white});});
  const metricsY=legendY-12,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
- page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.white});
+ page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
  if(low!==null&&high!==null){
   const rangeY=metricsY-11;page.drawText("REGISTER ESTIMATE RANGE",{x:left,y:rangeY+7,size:3.8,font:fonts.bold,color:C.muted});
-  page.drawRectangle({x:left,y:rangeY,width:barWidth,height:3,color:C.muted});
+  page.drawRectangle({x:left,y:rangeY,width:barWidth,height:3,color:C.line});
   const lo=Math.max(70,Math.min(500,low)),hi=Math.max(lo,Math.min(500,high));
   page.drawRectangle({x:left+(lo-70)/430*barWidth,y:rangeY,width:Math.max(1,(hi-lo)/430*barWidth),height:3,color:C.amber});
  }
