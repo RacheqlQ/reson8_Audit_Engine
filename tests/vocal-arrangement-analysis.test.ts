@@ -461,6 +461,36 @@ describe("composite vocal-window scoring", () => {
     expect(scored.some(item => item.instrumentOverlapRisk)).toBe(true);
   });
 
+  it("uses measured 2–7 Hz envelope modulation as corroborating articulation evidence", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const articulated = Array.from({ length: 7 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -20, midBandEnergyRatio: 0.4, midBandRmsDb: -20 + (index % 2) * 1.5,
+      harmonicity: 0.82, hnrDb: 9, spectralCentroidHz: 1450,
+      spectralRolloffHz: 2800, spectralFlux: 0.18, spectralContrast: 8,
+      f0Hz: 220 + index * 1.5, f0Confidence: 0.9,
+      syllabicModulationHz: 4.1, syllabicModulationDepth: 0.8,
+      transientRatio: 0.08,
+    }));
+    const scored = scoreVocalWindows(articulated);
+    expect(scored.some(item => item.verdict === "vocal_like")).toBe(true);
+    expect(scored.every(item => item.evidence.syllabicScore > 0.5)).toBe(true);
+    expect(scored.every(item => item.score).toBeDefined();
+  });
+
+  it("abstains on near-silence even when optional acoustic descriptors are populated", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const silence = scoreVocalWindows([{
+      startSec: 0, endSec: 0.1, rmsDb: -70, midBandEnergyRatio: 0.8,
+      harmonicity: 1, hnrDb: 20, spectralCentroidHz: 1200,
+      spectralFlux: 0.4, spectralContrast: 20, f0Hz: 220,
+      syllabicModulationHz: 4.2, syllabicModulationDepth: 1,
+    }]);
+    expect(silence[0]?.verdict).toBe("non_vocal");
+    expect(silence[0]?.score).toBe(0);
+    expect(silence[0]?.evidence.silencePenalty).toBe(1);
+  });
+
   it("flags broadband percussive bleed as ambiguous or non-vocal", async () => {
     const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
     const percussion = Array.from({ length: 5 }, (_, index) => ({
