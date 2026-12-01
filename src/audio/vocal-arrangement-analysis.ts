@@ -456,17 +456,27 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   // earlier chorus cluster after a bridge or arrangement lift. Admit only the
   // penultimate structural section when it matches the chorus family and the
   // final tail is measurably quieter / low-activity.
-  const penultimateItem=entries[closingIndex-1];
-  const finalTail=entries[closingIndex];
-  const finalTailDrops=!!penultimateItem&&!!finalTail&&
-    (finalTail.activity<=.1||finalTail.energy<=penultimateItem.energy-3);
-  const penultimateChorusSimilarity=!!penultimateItem&&chorusCluster?.centroid.length
-    ? 1-cosineDistance(penultimateItem.signature,chorusCluster.centroid) : 0;
-  const penultimateIsFinalChorus=!!penultimateItem&&penultimateItem.section.label==="Section "+(penultimateItem.index+1)&&
-    (penultimateChorusSimilarity>=.5||(
-      penultimateItem.energy>=top!.energy-3&&penultimateItem.activity>=top!.activity-.12
-    ))&&finalTailDrops;
-  if(penultimateIsFinalChorus)penultimateItem.section.label="Final Chorus";
+  // A closing refrain can share a section with a short low-energy outro/coda.
+  // Search the final few still-unclassified sections after the last clear chorus
+  // rather than assuming the candidate is exactly the penultimate section.
+  const closingCandidates=entries.filter(item=>
+    item.index> (finalItem?.index??-1) &&
+    item.index>=Math.max(0,closingIndex-3) &&
+    item.section.label==="Section "+(item.index+1)
+  ).sort((a,b)=>b.index-a.index);
+  const finalChorusCandidate=closingCandidates.find(candidate=>{
+    const similarity=chorusCluster?.centroid.length
+      ? 1-cosineDistance(candidate.signature,chorusCluster.centroid) : 0;
+    const chorusLike=similarity>=.5||(
+      candidate.energy>=top!.energy-3&&candidate.activity>=top!.activity-.12
+    );
+    const trailing=entries.filter(item=>item.index>candidate.index);
+    const quietTail=trailing.length===0||trailing.every(item=>
+      item.section.label==="Outro"||item.activity<=.1||item.energy<=candidate.energy-3
+    );
+    return chorusLike&&quietTail;
+  });
+  if(finalChorusCandidate)finalChorusCandidate.section.label="Final Chorus";
   else if(closesSong&&finalItem)finalItem.section.label="Final Chorus";
  }
 
