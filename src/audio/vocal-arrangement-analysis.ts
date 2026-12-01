@@ -178,6 +178,95 @@ export function estimateF0Candidates(samples: Float32Array, sampleRate: number):
   return candidates;
 }
 
+export interface AudioAnalysisWindow {
+  startSec: number; endSec: number; rmsDb?: number | null;
+  midBandEnergyRatio?: number | null; midBandRmsDb?: number | null;
+  harmonicity?: number | null; hnrDb?: number | null;
+  spectralCentroidHz?: number | null; spectralRolloffHz?: number | null;
+  spectralFlux?: number | null; spectralContrast?: number | null; f0Hz?: number | null;
+}
+export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vocal";
+export interface ScoredVocalWindow {
+  index: number; startSec: number; endSec: number; vocalScore: number;
+  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; instrumentPenalty: number };
+  verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
+}
+export interface VocalScoringOptions { vocalThreshold?: number; ambiguousThreshold?: number; minPitchMotionHz?: number; }
+export interface VocalPhraseOptions { mergeGapSeconds?: number; minimumPhraseSeconds?: number; }
+
+function clamp(v:number,min:number,max:number):number{return Math.max(min,Math.min(max,v));}
+function normRange(val:number|null|undefined,low:number,high:number):number{
+  if(typeof val!=="number"||!Number.isFinite(val)||high<=low)return .5;
+  return clamp((val-low)/(high-low),0,1);
+}
+
+/** Composite mixed-master vocal-likeness scorer. A positive verdict is a proxy, never voice identity. */
+export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalScoringOptions={}):ScoredVocalWindow[]{
+  if(!windows.length)return [];
+  const vocalThreshold=options.vocalThreshold??.58,ambiguousThreshold=options.ambiguousThreshold??.36,minPitchMotionHz=options.minPitchMotionHz??6;
+  const fluxValues=windows.map(w=>w.spectralFlux).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
+  const contrastValues=windows.map(w=>w.spectralContrast).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
+  const midRmsValues=windows.map(w=>w.midBandRmsDb).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
+  const medFlux=Math.max(1e-4,median(fluxValues)),medContrast=Math.max(1e-4,median(contrastValues));
+  const medMidRms=midRmsValues.length?median(midRmsValues):-32;
+  return windows.map((win,index)=>{
+    const prev=index>0?windows[index-1]!:null,next=index+1<windows.length?windows[index+1]!:null;
+    const bandRatioScore=normRange(win.midBandEnergyRatio,.06,.45);
+    const midRmsScore=normRange(win.midBandRmsDb??win.rmsDb,Math.min(-48,medMidRms-10),Math.max(-14,medMidRms+6));
+    const harmonicScore=typeof win.harmonicity==="number"&&Number.isFinite(win.harmonicity)?clamp(win.harmonicity,0,1):.5;
+    const hnrScore=normRange(win.hnrDb,-2,16);
+    const bandAndHarmonic=bandRatioScore*.25+midRmsScore*.2+harmonicScore*.3+hnrScore*.25;
+    const neighborFlux=median([prev?.spectralFlux,win.spectralFlux,next?.spectralFlux].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)));
+    const fluxRatio=neighborFlux/medFlux;
+    const fluxModScore=fluxRatio<=.25?.15:fluxRatio<=1.8?clamp((fluxRatio-.25)/1.55,.2,1):clamp(1-(fluxRatio-1.8)/2.2,.25,.85);
+    const neighborMidRms=[prev?.midBandRmsDb,win.midBandRmsDb,next?.midBandRmsDb].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
+    const localMidSwingDb=neighborMidRms.length>=2?Math.max(...neighborMidRms)-Math.min(...neighborMidRms):2;
+    const syllabicSwingScore=localMidSwingDb<.6?.15:clamp((localMidSwingDb-.6)/8,.25,1);
+    const syllabicModulation=fluxModScore*.55+syllabicSwingScore*.45;
+    const localF0s=[prev?.f0Hz,win.f0Hz,next?.f0Hz].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=70&&v<=500);
+    let pitchContourMotion=.45;
+    if(localF0s.length>=2){const spread=Math.max(...localF0s)-Math.min(...localF0s);pitchContourMotion=spread<1?.2:clamp(.4+(spread/Math.max(1,minPitchMotionHz*3))*.6,.4,1);}
+    else if(localF0s.length===1)pitchContourMotion=.55;
+    const centroid=win.spectralCentroidHz,rolloff=win.spectralRolloffHz;
+    const centroidScore=typeof centroid==="number"&&Number.isFinite(centroid)?centroid>=250&&centroid<=3400?1-Math.abs(centroid-1450)/2200:.2:.5;
+    const rolloffScore=typeof rolloff==="number"&&Number.isFinite(rolloff)?rolloff>=500&&rolloff<=5500?clamp(1-Math.max(0,rolloff-3400)/3500,.35,1):.25:.5;
+    const contrastScore=typeof win.spectralContrast==="number"&&Number.isFinite(win.spectralContrast)?clamp(win.spectralContrast/medContrast*.65,.2,1):.5;
+    const spectralShape=clamp(centroidScore,.15,1)*.4+rolloffScore*.3+contrastScore*.3;
+    let instrumentPenalty=0;
+    if(harmonicScore>=.65&&fluxRatio<.45&&localMidSwingDb<1.2)instrumentPenalty+=.25;
+    if(typeof rolloff==="number"&&rolloff>4800&&harmonicScore<.45)instrumentPenalty+=.22;
+    if((win.midBandEnergyRatio??1)<.06||(win.midBandRmsDb??-30)<-48)instrumentPenalty+=.2;
+    instrumentPenalty=clamp(instrumentPenalty,0,.65);
+    const raw=bandAndHarmonic*.32+syllabicModulation*.28+pitchContourMotion*.18+spectralShape*.22-instrumentPenalty;
+    const vocalScore=Number(clamp(raw,0,1).toFixed(3));
+    const inVocalBand=(typeof centroid==="number"&&centroid>=250&&centroid<=3400)||(win.midBandEnergyRatio??0)>=.06;
+    const instrumentOverlapRisk=inVocalBand&&instrumentPenalty>=.18&&vocalScore<vocalThreshold;
+    const verdict:VocalWindowVerdict=vocalScore>=vocalThreshold?"vocal_like":vocalScore>=ambiguousThreshold||instrumentOverlapRisk?"ambiguous_instrument":"non_vocal";
+    return {index,startSec:win.startSec,endSec:win.endSec,vocalScore,components:{
+      bandAndHarmonic:Number(bandAndHarmonic.toFixed(3)),syllabicModulation:Number(syllabicModulation.toFixed(3)),
+      pitchContourMotion:Number(pitchContourMotion.toFixed(3)),spectralShape:Number(spectralShape.toFixed(3)),
+      instrumentPenalty:Number(instrumentPenalty.toFixed(3))
+    },verdict,instrumentOverlapRisk};
+  });
+}
+
+/** Merge only vocal-like windows; short gaps are treated as breath/syllable joins, long pauses split phrases. */
+export function refineVocalPhrases(
+  windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict">>,durationSeconds:number,options:VocalPhraseOptions={}
+):VocalActivityInterval[]{
+  const mergeGap=Math.max(0,options.mergeGapSeconds??.55),minimum=Math.max(0,options.minimumPhraseSeconds??.35);
+  const active=windows.filter(w=>w.verdict==="vocal_like"&&Number.isFinite(w.startSec)&&Number.isFinite(w.endSec)&&w.endSec>w.startSec)
+    .sort((a,b)=>a.startSec-b.startSec);
+  const phrases:VocalActivityInterval[]=[];
+  for(const item of active){
+    const start=Math.max(0,item.startSec),end=Math.min(durationSeconds,item.endSec),previous=phrases[phrases.length-1];
+    if(end<=start)continue;
+    if(previous&&start-previous.endSeconds<=mergeGap)previous.endSeconds=Math.max(previous.endSeconds,end);
+    else phrases.push({startSeconds:start,endSeconds:end});
+  }
+  return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum);
+}
+
 export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 0.55): VocalActivityInterval[] {
   const active = windows.filter(window => window.vocalActivity);
   if (!active.length) return [];
@@ -491,7 +580,7 @@ export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: 
 export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
-    method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
+    method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
     vocalActivityIntervals: [],
@@ -520,16 +609,28 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
   }
-  for(let index=0;index<windows.length;index++)if(windows[index]!.vocalActivity&&!hasSyllabicModulation(windows,index))windows[index]!.vocalActivity=false;
+  // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
+  // neighboring candidates as weak evidence; it never treats F0 as voice identity.
+  const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
+    Math.floor(index*(windows.length-1)/Math.max(1,Math.min(MAX_PITCH_FRAMES,windows.length)-1)));
+  const pitchByIndex=new Map<number,number>();
+  for(const index of sampledIndices){const hz=frameF0(mono,index*HOP_SIZE,rate);if(hz!==null&&hz>=70&&hz<=500)pitchByIndex.set(index,hz);}
+  const scored=scoreVocalWindows(windows.map((window,index)=>({
+    startSec:window.startSeconds,endSec:window.endSeconds,rmsDb:window.rmsDbfs,
+    midBandEnergyRatio:window.midBandRatio,midBandRmsDb:window.midBandRmsDbfs,
+    harmonicity:window.harmonicity,hnrDb:window.hnrDb,
+    spectralCentroidHz:window.spectralCentroidHz,spectralRolloffHz:window.spectralRolloffHz,
+    spectralFlux:window.spectralFlux,
+    spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
+    f0Hz:pitchByIndex.get(index)??null
+  })));
+  for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
-  const selectedIndices=activeIndices.length<=MAX_PITCH_FRAMES?activeIndices:Array.from({length:MAX_PITCH_FRAMES},(_,index)=>activeIndices[Math.floor(index*(activeIndices.length-1)/(MAX_PITCH_FRAMES-1))]!);
-  const pitchTrack=selectedIndices.map(index=>({index,start:index*HOP_SIZE,hz:frameF0(mono,index*HOP_SIZE,rate)})).filter((item):item is {index:number;start:number;hz:number}=>item.hz!==null&&item.hz>=80&&item.hz<=450);
+  const pitchTrack=[...pitchByIndex.entries()].map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
-  // Pitch stability only controls whether an F0 summary is reported. It must not
-  // erase vocal-like activity: sung notes naturally move and mixed-master F0 is polyphonic.
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
-  const intervals = detectVocalActivityIntervals(windows, durationSeconds, 0.55);
-  const activeWindowCount = windows.filter(window=>window.vocalActivity).length;
+  const intervals=refineVocalPhrases(scored,durationSeconds,{mergeGapSeconds:.55,minimumPhraseSeconds:.35});
+  const activeWindowCount=activeIndices.length;
   const vocalPresencePct = windows.length ? Number((activeWindowCount / windows.length * 100).toFixed(1)) : 0;
   const totalMidPower = midPowers.reduce((sum, value) => sum + value, 0);
   const midRms = midPowers.length && totalMidPower > EPSILON ? Math.sqrt(totalMidPower / midPowers.length) : null;
@@ -555,7 +656,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     analysisReason: activityDetected
       ? "Percentage counts windows exceeding provisional 250–3500 Hz band-salience and spectral-harmonicity thresholds; it is not a calibrated probability of human vocals."
       : "Low vocal-like activity was detected by the mixed-master signal proxy; human vocal presence remains undetermined and the recording must not be described as instrumental from this result.",
-    labelBasis: "Section boundaries use windowed spectral-flux novelty, RMS level changes, chroma movement and vocal-band activity changes. Repeated-section similarity and measured boundary energy/vocal contrasts inform provisional labels; position alone does not establish Intro or Outro.",
+    labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "No source separation or human-voice classifier is used; singing versus rap, lead versus backing, singer count, lyrics and delivery quality are not determined.",
