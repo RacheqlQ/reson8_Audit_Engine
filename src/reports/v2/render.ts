@@ -1179,7 +1179,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     let rowHeight=0;
     rowItems.forEach((item,column)=>{
      const transitionText=String(item.id??("T"+(index+column+1)))+" · "+formatSnapshotTime(Number(item.timestampSeconds))+" · "+String(item.fromLabel??"Section")+" -> "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")";
-     const tx=left+column*(columnWidth+8),used=drawWrapped(page,transitionText,tx,detailCursor,columnWidth,fonts.regular,3.6,C.muted,4.0);
+     const tx=left+column*(columnWidth+8),used=drawWrapped(page,transitionText,tx,detailCursor,columnWidth,fonts.regular,3.8,C.muted,4.2);
      rowHeight=Math.max(rowHeight,used);
     });
     detailCursor-=rowHeight+rowGap;
