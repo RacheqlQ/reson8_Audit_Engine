@@ -1,7 +1,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildVocalAndSectionPageData } from "../src/audio/vocal-arrangement-analysis.js";
-import { formatSnapshotTime, formatVocalActivityInterval, generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
+import { buildPlaylistProviderStatusLines, formatSnapshotTime, formatVocalActivityInterval, generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizePdfText, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
 function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
@@ -15,6 +15,32 @@ function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
   }
   return samples;
 }
+
+describe("PDF copy normalization and provider diagnostics", () => {
+  it("repairs known vocal-presence and report typography artifacts", () => {
+    expect(normalizePdfText("g. Vocal presence detected; RMS-18.7 dBFS; release?date; music platform such as Spotify"))
+      .toBe("Vocal presence detected; RMS -18.7 dBFS; release-date; music platforms such as Spotify");
+  });
+
+  it("replaces raw provider errors with safe, actionable status language", () => {
+    const lines = buildPlaylistProviderStatusLines({
+      evidence: {
+        playlistDiscovery: {
+          outcomes: [{
+            provider: "spotify",
+            status: "unavailable",
+            reason: "HTTP 503 Internal Server Error at https://api.example.test/v1/search with token abc123",
+          }],
+        },
+      },
+    } as any);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("provider service returned an error");
+    expect(lines[0]).not.toContain("api.example.test");
+    expect(lines[0]).not.toContain("abc123");
+    expect(lines[0]).not.toContain("HTTP 503");
+  });
+});
 
 describe("arrangement section identity colors", () => {
   it("assigns stable, distinct colors to section identities", () => {
