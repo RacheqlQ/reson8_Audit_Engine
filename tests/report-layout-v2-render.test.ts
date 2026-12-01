@@ -276,6 +276,36 @@ describe("cross-section tempo and key consistency", () => {
   });
 });
 
+describe("candidate tempo and tonal copy alignment", () => {
+  it("keeps 93 BPM and E minor explicitly provisional across cover and narrative labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: null,
+      tempoCandidateBpm: 93,
+      tempoConfidence: 0.72,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        confidence: 0.72,
+        tempoVerdict: { primary_candidate_bpm: 93, confirmation_status: "CANDIDATE", prominence_score: 0.72 },
+      },
+      tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.54 },
+    };
+    input.tonalResolution = input.sonicDna.tonalResolution;
+    const data = adaptReportV2(input);
+    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM CANDIDATE");
+    expect(buildCoverKeyLabel(input, data)).toBe("Provisional: E minor");
+    const narrative = reportV2Render.normalizeTempoKeyCopy(
+      "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
+      input,
+      data,
+    );
+    expect(narrative).toContain("93 BPM candidate tempo");
+    expect(narrative).toContain("provisional E minor tonal centre");
+    expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
+  });
+});
+
 describe("tempo candidate confidence guard", () => {
   it("does not surface an explicit zero-confidence candidate in cover labels", () => {
     const input = structuredClone(partialAudioFixture) as any;
