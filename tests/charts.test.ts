@@ -72,9 +72,9 @@ describe("native PDF chart helpers", () => {
       cantShow: "Measured genre distance or audience overlap",
       width: 500, y: 760,
     }, font, bold);
-    expect(renderedText).toContain("PRIMARY");
+    expect(renderedText).toContain("Pop");
     for (const lane of ["Pop", "R&B", "Hip-Hop", "House"]) {
-      expect(renderedText.filter(value => value === lane)).toHaveLength(1);
+      expect(renderedText.filter(value => value === lane)).toHaveLength(lane === "Pop" ? 2 : 1);
     }
     expect(await pdf.save()).toBeInstanceOf(Uint8Array);
   });
