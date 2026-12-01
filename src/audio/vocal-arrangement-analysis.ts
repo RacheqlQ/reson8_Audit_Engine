@@ -246,6 +246,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const pitchSteps=[prev?.f0Hz,next?.f0Hz].filter((value):value is number=>finiteValue(value)&&value>=minF0Hz&&value<=maxF0Hz)
       .map(value=>Math.abs(midi(f0)-midi(value))).filter(()=>f0InRegister);
     const avgStep=pitchSteps.length?pitchSteps.reduce((sum,value)=>sum+value,0)/pitchSteps.length:0;
+    const pitchMotion=pitchSteps.length?clamp(avgStep/.25,0,1):0;
     const confidence=clamp(finiteValue(win.f0Confidence)?win.f0Confidence:.65,0,1);
     const f0Smoothness=f0InRegister
       ?pitchSteps.length?clamp((avgStep<=maxStepSemitones?1-(avgStep/(maxStepSemitones*1.35))*.45:Math.max(0,.55-(avgStep-maxStepSemitones)*.12))*(.5+.5*confidence),0,1)
@@ -279,11 +280,10 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       .filter((item,localIndex)=>Math.abs(Math.max(0,index-8)+localIndex-index)>=2&&
         Math.abs(Math.max(0,index-8)+localIndex-index)<=8&&Array.isArray(item.mfcc)&&item.mfcc.length>1)
       .map(item=>cosineDistance(currentShape,item.mfcc!.slice(1))):[];
-    const spectralShapeMotion=shapeDistances.length
-      ?clamp(Math.max(...shapeDistances)/.12,0,1):0;
-    const localArticulation=clamp(.16*fluxNorm+.12*clamp(deltaRms,0,1)+
-      .12*clamp(deltaCentroid,0,1)+.24*localMidSwing+.16*localContrastMotion+
-      .2*spectralShapeMotion,0,1);
+    const robustShapeDistance=percentile(shapeDistances,.75)??0;
+    const spectralShapeMotion=clamp(robustShapeDistance/.15,0,1);
+    const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
+      .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
     const directMod=finiteValue(modulationHz)&&modulationHz>=1.8&&modulationHz<=7.5
       ?clamp(1-Math.abs(modulationHz-4.2)/3.5,0,1)*(.4+.6*modulationDepth):0;
@@ -298,22 +298,25 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const steadyEnvelope=(!prev||!finiteValue(prev.rmsDb)||Math.abs(rms-prev.rmsDb)<2)&&
       (!next||!finiteValue(next.rmsDb)||Math.abs(next.rmsDb-rms)<2);
     const lowFlux=flux<.12,lowModulation=syllabicScore<.25;
-    const corroboratedArticulation=syllabicScore>=.2||spectralShapeMotion>=.32;
+    const corroboratedArticulation=syllabicScore>=.2||
+      (f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4);
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
     // is not syllabic articulation and must not turn a sustained instrument into vocals.
-    if(harmonicity>=.9&&f0Smoothness>=.6&&syllabicScore<.15&&steadyEnvelope&&spectralShapeMotion<.32)instrumentPenalty+=.35;
+    if(harmonicity>=.9&&f0Smoothness>=.6&&syllabicScore<.15&&steadyEnvelope&&
+      !(f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4))instrumentPenalty+=.35;
     if(harmonicity>=.72&&flux<.01&&syllabicScore<.22&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
     const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
     if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
     if(bandRatio>.45&&f0Smoothness<.2&&syllabicScore<.22)instrumentPenalty+=.14;
     if(!f0InRegister&&bandRatio>.4&&syllabicScore<.2)instrumentPenalty+=.08;
     instrumentPenalty=clamp(instrumentPenalty,0,1);
-    const score=silent?0:clamp(.34*syllabicScore+.30*f0Smoothness+.22*harmonicFormantScore+.14*bandRatio-instrumentPenalty,0,1);
+    const score=silent?0:clamp(.34*syllabicScore+.30*f0Smoothness+.16*harmonicFormantScore+
+      .08*bandRatio+.12*spectralShapeMotion-instrumentPenalty,0,1);
     let verdict:VocalWindowVerdict="non_vocal";
     const corroboratedMixedLead=!silent&&f0InRegister&&f0Smoothness>=.5&&
-      (syllabicScore>=.2||spectralShapeMotion>=.32)&&score>=.44;
+      (syllabicScore>=.18||(pitchMotion>=.1&&spectralShapeMotion>=.4))&&score>=.4;
     if(!silent&&((score>=vocalThreshold&&(f0InRegister||syllabicScore>=.45))||corroboratedMixedLead))verdict="vocal_like";
     else if(!silent&&score>=ambiguousThreshold)verdict="ambiguous_instrument";
     // A narrow-band bowed/synth sustain can have modest mid-band energy and a
