@@ -29,6 +29,23 @@ describe("professional report text and metadata coverage", () => {
     expect(reportText).not.toContain("Synthetic report fixture (layout testing only)");
     expect(reportText).toContain("No external metadata sources were checked");
   });
+  it("sanitizes raw playlist-provider failures and preserves the required public explanation", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.playlistDiscovery = {
+      status: "partial",
+      outcomes: [{
+        provider: "spotify",
+        status: "unavailable",
+        reason: "Spotify API returned HTTP 403 Forbidden for https://api.spotify.com/v1/search. Spotify message: user not registered. token=secret-value",
+      }],
+    };
+    const reportText = planAuditReportPages(input, "full").flatMap((page) => [page.title, ...page.text]).join(" ");
+    expect(reportText).toContain("A music-platform search could not be completed.");
+    expect(reportText).not.toContain("api.spotify.com");
+    expect(reportText).not.toContain("user not registered");
+    expect(reportText).not.toContain("secret-value");
+  });
+
   it("serializes supported external identifiers and ignores arbitrary nested objects", () => {
     const input = {
       ...fullAudioFixture,
