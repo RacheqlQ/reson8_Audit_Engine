@@ -46,10 +46,10 @@ describe("strength and risk chart count reconciliation", () => {
 describe("native PDF chart helpers", () => {
   it("assigns five distinct high-contrast lane colors without reusing the primary color", () => {
     const lanes = [0, 1, 2, 3, 4].map(constellationLaneColor);
-    expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(4);
+    expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(5);
     expect(constellationLaneColor(0)).not.toEqual(constellationLaneColor(1));
   });
-  it("renders lane names once in the constellation legend without duplicate node captions", async () => {
+  it("renders the Pop centre label and each lane once in the aligned legend", async () => {
     const pdf = await PDFDocument.create();
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -61,10 +61,10 @@ describe("native PDF chart helpers", () => {
       return originalDrawText(value, options);
     }) as typeof page.drawText;
     const rows: ChartRow[] = [
-      { label: "Primary lane", value: "Afro Soul" },
-      { label: "Adjacent lane", value: "Afro-R&B" },
-      { label: "Adjacent lane", value: "Highlife" },
-      { label: "Adjacent lane", value: "Contemporary R&B" },
+      { label: "Primary lane", value: "Pop" },
+      { label: "Adjacent lane", value: "R&B" },
+      { label: "Adjacent lane", value: "Hip-Hop" },
+      { label: "Adjacent lane", value: "House" },
     ];
     drawChartPanel(page, {
       title: "Lane constellation", kind: "constellation", rows,
@@ -72,9 +72,9 @@ describe("native PDF chart helpers", () => {
       cantShow: "Measured genre distance or audience overlap",
       width: 500, y: 760,
     }, font, bold);
-    expect(renderedText).toContain("Afro Soul");
-    expect(renderedText).not.toContain("PRIMARY");
-    for (const lane of ["Afro Soul", "Afro-R&B", "Highlife", "Contemporary R&B"]) {
+    expect(renderedText.filter(value => value === "PRIMARY")).toHaveLength(0);
+    expect(renderedText.filter(value => value === "Pop")).toHaveLength(2);
+    for (const lane of ["R&B", "Hip-Hop", "House"]) {
       expect(renderedText.filter(value => value === lane)).toHaveLength(1);
     }
     expect(await pdf.save()).toBeInstanceOf(Uint8Array);
@@ -301,7 +301,7 @@ describe("native PDF chart helpers", () => {
         expect(card).toBeDefined();
         expect(card!.x).toBeGreaterThanOrEqual(0);
         expect(card!.x + card!.width).toBeLessThanOrEqual(595.28 + 0.01);
-        expect(rects.filter((rect) => rect.id.startsWith("label-constellation-value-"))).toHaveLength(5);
+        expect(rects.filter((rect) => rect.id.startsWith("label-constellation-value-"))).toHaveLength(6);
         const page = pdf.addPage([595.28, 841.89]);
         expect(() => drawChartPanel(page, {
           title: "Lane constellation", kind: "constellation", rows,

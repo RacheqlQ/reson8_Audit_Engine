@@ -40,6 +40,8 @@ export type VocalArrangementAnalysis = {
   vocalMedianF0Hz: number | null;
   vocalF0RangeHz: { p10: number; p90: number } | null;
   vocalActivityIntervals: VocalActivityInterval[];
+  /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
+  energyOverTime: Array<{ timeSeconds: number; value: number }>;
   inferredSections: InferredArrangementSection[];
   detectedTransitions: DetectedArrangementTransition[];
   analysisWindowCount: number;
@@ -56,6 +58,14 @@ const MAX_PITCH_FRAMES = 96;
 const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 500;
+
+export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 1024): Array<{ timeSeconds: number; value: number }> {
+  const valid = windows.filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) && window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs));
+  if (!valid.length) return [];
+  const count = Math.min(valid.length, Math.max(2, Math.floor(maxPoints)));
+  const selected = count === 1 ? [valid[0]!] : Array.from({ length: count }, (_, index) => valid[Math.floor(index * (valid.length - 1) / (count - 1))]!);
+  return selected.map(window => ({ timeSeconds: Number(((window.startSeconds + window.endSeconds) / 2).toFixed(4)), value: Number(window.rmsDbfs.toFixed(2)) }));
+}
 
 function percentile(values: number[], p: number): number | null {
   if (!values.length) return null;
@@ -234,7 +244,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const localF0s=[prev?.f0Hz,win.f0Hz,next?.f0Hz].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=70&&v<=500);
     let pitchContourMotion=.45;
     if(localF0s.length>=2){const spread=Math.max(...localF0s)-Math.min(...localF0s);pitchContourMotion=spread<1?.35:clamp(.4+(spread/Math.max(1,minPitchMotionHz*3))*.6,.4,1);}
-    else if(localF0s.length===1)pitchContourMotion=.55;
+    else if(localF0s.length===1)pitchContourMotion=.25;
     const centroid=win.spectralCentroidHz,rolloff=win.spectralRolloffHz;
     const centroidScore=typeof centroid==="number"&&Number.isFinite(centroid)?centroid>=250&&centroid<=3400?1-Math.abs(centroid-1450)/2200:.2:.5;
     const rolloffScore=typeof rolloff==="number"&&Number.isFinite(rolloff)?rolloff>=500&&rolloff<=5500?clamp(1-Math.max(0,rolloff-3400)/3500,.35,1):.25:.5;
@@ -242,6 +252,12 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const spectralShape=clamp(centroidScore,.15,1)*.4+rolloffScore*.3+contrastScore*.3;
     let instrumentPenalty=0;
     if(harmonicScore>=.65&&(fluxRatio<.45||neighborFlux<.002)&&localMidSwingDb<1.2&&pitchContourMotion<=.35&&longEnvelopeScore<.15)instrumentPenalty+=.5;
+    // When the sampled pitch track is absent, do not treat the mixed-master
+    // periodicity as positive vocal evidence. Sustained chordal beds commonly
+    // have high harmonicity/HNR but lack syllabic envelope and spectral motion.
+    const staticHarmonicBed=(localF0s.length===0||pitchContourMotion<=.35)&&harmonicScore>=.72&&
+      (neighborFlux<.01||fluxRatio<.35)&&localMidSwingDb<1.8&&longEnvelopeScore<.22;
+    if(staticHarmonicBed)instrumentPenalty+=.48;
     // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
     // articulation is instrument-overlap evidence (e.g. bowed strings).
     if(harmonicScore>=.9&&pitchContourMotion>=.6&&longEnvelopeScore<.15&&localMidSwingDb<1.2)instrumentPenalty+=.35;
@@ -488,7 +504,8 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const adjacentEnergy=[previous?.energy,next?.energy].filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));
   const lowerThanNeighbours=adjacentEnergy.length>0&&item.energy<=median(adjacentEnergy)-3;
   if(item.activity<.08){
-   item.section.label=lowerThanNeighbours?"Breakdown":"Instrumental";
+   const distinctInstrumental=item.index>1&&item.index<entries.length-2&&Math.max(prevDistance,nextDistance)>=.28;
+   item.section.label=distinctInstrumental?"Interlude":lowerThanNeighbours?"Breakdown":"Instrumental";
   }else if(item.index>1&&item.index<entries.length-2&&Math.max(prevDistance,nextDistance)>=.28){
    item.section.label="Bridge";
   }else if(next&&/^Chorus(?:\s|$)/i.test(next.section.label)&&
@@ -601,7 +618,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
-    vocalActivityIntervals: [],
+    vocalActivityIntervals: [], energyOverTime: [],
     inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
@@ -670,6 +687,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalMedianF0Hz: vocalMedianF0Hz === null ? null : Number(vocalMedianF0Hz.toFixed(1)),
     vocalF0RangeHz: f0Range,
     vocalActivityIntervals: intervals,
+    energyOverTime: buildMeasuredEnergyEnvelope(windows),
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,

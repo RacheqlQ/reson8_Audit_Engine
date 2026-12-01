@@ -1,10 +1,41 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, formatSnapshotTime, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
+
+describe("Page 3 timestamp and transition ledger formatting", () => {
+  it("formats every timeline timestamp as mm:ss", () => {
+    expect(formatSnapshotTime(2)).toBe("0:02");
+    expect(formatSnapshotTime(62)).toBe("1:02");
+    expect(formatSnapshotTime(122.9)).toBe("2:02");
+  });
+
+  it("rebuilds chronological T1..Tn transitions from the canonical section boundaries", () => {
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 8 },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 42 },
+      { label: "Chorus 1", startSeconds: 42, endSeconds: 82 },
+    ];
+    const transitions = normalizeTransitions([
+      { id: "T9", timestampSeconds: 42.1, fromLabel: "stale", toLabel: "stale", reason: "Energy rise" },
+      { id: "T8", timestampSeconds: 8.1, reason: "Vocal re-entry" },
+    ], sections);
+    expect(transitions.map(item => [item.id, item.timestampSeconds, item.fromLabel, item.toLabel])).toEqual([
+      ["T1", 8, "Intro", "Verse 1"],
+      ["T2", 42, "Verse 1", "Chorus 1"],
+    ]);
+  });
+});
+
+describe("PDF text normalization regressions", () => {
+  it("repairs known mojibake spacing and duplicated or mistyped report words", () => {
+    expect(normalizePdfText("1.33?kHz; Nov?29 vs. Nov?30; distri distribution; Tums possible"))
+      .toBe("1.33 kHz; Nov 29 vs. Nov 30; distribution; Turns possible");
+  });
+});
 
 describe("evidence-led proposed arrangement contour", () => {
   it("uses measured section energy rather than a fixed genre-index intensity template", () => {
@@ -242,6 +273,36 @@ describe("cross-section tempo and key consistency", () => {
     );
     expect(executive).toContain("provisional F# major tonal centre (50% window agreement)");
     expect(executive).not.toContain("possible F# major tonal centre");
+  });
+});
+
+describe("candidate tempo and tonal copy alignment", () => {
+  it("keeps 93 BPM and E minor explicitly provisional across cover and narrative labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: null,
+      tempoCandidateBpm: 93,
+      tempoConfidence: 0.72,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        confidence: 0.72,
+        tempoVerdict: { primary_candidate_bpm: 93, confirmation_status: "CANDIDATE", prominence_score: 0.72 },
+      },
+      tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor", windowAgreement: 0.54 },
+    };
+    input.tonalResolution = input.sonicDna.tonalResolution;
+    const data = adaptReportV2(input);
+    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM CANDIDATE");
+    expect(buildCoverKeyLabel(input, data)).toBe("Provisional: E minor");
+    const narrative = reportV2Render.normalizeTempoKeyCopy(
+      "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
+      input,
+      data,
+    );
+    expect(narrative).toContain("Measured tempo signal: 93 BPM CANDIDATE");
+    expect(narrative).toContain("Tonal centre: Provisional: E minor");
+    expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
   });
 });
 
@@ -652,6 +713,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.pageNumber).toBe(3);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
     expect(geometry.vocalBottom).toBeGreaterThan(geometry.overviewTop);
+    expect(geometry.vocalModuleHeight).toBe(282);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
     expect(titles[2]).toBe("Track snapshot");
     expect(titles[3]).toBe("A&R positioning");

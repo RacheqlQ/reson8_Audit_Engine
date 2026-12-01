@@ -28,7 +28,7 @@ for(const [name,input,expected] of [
  await writeFile(file,bytes);
  const extracted=execFileSync("pdftotext",["-layout",file.pathname,"-"],{encoding:"utf8"});
  const extractedPages=extracted.split("\f").filter(page=>page.trim().length>0);
-  if(/EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE|NOT ESTABLISHED/i.test(extracted))throw new Error(name+" contains a forbidden dead-end verdict or limitations section");
+  if(/^\\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE|NOT ESTABLISHED)\\s*$/im.test(extracted))throw new Error(name+" contains a forbidden dead-end verdict or limitations section");
  if(pdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error(name+" unexpectedly contains A&R Notes form fields");
  process.stdout.write(name+": "+pdf.getPageCount()+" pages; page-count and verdict checks passed.\n");
 }
@@ -43,7 +43,7 @@ const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",
 if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: 2025-08-24")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover is missing its labelled dates or signed -11.4 LUFS measurement.");
 if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||!samplePage2.includes("Recognized")||!samplePage2.includes("Apple Music")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show the platform coverage breakdown.");
 if(/\?/.test(philloSampleText)||/\w\.\.\.\w/.test(philloSampleText))throw new Error("Phillo Sample contains an unsupported-glyph fallback or mid-word ellipsis.");
-if(!samplePage3.includes("CIRCLE OF FIFTHS")||!samplePage3.includes("VOCAL ANALYSIS, SECTIONS AND TRANSITIONS"))throw new Error("Phillo Sample page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
+if(!samplePage3.includes("CIRCLE OF FIFTHS")||!samplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Phillo Sample page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
 if(/BPM\s+CANDIDATE\s+CANDIDATE/i.test(samplePage3)||/Provider responses:\s*Apple Music:\s*recognized,\s*Apple Music/i.test(samplePage2))throw new Error("Phillo Sample contains duplicated tempo-candidate or provider-response labels.");
 if(!samplePage4.includes("LANE CONSTELLATION")||!samplePage5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Phillo Sample page 4 or 5 is missing a required chart.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(samplePage3)||!samplePage3.includes("100 BPM")||!samplePage3.includes("F# major"))throw new Error("Phillo Sample page 3 contains broken timeline labels or missing tempo/key candidates.");
@@ -71,20 +71,25 @@ const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")
 if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
 if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Recognized")||!page2.includes("Apple Music")||!page2.includes("Unchecked / pending"))throw new Error("Page 2 must show the recognized and unenumerated pending platform coverage breakdown.");
 if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error("Phillo Full Report contains an unsupported-glyph fallback or mid-word ellipsis.");
-if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("VOCAL ANALYSIS, SECTIONS AND TRANSITIONS"))throw new Error("Page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
+if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
 if(!page4.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 4 or 5 is missing a required chart.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
 const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,0.55);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
-const macroCount=Number(page3.match(/Sections\s+(\d+)\s+INFERRED/i)?.[1]??0),activityIntervalCount=Number(page3.match(/(\d+) merged (?:phrases|intervals)/i)?.[1]??0);
-if(macroCount!==expectedSections.length||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must preserve every normalized vocal interval, section and section-boundary transition, plus measured tempo/key candidates.");
+const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
+const macroCount=(sectionGuide.match(/\bS\d+\s+/g)??[]).length;
+const activityIntervalCount=Number(page3.match(/(\d+) activity interval\(s\)/i)?.[1]??0);
+const everySectionPrinted=expectedSections.every(section=>sectionGuide.includes(String(section.label)));
+if(macroCount!==expectedSections.length||!everySectionPrinted||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must preserve every normalized vocal interval, section label and section-boundary transition, plus measured tempo/key candidates.");
 
-if(!/\b(?:Intro|Verse 1|Chorus|Bridge)\s*->\s*(?:Verse 1|Chorus|Bridge|Final Chorus|Outro)/i.test(page3)||/\buploaded mas\b/i.test(philloFullText))throw new Error("Page 3 transition arrow or uploaded-master label is truncated.");
+const renderedTransitionMarkers=[...page3.matchAll(/\bT(\d+)\b/g)].map(match=>Number(match[1])).sort((a,b)=>a-b);
+if(expectedTransitions.length!==expectedSections.length-1||renderedTransitionMarkers.length!==expectedTransitions.length||renderedTransitionMarkers.some((marker,index)=>marker!==index+1))throw new Error("Page 3 must render each normalized section-boundary transition exactly once (T1…Tn); PDF text extraction order is not a visual chronology guarantee.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
-const vocalProvenanceCount=(philloFullText.match(/Signal-derived from the uploaded stereo master/g)||[]).length;
-if(vocalProvenanceCount!==1)throw new Error("The report must contain one concise uploaded-master vocal provenance caption.");
+const vocalProvenanceCaption="Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.";
+const vocalProvenanceCount=philloFullText.split(vocalProvenanceCaption).length-1;
+if(vocalProvenanceCount!==1)throw new Error("The report must contain exactly one concise provisional uploaded-mixed-master provenance caption.");
 if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
 if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");

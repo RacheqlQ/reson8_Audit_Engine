@@ -50,6 +50,21 @@ function vibratoTone(fundamentalHz: number, seconds: number, sampleRate = 16_000
 }
 
 describe("in-process vocal and arrangement signal analysis", () => {
+  it("retains up to 1024 evenly distributed measured RMS samples across the full analysis duration", async () => {
+    const { buildMeasuredEnergyEnvelope } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const windows: AnalysisWindow[] = Array.from({ length: 2400 }, (_, index) => ({
+      startSeconds: index, endSeconds: index + 1, rmsDbfs: -30 + (index % 17) / 10,
+      midBandRatio: 0.1, harmonicity: 0.5, spectralFlux: 0.01, chroma: Array(12).fill(0),
+      vocalActivity: false,
+    }));
+    const envelope = buildMeasuredEnergyEnvelope(windows);
+    expect(envelope).toHaveLength(1024);
+    expect(envelope[0]!.timeSeconds).toBe(0.5);
+    expect(envelope.at(-1)!.timeSeconds).toBe(2399.5);
+    expect(envelope.every(point => Number.isFinite(point.timeSeconds) && Number.isFinite(point.value))).toBe(true);
+  });
+
+
   it("tracks 70–500 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
     const sampleRate = 16_000;
     const candidates = estimateF0Candidates(join(tone(220, 1, sampleRate), tone(330, 1, sampleRate), tone(440, 1, sampleRate)), sampleRate);
@@ -153,6 +168,33 @@ describe("in-process vocal and arrangement signal analysis", () => {
     ]);
   });
 
+  it("labels a distinct low-vocal middle section as an interlude rather than a generic section", () => {
+    const sections = Array.from({ length: 5 }, (_, index) => ({
+      index: index + 1, label: "Section " + (index + 1),
+      startSeconds: index * 8, endSeconds: (index + 1) * 8, provisional: true as const,
+    }));
+    const profiles = [
+      { energy: -32, vocal: false, pitch: 0 },
+      { energy: -20, vocal: true, pitch: 1 },
+      { energy: -24, vocal: false, pitch: 5 },
+      { energy: -14, vocal: true, pitch: 8 },
+      { energy: -34, vocal: false, pitch: 0 },
+    ];
+    const windows: AnalysisWindow[] = profiles.flatMap((profile, index) =>
+      Array.from({ length: 8 }, (_, frame) => ({
+        startSeconds: index * 8 + frame, endSeconds: index * 8 + frame + 1,
+        rmsDbfs: profile.energy, midBandRatio: profile.vocal ? 0.3 : 0.04,
+        harmonicity: 0.7, spectralFlux: 0.02,
+        chroma: Array.from({ length: 12 }, (_, pitch) => pitch === profile.pitch ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === profile.pitch ? 1 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, band) => band === profile.pitch % 6 ? 1 : 0),
+        vocalActivity: profile.vocal,
+      }))
+    );
+    assignSectionLabels(sections, windows);
+    expect(sections[2]!.label).toBe("Interlude");
+  });
+
   it("abstains from chorus labels when every section has the same undifferentiated signature", () => {
     const sections = Array.from({ length: 6 }, (_, index) => ({
       index: index + 1, label: "Section " + (index + 1),
@@ -246,6 +288,9 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.vocalF0RangeHz).not.toBeNull();
     expect(result.inferredSections.length).toBeGreaterThan(0);
     expect(result.detectedTransitions.length).toBeGreaterThanOrEqual(0);
+    expect(result.energyOverTime.length).toBeGreaterThan(1);
+    expect(result.energyOverTime[0]!.timeSeconds).toBeLessThan(result.energyOverTime.at(-1)!.timeSeconds);
+    expect(result.energyOverTime.every(point => Number.isFinite(point.value))).toBe(true);
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);
   });
 
@@ -383,6 +428,20 @@ describe("composite vocal-window scoring", () => {
     expect(vocalScores.some(item => item.verdict === "vocal_like")).toBe(true);
     expect(padScores.every(item => item.verdict !== "vocal_like")).toBe(true);
     expect(padScores.some(item => item.instrumentOverlapRisk)).toBe(true);
+  });
+
+  it("rejects sustained chordal pad and Rhodes-like accompaniment without independent vocal articulation", async () => {
+    const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
+    const chordalBed = Array.from({ length: 9 }, (_, index) => ({
+      startSec: index * 0.1, endSec: (index + 1) * 0.1,
+      rmsDb: -18, midBandEnergyRatio: 0.38, midBandRmsDb: -21.5,
+      harmonicity: 0.84, hnrDb: 10, spectralCentroidHz: 1320,
+      spectralRolloffHz: 2950, spectralFlux: 0.005,
+      spectralContrast: 7.5, f0Hz: index === 4 ? 220 : null,
+    }));
+    const scored = scoreVocalWindows(chordalBed);
+    expect(scored.every(item => item.verdict !== "vocal_like")).toBe(true);
+    expect(scored.some(item => item.instrumentOverlapRisk)).toBe(true);
   });
 
   it("flags broadband percussive bleed as ambiguous or non-vocal", async () => {
