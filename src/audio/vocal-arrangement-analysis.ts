@@ -680,7 +680,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const activityDetected = signalActivityWindowCount > 0;
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
-    method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION",
+    method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "MEASURED_SIGNAL",
     vocalActivityStatus: activityDetected ? "SIGNAL_ACTIVITY_DETECTED" : "LOW_VOCAL_ACTIVITY",
     vocalPresencePct, vocalBandEnergyDbfs,
