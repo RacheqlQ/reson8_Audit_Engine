@@ -456,6 +456,7 @@ describe("composite vocal-window scoring", () => {
       harmonicity: 0.78, hnrDb: 9, spectralCentroidHz: 1450,
       spectralRolloffHz: 2800, spectralFlux: 0.018 + (index % 2) * 0.012,
       spectralContrast: 8, f0Hz: 210 + index * 5,
+      syllabicModulationHz: 4.2, syllabicModulationDepth: 0.8,
     }));
     const staticPad = Array.from({ length: 5 }, (_, index) => ({
       ...vocal[index]!, midBandRmsDb: -22, spectralFlux: 0.0001,
