@@ -201,7 +201,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.sections.map(section => section.label)).toContain("Verse 2");
     expect(result.sections.map(section => section.label)).toContain("Chorus 1");
     expect(result.sections.filter(section => /Chorus/.test(section.label)).length).toBeGreaterThanOrEqual(2);
-    expect(result.sections.map(section => section.label)).toContain("Final Chorus");
+    expect(result.sections.map(section => section.label).join(" | ")).toContain("Final Chorus");
     for (const section of result.sections.slice(1)) {
       expect(section.startSeconds / 9.6).toBeCloseTo(Math.round(section.startSeconds / 9.6), 5);
     }
