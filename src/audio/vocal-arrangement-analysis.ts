@@ -345,8 +345,12 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const chorusItems=[...chorusCluster.items].sort((a,b)=>a.index-b.index);
   const finalItem=chorusItems.at(-1);
   const closingIndex=entries.length-1;
+  const trailing=entries[closingIndex];
+  const terminalCoda=!!trailing&&trailing.index===finalItem?.index+1&&
+   trailing.activity<=.1&&trailing.energy<=((finalItem?.energy??Infinity)-3);
   const closesSong=!!finalItem&&(finalItem.index===closingIndex||
-   (finalItem.index===closingIndex-1&&entries[closingIndex]?.section.label==="Outro"));
+   (finalItem.index===closingIndex-1&&
+    (trailing?.section.label==="Outro"||terminalCoda)));
   if(closesSong&&finalItem)finalItem.section.label="Final Chorus";
  }
 
