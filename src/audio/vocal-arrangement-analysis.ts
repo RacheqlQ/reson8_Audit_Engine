@@ -448,7 +448,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const trailing=entries[closingIndex];
   const trailingItems=finalItem?entries.filter(item=>item.index>finalItem.index):[];
   const terminalCoda=!!finalItem&&trailingItems.length>0&&trailingItems.length<=4&&trailingItems.every(item=>
-   item.section.label==="Outro"||(item.activity<=.1&&item.energy<=finalItem.energy-3));
+   item.section.label==="Outro"||item.activity<=.1||item.energy<=finalItem.energy-3);
   const closesSong=!!finalItem&&(finalItem.index===closingIndex||
    (trailingItems.length>0&&trailingItems.length<=2&&
     (trailingItems.every(item=>item.section.label==="Outro")||terminalCoda)));
