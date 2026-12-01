@@ -253,9 +253,8 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
     expect(result.analysisStatus).toBe("MEASURED_SIGNAL");
     expect(result.analysisWindowCount).toBeGreaterThan(20);
-    expect(result.vocalActivityIntervals).toEqual([]);
+    expect(result.vocalActivityIntervals, result.analysisReason).toEqual([]);
     expect(result.vocalPresencePct).toBe(0);
-    expect(result.vocalActivityIntervals.length, result.analysisReason).toBe(-1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
   });
 
