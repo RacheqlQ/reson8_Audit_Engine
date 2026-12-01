@@ -24,6 +24,18 @@ type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
 export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;startSeconds?:number;endSeconds?:number;intensity:number;emotion:string;color:keyof typeof C};
 export function getArrangementSectionColor(label:string,index=0):keyof typeof C {
  const value=label.toLowerCase();
+ if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "blue";
+ if(/outro|ending|coda/.test(value))return "magenta";
+ if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "orange";
+ if(/chorus|hook|refrain/.test(value))return "amber";
+ if(/verse/.test(value))return "purple";
+ if(/bridge|middle[ -]?eight/.test(value))return "cyan";
+ if(/instrumental|loop|solo|interlude/.test(value))return "muted";
+ if(/breakdown|drop/.test(value))return "charcoal";
+ return (["blue","purple","amber","cyan","magenta","muted","orange","teal"] as const)[index%8]!;
+}
+export function getArrangementIdentityColor(label:string,index=0):keyof typeof C {
+ const value=label.toLowerCase();
  if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "intro";
  if(/outro|ending|coda/.test(value))return "outro";
  if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "preChorus";
@@ -400,6 +412,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  const disclaimer="Illustrative proposed energy contour from section-level creative intensity; not a measured waveform or automated emotion finding.";
  page.drawText(disclaimer,{x,y:baseY-21,size:4.0,font:fonts.italic,color:C.muted});
  return Math.max(58,top-(baseY-27));
+}
+export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
+ return [
+  ...(data.tempo.value!==null?["TEMPO INFERENCE · CONFIRMED — weighted voting, window agreement, prominence and runner-up margin passed; "+data.tempo.value+" BPM informs the tempo and rhythmic-consistency scorecard dimensions. Tempo-to-lane fit remains unscored when no source-backed lane range exists."]:[]),
+  ...(data.key.value!==null?["TONAL INFERENCE · CONFIRMED — the tonal resolver passed its window/bootstrap consensus and runner-up margin; "+String(data.key.value)+" informs the tonal-consensus scorecard dimension. This is signal-consensus evidence, not a rating of artistic harmonic quality."]:[])
+ ];
 }
 function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,value:string,color:typeof C.teal,fonts:Fonts){
  page.drawRectangle({x,y,width,height:48,color:C.white,borderColor:C.line,borderWidth:.7});
@@ -1111,7 +1129,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
    const amp=2+(.08+.42*(nearest.value-min)/span)*(waveH/2-2),bx=left+time/duration*barWidth;
    const section=sections.find(item=>time>=Number(item.startSeconds)&&time<Number(item.endSeconds));
-   const color=C[getArrangementSectionColor(String(section?.label??"Section"),sections.indexOf(section as never))];
+   const color=C[getArrangementIdentityColor(String(section?.label??"Section"),sections.indexOf(section as never))];
    // Offset shadow + face gives each measured RMS bar a restrained 3D relief.
    page.drawRectangle({x:bx-.55,y:waveMid-amp+1.1,width:1.35,height:amp*2,color:C.line});
    page.drawRectangle({x:bx-.9,y:waveMid-amp,width:1.25,height:amp*2,color});
