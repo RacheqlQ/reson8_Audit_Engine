@@ -234,7 +234,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const localF0s=[prev?.f0Hz,win.f0Hz,next?.f0Hz].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=70&&v<=500);
     let pitchContourMotion=.45;
     if(localF0s.length>=2){const spread=Math.max(...localF0s)-Math.min(...localF0s);pitchContourMotion=spread<1?.35:clamp(.4+(spread/Math.max(1,minPitchMotionHz*3))*.6,.4,1);}
-    else if(localF0s.length===1)pitchContourMotion=.55;
+    else if(localF0s.length===1)pitchContourMotion=.25;
     const centroid=win.spectralCentroidHz,rolloff=win.spectralRolloffHz;
     const centroidScore=typeof centroid==="number"&&Number.isFinite(centroid)?centroid>=250&&centroid<=3400?1-Math.abs(centroid-1450)/2200:.2:.5;
     const rolloffScore=typeof rolloff==="number"&&Number.isFinite(rolloff)?rolloff>=500&&rolloff<=5500?clamp(1-Math.max(0,rolloff-3400)/3500,.35,1):.25:.5;
