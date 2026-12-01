@@ -529,7 +529,7 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  // The primary node and its white label therefore remain unobscured.
  nodes.forEach(node=>{
   const dx=node.x-cx,dy=node.y-cy,length=Math.max(1,Math.hypot(dx,dy));
-  solidStrut(p,cx+dx/length*24,cy+dy/length*24,node.x-dx/length*16,node.y-dy/length*16,node.color,3);
+  solidStrut(p,cx+dx/length*24.5,cy+dy/length*24.5,node.x-dx/length*16.5,node.y-dy/length*16.5,node.color,3);
  });
  if(adjacentRows.length>0){
   solidNode(p,cx,cy,23,constellationLaneColor(0));
@@ -539,13 +539,9 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   solidNode(p,cx,cy,23,constellationLaneColor(0));
   text(p,"No adjacent lanes",cx-b.widthOfTextAtSize("No adjacent lanes",4.8)/2,cy-2,b,4.8,C.white);
  }
- nodes.forEach(node=>{
-  solidNode(p,node.x,node.y,15,node.color);
-  const label=compactConstellationNodeLabel(shown(node.row.value)),labelWidth=Math.min(92,f.widthOfTextAtSize(label,5.2));
-  const labelX=Math.max(g.x+2,Math.min(g.x+g.width-labelWidth-2,node.x-labelWidth/2));
-  const labelY=node.y+(node.y>=cy?20:-23);
-  text(p,label,labelX,labelY,f,5.2,C.ink);
- });
+ // Lane names are rendered once in the aligned legend below. Omitting
+ // duplicate node captions prevents labels from colliding with legend rows.
+ nodes.forEach(node=>solidNode(p,node.x,node.y,15,node.color));
  // Four-item, two-column legend uses the exact same lane colors as the nodes.
  visibleRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
