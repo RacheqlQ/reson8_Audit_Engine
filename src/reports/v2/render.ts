@@ -361,7 +361,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const intensity=Math.max(.15,Math.min(1,energyLevel??.5)),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
   const emotion=energyLevel===null?"Dynamics not measured · creative contour only":energyLevel>=.8?"Peak energy / payoff":delta>=.12?"Building anticipation / lift":delta<=-.12?"Release / breathing space":energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space"):(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
-  return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementIdentityColor(label,index)};
+  return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementSectionColor(label,index)};
  }):[]; 
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
