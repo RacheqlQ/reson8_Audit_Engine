@@ -241,7 +241,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const contrastScore=typeof win.spectralContrast==="number"&&Number.isFinite(win.spectralContrast)?clamp(win.spectralContrast/medContrast*.65,.2,1):.5;
     const spectralShape=clamp(centroidScore,.15,1)*.4+rolloffScore*.3+contrastScore*.3;
     let instrumentPenalty=0;
-    if(harmonicScore>=.65&&(fluxRatio<.45||neighborFlux<.002)&&localMidSwingDb<1.2&&pitchContourMotion<=.25)instrumentPenalty+=.5;
+    if(harmonicScore>=.65&&(fluxRatio<.45||neighborFlux<.002)&&localMidSwingDb<1.2&&pitchContourMotion<=.35&&longEnvelopeScore<.15)instrumentPenalty+=.5;
     // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
     // articulation is instrument-overlap evidence (e.g. bowed strings).
     if(harmonicScore>=.9&&pitchContourMotion>=.6&&longEnvelopeScore<.15&&localMidSwingDb<1.2)instrumentPenalty+=.35;
@@ -447,7 +447,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const closingIndex=entries.length-1;
   const trailing=entries[closingIndex];
   const trailingItems=finalItem?entries.filter(item=>item.index>finalItem.index):[];
-  const terminalCoda=!!finalItem&&trailingItems.length>0&&trailingItems.length<=2&&trailingItems.every(item=>
+  const terminalCoda=!!finalItem&&trailingItems.length>0&&trailingItems.length<=4&&trailingItems.every(item=>
    item.section.label==="Outro"||(item.activity<=.1&&item.energy<=finalItem.energy-3));
   const closesSong=!!finalItem&&(finalItem.index===closingIndex||
    (trailingItems.length>0&&trailingItems.length<=2&&
