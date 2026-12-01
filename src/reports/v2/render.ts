@@ -267,7 +267,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  // Normalize that wording independently so the executive summary cannot contradict the snapshot.
  result=result.replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2");
  result=result.replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"provisional $1");
- result=result.replace(/Tempo and confidence metrics could not be fully determined\.?/gi,tempo!=="Not measured"?"Tempo candidate: "+tempo+".": "Tempo not measured (DSP link only; no uploaded master audio).");
+ result=result.replace(/Tempo and confidence metrics could not be fully determined\.?/gi,tempo!=="Not measured"?"Measured tempo signal: "+tempo+".": "Tempo not measured (DSP link only; no uploaded master audio).");
  result=result.replace(/Tonal center remains provisional due to low window consensus\.?/gi,key!=="Not measured"?"Tonal centre: "+key+".":"Key not measured (DSP link only; no uploaded master audio).");
  const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");
  if(/CANDIDATE/i.test(tempo)){
