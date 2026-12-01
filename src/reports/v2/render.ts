@@ -1120,21 +1120,30 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const calloutTop=vocalY-38;
   page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
   let detailCursor=calloutTop-9;
-  const detailFont=Math.max(3.1,4.0-Math.max(0,sections.length+transitions.length-14)*0.035);
   if(sections.length){
-   const sectionLog=sections.map(section=>String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  ·  ");
-   const sectionLogHeight=drawWrapped(page,sectionLog,left,detailCursor,barWidth,fonts.bold,detailFont,C.ink,detailFont+0.5);
-   detailCursor-=sectionLogHeight+3;
+   const sectionLog=sections.map((section,index)=>"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  |  ");
+   const sectionLogHeight=drawWrapped(page,sectionLog,left,detailCursor,barWidth,fonts.bold,3.8,C.ink,4.3);
+   detailCursor-=sectionLogHeight+2;
   }
   if(transitions.length){
-   const transitionLog=transitions.map(item=>String(item.id??"T")+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" → "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")").join("  ·  ");
-   const transitionHeight=drawWrapped(page,transitionLog,left,detailCursor,barWidth,fonts.regular,Math.max(3.0,detailFont-0.2),C.muted,detailFont+0.3);
-   detailCursor-=transitionHeight+4;
+   // Each transition gets its own stable row in a two-column ledger. This
+   // prevents wrapped, separator-delimited strings from running into neighbors.
+   const columnWidth=(barWidth-8)/2,rowGap=4.7;
+   for(let index=0;index<transitions.length;index+=2){
+    const rowItems=transitions.slice(index,index+2);
+    let rowHeight=0;
+    rowItems.forEach((item,column)=>{
+     const transitionText=String(item.id??("T"+(index+column+1)))+" "+formatSnapshotTime(Number(item.timestampSeconds))+": "+String(item.fromLabel??"Section")+" -> "+String(item.toLabel??"Section")+" ("+String(item.reason??"Structural change")+")";
+     const tx=left+column*(columnWidth+8),used=drawWrapped(page,transitionText,tx,detailCursor,columnWidth,fonts.regular,4.0,C.muted,4.5);
+     rowHeight=Math.max(rowHeight,used);
+    });
+    detailCursor-=rowHeight+rowGap;
+   }
   }else if(!sections.length){
-   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:detailCursor,size:4.8,font:fonts.italic,color:C.muted});
-   detailCursor-=7;
+   page.drawText(hasMasterAudio?"No discrete transition trigger exceeded the provisional novelty, energy, chroma or vocal-state thresholds.":noMasterText,{x:left+4,y:detailCursor,size:4.4,font:fonts.italic,color:C.muted});
+   detailCursor-=6;
   }
-  const provenanceHeight=drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,detailCursor,barWidth,fonts.italic,4.0,C.muted,4.5);
+  const provenanceHeight=drawWrapped(page,hasMasterAudio?"Signal-derived from the uploaded stereo master; vocal-band activity is a proxy and section boundaries remain provisional.":"No uploaded master was supplied; vocal and section signals are not measured.",left,detailCursor,barWidth,fonts.italic,3.8,C.muted,4.2);
   const kpiTop=detailCursor-provenanceHeight-7,kpiGap=6,kpiW=(barWidth-kpiGap*3)/4,kpiH=30;
  const kpis=[
   ["VOCAL-LIKE ACTIVITY",!hasMasterAudio?noMasterStatus:presence===null?"NOT ANALYSED":presence.toFixed(1)+"%"],
