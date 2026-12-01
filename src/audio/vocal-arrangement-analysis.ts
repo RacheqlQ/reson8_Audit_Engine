@@ -225,8 +225,12 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const longWindow=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9));
     const longLevels=longWindow.map(w=>w.midBandRmsDb).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
     const longSwingDb=longLevels.length>=5?Math.max(...longLevels)-Math.min(...longLevels):0;
-    const longEnvelopeScore=clamp((longSwingDb-1.2)/6,0,1);
-    const syllabicModulation=fluxModScore*.4+syllabicSwingScore*.3+longEnvelopeScore*.3;
+    const longEnvelope=longLevels.map(value=>Math.pow(10,value/20));
+    const envelopeMean=longEnvelope.reduce((sum,value)=>sum+value,0)/Math.max(1,longEnvelope.length);
+    const envelopeStd=Math.sqrt(longEnvelope.reduce((sum,value)=>sum+(value-envelopeMean)**2,0)/Math.max(1,longEnvelope.length));
+    const envelopeVariationScore=clamp((envelopeMean>1e-12?envelopeStd/envelopeMean:0)-.004,0,.025)/.025;
+    const longEnvelopeScore=Math.max(clamp((longSwingDb-.4)/3,0,1),envelopeVariationScore);
+    const syllabicModulation=fluxModScore*.3+syllabicSwingScore*.2+longEnvelopeScore*.5;
     const localF0s=[prev?.f0Hz,win.f0Hz,next?.f0Hz].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=70&&v<=500);
     let pitchContourMotion=.45;
     if(localF0s.length>=2){const spread=Math.max(...localF0s)-Math.min(...localF0s);pitchContourMotion=spread<1?.35:clamp(.4+(spread/Math.max(1,minPitchMotionHz*3))*.6,.4,1);}
@@ -238,6 +242,9 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const spectralShape=clamp(centroidScore,.15,1)*.4+rolloffScore*.3+contrastScore*.3;
     let instrumentPenalty=0;
     if(harmonicScore>=.65&&(fluxRatio<.45||neighborFlux<.002)&&localMidSwingDb<1.2&&pitchContourMotion<=.25)instrumentPenalty+=.5;
+    // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
+    // articulation is instrument-overlap evidence (e.g. bowed strings).
+    if(harmonicScore>=.9&&pitchContourMotion>=.6&&longEnvelopeScore<.15&&localMidSwingDb<1.2)instrumentPenalty+=.22;
     if(typeof rolloff==="number"&&rolloff>4800&&harmonicScore<.45)instrumentPenalty+=.22;
     if((win.midBandEnergyRatio??1)<.06||(win.midBandRmsDb??-30)<-48)instrumentPenalty+=.2;
     instrumentPenalty=clamp(instrumentPenalty,0,.65);
@@ -609,7 +616,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralFlux:window.spectralFlux,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
-  })));
+  })),{vocalThreshold:.52});
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
