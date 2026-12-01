@@ -517,8 +517,8 @@ function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
   else text(p,shown(r.value).slice(0,48),g.x+190,y,f,6.1,C.ink);
  });
 }
-const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(225/255,29/255,72/255),rgb(22/255,163/255,74/255),rgb(217/255,119/255,6/255)];
-export function constellationLaneColor(index:number){return CONSTELLATION_LANE_COLORS[((Math.trunc(index)%4)+4)%4]!;}
+const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255),rgb(22/255,163/255,74/255)];
+export function constellationLaneColor(index:number){const count=CONSTELLATION_LANE_COLORS.length;return CONSTELLATION_LANE_COLORS[((Math.trunc(index)%count)+count)%count]!;}
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
  const visibleRows=rows.slice(0,5),adjacentRows=visibleRows.slice(1),legendRows=visibleRows;
  const labelHeights=constellationLabelRowHeights(legendRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
@@ -533,14 +533,13 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
   const dx=node.x-cx,dy=node.y-cy,length=Math.max(1,Math.hypot(dx,dy));
   solidStrut(p,cx+dx/length*24.5,cy+dy/length*24.5,node.x-dx/length*16.5,node.y-dy/length*16.5,node.color,3);
  });
- const primaryLabel=cleanConstellationLabel(shown(visibleRows[0]?.value??visibleRows[0]?.label??"Primary lane"));
+ const primaryLabel="PRIMARY";
  solidNode(p,cx,cy,23,constellationLaneColor(0));
  const primaryLines=wrap(primaryLabel,b,4.2,40).slice(0,3);
  primaryLines.forEach((line,lineIndex)=>text(p,line,cx-b.widthOfTextAtSize(line,4.2)/2,cy+(primaryLines.length-1)*2.7-2-lineIndex*5.4,b,4.2,C.white));
- // Lane names are rendered once in the aligned legend below. Omitting
- // duplicate node captions prevents labels from colliding with legend rows.
+ // The centre marker identifies the primary lane; every lane name appears once in the aligned legend below.
  nodes.forEach(node=>solidNode(p,node.x,node.y,15,node.color));
- // Adjacent-lane legend uses the exact same lane colors as the nodes; the primary lane is named in the centre.
+ // The complete legend uses the same lane colors as the corresponding nodes.
  legendRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
