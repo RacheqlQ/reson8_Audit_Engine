@@ -237,7 +237,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
 
   it("rejects a static sustained harmonic tone without syllabic modulation", () => {
     const result = analyzeVocalArrangement(voicedTone(220, 4, 16_000, 0), 16_000, 1);
-    expect(result.vocalActivityIntervals, result.analysisReason).toEqual([]);
+    expect(result.vocalActivityIntervals).toEqual([]);
     expect(result.vocalPresencePct).toBe(0);
   });
 
@@ -253,7 +253,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
     expect(result.analysisStatus).toBe("MEASURED_SIGNAL");
     expect(result.analysisWindowCount).toBeGreaterThan(20);
-    expect(result.vocalActivityIntervals, result.analysisReason).toEqual([]);
+    expect(result.vocalActivityIntervals).toEqual([]);
     expect(result.vocalPresencePct).toBe(0);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
   });
@@ -319,9 +319,9 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const samples = join(voicedTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
-    expect(result.vocalPresencePct, result.analysisReason).toBeGreaterThan(0);
+    expect(result.vocalPresencePct).toBeGreaterThan(0);
     expect(result.vocalPresencePct).toBeLessThanOrEqual(100);
-    expect(result.vocalActivityIntervals.length, result.analysisReason).toBeGreaterThan(0);
+    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.vocalMedianF0Hz).not.toBeNull();
     expect(result.vocalF0RangeHz).not.toBeNull();
     expect(result.inferredSections.length).toBeGreaterThan(0);
@@ -405,8 +405,8 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
     const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    console.info("DSP_COMPARE_MASKED_VIBRATO", result.analysisReason);
-    expect(result.vocalActivityIntervals.length, result.analysisReason).toBeGreaterThan(0);
+    console.info("DSP_COMPARE_MASKED_VIBRATO");
+    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.activeWindowCount).toBeGreaterThan(0);
   });
 
@@ -417,7 +417,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     // with a sung vowel. The zero-cost mixed-master proxy cannot identify its source.
     const instrumental = vibratoTone(220, seconds, sampleRate);
     const result = analyzeVocalArrangement(instrumental, sampleRate, 1);
-    console.info("DSP_COMPARE_BOWED", result.analysisReason);
+    console.info("DSP_COMPARE_BOWED");
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
@@ -441,7 +441,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
     const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    console.info("DSP_COMPARE_DENSE_SUNG", result.analysisReason);
+    console.info("DSP_COMPARE_DENSE_SUNG");
     expect(result.vocalPresencePct).toBeGreaterThan(0);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
