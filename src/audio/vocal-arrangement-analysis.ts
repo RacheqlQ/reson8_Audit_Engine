@@ -641,7 +641,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,
-    analysisReason: activityDetected
+    analysisReason: activeWindowCount>0
       ? "Percentage counts windows classified vocal_like by a composite mixed-master score using band salience, harmonicity, modulation, pitch motion and spectral shape; it is not a calibrated probability of human vocals."
       : ambiguousWindowCount>0
         ? "Ambiguous instrument-overlap activity was detected in the mixed-master vocal band; it is excluded from vocal-like intervals and human vocal presence remains undetermined."
