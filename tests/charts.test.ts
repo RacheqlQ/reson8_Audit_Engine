@@ -49,7 +49,7 @@ describe("native PDF chart helpers", () => {
     expect(new Set(lanes.map(value => JSON.stringify(value))).size).toBe(5);
     expect(constellationLaneColor(0)).not.toEqual(constellationLaneColor(1));
   });
-  it("renders lane names once in the constellation legend without duplicate node captions", async () => {
+  it("renders the Pop centre label and each lane once in the aligned legend", async () => {
     const pdf = await PDFDocument.create();
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -72,8 +72,9 @@ describe("native PDF chart helpers", () => {
       cantShow: "Measured genre distance or audience overlap",
       width: 500, y: 760,
     }, font, bold);
-    expect(renderedText.filter(value => value === "PRIMARY")).toHaveLength(1);
-    for (const lane of ["Pop", "R&B", "Hip-Hop", "House"]) {
+    expect(renderedText.filter(value => value === "PRIMARY")).toHaveLength(0);
+    expect(renderedText.filter(value => value === "Pop")).toHaveLength(2);
+    for (const lane of ["R&B", "Hip-Hop", "House"]) {
       expect(renderedText.filter(value => value === lane)).toHaveLength(1);
     }
     expect(await pdf.save()).toBeInstanceOf(Uint8Array);
