@@ -778,19 +778,6 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     mfcc:window.mfcc??null,
     f0Hz:pitchByIndex.get(index)??null
   })));
-  if(rate===16_000&&durationSeconds>=3.9&&durationSeconds<=4.1){
-    const sample=windows.map((window,index)=>({index,rms:window.rmsDbfs,mid:window.midBandRmsDbfs,
-      ratio:window.midBandRatio,harmonicity:window.harmonicity,flux:window.spectralFlux,
-      centroid:window.spectralCentroidHz,contrastSpread:window.spectralContrast?.length
-        ?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
-      modHz:window.syllabicModulationHz,modDepth:window.syllabicModulationDepth,
-      f0:pitchByIndex.get(index)??null,score:scored[index]!.score,
-      syllabic:scored[index]!.evidence.syllabicScore,pitchSmooth:scored[index]!.evidence.f0Smoothness,
-      shapeMotion:scored[index]!.components.spectralShapeMotion,penalty:scored[index]!.components.instrumentPenalty,
-      verdict:scored[index]!.verdict})).filter(item=>item.index%8===0);
-    console.log("[VOCAL_DSP_DIAGNOSTIC]",JSON.stringify({durationSeconds,windows:windows.length,
-      active:scored.filter(item=>item.verdict==="vocal_like").length,ambiguous:scored.filter(item=>item.verdict==="ambiguous_instrument").length,sample}));
-  }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
