@@ -162,7 +162,7 @@ function frameF0(samples: Float32Array, start: number, sampleRate: number, frame
   let selectedLag = 0;
   for (let lag = minLag + 1; lag < maxLag; lag++) {
     const value = correlations[lag]!;
-    if (value >= 0.55 && value >= correlations[lag - 1]! && value >= correlations[lag + 1]!) {
+    if (value >= 0.28 && value >= correlations[lag - 1]! && value >= correlations[lag + 1]!) {
       selectedLag = lag;
       break;
     }
@@ -204,7 +204,7 @@ export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vo
 export interface ScoredVocalWindow {
   index: number; startSec: number; endSec: number; vocalScore: number; score: number;
   classification: VocalWindowVerdict;
-  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
+  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; spectralContrastMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
   evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
 }
@@ -338,7 +338,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       components:{
         bandAndHarmonic:rounded(.4*harmonicity+.6*bandRatio),
         syllabicModulation:rounded(syllabicScore),pitchContourMotion:rounded(f0Smoothness),
-        spectralShape:rounded(harmonicFormantScore),spectralShapeMotion:rounded(spectralShapeMotion),instrumentPenalty:rounded(instrumentPenalty),
+        spectralShape:rounded(harmonicFormantScore),spectralShapeMotion:rounded(spectralShapeMotion),spectralContrastMotion:rounded(localContrastMotion),instrumentPenalty:rounded(instrumentPenalty),
         f0Smoothness:rounded(f0Smoothness),harmonicFormantScore:rounded(harmonicFormantScore)
       },
       evidence:{f0InRegister, f0Smoothness:rounded(f0Smoothness),syllabicScore:rounded(syllabicScore),
@@ -802,7 +802,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     flux:window.spectralFlux?.toFixed(3),modHz:window.syllabicModulationHz,modDepth:window.syllabicModulationDepth,
     f0:pitchByIndex.get(index)?.toFixed(1),score:scored[index]!.score,
     syllabic:scored[index]!.evidence.syllabicScore,pitchSmooth:scored[index]!.evidence.f0Smoothness,
-    shapeMotion:scored[index]!.components.spectralShapeMotion,penalty:scored[index]!.components.instrumentPenalty,
+    shapeMotion:scored[index]!.components.spectralShapeMotion,contrastMotion:scored[index]!.components.spectralContrastMotion,penalty:scored[index]!.components.instrumentPenalty,
     verdict:scored[index]!.verdict})).filter(item=>item.index%8===0)
     .map(item=>JSON.stringify(item)).join(";");
   return {
