@@ -220,6 +220,23 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.vocalPresencePct).toBe(0);
   });
 
+  it("rejects a sustained chordal accompaniment through the production FFT scoring path", () => {
+    const sampleRate = 16_000, seconds = 8;
+    const samples = new Float32Array(sampleRate * seconds);
+    const chord = [110, 164.81, 220, 277.18, 329.63];
+    for (let i = 0; i < samples.length; i++) {
+      const time = i / sampleRate;
+      samples[i] = chord.reduce((sum, hz, index) =>
+        sum + (0.11 / (index + 1)) * Math.sin(2 * Math.PI * hz * time), 0);
+    }
+    const result = analyzeVocalArrangement(samples, sampleRate, 1);
+    expect(result.analysisStatus).toBe("MEASURED_SIGNAL");
+    expect(result.analysisWindowCount).toBeGreaterThan(20);
+    expect(result.vocalActivityIntervals).toEqual([]);
+    expect(result.vocalPresencePct).toBe(0);
+    expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
+  });
+
   it("snaps structural novelty boundaries to four-bar phrase grids at the supplied tempo", () => {
     const windows: AnalysisWindow[] = [];
     const patterns = [0, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 2, 2, 0];
