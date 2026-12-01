@@ -231,7 +231,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
   const fluxValues=windows.map(w=>w.spectralFlux).filter(finiteValue);
   const contrastValues=windows.map(w=>w.spectralContrast).filter(finiteValue);
   const medFlux=Math.max(1e-4,median(fluxValues)),medContrast=Math.max(1e-4,median(contrastValues));
-  const adjacent=(a:AudioAnalysisWindow|undefined,b:AudioAnalysisWindow)=>!!a&&
+  const adjacent=(a:AudioAnalysisWindow|undefined,b:AudioAnalysisWindow|undefined)=>!!a&&!!b&&
     Math.abs(a.endSec-b.startSec)<=Math.max(.12,(b.endSec-b.startSec)*.55);
   return windows.map((win,index)=>{
     const validTime=finiteValue(win.startSec)&&finiteValue(win.endSec)&&win.endSec>win.startSec;
@@ -641,7 +641,7 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number):vo
   for(let index=0;index<windows.length;index++){
     const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
     if(local.length*hopSeconds<1.25)continue;
-    const envelope=local.map(window=>Math.pow(10,window.midBandRmsDbfs/20));
+    const envelope=local.map(window=>Math.pow(10,(finiteValue(window.midBandRmsDbfs)?window.midBandRmsDbfs:-120)/20));
     const mean=envelope.reduce((sum,value)=>sum+value,0)/envelope.length;
     if(mean<=EPSILON)continue;
     const centered=envelope.map(value=>value-mean);
