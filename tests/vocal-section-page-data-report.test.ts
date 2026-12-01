@@ -1,7 +1,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildVocalAndSectionPageData } from "../src/audio/vocal-arrangement-analysis.js";
-import { generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
+import { formatSnapshotTime, formatVocalActivityInterval, generateAuditReportV2, getArrangementSectionColor, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
 function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
@@ -27,6 +27,13 @@ describe("arrangement section identity colors", () => {
 });
 
 describe("vocal and section timeline normalization", () => {
+  it("formats vocal activity intervals as colon-separated mm:ss ranges", () => {
+    expect(formatSnapshotTime(138)).toBe("2:18");
+    expect(formatVocalActivityInterval(138, 147)).toBe("2:18–2:27");
+    expect(formatVocalActivityInterval(2, 8)).toBe("0:02–0:08");
+    expect(formatVocalActivityInterval(69.9, 74.2)).toBe("1:09–1:14");
+  });
+
   it("retains every chronological vocal interval instead of truncating to the eight longest", () => {
     const intervals = Array.from({ length: 10 }, (_, index) => ({
       startSeconds: index * 3,
