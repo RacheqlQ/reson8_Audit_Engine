@@ -16,6 +16,23 @@ function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
   return samples;
 }
 
+describe("canonical arrangement section labels", () => {
+  it("keeps only the final closing section labelled Final Chorus", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 8 },
+      { label: "Chorus", startSeconds: 8, endSeconds: 24 },
+      { label: "Final Chorus", startSeconds: 24, endSeconds: 40 },
+      { label: "Bridge", startSeconds: 40, endSeconds: 52 },
+      { label: "Final Chorus", startSeconds: 52, endSeconds: 68 },
+      { label: "Outro", startSeconds: 68, endSeconds: 76 },
+    ]);
+    expect(sections.filter(section => section.label === "Final Chorus")).toHaveLength(1);
+    expect(sections.map(section => section.label)).toEqual([
+      "Intro", "Chorus", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+    ]);
+  });
+});
+
 describe("PDF copy normalization and provider diagnostics", () => {
   it("repairs known vocal-presence and report typography artifacts", () => {
     expect(normalizePdfText("g. Vocal presence detected; RMS-18.7 dBFS; release?date; music platform such as Spotify"))
