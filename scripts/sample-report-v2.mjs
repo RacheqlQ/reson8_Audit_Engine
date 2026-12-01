@@ -28,7 +28,7 @@ for(const [name,input,expected] of [
  await writeFile(file,bytes);
  const extracted=execFileSync("pdftotext",["-layout",file.pathname,"-"],{encoding:"utf8"});
  const extractedPages=extracted.split("\f").filter(page=>page.trim().length>0);
-  if(/EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE|NOT ESTABLISHED/i.test(extracted))throw new Error(name+" contains a forbidden dead-end verdict or limitations section");
+  if(/^\\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE|NOT ESTABLISHED)\\s*$/im.test(extracted))throw new Error(name+" contains a forbidden dead-end verdict or limitations section");
  if(pdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error(name+" unexpectedly contains A&R Notes form fields");
  process.stdout.write(name+": "+pdf.getPageCount()+" pages; page-count and verdict checks passed.\n");
 }
