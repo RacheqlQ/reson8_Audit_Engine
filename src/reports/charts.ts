@@ -106,7 +106,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
  return heights;
 }
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
- if(kind==="constellation")return 218+constellationLabelRowHeights(rows,width).reduce((sum,height)=>sum+height,0);
+ if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(1,4),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
  if(kind==="layers")return 180;if(kind==="tension")return 205;
  if(kind==="sonic")return 340;
@@ -517,9 +517,9 @@ function drawBars(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typ
 const CONSTELLATION_LANE_COLORS=[rgb(91/255,70/255,246/255),rgb(217/255,119/255,6/255),rgb(13/255,148/255,136/255),rgb(225/255,29/255,72/255)];
 export function constellationLaneColor(index:number){return CONSTELLATION_LANE_COLORS[((Math.trunc(index)%4)+4)%4]!;}
 function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const visibleRows=rows.slice(0,4),labelHeights=constellationLabelRowHeights(visibleRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
+ const visibleRows=rows.slice(0,4),adjacentRows=visibleRows.slice(1);
+ const labelHeights=constellationLabelRowHeights(adjacentRows,g.width),labelTotal=labelHeights.reduce((sum,value)=>sum+value,0);
  const cx=g.x+g.width/2,graphBottom=g.contentBottom+labelTotal+10,cy=graphBottom+56,radiusX=Math.min(g.width*.2,88),radiusY=38;
- const adjacentRows=visibleRows.slice(1);
  const nodes=adjacentRows.map((row,i)=>{
   const angle=-Math.PI/2+i*2*Math.PI/Math.max(adjacentRows.length,3),px=cx+Math.cos(angle)*radiusX,py=cy+Math.sin(angle)*radiusY;
   return {row,i,x:px,y:py,color:constellationLaneColor(i+1)};
@@ -532,8 +532,9 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  });
  if(adjacentRows.length>0){
   solidNode(p,cx,cy,23,constellationLaneColor(0));
-  const primaryLabel="PRIMARY";
-  text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
+  const primaryLabel=cleanConstellationLabel(shown(visibleRows[0]?.value??visibleRows[0]?.label??"Primary lane"));
+  const primaryLines=wrap(primaryLabel,b,4.6,40).slice(0,3);
+  primaryLines.forEach((line,lineIndex)=>text(p,line,cx-b.widthOfTextAtSize(line,4.6)/2,cy+(primaryLines.length-1)*2.7-2-lineIndex*5.4,b,4.6,C.white));
  }else{
   solidNode(p,cx,cy,23,constellationLaneColor(0));
   text(p,"No adjacent lanes",cx-b.widthOfTextAtSize("No adjacent lanes",4.8)/2,cy-2,b,4.8,C.white);
@@ -542,11 +543,11 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  // duplicate node captions prevents labels from colliding with legend rows.
  nodes.forEach(node=>solidNode(p,node.x,node.y,15,node.color));
  // Four-item, two-column legend uses the exact same lane colors as the nodes.
- visibleRows.forEach((row,i)=>{
+ adjacentRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
   const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
-  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:constellationLaneColor(i)});
+  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:constellationLaneColor(i+1)});
   const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
   lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
  });
