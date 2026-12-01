@@ -591,7 +591,8 @@ function sections(i:AuditReportInput):Section[]{
   ? playlistDiscovery.outcomes.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))) : [];
  const playlistOutcomeStatusLines=playlistOutcomes.flatMap((outcome)=>{
   const key=text(outcome.provider),provider=key==="spotify"?"Spotify":key==="apple_music"?"Apple Music":key;
-  const status=text(outcome.status),reason=text(outcome.reason)||"No provider reason was supplied.";
+  const status=text(outcome.status),rawReason=text(outcome.reason)||"No provider reason was supplied.";
+  const reason=sanitizePublicReportLine(rawReason)||"A music-platform search could not be completed.";
   if(status==="unavailable"||status==="not_configured")return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
   if(status==="partial")return [provider+" playlist search partially available: "+reason];
   return [];
