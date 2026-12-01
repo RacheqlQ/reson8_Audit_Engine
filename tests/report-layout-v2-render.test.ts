@@ -1,10 +1,34 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, normalizeCircleNote, normalizePdfText, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, formatSnapshotTime, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
+
+describe("Page 3 timestamp and transition ledger formatting", () => {
+  it("formats every timeline timestamp as mm:ss", () => {
+    expect(formatSnapshotTime(2)).toBe("0:02");
+    expect(formatSnapshotTime(62)).toBe("1:02");
+    expect(formatSnapshotTime(122.9)).toBe("2:02");
+  });
+
+  it("rebuilds chronological T1..Tn transitions from the canonical section boundaries", () => {
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 8 },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 42 },
+      { label: "Chorus 1", startSeconds: 42, endSeconds: 82 },
+    ];
+    const transitions = normalizeTransitions([
+      { id: "T9", timestampSeconds: 42.1, fromLabel: "stale", toLabel: "stale", reason: "Energy rise" },
+      { id: "T8", timestampSeconds: 8.1, reason: "Vocal re-entry" },
+    ], sections);
+    expect(transitions.map(item => [item.id, item.timestampSeconds, item.fromLabel, item.toLabel])).toEqual([
+      ["T1", 8, "Intro", "Verse 1"],
+      ["T2", 42, "Verse 1", "Chorus 1"],
+    ]);
+  });
+});
 
 describe("PDF text normalization regressions", () => {
   it("repairs known mojibake spacing and duplicated or mistyped report words", () => {
