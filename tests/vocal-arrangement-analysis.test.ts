@@ -273,6 +273,9 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.vocalF0RangeHz).not.toBeNull();
     expect(result.inferredSections.length).toBeGreaterThan(0);
     expect(result.detectedTransitions.length).toBeGreaterThanOrEqual(0);
+    expect(result.energyOverTime.length).toBeGreaterThan(1);
+    expect(result.energyOverTime[0]!.timeSeconds).toBeLessThan(result.energyOverTime.at(-1)!.timeSeconds);
+    expect(result.energyOverTime.every(point => Number.isFinite(point.value))).toBe(true);
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);
   });
 
