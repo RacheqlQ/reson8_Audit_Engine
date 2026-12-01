@@ -87,8 +87,10 @@ const renderedTransitionMarkers=[...page3.matchAll(/\bT(\d+)\b/g)].map(match=>Nu
 if(expectedTransitions.length!==expectedSections.length-1||renderedTransitionMarkers.length!==expectedTransitions.length||renderedTransitionMarkers.some((marker,index)=>marker!==index+1))throw new Error("Page 3 must render each normalized section-boundary transition exactly once (T1…Tn); PDF text extraction order is not a visual chronology guarantee.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
-const vocalProvenanceCount=(philloFullText.match(/Signal-derived from the uploaded stereo master/g)||[]).length;
-if(vocalProvenanceCount!==1)throw new Error("The report must contain one concise uploaded-master vocal provenance caption.");
+const vocalProvenanceCaption="Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.";
+const vocalProvenanceCount=(philloFullText.match(new RegExp(vocalProvenanceCaption.replace(/[.*+?^${}()|[\\]\\]/g,"\\const vocalProvenanceCount=(philloFullText.match(/Signal-derived from the uploaded stereo master/g)||[]).length;
+if(vocalProvenanceCount!==1)throw new Error("The report must contain one concise uploaded-master vocal provenance caption.");"),"g"))||[]).length;
+if(vocalProvenanceCount!==1)throw new Error("The report must contain exactly one concise provisional uploaded-mixed-master provenance caption.");
 if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
 if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");
