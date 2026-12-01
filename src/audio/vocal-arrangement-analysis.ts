@@ -450,7 +450,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const terminalCoda=!!finalItem&&trailingItems.length>0&&trailingItems.length<=4&&trailingItems.every(item=>
    item.section.label==="Outro"||item.activity<=.1||item.energy<=finalItem.energy-3);
   const closesSong=!!finalItem&&(finalItem.index===closingIndex||
-   (trailingItems.length>0&&trailingItems.length<=2&&
+   (trailingItems.length>0&&trailingItems.length<=4&&
     (trailingItems.every(item=>item.section.label==="Outro")||terminalCoda)));
   if(closesSong&&finalItem)finalItem.section.label="Final Chorus";
  }
