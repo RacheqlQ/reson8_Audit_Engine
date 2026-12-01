@@ -49,6 +49,27 @@ function vibratoTone(fundamentalHz: number, seconds: number, sampleRate = 16_000
   return samples;
 }
 
+function formantVibratoTone(fundamentalHz: number, seconds: number, sampleRate = 16_000): Float32Array {
+  const samples = new Float32Array(Math.floor(seconds * sampleRate));
+  for (let i = 0; i < samples.length; i++) {
+    const time = i / sampleRate;
+    const vowelMotion = 0.5 + 0.5 * Math.sin(2 * Math.PI * 2.6 * time);
+    const harmonics = [
+      0.7 + 0.25 * vowelMotion,
+      0.3 + 0.5 * (1 - vowelMotion),
+      0.25 + 0.3 * vowelMotion,
+      0.15 + 0.35 * (1 - vowelMotion),
+      0.1 + 0.2 * vowelMotion,
+    ];
+    const phase = 2 * Math.PI * fundamentalHz * time +
+      2 * Math.PI * 5.2 * 0.004 * Math.sin(2 * Math.PI * 5.2 * time);
+    samples[i] = harmonics.reduce((sum, amplitude, index) =>
+      sum + amplitude * Math.sin((index + 1) * phase), 0
+    ) * 0.055;
+  }
+  return samples;
+}
+
 describe("in-process vocal and arrangement signal analysis", () => {
   it("retains up to 1024 evenly distributed measured RMS samples across the full analysis duration", async () => {
     const { buildMeasuredEnergyEnvelope } = await import("../src/audio/vocal-arrangement-analysis.js");
@@ -371,7 +392,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
   it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
     const sampleRate = 16_000;
     const seconds = 4;
-    const vocal = vibratoTone(220, seconds, sampleRate);
+    const vocal = formantVibratoTone(220, seconds, sampleRate);
     const backing = new Float32Array(vocal.length);
     for (let i = 0; i < backing.length; i++) {
       const time = i / sampleRate;
