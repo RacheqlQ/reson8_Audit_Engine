@@ -708,8 +708,25 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   // neighboring candidates as weak evidence; it never treats F0 as voice identity.
   const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
     Math.floor(index*(windows.length-1)/Math.max(1,Math.min(MAX_PITCH_FRAMES,windows.length)-1)));
-  const pitchByIndex=new Map<number,number>();
-  for(const index of sampledIndices){const hz=frameF0(mono,index*HOP_SIZE,rate);if(hz!==null&&hz>=70&&hz<=500)pitchByIndex.set(index,hz);}
+  const sampledPitchByIndex=new Map<number,number>();
+  for(const index of sampledIndices){const hz=frameF0(mono,index*HOP_SIZE,rate);if(hz!==null&&hz>=70&&hz<=500)sampledPitchByIndex.set(index,hz);}
+  // Pitch extraction is intentionally bounded, but the scorer operates on every
+  // FFT hop. Interpolate only across short, supported gaps so neighboring-window
+  // continuity sees the measured contour instead of treating unsampled hops as
+  // missing F0. Long gaps remain unknown rather than being bridged speculatively.
+  const pitchByIndex=new Map<number,number>(sampledPitchByIndex);
+  const maxInterpolationGap=Math.max(1,Math.ceil(.35*rate/HOP_SIZE));
+  const pitchAnchors=[...sampledPitchByIndex.entries()].sort((a,b)=>a[0]-b[0]);
+  for(let anchor=0;anchor<pitchAnchors.length-1;anchor++){
+    const [leftIndex,leftHz]=pitchAnchors[anchor]!,[rightIndex,rightHz]=pitchAnchors[anchor+1]!;
+    const gap=rightIndex-leftIndex;
+    if(gap<=1||gap>maxInterpolationGap)continue;
+    const leftMidi=69+12*Math.log2(leftHz/440),rightMidi=69+12*Math.log2(rightHz/440);
+    for(let index=leftIndex+1;index<rightIndex;index++){
+      const fraction=(index-leftIndex)/gap;
+      pitchByIndex.set(index,440*Math.pow(2,(leftMidi+(rightMidi-leftMidi)*fraction-69)/12));
+    }
+  }
   const scored=scoreVocalWindows(windows.map((window,index)=>({
     startSec:window.startSeconds,endSec:window.endSeconds,rmsDb:window.rmsDbfs,
     midBandEnergyRatio:window.midBandRatio,midBandRmsDb:window.midBandRmsDbfs,
