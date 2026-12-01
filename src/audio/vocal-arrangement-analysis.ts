@@ -717,7 +717,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
-  })),{vocalThreshold:.48});
+  })));
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
