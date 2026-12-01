@@ -196,7 +196,7 @@ export interface AudioAnalysisWindow {
   midBandEnergyRatio?: number | null; midBandRmsDb?: number | null;
   harmonicity?: number | null; hnrDb?: number | null;
   spectralCentroidHz?: number | null; spectralRolloffHz?: number | null;
-  spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; f0Hz?: number | null;
+  spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; mfcc?: number[] | null; f0Hz?: number | null;
   f0Confidence?: number | null; syllabicModulationHz?: number | null;
   syllabicModulationDepth?: number | null; transientRatio?: number | null;
 }
@@ -204,7 +204,7 @@ export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vo
 export interface ScoredVocalWindow {
   index: number; startSec: number; endSec: number; vocalScore: number; score: number;
   classification: VocalWindowVerdict;
-  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
+  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
   evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
 }
@@ -271,8 +271,19 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // independent articulation evidence; static harmonic instruments stay low.
     const localContrastMotion=localContrastLevels.length>=3
       ?clamp((Math.max(...localContrastLevels)-Math.min(...localContrastLevels)-.5)/5,0,1):0;
-    const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
-      .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
+    // Compare loudness-normalized MFCC shape (excluding coefficient 0) over
+    // nearby hops. This retains changing harmonic/formant balance when a steady
+    // accompaniment masks the lead's amplitude envelope; static pads remain near zero.
+    const currentShape=Array.isArray(win.mfcc)&&win.mfcc.length>1?win.mfcc.slice(1):null;
+    const shapeDistances=currentShape?localWindow
+      .filter((item,localIndex)=>Math.abs(Math.max(0,index-8)+localIndex-index)>=2&&
+        Math.abs(Math.max(0,index-8)+localIndex-index)<=8&&Array.isArray(item.mfcc)&&item.mfcc.length>1)
+      .map(item=>cosineDistance(currentShape,item.mfcc!.slice(1))):[];
+    const spectralShapeMotion=shapeDistances.length
+      ?clamp(Math.max(...shapeDistances)/.12,0,1):0;
+    const localArticulation=clamp(.16*fluxNorm+.12*clamp(deltaRms,0,1)+
+      .12*clamp(deltaCentroid,0,1)+.24*localMidSwing+.16*localContrastMotion+
+      .2*spectralShapeMotion,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
     const directMod=finiteValue(modulationHz)&&modulationHz>=1.8&&modulationHz<=7.5
       ?clamp(1-Math.abs(modulationHz-4.2)/3.5,0,1)*(.4+.6*modulationDepth):0;
@@ -287,12 +298,13 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const steadyEnvelope=(!prev||!finiteValue(prev.rmsDb)||Math.abs(rms-prev.rmsDb)<2)&&
       (!next||!finiteValue(next.rmsDb)||Math.abs(next.rmsDb-rms)<2);
     const lowFlux=flux<.12,lowModulation=syllabicScore<.25;
+    const corroboratedArticulation=syllabicScore>=.2||spectralShapeMotion>=.32;
     let instrumentPenalty=0;
-    if(lowFlux&&lowModulation&&steadyEnvelope)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
+    if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
     // is not syllabic articulation and must not turn a sustained instrument into vocals.
-    if(harmonicity>=.9&&f0Smoothness>=.6&&syllabicScore<.15&&steadyEnvelope)instrumentPenalty+=.35;
-    if(harmonicity>=.72&&flux<.01&&syllabicScore<.22&&steadyEnvelope)instrumentPenalty+=.32;
+    if(harmonicity>=.9&&f0Smoothness>=.6&&syllabicScore<.15&&steadyEnvelope&&spectralShapeMotion<.32)instrumentPenalty+=.35;
+    if(harmonicity>=.72&&flux<.01&&syllabicScore<.22&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
     const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
     if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
     if(bandRatio>.45&&f0Smoothness<.2&&syllabicScore<.22)instrumentPenalty+=.14;
@@ -300,7 +312,9 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     instrumentPenalty=clamp(instrumentPenalty,0,1);
     const score=silent?0:clamp(.34*syllabicScore+.30*f0Smoothness+.22*harmonicFormantScore+.14*bandRatio-instrumentPenalty,0,1);
     let verdict:VocalWindowVerdict="non_vocal";
-    if(!silent&&score>=vocalThreshold&&(f0InRegister||syllabicScore>=.45))verdict="vocal_like";
+    const corroboratedMixedLead=!silent&&f0InRegister&&f0Smoothness>=.5&&
+      (syllabicScore>=.2||spectralShapeMotion>=.32)&&score>=.44;
+    if(!silent&&((score>=vocalThreshold&&(f0InRegister||syllabicScore>=.45))||corroboratedMixedLead))verdict="vocal_like";
     else if(!silent&&score>=ambiguousThreshold)verdict="ambiguous_instrument";
     // A narrow-band bowed/synth sustain can have modest mid-band energy and a
     // low composite score after the instrument penalty. Preserve it as
@@ -319,7 +333,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       components:{
         bandAndHarmonic:rounded(.4*harmonicity+.6*bandRatio),
         syllabicModulation:rounded(syllabicScore),pitchContourMotion:rounded(f0Smoothness),
-        spectralShape:rounded(harmonicFormantScore),instrumentPenalty:rounded(instrumentPenalty),
+        spectralShape:rounded(harmonicFormantScore),spectralShapeMotion:rounded(spectralShapeMotion),instrumentPenalty:rounded(instrumentPenalty),
         f0Smoothness:rounded(f0Smoothness),harmonicFormantScore:rounded(harmonicFormantScore)
       },
       evidence:{f0InRegister, f0Smoothness:rounded(f0Smoothness),syllabicScore:rounded(syllabicScore),
@@ -756,6 +770,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     spectralContrastSpread:window.spectralContrast?.length?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
+    mfcc:window.mfcc??null,
     f0Hz:pitchByIndex.get(index)??null
   })));
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
