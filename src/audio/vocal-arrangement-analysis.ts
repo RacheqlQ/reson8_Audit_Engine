@@ -333,13 +333,22 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  const numberRepeated=(cluster:{items:typeof inner},role:"chorus"|"verse")=>{
   const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
   ordered.forEach((item,index)=>{
-   item.section.label=role==="chorus"
-    ?(index===ordered.length-1?"Final Chorus":"Chorus "+(index+1))
-    :"Verse "+(index+1);
+   item.section.label=role==="chorus"?"Chorus "+(index+1):"Verse "+(index+1);
   });
  };
  if(chorusCluster)numberRepeated(chorusCluster,"chorus");
  if(verseCluster)numberRepeated(verseCluster,"verse");
+ // "Final Chorus" is a closing-form designation, not simply the last member
+ // of any repeated timbral family. Require the last chorus to occupy the
+ // closing structural slot (or immediately precede a separately detected Outro).
+ if(chorusCluster){
+  const chorusItems=[...chorusCluster.items].sort((a,b)=>a.index-b.index);
+  const finalItem=chorusItems.at(-1);
+  const closingIndex=entries.length-1;
+  const closesSong=!!finalItem&&(finalItem.index===closingIndex||
+   (finalItem.index===closingIndex-1&&entries[closingIndex]?.section.label==="Outro"));
+  if(closesSong&&finalItem)finalItem.section.label="Final Chorus";
+ }
 
  for(const item of inner){
   if(item.section.label!=="Section "+(item.index+1))continue;
