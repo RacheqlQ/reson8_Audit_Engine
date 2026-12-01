@@ -6,6 +6,13 @@ import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLin
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
+describe("PDF text normalization regressions", () => {
+  it("repairs known mojibake spacing and duplicated or mistyped report words", () => {
+    expect(normalizePdfText("1.33?kHz; Nov?29 vs. Nov?30; distri distribution; Tums possible"))
+      .toBe("1.33 kHz; Nov 29 vs. Nov 30; distribution; Turns possible");
+  });
+});
+
 describe("evidence-led proposed arrangement contour", () => {
   it("uses measured section energy rather than a fixed genre-index intensity template", () => {
     const input = structuredClone(philloAuditInput) as any;
