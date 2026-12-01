@@ -405,7 +405,6 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
     const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    console.info("DSP_COMPARE_MASKED_VIBRATO");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.activeWindowCount).toBeGreaterThan(0);
   });
@@ -417,7 +416,6 @@ describe("in-process vocal and arrangement signal analysis", () => {
     // with a sung vowel. The zero-cost mixed-master proxy cannot identify its source.
     const instrumental = vibratoTone(220, seconds, sampleRate);
     const result = analyzeVocalArrangement(instrumental, sampleRate, 1);
-    console.info("DSP_COMPARE_BOWED");
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
@@ -441,7 +439,6 @@ describe("in-process vocal and arrangement signal analysis", () => {
     }
     const mixedMaster = Float32Array.from(vocal, (value, index) => value + backing[index]!);
     const result = analyzeVocalArrangement(mixedMaster, sampleRate, 1);
-    console.info("DSP_COMPARE_DENSE_SUNG");
     expect(result.vocalPresencePct).toBeGreaterThan(0);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
