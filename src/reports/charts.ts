@@ -97,7 +97,6 @@ export function constellationLabelLineCount(row:ChartRow,width:number):number{
  return Math.max(1,Math.ceil(label.length/Math.max(8,Math.floor(columnWidth/8.5))));
 }
 function cleanConstellationLabel(value:string):string{return value.replace(/\s*\((?:fixture|hypothesis)\b[^)]*\)\s*/gi,"").replace(/\s+/g," ").trim();}
-function compactConstellationNodeLabel(value:string):string{const clean=cleanConstellationLabel(value);if(clean.length<=18)return clean;const boundary=clean.lastIndexOf(" ",18);return clean.slice(0,boundary>9?boundary:18).trim();}
 function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
  const heights:number[]=[];
  for(let index=0;index<Math.min(5,rows.length);index+=2){
@@ -533,7 +532,7 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  });
  if(adjacentRows.length>0){
   solidNode(p,cx,cy,23,constellationLaneColor(0));
-  const primaryLabel=compactConstellationNodeLabel(shown(visibleRows[0]?.value));
+  const primaryLabel="PRIMARY";
   text(p,primaryLabel,cx-b.widthOfTextAtSize(primaryLabel,4.8)/2,cy-2,b,4.8,C.white);
  }else{
   solidNode(p,cx,cy,23,constellationLaneColor(0));
