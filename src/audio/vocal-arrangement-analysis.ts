@@ -59,7 +59,7 @@ const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 500;
 
-export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 256): Array<{ timeSeconds: number; value: number }> {
+export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 1024): Array<{ timeSeconds: number; value: number }> {
   const valid = windows.filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) && window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs));
   if (!valid.length) return [];
   const count = Math.min(valid.length, Math.max(2, Math.floor(maxPoints)));
