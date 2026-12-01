@@ -460,6 +460,8 @@ describe("composite vocal-window scoring", () => {
     }));
     const staticPad = Array.from({ length: 5 }, (_, index) => ({
       ...vocal[index]!, midBandRmsDb: -22, spectralFlux: 0.0001,
+      // A static pad must not inherit the vocal fixture's measured modulation metadata.
+      syllabicModulationHz: null, syllabicModulationDepth: null,
       f0Hz: 220, harmonicity: 0.92,
     }));
     const vocalScores = scoreVocalWindows(vocal);
