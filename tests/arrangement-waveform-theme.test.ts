@@ -5,14 +5,15 @@ import { getArrangementIdentityColor } from "../src/reports/v2/render.js";
 describe("Reson8 arrangement waveform palette", () => {
   it("maps provisional musical roles to the requested semantic palette", () => {
     expect(getArrangementIdentityColor("Intro")).toBe("intro");
-    expect(getArrangementSectionColor("Verse 1")).toBe("verse");
-    expect(getArrangementSectionColor("Pre-Chorus")).toBe("preChorus");
-    expect(getArrangementSectionColor("Chorus 1")).toBe("chorus");
-    expect(getArrangementSectionColor("Final Chorus")).toBe("finalChorus");
-    expect(getArrangementSectionColor("Bridge")).toBe("bridge");
-    expect(getArrangementSectionColor("Interlude")).toBe("bridge");
-    expect(getArrangementSectionColor("Breakdown")).toBe("instrumental");
-    expect(getArrangementSectionColor("Outro")).toBe("outro");
+    expect(getArrangementIdentityColor("Verse 1")).toBe("verse");
+    expect(getArrangementIdentityColor("Pre-Chorus")).toBe("preChorus");
+    expect(getArrangementIdentityColor("Chorus 1")).toBe("chorus");
+    expect(getArrangementIdentityColor("Final Chorus")).toBe("finalChorus");
+    expect(getArrangementIdentityColor("Bridge")).toBe("bridge");
+    expect(getArrangementIdentityColor("Interlude")).toBe("bridge");
+    expect(getArrangementIdentityColor("Breakdown")).toBe("instrumental");
+    expect(getArrangementIdentityColor("Outro")).toBe("outro");
+    expect(getArrangementIdentityColor("Final Chorus")).not.toBe(getArrangementIdentityColor("Chorus"));
   });
 });
 
