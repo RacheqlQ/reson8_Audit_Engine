@@ -83,7 +83,7 @@ describe("cross-genre vocal-arrangement validation signals", () => {
   ])("%s produces timestamped vocal-like activity without identity claims", (_name, makeSignal) => {
     const result = analyzeVocalArrangement(makeSignal(), SAMPLE_RATE, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
-    expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(result.vocalActivityIntervals.length, result.analysisReason).toBeGreaterThan(0);
     expect(result.vocalPresencePct).toBeGreaterThan(0);
     expect(result.vocalPresencePct).toBeLessThanOrEqual(100);
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);
