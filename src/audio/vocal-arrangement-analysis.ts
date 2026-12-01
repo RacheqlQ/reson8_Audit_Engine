@@ -753,6 +753,13 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
   })));
+  if(durationSeconds>=3.9&&durationSeconds<=4.1){
+    console.log("VOCAL_SCORE_DIAGNOSTIC",JSON.stringify({
+      count:scored.length,verdicts:scored.reduce((out,item)=>{out[item.verdict]=(out[item.verdict]??0)+1;return out;},{} as Record<string,number>),
+      top:[...scored].sort((a,b)=>b.score-a.score).slice(0,5),
+      raw:windows.filter((_,index)=>pitchByIndex.has(index)).slice(0,5).map(w=>({rms:w.rmsDbfs,mid:w.midBandRatio,midDb:w.midBandRmsDbfs,harm:w.harmonicity,flux:w.spectralFlux,centroid:w.spectralCentroidHz,rolloff:w.spectralRolloffHz,mod:w.syllabicModulationHz,depth:w.syllabicModulationDepth}))
+    }));
+  }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
