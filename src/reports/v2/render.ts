@@ -517,9 +517,12 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
 }
 function safeProviderReason(value:unknown):string {
  const reason=typeof value==="string"?value.toLowerCase():"";
+ const status=reason.match(/\bhttp\s*(\d{3})\b/)?.[1];
+ if(status==="401"||status==="403")return "HTTP "+status+": the provider connection needs authorization.";
+ if(status==="429"||/rate.?limit|too many requests/.test(reason))return (status?"HTTP "+status+": ":"")+"the provider rate limit was reached.";
+ if(status&&Number(status)>=500)return "HTTP "+status+": the provider service returned an error.";
  if(/not configured|missing.{0,24}(?:credential|api key)|api key.{0,24}missing/.test(reason))return "provider credentials are not configured.";
  if(/timeout|timed out|deadline exceeded/.test(reason))return "the provider did not respond in time.";
- if(/rate.?limit|\b429\b|too many requests/.test(reason))return "the provider rate limit was reached.";
  if(/unauthori[sz]ed|\b401\b|\b403\b|invalid.{0,16}credential/.test(reason))return "the provider connection needs authorization.";
  if(/\b5\d\d\b|server error|service unavailable/.test(reason))return "the provider service returned an error.";
  if(/network|fetch failed|econn|enotfound|connection refused/.test(reason))return "the provider could not be reached.";
