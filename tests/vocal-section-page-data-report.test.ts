@@ -22,6 +22,21 @@ describe("PDF copy normalization and provider diagnostics", () => {
       .toBe("Vocal presence detected; RMS -18.7 dBFS; release-date; music platforms such as Spotify");
   });
 
+  it("preserves the report's explicit provider-availability disclosure", () => {
+    const lines = buildPlaylistProviderStatusLines({
+      evidence: {
+        playlistDiscovery: {
+          outcomes: [{
+            provider: "spotify",
+            status: "unavailable",
+            reason: "A music-platform search could not be completed.",
+          }],
+        },
+      },
+    } as any);
+    expect(lines.join(" ")).toContain("A music-platform search could not be completed.");
+  });
+
   it("replaces raw provider errors with safe, actionable status language", () => {
     const lines = buildPlaylistProviderStatusLines({
       evidence: {
