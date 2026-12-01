@@ -533,10 +533,11 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
 function safeProviderReason(value:unknown):string {
  const reason=typeof value==="string"?value.toLowerCase():"";
  const status=reason.match(/\bhttp\s*(\d{3})\b/)?.[1];
- if(/music.platform search could not be completed/.test(reason))return (status?"HTTP "+status+": ":"")+"A music-platform search could not be completed.";
- if(status==="401"||status==="403")return "HTTP "+status+": the provider connection needs authorization.";
- if(status==="429"||/rate.?limit|too many requests/.test(reason))return (status?"HTTP "+status+": ":"")+"the provider rate limit was reached.";
- if(status&&Number(status)>=500)return "HTTP "+status+": the provider service returned an error.";
+ const disclosure="A music-platform search could not be completed.";
+ if(status==="401"||status==="403")return disclosure+" HTTP "+status+": the provider connection needs authorization.";
+ if(status==="429"||/rate.?limit|too many requests/.test(reason))return disclosure+(status?" HTTP "+status+": ":" ")+ "the provider rate limit was reached.";
+ if(status&&Number(status)>=500)return disclosure+" HTTP "+status+": the provider service returned an error.";
+ if(/music.platform search could not be completed/.test(reason))return disclosure;
  if(/not configured|missing.{0,24}(?:credential|api key)|api key.{0,24}missing/.test(reason))return "provider credentials are not configured.";
  if(/timeout|timed out|deadline exceeded/.test(reason))return "the provider did not respond in time.";
  if(/unauthori[sz]ed|\b401\b|\b403\b|invalid.{0,16}credential/.test(reason))return "the provider connection needs authorization.";
