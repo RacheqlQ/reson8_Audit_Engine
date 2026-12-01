@@ -194,14 +194,21 @@ export interface AudioAnalysisWindow {
   harmonicity?: number | null; hnrDb?: number | null;
   spectralCentroidHz?: number | null; spectralRolloffHz?: number | null;
   spectralFlux?: number | null; spectralContrast?: number | null; f0Hz?: number | null;
+  f0Confidence?: number | null; syllabicModulationHz?: number | null;
+  syllabicModulationDepth?: number | null; transientRatio?: number | null;
 }
 export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vocal";
 export interface ScoredVocalWindow {
-  index: number; startSec: number; endSec: number; vocalScore: number;
-  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; instrumentPenalty: number };
+  index: number; startSec: number; endSec: number; vocalScore: number; score: number;
+  classification: VocalWindowVerdict;
+  components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
+  evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
 }
-export interface VocalScoringOptions { vocalThreshold?: number; ambiguousThreshold?: number; minPitchMotionHz?: number; }
+export interface VocalScoringOptions {
+  vocalThreshold?: number; ambiguousThreshold?: number; minPitchMotionHz?: number;
+  minF0Hz?: number; maxF0Hz?: number; minActiveRmsDb?: number; maxStepSemitones?: number;
+}
 export interface VocalPhraseOptions { mergeGapSeconds?: number; minimumPhraseSeconds?: number; }
 
 function clamp(v:number,min:number,max:number):number{return Math.max(min,Math.min(max,v));}
@@ -213,67 +220,84 @@ function normRange(val:number|null|undefined,low:number,high:number):number{
 /** Composite mixed-master vocal-likeness scorer. A positive verdict is a proxy, never voice identity. */
 export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalScoringOptions={}):ScoredVocalWindow[]{
   if(!windows.length)return [];
-  const vocalThreshold=options.vocalThreshold??.58,ambiguousThreshold=options.ambiguousThreshold??.36,minPitchMotionHz=options.minPitchMotionHz??6;
-  const fluxValues=windows.map(w=>w.spectralFlux).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
-  const contrastValues=windows.map(w=>w.spectralContrast).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
-  const midRmsValues=windows.map(w=>w.midBandRmsDb).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
+  const vocalThreshold=clamp(options.vocalThreshold??.56,0,1);
+  const ambiguousThreshold=Math.min(vocalThreshold,clamp(options.ambiguousThreshold??.34,0,1));
+  const minPitchMotionHz=Math.max(1,options.minPitchMotionHz??6);
+  const minF0Hz=Math.max(1,options.minF0Hz??75),maxF0Hz=Math.max(minF0Hz,options.maxF0Hz??480);
+  const minActiveRmsDb=options.minActiveRmsDb??-46,maxStepSemitones=Math.max(.1,options.maxStepSemitones??4.5);
+  const finiteValue=(value:number|null|undefined):value is number=>typeof value==="number"&&Number.isFinite(value);
+  const fluxValues=windows.map(w=>w.spectralFlux).filter(finiteValue);
+  const contrastValues=windows.map(w=>w.spectralContrast).filter(finiteValue);
   const medFlux=Math.max(1e-4,median(fluxValues)),medContrast=Math.max(1e-4,median(contrastValues));
-  const medMidRms=midRmsValues.length?median(midRmsValues):-32;
+  const adjacent=(a:AudioAnalysisWindow|undefined,b:AudioAnalysisWindow)=>!!a&&
+    Math.abs(a.endSec-b.startSec)<=Math.max(.12,(b.endSec-b.startSec)*.2);
   return windows.map((win,index)=>{
-    const prev=index>0?windows[index-1]!:null,next=index+1<windows.length?windows[index+1]!:null;
-    const bandRatioScore=normRange(win.midBandEnergyRatio,.06,.45);
-    const midRmsScore=normRange(win.midBandRmsDb??win.rmsDb,Math.min(-48,medMidRms-10),Math.max(-14,medMidRms+6));
-    const harmonicScore=typeof win.harmonicity==="number"&&Number.isFinite(win.harmonicity)?clamp(win.harmonicity,0,1):.5;
-    const hnrScore=normRange(win.hnrDb,-2,16);
-    const bandAndHarmonic=bandRatioScore*.25+midRmsScore*.2+harmonicScore*.3+hnrScore*.25;
-    const neighborFlux=median([prev?.spectralFlux,win.spectralFlux,next?.spectralFlux].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)));
-    const fluxRatio=neighborFlux/medFlux;
-    const fluxModScore=fluxRatio<=.25?.15:fluxRatio<=1.8?clamp((fluxRatio-.25)/1.55,.2,1):clamp(1-(fluxRatio-1.8)/2.2,.25,.85);
-    const neighborMidRms=[prev?.midBandRmsDb,win.midBandRmsDb,next?.midBandRmsDb].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
-    const localMidSwingDb=neighborMidRms.length>=2?Math.max(...neighborMidRms)-Math.min(...neighborMidRms):2;
-    const syllabicSwingScore=localMidSwingDb<.6?.15:clamp((localMidSwingDb-.6)/8,.25,1);
-    const longWindow=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9));
-    const longLevels=longWindow.map(w=>w.midBandRmsDb).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
-    const longSwingDb=longLevels.length>=5?Math.max(...longLevels)-Math.min(...longLevels):0;
-    const longEnvelope=longLevels.map(value=>Math.pow(10,value/20));
-    const envelopeMean=longEnvelope.reduce((sum,value)=>sum+value,0)/Math.max(1,longEnvelope.length);
-    const envelopeStd=Math.sqrt(longEnvelope.reduce((sum,value)=>sum+(value-envelopeMean)**2,0)/Math.max(1,longEnvelope.length));
-    const envelopeVariationScore=clamp((envelopeMean>1e-12?envelopeStd/envelopeMean:0)-.004,0,.025)/.025;
-    const longEnvelopeScore=Math.max(clamp((longSwingDb-.4)/3,0,1),envelopeVariationScore);
-    const syllabicModulation=fluxModScore*.3+syllabicSwingScore*.2+longEnvelopeScore*.5;
-    const localF0s=[prev?.f0Hz,win.f0Hz,next?.f0Hz].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=70&&v<=500);
-    let pitchContourMotion=.45;
-    if(localF0s.length>=2){const spread=Math.max(...localF0s)-Math.min(...localF0s);pitchContourMotion=spread<1?.35:clamp(.4+(spread/Math.max(1,minPitchMotionHz*3))*.6,.4,1);}
-    else if(localF0s.length===1)pitchContourMotion=.25;
-    const centroid=win.spectralCentroidHz,rolloff=win.spectralRolloffHz;
-    const centroidScore=typeof centroid==="number"&&Number.isFinite(centroid)?centroid>=250&&centroid<=3400?1-Math.abs(centroid-1450)/2200:.2:.5;
-    const rolloffScore=typeof rolloff==="number"&&Number.isFinite(rolloff)?rolloff>=500&&rolloff<=5500?clamp(1-Math.max(0,rolloff-3400)/3500,.35,1):.25:.5;
-    const contrastScore=typeof win.spectralContrast==="number"&&Number.isFinite(win.spectralContrast)?clamp(win.spectralContrast/medContrast*.65,.2,1):.5;
-    const spectralShape=clamp(centroidScore,.15,1)*.4+rolloffScore*.3+contrastScore*.3;
+    const validTime=finiteValue(win.startSec)&&finiteValue(win.endSec)&&win.endSec>win.startSec;
+    const rms=finiteValue(win.rmsDb)?win.rmsDb:-120;
+    const prevRaw=index>0?windows[index-1]:undefined,nextRaw=index+1<windows.length?windows[index+1]:undefined;
+    const prev=adjacent(prevRaw,win)?prevRaw:undefined,next=adjacent(win,nextRaw)?nextRaw:undefined;
+    const silent=!validTime||rms<minActiveRmsDb;
+    const f0=finiteValue(win.f0Hz)?win.f0Hz:0;
+    const f0InRegister=f0>=minF0Hz&&f0<=maxF0Hz;
+    const midi=(hz:number)=>69+12*Math.log2(hz/440);
+    const pitchSteps=[prev?.f0Hz,next?.f0Hz].filter((value):value is number=>finiteValue(value)&&value>=minF0Hz&&value<=maxF0Hz)
+      .map(value=>Math.abs(midi(f0)-midi(value))).filter(()=>f0InRegister);
+    const avgStep=pitchSteps.length?pitchSteps.reduce((sum,value)=>sum+value,0)/pitchSteps.length:0;
+    const confidence=clamp(finiteValue(win.f0Confidence)?win.f0Confidence:.65,0,1);
+    const f0Smoothness=f0InRegister
+      ?pitchSteps.length?clamp((avgStep<=maxStepSemitones?1-(avgStep/(maxStepSemitones*1.35))*.45:Math.max(0,.55-(avgStep-maxStepSemitones)*.12))*(.5+.5*confidence),0,1)
+      :.45*confidence
+      :0;
+    const flux=finiteValue(win.spectralFlux)?Math.max(0,win.spectralFlux):0;
+    const fluxNorm=clamp(flux/.45,0,1);
+    const deltaRms=Math.max(
+      prev&&finiteValue(prev.rmsDb)?Math.abs(rms-prev.rmsDb)/8:0,
+      next&&finiteValue(next.rmsDb)?Math.abs(next.rmsDb-rms)/8:0
+    );
+    const deltaCentroid=Math.max(
+      prev&&finiteValue(prev.spectralCentroidHz)&&finiteValue(win.spectralCentroidHz)?Math.abs(win.spectralCentroidHz-prev.spectralCentroidHz)/900:0,
+      next&&finiteValue(next.spectralCentroidHz)&&finiteValue(win.spectralCentroidHz)?Math.abs(next.spectralCentroidHz-win.spectralCentroidHz)/900:0
+    );
+    const localArticulation=clamp(.45*fluxNorm+.3*clamp(deltaRms,0,1)+.25*clamp(deltaCentroid,0,1),0,1);
+    const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
+    const directMod=finiteValue(modulationHz)&&modulationHz>=1.8&&modulationHz<=7.5
+      ?clamp(1-Math.abs(modulationHz-4.2)/3.5,0,1)*(.4+.6*modulationDepth):0;
+    const syllabicScore=directMod>0?clamp(.65*directMod+.35*localArticulation,0,1):localArticulation;
+    const harmonicity=clamp(finiteValue(win.harmonicity)?win.harmonicity:.5,0,1);
+    const centroid=win.spectralCentroidHz;
+    const centroidFit=finiteValue(centroid)&&centroid>=320&&centroid<=3600?1:.35;
+    const contrast=finiteValue(win.spectralContrast)?win.spectralContrast:medContrast;
+    const contrastScore=clamp(contrast/25,0,1);
+    const harmonicFormantScore=clamp(.4*harmonicity+.35*centroidFit+.25*contrastScore,0,1);
+    const bandRatio=clamp(finiteValue(win.midBandEnergyRatio)?win.midBandEnergyRatio:0,0,1);
+    const steadyEnvelope=(!prev||!finiteValue(prev.rmsDb)||Math.abs(rms-prev.rmsDb)<2)&&
+      (!next||!finiteValue(next.rmsDb)||Math.abs(next.rmsDb-rms)<2);
+    const lowFlux=flux<.12,lowModulation=syllabicScore<.25;
     let instrumentPenalty=0;
-    if(harmonicScore>=.65&&(fluxRatio<.45||neighborFlux<.002)&&localMidSwingDb<1.2&&pitchContourMotion<=.35&&longEnvelopeScore<.15)instrumentPenalty+=.5;
-    // When the sampled pitch track is absent, do not treat the mixed-master
-    // periodicity as positive vocal evidence. Sustained chordal beds commonly
-    // have high harmonicity/HNR but lack syllabic envelope and spectral motion.
-    const staticHarmonicBed=(localF0s.length===0||pitchContourMotion<=.35)&&harmonicScore>=.72&&
-      (neighborFlux<.01||fluxRatio<.35)&&localMidSwingDb<1.8&&longEnvelopeScore<.22;
-    if(staticHarmonicBed)instrumentPenalty+=.48;
-    // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
-    // articulation is instrument-overlap evidence (e.g. bowed strings).
-    if(harmonicScore>=.9&&pitchContourMotion>=.6&&longEnvelopeScore<.15&&localMidSwingDb<1.2)instrumentPenalty+=.35;
-    if(typeof rolloff==="number"&&rolloff>4800&&harmonicScore<.45)instrumentPenalty+=.22;
-    if((win.midBandEnergyRatio??1)<.06||(win.midBandRmsDb??-30)<-48)instrumentPenalty+=.2;
-    instrumentPenalty=clamp(instrumentPenalty,0,.65);
-    const raw=bandAndHarmonic*.32+syllabicModulation*.28+pitchContourMotion*.18+spectralShape*.22-instrumentPenalty;
-    const vocalScore=Number(clamp(raw,0,1).toFixed(3));
-    const inVocalBand=(typeof centroid==="number"&&centroid>=250&&centroid<=3400)||(win.midBandEnergyRatio??0)>=.06;
-    const instrumentOverlapRisk=inVocalBand&&instrumentPenalty>=.18&&vocalScore<vocalThreshold;
-    const verdict:VocalWindowVerdict=vocalScore>=vocalThreshold?"vocal_like":vocalScore>=ambiguousThreshold||instrumentOverlapRisk?"ambiguous_instrument":"non_vocal";
-    return {index,startSec:win.startSec,endSec:win.endSec,vocalScore,components:{
-      bandAndHarmonic:Number(bandAndHarmonic.toFixed(3)),syllabicModulation:Number(syllabicModulation.toFixed(3)),
-      pitchContourMotion:Number(pitchContourMotion.toFixed(3)),spectralShape:Number(spectralShape.toFixed(3)),
-      instrumentPenalty:Number(instrumentPenalty.toFixed(3))
-    },verdict,instrumentOverlapRisk};
+    if(lowFlux&&lowModulation&&steadyEnvelope)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
+    const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
+    if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
+    if(bandRatio>.45&&f0Smoothness<.2&&syllabicScore<.22)instrumentPenalty+=.14;
+    if(!f0InRegister&&bandRatio>.4&&syllabicScore<.2)instrumentPenalty+=.08;
+    instrumentPenalty=clamp(instrumentPenalty,0,1);
+    const score=silent?0:clamp(.34*syllabicScore+.30*f0Smoothness+.22*harmonicFormantScore+.14*bandRatio-instrumentPenalty,0,1);
+    let verdict:VocalWindowVerdict="non_vocal";
+    if(!silent&&score>=vocalThreshold&&(f0InRegister||syllabicScore>=.45))verdict="vocal_like";
+    else if(!silent&&score>=ambiguousThreshold)verdict="ambiguous_instrument";
+    const instrumentOverlapRisk=!silent&&bandRatio>.35&&instrumentPenalty>=.18&&verdict!=="vocal_like";
+    const rounded=(value:number)=>Number(value.toFixed(3));
+    return {
+      index,startSec:validTime?win.startSec:0,endSec:validTime?win.endSec:0,
+      vocalScore:rounded(score),score:rounded(score),verdict,classification:verdict,instrumentOverlapRisk,
+      components:{
+        bandAndHarmonic:rounded(.4*harmonicity+.6*bandRatio),
+        syllabicModulation:rounded(syllabicScore),pitchContourMotion:rounded(f0Smoothness),
+        spectralShape:rounded(harmonicFormantScore),instrumentPenalty:rounded(instrumentPenalty),
+        f0Smoothness:rounded(f0Smoothness),harmonicFormantScore:rounded(harmonicFormantScore)
+      },
+      evidence:{f0InRegister, f0Smoothness:rounded(f0Smoothness),syllabicScore:rounded(syllabicScore),
+        harmonicFormantScore:rounded(harmonicFormantScore),instrumentPenalty:rounded(instrumentPenalty),silencePenalty:silent?1:0}
+    };
   });
 }
 
