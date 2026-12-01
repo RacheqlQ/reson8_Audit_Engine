@@ -72,6 +72,17 @@ describe("in-process vocal and arrangement signal analysis", () => {
   });
 
 
+  it("splits distinct vocal phrases across a sustained 700 ms pause", () => {
+    const windows: AnalysisWindow[] = [
+      { startSeconds: 0, endSeconds: 0.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+      { startSeconds: 1.2, endSeconds: 1.7, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
+    ];
+    expect(detectVocalActivityIntervals(windows, 2)).toEqual([
+      { startSeconds: 0, endSeconds: 0.5 },
+      { startSeconds: 1.2, endSeconds: 1.7 },
+    ]);
+  });
+
   it("does not bridge breath or instrumental gaps longer than 1.2 seconds", () => {
     const windows: AnalysisWindow[] = [
       { startSeconds: 0, endSeconds: 0.5, rmsDbfs: -18, midBandRatio: 0.4, harmonicity: 0.8, spectralFlux: 0.1, chroma: [], vocalActivity: true },
