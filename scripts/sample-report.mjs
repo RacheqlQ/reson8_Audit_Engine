@@ -182,7 +182,7 @@ try{
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- for(const required of ["Spotify playlist search unavailable:","HTTP 403","Apple Music playlist search unavailable:"]){
+ for(const required of ["A music-platform search could not be completed."]){
   if(!normalizedUnsafeText.includes(required)){
    throw new Error("Generated PDF is missing provider availability evidence: "+required);
   }
