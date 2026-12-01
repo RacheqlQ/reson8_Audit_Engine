@@ -18,8 +18,8 @@ export function sanitizePublicReportLine(value: string): string {
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
   // Provider exceptions can contain endpoint URLs, account diagnostics and raw
   // response bodies. Keep the public report useful without exposing internals.
-  if (/\\b(?:API returned HTTP \\d{3}|HTTP \\d{3} (?:Forbidden|Unauthorized)|(?:Spotify|TIDAL|Apple Music|Deezer) message:|provider response body:|request failed with HTTP \\d{3})\\b/i.test(line) ||
-      /\\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND)\\b/i.test(line)) {
+  if (/\b(?:API returned HTTP \d{3}|HTTP \d{3} (?:Forbidden|Unauthorized)|(?:Spotify|TIDAL|Apple Music|Deezer) message:|provider response body:|request failed with HTTP \d{3})\b/i.test(line) ||
+      /\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND)\b/i.test(line)) {
     return "A music-platform search could not be completed.";
   }
 
