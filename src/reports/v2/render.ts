@@ -55,6 +55,7 @@ export function normalizePdfText(value:string):string {
   .replace(/\bRMS-(?=[+-]?\d)/g,"RMS -")
   .replace(/\brelease\?date\b/gi,"release-date")
   .replace(/\bmusic platform such as\b/gi,"music platforms such as")
+  .replace(/\bg\.\s*(?=Vocal presence\b)/gi,"")
   .replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2")
   .replace(/\bpossible:\s*([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"Provisional: $1")
   .replace(/\u2026/g,".")
@@ -514,6 +515,17 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
+function safeProviderReason(value:unknown):string {
+ const reason=typeof value==="string"?value.toLowerCase():"";
+ if(/not configured|missing.{0,24}(?:credential|api key)|api key.{0,24}missing/.test(reason))return "provider credentials are not configured.";
+ if(/timeout|timed out|deadline exceeded/.test(reason))return "the provider did not respond in time.";
+ if(/rate.?limit|\b429\b|too many requests/.test(reason))return "the provider rate limit was reached.";
+ if(/unauthori[sz]ed|\b401\b|\b403\b|invalid.{0,16}credential/.test(reason))return "the provider connection needs authorization.";
+ if(/\b5\d\d\b|server error|service unavailable/.test(reason))return "the provider service returned an error.";
+ if(/network|fetch failed|econn|enotfound|connection refused/.test(reason))return "the provider could not be reached.";
+ return "the provider did not return a usable availability result.";
+}
+
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
@@ -523,7 +535,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  return outcomes.flatMap(outcome=>{
   const provider=outcome.provider==="spotify"?"Spotify":outcome.provider==="apple_music"?"Apple Music":str(outcome.provider,"DSP provider");
   const status=str(outcome.status,"unavailable");
-  const reason=str(outcome.reason,"No provider reason was persisted.");
+  const reason=safeProviderReason(outcome.reason);
   if(status==="not_configured"||status==="unavailable") {
    return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
   }
