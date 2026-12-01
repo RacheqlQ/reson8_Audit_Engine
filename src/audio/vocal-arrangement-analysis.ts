@@ -246,7 +246,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // periodicity as positive vocal evidence. Sustained chordal beds commonly
     // have high harmonicity/HNR but lack syllabic envelope and spectral motion.
     const staticHarmonicBed=localF0s.length===0&&harmonicScore>=.72&&
-      (neighborFlux<.003||fluxRatio<.35)&&localMidSwingDb<1.8&&longEnvelopeScore<.22;
+      (neighborFlux<.01||fluxRatio<.35)&&localMidSwingDb<1.8&&longEnvelopeScore<.22;
     if(staticHarmonicBed)instrumentPenalty+=.48;
     // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
     // articulation is instrument-overlap evidence (e.g. bowed strings).
