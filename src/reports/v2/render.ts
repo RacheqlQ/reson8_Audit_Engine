@@ -42,6 +42,7 @@ export function normalizePdfText(value:string):string {
   .replace(/[\u201c\u201d]/g,'"')
   .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g,"-")
   .replace(/([A-Za-z])\?([A-Za-z])/g,"$1-$2")
+  .replace(/\?(?=\s+[A-Z])/g,".")
   .replace(/\bIntra\/Outro\b/g,"Intro/Outro")
   .replace(/\bsource-retumed\b/gi,"source-returned")
   .replace(/\banly\b/gi,"only")
