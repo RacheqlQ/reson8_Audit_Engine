@@ -1140,7 +1140,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   if(transitions.length){
    // Each transition gets its own stable row in a two-column ledger. This
    // prevents wrapped, separator-delimited strings from running into neighbors.
-   const columnWidth=(barWidth-8)/2,rowGap=4.7;
+   const columnWidth=(barWidth-8)/2,rowGap=0.8;
    for(let index=0;index<transitions.length;index+=2){
     const rowItems=transitions.slice(index,index+2);
     let rowHeight=0;
