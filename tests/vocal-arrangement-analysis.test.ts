@@ -237,7 +237,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
 
   it("rejects a static sustained harmonic tone without syllabic modulation", () => {
     const result = analyzeVocalArrangement(voicedTone(220, 4, 16_000, 0), 16_000, 1);
-    expect(result.vocalActivityIntervals).toEqual([]);
+    expect(result.vocalActivityIntervals, result.analysisReason).toEqual([]);
     expect(result.vocalPresencePct).toBe(0);
   });
 
