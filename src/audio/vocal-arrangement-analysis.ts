@@ -305,7 +305,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // only when an in-register F0 track is smooth and locally moving; this
     // avoids promoting static pads or broadband contrast fluctuations.
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
-      pitchMotion>=.1&&localContrastMotion>=.65;
+      pitchMotion>=.1&&localContrastMotion>=.65&&flux>=.03&&syllabicScore>=.25;
     const corroboratedArticulation=directMod>=.18||
       (f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4)||
       contrastFormantMotion;
