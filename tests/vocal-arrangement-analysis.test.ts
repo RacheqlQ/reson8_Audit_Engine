@@ -153,6 +153,33 @@ describe("in-process vocal and arrangement signal analysis", () => {
     ]);
   });
 
+  it("labels a distinct low-vocal middle section as an interlude rather than a generic section", () => {
+    const sections = Array.from({ length: 5 }, (_, index) => ({
+      index: index + 1, label: "Section " + (index + 1),
+      startSeconds: index * 8, endSeconds: (index + 1) * 8, provisional: true as const,
+    }));
+    const profiles = [
+      { energy: -32, vocal: false, pitch: 0 },
+      { energy: -20, vocal: true, pitch: 1 },
+      { energy: -24, vocal: false, pitch: 5 },
+      { energy: -14, vocal: true, pitch: 8 },
+      { energy: -34, vocal: false, pitch: 0 },
+    ];
+    const windows: AnalysisWindow[] = profiles.flatMap((profile, index) =>
+      Array.from({ length: 8 }, (_, frame) => ({
+        startSeconds: index * 8 + frame, endSeconds: index * 8 + frame + 1,
+        rmsDbfs: profile.energy, midBandRatio: profile.vocal ? 0.3 : 0.04,
+        harmonicity: 0.7, spectralFlux: 0.02,
+        chroma: Array.from({ length: 12 }, (_, pitch) => pitch === profile.pitch ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, coefficient) => coefficient === profile.pitch ? 1 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, band) => band === profile.pitch % 6 ? 1 : 0),
+        vocalActivity: profile.vocal,
+      }))
+    );
+    assignSectionLabels(sections, windows);
+    expect(sections[2]!.label).toBe("Interlude");
+  });
+
   it("abstains from chorus labels when every section has the same undifferentiated signature", () => {
     const sections = Array.from({ length: 6 }, (_, index) => ({
       index: index + 1, label: "Section " + (index + 1),
@@ -391,7 +418,7 @@ describe("composite vocal-window scoring", () => {
       startSec: index * 0.1, endSec: (index + 1) * 0.1,
       rmsDb: -18, midBandEnergyRatio: 0.38, midBandRmsDb: -21.5,
       harmonicity: 0.84, hnrDb: 10, spectralCentroidHz: 1320,
-      spectralRolloffHz: 2950, spectralFlux: 0.0004,
+      spectralRolloffHz: 2950, spectralFlux: 0.005,
       spectralContrast: 7.5, f0Hz: null,
     }));
     const scored = scoreVocalWindows(chordalBed);
