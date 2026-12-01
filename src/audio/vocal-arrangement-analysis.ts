@@ -291,7 +291,16 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     let verdict:VocalWindowVerdict="non_vocal";
     if(!silent&&score>=vocalThreshold&&(f0InRegister||syllabicScore>=.45))verdict="vocal_like";
     else if(!silent&&score>=ambiguousThreshold)verdict="ambiguous_instrument";
-    const instrumentOverlapRisk=!silent&&bandRatio>.35&&instrumentPenalty>=.18&&verdict!=="vocal_like";
+    // A narrow-band bowed/synth sustain can have modest mid-band energy and a
+    // low composite score after the instrument penalty. Preserve it as
+    // ambiguous signal activity when periodic in-register energy lacks
+    // independent syllabic articulation; never promote it to vocal_like.
+    const periodicInstrumentRisk=!silent&&harmonicity>=.72&&f0InRegister&&
+      syllabicScore<.22&&steadyEnvelope;
+    const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&(
+      (bandRatio>.35&&instrumentPenalty>=.18)||periodicInstrumentRisk
+    );
+    if(verdict==="non_vocal"&&instrumentOverlapRisk)verdict="ambiguous_instrument";
     const rounded=(value:number)=>Number(value.toFixed(3));
     return {
       index,startSec:validTime?win.startSec:0,endSec:validTime?win.endSec:0,
