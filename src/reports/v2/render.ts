@@ -1123,7 +1123,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    if(bw>=42){
     const label=String(section.label??("Section "+(index+1))),size=bw<58?4.1:5.1,tw=fonts.bold.widthOfTextAtSize(label,size),time=formatSnapshotTime(start)+"-"+formatSnapshotTime(end),ttw=fonts.regular.widthOfTextAtSize(time,3.8);
     if(tw<=bw-4)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+14,size,font:fonts.bold,color:C.white});
-    if(ttw<=bw-3)page.drawText(time,{x:bx+(bw-ttw)/2,y:sectionY+5,size:3.8,font:fonts.regular,color:C.ink});
+    if(ttw<=bw-3)page.drawText(time,{x:bx+(bw-ttw)/2,y:sectionY+5,size:3.8,font:fonts.regular,color:C.white});
    }else if(bw>=8){const tag=String(index+1),tw=fonts.bold.widthOfTextAtSize(tag,4.2);page.drawText(tag,{x:bx+(bw-tw)/2,y:sectionY+9,size:4.2,font:fonts.bold,color:C.white});}
   });
  }else{
@@ -1131,7 +1131,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+9,size:4.5,font:fonts.italic,color:C.muted});
  }
  page.drawText("0:00",{x:left,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
- page.drawText(formatSnapshotTime(duration),{x:right-22,y:sectionY-7,size:4.2,font:fonts.regular,color:C.white});
+ page.drawText(formatSnapshotTime(duration),{x:right-22,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
  const markerXs=transitions.map(t=>left+Math.max(0,Math.min(duration,Number(t.timestampSeconds)))/duration*barWidth),markerRows=staggerTransitionMarkerRows(markerXs,18,3),markerBase=sectionY+sectionH+4;
  transitions.forEach((item,index)=>{
   const tx=markerXs[index]!,row=markerRows[index],destination=sections[index+1],color=C[getArrangementSectionColor(String(destination?.label??item.toLabel??"Section"),index+1)];
@@ -1157,7 +1157,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
  const legendY=laneY-20,legend=[["Intro","blue"],["Verse","purple"],["Chorus","amber"],["Bridge","cyan"],["Outro","magenta"],["Vocal activity","magenta"]] as Array<[string,keyof typeof C]>;
- legend.forEach(([label,color],i)=>{const lx=left+i*72;page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:legendY+1,size:3.8,font:fonts.regular,color:C.white});});
+ legend.forEach(([label,color],i)=>{const lx=left+i*72;page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:legendY+1,size:3.8,font:fonts.regular,color:C.ink});});
  const metricsY=legendY-12,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
  if(low!==null&&high!==null){
