@@ -138,6 +138,21 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
   else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
+ // "Final Chorus" is a singular terminal designation. Assessment prose or
+ // upstream classifiers can occasionally repeat it on earlier refrain-like
+ // sections; preserve the last occurrence and demote earlier ones to numbered
+ // Chorus sections so the timeline and A&R arrangement arc share one canonical role.
+ const finalChorusIndexes=merged.map((item,index)=>item.label==="Final Chorus"?index:-1).filter(index=>index>=0);
+ const finalChorusIndex=finalChorusIndexes.at(-1)??-1;
+ let chorusNumber=0;
+ for(let index=0;index<merged.length;index++){
+  const item=merged[index]!;
+  if(item.label==="Chorus"||/^Chorus\\s+\\d+$/i.test(String(item.label)))chorusNumber++;
+  if(item.label==="Final Chorus"&&index!==finalChorusIndex){
+   chorusNumber++;
+   item.label="Chorus "+chorusNumber;
+  }
+ }
  // Preserve all measured structural intervals, including short fills and turnarounds.
  return merged.map((item,index)=>({...item,index:index+1}));
 }
