@@ -301,7 +301,7 @@ describe("native PDF chart helpers", () => {
         expect(card).toBeDefined();
         expect(card!.x).toBeGreaterThanOrEqual(0);
         expect(card!.x + card!.width).toBeLessThanOrEqual(595.28 + 0.01);
-        expect(rects.filter((rect) => rect.id.startsWith("label-constellation-value-"))).toHaveLength(5);
+        expect(rects.filter((rect) => rect.id.startsWith("label-constellation-value-"))).toHaveLength(6);
         const page = pdf.addPage([595.28, 841.89]);
         expect(() => drawChartPanel(page, {
           title: "Lane constellation", kind: "constellation", rows,
