@@ -77,8 +77,11 @@ if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))th
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
 const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,0.55);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
-const macroCount=Number(page3.match(/Sections\s+(\d+)\s+INFERRED/i)?.[1]??0),activityIntervalCount=Number(page3.match(/(\d+) merged (?:phrases|intervals)/i)?.[1]??0);
-if(macroCount!==expectedSections.length||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must preserve every normalized vocal interval, section and section-boundary transition, plus measured tempo/key candidates.");
+const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
+const macroCount=(sectionGuide.match(/\bS\d+\s+/g)??[]).length;
+const activityIntervalCount=Number(page3.match(/(\d+) activity interval\(s\)/i)?.[1]??0);
+const everySectionPrinted=expectedSections.every(section=>sectionGuide.includes(String(section.label)));
+if(macroCount!==expectedSections.length||!everySectionPrinted||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must preserve every normalized vocal interval, section label and section-boundary transition, plus measured tempo/key candidates.");
 
 if(!/\b(?:Intro|Verse 1|Chorus|Bridge)\s*->\s*(?:Verse 1|Chorus|Bridge|Final Chorus|Outro)/i.test(page3)||/\buploaded mas\b/i.test(philloFullText))throw new Error("Page 3 transition arrow or uploaded-master label is truncated.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
