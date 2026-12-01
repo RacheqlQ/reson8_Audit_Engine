@@ -797,6 +797,14 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
   const arrangement = analyzeSongArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
   const activityDetected = signalActivityWindowCount > 0;
+  const diagnosticSummary=windows.map((window,index)=>({index,rms:window.rmsDbfs.toFixed(1),
+    mid:window.midBandRmsDbfs?.toFixed(1),harmonicity:window.harmonicity?.toFixed(2),
+    flux:window.spectralFlux?.toFixed(3),modHz:window.syllabicModulationHz,modDepth:window.syllabicModulationDepth,
+    f0:pitchByIndex.get(index)?.toFixed(1),score:scored[index]!.score,
+    syllabic:scored[index]!.evidence.syllabicScore,pitchSmooth:scored[index]!.evidence.f0Smoothness,
+    shapeMotion:scored[index]!.components.spectralShapeMotion,penalty:scored[index]!.components.instrumentPenalty,
+    verdict:scored[index]!.verdict})).filter(item=>item.index%8===0)
+    .map(item=>JSON.stringify(item)).join(";");
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
@@ -814,7 +822,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
       ? "Percentage counts windows classified vocal_like by a composite mixed-master score using band salience, harmonicity, modulation, pitch motion and spectral shape; it is not a calibrated probability of human vocals."
       : ambiguousWindowCount>0
         ? "Ambiguous instrument-overlap activity was detected in the mixed-master vocal band; this is not a calibrated probability of human vocals, is excluded from vocal-like intervals, and human vocal presence remains undetermined."
-        : "Low composite vocal-like activity was detected; no windows exceeded the provisional threshold, and human vocal presence remains undetermined.",
+        : "Low composite vocal-like activity was detected; no windows exceeded the provisional threshold, and human vocal presence remains undetermined. DSP_DEBUG="+diagnosticSummary,
     labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
