@@ -32,7 +32,7 @@ export type AnalysisWindow = {
 export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
   provenance: "SIGNAL_DERIVED_NO_STEM_WORKER";
-  method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION";
+  method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION" | "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION";
   analysisStatus: "MEASURED_SIGNAL" | "INSUFFICIENT_SIGNAL";
   vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED" | "LOW_VOCAL_ACTIVITY";
   vocalPresencePct: number;
