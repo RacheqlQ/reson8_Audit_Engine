@@ -11,7 +11,7 @@ import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-la
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 
 const W=595.28,H=841.89,M=42;
-const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=260,SNAPSHOT_OVERVIEW_HEIGHT=105;
+const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=282,SNAPSHOT_OVERVIEW_HEIGHT=105;
 const C={
  paper:rgb(247/255,243/255,236/255),white:rgb(1,1,1),ink:rgb(43/255,40/255,37/255),
  muted:rgb(108/255,101/255,92/255),line:rgb(226/255,219/255,207/255),
@@ -1145,14 +1145,15 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const intervalText=!hasMasterAudio?noMasterText:intervals.length
   ?intervals.map(item=>formatVocalActivityInterval(Number(item.startSeconds),Number(item.endSeconds))).join("  |  ")
   :"No reliable vocal-like intervals detected; vocal presence remains undetermined · "+String(analysis.analysisReason??"The mixed-master proxy did not identify reliable activity.").slice(0,82);
- drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.7,C.muted,5.3);
+ const intervalHeight=drawWrapped(page,intervalText,left,vocalY-7,barWidth,fonts.regular,4.1,C.muted,4.6);
+ const legendTop=vocalY-9-intervalHeight;
  const legend=[["Intro","gold"],["Verse","teal"],["Pre-chorus","amber"],["Chorus","coral"],["Bridge","violet"],["Instrumental","muted"],["Outro","label"],["Breakdown","charcoal"],["Vocal activity","teal"]] as Array<[string,keyof typeof C]>;
  legend.forEach(([label,color],index)=>{
-  const row=Math.floor(index/5),col=index%5,legendX=left+col*98,legendY=vocalY-20-row*8;
+  const row=Math.floor(index/5),col=index%5,legendX=left+col*98,legendY=legendTop-7-row*8;
   page.drawRectangle({x:legendX,y:legendY,width:5,height:5,color:C[color]});
   page.drawText(label,{x:legendX+7,y:legendY+1,size:4.15,font:fonts.regular,color:C.muted});
  });
- const calloutTop=vocalY-38;
+ const calloutTop=legendTop-20;
   page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
   let detailCursor=calloutTop-9;
   if(sections.length){
@@ -1215,8 +1216,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawLine({start:{x:px,y:rangeBarY-2},end:{x:px,y:rangeBarY+9},color:C.coral,thickness:1});
  }
  page.drawText("70 Hz",{x:rangeX,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
- page.drawText(!hasMasterAudio?(dspOnly?"Register estimate not measured":"Register estimate not analysed"):pitch===null?"Register estimate range not analysed":"Median "+pitch.toFixed(1)+" Hz",{x:rangeX+rangeW/2-32,y:rangeBarY-9,size:4.5,font:fonts.bold,color:C.muted});
  page.drawText("500 Hz",{x:rangeX+rangeW-24,y:rangeBarY-9,size:4.5,font:fonts.regular,color:C.muted});
+ page.drawText(!hasMasterAudio?(dspOnly?"Register estimate not measured":"Register estimate not analysed"):pitch===null?"Register estimate range not analysed":"Median "+pitch.toFixed(1)+" Hz",{x:rangeX+rangeW/2-32,y:rangeBarY-18,size:4.5,font:fonts.bold,color:C.muted});
  const footerY=bottom+2;
  drawWrapped(page,hasMasterAudio?"WHAT IT SHOWS: Vocal-band energy locations, estimated register range and inferred section transitions from the uploaded master.":"WHAT IT SHOWS: No vocal or section measurements are available because this submission contains no uploaded master audio.",left,footerY+15,barWidth,fonts.regular,4.7,C.ink,5.1);
  drawWrapped(page,"WHAT IT DOES NOT SHOW: Exact labels, singing vs rap, lead vs backing, singer count, lyrics, delivery quality or audience response.",left,footerY+7,barWidth,fonts.italic,4.5,C.muted,4.9);
