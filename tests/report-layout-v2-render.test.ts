@@ -95,6 +95,7 @@ describe("PDF copy normalization regressions", () => {
     expect(punctuation).toContain("music platforms such as Spotify");
     expect(punctuation).toContain("R&B-tinged");
     expect(punctuation).toContain("high-resolution");
+    expect(normalizePdfText("WEAKNESSES: Vocal presence is undetermined due to signal? Review the inferred sections.")).toBe("WEAKNESSES: Vocal presence is undetermined due to signal. Review the inferred sections.");
     expect(copy).not.toMatch(/source-retumed|\banly\b|Tums possible|emotional tum|cat catalog|release release|supported\.5/i);
   });
 });
