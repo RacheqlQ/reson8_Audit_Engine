@@ -1092,7 +1092,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const pitch=hasMasterAudio&&finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null,range=rec(analysis.vocalF0RangeHz);
  const low=hasMasterAudio&&finite(range.p10)?range.p10:null,high=hasMasterAudio&&finite(range.p90)?range.p90:null;
  const x=M,width=W-2*M,height=SNAPSHOT_VOCAL_MODULE_HEIGHT,bottom=top-height,pad=10,left=x+pad,right=x+width-pad,barWidth=right-left;
- page.drawRectangle({x,y:bottom,width,height,color:C.paper,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
  const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":presence!==null&&presence>0?"SIGNAL-DERIVED VOCAL-LIKE ACTIVITY":"VOCAL-LIKE ACTIVITY NOT ESTABLISHED";
@@ -1104,7 +1104,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const waveTop=top-54,waveBottom=top-82,waveMid=(waveTop+waveBottom)/2,waveH=waveTop-waveBottom;
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  page.drawLine({start:{x:left,y:waveMid},end:{x:right,y:waveMid},color:C.line,thickness:.45});
- if(energyPoints.length){
+ if(energyPoints.length>=2){
   const vals=energyPoints.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1,count=Math.min(110,Math.max(36,energyPoints.length));
   for(let i=0;i<count;i++){
    const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
@@ -1113,7 +1113,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    page.drawRectangle({x:bx-.65,y:waveMid-amp,width:1.3,height:amp*2,color:i%3===0?C.teal:C.gold});
   }
  }else page.drawText(hasMasterAudio?"Measured waveform unavailable: no timestamped RMS samples were persisted.":noMasterText,{x:left+4,y:waveMid-2,size:4.5,font:fonts.italic,color:C.muted});
- if(energyPoints.length)page.drawText("MEASURED RMS ENVELOPE · dBFS",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
+ if(energyPoints.length>=2)page.drawText("MEASURED RMS ENVELOPE · dBFS",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
  const sectionY=top-113,sectionH=25;
  if(sections.length){
   sections.forEach((section,index)=>{
