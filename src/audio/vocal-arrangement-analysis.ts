@@ -232,7 +232,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const longEnvelopeScore=Math.max(clamp((longSwingDb-.4)/3,0,1),envelopeVariationScore);
     const syllabicModulation=fluxModScore*.3+syllabicSwingScore*.2+longEnvelopeScore*.5;
     const localF0s=[prev?.f0Hz,win.f0Hz,next?.f0Hz].filter((v):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=70&&v<=500);
-    let pitchContourMotion=.45;
+    let pitchContourMotion=.25;
     if(localF0s.length>=2){const spread=Math.max(...localF0s)-Math.min(...localF0s);pitchContourMotion=spread<1?.35:clamp(.4+(spread/Math.max(1,minPitchMotionHz*3))*.6,.4,1);}
     else if(localF0s.length===1)pitchContourMotion=.55;
     const centroid=win.spectralCentroidHz,rolloff=win.spectralRolloffHz;
@@ -242,6 +242,12 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const spectralShape=clamp(centroidScore,.15,1)*.4+rolloffScore*.3+contrastScore*.3;
     let instrumentPenalty=0;
     if(harmonicScore>=.65&&(fluxRatio<.45||neighborFlux<.002)&&localMidSwingDb<1.2&&pitchContourMotion<=.35&&longEnvelopeScore<.15)instrumentPenalty+=.5;
+    // When the sampled pitch track is absent, do not treat the mixed-master
+    // periodicity as positive vocal evidence. Sustained chordal beds commonly
+    // have high harmonicity/HNR but lack syllabic envelope and spectral motion.
+    const staticHarmonicBed=localF0s.length===0&&harmonicScore>=.72&&
+      (neighborFlux<.003||fluxRatio<.35)&&localMidSwingDb<1.8&&longEnvelopeScore<.22;
+    if(staticHarmonicBed)instrumentPenalty+=.48;
     // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
     // articulation is instrument-overlap evidence (e.g. bowed strings).
     if(harmonicScore>=.9&&pitchContourMotion>=.6&&longEnvelopeScore<.15&&localMidSwingDb<1.2)instrumentPenalty+=.35;
