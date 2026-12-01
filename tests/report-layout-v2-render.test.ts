@@ -57,6 +57,18 @@ describe("vocal phrase badge formatting", () => {
   });
 });
 
+describe("complete vocal phrase rendering", () => {
+  it("retains every detected phrase rather than truncating the timeline to eight", () => {
+    const intervals = Array.from({ length: 12 }, (_, index) => ({
+      startSeconds: index * 2, endSeconds: index * 2 + 0.6,
+    }));
+    const phrases = normalizeVocalPhrases(intervals, [
+      { label: "Intro", startSeconds: 0, endSeconds: 24 },
+    ], 0.55);
+    expect(phrases).toHaveLength(12);
+  });
+});
+
 describe("transition marker collision layout", () => {
   it("stacks close transition labels into separate rows and suppresses only overflow labels", () => {
     expect(staggerTransitionMarkerRows([100, 101, 102, 103, 104], 12, 3))
