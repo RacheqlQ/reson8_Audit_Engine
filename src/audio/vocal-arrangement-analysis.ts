@@ -244,7 +244,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     if(harmonicScore>=.65&&(fluxRatio<.45||neighborFlux<.002)&&localMidSwingDb<1.2&&pitchContourMotion<=.25)instrumentPenalty+=.5;
     // A narrow, highly harmonic, vibrato-led sustain with almost no envelope
     // articulation is instrument-overlap evidence (e.g. bowed strings).
-    if(harmonicScore>=.9&&pitchContourMotion>=.6&&longEnvelopeScore<.15&&localMidSwingDb<1.2)instrumentPenalty+=.22;
+    if(harmonicScore>=.9&&pitchContourMotion>=.6&&longEnvelopeScore<.15&&localMidSwingDb<1.2)instrumentPenalty+=.35;
     if(typeof rolloff==="number"&&rolloff>4800&&harmonicScore<.45)instrumentPenalty+=.22;
     if((win.midBandEnergyRatio??1)<.06||(win.midBandRmsDb??-30)<-48)instrumentPenalty+=.2;
     instrumentPenalty=clamp(instrumentPenalty,0,.65);
@@ -616,7 +616,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralFlux:window.spectralFlux,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
-  })),{vocalThreshold:.52});
+  })),{vocalThreshold:.48});
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
