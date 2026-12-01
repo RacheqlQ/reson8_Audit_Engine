@@ -419,7 +419,7 @@ describe("composite vocal-window scoring", () => {
       rmsDb: -18, midBandEnergyRatio: 0.38, midBandRmsDb: -21.5,
       harmonicity: 0.84, hnrDb: 10, spectralCentroidHz: 1320,
       spectralRolloffHz: 2950, spectralFlux: 0.005,
-      spectralContrast: 7.5, f0Hz: null,
+      spectralContrast: 7.5, f0Hz: index === 4 ? 220 : null,
     }));
     const scored = scoreVocalWindows(chordalBed);
     expect(scored.every(item => item.verdict !== "vocal_like")).toBe(true);
