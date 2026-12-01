@@ -215,6 +215,7 @@ export interface VocalScoringOptions {
 export interface VocalPhraseOptions { mergeGapSeconds?: number; minimumPhraseSeconds?: number; }
 
 function clamp(v:number,min:number,max:number):number{return Math.max(min,Math.min(max,v));}
+function finiteValue(value:number|null|undefined):value is number{return typeof value==="number"&&Number.isFinite(value);}
 function normRange(val:number|null|undefined,low:number,high:number):number{
   if(typeof val!=="number"||!Number.isFinite(val)||high<=low)return .5;
   return clamp((val-low)/(high-low),0,1);
