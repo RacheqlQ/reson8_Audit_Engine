@@ -1153,9 +1153,19 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText("CHRONOLOGICAL SECTION / TRANSITION LOG",{x:left,y:calloutTop,size:5.3,font:fonts.bold,color:C.ink});
   let detailCursor=calloutTop-9;
   if(sections.length){
-   const sectionLog=sections.map((section,index)=>"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds))).join("  |  ");
-   const sectionLogHeight=drawWrapped(page,sectionLog,left,detailCursor,barWidth,fonts.bold,3.8,C.ink,4.3);
-   detailCursor-=sectionLogHeight+2;
+   // Keep every section in a chronological two-column ledger. This avoids a
+   // single dense wrapped sentence and gives each role a readable identity.
+   const sectionColumnWidth=(barWidth-8)/2,sectionRowGap=0.8;
+   for(let index=0;index<sections.length;index+=2){
+    const rowItems=sections.slice(index,index+2);
+    let rowHeight=0;
+    rowItems.forEach((section,column)=>{
+     const sectionText="S"+(index+column+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"–"+formatSnapshotTime(Number(section.endSeconds));
+     const sx=left+column*(sectionColumnWidth+8),used=drawWrapped(page,sectionText,sx,detailCursor,sectionColumnWidth,fonts.bold,4.6,C.ink,5.1);
+     rowHeight=Math.max(rowHeight,used);
+    });
+    detailCursor-=rowHeight+sectionRowGap;
+   }
   }
   if(transitions.length){
    // Each transition gets its own stable row in a two-column ledger. This
