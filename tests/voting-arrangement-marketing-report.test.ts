@@ -105,11 +105,10 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(proposal.summary).toContain("A minor · CONFIRMED");
     expect(proposal.summary).toContain("relative energy envelope");
     expect(proposal.summary).toContain("1 signal-derived vocal activity interval");
-    expect(proposal.segments[0].intensity).not.toBe(proposal.segments.at(-1)?.intensity);
-    expect(proposal.segments[0].startPct).toBe(0);
-    expect(proposal.segments.at(-1)?.endPct).toBeCloseTo(100, 5);
-    expect(proposal.segments.map(segment => segment.label).join(" ")).toMatch(/hook|chorus/i);
-    expect(Math.max(...proposal.segments.map(segment => segment.intensity))).toBe(1);
+    // This fixture intentionally has no inferred section evidence. The
+    // creative arc must not invent a genre-template sequence to fill the bar.
+    expect(proposal.segments).toEqual([]);
+    expect(proposal.summary).toMatch(/no reliable section sequence is available/i);
 
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
