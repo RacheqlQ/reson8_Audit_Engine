@@ -300,8 +300,8 @@ describe("candidate tempo and tonal copy alignment", () => {
       input,
       data,
     );
-    expect(narrative).toContain("93 BPM candidate tempo");
-    expect(narrative).toContain("provisional E minor tonal centre");
+    expect(narrative).toContain("Measured tempo signal: 93 BPM CANDIDATE");
+    expect(narrative).toContain("Tonal centre: Provisional: E minor");
     expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
   });
 });
