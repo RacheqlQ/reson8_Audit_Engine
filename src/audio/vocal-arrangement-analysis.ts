@@ -196,7 +196,7 @@ export interface AudioAnalysisWindow {
   midBandEnergyRatio?: number | null; midBandRmsDb?: number | null;
   harmonicity?: number | null; hnrDb?: number | null;
   spectralCentroidHz?: number | null; spectralRolloffHz?: number | null;
-  spectralFlux?: number | null; spectralContrast?: number | null; f0Hz?: number | null;
+  spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; f0Hz?: number | null;
   f0Confidence?: number | null; syllabicModulationHz?: number | null;
   syllabicModulationDepth?: number | null; transientRatio?: number | null;
 }
@@ -265,7 +265,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const localLevels=localWindow.map(item=>item.midBandRmsDb).filter(finiteValue);
     const localMidSwing=localLevels.length>=3
       ?clamp((Math.max(...localLevels)-Math.min(...localLevels)-.4)/3,0,1):0;
-    const localContrastLevels=localWindow.map(item=>item.spectralContrast).filter(finiteValue);
+    const localContrastLevels=localWindow.map(item=>item.spectralContrastSpread).filter(finiteValue);
     // Formant/timbral movement can remain visible when accompaniment masks
     // whole-band loudness modulation. Use the local contrast trajectory as
     // independent articulation evidence; static harmonic instruments stay low.
@@ -755,6 +755,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralFlux:window.spectralFlux,transientRatio:window.transientRatio,
     syllabicModulationHz:window.syllabicModulationHz,syllabicModulationDepth:window.syllabicModulationDepth,
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
+    spectralContrastSpread:window.spectralContrast?.length?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
     f0Hz:pitchByIndex.get(index)??null
   })));
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
