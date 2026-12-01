@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { getArrangementSectionColor } from "../src/reports/v2/render.js";
+import { getArrangementIdentityColor } from "../src/reports/v2/render.js";
 
 describe("Reson8 arrangement waveform palette", () => {
   it("maps provisional musical roles to the requested semantic palette", () => {
-    expect(getArrangementSectionColor("Intro")).toBe("intro");
+    expect(getArrangementIdentityColor("Intro")).toBe("intro");
     expect(getArrangementSectionColor("Verse 1")).toBe("verse");
     expect(getArrangementSectionColor("Pre-Chorus")).toBe("preChorus");
     expect(getArrangementSectionColor("Chorus 1")).toBe("chorus");
