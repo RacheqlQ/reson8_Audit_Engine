@@ -456,7 +456,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   original:{available:originalAvailable,points:originalPoints},
   suggested:{sections:sectionPeaks.map(({label,progress,energy})=>({label,progress,energy})),points:suggestedPoints},
   provenance:originalAvailable
-   ?"Measured timestamped master energy envelope (normalized to WD Energy 0–5); proposed section contour is a separate provisional creative proposal."
+   ?"Measured timestamped energy from the master (normalized to WD Energy 0–5); proposed section contour is a separate provisional creative proposal."
    :"Original measured surface unavailable: no persisted timestamped energy envelope. Suggested section contour remains provisional."
  };
 }
@@ -509,7 +509,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const px=(progress:number)=>x+Math.max(0,Math.min(1,progress))*width;
  const py=(energy:number)=>baseY+Math.max(0,Math.min(5,energy))/5*chartHeight;
  const yFor=(energy:number)=>py(energy);
- page.drawText("SECTION FLOW · DUAL ENERGY CONTOUR",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
+ page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
+ page.drawText("SECTION FLOW · DUAL ENERGY CONTOUR",{x,y:top-17,size:5.2,font:fonts.bold,color:C.muted});
  page.drawText("MEASURED MASTER + PROPOSED CREATIVE ARC",{x:x+width-164,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
  // WD Energy axis and projected floor grid.
  for(let tick=0;tick<=5;tick++){
@@ -517,7 +518,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawLine({start:{x,y:yy},end:{x:x+width,y:yy},color:C.line,thickness:.35,opacity:.8});
   page.drawText(String(tick),{x:x-9,y:yy-1.5,size:4,font:fonts.regular,color:C.muted});
  }
- page.drawText("WD ENERGY · RELATIVE (0–5)",{x:x+2,y:chartTop+1,size:4.1,font:fonts.bold,color:C.muted});
+ page.drawText("CREATIVE ENERGY · WD ENERGY RELATIVE (0–5)",{x:x+2,y:chartTop+1,size:4.1,font:fonts.bold,color:C.muted});
  page.drawLine({start:{x,y:baseY},end:{x:x+width,y:baseY},color:C.muted,thickness:.65});
  const progressTicks=[0,25,50,75,100];
  for(const tick of progressTicks){
@@ -1135,7 +1136,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",[...arr(a.listeningChecks).map(value=>str(value,"")).filter(Boolean),...buildDerivedListeningChecks(input)])
    ],kind:"narrative"},
-   {title:"Comparable lanes and listening references",blocks:[paragraph("Comparable lane hypothesis",a.laneHypothesis),list("References to verify (not asserted matches)",arr(a.referencesToVerify)),paragraph("Verification method",a.verificationMethod),(()=>{const proposal=buildProposedArrangement(input,data.energySeries);return {label:"PROPOSED ARRANGEMENT & EMOTIONAL ARC",value:proposal.summary,arrangementBar:proposal.segments,provenance:"PROPOSED · creative arrangement guidance; human listening required"};})()],kind:"narrative"},
+   {title:"Comparable lanes and listening references",blocks:[paragraph("Comparable lane hypothesis",a.laneHypothesis),list("References to verify (not asserted matches)",arr(a.referencesToVerify)),paragraph("Verification method",a.verificationMethod)],kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("ISRC-anchored catalogue coverage",str(rec(input.evidence).isrc,"").trim()
       ?"A verified ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
