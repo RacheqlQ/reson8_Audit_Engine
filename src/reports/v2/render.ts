@@ -712,13 +712,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
    }
   }
   // Silhouette outlines and a soft floor shadow keep the smooth ridge legible.
-  const edge=mesh.rows[0]!,ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
-  const silhouette="M "+edge.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
+  const ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
+  const silhouette="M "+ridge.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
   page.drawSvgPath(silhouette,{borderColor:measured?C.charcoal:fill,borderOpacity:measured?.8:.95,borderWidth:measured?.7:1.05});
   if(measured){
-   const shadowPoints=ridge.map(point=>({x:point.x,y:originY+depthY*.04}));
-   const shadowPath="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
-   page.drawSvgPath(shadowPath,{borderColor:C.charcoal,borderOpacity:.12,borderWidth:4});
+   const floorShadow=[...ridge.map(point=>({x:point.x,y:originY+depthY*.08})),...ridge.slice().reverse().map(point=>({x:point.x,y:originY+depthY*.02}))];
+   page.drawSvgPath(path(floorShadow),{color:C.charcoal,opacity:.12});
   }
  };
  // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
@@ -1609,7 +1608,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    let previous={x:first.center,y:yBase};
    for(let step=1;step<=10;step++){
     const t=step/10,next={x:first.center+(second.center-first.center)*t,y:yBase+Math.sin(Math.PI*t)*height};
-    page.drawLine({start:previous,end:next,color:C[SECTION_PALETTE.chorus],thickness:.55,opacity:.8});previous=next;
+    const arcColor=C[getArrangementIdentityColor(String(sections[first.index]?.label??"Section"),first.index)];
+    page.drawLine({start:previous,end:next,color:arcColor,thickness:.55,opacity:.8});previous=next;
    }
    const similarity=Math.round(Math.min(first.similarity,second.similarity)*100);
    const label=similarity+"%",labelWidth=fonts.regular.widthOfTextAtSize(label,3.5);
