@@ -399,8 +399,8 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
-export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number}{
- return {chartHeight:54,frontOpacity:.68,backOpacity:.32,extrusionOpacity:.3,labelRows:4,labelSize:5};
+export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
+ return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4};
 }
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,hasMeasuredEnergy=false):number{
  const x=M+12,width=W-2*M-24;
@@ -429,21 +429,20 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+16,y:baseY+4},color:C.line,thickness:.55});
  // Draw each section as a continuous raised ridge with a shaded front face and extrusion.
  const labelRows:Array<Array<{left:number;right:number}>>=Array.from({length:style.labelRows},()=>[]);
+ // Filled stepped surface: shaded front planes, offset extrusion and raised ridges.
+ // PDF rectangles are used instead of the previous SVG compound paths, which
+ // rendered as outlines only in the production PDF engine.
  points.forEach((point,index)=>{
-  const previous=points[index-1],next=points[index+1];
-  const left=point.left,right=point.right;
-  const ridgeY=point.y,shoulderLeft=previous?Math.max(baseY+3,(previous.y+ridgeY)/2):baseY+4;
-  const shoulderRight=next?Math.max(baseY+3,(next.y+ridgeY)/2):baseY+4;
-  const control=Math.max(3,(right-left)*.28);
-  const front=`M ${left.toFixed(2)} ${baseY.toFixed(2)} L ${left.toFixed(2)} ${shoulderLeft.toFixed(2)} C ${(left+control).toFixed(2)} ${shoulderLeft.toFixed(2)} ${(point.mid-control).toFixed(2)} ${ridgeY.toFixed(2)} ${point.mid.toFixed(2)} ${ridgeY.toFixed(2)} C ${(point.mid+control).toFixed(2)} ${ridgeY.toFixed(2)} ${(right-control).toFixed(2)} ${shoulderRight.toFixed(2)} ${right.toFixed(2)} ${shoulderRight.toFixed(2)} L ${right.toFixed(2)} ${baseY.toFixed(2)} Z`;
-  const back=`M ${left.toFixed(2)} ${(baseY+3).toFixed(2)} L ${left.toFixed(2)} ${(shoulderLeft+3).toFixed(2)} C ${(left+control).toFixed(2)} ${(shoulderLeft+3).toFixed(2)} ${(point.mid-control).toFixed(2)} ${(ridgeY+3).toFixed(2)} ${point.mid.toFixed(2)} ${(ridgeY+3).toFixed(2)} C ${(point.mid+control).toFixed(2)} ${(ridgeY+3).toFixed(2)} ${(right-control).toFixed(2)} ${(shoulderRight+3).toFixed(2)} ${right.toFixed(2)} ${(shoulderRight+3).toFixed(2)} L ${right.toFixed(2)} ${(baseY+3).toFixed(2)} Z`;
-  page.drawSvgPath(back,{color:C.charcoal,opacity:style.backOpacity});
-  page.drawSvgPath(front,{color:point.color,opacity:style.frontOpacity,borderColor:point.color,borderOpacity:.95,borderWidth:.8});
-  page.drawLine({start:{x:left,y:shoulderLeft},end:{x:point.mid,y:ridgeY},color:point.color,thickness:1.7});
-  page.drawLine({start:{x:point.mid,y:ridgeY},end:{x:right,y:shoulderRight},color:point.color,thickness:1.7});
-  for(let layer=1;layer<=3;layer++){
-   page.drawLine({start:{x:left,y:baseY-layer*.65},end:{x:left,y:shoulderLeft-layer*.65},color:point.color,thickness:.6,opacity:style.extrusionOpacity});
-   page.drawLine({start:{x:right,y:baseY-layer*.65},end:{x:right,y:shoulderRight-layer*.65},color:point.color,thickness:.45,opacity:.18});
+  const cellWidth=Math.max(1,point.right-point.left),frontY=baseY+4,frontHeight=Math.max(3,point.y-frontY),depth=style.surfaceDepth;
+  page.drawRectangle({x:point.left+depth,y:frontY+depth,width:cellWidth,height:frontHeight,color:C.charcoal,opacity:style.backOpacity});
+  page.drawRectangle({x:point.left,y:frontY,width:Math.max(1,cellWidth-depth),height:frontHeight,color:point.color,opacity:style.frontOpacity,borderColor:point.color,borderOpacity:.9,borderWidth:.45});
+  page.drawRectangle({x:point.left+Math.max(1,cellWidth-depth),y:frontY,width:Math.min(depth,cellWidth),height:frontHeight,color:C.navy,opacity:style.extrusionOpacity});
+  page.drawRectangle({x:point.left+1,y:point.y-1,width:Math.max(1,cellWidth-depth-2),height:2,color:C.white,opacity:.38});
+  page.drawLine({start:{x:point.left,y:frontY},end:{x:point.right,y:frontY},color:C.navy,thickness:.7,opacity:.35});
+  if(index>0){
+   const previous=points[index-1]!;
+   page.drawLine({start:{x:previous.right-1,y:previous.y},end:{x:point.left+1,y:point.y},color:point.color,thickness:2.1,opacity:.92});
+   page.drawLine({start:{x:previous.right+depth,y:previous.y+depth},end:{x:point.left+depth,y:point.y+depth},color:C.charcoal,thickness:1.1,opacity:style.backOpacity});
   }
   const label=point.segment.label,size=style.labelSize,tw=fonts.bold.widthOfTextAtSize(label,size);
   const labelX=Math.max(x,Math.min(x+width-tw,point.mid-tw/2));
@@ -743,10 +742,17 @@ export function buildEvidenceLedgerSummary(labels: Array<{ label: string }>): st
 }
 
 export function buildNextActionLine(input: AuditReportInput): string {
- const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)), recommendation=str(rec(assessment.releaseStrategy).recommendation,"");
+ const evidence=rec(input.evidence);
+ const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence),recommendation=str(rec(assessment.releaseStrategy).recommendation,"");
  const firstGap=arr(assessment.evidenceGaps).map(value=>str(value,"")).find(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value))??"";
  const usableRecommendation=/^(?:not supplied|not provided|not available)$/i.test(recommendation)?"":recommendation;
- return "Recommended next step: "+(usableRecommendation||firstGap||"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
+ // The cover's second paragraph is separate assessment prose; apply the same
+ // identity truth guard used by the executive summary before it reaches the PDF.
+ const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
+ const safeRecommendation=guardedRecommendation&&!/^Recording identity remains unconfirmed:/i.test(guardedRecommendation)?guardedRecommendation:"";
+ const safeGap=firstGap?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
+ const safeFirstGap=safeGap&&!/^Recording identity remains unconfirmed:/i.test(safeGap)?safeGap:"";
+ return "Recommended next step: "+(safeRecommendation||safeFirstGap||"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
 }
 
 function buildArIntelligence(input: AuditReportInput) {
