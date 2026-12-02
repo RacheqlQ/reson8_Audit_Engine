@@ -959,7 +959,9 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
   if(length>45){
    const local=windows.filter(window=>window.startSeconds>=start&&window.endSeconds<=end)
     .map(window=>({...window,startSeconds:window.startSeconds-start,endSeconds:window.endSeconds-start}));
-   const secondPass=phraseBoundaryCandidates(local,length,null,0,.62,.78);
+   const beatSeconds=typeof tempoBpm==="number"&&tempoBpm>=40&&tempoBpm<=220?60/tempoBpm:.5;
+   const localOffset=((downbeatOffsetSeconds-start)%beatSeconds+beatSeconds)%beatSeconds;
+   const secondPass=phraseBoundaryCandidates(local,length,tempoBpm,localOffset,.62,.78);
    const splits=secondPass.boundaries.filter(time=>time>=6&&length-time>=6).map(time=>start+time);
    refined.push(...splits);
   }
