@@ -10,6 +10,18 @@ import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSecti
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
+  it("binds smoothing provenance to the selected source instead of a stale higher-priority method flag", () => {
+    const baseline=buildPage8EnergyContourModel(humanNaturePage8ContractInput);
+    const input=structuredClone(humanNaturePage8ContractInput);
+    input.vocalAndSectionPageData={...input.vocalAndSectionPageData,energyOverTime:[],energyOverTimeMethod:"NOT_CALCULATED"};
+    const fallback=buildPage8EnergyContourModel(input);
+    expect(fallback.diagnostics.sourceField).toBe("sonicDna.vocalArrangementAnalysis.energyOverTime");
+    expect(fallback.diagnostics.sourceMethod).toBe("SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS");
+    expect(fallback.original.points).toEqual(baseline.original.points);
+    expect(fallback.diagnostics.normalizedVariance).toBeGreaterThan(.5);
+    expect(fallback.diagnostics.projectedHeightVariance).toBeGreaterThan(100);
+  });
+
   it("uses p5/p95 percentile scaling so digital-silence outliers cannot flatten the master contour", () => {
     const values = Array.from({ length: 101 }, (_, index) => ({
       timeSeconds: index * 0.5,
