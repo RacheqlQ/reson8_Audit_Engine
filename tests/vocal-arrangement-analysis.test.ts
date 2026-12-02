@@ -351,7 +351,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
 
   it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
     const sampleRate = 16_000;
-    const samples = join(voicedTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
+    const samples = join(formantVibratoTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
     expect(result.vocalPresencePct).toBeGreaterThan(0);
@@ -479,7 +479,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const sampleRate = 16_000;
     const backing = (seconds: number) => chordBed(seconds, sampleRate);
     const mixedPhrase = (hz: number, seconds: number) => {
-      const vocal = voicedTone(hz, seconds, sampleRate, 4);
+      const vocal = formantVibratoTone(hz, seconds, sampleRate);
       const bed = backing(seconds);
       return Float32Array.from(vocal, (value, index) => value + bed[index]!);
     };
@@ -502,7 +502,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
   it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
     const sampleRate = 16_000;
     const seconds = 4;
-    const vocal = voicedTone(220, seconds, sampleRate, 4);
+    const vocal = formantVibratoTone(220, seconds, sampleRate);
     const backing = new Float32Array(vocal.length);
     for (let i = 0; i < backing.length; i++) {
       const time = i / sampleRate;
