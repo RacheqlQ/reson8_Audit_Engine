@@ -78,7 +78,7 @@
   function project(x, y, z) {
     var cameraDist = 2.6;
     var fz = Math.max(0.8, cameraDist - z);
-    var scale = Math.min(W * 0.115, H * 0.58) / fz * 2.6;
+    var scale = Math.min(470, W * 1.2, H * 1.5) / fz;
     return { sx: W * 0.5 + x * scale, sy: H * 0.5 + y * scale };
   }
 
