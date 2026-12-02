@@ -665,7 +665,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   suggested:{sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
-   ?(sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
+   ?"Measured timestamped master energy; proposed arc remains a separate provisional hypothesis. "+
+    (sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
      ?"3 s RMS window · 0.5 s hop · RMS-normalised to −18 dBFS · p5 → 0 / p95 → 5 (clipped)."
      :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 → 0 / p95 → 5 (clipped); not reprocessed from source PCM.")
    :"No persisted timestamped measured master-energy series.",
@@ -675,7 +676,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
 
 export function formatProposedArrangementContourLabel(label:string):string{
  const section=label.trim().match(/^Section\s+(\d+)$/i);
- return section?"S"+section[1]:label;
+ return section?"Section "+section[1]:label;
 }
 export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
  return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4};
