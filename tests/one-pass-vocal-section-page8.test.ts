@@ -6,7 +6,7 @@ import {
   projectEnergySurface,
   calculateTransitionRetention,
 } from "../src/reports/v2/render.js";
-import { classifyVocalCueFamilies, estimateVibratoFrequency } from "../src/audio/vocal-arrangement-analysis.js";
+import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
@@ -49,6 +49,30 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(model.provenance).toContain("3 s RMS window");
   });
 
+
+  it("aligns a duration-mismatched repeat using the best feature-window stripe", () => {
+    const windows = [];
+    for (let index = 0; index < 72; index++) {
+      const startSeconds = index * 0.5;
+      const inRepeat = (startSeconds >= 0 && startSeconds < 8) || (startSeconds >= 12 && startSeconds < 20);
+      const mfcc = Array.from({length:13},(_,i)=>i===0?(inRepeat?100:101):i===1?(inRepeat?0:0.1):0);
+      const chroma = Array.from({length:12},(_,i)=>i===0?(inRepeat?1:.98):i===1?(inRepeat?0:.02):0);
+      windows.push({
+        startSeconds,endSeconds:startSeconds+.5,rmsDbfs:inRepeat?-20:-21,midBandRatio:.4,harmonicity:.7,
+        spectralFlux:.1,chroma,vocalActivity:true,mfcc,spectralContrast:[inRepeat?20:19,0,0,0,0,0]
+      });
+    }
+    const intervals = [
+      {startSeconds:0,endSeconds:8},
+      {startSeconds:8,endSeconds:28},
+      {startSeconds:28,endSeconds:36}
+    ];
+    refineRepeatedSectionBoundaries(intervals,windows);
+    expect(intervals[1]!.startSeconds).toBe(12);
+    expect(intervals[1]!.endSeconds).toBe(20);
+    expect(intervals[1]!.boundaryAlignmentMethod).toBe("REPETITION_STRIPE_WINDOW_ALIGNMENT");
+    expect(intervals[1]!.boundaryAlignmentScore).toBeGreaterThanOrEqual(.9);
+  });
   it("detects a 4–8 Hz vibrato cycle after removing a local pitch glide", () => {
     const hopSeconds = 0.05;
     const pitch = new Map<number, number>();
