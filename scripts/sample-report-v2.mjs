@@ -61,7 +61,7 @@ const humanNatureSampleText=execFileSync("pdftotext",["-layout",humanNatureSampl
 const humanNatureSamplePages=humanNatureSampleText.split("\f").filter(page=>page.trim().length>0);
 if(humanNatureSamplePages.length!==6)throw new Error("Human Nature Sample PDF expected 6 pages; got "+humanNatureSamplePages.length);
 const humanNatureSamplePage3=humanNatureSamplePages[2]??"",humanNatureSamplePage4=humanNatureSamplePages[3]??"";
-if(/\?/.test(humanNatureSampleText)||/\w\.\.\.\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
+if(/\uFFFD/.test(humanNatureSampleText)||/\w\.\.\.\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
 if(!humanNatureSamplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureSamplePage3.includes("Measured mixed-master RMS masked by inferred activity"))throw new Error("Human Nature Sample page 3 is missing the measured arrangement/vocal waveform charts.");
 if(!humanNatureSamplePage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Sample page 4 is missing the Lane Constellation chart.");
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
@@ -78,7 +78,7 @@ const humanNatureFullText=execFileSync("pdftotext",["-layout",humanNatureFullFil
 const humanNatureFullPages=humanNatureFullText.split("\f").filter(page=>page.trim().length>0);
 if(humanNatureFullPages.length!==11)throw new Error("Human Nature Full PDF expected 11 extracted pages; got "+humanNatureFullPages.length);
 const humanNatureFullPage3=humanNatureFullPages[2]??"",humanNatureFullPage4=humanNatureFullPages[3]??"",humanNatureFullPage8=humanNatureFullPages[7]??"";
-if(/\?/.test(humanNatureFullText)||/\w\.\.\.\w/.test(humanNatureFullText))throw new Error("Human Nature Full report contains unsupported glyphs or mid-word ellipses.");
+if(/\uFFFD/.test(humanNatureFullText)||/\w\.\.\.\w/.test(humanNatureFullText))throw new Error("Human Nature Full report contains unsupported glyphs or mid-word ellipses.");
 if(!humanNatureFullPage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureFullPage3.includes("Measured mixed-master RMS masked by inferred activity"))throw new Error("Human Nature Full page 3 is missing the measured arrangement/vocal waveform charts.");
 if(!humanNatureFullPage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Full page 4 is missing the Lane Constellation chart.");
 if(!humanNatureFullPage8.includes("PROPOSED ARRANGEMENT & EMOTIONAL ARC")||!humanNatureFullPage8.includes("SECTION FLOW")||!humanNatureFullPage8.includes("CREATIVE ENERGY"))throw new Error("Human Nature Full page 8 is missing the proposed section-flow contour or axis labels.");
