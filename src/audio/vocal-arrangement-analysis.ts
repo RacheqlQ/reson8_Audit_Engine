@@ -66,7 +66,7 @@ export type VocalArrangementAnalysis = {
   vocalF0RangeHz: { p10: number; p90: number } | null;
   vocalActivityIntervals: VocalActivityInterval[];
   frameCueContributions: Array<{startSeconds:number;endSeconds:number;verdict:string;activeFamilies:string[];cues:Record<string,number>;vibratoHz:number|null}>;
-  analysisMode: "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
+  analysisMode: "NOT_RUN" | "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
   vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED";
   arrangementForm: {status:"VERSE_CHORUS"|"NOT_VERSE_CHORUS"|"UNDETERMINED";reason:string};
   identityAssessment:{leadBacking:"NOT_ASSESSED";singerCount:"NOT_ASSESSED";delivery:"NOT_ASSESSED"};
@@ -1095,7 +1095,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
-    analysisStatus: "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
+    analysisStatus: reason.includes("ENABLE_VOCAL_ANALYSIS") ? "NOT_ANALYSED" : "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
     vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL",
     arrangementForm:{status:"UNDETERMINED",reason:"Insufficient signal for structural form."},
@@ -1125,13 +1125,18 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   let previousPreviousMagnitudes: number[] | null = null;
   const midPowers: number[] = [];
   const pitchStarts: number[] = [];
-  for (let start = 0; start + FFT_SIZE <= mono.length; start += HOP_SIZE) {
+  const totalFrames=Math.max(0,Math.floor((mono.length-FFT_SIZE)/HOP_SIZE)+1),CHUNK_FRAMES=512;
+  for(let chunkStart=0;chunkStart<totalFrames;chunkStart+=CHUNK_FRAMES){
+   const chunkEnd=Math.min(totalFrames,chunkStart+CHUNK_FRAMES);
+   for(let frameIndex=chunkStart;frameIndex<chunkEnd;frameIndex++){
+    const start=frameIndex*HOP_SIZE;
     const result = analyzeWindow(mono, start, rate, previousMagnitudes, previousPreviousMagnitudes);
     const stereoIndex=Math.min(normalizedStereo.stereoCentering.length-1,Math.floor((start/rate)/.5));
     windows.push({...result.window,stereoCenteringScore:normalizedStereo.stereoCentering[stereoIndex]??0});
     previousPreviousMagnitudes = previousMagnitudes;
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
+   }
   }
   attachSyllabicModulation(windows,rate);
   // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
