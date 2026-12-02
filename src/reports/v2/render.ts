@@ -101,34 +101,42 @@ function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=0.55):Array<{s
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
  return merged;
 }
-export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=0.55):Array<{startSeconds:number;endSeconds:number}>{
- const source=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
-  .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
+export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=0.4):Array<{startSeconds:number;endSeconds:number;cueContributions?:Record<string,number>;ruleFired?:string}>{
+ const source=values.map(value=>rec(value))
+  .filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds&&!!str(item.ruleFired,"")&&Object.keys(rec(item.cueContributions)).length>0)
+  .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds),
+   cueContributions:rec(item.cueContributions) as Record<string,number>,ruleFired:String(item.ruleFired)}))
   .sort((a,b)=>a.startSeconds-b.startSeconds);
- const sectionPhrases:Array<{startSeconds:number;endSeconds:number;sectionLabel:string}>=[];
- const ranges=sections.length?sections.map(section=>({startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds),sectionLabel:String(section.label??"")})).filter(range=>Number.isFinite(range.startSeconds)&&Number.isFinite(range.endSeconds)&&range.endSeconds>range.startSeconds):[{startSeconds:0,endSeconds:Number.POSITIVE_INFINITY,sectionLabel:""}];
+ const sectionPhrases:Array<{startSeconds:number;endSeconds:number;sectionLabel:string;cueContributions:Record<string,number>;ruleFired:string}>=[];
+ const ranges=sections.length?sections.map(section=>({startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds),sectionLabel:String(section.label??"")}))
+  .filter(range=>Number.isFinite(range.startSeconds)&&Number.isFinite(range.endSeconds)&&range.endSeconds>range.startSeconds)
+  :[{startSeconds:0,endSeconds:Number.POSITIVE_INFINITY,sectionLabel:""}];
  for(const range of ranges){
-  const local=source.map(item=>({startSeconds:Math.max(item.startSeconds,range.startSeconds),endSeconds:Math.min(item.endSeconds,range.endSeconds)})).filter(item=>item.endSeconds>item.startSeconds);
-  const merged:Array<{startSeconds:number;endSeconds:number}>=[];
+  const local=source.map(item=>({...item,startSeconds:Math.max(item.startSeconds,range.startSeconds),endSeconds:Math.min(item.endSeconds,range.endSeconds)}))
+   .filter(item=>item.endSeconds>item.startSeconds);
+  const merged:Array<typeof local[number]>=[];
   for(const item of local){
    const previous=merged[merged.length-1];
-   if(previous&&item.startSeconds-previous.endSeconds<=mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
-   else merged.push({...item});
+   if(previous&&item.startSeconds-previous.endSeconds<=mergeGapSeconds){
+    previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+    for(const [key,value] of Object.entries(item.cueContributions))previous.cueContributions[key]=(previous.cueContributions[key]??0)+value;
+   }else merged.push({...item,cueContributions:{...item.cueContributions}});
   }
   sectionPhrases.push(...merged.map(item=>({...item,sectionLabel:range.sectionLabel})));
  }
- const phrases:Array<{startSeconds:number;endSeconds:number}>=[];
+ const phrases:Array<typeof sectionPhrases[number]>=[];
  for(const item of sectionPhrases.sort((a,b)=>a.startSeconds-b.startSeconds)){
   const previous=phrases[phrases.length-1];
   if(!previous){phrases.push({...item});continue;}
   const gap=item.startSeconds-previous.endSeconds;
   const startsNewMacroPhrase=/^(?:pre[- ]?chorus|chorus(?:\s|$)|verse\s*[2-9]|bridge|breakdown|outro|final chorus)/i.test(item.sectionLabel);
-  if(gap<0||(gap>0&&gap<=mergeGapSeconds&&!startsNewMacroPhrase))previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
-  else phrases.push({...item});
+  if(gap<0||(gap>0&&gap<=mergeGapSeconds&&!startsNewMacroPhrase)){
+   previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);
+   for(const [key,value] of Object.entries(item.cueContributions))previous.cueContributions[key]=(previous.cueContributions[key]??0)+value;
+  }else phrases.push({...item});
  }
- return phrases.filter(item=>item.endSeconds-item.startSeconds>=0.35)
-  .sort((a,b)=>a.startSeconds-b.startSeconds)
-  .map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}));
+ return phrases.filter(item=>item.endSeconds-item.startSeconds>=.5)
+  .map(item=>({startSeconds:item.startSeconds,endSeconds:item.endSeconds,cueContributions:item.cueContributions,ruleFired:item.ruleFired}));
 }
 
 function normalizeArrangementLabel(value:string,index=0):string{
@@ -175,18 +183,19 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  return merged.map((item,index)=>({...item,index:index+1}));
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
- const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds))
+ const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
   .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
  if(sections&&sections.length>1){
-  return sections.slice(1).map((section,index)=>{
+  return sections.slice(1).flatMap((section,index)=>{
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
-   return {id:"T"+(index+1),timestampSeconds:boundary,fromLabel:String(sections[index]?.label??"Section"),toLabel:String(section.label??"Section"),reason:matched?String(matched.reason??"Structural change"):"Structural change"};
+   return matched?[{...matched,id:String(matched.id??"T"+(index+1)),timestampSeconds:boundary,
+    fromLabel:String(sections[index]?.label??"Section"),toLabel:String(section.label??"Section")}]:[];
   });
  }
  const result:Array<Record<string,unknown>>=[];
  for(const item of sorted){const previous=result[result.length-1];if(!previous||Number(item.timestampSeconds)-Number(previous.timestampSeconds)>=minimumGapSeconds)result.push(item);}
- return result.map((item,index)=>({...item,id:"T"+(index+1)}));
+ return result.map((item,index)=>({...item,id:String(item.id??"T"+(index+1))}));
 }
 
 function hasAssessmentCopy(value:unknown):boolean{
