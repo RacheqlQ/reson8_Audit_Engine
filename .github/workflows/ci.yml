@@ -111,4 +111,5 @@ jobs:
           path: |
             artifacts/*.pdf
             artifacts/*.json
+            artifacts/rendered-pages/*.png
           if-no-files-found: warn
