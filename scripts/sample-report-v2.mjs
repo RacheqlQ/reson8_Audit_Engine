@@ -54,10 +54,11 @@ const page8GeometryBounds={
  minDepth:Math.min(...geometryVertices.map(point=>point.depth)),maxDepth:Math.max(...geometryVertices.map(point=>point.depth)),
  vertexCount:geometryVertices.length
 };
-if(page8GeometryBounds.maxX-page8GeometryBounds.minX<300||page8GeometryBounds.maxY-page8GeometryBounds.minY<80||page8GeometryBounds.maxDepth-page8GeometryBounds.minDepth<.15)throw new Error("Page 8 projected geometry is collapsed.");
+if(page8GeometryBounds.maxX-page8GeometryBounds.minX<300||page8GeometryBounds.maxY-page8GeometryBounds.minY<80||page8GeometryBounds.maxDepth-page8GeometryBounds.minDepth<.15||page8Model.diagnostics.projectedHeightVariance===null||page8Model.diagnostics.projectedHeightVariance<100)throw new Error("Page 8 projected geometry is collapsed or has insufficient height variance.");
 await writeFile(new URL("../artifacts/page8-energy-contour-diagnostics.json",import.meta.url),JSON.stringify({
  source:"sanitized Human Nature assessment fixture; no audio bytes",
  rawInputEnergyOverTime:humanNature.vocalAndSectionPageData.energyOverTime,
+ sourceSelection:page8Model.diagnostics,
  mapping:"3 s loudness-normalized RMS windows, 0.5 s hop; p5 -> 0, p95 -> 5; clipped to [0,5]",
  measured:{count:measuredEnergy.length,min:Math.min(...measuredEnergy),max:Math.max(...measuredEnergy),variance:variance(measuredEnergy),points:page8Model.original.points},
  proposed:{count:proposedEnergy.length,min:Math.min(...proposedEnergy),max:Math.max(...proposedEnergy),variance:variance(proposedEnergy),points:page8Model.suggested.points},
