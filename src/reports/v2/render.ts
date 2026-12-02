@@ -754,10 +754,16 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // Open axonometric box: cream floor, left back wall and rear wall.
  const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.4),br=project(1,0,.4);
  const flTop=project(0,5,0),blTop=project(0,5,.4),brTop=project(1,5,.4);
- const path=(points:Array<{x:number;y:number}>)=>"M "+points.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
- page.drawSvgPath(path([fl,fr,br,bl]),{color:C.paper,opacity:.9,borderColor:C.line,borderOpacity:.5,borderWidth:.35});
- page.drawSvgPath(path([fl,bl,blTop,flTop]),{color:rgb(238/255,235/255,228/255),opacity:.68,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
- page.drawSvgPath(path([bl,br,brTop,blTop]),{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
+ // pdf-lib SVG paths use a local coordinate system with a downward Y axis.
+ const drawPath=(points:Array<{x:number;y:number}>,style:Parameters<PDFPage["drawSvgPath"]>[1],close=true)=>{
+  if(points.length<2)return;
+  const origin=points[0]!;
+  const commands=points.map((point,index)=>(index?"L ":"M ")+(point.x-origin.x).toFixed(2)+" "+(origin.y-point.y).toFixed(2)).join(" ");
+  page.drawSvgPath(commands+(close?" Z":""),{x:origin.x,y:origin.y,...style});
+ };
+ drawPath([fl,fr,br,bl],{color:C.paper,opacity:.9,borderColor:C.line,borderOpacity:.5,borderWidth:.35});
+ drawPath([fl,bl,blTop,flTop],{color:rgb(238/255,235/255,228/255),opacity:.68,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
+ drawPath([bl,br,brTop,blTop],{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
  // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
  for(let tick=0;tick<=5;tick++){
   const left=project(0,tick,.2),right=project(1,tick,.2);
@@ -777,9 +783,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("Relative energy (0–5)",{x:M-10,y:flTop.y+8,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Track time (m:ss)",{x:originX+scaleX/2-29,y:originY-23,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Layer",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
+ page.drawText("WD Energy (0–5)",{x:M-10,y:flTop.y+8,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Axis",{x:originX+scaleX/2-7,y:originY-23,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Creative Exits Labels",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
  const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -787,7 +793,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const label=timeLabel(duration*progress),labelWidth=fonts.regular.widthOfTextAtSize(label,5.2);
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
- const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:typeof C.teal,opacity:number,measured:boolean)=>{
+ const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
   const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:8,depthOffset,ribbonDepth});
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
@@ -805,30 +811,29 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
     const normalLength=Math.sqrt(normal.reduce((sum,value)=>sum+value*value,0))||1;
     const lightVector=[.38,.72,.58],lambert=Math.max(0,normal.reduce((sum,value,index)=>sum+(value/normalLength)*lightVector[index]!,0));
     const light=.92-.48*peak,shadeFactor=light*(.52+.48*lambert);
-    const shade=measured
-      ?rgb((184/255)*shadeFactor,(179/255)*shadeFactor,(166/255)*shadeFactor)
-      :rgb((54/255)*(.8+.2*shadeFactor),(151/255)*(.8+.2*shadeFactor),(137/255)*(.8+.2*shadeFactor));
-    page.drawSvgPath(path([a,b,c,d]),{
-     color:shade,opacity:measured?Math.max(.88,opacity):opacity,
-     borderColor:fill,borderOpacity:measured?.12:.72,borderWidth:measured?.12:.24
+    const shade=suggested
+      ?rgb((30+64*(1-shadeFactor))/255,(41+66*(1-shadeFactor))/255,(59+70*(1-shadeFactor))/255)
+      :rgb((150+62*(1-shadeFactor))/255,(163+58*(1-shadeFactor))/255,(160+55*(1-shadeFactor))/255);
+    drawPath([a,b,c,d],{
+     color:shade,opacity:suggested?Math.max(.82,opacity):opacity,
+     borderColor:fill,borderOpacity:suggested?.2:.45,borderWidth:suggested?.22:.16
     });
    }
   }
   // Silhouette outlines and a soft floor shadow keep the smooth ridge legible.
   const ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
-  const silhouette="M "+ridge.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
-  page.drawSvgPath(silhouette,{borderColor:measured?C.charcoal:fill,borderOpacity:measured?.8:.95,borderWidth:measured?.7:1.05});
-  if(measured){
+  drawPath(ridge,{borderColor:suggested?C.charcoal:fill,borderOpacity:suggested?.9:.55,borderWidth:suggested?1.5:.8},false);
+  if(!suggested){
    const frontFloor=mesh.rows[0]!.map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
    const rearFloor=mesh.rows[mesh.rows.length-1]!.slice().reverse().map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
    const footprint=[...frontFloor,...rearFloor];
-   page.drawSvgPath(path(footprint),{color:C.charcoal,opacity:.07});
-   page.drawSvgPath(path(footprint.map(point=>({x:point.x,y:point.y-1.1}))),{color:C.charcoal,opacity:.035});
+   drawPath(footprint,{color:C.charcoal,opacity:.07});
+   drawPath(footprint.map(point=>({x:point.x,y:point.y-1.1})),{color:C.charcoal,opacity:.035});
   }
  };
- // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
- if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.22,.18,C.teal,.28,false);
- drawSurface(model.original.points,0,.4,C.charcoal,.96,true);
+ // Draw the original measured surface first, then the darker suggested arc on top.
+ if(model.original.points.length>=2)drawSurface(model.original.points,0,.4,rgb(150/255,163/255,160/255),.34,false);
+ if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.22,.18,C.charcoal,.82,true);
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
   .map(transition=>({transition,point:project(transition.timestampSeconds/duration,0,0)}));
