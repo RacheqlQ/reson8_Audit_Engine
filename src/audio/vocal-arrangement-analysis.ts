@@ -175,17 +175,21 @@ function prepareNormalizedStereoPcm(samples:Float32Array,sampleRate:number,chann
  const rms=Math.sqrt(sumSquares/Math.max(1,outputFrames)),currentDb=20*Math.log10(Math.max(EPSILON,rms));
  const targetGain=Math.pow(10,(-18-currentDb)/20),gain=Math.min(targetGain,peak>0?.95/peak:targetGain);
  for(let index=0;index<stereo.length;index++)stereo[index]=Math.max(-.999,Math.min(.999,stereo[index]!*gain));
- // Supporting-only mid/side centring score in fixed windows; no voice decision can rely on this cue alone.
+ // Supporting-only 200–4000 Hz Mid/Side centring score in fixed 0.5 s windows.
  const frameSize=Math.round(44100*.5),stereoCentering:number[]=[];
- for(let start=0;start<outputFrames;start+=Math.round(44100*.5)){
-  let midPower=0,sidePower=0,count=0;
-  const end=Math.min(outputFrames,start+frameSize);
-  for(let frame=start;frame<end;frame++){
-   const mid=(stereo[frame*2]!+stereo[frame*2+1]!)*.5,side=(stereo[frame*2]!-stereo[frame*2+1]!)*.5;
-   midPower+=mid*mid;sidePower+=side*side;count++;
+ const alpha200=1-Math.exp(-2*Math.PI*200/44100),alpha4000=1-Math.exp(-2*Math.PI*4000/44100);
+ let midLow=0,sideLow=0,midBand=0,sideBand=0,midPower=0,sidePower=0,count=0;
+ for(let frame=0;frame<outputFrames;frame++){
+  const left=stereo[frame*2]!,right=stereo[frame*2+1]!,mid=(left+right)*.5,side=(left-right)*.5;
+  midLow+=alpha200*(mid-midLow);sideLow+=alpha200*(side-sideLow);
+  const midHigh=mid-midLow,sideHigh=side-sideLow;
+  midBand+=alpha4000*(midHigh-midBand);sideBand+=alpha4000*(sideHigh-sideBand);
+  midPower+=midBand*midBand;sidePower+=sideBand*sideBand;count++;
+  if((frame+1)%frameSize===0||frame===outputFrames-1){
+   const midRms=Math.sqrt(midPower/Math.max(1,count)),sideRms=Math.sqrt(sidePower/Math.max(1,count));
+   stereoCentering.push(clamp(midRms/(midRms+sideRms+EPSILON),0,1));
+   midPower=0;sidePower=0;count=0;
   }
-  const midRms=Math.sqrt(midPower/Math.max(1,count)),sideRms=Math.sqrt(sidePower/Math.max(1,count));
-  stereoCentering.push(clamp(midRms/(midRms+sideRms+EPSILON),0,1));
  }
  return {samples:stereo,sampleRate:44100,channels:2,stereoCentering,normalizationGainDb:20*Math.log10(Math.max(EPSILON,gain))};
 }
