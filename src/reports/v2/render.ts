@@ -17,7 +17,7 @@ const C={
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
  charcoal:rgb(15/255,23/255,42/255),gold:rgb(176/255,141/255,87/255),
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(194/255,139/255,52/255),coral:rgb(216/255,90/255,78/255),violet:rgb(99/255,107/255,184/255),
- intro:rgb(83/255,89/255,105/255),verse:rgb(96/255,122/255,122/255),chorus:rgb(198/255,160/255,83/255),bridge:rgb(137/255,129/255,95/255),outro:rgb(79/255,86/255,104/255),preChorus:rgb(113/255,142/255,139/255),finalChorus:rgb(184/255,145/255,67/255),instrumental:rgb(43/255,156/255,136/255),vocal:rgb(25/255,153/255,126/255),
+ intro:rgb(83/255,89/255,105/255),verse:rgb(96/255,122/255,122/255),chorus:rgb(198/255,160/255,83/255),bridge:rgb(137/255,129/255,95/255),outro:rgb(79/255,86/255,104/255),preChorus:rgb(113/255,142/255,139/255),finalChorus:rgb(184/255,145/255,67/255),instrumental:rgb(43/255,156/255,136/255),breakdown:rgb(129/255,153/255,146/255),vocal:rgb(25/255,153/255,126/255),
  blue:rgb(38/255,132/255,232/255),purple:rgb(151/255,58/255,214/255),orange:rgb(239/255,139/255,31/255),cyan:rgb(27/255,184/255,199/255),magenta:rgb(205/255,57/255,190/255)
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
@@ -43,7 +43,9 @@ export function getArrangementIdentityColor(label:string,index=0):keyof typeof C
  if(/chorus|hook|refrain/.test(value))return "chorus";
  if(/verse/.test(value))return "verse";
  if(/bridge|middle[ -]?eight|interlude/.test(value))return "bridge";
- if(/instrumental|loop|solo|breakdown|drop/.test(value))return "instrumental";
+ if(/breakdown|drop/.test(value))return "breakdown";
+ if(/instrumental|loop|solo/.test(value))return "instrumental";
+ if(/vocal activity/.test(value))return "vocal";
  return (["intro","verse","chorus","bridge","outro"] as const)[index%5]!;
 }
 export type Block={label:string;value:string;provenance?:string;confidence?:string;color?:keyof typeof C;arrangementBar?:ProposedArrangementSegment[]};
@@ -1224,7 +1226,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   });
  }else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("Mixed-master RMS samples masked by inferred activity; not confirmed vocals or isolated stems.",{x:left,y:laneY-13,size:3.7,font:fonts.italic,color:C.muted});
- const legendY=laneY-20,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","charcoal"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
+ const legendY=laneY-20,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","breakdown"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
  legend.forEach((row,rowIndex)=>row.forEach(([label,color],i)=>{const cellW=barWidth/row.length,lx=left+i*cellW,yy=legendY-rowIndex*8;page.drawRectangle({x:lx,y:yy,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:yy+1,size:3.6,font:fonts.regular,color:C.ink});}));
  const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
