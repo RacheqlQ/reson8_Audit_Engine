@@ -1,10 +1,20 @@
-export type VocalActivityInterval = { startSeconds: number; endSeconds: number };
+export type VocalActivityInterval = {
+  startSeconds: number; endSeconds: number;
+  cueContributions?: Record<string, number>;
+  ruleFired?: string;
+};
 export type InferredArrangementSection = {
   index: number;
   label: string;
   startSeconds: number;
   endSeconds: number;
   provisional: true;
+  ruleFired?: string;
+  confidence?: number;
+  clusterId?: string | null;
+  similarityScore?: number | null;
+  status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
+  reason?: string;
 };
 export type DetectedArrangementTransition = {
   id: string;
@@ -32,6 +42,12 @@ export type AnalysisWindow = {
   transientRatio?: number;
   syllabicModulationHz?: number;
   syllabicModulationDepth?: number;
+  stemEnergyRatio?: number | null;
+  instrumentalLeakageRatio?: number | null;
+  formantMotion?: number | null;
+  consonantBurstScore?: number | null;
+  stereoCenteringScore?: number | null;
+  quantizedPitch?: boolean;
 };
 export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
@@ -44,6 +60,9 @@ export type VocalArrangementAnalysis = {
   vocalMedianF0Hz: number | null;
   vocalF0RangeHz: { p10: number; p90: number } | null;
   vocalActivityIntervals: VocalActivityInterval[];
+  frameCueContributions: Array<{startSeconds:number;endSeconds:number;verdict:string;activeFamilies:string[];cues:Record<string,number>}>;
+  analysisMode: "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
+  vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED";
   /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
   energyOverTime: Array<{ timeSeconds: number; value: number }>;
   inferredSections: InferredArrangementSection[];
@@ -61,7 +80,7 @@ const MAX_ANALYSIS_SAMPLES = 3_000_000;
 const MAX_PITCH_FRAMES = 768;
 const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
-const MAX_F0_HZ = 500;
+const MAX_F0_HZ = 1100;
 
 export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 1024): Array<{ timeSeconds: number; value: number }> {
   const valid = windows.filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) && window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs));
@@ -206,8 +225,54 @@ export interface ScoredVocalWindow {
   index: number; startSec: number; endSec: number; vocalScore: number; score: number;
   classification: VocalWindowVerdict;
   components: { bandAndHarmonic: number; syllabicModulation: number; pitchContourMotion: number; spectralShape: number; spectralShapeMotion: number; spectralBandMotion: number; instrumentPenalty: number; f0Smoothness: number; harmonicFormantScore: number };
+  activeCueFamilies: string[];
+  cueContributions: { stem: number; f0: number; formant: number; syllabic: number; consonant: number; stereo: number; instrumentCounterEvidence: number };
+  confidenceStatus: "PROVISIONAL" | "CONFIRMED";
   evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
+}
+export type VocalCueFamilyInput={
+ stemEnergyRatio:number|null;instrumentalLeakageRatio:number|null;
+ f0Track:number;formantMotion:number;syllabicModulation:number;consonantBursts:number;stereoCentering:number;
+ quantizedPitch:boolean;instrumentCounterEvidence:number;
+};
+export type VocalCueFamilyResult={
+ verdict:"NON_VOCAL"|"VOICE_LIKE"|"VOICE";status:"PROVISIONAL"|"CONFIRMED";
+ activeFamilies:string[];contributions:Record<string,number>;reason:string;
+};
+/** Stem evidence is leakage-corrected and can never establish VOICE on its own. Stereo is supporting-only. */
+export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable:boolean):VocalCueFamilyResult{
+ const clamp01=(value:number)=>Math.max(0,Math.min(1,Number.isFinite(value)?value:0));
+ const counter=clamp01(input.instrumentCounterEvidence);
+ const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
+ const corrected=(value:number)=>clamp01(value-.45*counter);
+ const contributions={
+  stem:stemAvailable?stemRaw:0,
+  f0:corrected(input.f0Track),
+  formant:corrected(input.formantMotion),
+  syllabic:corrected(input.syllabicModulation),
+  consonant:corrected(input.consonantBursts),
+  stereo:clamp01(input.stereoCentering),
+  instrumentCounterEvidence:counter
+ };
+ const activeFamilies:string[]=[];
+ if(contributions.stem>=.6)activeFamilies.push("stem");
+ if(contributions.f0>=.55)activeFamilies.push("f0");
+ if(contributions.formant>=.55)activeFamilies.push("formant");
+ if(contributions.syllabic>=.55)activeFamilies.push("syllabic");
+ if(contributions.consonant>=.55)activeFamilies.push("consonant");
+ const independentCount=activeFamilies.filter(name=>name!=="stem").length;
+ const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
+ const verdict:VocalCueFamilyResult["verdict"]=independentCount>=2
+  ?"VOICE"
+  :activeFamilies.length>=1||stemQuantizedAmbiguity
+   ?"VOICE_LIKE":"NON_VOCAL";
+ return {
+  verdict,status:stemAvailable?"CONFIRMED":"PROVISIONAL",activeFamilies,contributions,
+  reason:independentCount>=2?"Two or more independent vocal cue families corroborate activity."
+   :activeFamilies.length===1||stemQuantizedAmbiguity?"Single-family or stem/pitch ambiguity; not sufficient for VOICE."
+   :"No independent vocal cue family exceeded its threshold."
+ };
 }
 export interface VocalScoringOptions {
   vocalThreshold?: number; ambiguousThreshold?: number; minPitchMotionHz?: number;
@@ -337,25 +402,31 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     instrumentPenalty=clamp(instrumentPenalty,0,1);
     const score=silent?0:clamp(.34*syllabicScore+.30*f0Smoothness+.16*harmonicFormantScore+
       .08*bandRatio+.12*spectralShapeMotion-instrumentPenalty,0,1);
-    let verdict:VocalWindowVerdict="non_vocal";
-    const corroboratedMixedLead=!silent&&f0InRegister&&f0Smoothness>=.5&&
-      (directMod>=.18||(pitchMotion>=.1&&spectralShapeMotion>=.4)||contrastFormantMotion)&&score>=.4;
-    if(!silent&&((score>=vocalThreshold&&(f0InRegister||syllabicScore>=.45))||corroboratedMixedLead))verdict="vocal_like";
-    else if(!silent&&score>=ambiguousThreshold)verdict="ambiguous_instrument";
-    // A narrow-band bowed/synth sustain can have modest mid-band energy and a
-    // low composite score after the instrument penalty. Preserve it as
-    // ambiguous signal activity when periodic in-register energy lacks
-    // independent syllabic articulation; never promote it to vocal_like.
-    const periodicInstrumentRisk=!silent&&harmonicity>=.72&&f0InRegister&&
-      syllabicScore<.22&&steadyEnvelope;
-    const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&(
-      (bandRatio>.35&&instrumentPenalty>=.18)||periodicInstrumentRisk
-    );
-    if(verdict==="non_vocal"&&instrumentOverlapRisk)verdict="ambiguous_instrument";
+    const cueResult=classifyVocalCueFamilies({
+      stemEnergyRatio:finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
+      instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
+      f0Track:f0Smoothness,
+      formantMotion:finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion),
+      syllabicModulation:syllabicScore,
+      consonantBursts:finiteValue(win.consonantBurstScore)?win.consonantBurstScore:0,
+      stereoCentering:finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0,
+      quantizedPitch:win.quantizedPitch??(f0InRegister&&pitchMotion<.05),
+      instrumentCounterEvidence:instrumentPenalty
+    },finiteValue(win.stemEnergyRatio));
+    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?"ambiguous_instrument":"non_vocal";
+    const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&instrumentPenalty>=.18;
     const rounded=(value:number)=>Number(value.toFixed(3));
     return {
       index,startSec:validTime?win.startSec:0,endSec:validTime?win.endSec:0,
       vocalScore:rounded(score),score:rounded(score),verdict,classification:verdict,instrumentOverlapRisk,
+      activeCueFamilies:cueResult.activeFamilies,
+      cueContributions:{
+        stem:rounded(cueResult.contributions.stem),f0:rounded(cueResult.contributions.f0),
+        formant:rounded(cueResult.contributions.formant),syllabic:rounded(cueResult.contributions.syllabic),
+        consonant:rounded(cueResult.contributions.consonant),stereo:rounded(cueResult.contributions.stereo),
+        instrumentCounterEvidence:rounded(cueResult.contributions.instrumentCounterEvidence)
+      },
+      confidenceStatus:cueResult.status,
       components:{
         bandAndHarmonic:rounded(.4*harmonicity+.6*bandRatio),
         syllabicModulation:rounded(syllabicScore),pitchContourMotion:rounded(f0Smoothness),
