@@ -191,7 +191,7 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
   return sections.slice(1).flatMap((section,index)=>{
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
-   return matched?[{...matched,id:String(matched.id??"T"+(index+1)),timestampSeconds:boundary,
+   return matched?[{...matched,id:"T"+(index+1),timestampSeconds:boundary,
     fromLabel:String(sections[index]?.label??"Section"),toLabel:String(section.label??"Section")}]:[];
   });
  }
