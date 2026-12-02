@@ -1617,6 +1617,33 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   :"Feature perturbation agreement: NOT CALCULATED.";
  page.drawText(perturbationLine,{x:left,y:headingY-10,size:4.8,font:fonts.italic,color:C.grey});
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
+ // Link repeated section clusters with similarity scores above the song-journey bar.
+ if(sections.length){
+  const clusters=new Map<string,Array<Record<string,unknown>>>();
+  for(const section of sections){
+   const clusterId=str(section.clusterId,"");
+   if(!clusterId)continue;
+   const members=clusters.get(clusterId)??[];members.push(section);clusters.set(clusterId,members);
+  }
+  let arcRow=0;
+  for(const members of clusters.values()){
+   members.sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
+   for(let member=1;member<members.length;member++){
+    const previous=members[member-1]!,current=members[member]!;
+    const x1=left+((Number(previous.startSeconds)+Number(previous.endSeconds))/2)/duration*barWidth;
+    const x2=left+((Number(current.startSeconds)+Number(current.endSeconds))/2)/duration*barWidth;
+    if(x2-x1<12)continue;
+    const arcY=top-76-arcRow*3.5,peakY=arcY+Math.min(10,(x2-x1)*.12);
+    page.drawSvgPath("M "+x1.toFixed(2)+" "+arcY.toFixed(2)+" C "+x1.toFixed(2)+" "+peakY.toFixed(2)+" "+x2.toFixed(2)+" "+peakY.toFixed(2)+" "+x2.toFixed(2)+" "+arcY.toFixed(2),{
+     borderColor:C[getArrangementIdentityColor(String(current.label??"Section"),member)],borderOpacity:.82,borderWidth:.65
+    });
+    const similarity=finite(current.similarityScore)?Math.round(Number(current.similarityScore)*100)+"%":"similar";
+    const labelWidth=fonts.regular.widthOfTextAtSize(similarity,4.2);
+    page.drawText(similarity,{x:(x1+x2-labelWidth)/2,y:peakY+1,size:4.2,font:fonts.regular,color:C.muted});
+    arcRow=(arcRow+1)%3;
+   }
+  }
+ }
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
  const sectionY=top-91,sectionH=32;
