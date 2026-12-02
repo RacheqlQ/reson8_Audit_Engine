@@ -413,8 +413,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
    .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
    .sort((a,b)=>a.time-b.time):[];
  const sections=buildProposedArrangement(input,null).segments;
- const min=measured.length?Math.min(...measured.map(point=>point.value)):0;
- const max=measured.length?Math.max(...measured.map(point=>point.value)):0;
+ let min=0,max=0;
+ if(measured.length){min=Infinity;max=-Infinity;for(const point of measured){if(point.value<min)min=point.value;if(point.value>max)max=point.value;}}
  const originalPoints=measured.length>=2?measured.map(point=>({
   progress:Math.max(0,Math.min(1,point.time/Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):measured[measured.length-1]!.time))),
   energy:max===min?2.5:5*(point.value-min)/(max-min)
