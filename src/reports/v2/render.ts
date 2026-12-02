@@ -399,65 +399,172 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
-export function buildPage8EnergyContourModel(input:AuditReportInput):{
- original:{available:boolean;points:Array<{progress:number;energy:number}>};
- suggested:{sections:Array<{label:string;progress:number;energy:number}>;points:Array<{progress:number;energy:number}>};
- provenance:string;
-}{
- const evidence=rec(input.evidence),audio=rec(input.sonicDna),vocalPage=rec(input.vocalAndSectionPageData);
- const persistedCandidates=[vocalPage.energyOverTime,rec(audio.vocalArrangementAnalysis).energyOverTime,
-  rec(audio.vocalFeatures).energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries];
- // A present array is not necessarily usable: reject malformed/short candidates and
- // continue to the next persisted source instead of hiding a valid master series.
- const measuredCandidate=hasSubmittedMasterAudio(evidence,audio)
-  ?persistedCandidates.map(value=>arr(value).map(entry=>rec(entry))
-    .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
-    .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
-    .filter(point=>point.time>=0)
-    .sort((a,b)=>a.time-b.time)
-    .filter((point,index,items)=>index===0||point.time>items[index-1]!.time))
-    .find(points=>points.length>=2)??[]
-  :[];
- const measured=measuredCandidate;
- const sections=buildProposedArrangement(input,null).segments;
- let min=0,max=0;
- if(measured.length){min=Infinity;max=-Infinity;for(const point of measured){if(point.value<min)min=point.value;if(point.value>max)max=point.value;}}
- const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,measured[measured.length-1]?.time??0);
- // Gaussian smoothing reduces frame-level jaggedness without creating evidence outside the observed timeline.
- const originalPoints=measured.length>=2?Array.from({length:61},(_,sample)=>{
-  const progress=sample/60,time=progress*duration;
-  const sigma=Math.max(duration/120,Math.min(duration/24,duration/60*1.5));
-  let weighted=0,totalWeight=0;
-  for(const point of measured){const distance=(time-point.time)/sigma,weight=Math.exp(-.5*distance*distance);weighted+=point.value*weight;totalWeight+=weight;}
-  const smoothed=totalWeight>0?weighted/totalWeight:measured[0]!.value;
-  return {progress,energy:max===min?2.5:5*(smoothed-min)/(max-min)};
- }):[];
- const sectionPeaks=sections.map((section,index)=>({
-  label:section.label,
-  progress:Math.max(0,Math.min(1,(section.startPct+section.endPct)/200)),
-  energy:Math.max(0,Math.min(5,section.intensity*5)),
-  index
- }));
- const suggestedPoints=Array.from({length:61},(_,sample)=>{
-  const progress=sample/60;
-  if(!sectionPeaks.length)return {progress,energy:0};
-  const energy=sectionPeaks.reduce((sum,section,index)=>{
-   const previous=sectionPeaks[index-1],next=sectionPeaks[index+1];
-   const spacing=previous&&next?Math.max(.035,(next.progress-previous.progress)/2)
-    :next?Math.max(.035,next.progress-section.progress):previous?Math.max(.035,section.progress-previous.progress):.12;
-   const sigma=Math.max(.035,Math.min(.18,spacing));
-   const distance=(progress-section.progress)/sigma;
-   return sum+section.energy*Math.exp(-.5*distance*distance);
-  },0);
-  return {progress,energy:Math.max(0,Math.min(5,energy))};
+
+export type NormalizedMeasuredEnergyPoint={timeSeconds:number;progress:number;energy:number};
+export type EnergySurfaceVertex={x:number;y:number;progress:number;energy:number;depth:number};
+export type EnergySurfaceProjectionOptions={
+ originX:number;originY:number;scaleX:number;scaleY:number;depthX:number;depthY:number;
+ samples?:number;depthRows?:number;depthOffset?:number;ribbonDepth?:number;
+};
+function energyQuantile(values:number[],fraction:number):number{
+ const sorted=[...values].sort((a,b)=>a-b);
+ if(!sorted.length)return 0;
+ const position=Math.max(0,Math.min(1,fraction))*(sorted.length-1);
+ const lower=Math.floor(position),upper=Math.ceil(position),weight=position-lower;
+ return sorted[lower]!+(sorted[upper]!-sorted[lower]!)*weight;
+}
+/** Percentile-rank display mapping: p5 -> 0 and p95 -> 5; values outside are clipped. */
+export function normalizeMeasuredEnergySeries(values:Array<{timeSeconds:number;value:number}>):NormalizedMeasuredEnergyPoint[]{
+ const valid=values.filter(point=>finite(point.timeSeconds)&&point.timeSeconds>=0&&finite(point.value))
+  .map(point=>({timeSeconds:point.timeSeconds,value:point.value}))
+  .sort((a,b)=>a.timeSeconds-b.timeSeconds)
+  .filter((point,index,items)=>index===0||point.timeSeconds>items[index-1]!.timeSeconds);
+ if(valid.length<2)return [];
+ const p5=energyQuantile(valid.map(point=>point.value),.05),p95=energyQuantile(valid.map(point=>point.value),.95);
+ const span=Math.max(1e-9,p95-p5),start=valid[0]!.timeSeconds,end=valid[valid.length-1]!.timeSeconds,duration=Math.max(1e-9,end-start);
+ return valid.map(point=>({timeSeconds:point.timeSeconds,progress:(point.timeSeconds-start)/duration,energy:Math.max(0,Math.min(5,5*(point.value-p5)/span))}));
+}
+/** Deterministic axonometric ribbon mesh. Cosine taper rounds both depth edges to the floor. */
+export function projectEnergySurface(points:Array<{progress:number;energy:number}>,options:EnergySurfaceProjectionOptions):{rows:EnergySurfaceVertex[][];samples:number;depthRows:number}{
+ const samples=Math.max(150,Math.min(250,Math.floor(options.samples??200)));
+ const depthRows=Math.max(6,Math.min(10,Math.floor(options.depthRows??8)));
+ const sorted=[...points].filter(point=>finite(point.progress)&&finite(point.energy))
+  .sort((a,b)=>a.progress-b.progress);
+ const valueAt=(progress:number)=>{
+  if(!sorted.length)return 0;
+  if(progress<=sorted[0]!.progress)return Math.max(0,Math.min(5,sorted[0]!.energy));
+  if(progress>=sorted[sorted.length-1]!.progress)return Math.max(0,Math.min(5,sorted[sorted.length-1]!.energy));
+  let upper=1;while(upper<sorted.length&&sorted[upper]!.progress<progress)upper++;
+  const left=sorted[upper-1]!,right=sorted[upper]!,span=right.progress-left.progress;
+  const fraction=span>0?(progress-left.progress)/span:0;
+  return Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction));
+ };
+ const rows:EnergySurfaceVertex[][]=[];
+ for(let row=0;row<depthRows;row++){
+  const across=row/(depthRows-1),taper=.5-.5*Math.cos(2*Math.PI*across);
+  const z=(options.depthOffset??0)+(options.ribbonDepth??.2)*across;
+  const vertices:EnergySurfaceVertex[]=[];
+  for(let column=0;column<=samples;column++){
+   const progress=column/samples,energy=valueAt(progress)*taper;
+   vertices.push({
+    progress,energy,depth:z,
+    x:options.originX+progress*options.scaleX+z*options.depthX,
+    y:options.originY+(energy/5)*options.scaleY+z*options.depthY
+   });
+  }
+  rows.push(vertices);
+ }
+ return {rows,samples,depthRows};
+}
+export type TransitionRetentionRow={
+ id:string;fromLabel:string;toLabel:string;timestampSeconds:number;windowSeconds:number;
+ beforeMean:number;afterMean:number;energyChange:number;retention:number|null;
+ carriesEnergyToEnd:boolean;evidenceRef:string;
+};
+export function calculateTransitionRetention(
+ series:Array<{timeSeconds:number;energy:number}>,
+ sections:Array<{label:string;startSeconds:number;endSeconds:number}>
+):{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]}{
+ const points=[...series].filter(point=>finite(point.timeSeconds)&&finite(point.energy)&&point.timeSeconds>=0)
+  .sort((a,b)=>a.timeSeconds-b.timeSeconds);
+ const meanIn=(start:number,end:number):number|null=>{
+  const values=points.filter(point=>point.timeSeconds>=start&&point.timeSeconds<=end).map(point=>point.energy);
+  return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
+ };
+ if(points.length<2||sections.length<2)return {transitions:[],endRetention:null,winningPath:[]};
+ const duration=points[points.length-1]!.timeSeconds;
+ const sectionMeans=sections.map(section=>meanIn(section.startSeconds,section.endSeconds)).filter((value):value is number=>value!==null);
+ const highestSectionMean=sectionMeans.length?Math.max(...sectionMeans):0;
+ const tailMean=meanIn(duration*.8,duration);
+ const endRetention=tailMean!==null&&highestSectionMean>1e-9?tailMean/highestSectionMean:null;
+ const transitions:TransitionRetentionRow[]=sections.slice(1).map((section,index)=>{
+  const previous=sections[index]!,adjacentLength=Math.min(previous.endSeconds-previous.startSeconds,section.endSeconds-section.startSeconds);
+  const windowSeconds=Math.min(16,Math.max(0,adjacentLength/2)),timestampSeconds=section.startSeconds;
+  const beforeMean=meanIn(Math.max(0,timestampSeconds-windowSeconds),timestampSeconds);
+  const afterMean=meanIn(timestampSeconds,Math.min(duration,timestampSeconds+windowSeconds));
+  const retention=beforeMean!==null&&beforeMean>1e-9&&afterMean!==null?afterMean/beforeMean:null;
+  return {
+   id:"T"+(index+1),fromLabel:previous.label,toLabel:section.label,timestampSeconds,windowSeconds,
+   beforeMean:beforeMean??0,afterMean:afterMean??0,energyChange:afterMean!==null&&beforeMean!==null?afterMean-beforeMean:0,
+   retention,carriesEnergyToEnd:retention!==null&&retention>=.9&&endRetention!==null&&endRetention>=.9,
+   evidenceRef:"master-energy:"+timestampSeconds.toFixed(3)
+  };
  });
- const originalAvailable=originalPoints.length>=2;
+ const ranked=transitions.filter(item=>item.retention!==null&&item.retention>=.9)
+  .sort((a,b)=>(b.retention??0)-(a.retention??0));
+ const winningPath=endRetention!==null&&endRetention>=.9?ranked.slice(0,3).map(item=>item.id):[];
+ return {transitions,endRetention,winningPath};
+}
+
+export function buildPage8EnergyContourModel(input:AuditReportInput):{
+ original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
+ suggested:{sections:Array<{label:string;progress:number;energy:number;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
+ summary:string;provenance:string;
+ transitions:{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]};
+}{
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna);
+ const vocalPage=rec(input.vocalAndSectionPageData),nested=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
+ const sourceCandidates=[vocalPage.energyOverTime,nested.energyOverTime,legacy.energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries];
+ const raw=hasSubmittedMasterAudio(evidence,audio)
+  ?sourceCandidates.map(value=>arr(value).map(entry=>rec(entry))
+    .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
+    .map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)})))
+    .find(points=>normalizeMeasuredEnergySeries(points).length>=2)??[]
+  :[];
+ const normalized=normalizeMeasuredEnergySeries(raw);
+ const originalAvailable=normalized.length>=2;
+ const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,raw.at(-1)?.timeSeconds??0);
+ const sectionSource=arr(vocalPage.inferredSections??nested.inferredSections??legacy.inferredSections);
+ const sections=normalizeArrangementSections(sectionSource).map(section=>({
+  label:String(section.label??"Section"),
+  startSeconds:Math.max(0,Number(section.startSeconds)),
+  endSeconds:Math.min(duration,Number(section.endSeconds))
+ })).filter(section=>section.endSeconds>section.startSeconds);
+ const meanForSection=(section:{startSeconds:number;endSeconds:number})=>{
+  const values=normalized.filter(point=>point.timeSeconds>=section.startSeconds&&point.timeSeconds<section.endSeconds).map(point=>point.energy);
+  if(values.length)return values.reduce((sum,value)=>sum+value,0)/values.length;
+  const center=(section.startSeconds+section.endSeconds)/2;
+  return normalized.reduce((best,point)=>Math.abs(point.timeSeconds-center)<Math.abs(best.timeSeconds-center)?point:best,normalized[0]??{timeSeconds:center,energy:0}).energy;
+ };
+ const proposedSections=sections.map(section=>({...section,progress:(section.startSeconds+section.endSeconds)/(2*duration),energy:meanForSection(section)}));
+ let strongestEarlierChorus=0,previous=0;
+ for(let index=0;index<proposedSections.length;index++){
+  const item=proposedSections[index]!,label=item.label.toLowerCase();
+  if(/^(?:chorus|final chorus|hook|refrain)/.test(label)&&!/final chorus/.test(label))strongestEarlierChorus=Math.max(strongestEarlierChorus,item.energy);
+  if(/pre[ -]?chorus/.test(label))item.energy=Math.max(item.energy,previous+.35);
+  if(/^(?:chorus|hook|refrain)/.test(label))item.energy=Math.max(item.energy,previous+.25);
+  if(/final chorus/.test(label))item.energy=Math.max(item.energy,strongestEarlierChorus);
+  if(strongestEarlierChorus>0&&!/outro|ending|coda/.test(label)&&!(/final chorus/.test(label))){
+   const laterFinal=proposedSections.slice(index+1).some(section=>/final chorus/i.test(section.label));
+   if(laterFinal&&index>0)item.energy=Math.max(item.energy,strongestEarlierChorus*.72);
+  }
+  if(/outro|ending|coda/.test(label))item.energy=Math.min(item.energy,Math.max(0,previous-.6));
+  item.energy=Math.max(0,Math.min(5,item.energy));previous=item.energy;
+ }
+ const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
+ const suggestedPoints=originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
+  const progress=index/200;
+  let left=anchors[0]!,right=anchors[anchors.length-1]!;
+  if(progress<=left.progress)right=left;
+  else if(progress>=right.progress)left=right;
+  else for(let i=1;i<anchors.length;i++)if(anchors[i]!.progress>=progress){left=anchors[i-1]!;right=anchors[i]!;break;}
+  const span=right.progress-left.progress,fraction=span>0?(progress-left.progress)/span:0;
+  return {progress,energy:Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction))};
+ }):[];
+ const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
+ const assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),lane=str(evidence.genre,str(position.primaryLane,"unassigned lane"));
+ const tempoValue=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null;
+ const tempo=tempoValue===null?"tempo candidate not established":tempoValue.toFixed(1).replace(/\.0$/,"")+" BPM candidate";
+ const candidates=arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
+ const firstKey=rec(candidates[0]),key=firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":str(rec(audio.tonalResolution).tonic,"key candidate not established");
+ const orderedNames=sections.map(section=>section.label);
+ const summary="PROPOSED. "+lane+" arrangement. Context: "+tempo+"; "+key+". Shape section dynamics around the detected timeline: "+(orderedNames.length?orderedNames.join(", "):"no confidently labelled sections")+". Creative guidance only; section labels remain provisional.";
  return {
-  original:{available:originalAvailable,points:originalPoints},
-  suggested:{sections:sectionPeaks.map(({label,progress,energy})=>({label,progress,energy})),points:suggestedPoints},
-  provenance:originalAvailable
-   ?"Measured timestamped energy from the master (normalized to WD Energy 0–5); proposed section contour is a separate provisional creative proposal."
-   :"Original measured surface unavailable: no persisted timestamped energy envelope. Suggested section contour remains provisional."
+  original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
+  suggested:{sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
+  summary,
+  provenance:originalAvailable?"Measured master loudness: 3 s window / 0.5 s hop; p5 maps to 0 and p95 maps to 5, clipped. Proposed arc is a deterministic hypothesis from measured section statistics.":"No persisted timestamped measured master-energy series.",
+  transitions
  };
 }
 
