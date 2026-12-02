@@ -27,6 +27,7 @@ describe("report download contract", () => {
   });
   it.each([
     ["/audit-polling.js", "export function createAuditPoller"],
+    ["/wave-mesh.js", "function renderFrame(time)"],
   ])("serves the %s browser dependency as JavaScript", async (path, exportedSymbol) => {
     const app = buildServer(store() as any);
     const response = await app.inject({ method: "GET", url: path });
