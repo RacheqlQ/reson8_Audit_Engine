@@ -908,6 +908,8 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
       channels: 2,
       vocalArrangementAnalysis: {
         provenance: "SIGNAL_DERIVED_FROM_UPLOADED_MASTER",
+        analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL",
+        frameCueContributions: [{startSeconds:18,endSeconds:18.5,verdict:"vocal_like",activeFamilies:["f0","formant"],cues:testCueEvidence.cueContributions}],
         analysisStatus: "MEASURED_SIGNAL",
         vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED",
         vocalPresencePct: 34.2,
@@ -915,9 +917,9 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
         vocalMedianF0Hz: 218.5,
         vocalF0RangeHz: { p10: 142.2, p90: 388.1 },
         vocalActivityIntervals: [
-          { startSeconds: 18, endSeconds: 47 },
-          { startSeconds: 72, endSeconds: 109 },
-          { startSeconds: 131, endSeconds: 159 }
+          { startSeconds: 18, endSeconds: 47, ...testCueEvidence },
+          { startSeconds: 72, endSeconds: 109, ...testCueEvidence },
+          { startSeconds: 131, endSeconds: 159, ...testCueEvidence }
         ],
         inferredSections: [
           { index: 1, label: "Intro", startSeconds: 0, endSeconds: 18, provisional: true },
@@ -939,6 +941,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
         vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED"
       }
     };
+    input.vocalAndSectionPageData = input.sonicDna.vocalArrangementAnalysis;
     const titles = reportV2Render.buildReportSectionTitles(input, "sample");
     const geometry = reportV2Render.snapshotPage3LayoutContract();
     expect(geometry.pageNumber).toBe(3);
