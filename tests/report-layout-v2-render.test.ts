@@ -135,6 +135,8 @@ describe("evidence-led proposed arrangement contour", () => {
         { timeSeconds: 15, value: -10 },
         { timeSeconds: 25, value: -25 },
       ],
+      vocalArrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis, energyOverTime: [] },
+      vocalFeatures: { ...input.sonicDna.vocalFeatures, energyOverTime: [] },
     };
     input.vocalAndSectionPageData = {
       inferredSections: [
