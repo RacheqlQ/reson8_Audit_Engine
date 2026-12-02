@@ -567,20 +567,32 @@ export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value
 }
 export function buildPage8EnergyContourModel(input:AuditReportInput):{
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
+ diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null};
  suggested:{sections:Array<{label:string;progress:number;energy:number;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
  summary:string;provenance:string;
  transitions:{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]};
 }{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const vocalPage=rec(input.vocalAndSectionPageData),nested=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
- const sourceCandidates=[vocalPage.energyOverTime,nested.energyOverTime,legacy.energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries];
- const source=hasSubmittedMasterAudio(evidence,audio)
-  ?sourceCandidates.map(value=>arr(value).map(entry=>rec(entry))
+ const sourceCandidates=[
+  {field:"vocalAndSectionPageData.energyOverTime",value:vocalPage.energyOverTime,method:vocalPage.energyOverTimeMethod},
+  {field:"sonicDna.vocalArrangementAnalysis.energyOverTime",value:nested.energyOverTime,method:nested.energyOverTimeMethod},
+  {field:"sonicDna.vocalFeatures.energyOverTime",value:legacy.energyOverTime,method:legacy.energyOverTimeMethod},
+  {field:"sonicDna.energyOverTime",value:audio.energyOverTime,method:audio.energyOverTimeMethod},
+  {field:"sonicDna.energySeries",value:audio.energySeries,method:audio.energySeriesMethod},
+  {field:"sonicDna.loudnessTimeSeries",value:audio.loudnessTimeSeries,method:audio.loudnessTimeSeriesMethod}
+ ];
+ const selectedSource=hasSubmittedMasterAudio(evidence,audio)
+  ?sourceCandidates.map(candidate=>({...candidate,points:arr(candidate.value).map(entry=>rec(entry))
     .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
-    .map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)})))
-    .find(points=>points.length>=4)??[]
-  :[];
- const sourceMethod=str(vocalPage.energyOverTimeMethod,str(nested.energyOverTimeMethod,str(legacy.energyOverTimeMethod,str(audio.energyOverTimeMethod,""))));
+    .map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))}))
+    .find(candidate=>candidate.points.length>=4)
+  :undefined;
+ const source=selectedSource?.points??[];
+ const sourceMethod=str(selectedSource?.method,"");
+ // Keep provenance and smoothing tied to the selected series. A stale method
+ // flag on a higher-priority but empty container must never double-smooth a
+ // later already-windowed 3 s / 0.5 s series.
  const raw=sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"?source:buildThreeSecondRmsSeries(source);
  const normalized=normalizeMeasuredEnergySeries(raw);
  const originalAvailable=normalized.length>=2;
@@ -632,6 +644,17 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const summary="PROPOSED. "+lane+" arrangement. Context: "+tempo+"; "+key+". Shape section dynamics around the detected timeline: "+(orderedNames.length?orderedNames.join(", "):"no confidently labelled sections")+". Creative guidance only; section labels remain provisional.";
  return {
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
+  diagnostics:{
+   sourceField:selectedSource?.field??null,sourceMethod:sourceMethod||"LEGACY_TIMESTAMPED_RMS",
+   rawPointCount:raw.length,rawMin:raw.length?Math.min(...raw.map(point=>point.value)):null,
+   rawMax:raw.length?Math.max(...raw.map(point=>point.value)):null,
+   normalizedPointCount:normalized.length,
+   normalizedMin:normalized.length?Math.min(...normalized.map(point=>point.energy)):null,
+   normalizedMax:normalized.length?Math.max(...normalized.map(point=>point.energy)):null,
+   normalizedVariance:normalized.length?normalized.reduce((sum,point)=>sum+Math.pow(point.energy-normalized.reduce((total,item)=>total+item.energy,0)/normalized.length,2),0)/normalized.length:null,
+   projectedSamples:200,projectedDepthRows:8,
+   projectedHeightVariance:normalized.length?normalized.reduce((sum,point)=>sum+Math.pow(point.energy-normalized.reduce((total,item)=>total+item.energy,0)/normalized.length,2),0)/normalized.length:null
+  },
   suggested:{sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
@@ -780,6 +803,15 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
  if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.2,C.teal,.28,false);
  drawSurface(model.original.points,0,C.charcoal,.96,true);
+ // Canonical section-type strip sits on the front floor edge; repeated types share one swatch.
+ for(let index=0;index<sections.length;index++){
+  const section=sections[index]!;
+  const start=Math.max(0,Math.min(1,section.startSeconds/duration));
+  const end=Math.max(start,Math.min(1,section.endSeconds/duration));
+  if(end<=start)continue;
+  const color=C[getArrangementSectionColor(section.label,index)];
+  page.drawRectangle({x:originX+start*scaleX,y:originY-3,width:(end-start)*scaleX,height:3.2,color,opacity:.95});
+ }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
   .map(transition=>({transition,point:project(transition.timestampSeconds/duration,0,0)}));
