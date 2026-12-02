@@ -469,7 +469,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const score=silent?0:clamp(.34*syllabicScore+.30*f0Smoothness+.16*harmonicFormantScore+
       .08*bandRatio+.12*spectralShapeMotion-instrumentPenalty,0,1);
     const cueResult=classifyVocalCueFamilies({
-      stemEnergyRatio:finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
+      stemEnergyRatio:!silent&&finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
       f0Track:silent?0:Math.max(f0Smoothness,f0InRegister?.7*confidence:0),
       formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion,harmonicFormantScore)),
