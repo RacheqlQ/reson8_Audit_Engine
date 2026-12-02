@@ -785,8 +785,8 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
    const durationRatio=Math.max(itemDuration,referenceDuration)/Math.max(1e-6,Math.min(itemDuration,referenceDuration));
    return {cluster,similarity:sectionSimilarity(item.signature,cluster.centroid),
     durationCompatible:durationRatio<=1.25,
-    energyCompatible:Math.abs(item.energy-referenceEnergy)<=3.5,
-    vocalDensityCompatible:Math.abs(item.activity-referenceActivity)<=.25};
+    energyCompatible:Math.abs(item.energy-referenceEnergy)<=2.5,
+    vocalDensityCompatible:Math.abs(item.activity-referenceActivity)<=.2};
   }).filter(candidate=>candidate.cluster.centroid.length>0&&candidate.durationCompatible&&candidate.energyCompatible&&candidate.vocalDensityCompatible)
     .sort((a,b)=>b.similarity-a.similarity)[0];
   if(match&&match.similarity>=.92){
@@ -816,11 +816,13 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   .sort((a,b)=>b.score-a.score);
  const top=ranked[0],runner=ranked[1];
  const allEnergy=median(inner.map(item=>item.energy)),allActivity=median(inner.map(item=>item.activity));
- const chorusDistinct=!!top&&(runner
+ const chorusDistinct=!!top&&top.activity>=.25&&(runner
   ? top.energy-runner.energy>=2.0||top.activity-runner.activity>=.18
   : top.energy>=allEnergy+2.5||top.activity>=allActivity+.2);
  const chorusCluster=chorusDistinct?top?.cluster:undefined;
- const verseCluster=chorusCluster?ranked.find(item=>item.cluster!==chorusCluster)?.cluster:undefined;
+ const verseCandidate=chorusCluster?ranked.find(item=>item.cluster!==chorusCluster&&
+  item.energy<top!.energy-1.0&&item.activity>=.2):undefined;
+ const verseCluster=verseCandidate?.cluster;
  if(!chorusCluster&&repeated.length){
   const letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   repeated.forEach((cluster,clusterIndex)=>{
