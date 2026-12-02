@@ -270,11 +270,11 @@ describe("evidence-led proposed arrangement contour", () => {
     input.sonicDna = {
       ...input.sonicDna,
       durationSeconds: 30,
-      energyOverTime: [
-        { timeSeconds: 5, value: -30 },
-        { timeSeconds: 15, value: -10 },
-        { timeSeconds: 25, value: -25 },
-      ],
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({length:61},(_,index)=>({
+        timeSeconds:index*.5,
+        value:index<20?-30:index<40?-10:-25
+      })),
       vocalArrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis, energyOverTime: [] },
       vocalFeatures: { ...input.sonicDna.vocalFeatures, energyOverTime: [] },
     };
@@ -824,9 +824,7 @@ describe("v2 gated report pages", () => {
     input.assessment.adjacentLanes = [];
     input.evidence.genre = null;
     const lines = buildPositioningLines(input);
-    expect(lines.join(" ")).toContain("PROPOSED market thesis");
-    expect(lines.join(" ")).toContain("Validation route");
-    expect(lines.every((line: string) => line.trim().length > 0)).toBe(true);
+    expect(lines).toEqual([]);
   });
 
   it("omits market, Sonic DNA and moments pages for the Phillo/Stunixx low-confidence reference fixture", async () => {
