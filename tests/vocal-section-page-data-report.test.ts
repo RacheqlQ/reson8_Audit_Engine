@@ -110,7 +110,7 @@ describe("vocal and section timeline normalization", () => {
       endSeconds: index * 3 + 1,
       ...testCueEvidence,
     }));
-    const sections = [{ label: "Verse 1", startSeconds: 0, endSeconds: 30 }];
+    const sections = [{ label: "Verse 1", startSeconds: 0, endSeconds: 30, ...testSectionEvidence }];
     expect(normalizeVocalPhrases(intervals, sections)).toHaveLength(10);
     expect(normalizeVocalPhrases(intervals, sections).map(item => item.startSeconds))
       .toEqual(intervals.map(item => item.startSeconds));
