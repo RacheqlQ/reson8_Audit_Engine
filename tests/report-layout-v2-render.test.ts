@@ -421,7 +421,7 @@ describe("v2 decision and date framing", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm recording identifiers");
+    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
     input.assessment.evidenceGaps = [];
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
