@@ -569,6 +569,22 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  return lines.length?lines:["No song-key result is available from the supplied recording."];
 }
 
+/**
+ * Keep executive-summary identity claims aligned with the Page 2 reconciliation ledger.
+ * A provider-returned value is not treated as reconciled until it is cross-checked;
+ * conflicting or missing identity fields must never be upgraded by assessment prose.
+ */
+export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:AuditReportInput):string{
+ const rows=buildIdentityReconciliationRows(input);
+ const critical=new Set(["Artist","Track","Album","Release date","Recording code","Label"]);
+ const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+ if(!unresolved.length)return summary;
+ const unsafe=/(?:fully identified|core release details?.{0,32}reconcil|reconciled across|confirmed.{0,50}(?:album|release date)|(?:album|release date).{0,50}(?:confirmed|reconciled)|from the [^.;]{1,70} album|release date\s*[:=]?\s*\d{4}-\d{2}-\d{2})/i;
+ const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe.test(sentence)).join(" ").trim();
+ const fields=unresolved.map(row=>row.field.toLowerCase()).join(", ");
+ const disclosure="Recording identity remains unconfirmed: "+fields+" are unavailable, source-returned but not cross-checked, or conflicting. Album and release-date metadata must not be described as reconciled.";
+ return [disclosure,retained].filter(Boolean).join(" ");
+}
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
  const supplied=str(assessment.executiveSummary,"");
@@ -578,7 +594,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :"Release-date reconciliation remains a diligence item; timing is not assumed.";
  const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
-  return normalizeTempoKeyCopy(releaseClause+" "+supplied+" "+signalClause,input,data);
+  return normalizeTempoKeyCopy(releaseClause+" "+sanitizeExecutiveSummaryIdentityClaims(supplied,input)+" "+signalClause,input,data);
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording"),album=str(evidence.album,"");
  const genre=str(evidence.genre,"");
  const audioDetails=[
