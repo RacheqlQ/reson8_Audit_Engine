@@ -6,6 +6,17 @@ import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLin
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
+const testCueEvidence = {
+  cueContributions: { stem: 0, f0: 0.8, formant: 0.75, syllabic: 0.65, consonant: 0.2, stereo: 0.7, instrumentCounterEvidence: 0.1 },
+  ruleFired: "TEST_VITERBI_TWO_CUE_FAMILIES",
+};
+const testSectionEvidence = {
+  ruleFired: "TEST_SECTION_RULE", confidence: 0.7, status: "PROVISIONAL",
+  reason: "Synthetic test fixture evidence.", clusterId: null, similarityScore: null,
+};
+const testTransitionEvidence = {
+  ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
+};
 describe("Page 3 timestamp and transition ledger formatting", () => {
   it("formats every timeline timestamp as mm:ss", () => {
     expect(formatSnapshotTime(2)).toBe("0:02");
@@ -57,8 +68,8 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Chorus 1", startSeconds: 42, endSeconds: 82 },
     ];
     const transitions = normalizeTransitions([
-      { id: "T9", timestampSeconds: 42.1, fromLabel: "stale", toLabel: "stale", reason: "Energy rise" },
-      { id: "T8", timestampSeconds: 8.1, reason: "Vocal re-entry" },
+      { id: "T9", timestampSeconds: 42.1, fromLabel: "stale", toLabel: "stale", reason: "Energy rise", ...testTransitionEvidence, evidenceRef: "test:T2" },
+      { id: "T8", timestampSeconds: 8.1, reason: "Vocal re-entry", ...testTransitionEvidence, evidenceRef: "test:T1" },
     ], sections);
     expect(transitions.map(item => [item.id, item.timestampSeconds, item.fromLabel, item.toLabel])).toEqual([
       ["T1", 8, "Intro", "Verse 1"],
@@ -209,24 +220,25 @@ describe("evidence-led proposed arrangement contour", () => {
       durationSeconds: 30,
       vocalArrangementAnalysis: {
         energyOverTime: [
-          { timeSeconds: 5, value: -30 },
-          { timeSeconds: 15, value: -10 },
-          { timeSeconds: 25, value: -25 },
+          { timeSeconds: 0, value: -30 },
+          { timeSeconds: 10, value: -10 },
+          { timeSeconds: 20, value: -25 },
+          { timeSeconds: 30, value: -28 },
         ],
       },
     };
     input.vocalAndSectionPageData = {
       inferredSections: [
-        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
-        { index: 2, label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true },
-        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
       ],
       vocalActivityIntervals: [],
     };
     const proposal = reportV2Render.buildProposedArrangement(input);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
-    expect(proposal.summary).toMatch(/one-second RMS dBFS relative energy envelope/i);
+    expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/i);
   });
 
   it("uses a clearly provisional role-based contour when no measured RMS series is available", () => {
@@ -252,7 +264,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(proposal.segments[2]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[4]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
     expect(proposal.segments[2]!.emotion).toContain("creative contour only");
-    expect(proposal.summary).toMatch(/proposed creative contour because no timestamped energy series was supplied/i);
+    expect(proposal.summary).toMatch(/not calculated because no timestamped measured master-energy series was supplied/i);
   });
 
   it("uses measured section energy rather than a fixed genre-index intensity template", () => {
@@ -274,14 +286,14 @@ describe("evidence-led proposed arrangement contour", () => {
         { index: 2, label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true },
         { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
       ],
-      vocalActivityIntervals: [{ startSeconds: 10, endSeconds: 20 }],
+      vocalActivityIntervals: [{ startSeconds: 10, endSeconds: 20, ...testCueEvidence }],
     };
     const proposal = reportV2Render.buildProposedArrangement(input);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
     expect(proposal.segments[1]!.emotion).toMatch(/Peak energy/);
     expect(proposal.segments[2]!.emotion).toMatch(/Release/);
-    expect(proposal.summary).toMatch(/one-second RMS dBFS relative energy envelope/);
+    expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/);
     expect(proposal.summary).toMatch(/not automated emotion recognition/);
   });
 });
@@ -290,18 +302,18 @@ describe("vocal phrase badge formatting", () => {
   it("merges a short breath gap but preserves the following macro-section boundary", () => {
     const phrases = normalizeVocalPhrases(
       [
-        { startSeconds: 0, endSeconds: 8 },
-        { startSeconds: 9, endSeconds: 19 },
-        { startSeconds: 19, endSeconds: 40 },
+        { startSeconds: 0, endSeconds: 8, ...testCueEvidence },
+        { startSeconds: 9, endSeconds: 19, ...testCueEvidence },
+        { startSeconds: 19, endSeconds: 40, ...testCueEvidence },
       ],
       [
-        { label: "Intro", startSeconds: 0, endSeconds: 9 },
-        { label: "Verse 1", startSeconds: 9, endSeconds: 19 },
-        { label: "Chorus 1", startSeconds: 19, endSeconds: 40 },
+        { label: "Intro", startSeconds: 0, endSeconds: 9, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 9, endSeconds: 19, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 19, endSeconds: 40, ...testSectionEvidence },
       ],
       1.2,
     );
-    expect(phrases).toEqual([
+    expect(phrases.map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}))).toEqual([
       { startSeconds: 0, endSeconds: 19 },
       { startSeconds: 19, endSeconds: 40 },
     ]);
@@ -311,10 +323,10 @@ describe("vocal phrase badge formatting", () => {
 describe("complete vocal phrase rendering", () => {
   it("retains every detected phrase rather than truncating the timeline to eight", () => {
     const intervals = Array.from({ length: 12 }, (_, index) => ({
-      startSeconds: index * 2, endSeconds: index * 2 + 0.6,
+      startSeconds: index * 2, endSeconds: index * 2 + 0.6, ...testCueEvidence,
     }));
     const phrases = normalizeVocalPhrases(intervals, [
-      { label: "Intro", startSeconds: 0, endSeconds: 24 },
+      { label: "Intro", startSeconds: 0, endSeconds: 24, ...testSectionEvidence },
     ], 0.55);
     expect(phrases).toHaveLength(12);
   });
