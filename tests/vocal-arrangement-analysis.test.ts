@@ -145,6 +145,29 @@ describe("in-process vocal and arrangement signal analysis", () => {
     ]);
   });
 
+  it("does not label an entire low-vocal-activity track as instrumental without vocal contrast", () => {
+    const windows: AnalysisWindow[] = Array.from({ length: 20 }, (_, index) => {
+      const secondSection = index >= 10;
+      return {
+        startSeconds: index, endSeconds: index + 1,
+        rmsDbfs: secondSection ? -18 : -26,
+        midBandRatio: 0.14, harmonicity: 0.62,
+        spectralFlux: secondSection ? 0.08 : 0.01,
+        chroma: secondSection ? [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0] : [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0],
+        mfcc: secondSection ? [0.2, 0.8, 0.1, 0.6] : [0.8, 0.1, 0.6, 0.2],
+        spectralContrast: secondSection ? [0.7, 0.2, 0.8] : [0.2, 0.8, 0.1],
+        vocalActivity: false,
+      };
+    });
+    const sections = [
+      { index: 1, label: "Section 1", startSeconds: 0, endSeconds: 10, provisional: true },
+      { index: 2, label: "Section 2", startSeconds: 10, endSeconds: 20, provisional: true },
+    ];
+    assignSectionLabels(sections, windows);
+    expect(sections[0]!.label).toBe("Intro");
+    expect(sections[1]!.label).toBe("Section 2");
+  });
+
   it("segments arrangement from spectral, energy and vocal-state changes with ordered transitions", () => {
     const windows: AnalysisWindow[] = [];
     for (let i = 0; i < 90; i++) {
