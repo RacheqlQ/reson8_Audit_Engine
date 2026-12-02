@@ -497,6 +497,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       !(f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4)&&
       !contrastFormantMotion)instrumentPenalty+=.35;
     if(harmonicity>=.72&&flux<.01&&directMod<.18&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
+    const quantizedPitch=win.quantizedPitch??(f0InRegister&&pitchMotion<.05);
+    if(quantizedPitch&&spectralShapeMotion<.2&&spectralBandMotion<.2)instrumentPenalty+=.24;
     const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
     if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
     if(bandRatio>.45&&f0Smoothness<.2&&syllabicScore<.22)instrumentPenalty+=.14;
