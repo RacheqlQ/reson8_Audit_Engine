@@ -6,6 +6,7 @@ import {
   detectVocalActivityIntervals,
   estimateF0Candidates,
   segmentArrangement,
+  scoreVocalWindows,
   type AnalysisWindow,
 } from "../src/audio/vocal-arrangement-analysis.js";
 
@@ -99,6 +100,18 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(envelope.every(point => Number.isFinite(point.timeSeconds) && Number.isFinite(point.value))).toBe(true);
   });
 
+
+  it("keeps high-register 700 Hz F0 inside the fused cue-family gate", () => {
+    const windows = Array.from({length:5},(_,index)=>({
+      startSec:index*.1,endSec:(index+1)*.1,rmsDb:-22,
+      midBandEnergyRatio:.45,harmonicity:.55,spectralFlux:.18,spectralContrast:16,
+      f0Hz:700,f0Confidence:.92,syllabicModulationHz:4.5,syllabicModulationDepth:.5,
+      formantMotion:.72,consonantBurstScore:.1,stereoCenteringScore:.6
+    }));
+    const scored=scoreVocalWindows(windows);
+    expect(scored.every(frame=>frame.activeCueFamilies.includes("f0"))).toBe(true);
+    expect(scored.every(frame=>frame.cueContributions.f0>=.6)).toBe(true);
+  });
 
   it("tracks 70–1100 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
     const sampleRate = 16_000;
