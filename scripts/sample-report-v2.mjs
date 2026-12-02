@@ -223,5 +223,5 @@ const requiredLabels=humanNaturePage8ExpectedSections.map(section=>section.label
 if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8ContractText.includes(label)))throw new Error("The Human Nature page 3/page 8 report text is missing a persisted section label.");
 if(!page8ContractText.includes("TRANSITION RETENTION")||!page8ContractText.includes("Best energy-carrying transitions")&&!page8ContractText.includes("No transition met both provisional retention"))throw new Error("Page 8 is missing the measured transition-retention summary.");
 if(/Confirm this item against source records before external outreach|\\bDEPTH\\b|CREATIVE ENERGY|S1…S9/i.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
-if(!["SUGGESTED","ORIGINAL","WD Energy","Axis","Creative Exits Labels"].every(label=>page8ContractText.includes(label)))throw new Error("Page 8 must label both energy surfaces and all three requested axes.");
+if(!["PROPOSED","MEASURED","Relative energy","Track time","Layer"].every(label=>page8ContractText.includes(label)))throw new Error("Page 8 must label both energy surfaces and all three corrected axes.");
 process.stdout.write("Human Nature page 3 and page 8: rasterised at 130 dpi; text-box overlap and section-label checks passed.\\n");
