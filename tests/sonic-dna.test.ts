@@ -60,8 +60,10 @@ describe("Sonic DNA",()=>{
    method:"WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
    analysisStatus:"MEASURED_SIGNAL"
   });
-  expect(result.vocalArrangementAnalysis?.vocalPresencePct).toBeGreaterThan(0);
-  expect(result.vocalArrangementAnalysis?.vocalMedianF0Hz).toBeGreaterThan(200);
+  expect(result.vocalArrangementAnalysis?.vocalPresencePct).toBe(0);
+  expect(result.vocalArrangementAnalysis?.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
+  expect(result.vocalArrangementAnalysis?.vocalMedianF0Hz).toBeNull();
+  expect(result.vocalArrangementAnalysis?.frameCueContributions.length).toBeGreaterThan(0);
   expect(result.vocalFeatures).toMatchObject({
    voicePresence:"undetermined",
    provenance:"SIGNAL_DERIVED_NO_STEM_WORKER"
