@@ -834,6 +834,13 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // Draw the original measured surface first, then the darker suggested arc on top.
  if(model.original.points.length>=2)drawSurface(model.original.points,0,.4,rgb(150/255,163/255,160/255),.34,false);
  if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.22,.18,C.charcoal,.82,true);
+ // Direct layer labels distinguish the measured envelope from the proposed creative arc.
+ const suggestedTag={x:originX+scaleX-48,y:originY+scaleY*.72};
+ const originalTag={x:originX+scaleX-46,y:originY+scaleY*.32};
+ page.drawText("SUGGESTED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
+ page.drawLine({start:{x:suggestedTag.x+30,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.55,opacity:.8});
+ page.drawText("ORIGINAL",{x:originalTag.x,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
+ page.drawLine({start:{x:originalTag.x+25,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.45,opacity:.7});
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
   .map(transition=>({transition,point:project(transition.timestampSeconds/duration,0,0)}));
