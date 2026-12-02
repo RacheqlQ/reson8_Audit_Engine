@@ -1177,5 +1177,6 @@ describe("proposed arrangement contour visual hierarchy", () => {
     expect(style.extrusionOpacity).toBeGreaterThanOrEqual(0.25);
     expect(style.labelRows).toBeGreaterThanOrEqual(4);
     expect(style.labelSize).toBeGreaterThanOrEqual(4.8);
+    expect(style.surfaceDepth).toBeGreaterThanOrEqual(3);
   });
 });
