@@ -107,6 +107,10 @@ describe("Page 8 dual energy contour model", () => {
         { timeSeconds: 5, value: Number.NaN },
       ],
     };
+    if (input.sonicDna.vocalArrangementAnalysis) delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+    if (input.sonicDna.vocalFeatures) delete input.sonicDna.vocalFeatures.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
     input.vocalAndSectionPageData = {
       energyOverTime: [
         { timeSeconds: "not-a-time", value: -18 },
