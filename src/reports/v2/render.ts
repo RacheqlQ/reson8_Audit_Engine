@@ -399,6 +399,55 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
+export function buildPage8EnergyContourModel(input:AuditReportInput):{
+ original:{available:boolean;points:Array<{progress:number;energy:number}>};
+ suggested:{sections:Array<{label:string;progress:number;energy:number}>;points:Array<{progress:number;energy:number}>};
+ provenance:string;
+}{
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna),vocalPage=rec(input.vocalAndSectionPageData);
+ const persisted=[vocalPage.energyOverTime,rec(audio.vocalArrangementAnalysis).energyOverTime,
+  rec(audio.vocalFeatures).energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries]
+  .find(value=>Array.isArray(value)&&value.length>=2);
+ const measured=hasSubmittedMasterAudio(evidence,audio)&&Array.isArray(persisted)
+  ?arr(persisted).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
+   .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
+   .sort((a,b)=>a.time-b.time):[];
+ const sections=buildProposedArrangement(input).segments;
+ const min=measured.length?Math.min(...measured.map(point=>point.value)):0;
+ const max=measured.length?Math.max(...measured.map(point=>point.value)):0;
+ const originalPoints=measured.length>=2?measured.map(point=>({
+  progress:Math.max(0,Math.min(1,point.time/Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):measured[measured.length-1]!.time))),
+  energy:max===min?2.5:5*(point.value-min)/(max-min)
+ })):[];
+ const sectionPeaks=sections.map((section,index)=>({
+  label:section.label,
+  progress:Math.max(0,Math.min(1,(section.startPct+section.endPct)/200)),
+  energy:Math.max(0,Math.min(5,section.intensity*5)),
+  index
+ }));
+ const suggestedPoints=Array.from({length:61},(_,sample)=>{
+  const progress=sample/60;
+  if(!sectionPeaks.length)return {progress,energy:0};
+  const energy=sectionPeaks.reduce((sum,section,index)=>{
+   const previous=sectionPeaks[index-1],next=sectionPeaks[index+1];
+   const spacing=previous&&next?Math.max(.035,(next.progress-previous.progress)/2)
+    :next?Math.max(.035,next.progress-section.progress):previous?Math.max(.035,section.progress-previous.progress):.12;
+   const sigma=Math.max(.035,Math.min(.18,spacing));
+   const distance=(progress-section.progress)/sigma;
+   return sum+section.energy*Math.exp(-.5*distance*distance);
+  },0);
+  return {progress,energy:Math.max(0,Math.min(5,energy))};
+ });
+ const originalAvailable=originalPoints.length>=2;
+ return {
+  original:{available:originalAvailable,points:originalPoints},
+  suggested:{sections:sectionPeaks.map(({label,progress,energy})=>({label,progress,energy})),points:suggestedPoints},
+  provenance:originalAvailable
+   ?"Measured timestamped energy envelope (normalized to WD Energy 0–5); suggested section contour is a separate provisional creative proposal."
+   :"Original measured surface unavailable: no persisted timestamped energy envelope. Suggested section contour remains provisional."
+ };
+}
+
 export function formatProposedArrangementContourLabel(label:string):string{
  const section=label.trim().match(/^Section\s+(\d+)$/i);
  return section?"S"+section[1]:label;
