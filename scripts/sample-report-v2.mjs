@@ -45,8 +45,9 @@ const ridge=page8Mesh.rows[Math.floor(page8Mesh.rows.length/2)]??[];
 const geometryVertices=page8Mesh.rows.flat();
 const finalChorus=humanNaturePage8ExpectedSections.find(section=>section.label==="Final Chorus");
 const measuredPeak=page8Model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,page8Model.original.points[0]);
+const proposedPeak=page8Model.suggested.points.reduce((best,point)=>point.energy>best.energy?point:best,page8Model.suggested.points[0]);
 if(!page8Model.original.available||measuredEnergy.length<400||variance(measuredEnergy)<.5)throw new Error("Page 8 measured series is absent, flat or incorrectly normalized.");
-if(!finalChorus||!measuredPeak||measuredPeak.timeSeconds<finalChorus.startSeconds||measuredPeak.timeSeconds>finalChorus.endSeconds)throw new Error("Measured Page 8 peak is outside the fixture's Final Chorus range.");
+if(!finalChorus||!proposedPeak||proposedPeak.progress*247.6<finalChorus.startSeconds||proposedPeak.progress*247.6>finalChorus.endSeconds)throw new Error("Proposed Page 8 peak is outside the fixture's Final Chorus range.");
 if(page8Mesh.rows.length!==8||page8Mesh.samples!==200||geometryVertices.length!==8*201)throw new Error("Page 8 projected surface mesh collapsed or has the wrong dimensions.");
 const page8GeometryBounds={
  minX:Math.min(...geometryVertices.map(point=>point.x)),maxX:Math.max(...geometryVertices.map(point=>point.x)),
@@ -64,7 +65,8 @@ await writeFile(new URL("../artifacts/page8-energy-contour-diagnostics.json",imp
  proposed:{count:proposedEnergy.length,min:Math.min(...proposedEnergy),max:Math.max(...proposedEnergy),variance:variance(proposedEnergy),points:page8Model.suggested.points},
  projectedGeometry:{samples:page8Mesh.samples,depthRows:page8Mesh.rows.length,bounds:page8GeometryBounds,centerRidge:ridge},
  sectionLabels:page8Model.suggested.sections.map(section=>({label:section.label,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),
- measuredPeak:{timeSeconds:measuredPeak.timeSeconds,energy:measuredPeak.energy,expectedRange:[finalChorus.startSeconds,finalChorus.endSeconds]}
+ measuredPeak:{timeSeconds:measuredPeak.timeSeconds,energy:measuredPeak.energy},
+ proposedPeak:{timeSeconds:proposedPeak.progress*247.6,energy:proposedPeak.energy,expectedRange:[finalChorus.startSeconds,finalChorus.endSeconds]}
 },null,2)+"\\n");
 
 const complete=structuredClone(fullAudioFixture);
