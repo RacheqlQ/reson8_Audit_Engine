@@ -856,7 +856,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,4,4);
  labelItems.forEach((item,index)=>{
   const placed=placements[index]!,labelY=flTop.y+10-placed.row*9;
-  page.drawLine({start:item.anchor,end:{x:item.anchor.x,y:labelY-2},color:C.teal,thickness:.42,opacity:.75});
+  page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:C.teal,thickness:.42,opacity:.75});
   page.drawText(item.label,{x:placed.x,y:labelY,size:6.1,font:fonts.bold,color:C.ink});
  });
  const legendY=originY-27;
