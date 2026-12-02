@@ -106,6 +106,9 @@ describe("evidence-led proposed arrangement contour", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
     delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+    if (input.sonicDna.vocalFeatures) delete input.sonicDna.vocalFeatures.energyOverTime;
     input.sonicDna.durationSeconds = 180;
     input.vocalAndSectionPageData = {
       inferredSections: [
