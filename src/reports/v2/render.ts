@@ -665,7 +665,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   suggested:{sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
-   ?"Measured timestamped master energy; proposed arc remains a separate provisional hypothesis. "+
+   ?"Measured timestamped energy from the uploaded master; proposed arc remains a separate provisional hypothesis. "+
     (sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
      ?"3 s RMS window · 0.5 s hop · RMS-normalised to −18 dBFS · p5 → 0 / p95 → 5 (clipped)."
      :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 → 0 / p95 → 5 (clipped); not reprocessed from source PCM.")
@@ -811,15 +811,6 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
  if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.2,C.teal,.28,false);
  drawSurface(model.original.points,0,C.charcoal,.96,true);
- // Canonical section-type strip sits on the front floor edge; repeated types share one swatch.
- for(let index=0;index<sections.length;index++){
-  const section=sections[index]!;
-  const start=Math.max(0,Math.min(1,section.startSeconds/duration));
-  const end=Math.max(start,Math.min(1,section.endSeconds/duration));
-  if(end<=start)continue;
-  const color=C[getArrangementSectionColor(section.label,index)];
-  page.drawRectangle({x:originX+start*scaleX,y:originY-3,width:(end-start)*scaleX,height:3.2,color,opacity:.95});
- }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
   .map(transition=>({transition,point:project(transition.timestampSeconds/duration,0,0)}));
