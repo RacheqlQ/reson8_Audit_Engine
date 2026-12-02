@@ -153,8 +153,10 @@ function normalizeArrangementLabel(value:string,index=0):string{
  return label.replace(/^final chorus$/i,"Final Chorus");
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
- const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
-  .sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
+ const sorted=values.map(value=>rec(value)).filter(item=>
+  finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds&&
+  !!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"")
+ ).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
   const label=normalizeArrangementLabel(str(item.label,""),merged.length),previous=merged[merged.length-1];
