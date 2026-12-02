@@ -698,13 +698,13 @@ function phraseBoundaryCandidates(
   if((peak8&&peak16)||adjacentScaleAgreement)peaks.push(i);
  }
  const strength=(index:number)=>Math.min(novelty8[index]!,novelty16[index]!);
- const selected:number[]=[],minSeparation=hasConfirmedTempo?1:Math.max(2,Math.round(4/Math.max(.5,phraseSeconds)));
+ const selected:number[]=[],minSeparation=hasConfirmedTempo?16:Math.max(2,Math.round(4/Math.max(.5,phraseSeconds)));
  for(const peak of peaks.sort((a,b)=>strength(b)-strength(a)))
   if(selected.every(existing=>Math.abs(existing-peak)>=minSeparation))selected.push(peak);
  const snapped=selected.sort((a,b)=>a-b).map(index=>{
   if(!hasConfirmedTempo)return index;
   const fourBarBeats=16,offsetIndex=Math.round((downbeatOffsetSeconds-phrases[0]!.startSeconds)/phraseSeconds),nearest=offsetIndex+Math.round((index-offsetIndex)/fourBarBeats)*fourBarBeats;
-  return Math.abs(nearest-index)<=2&&nearest>0&&nearest<phrases.length?nearest:index;
+  return Math.abs(nearest-index)<=8&&nearest>0&&nearest<phrases.length?nearest:index;
  });
  return {phrases,phraseSeconds,boundaries:[...new Set(snapped)].sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
 }
@@ -780,9 +780,14 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   const itemDuration=item.section.endSeconds-item.section.startSeconds;
   const match=clusters.map(cluster=>{
    const referenceDuration=median(cluster.items.map(entry=>entry.section.endSeconds-entry.section.startSeconds));
+   const referenceEnergy=median(cluster.items.map(entry=>entry.energy));
+   const referenceActivity=median(cluster.items.map(entry=>entry.activity));
    const durationRatio=Math.max(itemDuration,referenceDuration)/Math.max(1e-6,Math.min(itemDuration,referenceDuration));
-   return {cluster,similarity:sectionSimilarity(item.signature,cluster.centroid),durationCompatible:durationRatio<=1.25};
-  }).filter(candidate=>candidate.cluster.centroid.length>0&&candidate.durationCompatible)
+   return {cluster,similarity:sectionSimilarity(item.signature,cluster.centroid),
+    durationCompatible:durationRatio<=1.25,
+    energyCompatible:Math.abs(item.energy-referenceEnergy)<=3.5,
+    vocalDensityCompatible:Math.abs(item.activity-referenceActivity)<=.25};
+  }).filter(candidate=>candidate.cluster.centroid.length>0&&candidate.durationCompatible&&candidate.energyCompatible&&candidate.vocalDensityCompatible)
     .sort((a,b)=>b.similarity-a.similarity)[0];
   if(match&&match.similarity>=.92){
    match.cluster.items.push(item);
