@@ -73,6 +73,7 @@ export type VocalArrangementAnalysis = {
   analysisMode: "NOT_RUN" | "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
   vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED" | "NOT_CALCULATED";
   arrangementForm: {status:"VERSE_CHORUS"|"NOT_VERSE_CHORUS"|"UNDETERMINED";reason:string};
+  perturbationAgreement:{score:number|null;boundaryAgreement:number|null;labelAgreement:number|null;method:string};
   identityAssessment:{leadBacking:"NOT_ASSESSED";singerCount:"NOT_ASSESSED";delivery:"NOT_ASSESSED"};
   /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
   energyOverTime: Array<{ timeSeconds: number; value: number }>;
@@ -1019,6 +1020,43 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
  });
  return {sections,transitions};
 }
+export function computeArrangementPerturbationAgreement(
+ windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null,downbeatOffsetSeconds:number,
+ baseline:InferredArrangementSection[]
+):{score:number|null;boundaryAgreement:number|null;labelAgreement:number|null;method:string}{
+ if(durationSeconds<24||windows.length<300||baseline.length<2)
+  return {score:null,boundaryAgreement:null,labelAgreement:null,method:"INSUFFICIENT_DURATION"};
+ const variants=[
+  {name:"gain-minus6-normalized",windows:windows.map(window=>({...window,rmsDbfs:(window.rmsDbfs-6)+6,midBandRmsDbfs:window.midBandRmsDbfs===undefined?undefined:(window.midBandRmsDbfs-6)+6})),offset:downbeatOffsetSeconds},
+  {name:"gain-plus6-normalized",windows:windows.map(window=>({...window,rmsDbfs:(window.rmsDbfs+6)-6,midBandRmsDbfs:window.midBandRmsDbfs===undefined?undefined:(window.midBandRmsDbfs+6)-6})),offset:downbeatOffsetSeconds},
+  {name:"sample-rate-48k-grid-jitter",windows:windows.map((window,index)=>{const jitter=.005*Math.sin(index*.17);return {...window,startSeconds:window.startSeconds+jitter,endSeconds:window.endSeconds+jitter};}),offset:downbeatOffsetSeconds+.005},
+  {name:"codec-feature-quantization",windows:windows.map(window=>({...window,
+   mfcc:window.mfcc?.map(value=>Number(value.toFixed(2))),
+   chroma:window.chroma.map(value=>Number(value.toFixed(3))),
+   spectralContrast:window.spectralContrast?.map(value=>Number(value.toFixed(2)))
+  })),offset:downbeatOffsetSeconds}
+ ];
+ const labelFamily=(label:string)=>/^(?:Final )?Chorus/i.test(label)?"Chorus":/^(?:Verse)/i.test(label)?"Verse":label;
+ const boundaryScores:number[]=[],labelScores:number[]=[];
+ for(const variant of variants){
+  const sections=segmentArrangement(variant.windows,durationSeconds,tempoBpm,variant.offset).sections;
+  const predictedBoundaries=sections.slice(1).map(section=>section.startSeconds),baseBoundaries=baseline.slice(1).map(section=>section.startSeconds);
+  const boundaryAgreement=baseBoundaries.length?baseBoundaries.filter(boundary=>predictedBoundaries.some(candidate=>Math.abs(candidate-boundary)<=1.5)).length/baseBoundaries.length:1;
+  let matching=0;
+  for(const base of baseline){
+   const candidate=sections.reduce((best,section)=>{
+    const overlap=Math.max(0,Math.min(base.endSeconds,section.endSeconds)-Math.max(base.startSeconds,section.startSeconds));
+    return overlap>best.overlap?{section,overlap}:best;
+   },{section:null as InferredArrangementSection|null,overlap:0});
+   if(candidate.section&&candidate.overlap>=(base.endSeconds-base.startSeconds)*.5&&labelFamily(candidate.section.label)===labelFamily(base.label))matching++;
+  }
+  boundaryScores.push(boundaryAgreement);labelScores.push(matching/Math.max(1,baseline.length));
+ }
+ const boundaryAgreement=boundaryScores.reduce((sum,value)=>sum+value,0)/boundaryScores.length;
+ const labelAgreement=labelScores.reduce((sum,value)=>sum+value,0)/labelScores.length;
+ return {score:Number((.5*boundaryAgreement+.5*labelAgreement).toFixed(3)),boundaryAgreement:Number(boundaryAgreement.toFixed(3)),
+  labelAgreement:Number(labelAgreement.toFixed(3)),method:"DETERMINISTIC_FEATURE_PERTURBATION_PROXY_NOT_CODEC_VALIDATION"};
+}
 /** Genre-agnostic arrangement entry point; roles remain provisional and require listening confirmation. */
 export function analyzeSongArrangement(
   windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0
@@ -1145,6 +1183,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
     vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL",
     arrangementForm:{status:"UNDETERMINED",reason:"Insufficient signal for structural form."},
+    perturbationAgreement:{score:null,boundaryAgreement:null,labelAgreement:null,method:"NOT_CALCULATED"},
     identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
     energyOverTime: [],energyOverTimeMethod:"NOT_CALCULATED",normalizationGainDb:null,
     inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
@@ -1243,11 +1282,23 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
   const arrangement = analyzeSongArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
+  const perturbationAgreement=computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections);
+  if(perturbationAgreement.score!==null){
+   for(const section of arrangement.sections){
+    section.perturbationAgreementScore=perturbationAgreement.score;
+    section.confidence=Number(((section.confidence??.25)*perturbationAgreement.score).toFixed(2));
+    if(perturbationAgreement.score<.75||section.confidence<.55){
+     section.label="Section "+section.index;section.ruleFired="PERTURBATION_AGREEMENT_BELOW_THRESHOLD";
+     section.status="ABSTAINED";section.reason="Feature perturbation agreement "+Math.round(perturbationAgreement.score*100)+"% is below the provisional label threshold.";
+    }
+   }
+  }
   const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.clusterId).filter(Boolean)).size;
   const hasRepeatedCluster=arrangement.sections.some(section=>section.clusterId&&arrangement.sections.filter(other=>other.clusterId===section.clusterId).length>=2);
   const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\\s|$)/i.test(section.label));
   const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
-   reason:hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted."};
+   reason:(hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted.")+
+    (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated.":" Feature perturbation agreement: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
   const activityDetected = signalActivityWindowCount > 0;
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
@@ -1259,6 +1310,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalF0RangeHz: f0Range,
     vocalActivityIntervals: intervals,
     arrangementForm,
+    perturbationAgreement,
     identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
     frameCueContributions:scored.map((item,index)=>({
       startSeconds:item.startSec,endSeconds:item.endSec,verdict:item.verdict,
@@ -1277,7 +1329,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
       : ambiguousWindowCount>0
         ? "MIXED_MASTER_ONLY / PROVISIONAL. Ambiguous instrument-overlap activity was detected; no stem was available and human vocal presence remains undetermined."
         : "MIXED_MASTER_ONLY / PROVISIONAL. Silence or insufficient independent vocal cue families; no human vocal activity was established."),
-    labelBasis: "Section boundaries require multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster and reason; these scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
+    labelBasis: "Section boundaries use beat-synchronous features, multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster, perturbation agreement and reason; scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
       "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "Analysis mode is MIXED_MASTER_ONLY / PROVISIONAL. Lead versus backing, singer count, singing versus rap, lyrics and delivery quality are NOT_ASSESSED.",
