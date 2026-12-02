@@ -1218,7 +1218,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // Every boundary time is printed in chronological order below the segmented lane.
  const boundaryLabels=transitions.map(item=>formatSnapshotTime(Number(item.timestampSeconds)));
  const boundaryWidths=boundaryLabels.map(label=>fonts.regular.widthOfTextAtSize(label,3.4));
- const boundaryCenters=distributeTimelineLabelCenters(markerXs,boundaryWidths,left,right,2);
+ const boundaryCenters=distributeTimelineLabelCenters(markerXs,boundaryWidths,left+18,right-18,2);
  transitions.forEach((item,index)=>{
   const tx=markerXs[index]!,labelCenter=boundaryCenters[index]??tx,label=boundaryLabels[index]!,tw=boundaryWidths[index]!;
   page.drawLine({start:{x:tx,y:sectionY},end:{x:tx,y:sectionY-2},color:C.muted,thickness:.45});
