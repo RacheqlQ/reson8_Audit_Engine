@@ -456,7 +456,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   original:{available:originalAvailable,points:originalPoints},
   suggested:{sections:sectionPeaks.map(({label,progress,energy})=>({label,progress,energy})),points:suggestedPoints},
   provenance:originalAvailable
-   ?"Measured timestamped energy envelope (normalized to WD Energy 0–5); suggested section contour is a separate provisional creative proposal."
+   ?"Measured timestamped master energy envelope (normalized to WD Energy 0–5); proposed section contour is a separate provisional creative proposal."
    :"Original measured surface unavailable: no persisted timestamped energy envelope. Suggested section contour remains provisional."
  };
 }
@@ -1944,7 +1944,6 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    "A&R positioning":"Creative identity and A&R positioning",
    "Strengths, risks and actions":"Strengths and creative leverage",
    "Release and promotion plan":"Promotion plan",
-   "Production and arrangement guidance":"Production and arrangement guidance",
    "30 / 60 / 90-day execution plan":"30 / 60 / 90-day execution plan",
    "Promotion and campaign strategy":"Promotion and campaign strategy"
   };
