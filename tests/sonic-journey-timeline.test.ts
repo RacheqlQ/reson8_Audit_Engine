@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildProposedArrangement, buildVocalTimelineEnergyPoints, getArrangementSectionColor } from "../src/reports/v2/render.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 
+const sectionEvidence={ruleFired:"TEST_SECTION_RULE",confidence:.7,status:"PROVISIONAL",reason:"Synthetic test fixture evidence."};
+const cueEvidence={ruleFired:"TEST_TWO_CUE_FAMILIES",cueContributions:{stem:0,f0:.8,formant:.7,syllabic:.6,consonant:0,stereo:.5,instrumentCounterEvidence:.1}};
 describe("Sonic Journey Timeline semantics", () => {
   it("uses timestamped measured RMS samples from vocal analysis for the timeline waveform", () => {
     const input = structuredClone(philloAuditInput) as any;
@@ -50,12 +52,12 @@ describe("Sonic Journey Timeline semantics", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.vocalAndSectionPageData = {
       inferredSections: [
-        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 8, provisional: true },
-        { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 24, provisional: true },
-        { index: 3, label: "Chorus", startSeconds: 24, endSeconds: 40, provisional: true },
-        { index: 4, label: "Outro", startSeconds: 40, endSeconds: 48, provisional: true },
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 8, provisional: true, ...sectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 24, provisional: true, ...sectionEvidence },
+        { index: 3, label: "Chorus", startSeconds: 24, endSeconds: 40, provisional: true, ...sectionEvidence },
+        { index: 4, label: "Outro", startSeconds: 40, endSeconds: 48, provisional: true, ...sectionEvidence },
       ],
-      vocalActivityIntervals: [{ startSeconds: 8, endSeconds: 24 }],
+      vocalActivityIntervals: [{ startSeconds: 8, endSeconds: 24, ...cueEvidence }],
     };
     input.sonicDna = { ...input.sonicDna, durationSeconds: 48, energyOverTime: [
       { timeSeconds: 0, value: -30 }, { timeSeconds: 12, value: -22 },
