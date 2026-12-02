@@ -1192,17 +1192,23 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   });
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
-   const count=Math.min(220,energyPoints.length);
+   const count=Math.min(220,energyPoints.length),upper:Array<{x:number;y:number}>=[],lower:Array<{x:number;y:number}>=[];
    for(let index=0;index<count;index++){
     const point=energyPoints[Math.floor(index*(energyPoints.length-1)/Math.max(1,count-1))]!;
     if(point.time<0||point.time>duration)continue;
     const sectionIndex=sections.findIndex(section=>point.time>=Number(section.startSeconds)&&point.time<Number(section.endSeconds));
     if(sectionIndex<0)continue;
-    const section=sections[sectionIndex]!,px=left+point.time/duration*barWidth;
-    const normalized=(point.value-min)/span,amplitude=2.2+normalized*(sectionH/2-3);
-    const color=C[getArrangementIdentityColor(String(section.label??"Section"),sectionIndex)];
-    page.drawRectangle({x:px-.72,y:sectionY+sectionH/2-amplitude+1,width:1.25,height:amplitude*2,color:C.charcoal,opacity:.22});
-    page.drawRectangle({x:px-.9,y:sectionY+sectionH/2-amplitude,width:1.15,height:amplitude*2,color,opacity:.95});
+    const px=left+point.time/duration*barWidth,normalized=(point.value-min)/span;
+    const amplitude=2.2+normalized*(sectionH/2-3),centerY=sectionY+sectionH/2;
+    upper.push({x:px,y:centerY+amplitude});lower.push({x:px,y:centerY-amplitude});
+   }
+   if(upper.length>=2){
+    const pathPoints=[...upper,...lower.reverse()];
+    const polygon="M "+pathPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    const shadowPoints=pathPoints.map(point=>({x:point.x,y:point.y-1.15}));
+    const shadow="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    page.drawSvgPath(shadow,{color:C.charcoal,opacity:.24});
+    page.drawSvgPath(polygon,{color:C.charcoal,opacity:.62,borderColor:C.charcoal,borderOpacity:.78,borderWidth:.45});
    }
   }
   // Draw labels after the waveform so the measured envelope never obscures role names.
