@@ -55,9 +55,9 @@ describe("Page 8 measured/proposed energy contract", () => {
     const windows = Array.from({length:480},(_,index)=>{
       const startSeconds=index*.1,voice=startSeconds>=8&&startSeconds<40;
       return {
-        startSeconds,endSeconds:startSeconds+.1,rmsDbfs:voice?-19:-27,midBandRatio:voice?.48:.22,
-        harmonicity:voice?.78:.52,spectralFlux:voice?.16:.08,vocalActivity:voice,
-        chroma:Array.from({length:12},(_,bin)=>bin===0?.9:bin===1?.1:0),
+        startSeconds,endSeconds:startSeconds+.1,rmsDbfs:voice?-19:-27,midBandRatio:voice ? .48 : .22,
+        harmonicity:voice ? .78 : .52,spectralFlux:voice ? .16 : .08,vocalActivity:voice,
+        chroma:Array.from({length:12},(_,bin)=>bin===0 ? .9 : bin===1 ? .1 : 0),
         mfcc:Array.from({length:13},(_,bin)=>bin===0?100:bin===1?20:0),
         spectralContrast:[18,16,14,12,10,8]
       };
