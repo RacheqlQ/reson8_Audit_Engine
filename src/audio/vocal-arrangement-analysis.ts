@@ -42,6 +42,8 @@ export type AnalysisWindow = {
   transientRatio?: number;
   syllabicModulationHz?: number;
   syllabicModulationDepth?: number;
+  consonantBurstScore?: number;
+  stereoCenteringScore?: number;
   stemEnergyRatio?: number | null;
   instrumentalLeakageRatio?: number | null;
   formantMotion?: number | null;
@@ -82,12 +84,28 @@ const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 1100;
 
-export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 1024): Array<{ timeSeconds: number; value: number }> {
-  const valid = windows.filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) && window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs));
+export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 2048): Array<{ timeSeconds: number; value: number }> {
+  const valid = windows.filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) && window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs))
+    .sort((a,b)=>a.startSeconds-b.startSeconds);
   if (!valid.length) return [];
-  const count = Math.min(valid.length, Math.max(2, Math.floor(maxPoints)));
-  const selected = count === 1 ? [valid[0]!] : Array.from({ length: count }, (_, index) => valid[Math.floor(index * (valid.length - 1) / (count - 1))]!);
-  return selected.map(window => ({ timeSeconds: Number(((window.startSeconds + window.endSeconds) / 2).toFixed(4)), value: Number(window.rmsDbfs.toFixed(2)) }));
+  const duration=valid[valid.length-1]!.endSeconds-valid[0]!.startSeconds;
+  if(duration<3)return [];
+  const hop=.5,starts:number[]=[];
+  for(let start=valid[0]!.startSeconds;start+3<=valid[valid.length-1]!.endSeconds+1e-6;start+=hop)starts.push(start);
+  if(starts.length>maxPoints){
+    const count=Math.max(2,Math.floor(maxPoints));
+    return Array.from({length:count},(_,index)=>{
+      const start=starts[Math.round(index*(starts.length-1)/(count-1))]!;
+      const frames=valid.filter(window=>window.startSeconds<start+3&&window.endSeconds>start);
+      const power=frames.reduce((sum,window)=>sum+Math.pow(10,window.rmsDbfs/10),0)/Math.max(1,frames.length);
+      return {timeSeconds:Number((start+1.5).toFixed(3)),value:Number((10*Math.log10(Math.max(EPSILON,power))).toFixed(2))};
+    });
+  }
+  return starts.map(start=>{
+    const frames=valid.filter(window=>window.startSeconds<start+3&&window.endSeconds>start);
+    const power=frames.reduce((sum,window)=>sum+Math.pow(10,window.rmsDbfs/10),0)/Math.max(1,frames.length);
+    return {timeSeconds:Number((start+1.5).toFixed(3)),value:Number((10*Math.log10(Math.max(EPSILON,power))).toFixed(2))};
+  });
 }
 
 function percentile(values: number[], p: number): number | null {
@@ -128,6 +146,41 @@ function fft(real: Float64Array, imag: Float64Array): void {
   }
 }
 
+type PreparedStereoPcm={samples:Float32Array;sampleRate:44100;channels:2;stereoCentering:number[];normalizationGainDb:number};
+/** Resample to 44.1 kHz stereo and apply deterministic -18 dBFS RMS normalisation for signal analysis. */
+function prepareNormalizedStereoPcm(samples:Float32Array,sampleRate:number,channels:number):PreparedStereoPcm{
+ const channelCount=Number.isInteger(channels)&&channels>0?channels:1;
+ const sourceFrames=Math.floor(samples.length/channelCount);
+ const outputFrames=Math.max(1,Math.floor(sourceFrames*44100/sampleRate));
+ const stereo=new Float32Array(outputFrames*2);
+ let sumSquares=0,peak=0;
+ for(let frame=0;frame<outputFrames;frame++){
+  const position=frame*sampleRate/44100,leftIndex=Math.min(sourceFrames-1,Math.floor(position)),rightIndex=Math.min(sourceFrames-1,leftIndex+1),fraction=position-leftIndex;
+  const read=(channel:number)=>{
+   const a=Number.isFinite(samples[leftIndex*channelCount+Math.min(channel,channelCount-1)])?samples[leftIndex*channelCount+Math.min(channel,channelCount-1)]!:0;
+   const b=Number.isFinite(samples[rightIndex*channelCount+Math.min(channel,channelCount-1)])?samples[rightIndex*channelCount+Math.min(channel,channelCount-1)]!:0;
+   return a+(b-a)*fraction;
+  };
+  const left=read(0),right=channelCount>1?read(1):left,mid=(left+right)*.5;
+  stereo[frame*2]=left;stereo[frame*2+1]=right;sumSquares+=mid*mid;peak=Math.max(peak,Math.abs(left),Math.abs(right));
+ }
+ const rms=Math.sqrt(sumSquares/Math.max(1,outputFrames)),currentDb=20*Math.log10(Math.max(EPSILON,rms));
+ const targetGain=Math.pow(10,(-18-currentDb)/20),gain=Math.min(targetGain,peak>0?.95/peak:targetGain);
+ for(let index=0;index<stereo.length;index++)stereo[index]=Math.max(-.999,Math.min(.999,stereo[index]!*gain));
+ // Supporting-only mid/side centring score in fixed windows; no voice decision can rely on this cue alone.
+ const frameSize=Math.round(44100*.5),stereoCentering:number[]=[];
+ for(let start=0;start<outputFrames;start+=Math.round(44100*.5)){
+  let midPower=0,sidePower=0,count=0;
+  const end=Math.min(outputFrames,start+frameSize);
+  for(let frame=start;frame<end;frame++){
+   const mid=(stereo[frame*2]!+stereo[frame*2+1]!)*.5,side=(stereo[frame*2]!-stereo[frame*2+1]!)*.5;
+   midPower+=mid*mid;sidePower+=side*side;count++;
+  }
+  const midRms=Math.sqrt(midPower/Math.max(1,count)),sideRms=Math.sqrt(sidePower/Math.max(1,count));
+  stereoCentering.push(clamp(midRms/(midRms+sideRms+EPSILON),0,1));
+ }
+ return {samples:stereo,sampleRate:44100,channels:2,stereoCentering,normalizationGainDb:20*Math.log10(Math.max(EPSILON,gain))};
+}
 function monoPcm(samples: Float32Array, sampleRate: number, channels: number): { samples: Float32Array; sampleRate: number } {
   const channelCount = Number.isInteger(channels) && channels > 0 ? channels : 1;
   const frames = Math.floor(samples.length / channelCount);
@@ -411,7 +464,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       f0Track:f0Smoothness,
       formantMotion:finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion),
       syllabicModulation:syllabicScore,
-      consonantBursts:finiteValue(win.consonantBurstScore)?win.consonantBurstScore:0,
+      consonantBursts:finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0,
       stereoCentering:finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0,
       quantizedPitch:win.quantizedPitch??(f0InRegister&&pitchMotion<.05),
       instrumentCounterEvidence:instrumentPenalty
@@ -823,7 +876,15 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  }
  const bandTotal=bandEnergy.reduce((sum,value)=>sum+value,0);
  const spectralBandEnergy=bandTotal>EPSILON?bandEnergy.map(value=>value/bandTotal):bandEnergy;
- return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
+ let highBandPower=0,previousHighBandPower=0;
+ for(let index=0;index<magnitudes.length;index++){
+  const hz=(index+1)*sampleRate/FFT_SIZE;
+  if(hz>=4000&&hz<=9000){highBandPower+=magnitudes[index]!**2;previousHighBandPower+=(previousMagnitudes?.[index]??0)**2;}
+ }
+ const highBandRatio=highBandPower/Math.max(EPSILON,totalPower+percussivePower);
+ const previousHighBandRatio=previousHighBandPower/Math.max(EPSILON,(previousMagnitudes??[]).reduce((sum,value)=>sum+value*value,0));
+ const consonantBurstScore=clamp(Math.max(0,highBandRatio-previousHighBandRatio)*8,0,1);
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
 /** Estimate 1.8–7.5 Hz modulation from the measured mid-band amplitude envelope. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number):void {
@@ -878,7 +939,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     const duration = Number.isFinite(sampleRate) && sampleRate > 0 ? samples.length / sampleRate : 0;
     return empty(duration, "Insufficient PCM duration or sample rate for windowed vocal-band analysis.");
   }
-  const prepared = monoPcm(samples, sampleRate, channels);
+  const normalizedStereo=prepareNormalizedStereoPcm(samples,sampleRate,channels);
+  const prepared = monoPcm(normalizedStereo.samples, normalizedStereo.sampleRate, normalizedStereo.channels);
   const mono = prepared.samples, rate = prepared.sampleRate;
   const durationSeconds = mono.length / rate;
   if (mono.length < FFT_SIZE) return empty(durationSeconds, "Insufficient PCM after channel downmixing.");
@@ -889,7 +951,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const pitchStarts: number[] = [];
   for (let start = 0; start + FFT_SIZE <= mono.length; start += HOP_SIZE) {
     const result = analyzeWindow(mono, start, rate, previousMagnitudes, previousPreviousMagnitudes);
-    windows.push(result.window);
+    const stereoIndex=Math.min(normalizedStereo.stereoCentering.length-1,Math.floor((start/rate)/.5));
+    windows.push({...result.window,stereoCenteringScore:normalizedStereo.stereoCentering[stereoIndex]??0});
     previousPreviousMagnitudes = previousMagnitudes;
     previousMagnitudes = result.magnitudes;
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
@@ -928,6 +991,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralContrast:window.spectralContrast?.length?median(window.spectralContrast):null,
     spectralContrastSpread:window.spectralContrast?.length?Math.max(...window.spectralContrast)-Math.min(...window.spectralContrast):null,
     spectralBandEnergy:window.spectralBandEnergy??null,
+    consonantBurstScore:window.consonantBurstScore??null,
+    stereoCenteringScore:window.stereoCenteringScore??null,
     mfcc:window.mfcc??null,
     f0Hz:pitchByIndex.get(index)??null
   })));
@@ -977,7 +1042,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
         : "MIXED_MASTER_ONLY / PROVISIONAL. No independent vocal cue families exceeded the thresholds; human vocal presence remains undetermined."),
     labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
-      "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
+      "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "No source separation or human-voice classifier is used; singing versus rap, lead versus backing, singer count, lyrics and delivery quality are not determined.",
       "Arrangement labels and transition triggers are deterministic provisional hypotheses and require human listening confirmation.",
     ],
