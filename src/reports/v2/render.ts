@@ -654,7 +654,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const firstKey=rec(candidates[0]),key=firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":str(rec(audio.tonalResolution).tonic,"key candidate not established");
  const orderedNames=sections.map(section=>section.label);
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
-  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.08
+  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:150,depthRows:6,ribbonDepth:.08
  }):null;
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
