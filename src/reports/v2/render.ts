@@ -400,7 +400,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  return {summary,segments};
 }
 export function formatProposedArrangementContourLabel(label:string):string{
- const section=label.trim().match(/^Section\\s+(\\d+)$/i);
+ const section=label.trim().match(/^Section\s+(\d+)$/i);
  return section?"S"+section[1]:label;
 }
 export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
