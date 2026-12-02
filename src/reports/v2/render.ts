@@ -1116,6 +1116,25 @@ export function buildVocalTimelineEnergyPoints(input:AuditReportInput):Array<{ti
   .sort((a,b)=>a.time-b.time)
   .filter((item,index,items)=>index===0||item.time>items[index-1]!.time);
 }
+export function distributeTimelineLabelCenters(centers:number[],widths:number[],left:number,right:number,gap=2):number[]{
+ if(centers.length!==widths.length||!centers.length||right<=left)return [];
+ const total=widths.reduce((sum,width)=>sum+Math.max(0,width),0)+Math.max(0,gap)*(widths.length-1);
+ if(total>right-left)return [];
+ const lefts=centers.map((center,index)=>Math.max(left,Math.min(right-widths[index]!,center-widths[index]!/2)));
+ for(let index=1;index<lefts.length;index++)
+  lefts[index]=Math.max(lefts[index]!,lefts[index-1]!+widths[index-1]!+gap);
+ if(lefts.at(-1)!+widths.at(-1)!>right){
+  lefts[lefts.length-1]=right-widths.at(-1)!;
+  for(let index=lefts.length-2;index>=0;index--)
+   lefts[index]=Math.min(lefts[index]!,lefts[index+1]!-gap-widths[index]!);
+ }
+ if(lefts[0]!<left){
+  lefts[0]=left;
+  for(let index=1;index<lefts.length;index++)
+   lefts[index]=lefts[index-1]!+widths[index-1]!+gap;
+ }
+ return lefts.map((value,index)=>value+widths[index]!/2);
+}
 export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12,maxRows=3):Array<number|null>{
  const occupied=Array.from({length:Math.max(1,maxRows)},()=>[] as number[]);
  return positions.map(position=>{
@@ -1186,17 +1205,24 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // T1..Tn are placed above the segmented lane; collision rows are deterministic
  // and every canonical transition is retained.
  const markerXs=transitions.map(item=>left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth);
- const markerRows=staggerTransitionMarkerRows(markerXs,14,4),markerBase=sectionY+sectionH+4;
+ const markerIds=transitions.map((_item,index)=>"T"+(index+1)),markerWidths=markerIds.map(id=>fonts.bold.widthOfTextAtSize(id,3.5));
+ const markerCenters=distributeTimelineLabelCenters(markerXs,markerWidths,left,right,2);
+ const markerBase=sectionY+sectionH+4;
  transitions.forEach((item,index)=>{
-  const tx=markerXs[index]!,row=markerRows[index]??(index%4),id="T"+(index+1),iw=fonts.bold.widthOfTextAtSize(id,3.5);
-  page.drawLine({start:{x:tx,y:sectionY+sectionH-1},end:{x:tx,y:markerBase+row*3.1-1},color:C[getArrangementIdentityColor(String(sections[index+1]?.label??item.toLabel??"Section"),index+1)],thickness:.65});
-  page.drawText(id,{x:Math.max(left,Math.min(right-iw,tx-iw/2)),y:markerBase+row*3.1,size:3.5,font:fonts.bold,color:C.ink});
+  const tx=markerXs[index]!,labelCenter=markerCenters[index]??tx,color=C[getArrangementIdentityColor(String(sections[index+1]?.label??item.toLabel??"Section"),index+1)];
+  page.drawLine({start:{x:tx,y:sectionY+sectionH-1},end:{x:tx,y:markerBase-2},color,thickness:.65});
+  if(Math.abs(labelCenter-tx)>1)page.drawLine({start:{x:tx,y:markerBase-2},end:{x:labelCenter,y:markerBase-2},color,thickness:.45});
+  const id=markerIds[index]!,tw=markerWidths[index]!;
+  page.drawText(id,{x:labelCenter-tw/2,y:markerBase,size:3.5,font:fonts.bold,color:C.ink});
  });
- // Boundary timestamps sit below the lane on two collision-managed rows.
- const boundaryRows=staggerTransitionMarkerRows(markerXs,18,2);
+ // Every boundary time is printed in chronological order below the segmented lane.
+ const boundaryLabels=transitions.map(item=>formatSnapshotTime(Number(item.timestampSeconds)));
+ const boundaryWidths=boundaryLabels.map(label=>fonts.regular.widthOfTextAtSize(label,3.4));
+ const boundaryCenters=distributeTimelineLabelCenters(markerXs,boundaryWidths,left,right,2);
  transitions.forEach((item,index)=>{
-  const tx=markerXs[index]!,row=boundaryRows[index]??(index%2),label=formatSnapshotTime(Number(item.timestampSeconds)),tw=fonts.regular.widthOfTextAtSize(label,3.4);
-  page.drawText(label,{x:Math.max(left,Math.min(right-tw,tx-tw/2)),y:sectionY-7-row*4,size:3.4,font:fonts.regular,color:C.muted});
+  const tx=markerXs[index]!,labelCenter=boundaryCenters[index]??tx,label=boundaryLabels[index]!,tw=boundaryWidths[index]!;
+  page.drawLine({start:{x:tx,y:sectionY},end:{x:tx,y:sectionY-2},color:C.muted,thickness:.45});
+  page.drawText(label,{x:labelCenter-tw/2,y:sectionY-7,size:3.4,font:fonts.regular,color:C.muted});
  });
  page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
