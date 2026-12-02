@@ -64,7 +64,7 @@ export type VocalArrangementAnalysis = {
   provenance: "SIGNAL_DERIVED_NO_STEM_WORKER";
   method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION" | "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION";
   analysisStatus: "MEASURED_SIGNAL" | "INSUFFICIENT_SIGNAL" | "NOT_ANALYSED";
-  vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED" | "LOW_VOCAL_ACTIVITY";
+  vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED" | "LOW_VOCAL_ACTIVITY" | "NOT_CALCULATED";
   vocalPresencePct: number;
   vocalBandEnergyDbfs: number | null;
   vocalMedianF0Hz: number | null;
@@ -1187,18 +1187,24 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
-    analysisStatus: reason.includes("ENABLE_VOCAL_ANALYSIS") ? "NOT_ANALYSED" : "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
+    analysisStatus: reason.includes("ENABLE_VOCAL_ANALYSIS") ? "NOT_ANALYSED" : "INSUFFICIENT_SIGNAL",
+    vocalActivityStatus: reason.includes("ENABLE_VOCAL_ANALYSIS") ? "NOT_CALCULATED" : "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
-    vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL",
+    vocalActivityIntervals: [], frameCueContributions: [], analysisMode:reason.includes("ENABLE_VOCAL_ANALYSIS")?"NOT_RUN":"MIXED_MASTER_ONLY",
+    vocalConfidenceStatus:reason.includes("ENABLE_VOCAL_ANALYSIS")?"NOT_CALCULATED":"PROVISIONAL",
     arrangementForm:{status:"UNDETERMINED",reason:"Insufficient signal for structural form."},
     perturbationAgreement:{score:null,boundaryAgreement:null,labelAgreement:null,method:"NOT_CALCULATED"},
     identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
     energyOverTime: [],energyOverTimeMethod:"NOT_CALCULATED",normalizationGainDb:null,
-    inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
+    inferredSections: reason.includes("ENABLE_VOCAL_ANALYSIS")?[]:durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
     limitations: ["Signal-derived vocal-band activity is not proof of human vocals or a separated vocal stem."],
   });
+  if(process.env.ENABLE_VOCAL_ANALYSIS==="false"){
+    const duration=Number.isFinite(sampleRate)&&sampleRate>0?samples.length/Math.max(1,channels)/sampleRate:0;
+    return empty(duration,"ENABLE_VOCAL_ANALYSIS is disabled by the owner-controlled feature setting; vocal analysis was not run.");
+  }
   if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || samples.length < FFT_SIZE) {
     const duration = Number.isFinite(sampleRate) && sampleRate > 0 ? samples.length / sampleRate : 0;
     return empty(duration, "Insufficient PCM duration or sample rate for windowed vocal-band analysis.");
