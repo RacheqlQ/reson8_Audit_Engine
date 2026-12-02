@@ -1229,6 +1229,30 @@ describe("v2 Strengths, risks and actions adaptive layout", () => {
 });
 
 describe("v2 PDF renderer with verbose assessment context", () => {
+  it("preserves 6/11-page allocation when Page 8 has no supported section sequence", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {};
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) {
+      delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+      delete input.sonicDna.vocalArrangementAnalysis.inferredSections;
+    }
+    if (input.sonicDna.vocalFeatures) {
+      delete input.sonicDna.vocalFeatures.energyOverTime;
+      delete input.sonicDna.vocalFeatures.inferredSections;
+    }
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.suggested.sections).toEqual([]);
+    const sample = await generateAuditReportV2(input, "sample");
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+
+
 
   it("observes cancellation between rendered pages", async () => {
     const controller = new AbortController();
