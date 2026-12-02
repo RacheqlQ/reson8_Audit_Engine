@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   analyzeVocalArrangement,
   assignSectionLabels,
@@ -354,6 +354,20 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);
   });
 
+
+  it("reports NOT_ANALYSED when ENABLE_VOCAL_ANALYSIS is disabled", () => {
+    vi.stubEnv("ENABLE_VOCAL_ANALYSIS", "false");
+    try {
+      const result = analyzeVocalArrangement(tone(220, 2), 16_000, 1);
+      expect(result.analysisMode).toBe("NOT_RUN");
+      expect(result.analysisStatus).toBe("NOT_ANALYSED");
+      expect(result.vocalConfidenceStatus).toBe("NOT_CALCULATED");
+      expect(result.analysisReason).toMatch(/ENABLE_VOCAL_ANALYSIS is disabled/i);
+      expect(result.vocalActivityIntervals).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("gracefully abstains on silence without blank or fabricated pitch values", () => {
     const result = analyzeVocalArrangement(new Float32Array(16_000 * 3), 16_000, 1);
     expect(result.vocalPresencePct).toBe(0);
