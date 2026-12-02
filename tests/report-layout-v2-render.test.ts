@@ -602,8 +602,8 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
-describe("v2 commercial strategy report integration", () => {
-  it("surfaces proposed ISRC coverage and actionable verification gates in existing report sections", async () => {
+describe("v2 unsupported commercial positioning suppression", () => {
+  it("omits commercial, sync and BLOCKED positioning while preserving approved report page allocation", async () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.marketPlacement = {
       isrcCoverage: { status: "RESOLVED", isrc: "NGABC2600001", resolvedVia: "musicbrainz", linkedReleasesCount: 2, matchedPlatforms: ["musicbrainz", "spotify"], catalogPresenceTier: "MULTI_PLATFORM" },
@@ -619,8 +619,9 @@ describe("v2 commercial strategy report integration", () => {
         kpis: [{ metric: "Metadata parity", target: "100%", verification: "Compare source records." }],
       },
     };
-    expect(buildCommercialStrategyLines(input).join(" ")).toContain("PROPOSED");
-    expect(buildCommercialStrategyLines(input).join(" ")).toContain("MULTI_PLATFORM");
+    expect(buildCommercialStrategyLines(input)).toEqual([]);
+    expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
+    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Measurement provenance and confidence");
     const sample = await generateAuditReportV2(input, "sample");
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
