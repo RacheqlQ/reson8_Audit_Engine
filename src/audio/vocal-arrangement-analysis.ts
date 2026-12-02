@@ -1176,7 +1176,7 @@ export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: 
  * Zero-cost whole-master signal analysis. Vocal-band activity and F0 are
  * inferred proxies: periodic instruments can satisfy the same thresholds.
  */
-export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
+export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0, computePerturbation = true): VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
@@ -1283,7 +1283,9 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
   const arrangement = analyzeSongArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
-  const perturbationAgreement=computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections);
+  const perturbationAgreement=computePerturbation
+   ?computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections)
+   :{score:null,boundaryAgreement:null,labelAgreement:null,method:"SKIPPED_FOR_VARIANT_EVALUATION"};
   if(perturbationAgreement.score!==null){
    for(const section of arrangement.sections){
     section.perturbationAgreementScore=perturbationAgreement.score;
