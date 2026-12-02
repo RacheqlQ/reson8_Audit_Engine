@@ -60,7 +60,7 @@ describe("Page 8 measured/proposed energy contract", () => {
   it("uses the sanitized nine-section Human Nature fixture and places the proposed maximum in Final Chorus", () => {
     const model = buildPage8EnergyContourModel(humanNaturePage8ContractInput);
     const renderedSurface = projectEnergySurface(model.original.points.map(point=>({progress:point.progress,energy:point.energy})), {
-      originX:100,originY:80,scaleX:400,scaleY:128,depthX:-30,depthY:18,samples:150,depthRows:6,ribbonDepth:.08
+      originX:100,originY:80,scaleX:400,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.08
     });
     mkdirSync("artifacts",{recursive:true});
     writeFileSync("artifacts/page8-energy-contour-diagnostics.json",JSON.stringify({
@@ -70,7 +70,7 @@ describe("Page 8 measured/proposed energy contract", () => {
       projectedDepthRows:renderedSurface.depthRows,projectedHeightVariance:model.diagnostics.projectedHeightVariance,
       projectedYRange:model.diagnostics.projectedYRange,inputSeries:model.original.points,
       projectedGeometry:renderedSurface.rows.map(row=>row.map(({progress,energy,depth,x,y})=>({progress,energy,depth,x,y})))
-    },null,2)+"\\n");
+    },null,2)+"\n");
     expect(model.original.available).toBe(true);
     expect(model.original.points.length).toBeGreaterThan(400);
     const finalChorus = humanNaturePage8ExpectedSections.find(section => section.label === "Final Chorus")!;
