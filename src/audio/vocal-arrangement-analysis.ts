@@ -368,8 +368,13 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  if(contributions.syllabic>=.45)activeFamilies.push("syllabic");
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
  const independentCount=activeFamilies.filter(name=>name!=="stem").length;
+ const hasTimbralCue=activeFamilies.includes("formant")||activeFamilies.includes("consonant");
+ const hasArticulationCue=activeFamilies.includes("syllabic")||activeFamilies.includes("consonant");
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
- const verdict:VocalCueFamilyResult["verdict"]=independentCount>=2
+ // F0 plus a shared amplitude pulse is not enough to establish a sung line:
+ // sustained harmonic instruments can produce both. Require timbral movement
+ // and independent articulation before assigning the stronger VOICE verdict.
+ const verdict:VocalCueFamilyResult["verdict"]=independentCount>=2&&hasTimbralCue&&hasArticulationCue
   ?"VOICE"
   :activeFamilies.length>=1||stemQuantizedAmbiguity
    ?"VOICE_LIKE":"NON_VOCAL";
@@ -493,7 +498,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       pitchMotion>=.1&&localContrastMotion>=.65&&flux>=.03&&
       (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
     const pitchShapeCorroboration=f0InRegister&&pitchMotion>=.1&&
-      (spectralShapeMotion>=.3||spectralBandMotion>=.25);
+      (spectralShapeMotion>=.2||spectralBandMotion>=.15);
     const corroboratedArticulation=directMod>=.18||pitchShapeCorroboration||contrastFormantMotion;
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
@@ -527,7 +532,10 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       quantizedPitch,
       instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
-    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?(cueResult.contributions.stem>=.3||instrumentPenalty<.18?"voice_like":"ambiguous_instrument"):"non_vocal";
+    const pitchAndEnvelopeOnly=cueResult.activeFamilies.includes("f0")&&cueResult.activeFamilies.includes("syllabic")&&
+      !cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&cueResult.contributions.stem<.3;
+    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?
+      (pitchAndEnvelopeOnly?"ambiguous_instrument":cueResult.contributions.stem>=.3||instrumentPenalty<.18?"voice_like":"ambiguous_instrument"):"non_vocal";
     const fusedScore=silent?0:cueResult.verdict==="VOICE"?Math.max(score,.9):cueResult.verdict==="VOICE_LIKE"?Math.max(score,.45):score;
     const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&instrumentPenalty>=.18;
     const rounded=(value:number)=>Number(value.toFixed(3));
