@@ -615,9 +615,13 @@ describe("refined vocal phrases", () => {
       { startSec: 2.0, endSec: 2.2, vocalScore: 0.8, verdict: "vocal_like" as const },
       { startSec: 3.0, endSec: 3.05, vocalScore: 0.8, verdict: "vocal_like" as const },
     ];
-    expect(refineVocalPhrases(windows, 4, { mergeGapSeconds: 0.3, minimumPhraseSeconds: 0.15 })).toEqual([
+    const phrases=refineVocalPhrases(windows, 4, { mergeGapSeconds: 0.3, minimumPhraseSeconds: 0.15 });
+    expect(phrases.map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}))).toEqual([
       { startSeconds: 0, endSeconds: 0.8 },
       { startSeconds: 1.8, endSeconds: 2.2 },
     ]);
+    expect(phrases.every(phrase=>phrase.status==="PROVISIONAL"&&
+      phrase.ruleFired==="VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"&&
+      typeof phrase.confidence==="number"&&phrase.cueContributions!==undefined)).toBe(true);
   });
 });
