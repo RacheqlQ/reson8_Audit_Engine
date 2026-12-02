@@ -451,7 +451,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
   }
  });
  page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-17,size:3.8,font:fonts.bold,color:C.teal});
- page.drawText("SECTION FLOW →",{x:x+width-58,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
+ page.drawText("SECTION FLOW",{x:x+width-48,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
  page.drawText(hasMeasuredEnergy?"Measured RMS informs relative section shape; the contour remains a proposed creative interpretation, not emotion recognition.":"Role-based creative proposal only; no timestamped RMS series persisted.",{x,y:baseY-25,size:3.6,font:fonts.italic,color:C.muted});
  return Math.max(78,top-(baseY-30));
 }
