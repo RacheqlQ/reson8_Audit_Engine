@@ -699,7 +699,7 @@ function phraseBoundaryCandidates(
   if(selected.every(existing=>Math.abs(existing-peak)>=minSeparation))selected.push(peak);
  const snapped=selected.sort((a,b)=>a-b).map(index=>{
   if(!hasConfirmedTempo)return index;
-  const fourBarBeats=16,nearest=Math.round(index/fourBarBeats)*fourBarBeats;
+  const fourBarBeats=16,offsetIndex=Math.round((downbeatOffsetSeconds-phrases[0]!.startSeconds)/phraseSeconds),nearest=offsetIndex+Math.round((index-offsetIndex)/fourBarBeats)*fourBarBeats;
   return Math.abs(nearest-index)<=2&&nearest>0&&nearest<phrases.length?nearest:index;
  });
  return {phrases,phraseSeconds,boundaries:[...new Set(snapped)].sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
@@ -883,7 +883,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   if(item.activity<.08){
    const distinctInstrumental=item.index>1&&item.index<entries.length-2&&item.section.endSeconds-item.section.startSeconds>=8&&Math.max(prevDistance,nextDistance)>=.28;
    if(item.section.endSeconds-item.section.startSeconds>=8)item.section.label=distinctInstrumental?"Interlude":lowerThanNeighbours?"Breakdown":"Instrumental";
-  }else if(item.index>1&&item.index<entries.length-2&&entries.slice(0,item.index).filter(entry=>/^Chorus(?:\\s|$)/i.test(entry.section.label)).length>=2&&Math.max(prevDistance,nextDistance)>=.28){
+  }else if(item.index>1&&item.index<entries.length-2&&entries.slice(0,item.index).filter(entry=>/^Chorus(?:\\s|$)/i.test(entry.section.label)).length>=2&&Math.max(prevDistance,nextDistance)>=.2){
    item.section.label="Bridge";
   }else if(next&&/^Chorus(?:\s|$)/i.test(next.section.label)&&
     item.section.endSeconds-item.section.startSeconds>=4&&item.section.endSeconds-item.section.startSeconds<=16&&
@@ -1199,7 +1199,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     inferredSections: reason.includes("ENABLE_VOCAL_ANALYSIS")?[]:durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
-    limitations: ["Signal-derived vocal-band activity is not proof of human vocals or a separated vocal stem."],
+    limitations: ["Signal-derived vocal-band activity is not proof of human vocals or a separated vocal stem; confidence is not a calibrated probability of human vocals."],
   });
   if(process.env.ENABLE_VOCAL_ANALYSIS==="false"){
     const duration=Number.isFinite(sampleRate)&&sampleRate>0?samples.length/Math.max(1,channels)/sampleRate:0;
