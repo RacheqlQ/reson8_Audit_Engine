@@ -226,7 +226,7 @@ function evaluateVocalFixture(name, samples, expectedVoiceIntervals, expectedCla
     analysisStatus: analysis.analysisStatus, analysisReason: analysis.analysisReason,
     vocalFrameCount: frames.length, vocalFrameF1: f1(fused), confusionMatrix: fused,
     perturbationAgreement: analysis.perturbationAgreement,
-    cueMetrics, runtimeMs, heapDeltaBytes: after.heapUsed - before.heapUsed, peakRssBytes: after.rss,
+    cueMetrics, runtimeMs, heapDeltaBytes: after.heapUsed - before.heapUsed, peakRssBytes: process.resourceUsage().maxRSS * 1024,
     sectionCount: analysis.inferredSections?.length ?? 0,
     inferredSections: analysis.inferredSections ?? [],
     vocalIntervals: analysis.vocalActivityIntervals ?? [],
