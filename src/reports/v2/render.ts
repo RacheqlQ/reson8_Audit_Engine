@@ -1081,44 +1081,19 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
 
 export function buildCommercialStrategyLines(_input: AuditReportInput): string[] {
  return [];
- /* Commercial, sync, DJ and club positioning has no verified pipeline in this report tier. */
- const strategy=rec(_input.marketPlacement?.commercialStrategy);
- if(!Object.keys(strategy).length)return [];
- const coverage=rec(input.marketPlacement?.isrcCoverage);
- const primary=rec(strategy.primaryLane);
- const adjacent=arr(strategy.adjacentLanes).map(value=>str(rec(value).label,"")).filter(Boolean);
- const kpis=arr(strategy.kpis).map(value=>rec(value));
- const readiness=arr(strategy.readinessActions).map(value=>str(value,"")).filter(Boolean);
- return [
-  "Commercial thesis: PROPOSED · "+str(primary.label,"Lane not established")+"; adjacent tests: "+(adjacent.join(", ")||"not yet established")+".",
-  "ISRC/catalogue coverage: "+str(coverage.status,"ISRC_UNRESOLVED")+" · "+str(coverage.catalogPresenceTier,"NO_CATALOG_MATCH")+" · platforms "+(arr(coverage.matchedPlatforms).map(v=>str(v,"")).filter(Boolean).join(", ")||"none verified")+".",
-  "Release lifecycle: "+str(strategy.releaseLifecycle,"UNKNOWN")+" · release-date verdict "+str(strategy.releaseDateVerdict,"UNDETERMINED")+".",
-  ...(readiness.length?["Commercial readiness: "+readiness.slice(0,2).join(" ")]:[]),
-  ...(kpis.length?["Verification gates: "+kpis.slice(0,3).map(item=>str(item.metric,"Metric")+ " — "+str(item.target,"Target")).join("; ")]:[]),
- ];
 }
 
 export function buildPositioningLines(input: AuditReportInput): string[] {
- const evidence = rec(input.evidence), assessment = sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
- const lines: string[] = [...buildCommercialStrategyLines(input)];
- const genre = str(evidence.genre, "");
- const genreSource = str(evidence.genreSource ?? evidence.genreProvider ?? evidence.genreProvenance, "");
- if (genre) {
-  lines.push(genreSource
-   ? "Primary lane: " + genre + " · Provider-backed (" + genreSource + ")"
-   : "Genre direction: " + genre + " · PROPOSED");
- }
- const hypotheses = arr(assessment.laneHypotheses).map(value => str(value, "")).filter(Boolean);
- const adjacent = arr(assessment.adjacentLanes).map(value => str(value, "")).filter(Boolean);
- if (hypotheses.length) lines.push("Related styles to review: " + hypotheses.join("; "));
- if (adjacent.length) lines.push("Other styles to consider: " + adjacent.join("; "));
- if (!lines.length) {
-  lines.push("PROPOSED market thesis: use the reconciled recording identity and measured sonic profile to test a differentiated Afro-influenced positioning direction with specialist curators and independent partners.");
-  lines.push("Validation route: verify platform genre attribution, build a source-backed comparable-recording shortlist, and test the proposition through human-reviewed curator and creator outreach.");
-  lines.push("Evidence boundary: this is a strategic proposition, not proof of audience overlap, commercial reach, listener demand or campaign performance.");
- }
- const basis = str(assessment.positioningBasis ?? assessment.positioningRationale, "");
- if (basis) lines.push("Positioning basis: " + basis);
+ const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const lines:string[]=[];
+ const genre=str(evidence.genre,""),genreSource=str(evidence.genreSource??evidence.genreProvider??evidence.genreProvenance,"");
+ if(genre)lines.push(genreSource?"Primary lane: "+genre+" · Provider-backed ("+genreSource+")":"Genre direction: "+genre+" · PROPOSED");
+ const hypotheses=arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(Boolean);
+ const adjacent=arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
+ if(hypotheses.length)lines.push("Related styles to review: "+hypotheses.join("; "));
+ if(adjacent.length)lines.push("Other styles to consider: "+adjacent.join("; "));
+ const basis=str(assessment.positioningBasis??assessment.positioningRationale,"");
+ if(basis)lines.push("Positioning basis: "+basis);
  return lines;
 }
 
@@ -1363,7 +1338,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    {title:"Comparable lanes and listening references",blocks:[
     ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
     ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("References to verify (not asserted matches)",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
-    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[])
+    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[]),
+    ...(!buildPage8EnergyContourModel(input).original.available?[paragraph("Measured energy availability","No timestamped measured master-energy series was persisted; the Page 8 energy contour and its heading are omitted.")]:[])
    ],kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("ISRC-anchored catalogue coverage",str(rec(input.evidence).isrc,"").trim()
