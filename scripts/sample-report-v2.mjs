@@ -3,11 +3,13 @@ import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../dist/reports/v2/render.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
+import { humanNatureAuditInput } from "./fixtures/human-nature-audit-input.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
 
 const out=new URL("../artifacts/",import.meta.url);
 await mkdir(out,{recursive:true});
 const phillo=structuredClone(philloAuditInput);
+const humanNature=structuredClone(humanNatureAuditInput);
 const complete=structuredClone(fullAudioFixture);
 complete.auditId="fixture-v2-complete-synthetic-only";
 complete.evidence={...complete.evidence,fixture:true,isrc:null,upc:null,externalIds:{},verifiedComparables:[]};
@@ -18,6 +20,7 @@ minimal.evidence={fixture:true,auditType:"AUDIO-ONLY TEST FIXTURE",artist:null,t
 minimal.sonicDna={provenance:"fixture-only uploaded audio",bpm:null,key:null,mode:null,tempoConfidence:0,keyConfidence:0};
 for(const [name,input,expected] of [
  ["v2-phillo-stunixx-reference",phillo,6],
+ ["v2-human-nature-reference",humanNature,6],
  ["v2-complete-synthetic-fixture",complete,6],
  ["v2-minimal-audio-only",minimal,6],
 ]){
@@ -53,11 +56,32 @@ if(/\w\.\.\.\w/.test([samplePage4,samplePage5,samplePage6].join(" "))||/Not supp
 if(!samplePage6.includes("DISCOVERY PATHWAY")||!samplePage6.includes("CONTENT & HOOK CUTDOWN")||!samplePage6.includes("DISCOVERY RESEARCH")||!samplePage6.includes("LISTENER ACTION")||!samplePage6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(samplePage6))throw new Error("Phillo Sample page 6 Discovery Pathway or deliverables table is incomplete.");
 
 
+const humanNatureSampleFile=new URL("v2-human-nature-reference.pdf",out);
+const humanNatureSampleText=execFileSync("pdftotext",["-layout",humanNatureSampleFile.pathname,"-"],{encoding:"utf8"});
+const humanNatureSamplePages=humanNatureSampleText.split("\\f").filter(page=>page.trim().length>0);
+if(humanNatureSamplePages.length!==6)throw new Error("Human Nature Sample PDF expected 6 pages; got "+humanNatureSamplePages.length);
+const humanNatureSamplePage3=humanNatureSamplePages[2]??"",humanNatureSamplePage4=humanNatureSamplePages[3]??"";
+if(/\\?/.test(humanNatureSampleText)||/\\w\\.\\.\\.\\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
+if(!humanNatureSamplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureSamplePage3.includes("Measured mixed-master RMS masked by inferred activity"))throw new Error("Human Nature Sample page 3 is missing the measured arrangement/vocal waveform charts.");
+if(!humanNatureSamplePage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Sample page 4 is missing the Lane Constellation chart.");
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
 if(philloFullPdf.getPageCount()!==11)throw new Error("v2-phillo-stunixx-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+philloFullPdf.getPageCount());
 const philloFullFile=new URL("v2-phillo-stunixx-full.pdf",out);
 await writeFile(philloFullFile,philloFullBytes);
+const humanNatureFullBytes=await generateAuditReportV2({...humanNature,generatedAt:humanNature.generatedAt},"full");
+const humanNatureFullPdf=await PDFDocument.load(humanNatureFullBytes);
+if(humanNatureFullPdf.getPageCount()!==11)throw new Error("v2-human-nature-full expected 11 pages; got "+humanNatureFullPdf.getPageCount());
+const humanNatureFullFile=new URL("v2-human-nature-full.pdf",out);
+await writeFile(humanNatureFullFile,humanNatureFullBytes);
+const humanNatureFullText=execFileSync("pdftotext",["-layout",humanNatureFullFile.pathname,"-"],{encoding:"utf8"});
+const humanNatureFullPages=humanNatureFullText.split("\\f").filter(page=>page.trim().length>0);
+if(humanNatureFullPages.length!==11)throw new Error("Human Nature Full PDF expected 11 extracted pages; got "+humanNatureFullPages.length);
+const humanNatureFullPage3=humanNatureFullPages[2]??"",humanNatureFullPage4=humanNatureFullPages[3]??"",humanNatureFullPage8=humanNatureFullPages[7]??"";
+if(/\\?/.test(humanNatureFullText)||/\\w\\.\\.\\.\\w/.test(humanNatureFullText))throw new Error("Human Nature Full report contains unsupported glyphs or mid-word ellipses.");
+if(!humanNatureFullPage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureFullPage3.includes("Measured mixed-master RMS masked by inferred activity"))throw new Error("Human Nature Full page 3 is missing the measured arrangement/vocal waveform charts.");
+if(!humanNatureFullPage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Full page 4 is missing the Lane Constellation chart.");
+if(!humanNatureFullPage8.includes("PROPOSED ARRANGEMENT & EMOTIONAL ARC")||!humanNatureFullPage8.includes("SECTION FLOW")||!humanNatureFullPage8.includes("CREATIVE ENERGY"))throw new Error("Human Nature Full page 8 is missing the proposed section-flow contour or axis labels.");
 const philloFullText=execFileSync("pdftotext",["-layout",philloFullFile.pathname,"-"],{encoding:"utf8"});
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
 if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
