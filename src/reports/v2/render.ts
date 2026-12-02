@@ -1919,7 +1919,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      arrangementContourRendered=true;
     }
    }
-   if(spec.title==="Production and arrangement guidance"&&!arrangementContourRendered){
+   if(spec.title==="Comparable lanes and listening references"&&!arrangementContourRendered){
     const barHeight=drawProposedArrangementBar(page,y,fonts,input);
     y-=barHeight+5;
    }
