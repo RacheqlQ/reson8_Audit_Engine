@@ -412,7 +412,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   ?arr(persisted).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
    .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
    .sort((a,b)=>a.time-b.time):[];
- const sections=buildProposedArrangement(input).segments;
+ const sections=buildProposedArrangement(input,null).segments;
  const min=measured.length?Math.min(...measured.map(point=>point.value)):0;
  const max=measured.length?Math.max(...measured.map(point=>point.value)):0;
  const originalPoints=measured.length>=2?measured.map(point=>({
@@ -455,60 +455,57 @@ export function formatProposedArrangementContourLabel(label:string):string{
 export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
  return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4};
 }
-function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,hasMeasuredEnergy=false):number{
- const x=M+12,width=W-2*M-24;
- page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
- page.drawText("PROPOSED · INFERRED CREATIVE CONTOUR",{x:x+width-142,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
- if(!segments.length){
-  page.drawText("No supported section sequence is available to map. Confirm the arrangement by listening.",{x,y:top-25,size:5.2,font:fonts.italic,color:C.muted});
-  return 36;
+function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,input:AuditReportInput):number{
+ const x=M+12,width=W-2*M-24,chartTop=top-26,baseY=top-128,chartHeight=82;
+ const model=buildPage8EnergyContourModel(input);
+ page.drawText("SECTION FLOW · DUAL ENERGY CONTOUR",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
+ page.drawText("MEASURED MASTER + PROPOSED CREATIVE ARC",{x:x+width-164,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
+ const valid=(points:Array<{progress:number;energy:number}>)=>points.filter(point=>finite(point.progress)&&finite(point.energy)).map(point=>({x:x+Math.max(0,Math.min(1,point.progress))*width,y:baseY+Math.max(0,Math.min(5,point.energy))/5*chartHeight}));
+ const original=valid(model.original.points),suggested=valid(model.suggested.points);
+ const yFor=(v:number)=>baseY+v/5*chartHeight;
+ // Grid and explicit WD Energy scale: both surfaces use the same relative 0–5 display axis.
+ for(let tick=0;tick<=5;tick++){
+  const yy=yFor(tick);
+  page.drawLine({start:{x,y:yy},end:{x:x+width,y:yy},color:C.line,thickness:.35,opacity:.8});
+  page.drawText(String(tick),{x:x-10,y:yy-1.5,size:4,font:fonts.regular,color:C.muted});
  }
- // The chart is deliberately below the narrative card and spans its full inner width.
- // Its raised, layered surface is a proposed creative contour, never measured audio.
- const style=getProposedArrangementContourStyle(),chartTop=top-25,baseY=chartTop-62,chartH=style.chartHeight;
- const valid=segments.filter(segment=>finite(segment.startPct)&&finite(segment.endPct)&&segment.endPct>segment.startPct);
- if(!valid.length){
-  page.drawText("No valid section timing is available for the proposed contour.",{x,y:baseY-8,size:4.8,font:fonts.italic,color:C.muted});
-  return 76;
+ page.drawText("WD ENERGY · RELATIVE (0–5)",{x:x+2,y:chartTop+2,size:4.1,font:fonts.bold,color:C.muted});
+ page.drawLine({start:{x,y:baseY},end:{x:x+width,y:baseY},color:C.muted,thickness:.65});
+ const area=(points:Array<{x:number;y:number}>,offset:number,fill:typeof C.teal,opacity:number)=>{
+  if(points.length<2)return;
+  const polygon=[{x:points[0]!.x,y:baseY+offset},...points.map(point=>({x:point.x,y:point.y+offset})),{x:points[points.length-1]!.x,y:baseY+offset}];
+  const path="M "+polygon.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+  page.drawSvgPath(path,{color:fill,opacity,borderColor:fill,borderOpacity:.75,borderWidth:.45});
+  for(let i=1;i<points.length;i+=Math.max(1,Math.floor(points.length/14))){
+   const a=points[i-1]!,b=points[i]!;
+   page.drawLine({start:{x:a.x,y:a.y+offset},end:{x:b.x,y:b.y+offset},color:fill,thickness:1.15,opacity:.9});
+  }
+ };
+ // Original measured energy is a lighter underlay. It is omitted entirely when absent.
+ if(model.original.available)area(original,0,C.cyan,.22);
+ // Proposed creative energy is a separate role-based surface, not a measured prediction.
+ area(suggested,0,C.teal,.30);
+ if(!model.original.available){
+  page.drawText("MEASURED SURFACE UNAVAILABLE · NO PERSISTED TIMESTAMPED MASTER ENERGY",{x:x+6,y:baseY+chartHeight+7,size:4.2,font:fonts.italic,color:C.amber});
  }
- const points=valid.map((segment,index)=>{
-  const start=Math.max(0,Math.min(100,segment.startPct)),end=Math.max(start,Math.min(100,segment.endPct));
-  const intensity=Math.max(.08,Math.min(1,segment.intensity));
-  return {left:x+width*start/100,right:x+width*end/100,mid:x+width*(start+end)/200,
-   y:baseY+4+intensity*chartH,color:C[segment.color],segment,intensity,index};
+ // Section callouts use the actual inferred timeline; no fixed seven-section scaffold.
+ model.suggested.sections.forEach((section,index)=>{
+  const px=x+Math.max(0,Math.min(1,section.progress))*width,py=yFor(section.energy);
+  page.drawLine({start:{x:px,y:py+3},end:{x:px,y:py+9},color:C.teal,thickness:.5});
+  const label=formatProposedArrangementContourLabel(section.label),size=4.2,tw=fonts.bold.widthOfTextAtSize(label,size);
+  const labelX=Math.max(x,Math.min(x+width-tw,px-tw/2));
+  page.drawText(label,{x:labelX,y:chartTop-4-(index%2)*6,size,font:fonts.bold,color:C.ink});
  });
- // Soft projected floor and axis establish the 3D perspective without implying samples.
- page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+width-3,y:baseY-2},color:C.muted,thickness:.65});
- page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+16,y:baseY+4},color:C.line,thickness:.55});
- // Draw each section as a continuous raised ridge with a shaded front face and extrusion.
- const labelRows:Array<Array<{left:number;right:number}>>=Array.from({length:style.labelRows},()=>[]);
- // Filled stepped surface: shaded front planes, offset extrusion and raised ridges.
- // PDF rectangles are used instead of the previous SVG compound paths, which
- // rendered as outlines only in the production PDF engine.
- points.forEach((point,index)=>{
-  const cellWidth=Math.max(1,point.right-point.left),frontY=baseY+4,frontHeight=Math.max(3,point.y-frontY),depth=style.surfaceDepth;
-  page.drawRectangle({x:point.left+depth,y:frontY+depth,width:cellWidth,height:frontHeight,color:C.charcoal,opacity:style.backOpacity});
-  page.drawRectangle({x:point.left,y:frontY,width:Math.max(1,cellWidth-depth),height:frontHeight,color:point.color,opacity:style.frontOpacity,borderColor:point.color,borderOpacity:.9,borderWidth:.45});
-  page.drawRectangle({x:point.left+Math.max(1,cellWidth-depth),y:frontY,width:Math.min(depth,cellWidth),height:frontHeight,color:C.charcoal,opacity:style.extrusionOpacity});
-  page.drawRectangle({x:point.left+1,y:point.y-1,width:Math.max(1,cellWidth-depth-2),height:2,color:C.white,opacity:.38});
-  page.drawLine({start:{x:point.left,y:frontY},end:{x:point.right,y:frontY},color:C.charcoal,thickness:.7,opacity:.35});
-  if(index>0){
-   const previous=points[index-1]!;
-   page.drawLine({start:{x:previous.right-1,y:previous.y},end:{x:point.left+1,y:point.y},color:point.color,thickness:2.1,opacity:.92});
-   page.drawLine({start:{x:previous.right+depth,y:previous.y+depth},end:{x:point.left+depth,y:point.y+depth},color:C.charcoal,thickness:1.1,opacity:style.backOpacity});
-  }
-  const label=formatProposedArrangementContourLabel(point.segment.label),size=style.labelSize,tw=fonts.bold.widthOfTextAtSize(label,size);
-  const labelX=Math.max(x,Math.min(x+width-tw,point.mid-tw/2));
-  const row=labelRows.findIndex(boxes=>boxes.every(box=>labelX+tw+4<=box.left||labelX>=box.right+4));
-  if(row>=0&&tw<=width){
-   labelRows[row]!.push({left:labelX,right:labelX+tw});
-   page.drawText(label,{x:labelX,y:chartTop-4-row*6.2,size,font:fonts.bold,color:C.ink});
-  }
- });
- page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-17,size:3.8,font:fonts.bold,color:C.teal});
- page.drawText("SECTION FLOW",{x:x+width-48,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
- page.drawText(hasMeasuredEnergy?"Measured RMS informs relative section shape; the contour remains a proposed creative interpretation, not emotion recognition.":"Role-based creative proposal only; no timestamped RMS series persisted.",{x,y:baseY-25,size:3.6,font:fonts.italic,color:C.muted});
- return Math.max(78,top-(baseY-30));
+ // Surface key and provenance are explicit; no uncalibrated confidence interval is shown.
+ const legendY=baseY-13;
+ page.drawRectangle({x,y:legendY,width:6,height:4,color:C.cyan,opacity:.55});
+ page.drawText(model.original.available?"MEASURED MASTER ENERGY · RELATIVE":"MEASURED MASTER ENERGY · UNAVAILABLE",{x:x+9,y:legendY,size:3.8,font:fonts.bold,color:C.muted});
+ page.drawRectangle({x:x+width*.57,y:legendY,width:6,height:4,color:C.teal,opacity:.7});
+ page.drawText("PROPOSED CREATIVE ARC",{x:x+width*.57+9,y:legendY,size:3.8,font:fonts.bold,color:C.teal});
+ page.drawText(model.original.available
+  ?"Measured values are normalized to this track's observed range; proposed arc is role-based guidance, not emotion recognition."
+  :"Only the proposed role-based arc is shown; no measured energy series is fabricated.",{x,y:legendY-9,size:3.6,font:fonts.italic,color:C.muted});
+ return Math.max(112,top-(legendY-15));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
@@ -1796,7 +1793,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
-    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts,buildVocalTimelineEnergyPoints(input).length>=2);y-=barHeight+5;}
+    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts,input);y-=barHeight+5;}
    }
    if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
