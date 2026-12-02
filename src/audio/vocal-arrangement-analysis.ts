@@ -527,7 +527,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       quantizedPitch,
       instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
-    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?(instrumentPenalty>=.18?"ambiguous_instrument":"voice_like"):"non_vocal";
+    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?(stemRaw>=.3||instrumentPenalty<.18?"voice_like":"ambiguous_instrument"):"non_vocal";
     const fusedScore=silent?0:cueResult.verdict==="VOICE"?Math.max(score,.9):cueResult.verdict==="VOICE_LIKE"?Math.max(score,.45):score;
     const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&instrumentPenalty>=.18;
     const rounded=(value:number)=>Number(value.toFixed(3));
@@ -566,7 +566,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  for(let index=0;index<windows.length;index++){
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
   const multiCueVoice=active>=2&&item.score>=.6;
-  const singleCueVoiceLike=item.verdict==="voice_like"&&active>=1&&item.score>=.4;
+  const singleCueVoiceLike=item.verdict==="voice_like"&&item.activeCueFamilies.length>=1&&item.score>=.4;
   const ambiguousEvidence=item.verdict==="ambiguous_instrument"||item.instrumentOverlapRisk;
   const row=states.map((state,stateIndex)=>{
    const thresholdPenalty=state==="vocal_like"&&!multiCueVoice?3.5:
