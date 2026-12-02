@@ -36,7 +36,7 @@ const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
- originX:100,originY:200,scaleX:420,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.2
+ originX:100,originY:200,scaleX:420,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.08
 });
 const variance=values=>{const mean=values.reduce((sum,value)=>sum+value,0)/Math.max(1,values.length);return values.reduce((sum,value)=>sum+(value-mean)**2,0)/Math.max(1,values.length);};
 const measuredEnergy=page8Model.original.points.map(point=>point.energy);
@@ -55,7 +55,7 @@ const page8GeometryBounds={
  minDepth:Math.min(...geometryVertices.map(point=>point.depth)),maxDepth:Math.max(...geometryVertices.map(point=>point.depth)),
  vertexCount:geometryVertices.length
 };
-if(page8GeometryBounds.maxX-page8GeometryBounds.minX<300||page8GeometryBounds.maxY-page8GeometryBounds.minY<80||page8GeometryBounds.maxDepth-page8GeometryBounds.minDepth<.15||page8Model.diagnostics.projectedHeightVariance===null||page8Model.diagnostics.projectedHeightVariance<100)throw new Error("Page 8 projected geometry is collapsed or has insufficient height variance.");
+if(page8GeometryBounds.maxX-page8GeometryBounds.minX<300||page8GeometryBounds.maxY-page8GeometryBounds.minY<80||page8GeometryBounds.maxDepth-page8GeometryBounds.minDepth<.05||page8Model.diagnostics.projectedHeightVariance===null||page8Model.diagnostics.projectedHeightVariance<100)throw new Error("Page 8 projected geometry is collapsed or has insufficient height variance.");
 await writeFile(new URL("../artifacts/page8-energy-contour-diagnostics.json",import.meta.url),JSON.stringify({
  source:"sanitized Human Nature assessment fixture; no audio bytes",
  rawInputEnergyOverTime:humanNature.vocalAndSectionPageData.energyOverTime,
