@@ -118,7 +118,7 @@ describe("evidence-led proposed arrangement contour", () => {
       ],
       vocalActivityIntervals: [],
     };
-    const proposal = reportV2Render.buildProposedArrangement(input);
+    const proposal = reportV2Render.buildProposedArrangement(input, []);
     expect(proposal.segments[2]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[4]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
     expect(proposal.segments[2]!.emotion).toContain("creative contour only");
