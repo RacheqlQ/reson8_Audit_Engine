@@ -365,9 +365,9 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
  const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
- const rawEnergySource=[vocalPageData.energyOverTime,persistedVocal.energyOverTime,legacyVocal.energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries].find(value=>Array.isArray(value)&&value.length>=2)??[];
- const rawEnergySeries=arr(rawEnergySource).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
- const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):rawEnergySeries.length>=2?rawEnergySeries:(data.energySeries??[]);
+ const measuredModel=buildPage8EnergyContourModel(input);
+ const measuredSeries:TimedPoint[]=measuredModel.original.points.filter(point=>finite(point.timeSeconds)).map(point=>({timeSeconds:Number(point.timeSeconds),value:point.energy}));
+ const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):measuredSeries;
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
@@ -399,7 +399,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const presence=hasMasterAudio&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
  const cue=intervals.length?"Use "+intervals.length+" signal-derived vocal activity interval(s) to place human-reviewed lyrical entries and hook focus.":presence===null?"Place lead-vocal entry and hook through human listening.":"Use "+presence.toFixed(1)+"% signal-derived vocal-band activity as a cue, then human-confirm lead-vocal and hook placement.";
- const energyCue=energySeries.length?"Section intensity follows the measured one-second RMS dBFS relative energy envelope; arc language is a creative interpretation, not automated emotion recognition.":"The intensity arc is a proposed creative contour because no timestamped energy series was supplied.";
+ const energyCue=energySeries.length?"Section intensity follows measured 3 s RMS windows at 0.5 s hops, mapped by p5/p95 percentile rank; arc language is creative guidance, not automated emotion recognition.":"The intensity arc is not calculated because no timestamped measured master-energy series was supplied.";
  const moodCue=mood.length?"Provisional mood tags for human review only: "+mood.join(", ")+".":"Emotional intent remains a human-listening decision.";
  const summary=segments.length
   ?"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+tonalContext+". Shape section dynamics around the detected timeline rather than a fixed genre template. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent, and section labels remain provisional."
