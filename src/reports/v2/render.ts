@@ -496,6 +496,33 @@ export function calculateTransitionRetention(
  return {transitions,endRetention,winningPath};
 }
 
+/** Rebuilds a 3 s / 0.5 s-hop RMS series from persisted timestamped master RMS measurements. */
+export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value:number}>):Array<{timeSeconds:number;value:number}>{
+ const points=values.filter(point=>finite(point.timeSeconds)&&point.timeSeconds>=0&&finite(point.value))
+  .sort((a,b)=>a.timeSeconds-b.timeSeconds)
+  .filter((point,index,items)=>index===0||point.timeSeconds>items[index-1]!.timeSeconds);
+ if(points.length<4)return [];
+ const sampleAt=(time:number):number|null=>{
+  if(time<points[0]!.timeSeconds||time>points.at(-1)!.timeSeconds)return null;
+  let upper=1;while(upper<points.length&&points[upper]!.timeSeconds<time)upper++;
+  const left=points[Math.max(0,upper-1)]!,right=points[Math.min(points.length-1,upper)]!;
+  const span=right.timeSeconds-left.timeSeconds,fraction=span>0?(time-left.timeSeconds)/span:0;
+  return left.value+(right.value-left.value)*fraction;
+ };
+ const output:Array<{timeSeconds:number;value:number}>=[];
+ for(let center=points[0]!.timeSeconds+1.5;center<=points.at(-1)!.timeSeconds-1.5+1e-6;center+=.5){
+  const powers:number[]=[];
+  for(let offset=-1.5;offset<=1.5+1e-6;offset+=.5){
+   const value=sampleAt(center+offset);
+   if(value!==null)powers.push(Math.pow(10,value/10));
+  }
+  if(powers.length>=5){
+   const mean=powers.reduce((sum,value)=>sum+value,0)/powers.length;
+   output.push({timeSeconds:Number(center.toFixed(3)),value:Number((10*Math.log10(Math.max(1e-24,mean))).toFixed(3))});
+  }
+ }
+ return output;
+}
 export function buildPage8EnergyContourModel(input:AuditReportInput):{
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
  suggested:{sections:Array<{label:string;progress:number;energy:number;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
@@ -505,12 +532,14 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const vocalPage=rec(input.vocalAndSectionPageData),nested=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
  const sourceCandidates=[vocalPage.energyOverTime,nested.energyOverTime,legacy.energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries];
- const raw=hasSubmittedMasterAudio(evidence,audio)
+ const source=hasSubmittedMasterAudio(evidence,audio)
   ?sourceCandidates.map(value=>arr(value).map(entry=>rec(entry))
     .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
     .map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)})))
-    .find(points=>normalizeMeasuredEnergySeries(points).length>=2)??[]
+    .find(points=>points.length>=4)??[]
   :[];
+ const sourceMethod=str(vocalPage.energyOverTimeMethod,str(nested.energyOverTimeMethod,str(legacy.energyOverTimeMethod,str(audio.energyOverTimeMethod,""))));
+ const raw=sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"?source:buildThreeSecondRmsSeries(source);
  const normalized=normalizeMeasuredEnergySeries(raw);
  const originalAvailable=normalized.length>=2;
  const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,raw.at(-1)?.timeSeconds??0);
