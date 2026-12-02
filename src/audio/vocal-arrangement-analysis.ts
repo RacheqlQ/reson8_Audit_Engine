@@ -904,7 +904,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   section.ruleFired=rule;section.confidence=Number(confidence.toFixed(2));section.status=confidence>=.55?"PROVISIONAL":"ABSTAINED";section.reason=reason;
  }
 }
-function refineRepeatedSectionBoundaries(
+export function refineRepeatedSectionBoundaries(
  intervals:Array<{startSeconds:number;endSeconds:number;boundaryAlignmentMethod?:string;boundaryAlignmentScore?:number}>,
  windows:AnalysisWindow[]
 ):void{
