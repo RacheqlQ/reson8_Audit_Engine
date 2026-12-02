@@ -61,12 +61,16 @@
 
           <label class="dropzone" id="dropzone" for="audioFile" tabindex="0">
             <input id="audioFile" type="file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/flac,audio/aac,audio/ogg,audio/mp4,audio/x-m4a" />
+            <canvas id="wave-canvas" aria-hidden="true"></canvas>
+            <div class="scrim" aria-hidden="true"></div>
+            <div class="copy-halo" aria-hidden="true"></div>
             <div class="drop-icon" aria-hidden="true">
               <span></span><span></span><span></span>
             </div>
             <div class="drop-copy">
               <strong>Drop a master here</strong>
               <span>or <u>browse from your device</u></span>
+              <div class="loaded-badge" id="loaded-badge" aria-hidden="true"></div>
             </div>
             <div class="drop-note">The uploaded master is the source of measured Sonic DNA.</div>
           </label>
@@ -180,5 +184,6 @@
     </main>
   </div>
   <script src="/app.js?v=20261129-2" type="module"></script>
+  <script src="/wave-mesh.js?v=20261202-1" defer></script>
 </body>
 </html>
