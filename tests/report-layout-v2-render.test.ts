@@ -75,6 +75,45 @@ describe("PDF text normalization regressions", () => {
 });
 
 describe("Page 8 dual energy contour model", () => {
+  it("places dense section labels inside chart bounds without row collisions", () => {
+    const labels = Array.from({ length: 12 }, (_, index) => ({
+      center: 80 + index * 4,
+      width: 26 + (index % 3) * 3,
+    }));
+    const placed = reportV2Render.distributeContourLabelPositions(labels, 40, 520, 3, 8);
+    expect(placed).toHaveLength(labels.length);
+    for (let index = 0; index < placed.length; index++) {
+      expect(placed[index]!.x).toBeGreaterThanOrEqual(40);
+      expect(placed[index]!.x + labels[index]!.width).toBeLessThanOrEqual(520);
+      for (let other = index + 1; other < placed.length; other++) {
+        if (placed[index]!.row === placed[other]!.row) {
+          const a = placed[index]!, b = placed[other]!;
+          expect(a.x + labels[index]!.width + 3 <= b.x || b.x + labels[other]!.width + 3 <= a.x).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("retains an explicit abstention model when neither measured energy nor inferred sections exist", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.vocalAndSectionPageData = {};
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) {
+      delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+      delete input.sonicDna.vocalArrangementAnalysis.inferredSections;
+    }
+    if (input.sonicDna.vocalFeatures) {
+      delete input.sonicDna.vocalFeatures.energyOverTime;
+      delete input.sonicDna.vocalFeatures.inferredSections;
+    }
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.suggested.sections).toEqual([]);
+    expect(model.provenance).toMatch(/unavailable|no persisted/i);
+  });
+
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
