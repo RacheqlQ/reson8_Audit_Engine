@@ -1727,7 +1727,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-142,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=10.5,guideColWidth=barWidth/guideCols;
+ const guideY=top-142,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=12,guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
@@ -1736,15 +1736,16 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText("DURATION",{x:gx+194,y:hy,size:4.8,font:fonts.bold,color:C.muted});
  }
  sections.forEach((section,index)=>{
-  const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-23-row*guideRowHeight;
+  const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
   const start=Number(section.startSeconds),end=Number(section.endSeconds),durationLabel=formatSnapshotTime(Math.max(0,end-start));
   const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  page.drawText(String(section.label??"Section "+(index+1))+" · "+confidence,{x:gx+9,y:gy,size:6.2,font:fonts.bold,color:C.ink});
-  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.8,font:fonts.regular,color:C.muted});
-  page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
+  page.drawText(String(section.label??"Section "+(index+1))+" · "+confidence,{x:gx+9,y:gy,size:6,font:fonts.bold,color:C.ink});
+  page.drawText(str(section.ruleFired,"NO_RULE_MET").replace(/_/g," ")+" · "+str(section.status,"ABSTAINED"),{x:gx+9,y:gy-5,size:4.4,font:fonts.regular,color:C.muted});
+  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.5,font:fonts.regular,color:C.muted});
+  page.drawText(durationLabel,{x:gx+194,y:gy,size:5.5,font:fonts.regular,color:C.muted});
  });
- const vocalY=guideY-27-guideRows*guideRowHeight;
+ const vocalY=guideY-28-guideRows*guideRowHeight;
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
