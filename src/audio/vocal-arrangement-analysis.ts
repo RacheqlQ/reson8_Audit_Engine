@@ -133,7 +133,7 @@ function monoPcm(samples: Float32Array, sampleRate: number, channels: number): {
 
 function frameF0(samples: Float32Array, start: number, sampleRate: number, frameLength = FFT_SIZE): number | null {
   if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || start < 0 || start + frameLength > samples.length) return null;
-  const downsample = sampleRate >= 12_000 ? 2 : 1;
+  const downsample = sampleRate >= 24_000 ? 4 : sampleRate >= 10_000 ? 2 : 1;
   const rate = sampleRate / downsample;
   const length = Math.floor(frameLength / downsample);
   const frame = new Float64Array(length);
