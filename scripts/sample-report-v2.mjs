@@ -36,7 +36,7 @@ const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
- originX:100,originY:200,scaleX:420,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.08
+ originX:100,originY:200,scaleX:420,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.08
 });
 const variance=values=>{const mean=values.reduce((sum,value)=>sum+value,0)/Math.max(1,values.length);return values.reduce((sum,value)=>sum+(value-mean)**2,0)/Math.max(1,values.length);};
 const measuredEnergy=page8Model.original.points.map(point=>point.energy);
@@ -67,7 +67,7 @@ await writeFile(new URL("../artifacts/page8-energy-contour-diagnostics.json",imp
  sectionLabels:page8Model.suggested.sections.map(section=>({label:section.label,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),
  measuredPeak:{timeSeconds:measuredPeak.timeSeconds,energy:measuredPeak.energy},
  proposedPeak:{timeSeconds:proposedPeak.progress*247.6,energy:proposedPeak.energy,expectedRange:[finalChorus.startSeconds,finalChorus.endSeconds]}
-},null,2)+"\\n");
+},null,2)+"\n");
 
 const complete=structuredClone(fullAudioFixture);
 complete.auditId="fixture-v2-complete-synthetic-only";
