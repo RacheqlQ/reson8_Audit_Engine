@@ -1120,7 +1120,11 @@ function buildArIntelligence(input: AuditReportInput) {
   if(value!==null&&value!==undefined&&value!==""&&!emptyArray&&!emptyObject)vocalArrangementAnalysis[key]=value;
  }
  const sonicDna={...audio,vocalArrangementAnalysis};
- return buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),generatedAt:input.generatedAt});
+ const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),generatedAt:input.generatedAt});
+ if(!hasPersistedVocalCueEvidence(vocalArrangementAnalysis)){
+  return {...result,vocalCadence:{...result.vocalCadence,vocalPresencePct:null,vocalMedianF0Hz:null}};
+ }
+ return result;
 }
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
