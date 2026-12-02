@@ -1378,7 +1378,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
     ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("References to verify (not asserted matches)",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
     ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[]),
-   ],kind:"narrative"},
+   ],lines:(!hasAssessmentCopy(a.laneHypothesis)&&!arr(a.referencesToVerify).some(hasAssessmentCopy)&&!hasAssessmentCopy(a.verificationMethod)&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
+    ?["Comparator status: NOT CALCULATED — no source-backed comparable-lane hypothesis or reference was supplied; no match is asserted."]:[]
+   ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("ISRC-anchored catalogue coverage",str(rec(input.evidence).isrc,"").trim()
       ?"A verified ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
@@ -1391,6 +1393,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Industry practice",compact(promotion.industryPractice,260))
    ],kind:"narrative"},
    {title:"Measurement provenance and confidence",blocks:[],lines:[
+    "Measurement provenance status: "+(hasSubmittedMasterAudio(e,sonic)
+      ?(data.sonicAxes?"Submitted master with persisted signal-derived measurements; only available measurements are reported.":"Submitted master present; unavailable measurement fields remain NOT CALCULATED.")
+      :"NOT MEASURED — no uploaded master audio was supplied."),
     ...buildTempoDiagnosticLines(input),
     ...buildKeyDiagnosticLines(input),
     ...buildConfirmedAudioEvidenceLines(data),
