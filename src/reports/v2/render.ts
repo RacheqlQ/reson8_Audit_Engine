@@ -357,7 +357,9 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const lane=str(evidence.genre,str(position.primaryLane,"genre lane to validate"));
  let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
- const rawEnergySeries=arr(audio.energyOverTime??audio.energySeries??audio.loudnessTimeSeries).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
+ const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
+ const rawEnergySource=[vocalPageData.energyOverTime,persistedVocal.energyOverTime,legacyVocal.energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries].find(value=>Array.isArray(value)&&value.length>=2)??[];
+ const rawEnergySeries=arr(rawEnergySource).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
  const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):rawEnergySeries.length>=2?rawEnergySeries:(data.energySeries??[]);
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
@@ -1121,8 +1123,14 @@ export function formatVocalActivityInterval(startSeconds:number,endSeconds:numbe
 }
 
 export function buildVocalTimelineEnergyPoints(input:AuditReportInput):Array<{time:number;value:number}>{
- const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
- return arr(analysis.energyOverTime??audio.energyOverTime??audio.energySeries??audio.loudnessTimeSeries)
+ const audio=rec(input.sonicDna),pageData=rec(input.vocalAndSectionPageData),arrangement=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
+ // The page projection can omit the energy series while the persisted Sonic DNA
+ // projection still contains it. Resolve all canonical persisted locations before
+ // declaring the measured waveform unavailable.
+ const sources=[pageData.energyOverTime,arrangement.energyOverTime,legacy.energyOverTime,
+  audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries];
+ const raw=sources.find(value=>Array.isArray(value)&&value.length>=2)??[];
+ return arr(raw)
   .map(value=>rec(value))
   .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
   .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
@@ -1702,7 +1710,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
-    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts,data.energySeries!==null);y-=barHeight+5;}
+    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts,buildVocalTimelineEnergyPoints(input).length>=2);y-=barHeight+5;}
    }
    if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
