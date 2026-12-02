@@ -411,14 +411,22 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const measured=hasSubmittedMasterAudio(evidence,audio)&&Array.isArray(persisted)
   ?arr(persisted).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
    .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
-   .sort((a,b)=>a.time-b.time):[];
+   .filter(point=>point.time>=0)
+   .sort((a,b)=>a.time-b.time)
+   .filter((point,index,items)=>index===0||point.time>items[index-1]!.time):[];
  const sections=buildProposedArrangement(input,null).segments;
  let min=0,max=0;
  if(measured.length){min=Infinity;max=-Infinity;for(const point of measured){if(point.value<min)min=point.value;if(point.value>max)max=point.value;}}
- const originalPoints=measured.length>=2?measured.map(point=>({
-  progress:Math.max(0,Math.min(1,point.time/Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):measured[measured.length-1]!.time))),
-  energy:max===min?2.5:5*(point.value-min)/(max-min)
- })):[];
+ const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):measured[measured.length-1]?.time??1);
+ // Gaussian smoothing reduces frame-level jaggedness without creating evidence outside the observed timeline.
+ const originalPoints=measured.length>=2?Array.from({length:61},(_,sample)=>{
+  const progress=sample/60,time=progress*duration;
+  const sigma=Math.max(duration/120,Math.min(duration/24,duration/60*1.5));
+  let weighted=0,totalWeight=0;
+  for(const point of measured){const distance=(time-point.time)/sigma,weight=Math.exp(-.5*distance*distance);weighted+=point.value*weight;totalWeight+=weight;}
+  const smoothed=totalWeight>0?weighted/totalWeight:measured[0]!.value;
+  return {progress,energy:max===min?2.5:5*(smoothed-min)/(max-min)};
+ }):[];
  const sectionPeaks=sections.map((section,index)=>({
   label:section.label,
   progress:Math.max(0,Math.min(1,(section.startPct+section.endPct)/200)),
