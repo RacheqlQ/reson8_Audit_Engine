@@ -603,12 +603,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText("PROPOSED ARC UNAVAILABLE · NO SUPPORTED INFERRED SECTION SEQUENCE",{x:x+5,y:baseY+chartHeight+2,size:4.1,font:fonts.italic,color:C.amber});
   page.drawText("No section labels or creative contour are fabricated; confirm the arrangement by listening.",{x:x+5,y:baseY+chartHeight-7,size:3.8,font:fonts.italic,color:C.muted});
  }
- // Place all available section labels with bounded search across eight rows.
+ // Place all available section labels with bounded search across four clear callout rows.
  const labels=model.suggested.sections.map(section=>{
   const label=formatProposedArrangementContourLabel(section.label).slice(0,22);
   return {label,center:px(section.progress),width:Math.min(width,fonts.bold.widthOfTextAtSize(label,3.7))};
  });
- const placements=distributeContourLabelPositions(labels.map(item=>({center:item.center,width:item.width})),x,x+width,3,8);
+ const placements=distributeContourLabelPositions(labels.map(item=>({center:item.center,width:item.width})),x,x+width,3,4);
  labels.forEach((item,index)=>{
   const placed=placements[index]!;
   const pyLabel=chartTop-5-placed.row*5;
