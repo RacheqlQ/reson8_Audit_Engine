@@ -642,9 +642,9 @@ function median(values: number[]): number {
 
 function phraseGridFeatures(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0){
  const hasConfirmedTempo=typeof tempoBpm==="number"&&Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220;
- // A four-bar grid is only defensible when tempo is confirmed. Otherwise use
- // two-second structural cells and multi-cell novelty context; do not invent a BPM.
- const phraseSeconds=hasConfirmedTempo?960/tempoBpm:2;
+ // Build beat-synchronous feature cells when tempo is confirmed; otherwise use a fixed 0.5 s hop.
+ // Never invent a BPM when tempo confidence is absent.
+ const phraseSeconds=hasConfirmedTempo?60/tempoBpm:.5;
  const rawOffset=hasConfirmedTempo&&Number.isFinite(downbeatOffsetSeconds)&&downbeatOffsetSeconds>=0?downbeatOffsetSeconds:0;
  const anchorSeconds=rawOffset%phraseSeconds;
  const gridStartSeconds=anchorSeconds+Math.floor((0-anchorSeconds)/phraseSeconds)*phraseSeconds;
@@ -677,8 +677,8 @@ function phraseBoundaryCandidates(
  const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
  const ssm=buildPhraseSsm(phrases.map(item=>item.features));
- const half8=Math.max(1,Math.round(8/Math.max(.5,phraseSeconds)*kernelScale));
- const half16=Math.max(1,Math.round(16/Math.max(.5,phraseSeconds)*kernelScale));
+ const half8=Math.max(1,Math.round(4/Math.max(.05,phraseSeconds)*kernelScale));
+ const half16=Math.max(1,Math.round(8/Math.max(.05,phraseSeconds)*kernelScale));
  const novelty8=phrases.map((_,index)=>checkerboardNovelty(ssm,index,half8));
  const novelty16=phrases.map((_,index)=>checkerboardNovelty(ssm,index,half16));
  const threshold8=Math.max(.015,median(novelty8.filter(value=>value>0))*.55*thresholdScale);
@@ -695,7 +695,12 @@ function phraseBoundaryCandidates(
  const selected:number[]=[],minSeparation=hasConfirmedTempo?1:Math.max(2,Math.round(4/Math.max(.5,phraseSeconds)));
  for(const peak of peaks.sort((a,b)=>strength(b)-strength(a)))
   if(selected.every(existing=>Math.abs(existing-peak)>=minSeparation))selected.push(peak);
- return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
+ const snapped=selected.sort((a,b)=>a-b).map(index=>{
+  if(!hasConfirmedTempo)return index;
+  const fourBarBeats=16,nearest=Math.round(index/fourBarBeats)*fourBarBeats;
+  return Math.abs(nearest-index)<=2&&nearest>0&&nearest<phrases.length?nearest:index;
+ });
+ return {phrases,phraseSeconds,boundaries:[...new Set(snapped)].sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
 }
 function hasTimbralEvidence(windows:AnalysisWindow[]):boolean{
  return windows.some(window=>
