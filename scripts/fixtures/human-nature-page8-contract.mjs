@@ -19,9 +19,9 @@ const sectionLevel=[1.15,2.25,3.05,4.05,2.3,4.0,2.4,4.9,1.4];
 const energyOverTime=[];
 for(let timeSeconds=1.5;timeSeconds<=durationSeconds-1.5+1e-6;timeSeconds+=.5){
  const sectionIndex=inferredSections.findIndex(section=>timeSeconds>=section.startSeconds&&timeSeconds<section.endSeconds);
- const index=Math.max(0,sectionIndex),section=inferredSections[index]!;
+ const index=Math.max(0,sectionIndex),section=inferredSections[index];
  const local=(timeSeconds-section.startSeconds)/Math.max(1,section.endSeconds-section.startSeconds);
- let level=sectionLevel[index]!;
+ let level=sectionLevel[index];
  if(index===8)level=1.7-1.25*local;
  else level+=.18*Math.sin(2*Math.PI*local*2.2)+.08*Math.sin(2*Math.PI*local*5.1);
  energyOverTime.push({timeSeconds:Number(timeSeconds.toFixed(3)),value:Number((-34+level*4.1).toFixed(3))});
