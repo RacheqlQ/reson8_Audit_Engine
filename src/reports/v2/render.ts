@@ -428,15 +428,15 @@ function energyQuantile(values:number[],fraction:number):number{
  return sorted[lower]!+(sorted[upper]!-sorted[lower]!)*weight;
 }
 /** Percentile-rank display mapping: p5 -> 0 and p95 -> 5; values outside are clipped. */
-export function normalizeMeasuredEnergySeries(values:Array<{timeSeconds:number;value:number}>):NormalizedMeasuredEnergyPoint[]{
+export function normalizeMeasuredEnergySeries(values:Array<{timeSeconds:number;value:number}>,durationSeconds?:number):NormalizedMeasuredEnergyPoint[]{
  const valid=values.filter(point=>finite(point.timeSeconds)&&point.timeSeconds>=0&&finite(point.value))
   .map(point=>({timeSeconds:point.timeSeconds,value:point.value}))
   .sort((a,b)=>a.timeSeconds-b.timeSeconds)
   .filter((point,index,items)=>index===0||point.timeSeconds>items[index-1]!.timeSeconds);
  if(valid.length<2)return [];
  const p5=energyQuantile(valid.map(point=>point.value),.05),p95=energyQuantile(valid.map(point=>point.value),.95);
- const span=Math.max(1e-9,p95-p5),start=valid[0]!.timeSeconds,end=valid[valid.length-1]!.timeSeconds,duration=Math.max(1e-9,end-start);
- return valid.map(point=>({timeSeconds:point.timeSeconds,progress:(point.timeSeconds-start)/duration,energy:Math.max(0,Math.min(5,5*(point.value-p5)/span))}));
+ const span=Math.max(1e-9,p95-p5),trackDuration=Math.max(1e-9,finite(durationSeconds)&&durationSeconds>0?durationSeconds:valid[valid.length-1]!.timeSeconds);
+ return valid.map(point=>({timeSeconds:point.timeSeconds,progress:Math.max(0,Math.min(1,point.timeSeconds/trackDuration)),energy:Math.max(0,Math.min(5,5*(point.value-p5)/span))}));
 }
 /** Deterministic axonometric ribbon mesh. Cosine taper rounds both depth edges to the floor. */
 export function projectEnergySurface(points:Array<{progress:number;energy:number}>,options:EnergySurfaceProjectionOptions):{rows:EnergySurfaceVertex[][];samples:number;depthRows:number}{
@@ -594,9 +594,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  // flag on a higher-priority but empty container must never double-smooth a
  // later already-windowed 3 s / 0.5 s series.
  const raw=sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"?source:buildThreeSecondRmsSeries(source);
- const normalized=normalizeMeasuredEnergySeries(raw);
- const originalAvailable=normalized.length>=2;
  const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,raw.at(-1)?.timeSeconds??0);
+ const normalized=normalizeMeasuredEnergySeries(raw,duration);
+ const originalAvailable=normalized.length>=2;
  const sectionSource=arr(vocalPage.inferredSections??nested.inferredSections??legacy.inferredSections);
  const sections=normalizeArrangementSections(sectionSource).map(section=>({
   label:String(section.label??"Section"),
