@@ -414,8 +414,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
   const left=point.left,right=point.right;
   const ridgeY=point.y,shoulderLeft=previous?Math.max(baseY+3,(previous.y+ridgeY)/2):baseY+4;
   const shoulderRight=next?Math.max(baseY+3,(next.y+ridgeY)/2):baseY+4;
-  const front=`M ${left.toFixed(2)} ${baseY.toFixed(2)} L ${left.toFixed(2)} ${shoulderLeft.toFixed(2)} L ${point.mid.toFixed(2)} ${ridgeY.toFixed(2)} L ${right.toFixed(2)} ${shoulderRight.toFixed(2)} L ${right.toFixed(2)} ${baseY.toFixed(2)} Z`;
-  const back=`M ${left.toFixed(2)} ${(baseY+3).toFixed(2)} L ${left.toFixed(2)} ${(shoulderLeft+3).toFixed(2)} L ${point.mid.toFixed(2)} ${(ridgeY+3).toFixed(2)} L ${right.toFixed(2)} ${(shoulderRight+3).toFixed(2)} L ${right.toFixed(2)} ${(baseY+3).toFixed(2)} Z`;
+  const control=Math.max(3,(right-left)*.28);
+  const front=`M ${left.toFixed(2)} ${baseY.toFixed(2)} L ${left.toFixed(2)} ${shoulderLeft.toFixed(2)} C ${(left+control).toFixed(2)} ${shoulderLeft.toFixed(2)} ${(point.mid-control).toFixed(2)} ${ridgeY.toFixed(2)} ${point.mid.toFixed(2)} ${ridgeY.toFixed(2)} C ${(point.mid+control).toFixed(2)} ${ridgeY.toFixed(2)} ${(right-control).toFixed(2)} ${shoulderRight.toFixed(2)} ${right.toFixed(2)} ${shoulderRight.toFixed(2)} L ${right.toFixed(2)} ${baseY.toFixed(2)} Z`;
+  const back=`M ${left.toFixed(2)} ${(baseY+3).toFixed(2)} L ${left.toFixed(2)} ${(shoulderLeft+3).toFixed(2)} C ${(left+control).toFixed(2)} ${(shoulderLeft+3).toFixed(2)} ${(point.mid-control).toFixed(2)} ${(ridgeY+3).toFixed(2)} ${point.mid.toFixed(2)} ${(ridgeY+3).toFixed(2)} C ${(point.mid+control).toFixed(2)} ${(ridgeY+3).toFixed(2)} ${(right-control).toFixed(2)} ${(shoulderRight+3).toFixed(2)} ${right.toFixed(2)} ${(shoulderRight+3).toFixed(2)} L ${right.toFixed(2)} ${(baseY+3).toFixed(2)} Z`;
   page.drawSvgPath(back,{color:C.charcoal,opacity:.16});
   page.drawSvgPath(front,{color:point.color,opacity:.24,borderColor:point.color,borderOpacity:.8,borderWidth:.7});
   page.drawLine({start:{x:left,y:shoulderLeft},end:{x:point.mid,y:ridgeY},color:point.color,thickness:1.7});
@@ -425,15 +426,15 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
    page.drawLine({start:{x:right,y:baseY-layer*.65},end:{x:right,y:shoulderRight-layer*.65},color:point.color,thickness:.45,opacity:.18});
   }
   const label=point.segment.label,size=4.1,tw=fonts.bold.widthOfTextAtSize(label,size);
-  const labelY=baseY-11-(index%2)*5;
+  const labelY=Math.min(chartTop-4,point.y+5+(index%2)*3);
   if(tw<=Math.max(12,right-left+18)){
    page.drawText(label,{x:Math.max(x,Math.min(x+width-tw,point.mid-tw/2)),y:labelY,size,font:fonts.bold,color:C.ink});
   }
  });
- page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-23,size:3.8,font:fonts.bold,color:C.teal});
- page.drawText("SECTION FLOW",{x:x+width-48,y:baseY-23,size:3.8,font:fonts.bold,color:C.muted});
- page.drawText("Illustrative creative intensity only; no emotional state or measured energy is inferred.",{x,y:baseY-31,size:3.8,font:fonts.italic,color:C.muted});
- return Math.max(78,top-(baseY-36));
+ page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-17,size:3.8,font:fonts.bold,color:C.teal});
+ page.drawText("SECTION FLOW →",{x:x+width-58,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
+ page.drawText("Proposed creative intensity only; not measured energy or automated emotion recognition.",{x,y:baseY-25,size:3.6,font:fonts.italic,color:C.muted});
+ return Math.max(78,top-(baseY-30));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
