@@ -97,13 +97,22 @@ describe("voting-backed confirmation and report consistency", () => {
     input.evidence.genre = "Afrobeats";
     input.sonicDna.durationSeconds = 180;
     input.sonicDna.tonalResolution = null;
-    input.sonicDna.energyOverTime = [{ timeSeconds: 0, value: -20 }, { timeSeconds: 180, value: -8 }];
-    input.vocalAndSectionPageData = { vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 20 }], vocalPresencePct: 11 };
+    input.sonicDna.energyOverTime = [
+      { timeSeconds: 0, value: -28 }, { timeSeconds: 60, value: -22 },
+      { timeSeconds: 120, value: -10 }, { timeSeconds: 180, value: -26 }
+    ];
+    const cueContributions = {stem:0,f0:.8,formant:.75,syllabic:.65,consonant:.2,stereo:.7,instrumentCounterEvidence:.1};
+    input.vocalAndSectionPageData = {
+      analysisMode:"MIXED_MASTER_ONLY",vocalConfidenceStatus:"PROVISIONAL",
+      frameCueContributions:[{startSeconds:0,endSeconds:.5,verdict:"vocal_like",activeFamilies:["f0","formant"],cues:cueContributions}],
+      vocalActivityIntervals:[{startSeconds:0,endSeconds:20,cueContributions,ruleFired:"TEST_VITERBI_TWO_CUE_FAMILIES"}],
+      vocalPresencePct:11
+    };
     const proposal = buildProposedArrangement(input);
     expect(proposal.summary).toContain("PROPOSED");
     expect(proposal.summary).toContain("Afrobeats");
     expect(proposal.summary).toContain("A minor · CONFIRMED");
-    expect(proposal.summary).toContain("relative energy envelope");
+    expect(proposal.summary).toContain("3 s RMS windows at 0.5 s hops");
     expect(proposal.summary).toContain("1 signal-derived vocal activity interval");
     // This fixture intentionally has no inferred section evidence. The
     // creative arc must not invent a genre-template sequence to fill the bar.
