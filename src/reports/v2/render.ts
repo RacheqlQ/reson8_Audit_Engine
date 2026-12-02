@@ -722,10 +722,19 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
    for(let column=0;column<mesh.samples;column++){
     const a=back[column]!,b=back[column+1]!,c=front[column+1]!,d=front[column]!;
     const peak=Math.max(a.energy,b.energy,c.energy,d.energy)/5;
-    const light=.91-.54*peak;
+    const tangentTime=[b.progress-a.progress,(b.energy-a.energy)/5,0];
+    const tangentDepth=[d.progress-a.progress,(d.energy-a.energy)/5,d.depth-a.depth];
+    const normal=[
+      tangentTime[1]*tangentDepth[2]-tangentTime[2]*tangentDepth[1],
+      tangentTime[2]*tangentDepth[0]-tangentTime[0]*tangentDepth[2],
+      tangentTime[0]*tangentDepth[1]-tangentTime[1]*tangentDepth[0]
+    ];
+    const normalLength=Math.sqrt(normal.reduce((sum,value)=>sum+value*value,0))||1;
+    const lightVector=[.38,.72,.58],lambert=Math.max(0,normal.reduce((sum,value,index)=>sum+(value/normalLength)*lightVector[index]!,0));
+    const light=.92-.48*peak,shadeFactor=light*(.52+.48*lambert);
     const shade=measured
-      ?rgb((184/255)*light,(179/255)*light,(166/255)*light)
-      :rgb((54/255)*(.8+.2*light),(151/255)*(.8+.2*light),(137/255)*(.8+.2*light));
+      ?rgb((184/255)*shadeFactor,(179/255)*shadeFactor,(166/255)*shadeFactor)
+      :rgb((54/255)*(.8+.2*shadeFactor),(151/255)*(.8+.2*shadeFactor),(137/255)*(.8+.2*shadeFactor));
     page.drawSvgPath(path([a,b,c,d]),{
      color:shade,opacity:measured?Math.max(.88,opacity):opacity,
      borderColor:fill,borderOpacity:measured?.12:.72,borderWidth:measured?.12:.24
