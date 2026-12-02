@@ -97,6 +97,39 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections).toHaveLength(3);
   });
 
+  it("skips malformed earlier energy arrays and uses the next valid persisted master series", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      energyOverTime: [
+        { timeSeconds: -2, value: -99 },
+        { timeSeconds: 5, value: Number.NaN },
+      ],
+    };
+    input.vocalAndSectionPageData = {
+      energyOverTime: [
+        { timeSeconds: "not-a-time", value: -18 },
+        { timeSeconds: 8, value: null },
+      ],
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+        { index: 2, label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true },
+        { index: 3, label: "Chorus", startSeconds: 20, endSeconds: 30, provisional: true },
+      ],
+    };
+    input.sonicDna.energyOverTime = [
+      { timeSeconds: 5, value: -30 },
+      { timeSeconds: 15, value: -10 },
+      { timeSeconds: 25, value: -25 },
+    ];
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.original.points).toHaveLength(61);
+    expect(Math.max(...model.original.points.map((point: any) => point.energy))).toBeGreaterThan(4);
+    expect(model.provenance).toMatch(/measured timestamped energy/i);
+  });
+
   it("normalizes only persisted measured energy into the 0–5 WD axis and keeps the proposal distinct", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = {
