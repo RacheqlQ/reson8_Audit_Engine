@@ -610,19 +610,31 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   return normalized.reduce((best,point)=>Math.abs(point.timeSeconds-center)<Math.abs(best.timeSeconds-center)?point:best,normalized[0]??{timeSeconds:center,energy:0}).energy;
  };
  const proposedSections=sections.map(section=>({...section,progress:(section.startSeconds+section.endSeconds)/(2*duration),energy:meanForSection(section)}));
- let strongestEarlierChorus=0,previous=0;
+ let strongestEarlierChorus=0,previous=0,previousLabel="";
+ const firstVerseEnergy=proposedSections.find(section=>/^verse/i.test(section.label))?.energy??null;
+ const arcRules=new Map<number,string>();
  for(let index=0;index<proposedSections.length;index++){
   const item=proposedSections[index]!,label=item.label.toLowerCase();
+  let rule="MEASURED_SECTION_MEAN";
   if(/^(?:chorus|final chorus|hook|refrain)/.test(label)&&!/final chorus/.test(label))strongestEarlierChorus=Math.max(strongestEarlierChorus,item.energy);
-  if(/pre[ -]?chorus/.test(label))item.energy=Math.max(item.energy,previous+.35);
-  if(/^(?:chorus|hook|refrain)/.test(label))item.energy=Math.max(item.energy,previous+.25);
-  if(/final chorus/.test(label))item.energy=Math.max(item.energy,strongestEarlierChorus);
+  if(/^(?:intro|opening)/.test(label)&&firstVerseEnergy!==null){
+   item.energy=Math.min(item.energy,firstVerseEnergy);rule="INTRO_NOT_ABOVE_FIRST_VERSE";
+  }
+  if(/^verse/.test(label)&&/(?:intro|opening|bridge)/.test(previousLabel)){
+   item.energy=Math.max(item.energy,previous+.25);rule="VERSE_BUILDS_FROM_INTRO_OR_BRIDGE";
+  }
+  if(/pre[ -]?chorus/.test(label)){item.energy=Math.max(item.energy,previous+.35);rule="PRECHORUS_RISES_ABOVE_PREVIOUS_SECTION";}
+  if(/^(?:chorus|hook|refrain)/.test(label)){item.energy=Math.max(item.energy,previous+.25);rule="CHORUS_RISES_ABOVE_PREVIOUS_SECTION";}
+  if(/^bridge/.test(label)&&/(?:chorus|hook|refrain)/.test(previousLabel)){
+   item.energy=Math.min(item.energy,Math.max(0,previous-.25));rule="BRIDGE_RELEASES_AFTER_CHORUS";
+  }
+  if(/final chorus/.test(label)){item.energy=Math.max(item.energy,strongestEarlierChorus);rule="FINAL_CHORUS_AT_LEAST_STRONGEST_EARLIER_CHORUS";}
   if(strongestEarlierChorus>0&&!/outro|ending|coda/.test(label)&&!(/final chorus/.test(label))){
    const laterFinal=proposedSections.slice(index+1).some(section=>/final chorus/i.test(section.label));
-   if(laterFinal&&index>0)item.energy=Math.max(item.energy,strongestEarlierChorus*.72);
+   if(laterFinal&&index>0){item.energy=Math.max(item.energy,strongestEarlierChorus*.72);rule="AVOID_COLLAPSE_BEFORE_FINAL_CHORUS";}
   }
-  if(/outro|ending|coda/.test(label))item.energy=Math.min(item.energy,Math.max(0,previous-.6));
-  item.energy=Math.max(0,Math.min(5,item.energy));previous=item.energy;
+  if(/outro|ending|coda/.test(label)){item.energy=Math.min(item.energy,Math.max(0,previous-.6));rule="OUTRO_DECAYS_FROM_PREVIOUS_SECTION";}
+  item.energy=Math.max(0,Math.min(5,item.energy));arcRules.set(index,rule);previous=item.energy;previousLabel=label;
  }
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
@@ -662,12 +674,12 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
    projectedHeightVariance:projectedYVariance,
    projectedYRange:projectedY.length?[Math.min(...projectedY),Math.max(...projectedY)]:null
   },
-  suggested:{sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
+  suggested:{sections:proposedSections.map((section,index)=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds,ruleFired:arcRules.get(index)??"MEASURED_SECTION_MEAN"})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
    ?"Measured timestamped energy from the uploaded master; proposed arc remains a separate provisional hypothesis. "+
     (sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
-     ?"3 s RMS window · 0.5 s hop · RMS-normalised to −18 dBFS · p5 → 0 / p95 → 5 (clipped)."
+     ?"3 s RMS window · 0.5 s hop · RMS-normalised to −18 dBFS · p5 → 0 / p95 → 5 (clipped). Proposed arc rules: measured section means; verse/pre-chorus/chorus build; bridge release; final chorus ≥ strongest earlier chorus; no pre-final collapse; outro decay."
      :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 → 0 / p95 → 5 (clipped); not reprocessed from source PCM.")
    :"No persisted timestamped measured master-energy series.",
   transitions
