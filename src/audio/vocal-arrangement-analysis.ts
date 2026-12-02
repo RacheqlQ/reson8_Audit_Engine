@@ -718,7 +718,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
 
  const inner=entries.filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
  if(!inner.length){
-  for(const item of entries){const label=item.section.label;item.section.ruleFired=label==="Intro"?"INTRO_BEFORE_FIRST_VOCAL_ONSET":label==="Outro"?"OUTRO_FADING_OR_QUIET_TAIL":"NO_RULE_MET";item.section.confidence=label==="Section "+(item.index+1)?.25:.62;item.section.status=item.section.confidence>=.55?"PROVISIONAL":"ABSTAINED";item.section.reason=label==="Intro"?"Quiet opening ends before first vocal onset.":label==="Outro"?"Low-activity, lower-energy closing section.":"No structural rule met.";}
+  for(const item of entries){const label=item.section.label;item.section.ruleFired=label==="Intro"?"INTRO_BEFORE_FIRST_VOCAL_ONSET":label==="Outro"?"OUTRO_FADING_OR_QUIET_TAIL":"NO_RULE_MET";item.section.confidence=label==="Section "+(item.index+1) ? .25 : .62;item.section.status=item.section.confidence>=.55?"PROVISIONAL":"ABSTAINED";item.section.reason=label==="Intro"?"Quiet opening ends before first vocal onset.":label==="Outro"?"Low-activity, lower-energy closing section.":"No structural rule met.";}
   return;
  }
  const clusters:Array<{id:string;items:typeof inner;centroid:number[]}>=[];
@@ -836,7 +836,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  for(const item of entries){
   const section=item.section,label=section.label,duration=section.endSeconds-section.startSeconds;
   let rule="NO_RULE_MET",confidence=.25,reason="No structural rule met the provisional evidence threshold.";
-  if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset===null?.56:firstVocalOnset>=section.endSeconds-.5?.72:.3;reason="Quiet opening precedes the first vocal-like onset.";}
+  if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset===null ? .56 : firstVocalOnset>=section.endSeconds-.5 ? .72 : .3;reason="Quiet opening precedes the first vocal-like onset.";}
   else if(label==="Outro"){rule="OUTRO_AFTER_LAST_CHORUS_FADING_OR_LOOPED";confidence=.66;reason="Closing section has lower energy or vocal density than the preceding section.";}
   else if(/^Final Chorus$/i.test(label)){rule="FINAL_CHORUS_AT_CLOSING_SLOT";confidence=.72;reason="Closing refrain matches the repeated high-energy vocal-dense chorus family.";}
   else if(/^Chorus(?:\s|$)/i.test(label)){rule="REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER";confidence=.68;reason="Repeated cluster ranks highest on section energy and vocal-like density.";}
