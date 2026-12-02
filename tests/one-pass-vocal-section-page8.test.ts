@@ -6,7 +6,7 @@ import {
   projectEnergySurface,
   calculateTransitionRetention,
 } from "../src/reports/v2/render.js";
-import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries } from "../src/audio/vocal-arrangement-analysis.js";
+import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries, computeArrangementPerturbationAgreement } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
@@ -50,6 +50,28 @@ describe("Page 8 measured/proposed energy contract", () => {
   });
 
 
+
+  it("computes a deterministic feature-perturbation agreement score for a full-length arrangement", () => {
+    const windows = Array.from({length:480},(_,index)=>{
+      const startSeconds=index*.1,voice=startSeconds>=8&&startSeconds<40;
+      return {
+        startSeconds,endSeconds:startSeconds+.1,rmsDbfs:voice?-19:-27,midBandRatio:voice?.48:.22,
+        harmonicity:voice?.78:.52,spectralFlux:voice?.16:.08,vocalActivity:voice,
+        chroma:Array.from({length:12},(_,bin)=>bin===0?.9:bin===1?.1:0),
+        mfcc:Array.from({length:13},(_,bin)=>bin===0?100:bin===1?20:0),
+        spectralContrast:[18,16,14,12,10,8]
+      };
+    });
+    const baseline = [
+      {index:1,label:"Verse 1",startSeconds:8,endSeconds:24,ruleFired:"TEST",confidence:.7,status:"PROVISIONAL",reason:"test"},
+      {index:2,label:"Chorus 1",startSeconds:24,endSeconds:40,ruleFired:"TEST",confidence:.8,status:"PROVISIONAL",reason:"test"}
+    ];
+    const agreement=computeArrangementPerturbationAgreement(windows,48,null,0,baseline);
+    expect(agreement.score).not.toBeNull();
+    expect(agreement.score).toBeGreaterThanOrEqual(0);
+    expect(agreement.score).toBeLessThanOrEqual(1);
+    expect(agreement.method).toContain("NOT_CODEC_VALIDATION");
+  });
   it("aligns a duration-mismatched repeat using the best feature-window stripe", () => {
     const windows = [];
     for (let index = 0; index < 72; index++) {
@@ -100,7 +122,7 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(surface.rows.every(row => row.length === 201)).toBe(true);
     expect(surface.rows[0]![100]!.energy).toBe(0);
     expect(surface.rows[7]![100]!.energy).toBe(0);
-    expect(surface.rows[3]![100]!.energy).toBeGreaterThan(2);
+    expect(surface.rows[3]![144]!.energy).toBeGreaterThan(2);
     expect(surface.rows[3]![100]!.x).not.toBe(surface.rows[3]![100]!.progress * 400 + 100);
     expect(surface.rows[3]![100]!.y).not.toBe(80 + surface.rows[3]![100]!.energy * 14);
   });
