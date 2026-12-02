@@ -17,7 +17,7 @@ const C={
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
  charcoal:rgb(15/255,23/255,42/255),gold:rgb(176/255,141/255,87/255),
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(194/255,139/255,52/255),coral:rgb(216/255,90/255,78/255),violet:rgb(99/255,107/255,184/255),
- intro:rgb(190/255,151/255,91/255),verse:rgb(29/255,158/255,117/255),chorus:rgb(216/255,90/255,78/255),bridge:rgb(99/255,107/255,184/255),outro:rgb(111/255,73/255,48/255),preChorus:rgb(205/255,156/255,76/255),finalChorus:rgb(183/255,76/255,66/255),instrumental:rgb(112/255,125/255,142/255),vocal:rgb(29/255,158/255,117/255),
+ intro:rgb(83/255,89/255,105/255),verse:rgb(96/255,122/255,122/255),chorus:rgb(198/255,160/255,83/255),bridge:rgb(137/255,129/255,95/255),outro:rgb(79/255,86/255,104/255),preChorus:rgb(113/255,142/255,139/255),finalChorus:rgb(184/255,145/255,67/255),instrumental:rgb(43/255,156/255,136/255),vocal:rgb(25/255,153/255,126/255),
  blue:rgb(38/255,132/255,232/255),purple:rgb(151/255,58/255,214/255),orange:rgb(239/255,139/255,31/255),cyan:rgb(27/255,184/255,199/255),magenta:rgb(205/255,57/255,190/255)
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
@@ -381,43 +381,54 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
  const x=M+12,width=W-2*M-24;
  page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
- page.drawText("PROPOSED · HUMAN-LISTENING CONTOUR",{x:x+width-132,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
+ page.drawText("PROPOSED · INFERRED CREATIVE CONTOUR",{x:x+width-142,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
  if(!segments.length){
   page.drawText("No supported section sequence is available to map. Confirm the arrangement by listening.",{x,y:top-25,size:5.2,font:fonts.italic,color:C.muted});
   return 36;
  }
- // Raised contour sits below the narrative card. The layered strokes are a
- // vector 3D-style illustration of proposed dynamics, not measured waveform data.
- const chartTop=top-23,baseY=chartTop-32,chartH=26,cols=segments.length;
- page.drawLine({start:{x:x+4,y:baseY-3},end:{x:x+width-4,y:baseY-3},color:C.line,thickness:1.2});
- const points=segments.map((segment,index)=>{
-  const center=x+width*(segment.startPct+segment.endPct)/200;
-  const intensity=Math.max(.12,Math.min(1,segment.intensity));
-  return {x:center,y:baseY+4+intensity*chartH,color:C[segment.color],segment,intensity};
+ // The chart is deliberately below the narrative card and spans its full inner width.
+ // Its raised, layered surface is a proposed creative contour, never measured audio.
+ const chartTop=top-25,baseY=chartTop-38,chartH=31;
+ const valid=segments.filter(segment=>finite(segment.startPct)&&finite(segment.endPct)&&segment.endPct>segment.startPct);
+ if(!valid.length){
+  page.drawText("No valid section timing is available for the proposed contour.",{x,y:baseY-8,size:4.8,font:fonts.italic,color:C.muted});
+  return 76;
+ }
+ const points=valid.map((segment,index)=>{
+  const start=Math.max(0,Math.min(100,segment.startPct)),end=Math.max(start,Math.min(100,segment.endPct));
+  const intensity=Math.max(.08,Math.min(1,segment.intensity));
+  return {left:x+width*start/100,right:x+width*end/100,mid:x+width*(start+end)/200,
+   y:baseY+4+intensity*chartH,color:C[segment.color],segment,intensity,index};
  });
- // Back extrusion and front contour create depth without inventing sampled audio.
+ // Soft projected floor and axis establish the 3D perspective without implying samples.
+ page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+width-3,y:baseY-2},color:C.muted,thickness:.65});
+ page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+16,y:baseY+4},color:C.line,thickness:.55});
+ // Draw each section as a continuous raised ridge with a shaded front face and extrusion.
  points.forEach((point,index)=>{
-  const next=points[index+1];
-  if(next){
-   page.drawLine({start:{x:point.x+2,y:point.y-3},end:{x:next.x+2,y:next.y-3},color:C.line,thickness:3});
-   page.drawLine({start:point,end:next,color:point.color,thickness:2.2});
-  }
+  const previous=points[index-1],next=points[index+1];
+  const left=point.left,right=point.right;
+  const ridgeY=point.y,shoulderLeft=previous?Math.max(baseY+3,(previous.y+ridgeY)/2):baseY+4;
+  const shoulderRight=next?Math.max(baseY+3,(next.y+ridgeY)/2):baseY+4;
+  const front=`M ${left.toFixed(2)} ${baseY.toFixed(2)} L ${left.toFixed(2)} ${shoulderLeft.toFixed(2)} L ${point.mid.toFixed(2)} ${ridgeY.toFixed(2)} L ${right.toFixed(2)} ${shoulderRight.toFixed(2)} L ${right.toFixed(2)} ${baseY.toFixed(2)} Z`;
+  const back=`M ${left.toFixed(2)} ${(baseY+3).toFixed(2)} L ${left.toFixed(2)} ${(shoulderLeft+3).toFixed(2)} L ${point.mid.toFixed(2)} ${(ridgeY+3).toFixed(2)} L ${right.toFixed(2)} ${(shoulderRight+3).toFixed(2)} L ${right.toFixed(2)} ${(baseY+3).toFixed(2)} Z`;
+  page.drawSvgPath(back,{color:C.charcoal,opacity:.16});
+  page.drawSvgPath(front,{color:point.color,opacity:.24,borderColor:point.color,borderOpacity:.8,borderWidth:.7});
+  page.drawLine({start:{x:left,y:shoulderLeft},end:{x:point.mid,y:ridgeY},color:point.color,thickness:1.7});
+  page.drawLine({start:{x:point.mid,y:ridgeY},end:{x:right,y:shoulderRight},color:point.color,thickness:1.7});
   for(let layer=1;layer<=3;layer++){
-   page.drawLine({start:{x:point.x-layer,y:baseY-2},end:{x:point.x-layer,y:point.y-layer*1.2},color:point.color,thickness:.65,opacity:.22});
+   page.drawLine({start:{x:left,y:baseY-layer*.65},end:{x:left,y:shoulderLeft-layer*.65},color:point.color,thickness:.45,opacity:.18});
+   page.drawLine({start:{x:right,y:baseY-layer*.65},end:{x:right,y:shoulderRight-layer*.65},color:point.color,thickness:.45,opacity:.18});
   }
-  page.drawCircle({x:point.x,y:point.y,size:2.7,color:point.color,borderColor:C.white,borderWidth:.6});
-  const label=point.segment.label,size=4.2,tw=fonts.bold.widthOfTextAtSize(label,size);
-  page.drawText(label,{x:Math.max(x,Math.min(x+width-tw,point.x-tw/2)),y:baseY-12,size,font:fonts.bold,color:point.color});
+  const label=point.segment.label,size=4.1,tw=fonts.bold.widthOfTextAtSize(label,size);
+  const labelY=baseY-11-(index%2)*5;
+  if(tw<=Math.max(12,right-left+18)){
+   page.drawText(label,{x:Math.max(x,Math.min(x+width-tw,point.mid-tw/2)),y:labelY,size,font:fonts.bold,color:C.ink});
+  }
  });
- const disclaimer="Illustrative proposed energy contour from section-level creative intensity; not a measured waveform or automated emotion finding.";
- page.drawText(disclaimer,{x,y:baseY-21,size:4.0,font:fonts.italic,color:C.muted});
- return Math.max(58,top-(baseY-27));
-}
-export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
- return [
-  ...(data.tempo.value!==null?["TEMPO INFERENCE · CONFIRMED — weighted voting, window agreement, prominence and runner-up margin passed; "+data.tempo.value+" BPM informs the tempo and rhythmic-consistency scorecard dimensions. Tempo-to-lane fit remains unscored when no source-backed lane range exists."]:[]),
-  ...(data.key.value!==null?["TONAL INFERENCE · CONFIRMED — the tonal resolver passed its window/bootstrap consensus and runner-up margin; "+String(data.key.value)+" informs the tonal-consensus scorecard dimension. This is signal-consensus evidence, not a rating of artistic harmonic quality."]:[])
- ];
+ page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-23,size:3.8,font:fonts.bold,color:C.teal});
+ page.drawText("SECTION FLOW",{x:x+width-48,y:baseY-23,size:3.8,font:fonts.bold,color:C.muted});
+ page.drawText("Illustrative creative intensity only; no emotional state or measured energy is inferred.",{x,y:baseY-31,size:3.8,font:fonts.italic,color:C.muted});
+ return Math.max(78,top-(baseY-36));
 }
 function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,value:string,color:typeof C.teal,fonts:Fonts){
  page.drawRectangle({x,y,width,height:48,color:C.white,borderColor:C.line,borderWidth:.7});
@@ -1188,15 +1199,17 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  });
  else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
- const legendY=laneY-20,legend=[["Intro","intro"],["Verse","verse"],["Chorus","chorus"],["Bridge","bridge"],["Outro","outro"],["Vocal activity","vocal"]] as Array<[string,keyof typeof C]>;
- legend.forEach(([label,color],i)=>{const lx=left+i*72;page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:legendY+1,size:3.8,font:fonts.regular,color:C.ink});});
- const metricsY=legendY-12,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
+ const legendY=laneY-20,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","charcoal"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
+ legend.forEach((row,rowIndex)=>row.forEach(([label,color],i)=>{const cellW=barWidth/row.length,lx=left+i*cellW,yy=legendY-rowIndex*8;page.drawRectangle({x:lx,y:yy,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:yy+1,size:3.6,font:fonts.regular,color:C.ink});}));
+ const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
  if(low!==null&&high!==null){
-  const rangeY=metricsY-11;page.drawText("REGISTER ESTIMATE RANGE",{x:left,y:rangeY+7,size:3.8,font:fonts.bold,color:C.muted});
-  page.drawRectangle({x:left,y:rangeY,width:barWidth,height:3,color:C.line});
-  const lo=Math.max(70,Math.min(500,low)),hi=Math.max(lo,Math.min(500,high));
-  page.drawRectangle({x:left+(lo-70)/430*barWidth,y:rangeY,width:Math.max(1,(hi-lo)/430*barWidth),height:3,color:C.amber});
+  const rangeY=metricsY-13;page.drawText("REGISTER ESTIMATE RANGE (70–500 Hz) · INFERRED",{x:left,y:rangeY+8,size:3.8,font:fonts.bold,color:C.muted});
+  page.drawRectangle({x:left,y:rangeY,width:barWidth,height:4,color:C.line});
+  const lo=Math.max(70,Math.min(500,low)),hi=Math.max(lo,Math.min(500,high)),medianHz=pitch===null?(lo+hi)/2:pitch;
+  page.drawRectangle({x:left+(lo-70)/430*barWidth,y:rangeY,width:Math.max(1,(hi-lo)/430*barWidth),height:4,color:C.preChorus});
+  const medianX=left+(Math.max(70,Math.min(500,medianHz))-70)/430*barWidth;page.drawLine({start:{x:medianX,y:rangeY-1},end:{x:medianX,y:rangeY+6},color:C.ink,thickness:.7});
+  page.drawText("70 Hz",{x:left,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});page.drawText("Median "+Math.round(medianHz)+" Hz",{x:Math.max(left,Math.min(right-50,medianX-22)),y:rangeY-7,size:3.6,font:fonts.bold,color:C.ink});page.drawText("500 Hz",{x:right-20,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});
  }
  page.drawText(hasMasterAudio?"Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.":"No uploaded master; arrangement and vocal measurements are unavailable.",{x:left,y:bottom+7,size:3.8,font:fonts.italic,color:C.muted});
  return height;
