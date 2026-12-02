@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import {
+  normalizeMeasuredEnergySeries,
+  projectEnergySurface,
+  calculateTransitionRetention,
+} from "../src/reports/v2/render.js";
+import { classifyVocalCueFamilies } from "../src/audio/vocal-arrangement-analysis.js";
+
+describe("Page 8 measured/proposed energy contract", () => {
+  it("uses p5/p95 percentile scaling so digital-silence outliers cannot flatten the master contour", () => {
+    const values = Array.from({ length: 101 }, (_, index) => ({
+      timeSeconds: index * 0.5,
+      value: index === 0 || index === 100 ? -240 : -30 + (index % 11),
+    }));
+    const normalized = normalizeMeasuredEnergySeries(values);
+    expect(normalized).toHaveLength(values.length);
+    expect(normalized[0]!.energy).toBe(0);
+    expect(normalized.at(-1)!.energy).toBe(0);
+    expect(Math.max(...normalized.map(point => point.energy))).toBe(5);
+    const central = normalized.slice(10, 91).map(point => point.energy);
+    const variance = central.reduce((sum, value) => sum + (value - central.reduce((a, b) => a + b, 0) / central.length) ** 2, 0) / central.length;
+    expect(variance).toBeGreaterThan(0.7);
+  });
+
+  it("projects a 200 by 8 cosine-tapered ribbon in an actual oblique three-axis coordinate system", () => {
+    const series = Array.from({ length: 201 }, (_, index) => ({
+      progress: index / 200,
+      energy: 1.2 + 2.8 * Math.exp(-((index / 200 - 0.72) / 0.12) ** 2),
+    }));
+    const surface = projectEnergySurface(series, {
+      originX: 100, originY: 80, scaleX: 400, scaleY: 70,
+      depthX: -36, depthY: 22, samples: 200, depthRows: 8,
+    });
+    expect(surface.rows).toHaveLength(8);
+    expect(surface.rows.every(row => row.length === 201)).toBe(true);
+    expect(surface.rows[0]![100]!.energy).toBe(0);
+    expect(surface.rows[7]![100]!.energy).toBe(0);
+    expect(surface.rows[3]![100]!.energy).toBeGreaterThan(2);
+    expect(surface.rows[3]![100]!.x).not.toBe(surface.rows[3]![100]!.progress * 400 + 100);
+    expect(surface.rows[3]![100]!.y).not.toBe(80 + surface.rows[3]![100]!.energy * 14);
+  });
+
+  it("computes adjacent-section transition retention and end retention from measured energy only", () => {
+    const series = Array.from({ length: 241 }, (_, index) => ({
+      timeSeconds: index * 0.5,
+      energy: index < 80 ? 4.2 : index < 160 ? 2.0 : index < 220 ? 4.5 : 3.8,
+    }));
+    const sections = [
+      { label: "Verse 1", startSeconds: 0, endSeconds: 40 },
+      { label: "Chorus 1", startSeconds: 40, endSeconds: 80 },
+      { label: "Bridge", startSeconds: 80, endSeconds: 100 },
+      { label: "Final Chorus", startSeconds: 100, endSeconds: 120 },
+    ];
+    const result = calculateTransitionRetention(series, sections);
+    expect(result.transitions).toHaveLength(3);
+    expect(result.transitions[0]!.windowSeconds).toBe(16);
+    expect(result.transitions[1]!.windowSeconds).toBe(10);
+    expect(result.transitions[0]!.retention).toBeLessThan(0.75);
+    expect(result.transitions[2]!.toLabel).toBe("Final Chorus");
+    expect(result.endRetention).toBeGreaterThan(0);
+    expect(result.transitions.every(item => item.evidenceRef && item.timestampSeconds >= 0)).toBe(true);
+  });
+});
+
+describe("conservative vocal cue-family fusion", () => {
+  it("never promotes the stem cue alone to VOICE", () => {
+    const result = classifyVocalCueFamilies({
+      stemEnergyRatio: 0.95, instrumentalLeakageRatio: 0.1,
+      f0Track: 0, formantMotion: 0, syllabicModulation: 0,
+      consonantBursts: 0, stereoCentering: 0,
+      quantizedPitch: true, instrumentCounterEvidence: 0,
+    }, true);
+    expect(result.verdict).not.toBe("VOICE");
+    expect(result.verdict).toBe("VOICE_LIKE");
+  });
+
+  it("requires two independent non-stem cue families and remains provisional without separation", () => {
+    const result = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.9, formantMotion: 0.85, syllabicModulation: 0.1,
+      consonantBursts: 0.1, stereoCentering: 0.1,
+      quantizedPitch: false, instrumentCounterEvidence: 0.05,
+    }, false);
+    expect(result.verdict).toBe("VOICE");
+    expect(result.status).toBe("PROVISIONAL");
+    expect(result.activeFamilies).toContain("f0");
+    expect(result.activeFamilies).toContain("formant");
+  });
+
+  it("returns NON_VOCAL when no independent cue family fires", () => {
+    const result = classifyVocalCueFamilies({
+      stemEnergyRatio: null, instrumentalLeakageRatio: null,
+      f0Track: 0.1, formantMotion: 0.05, syllabicModulation: 0.1,
+      consonantBursts: 0.05, stereoCentering: 0.8,
+      quantizedPitch: true, instrumentCounterEvidence: 0.9,
+    }, false);
+    expect(result.verdict).toBe("NON_VOCAL");
+    expect(result.status).toBe("PROVISIONAL");
+  });
+});
