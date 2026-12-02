@@ -6,7 +6,7 @@ import {
   projectEnergySurface,
   calculateTransitionRetention,
 } from "../src/reports/v2/render.js";
-import { classifyVocalCueFamilies } from "../src/audio/vocal-arrangement-analysis.js";
+import { classifyVocalCueFamilies, estimateVibratoFrequency } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
@@ -47,6 +47,21 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(model.suggested.sections.map(section => section.label)).toEqual(humanNaturePage8ExpectedSections.map(section => section.label));
     expect(model.transitions.transitions).toHaveLength(8);
     expect(model.provenance).toContain("3 s RMS window");
+  });
+
+  it("detects a 4–8 Hz vibrato cycle after removing a local pitch glide", () => {
+    const hopSeconds = 0.05;
+    const pitch = new Map<number, number>();
+    for (let index = 0; index <= 40; index++) {
+      const time = index * hopSeconds;
+      const glide = 0.12 * time;
+      const vibrato = 0.32 * Math.sin(2 * Math.PI * 5.2 * time);
+      pitch.set(index, 220 * Math.pow(2, (glide + vibrato) / 12));
+    }
+    const detected = estimateVibratoFrequency(pitch, 20, hopSeconds);
+    expect(detected).not.toBeNull();
+    expect(detected!).toBeGreaterThanOrEqual(4);
+    expect(detected!).toBeLessThanOrEqual(8);
   });
   it("projects a 200 by 8 cosine-tapered ribbon in an actual oblique three-axis coordinate system", () => {
     const series = Array.from({ length: 201 }, (_, index) => ({
