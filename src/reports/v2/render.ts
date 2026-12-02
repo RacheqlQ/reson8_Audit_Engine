@@ -409,6 +409,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+width-3,y:baseY-2},color:C.muted,thickness:.65});
  page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+16,y:baseY+4},color:C.line,thickness:.55});
  // Draw each section as a continuous raised ridge with a shaded front face and extrusion.
+ const labelRows:Array<Array<{left:number;right:number}>>=[[],[],[]];
  points.forEach((point,index)=>{
   const previous=points[index-1],next=points[index+1];
   const left=point.left,right=point.right;
@@ -426,9 +427,11 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
    page.drawLine({start:{x:right,y:baseY-layer*.65},end:{x:right,y:shoulderRight-layer*.65},color:point.color,thickness:.45,opacity:.18});
   }
   const label=point.segment.label,size=4.1,tw=fonts.bold.widthOfTextAtSize(label,size);
-  const labelY=Math.min(chartTop-4,point.y+5+(index%2)*3);
-  if(tw<=Math.max(12,right-left+18)){
-   page.drawText(label,{x:Math.max(x,Math.min(x+width-tw,point.mid-tw/2)),y:labelY,size,font:fonts.bold,color:C.ink});
+  const labelX=Math.max(x,Math.min(x+width-tw,point.mid-tw/2));
+  const row=labelRows.findIndex(boxes=>boxes.every(box=>labelX+tw+4<=box.left||labelX>=box.right+4));
+  if(row>=0&&tw<=width){
+   labelRows[row]!.push({left:labelX,right:labelX+tw});
+   page.drawText(label,{x:labelX,y:chartTop-4-row*5,size,font:fonts.bold,color:C.ink});
   }
  });
  page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-17,size:3.8,font:fonts.bold,color:C.teal});
@@ -1198,7 +1201,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
  page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
- if(energyPoints.length<2)page.drawText("No timestamped RMS waveform is available for this persisted fixture; no waveform has been fabricated.",{x:left,y:sectionY-19,size:3.5,font:fonts.italic,color:C.muted});
+ if(energyPoints.length<2)page.drawText("Timestamped RMS envelope unavailable; no waveform is inferred.",{x:left,y:sectionY-19,size:3.5,font:fonts.italic,color:C.muted});
  const guideY=top-146,cols=6,guideW=(barWidth-30)/cols,guideRows=Math.ceil(sections.length/cols),guideRowHeight=guideRows>4?4.8:6;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
@@ -1267,7 +1270,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const lo=Math.max(70,Math.min(500,low)),hi=Math.max(lo,Math.min(500,high)),medianHz=pitch===null?(lo+hi)/2:pitch;
   page.drawRectangle({x:left+(lo-70)/430*barWidth,y:rangeY,width:Math.max(1,(hi-lo)/430*barWidth),height:4,color:C.preChorus});
   const medianX=left+(Math.max(70,Math.min(500,medianHz))-70)/430*barWidth;page.drawLine({start:{x:medianX,y:rangeY-1},end:{x:medianX,y:rangeY+6},color:C.ink,thickness:.7});
-  page.drawText("70 Hz",{x:left,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});page.drawText("Median "+Math.round(medianHz)+" Hz",{x:Math.max(left,Math.min(right-50,medianX-22)),y:rangeY-7,size:3.6,font:fonts.bold,color:C.ink});page.drawText("500 Hz",{x:right-20,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});
+  page.drawText("70 Hz",{x:left,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});page.drawText("Median "+Math.round(medianHz)+" Hz",{x:Math.max(left+18,Math.min(right-48,medianX-22)),y:rangeY-7,size:3.6,font:fonts.bold,color:C.ink});page.drawText("500 Hz",{x:right-20,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});
  }
  page.drawText(hasMasterAudio?"Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.":"No uploaded master; arrangement and vocal measurements are unavailable.",{x:left,y:bottom+7,size:3.8,font:fonts.italic,color:C.muted});
  return height;
