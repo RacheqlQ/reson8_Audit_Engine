@@ -1153,8 +1153,6 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
    const color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
    page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,opacity:.82,borderColor:C.white,borderWidth:.45});
-   const label=String(section.label??"Section "+(index+1)),size=bw<48?3.8:4.5,tw=fonts.bold.widthOfTextAtSize(label,size);
-   if(bw>=tw+5)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+sectionH/2-1.5,size,font:fonts.bold,color:C.white});
   });
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
@@ -1170,9 +1168,14 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     page.drawRectangle({x:px-.72,y:sectionY+sectionH/2-amplitude+1,width:1.25,height:amplitude*2,color:C.charcoal,opacity:.22});
     page.drawRectangle({x:px-.9,y:sectionY+sectionH/2-amplitude,width:1.15,height:amplitude*2,color,opacity:.95});
    }
-  }else{
-   page.drawText("TIMESTAMPED RMS ENVELOPE NOT PERSISTED · SECTION LABELS ONLY",{x:left+4,y:sectionY+sectionH/2-1.5,size:3.8,font:fonts.italic,color:C.white,opacity:.92});
   }
+  // Draw labels after the waveform so the measured envelope never obscures role names.
+  sections.forEach((section,index)=>{
+   const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds)),bw=(end-start)/duration*barWidth;
+   if(bw<=0)return;
+   const bx=left+start/duration*barWidth,label=String(section.label??"Section "+(index+1)),size=bw<48?3.8:4.5,tw=fonts.bold.widthOfTextAtSize(label,size);
+   if(bw>=tw+5)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+sectionH/2-1.5,size,font:fonts.bold,color:C.white});
+  });
  }else{
   page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH,color:C.white,borderColor:C.line,borderWidth:.5});
   page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+13,size:4.5,font:fonts.italic,color:C.muted});
