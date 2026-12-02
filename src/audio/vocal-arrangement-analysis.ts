@@ -70,6 +70,7 @@ export type VocalArrangementAnalysis = {
   analysisMode: "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
   vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED";
   arrangementForm: {status:"VERSE_CHORUS"|"NOT_VERSE_CHORUS"|"UNDETERMINED";reason:string};
+  identityAssessment:{leadBacking:"NOT_ASSESSED";singerCount:"NOT_ASSESSED";delivery:"NOT_ASSESSED"};
   /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
   energyOverTime: Array<{ timeSeconds: number; value: number }>;
   energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS" | "NOT_CALCULATED";
@@ -421,8 +422,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
       .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
     const modulationHz=win.syllabicModulationHz,modulationDepth=clamp(finiteValue(win.syllabicModulationDepth)?win.syllabicModulationDepth:.5,0,1);
-    const directMod=finiteValue(modulationHz)&&modulationHz>=1.8&&modulationHz<=7.5
-      ?clamp(1-Math.abs(modulationHz-4.2)/3.5,0,1)*(.4+.6*modulationDepth):0;
+    const directMod=finiteValue(modulationHz)&&modulationHz>=2&&modulationHz<=8
+      ?clamp(1-Math.abs(modulationHz-4.5)/3.5,0,1)*(.4+.6*modulationDepth):0;
     const syllabicScore=directMod>0?clamp(.65*directMod+.35*localArticulation,0,1):localArticulation;
     const harmonicity=clamp(finiteValue(win.harmonicity)?win.harmonicity:.5,0,1);
     const centroid=win.spectralCentroidHz;
@@ -1012,7 +1013,7 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  const consonantBurstScore=clamp(Math.max(0,highBandRatio-previousHighBandRatio)*8,0,1);
  return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
-/** Estimate 1.8–7.5 Hz modulation from the measured mid-band amplitude envelope. */
+/** Estimate 2–8 Hz syllabic modulation from the measured 300–3400 Hz amplitude envelope. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number):void {
   const hopSeconds=HOP_SIZE/sampleRate;
   // Keep approximately two seconds of envelope context across supported sample rates.
@@ -1057,6 +1058,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
     vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL",
     arrangementForm:{status:"UNDETERMINED",reason:"Insufficient signal for structural form."},
+    identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
     energyOverTime: [],energyOverTimeMethod:"NOT_CALCULATED",normalizationGainDb:null,
     inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
@@ -1066,6 +1068,11 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || samples.length < FFT_SIZE) {
     const duration = Number.isFinite(sampleRate) && sampleRate > 0 ? samples.length / sampleRate : 0;
     return empty(duration, "Insufficient PCM duration or sample rate for windowed vocal-band analysis.");
+  }
+  const sourceBytes=samples.byteLength,estimatedWorkingBytes=sourceBytes+Math.ceil(samples.length/Math.max(1,channels)*44100/sampleRate)*2*4;
+  if(estimatedWorkingBytes>256*1024*1024){
+   const duration=sampleRate>0?Math.floor(samples.length/Math.max(1,channels))/sampleRate:0;
+   return empty(duration,"Pre-flight memory estimate exceeds the fixed 256 MiB vocal-analysis budget; analysis was not run.");
   }
   const normalizedStereo=prepareNormalizedStereoPcm(samples,sampleRate,channels);
   const prepared = monoPcm(normalizedStereo.samples, normalizedStereo.sampleRate, normalizedStereo.channels);
@@ -1159,6 +1166,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalF0RangeHz: f0Range,
     vocalActivityIntervals: intervals,
     arrangementForm,
+    identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
     frameCueContributions:scored.map((item,index)=>({
       startSeconds:item.startSec,endSeconds:item.endSec,verdict:item.verdict,
       activeFamilies:item.activeCueFamilies,
@@ -1179,7 +1187,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     labelBasis: "Section boundaries require multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster and reason; these scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
       "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
-      "No source separation or human-voice classifier is used; singing versus rap, lead versus backing, singer count, lyrics and delivery quality are not determined.",
+      "Analysis mode is MIXED_MASTER_ONLY / PROVISIONAL. Lead versus backing, singer count, singing versus rap, lyrics and delivery quality are NOT_ASSESSED.",
       "Arrangement labels and transition triggers are deterministic provisional hypotheses and require human listening confirmation.",
     ],
   };
