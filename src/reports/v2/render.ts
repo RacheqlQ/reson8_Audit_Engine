@@ -443,15 +443,42 @@ export function projectEnergySurface(points:Array<{progress:number;energy:number
  const samples=Math.max(150,Math.min(250,Math.floor(options.samples??200)));
  const depthRows=Math.max(6,Math.min(10,Math.floor(options.depthRows??8)));
  const sorted=[...points].filter(point=>finite(point.progress)&&finite(point.energy))
-  .sort((a,b)=>a.progress-b.progress);
+  .sort((a,b)=>a.progress-b.progress)
+  .filter((point,index,items)=>index===0||point.progress>items[index-1]!.progress)
+  .map(point=>({progress:point.progress,energy:Math.max(0,Math.min(5,point.energy))}));
+ const secants=sorted.slice(1).map((point,index)=>(point.energy-sorted[index]!.energy)/Math.max(1e-9,point.progress-sorted[index]!.progress));
+ const slopes=new Array<number>(sorted.length).fill(0);
+ if(sorted.length===2){slopes[0]=secants[0]??0;slopes[1]=secants[0]??0;}
+ else if(sorted.length>2){
+  const endpoint=(h0:number,h1:number,d0:number,d1:number)=>{
+   let slope=((2*h0+h1)*d0-h0*d1)/(h0+h1);
+   if(Math.sign(slope)!==Math.sign(d0))slope=0;
+   else if(Math.sign(d0)!==Math.sign(d1)&&Math.abs(slope)>3*Math.abs(d0))slope=3*d0;
+   return slope;
+  };
+  const h0=sorted[1]!.progress-sorted[0]!.progress,h1=sorted[2]!.progress-sorted[1]!.progress;
+  slopes[0]=endpoint(h0,h1,secants[0]!,secants[1]!);
+  const last=sorted.length-1,hl=sorted[last]!.progress-sorted[last-1]!.progress,hp=sorted[last-1]!.progress-sorted[last-2]!.progress;
+  slopes[last]=endpoint(hl,hp,secants[last-1]!,secants[last-2]!);
+  for(let index=1;index<last;index++){
+   const before=secants[index-1]!,after=secants[index]!;
+   if(before===0||after===0||Math.sign(before)!==Math.sign(after)){slopes[index]=0;continue;}
+   const hBefore=sorted[index]!.progress-sorted[index-1]!.progress,hAfter=sorted[index+1]!.progress-sorted[index]!.progress;
+   const w1=2*hAfter+hBefore,w2=hAfter+2*hBefore;
+   slopes[index]=(w1+w2)/(w1/before+w2/after);
+  }
+ }
  const valueAt=(progress:number)=>{
   if(!sorted.length)return 0;
-  if(progress<=sorted[0]!.progress)return Math.max(0,Math.min(5,sorted[0]!.energy));
-  if(progress>=sorted[sorted.length-1]!.progress)return Math.max(0,Math.min(5,sorted[sorted.length-1]!.energy));
+  if(progress<=sorted[0]!.progress)return sorted[0]!.energy;
+  if(progress>=sorted[sorted.length-1]!.progress)return sorted[sorted.length-1]!.energy;
   let upper=1;while(upper<sorted.length&&sorted[upper]!.progress<progress)upper++;
-  const left=sorted[upper-1]!,right=sorted[upper]!,span=right.progress-left.progress;
-  const fraction=span>0?(progress-left.progress)/span:0;
-  return Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction));
+  const index=upper-1,left=sorted[index]!,right=sorted[upper]!,span=right.progress-left.progress;
+  const t=(progress-left.progress)/span,t2=t*t,t3=t2*t;
+  const value=(2*t3-3*t2+1)*left.energy+(t3-2*t2+t)*span*slopes[index]!+
+   (-2*t3+3*t2)*right.energy+(t3-t2)*span*slopes[upper]!;
+  // PCHIP is shape-preserving; clamp to the adjacent knot interval as a final guard.
+  return Math.max(0,Math.min(5,Math.max(Math.min(left.energy,right.energy),Math.min(Math.max(left.energy,right.energy),value))));
  };
  const rows:EnergySurfaceVertex[][]=[];
  for(let row=0;row<depthRows;row++){
