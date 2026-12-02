@@ -399,6 +399,9 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
+export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number}{
+ return {chartHeight:54,frontOpacity:.68,backOpacity:.32,extrusionOpacity:.3,labelRows:4,labelSize:5};
+}
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,hasMeasuredEnergy=false):number{
  const x=M+12,width=W-2*M-24;
  page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
@@ -409,7 +412,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  }
  // The chart is deliberately below the narrative card and spans its full inner width.
  // Its raised, layered surface is a proposed creative contour, never measured audio.
- const chartTop=top-25,baseY=chartTop-38,chartH=31;
+ const style=getProposedArrangementContourStyle(),chartTop=top-25,baseY=chartTop-62,chartH=style.chartHeight;
  const valid=segments.filter(segment=>finite(segment.startPct)&&finite(segment.endPct)&&segment.endPct>segment.startPct);
  if(!valid.length){
   page.drawText("No valid section timing is available for the proposed contour.",{x,y:baseY-8,size:4.8,font:fonts.italic,color:C.muted});
@@ -425,7 +428,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+width-3,y:baseY-2},color:C.muted,thickness:.65});
  page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+16,y:baseY+4},color:C.line,thickness:.55});
  // Draw each section as a continuous raised ridge with a shaded front face and extrusion.
- const labelRows:Array<Array<{left:number;right:number}>>=[[],[],[]];
+ const labelRows:Array<Array<{left:number;right:number}>>=Array.from({length:style.labelRows},()=>[]);
  points.forEach((point,index)=>{
   const previous=points[index-1],next=points[index+1];
   const left=point.left,right=point.right;
@@ -434,20 +437,20 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
   const control=Math.max(3,(right-left)*.28);
   const front=`M ${left.toFixed(2)} ${baseY.toFixed(2)} L ${left.toFixed(2)} ${shoulderLeft.toFixed(2)} C ${(left+control).toFixed(2)} ${shoulderLeft.toFixed(2)} ${(point.mid-control).toFixed(2)} ${ridgeY.toFixed(2)} ${point.mid.toFixed(2)} ${ridgeY.toFixed(2)} C ${(point.mid+control).toFixed(2)} ${ridgeY.toFixed(2)} ${(right-control).toFixed(2)} ${shoulderRight.toFixed(2)} ${right.toFixed(2)} ${shoulderRight.toFixed(2)} L ${right.toFixed(2)} ${baseY.toFixed(2)} Z`;
   const back=`M ${left.toFixed(2)} ${(baseY+3).toFixed(2)} L ${left.toFixed(2)} ${(shoulderLeft+3).toFixed(2)} C ${(left+control).toFixed(2)} ${(shoulderLeft+3).toFixed(2)} ${(point.mid-control).toFixed(2)} ${(ridgeY+3).toFixed(2)} ${point.mid.toFixed(2)} ${(ridgeY+3).toFixed(2)} C ${(point.mid+control).toFixed(2)} ${(ridgeY+3).toFixed(2)} ${(right-control).toFixed(2)} ${(shoulderRight+3).toFixed(2)} ${right.toFixed(2)} ${(shoulderRight+3).toFixed(2)} L ${right.toFixed(2)} ${(baseY+3).toFixed(2)} Z`;
-  page.drawSvgPath(back,{color:C.charcoal,opacity:.16});
-  page.drawSvgPath(front,{color:point.color,opacity:.24,borderColor:point.color,borderOpacity:.8,borderWidth:.7});
+  page.drawSvgPath(back,{color:C.charcoal,opacity:style.backOpacity});
+  page.drawSvgPath(front,{color:point.color,opacity:style.frontOpacity,borderColor:point.color,borderOpacity:.95,borderWidth:.8});
   page.drawLine({start:{x:left,y:shoulderLeft},end:{x:point.mid,y:ridgeY},color:point.color,thickness:1.7});
   page.drawLine({start:{x:point.mid,y:ridgeY},end:{x:right,y:shoulderRight},color:point.color,thickness:1.7});
   for(let layer=1;layer<=3;layer++){
-   page.drawLine({start:{x:left,y:baseY-layer*.65},end:{x:left,y:shoulderLeft-layer*.65},color:point.color,thickness:.45,opacity:.18});
+   page.drawLine({start:{x:left,y:baseY-layer*.65},end:{x:left,y:shoulderLeft-layer*.65},color:point.color,thickness:.6,opacity:style.extrusionOpacity});
    page.drawLine({start:{x:right,y:baseY-layer*.65},end:{x:right,y:shoulderRight-layer*.65},color:point.color,thickness:.45,opacity:.18});
   }
-  const label=point.segment.label,size=4.1,tw=fonts.bold.widthOfTextAtSize(label,size);
+  const label=point.segment.label,size=style.labelSize,tw=fonts.bold.widthOfTextAtSize(label,size);
   const labelX=Math.max(x,Math.min(x+width-tw,point.mid-tw/2));
   const row=labelRows.findIndex(boxes=>boxes.every(box=>labelX+tw+4<=box.left||labelX>=box.right+4));
   if(row>=0&&tw<=width){
    labelRows[row]!.push({left:labelX,right:labelX+tw});
-   page.drawText(label,{x:labelX,y:chartTop-4-row*5,size,font:fonts.bold,color:C.ink});
+   page.drawText(label,{x:labelX,y:chartTop-4-row*6.2,size,font:fonts.bold,color:C.ink});
   }
  });
  page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-17,size:3.8,font:fonts.bold,color:C.teal});
