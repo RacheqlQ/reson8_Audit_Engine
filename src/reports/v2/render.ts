@@ -567,7 +567,7 @@ export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value
 }
 export function buildPage8EnergyContourModel(input:AuditReportInput):{
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
- diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null};
+ diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null;projectedYRange:[number,number]|null};
  suggested:{sections:Array<{label:string;progress:number;energy:number;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
  summary:string;provenance:string;
  transitions:{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]};
@@ -1616,7 +1616,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const perturbationLine=finite(perturbation.score)
   ?"Feature perturbation agreement: "+Math.round(Number(perturbation.score)*100)+"% · boundaries "+Math.round(Number(perturbation.boundaryAgreement??0)*100)+"% · labels "+Math.round(Number(perturbation.labelAgreement??0)*100)+"% (feature proxy; not codec validation)."
   :"Feature perturbation agreement: NOT CALCULATED.";
- page.drawText(perturbationLine,{x:left,y:headingY-10,size:4.8,font:fonts.italic,color:C.grey});
+ page.drawText(perturbationLine,{x:left,y:headingY-10,size:4.8,font:fonts.italic,color:C.muted});
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
