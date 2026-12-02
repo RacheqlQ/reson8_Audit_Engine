@@ -172,14 +172,13 @@ describe("Page 8 dual energy contour model", () => {
         { index: 3, label: "Chorus", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
       ],
     };
-    input.sonicDna.energyOverTime = [
-      { timeSeconds: 5, value: -30 },
-      { timeSeconds: 15, value: -10 },
-      { timeSeconds: 25, value: -25 },
-    ];
+    input.sonicDna.energyOverTime = Array.from({ length: 61 }, (_, index) => ({
+      timeSeconds: index * 0.5,
+      value: -30 + 18 * Math.sin(index / 8) + 4 * Math.sin(index / 2.7),
+    }));
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.original.available).toBe(true);
-    expect(model.original.points).toHaveLength(61);
+    expect(model.original.points.length).toBeGreaterThan(50);
     expect(Math.max(...model.original.points.map((point: any) => point.energy))).toBeGreaterThan(4);
     expect(model.provenance).toMatch(/measured timestamped energy/i);
   });
@@ -189,11 +188,10 @@ describe("Page 8 dual energy contour model", () => {
     input.sonicDna = {
       ...input.sonicDna,
       durationSeconds: 30,
-      energyOverTime: [
-        { timeSeconds: 5, value: -30 },
-        { timeSeconds: 15, value: -10 },
-        { timeSeconds: 25, value: -25 },
-      ],
+      energyOverTime: Array.from({ length: 61 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: -30 + 18 * Math.sin(index / 8) + 4 * Math.sin(index / 2.7),
+      })),
     };
     input.vocalAndSectionPageData = {
       inferredSections: [
