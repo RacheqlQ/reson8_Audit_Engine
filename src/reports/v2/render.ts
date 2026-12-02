@@ -784,7 +784,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
  page.drawText("Relative energy (0–5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-23,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-18,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Layer",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
  const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
  for(let tick=0;tick<=4;tick++){

@@ -459,12 +459,23 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       .map(item=>cosineDistance(currentShape,item.mfcc!.slice(1))):[];
     const robustShapeDistance=percentile(shapeDistances,.75)??0;
     const spectralShapeMotion=clamp(robustShapeDistance/.15,0,1);
-    const currentBandProfile=Array.isArray(win.spectralBandEnergy)&&win.spectralBandEnergy.length===6?win.spectralBandEnergy:null;
+    // Compare relative spectral-band shape, not absolute band level. A whole-mix
+    // gain/envelope change scales every band together and is not formant movement.
+    const normalizeBandProfile=(profile:unknown):number[]|null=>{
+      if(!Array.isArray(profile)||profile.length!==6)return null;
+      const positive=profile.map(value=>typeof value==="number"&&Number.isFinite(value)?Math.max(0,value):0);
+      const total=positive.reduce((sum,value)=>sum+value,0);
+      return total>EPSILON?positive.map(value=>value/total):null;
+    };
+    const currentBandProfile=normalizeBandProfile(win.spectralBandEnergy);
     const bandProfileDistances=currentBandProfile?localWindow.filter((item,localIndex)=>{
       const offset=Math.max(0,index-8)+localIndex-index;
-      return Math.abs(offset)>=2&&Math.abs(offset)<=8&&Array.isArray(item.spectralBandEnergy)&&item.spectralBandEnergy.length===6;
-    }).map(item=>Math.sqrt(.5*currentBandProfile.reduce((sum,value,band)=>
-      sum+(Math.sqrt(Math.max(0,value))-Math.sqrt(Math.max(0,item.spectralBandEnergy![band]!)))**2,0))):[];
+      return Math.abs(offset)>=2&&Math.abs(offset)<=8&&normalizeBandProfile(item.spectralBandEnergy)!==null;
+    }).map(item=>{
+      const otherProfile=normalizeBandProfile(item.spectralBandEnergy)!;
+      return Math.sqrt(.5*currentBandProfile.reduce((sum,value,band)=>
+        sum+(Math.sqrt(Math.max(0,value))-Math.sqrt(Math.max(0,otherProfile[band]!)))**2,0));
+    }):[];
     const spectralBandMotion=clamp((percentile(bandProfileDistances,.75)??0)/.08,0,1);
     const localArticulation=clamp(.2*fluxNorm+.15*clamp(deltaRms,0,1)+
       .15*clamp(deltaCentroid,0,1)+.3*localMidSwing+.2*localContrastMotion,0,1);
@@ -530,8 +541,11 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       quantizedPitch,
       instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
+    // A stationary F0 plus shared envelope pulse is ambiguous (e.g. a pulsing chord).
+    // A moving, continuous F0 contour plus measured 2–8 Hz articulation is two
+    // independent cues and may remain VOICE under the provisional mixed-master rule.
     const pitchAndEnvelopeOnly=cueResult.activeFamilies.includes("f0")&&cueResult.activeFamilies.includes("syllabic")&&
-      !cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&cueResult.contributions.stem<.3;
+      pitchMotion<.1&&!cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&cueResult.contributions.stem<.3;
     let verdict:VocalWindowVerdict=pitchAndEnvelopeOnly?"ambiguous_instrument":
       cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?
       (cueResult.contributions.stem>=.3||cueResult.activeFamilies.includes("formant")||
