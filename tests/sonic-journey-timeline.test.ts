@@ -68,9 +68,9 @@ describe("Sonic Journey Timeline semantics", () => {
     expect(result.segments.map(segment => [segment.startSeconds, segment.endSeconds])).toEqual([
       [0, 8], [8, 24], [24, 40], [40, 48],
     ]);
-    expect(result.segments[0]!.color).toBe("blue");
-    expect(result.segments[2]!.color).toBe("amber");
-    expect(result.segments[3]!.color).toBe("magenta");
+    expect(result.segments[0]!.color).toBe("intro");
+    expect(result.segments[2]!.color).toBe("chorus");
+    expect(result.segments[3]!.color).toBe("outro");
   });
 
   it("does not invent a genre-template section sequence when section evidence is absent", () => {
