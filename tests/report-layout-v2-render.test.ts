@@ -75,6 +75,29 @@ describe("PDF text normalization regressions", () => {
 });
 
 describe("evidence-led proposed arrangement contour", () => {
+  it("uses a clearly provisional role-based contour when no measured RMS series is available", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    input.sonicDna.durationSeconds = 180;
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true },
+        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true },
+        { index: 3, label: "Chorus 1", startSeconds: 45, endSeconds: 75, provisional: true },
+        { index: 4, label: "Bridge", startSeconds: 75, endSeconds: 130, provisional: true },
+        { index: 5, label: "Final Chorus", startSeconds: 130, endSeconds: 165, provisional: true },
+        { index: 6, label: "Outro", startSeconds: 165, endSeconds: 180, provisional: true },
+      ],
+      vocalActivityIntervals: [],
+    };
+    const proposal = reportV2Render.buildProposedArrangement(input);
+    expect(proposal.segments[2]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
+    expect(proposal.segments[4]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
+    expect(proposal.segments[2]!.emotion).toContain("creative contour only");
+    expect(proposal.summary).toMatch(/proposed creative contour because no timestamped energy series was supplied/i);
+  });
+
   it("uses measured section energy rather than a fixed genre-index intensity template", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = {
