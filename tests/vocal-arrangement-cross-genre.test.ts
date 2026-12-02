@@ -114,7 +114,7 @@ describe("cross-genre vocal-arrangement validation signals", () => {
     const result = analyzeVocalArrangement(vibratoLikeInstrument(220, 4), SAMPLE_RATE, 1);
     expect(result.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
-    expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
-    expect(result.limitations.join(" ")).toMatch(/No source separation or human-voice classifier/i);
+    expect(result.analysisReason).toMatch(/MIXED_MASTER_ONLY \/ PROVISIONAL/i);
+    expect(result.limitations.join(" ")).toMatch(/Lead versus backing, singer count, singing versus rap.*NOT_ASSESSED/i);
   });
 });
