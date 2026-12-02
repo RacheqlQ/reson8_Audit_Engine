@@ -1389,11 +1389,13 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Industry practice",compact(promotion.industryPractice,260))
-   ],kind:"narrative"},   {title:"Label and partner fit",blocks:[
-    paragraph("Partner profile hypothesis",partner.partnerProfile),list("Criteria to demonstrate",arr(partner.criteriaToDemonstrate)),
-     paragraph("Rights and submission diligence",partner.diligenceBeforeContact),paragraph("Industry practice",[
-      ...arr(rec(input.marketPlacement?.commercialStrategy).industryPractice).slice(0,1).map(value=>str(value,"")),      str(partner.industryPractice,""),
-    ].filter(Boolean).join(" "))
+   ],kind:"narrative"},
+   {title:"Measurement provenance and confidence",blocks:[],lines:[
+    ...buildTempoDiagnosticLines(input),
+    ...buildKeyDiagnosticLines(input),
+    ...buildConfirmedAudioEvidenceLines(data),
+    ...(hasSubmittedMasterAudio(e,sonic)&&hasAssessmentCopy(buildArrangementGuidanceSummary(input))
+      ?["Signal-derived vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
     postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
