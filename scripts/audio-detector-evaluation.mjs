@@ -102,7 +102,7 @@ function synthVocalChops(duration = 8) {
   const chopFrames = Math.round(sampleRate * 0.24);
   const cycleFrames = Math.round(sampleRate * 0.72);
   for (let index = 0; index < output.length; index++) {
-    if (index % cycleFrames < chopFrames) output[index] = source[index]!;
+    if (index % cycleFrames < chopFrames) output[index] = source[index];
   }
   return output;
 }
