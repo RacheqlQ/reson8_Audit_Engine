@@ -74,6 +74,133 @@ describe("PDF text normalization regressions", () => {
   });
 });
 
+describe("Page 8 dual energy contour model", () => {
+  it("places dense section labels inside chart bounds without row collisions", () => {
+    const labels = Array.from({ length: 12 }, (_, index) => ({
+      center: 80 + index * 4,
+      width: 26 + (index % 3) * 3,
+    }));
+    const placed = reportV2Render.distributeContourLabelPositions(labels, 40, 520, 3, 4);
+    expect(placed).toHaveLength(labels.length);
+    for (let index = 0; index < placed.length; index++) {
+      expect(placed[index]!.x).toBeGreaterThanOrEqual(40);
+      expect(placed[index]!.x + labels[index]!.width).toBeLessThanOrEqual(520);
+      for (let other = index + 1; other < placed.length; other++) {
+        if (placed[index]!.row === placed[other]!.row) {
+          const a = placed[index]!, b = placed[other]!;
+          expect(a.x + labels[index]!.width + 3 <= b.x || b.x + labels[other]!.width + 3 <= a.x).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("retains an explicit abstention model when neither measured energy nor inferred sections exist", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.vocalAndSectionPageData = {};
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) {
+      delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+      delete input.sonicDna.vocalArrangementAnalysis.inferredSections;
+    }
+    if (input.sonicDna.vocalFeatures) {
+      delete input.sonicDna.vocalFeatures.energyOverTime;
+      delete input.sonicDna.vocalFeatures.inferredSections;
+    }
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.suggested.sections).toEqual([]);
+    expect(model.provenance).toMatch(/unavailable|no persisted/i);
+  });
+
+  it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+    if (input.sonicDna.vocalFeatures) delete input.sonicDna.vocalFeatures.energyOverTime;
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true },
+        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true },
+        { index: 3, label: "Chorus", startSeconds: 45, endSeconds: 75, provisional: true },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.original.points).toEqual([]);
+    expect(model.suggested.sections.map((section: any) => section.label))
+      .toEqual(["Intro", "Verse 1", "Chorus"]);
+    expect(model.suggested.sections).toHaveLength(3);
+  });
+
+  it("skips malformed earlier energy arrays and uses the next valid persisted master series", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      energyOverTime: [
+        { timeSeconds: -2, value: -99 },
+        { timeSeconds: 5, value: Number.NaN },
+      ],
+    };
+    if (input.sonicDna.vocalArrangementAnalysis) delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+    if (input.sonicDna.vocalFeatures) delete input.sonicDna.vocalFeatures.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    input.vocalAndSectionPageData = {
+      energyOverTime: [
+        { timeSeconds: "not-a-time", value: -18 },
+        { timeSeconds: 8, value: null },
+      ],
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+        { index: 2, label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true },
+        { index: 3, label: "Chorus", startSeconds: 20, endSeconds: 30, provisional: true },
+      ],
+    };
+    input.sonicDna.energyOverTime = [
+      { timeSeconds: 5, value: -30 },
+      { timeSeconds: 15, value: -10 },
+      { timeSeconds: 25, value: -25 },
+    ];
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.original.points).toHaveLength(61);
+    expect(Math.max(...model.original.points.map((point: any) => point.energy))).toBeGreaterThan(4);
+    expect(model.provenance).toMatch(/measured timestamped energy/i);
+  });
+
+  it("normalizes only persisted measured energy into the 0–5 WD axis and keeps the proposal distinct", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      energyOverTime: [
+        { timeSeconds: 5, value: -30 },
+        { timeSeconds: 15, value: -10 },
+        { timeSeconds: 25, value: -25 },
+      ],
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+        { index: 2, label: "Chorus", startSeconds: 10, endSeconds: 20, provisional: true },
+        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.original.points.length).toBeGreaterThanOrEqual(3);
+    expect(model.original.points.every((point: any) => point.energy >= 0 && point.energy <= 5)).toBe(true);
+    expect(model.suggested.sections).toHaveLength(3);
+    expect(model.original.points).not.toEqual(model.suggested.points);
+    expect(model.provenance).toMatch(/measured.*proposed/i);
+  });
+});
+
 describe("evidence-led proposed arrangement contour", () => {
   it("finds measured RMS nested in persisted vocal analysis when the page projection omits it", () => {
     const input = structuredClone(philloAuditInput) as any;
@@ -1102,6 +1229,30 @@ describe("v2 Strengths, risks and actions adaptive layout", () => {
 });
 
 describe("v2 PDF renderer with verbose assessment context", () => {
+  it("preserves 6/11-page allocation when Page 8 has no supported section sequence", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {};
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) {
+      delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+      delete input.sonicDna.vocalArrangementAnalysis.inferredSections;
+    }
+    if (input.sonicDna.vocalFeatures) {
+      delete input.sonicDna.vocalFeatures.energyOverTime;
+      delete input.sonicDna.vocalFeatures.inferredSections;
+    }
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.suggested.sections).toEqual([]);
+    const sample = await generateAuditReportV2(input, "sample");
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+
+
 
   it("observes cancellation between rendered pages", async () => {
     const controller = new AbortController();
