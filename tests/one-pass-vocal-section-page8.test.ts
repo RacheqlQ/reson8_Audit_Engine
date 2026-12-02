@@ -7,7 +7,7 @@ import {
   projectEnergySurface,
   calculateTransitionRetention,
 } from "../src/reports/v2/render.js";
-import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries, computeArrangementPerturbationAgreement } from "../src/audio/vocal-arrangement-analysis.js";
+import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries, computeArrangementPerturbationAgreement, smoothVocalStates, refineVocalPhrases } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
@@ -233,6 +233,23 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.activeFamilies).toContain("f0");
     expect(result.activeFamilies).toContain("syllabic");
     expect(result.status).toBe("PROVISIONAL");
+  });
+
+  it("persists a one-family VOICE-LIKE run as provisional rather than discarding it", () => {
+    const windows=Array.from({length:12},(_,index)=>({
+      index,startSec:index*.1,endSec:(index+1)*.1,vocalScore:.45,score:.45,
+      verdict:"voice_like" as const,classification:"voice_like" as const,instrumentOverlapRisk:false,
+      activeCueFamilies:["f0"],cueContributions:{f0:.62,formant:0,syllabic:0,consonant:0,stem:0,stereo:0,instrumentCounterEvidence:0},
+      confidenceStatus:"PROVISIONAL" as const,
+      components:{bandAndHarmonic:.4,syllabicModulation:0,pitchContourMotion:.62,spectralShape:.4,spectralShapeMotion:0,spectralBandMotion:0,instrumentPenalty:0,f0Smoothness:.62,harmonicFormantScore:.4},
+      evidence:{f0InRegister:true,f0Smoothness:.62,syllabicScore:0,harmonicFormantScore:.4,instrumentPenalty:0,silencePenalty:0,vibratoHz:5.2}
+    }));
+    const smoothed=smoothVocalStates(windows);
+    const intervals=refineVocalPhrases(smoothed,1.2,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
+    expect(intervals).toHaveLength(1);
+    expect(intervals[0]?.classification).toBe("VOICE_LIKE");
+    expect(intervals[0]?.ruleFired).toBe("SINGLE_CUE_FAMILY_VOICE_LIKE_AMBIGUOUS");
+    expect(intervals[0]?.status).toBe("PROVISIONAL");
   });
 
   it("returns NON_VOCAL when no independent cue family fires", () => {
