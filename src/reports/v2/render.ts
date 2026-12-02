@@ -1718,10 +1718,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   {type:"breakdown",label:"Breakdown/drop"},{type:"outro",label:"Outro"},{type:"vocalActivity",label:"Vocal activity"}
  ] as const;
  const presentTypes=new Set(sections.map(section=>sectionPaletteKey(String(section.label??"Section"))));
- if(intervals.length)presentTypes.add("vocalActivity");
+ if(intervals.length)presentTypes.add(SECTION_PALETTE.vocalActivity);
  let legendX=left;
  for(const item of legendTypes){
-  if(!presentTypes.has(item.type))continue;
+  if(!presentTypes.has(SECTION_PALETTE[item.type]))continue;
   const swatch=C[SECTION_PALETTE[item.type]],labelWidth=fonts.regular.widthOfTextAtSize(item.label,4.5);
   page.drawRectangle({x:legendX,y:sectionY-20,width:5,height:5,color:swatch});
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
