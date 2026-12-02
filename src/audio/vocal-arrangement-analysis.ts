@@ -394,7 +394,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
   if(!windows.length)return [];
   const vocalThreshold=clamp(options.vocalThreshold??.56,0,1);
   const ambiguousThreshold=Math.min(vocalThreshold,clamp(options.ambiguousThreshold??.34,0,1));
-  const minF0Hz=Math.max(1,options.minF0Hz??75),maxF0Hz=Math.max(minF0Hz,options.maxF0Hz??480);
+  const minF0Hz=Math.max(1,options.minF0Hz??70),maxF0Hz=Math.max(minF0Hz,options.maxF0Hz??1100);
   const minActiveRmsDb=options.minActiveRmsDb??-46,maxStepSemitones=Math.max(.1,options.maxStepSemitones??4.5);
   const finiteValue=(value:number|null|undefined):value is number=>typeof value==="number"&&Number.isFinite(value);
   const fluxValues=windows.map(w=>w.spectralFlux).filter(finiteValue);
