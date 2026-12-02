@@ -641,6 +641,12 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const candidates=arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
  const firstKey=rec(candidates[0]),key=firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":str(rec(audio.tonalResolution).tonic,"key candidate not established");
  const orderedNames=sections.map(section=>section.label);
+ const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
+  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.2
+ }):null;
+ const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
+ const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
+ const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const summary="PROPOSED. "+lane+" arrangement. Context: "+tempo+"; "+key+". Shape section dynamics around the detected timeline: "+(orderedNames.length?orderedNames.join(", "):"no confidently labelled sections")+". Creative guidance only; section labels remain provisional.";
  return {
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -653,7 +659,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
    normalizedMax:normalized.length?Math.max(...normalized.map(point=>point.energy)):null,
    normalizedVariance:normalized.length?normalized.reduce((sum,point)=>sum+Math.pow(point.energy-normalized.reduce((total,item)=>total+item.energy,0)/normalized.length,2),0)/normalized.length:null,
    projectedSamples:200,projectedDepthRows:8,
-   projectedHeightVariance:normalized.length?normalized.reduce((sum,point)=>sum+Math.pow(point.energy-normalized.reduce((total,item)=>total+item.energy,0)/normalized.length,2),0)/normalized.length:null
+   projectedHeightVariance:projectedYVariance,
+   projectedYRange:projectedY.length?[Math.min(...projectedY),Math.max(...projectedY)]:null
   },
   suggested:{sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
