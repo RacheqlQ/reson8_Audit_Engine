@@ -399,6 +399,10 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
+export function formatProposedArrangementContourLabel(label:string):string{
+ const section=label.trim().match(/^Section\\s+(\\d+)$/i);
+ return section?"S"+section[1]:label;
+}
 export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
  return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4};
 }
@@ -444,7 +448,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
    page.drawLine({start:{x:previous.right-1,y:previous.y},end:{x:point.left+1,y:point.y},color:point.color,thickness:2.1,opacity:.92});
    page.drawLine({start:{x:previous.right+depth,y:previous.y+depth},end:{x:point.left+depth,y:point.y+depth},color:C.charcoal,thickness:1.1,opacity:style.backOpacity});
   }
-  const label=point.segment.label,size=style.labelSize,tw=fonts.bold.widthOfTextAtSize(label,size);
+  const label=formatProposedArrangementContourLabel(point.segment.label),size=style.labelSize,tw=fonts.bold.widthOfTextAtSize(label,size);
   const labelX=Math.max(x,Math.min(x+width-tw,point.mid-tw/2));
   const row=labelRows.findIndex(boxes=>boxes.every(box=>labelX+tw+4<=box.left||labelX>=box.right+4));
   if(row>=0&&tw<=width){
