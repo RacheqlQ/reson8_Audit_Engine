@@ -22,32 +22,26 @@ const C={
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
 export type ProposedArrangementSegment={label:string;startPct:number;endPct:number;startSeconds?:number;endSeconds?:number;intensity:number;emotion:string;color:keyof typeof C};
-export function getArrangementSectionColor(label:string,index=0):keyof typeof C {
+export const SECTION_PALETTE={
+ intro:"intro",verse:"verse",preChorus:"preChorus",chorus:"chorus",bridge:"bridge",
+ instrumental:"instrumental",breakdown:"breakdown",outro:"outro",vocalActivity:"vocal"
+} as const;
+function sectionPaletteKey(label:string,index=0):keyof typeof C{
  const value=label.toLowerCase();
- if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "blue";
- if(/outro|ending|coda/.test(value))return "magenta";
- if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "orange";
- if(/chorus|hook|refrain/.test(value))return "amber";
- if(/verse/.test(value))return "purple";
- if(/bridge|middle[ -]?eight/.test(value))return "cyan";
- if(/instrumental|loop|solo|interlude/.test(value))return "muted";
- if(/breakdown|drop/.test(value))return "charcoal";
- return (["blue","purple","amber","cyan","magenta","muted","orange","teal"] as const)[index%8]!;
-}
-export function getArrangementIdentityColor(label:string,index=0):keyof typeof C {
- const value=label.toLowerCase();
- if(/^(?:intro|opening)(?:\b|\s)/.test(value))return "intro";
- if(/outro|ending|coda/.test(value))return "outro";
- if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return "preChorus";
- if(/final chorus/.test(value))return "finalChorus";
- if(/chorus|hook|refrain/.test(value))return "chorus";
- if(/verse/.test(value))return "verse";
- if(/bridge|middle[ -]?eight|interlude/.test(value))return "bridge";
- if(/breakdown|drop/.test(value))return "breakdown";
- if(/instrumental|loop|solo/.test(value))return "instrumental";
- if(/vocal activity/.test(value))return "vocal";
+ if(/^(?:intro|opening)(?:\b|\s)/.test(value))return SECTION_PALETTE.intro;
+ if(/pre[ -]?chorus|pre[ -]?hook|build/.test(value))return SECTION_PALETTE.preChorus;
+ if(/chorus|hook|refrain/.test(value))return SECTION_PALETTE.chorus;
+ if(/verse/.test(value))return SECTION_PALETTE.verse;
+ if(/bridge|middle[ -]?eight/.test(value))return SECTION_PALETTE.bridge;
+ if(/instrumental|loop|solo|interlude/.test(value))return SECTION_PALETTE.instrumental;
+ if(/breakdown|drop/.test(value))return SECTION_PALETTE.breakdown;
+ if(/outro|ending|coda/.test(value))return SECTION_PALETTE.outro;
+ if(/vocal activity/.test(value))return SECTION_PALETTE.vocalActivity;
  return (["intro","verse","chorus","bridge","outro"] as const)[index%5]!;
 }
+/** Shared canonical palette: all repeated members of a section type use one colour. */
+export function getArrangementSectionColor(label:string,index=0):keyof typeof C{return sectionPaletteKey(label,index);}
+export function getArrangementIdentityColor(label:string,index=0):keyof typeof C{return sectionPaletteKey(label,index);}
 export type Block={label:string;value:string;provenance?:string;confidence?:string;color?:keyof typeof C;arrangementBar?:ProposedArrangementSegment[]};
 type PageSpec={title:string;blocks:Block[];lines?:string[];kind?:string};
 const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
@@ -195,6 +189,10 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
  return result.map((item,index)=>({...item,id:"T"+(index+1)}));
 }
 
+function hasAssessmentCopy(value:unknown):boolean{
+ const text=str(value,"").trim();
+ return !!text&&!/confirm this item against source records before external outreach|placeholder|not available|not supplied|not established/i.test(text);
+}
 function completeCardCopy(value:string,max=150):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
@@ -660,8 +658,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const titleY=summaryY-summaryLines.slice(0,3).length*9-8;
  page.drawText("SECTION FLOW · ENERGY CONTOUR · PROPOSED",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
- const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.2),br=project(1,0,.2);
- const flTop=project(0,5,0),blTop=project(0,5,.2),brTop=project(1,5,.2);
+ const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.4),br=project(1,0,.4);
+ const flTop=project(0,5,0),blTop=project(0,5,.4),brTop=project(1,5,.4);
  const path=(points:Array<{x:number;y:number}>)=>"M "+points.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
  page.drawSvgPath(path([fl,fr,br,bl]),{color:C.paper,opacity:.9,borderColor:C.line,borderOpacity:.5,borderWidth:.35});
  page.drawSvgPath(path([fl,bl,blTop,flTop]),{color:rgb(238/255,235/255,228/255),opacity:.68,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
@@ -675,11 +673,11 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
  }
  for(let tick=0;tick<=10;tick++){
-  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,.2);
+  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,.4);
   page.drawLine({start:a,end:b,color:C.line,thickness:.32,opacity:.75});
  }
  for(let tick=0;tick<=4;tick++){
-  const depth=tick/4*.2,a=project(0,0,depth),b=project(1,0,depth);
+  const depth=tick/4*.4,a=project(0,0,depth),b=project(1,0,depth);
   page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.7:.32,opacity:tick===0?.9:.65});
  }
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
@@ -734,18 +732,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawCircle({x:point.x,y:point.y+2,size:2.1,color:C.gold});
  }
  // The canonical section palette is used for the floor strip and section labels.
- const sectionType=(label:string):string=>{
-  const value=label.toLowerCase();
-  if(/^intro/.test(value))return "intro";
-  if(/pre[ -]?chorus/.test(value))return "preChorus";
-  if(/chorus|hook|refrain/.test(value))return "chorus";
-  if(/verse/.test(value))return "verse";
-  if(/bridge/.test(value))return "bridge";
-  if(/instrumental|solo|interlude/.test(value))return "instrumental";
-  if(/breakdown|drop/.test(value))return "breakdown";
-  if(/outro|ending|coda/.test(value))return "outro";
-  return "muted";
- };
+ const sectionType=(label:string)=>getArrangementIdentityColor(label);
  for(const section of sections){
   const start=Math.max(0,Math.min(1,section.startSeconds/duration)),end=Math.max(start,Math.min(1,section.endSeconds/duration));
   const a=project(start,0,0),b=project(end,0,0),swatch=C[sectionType(section.label) as keyof typeof C]??C.muted;
@@ -1307,7 +1294,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",[...arr(a.listeningChecks).map(value=>str(value,"")).filter(Boolean),...buildDerivedListeningChecks(input)])
    ],kind:"narrative"},
-   {title:"Comparable lanes and listening references",blocks:[paragraph("Comparable lane hypothesis",a.laneHypothesis),list("References to verify (not asserted matches)",arr(a.referencesToVerify)),paragraph("Verification method",a.verificationMethod)],kind:"narrative"},
+   {title:"Comparable lanes and listening references",blocks:[
+    ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
+    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("References to verify (not asserted matches)",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
+    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[])
+   ],kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("ISRC-anchored catalogue coverage",str(rec(input.evidence).isrc,"").trim()
       ?"A verified ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
@@ -1621,15 +1612,20 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
  page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  if(energyPoints.length<2)page.drawText("Timestamped RMS envelope unavailable; no waveform is inferred.",{x:left,y:sectionY-19,size:3.5,font:fonts.italic,color:C.muted});
- const guideY=top-146,cols=6,guideW=(barWidth-30)/cols,guideRows=Math.ceil(sections.length/cols),guideRowHeight=guideRows>4?4.8:6;
- page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.label});
+ const guideY=top-146,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=8.2,guideColWidth=barWidth/guideCols;
+ page.drawText("SECTION GUIDE",{x:left,y:guideY,size:5.3,font:fonts.bold,color:C.label});
+ page.drawText("SECTION / ROLE",{x:left+8,y:guideY-8,size:4.1,font:fonts.bold,color:C.muted});
+ page.drawText("START–END",{x:left+132,y:guideY-8,size:4.1,font:fonts.bold,color:C.muted});
+ page.drawText("DURATION",{x:left+194,y:guideY-8,size:4.1,font:fonts.bold,color:C.muted});
  sections.forEach((section,index)=>{
-  const col=index%cols,row=Math.floor(index/cols),gx=left+col*(guideW+6),gy=guideY-6-row*guideRowHeight;
-  page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  const guideLabel="S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds));
-  drawWrapped(page,guideLabel,gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
+  const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-17-row*guideRowHeight;
+  const start=Number(section.startSeconds),end=Number(section.endSeconds),durationLabel=formatSnapshotTime(Math.max(0,end-start));
+  page.drawRectangle({x:gx,y:gy-1,width:5,height:5,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
+  page.drawText(String(section.label??"Section "+(index+1)),{x:gx+8,y:gy,size:5.1,font:fonts.regular,color:C.ink});
+  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+132,y:gy,size:4.8,font:fonts.regular,color:C.muted});
+  page.drawText(durationLabel,{x:gx+194,y:gy,size:4.8,font:fonts.regular,color:C.muted});
  });
- const vocalY=top-185-guideRows*guideRowHeight;
+ const vocalY=guideY-23-guideRows*guideRowHeight;
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
@@ -1687,8 +1683,21 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   });
  }else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText(energyPoints.length>=2?"Measured mixed-master RMS masked by inferred activity; not confirmed vocals or isolated stems.":"Inferred mixed-master activity windows only; timestamped RMS ribbon data was not persisted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
- const legendY=laneY-21,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","breakdown"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
- legend.forEach((row,rowIndex)=>row.forEach(([label,color],i)=>{const cellW=barWidth/row.length,lx=left+i*cellW,yy=legendY-rowIndex*8;page.drawRectangle({x:lx,y:yy,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:yy+1,size:3.6,font:fonts.regular,color:C.ink});}));
+ const legendY=laneY-21;
+ const canonicalLegend:Array<[string,keyof typeof C]>=[
+  ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
+  ["Chorus",SECTION_PALETTE.chorus],["Bridge",SECTION_PALETTE.bridge],["Instrumental/solo",SECTION_PALETTE.instrumental],
+  ["Breakdown/drop",SECTION_PALETTE.breakdown],["Outro",SECTION_PALETTE.outro],["Vocal activity",SECTION_PALETTE.vocalActivity]
+ ];
+ const presentKeys=new Set(sections.map(section=>getArrangementIdentityColor(String(section.label??"Section"))));
+ if(intervals.length)presentKeys.add(SECTION_PALETTE.vocalActivity);
+ const legend=canonicalLegend.filter(([,color])=>presentKeys.has(color));
+ const cellW=barWidth/Math.max(1,legend.length);
+ legend.forEach(([label,color],index)=>{
+  const lx=left+index*cellW;
+  page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});
+  page.drawText(label,{x:lx+7,y:legendY+1,size:4.2,font:fonts.regular,color:C.ink});
+ });
  const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
  if(low!==null&&high!==null){
