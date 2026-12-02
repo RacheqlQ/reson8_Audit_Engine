@@ -219,8 +219,10 @@ function evaluateVocalFixture(name, samples, expectedVoiceIntervals, expectedCla
     return [cue, { ...matrix, f1: f1(matrix), threshold }];
   }));
   const fused = confusionMatrix(pairs.map(pair => ({ truth: pair.truth, predicted: pair.predicted })));
-  const predictedClass = analysis.vocalActivityIntervals?.length ? "voice" :
-    analysis.analysisStatus === "SIGNAL_ACTIVITY_DETECTED" ? "ambiguous" : "instrument";
+  const vocalIntervals=analysis.vocalActivityIntervals??[];
+  const hasVoice=vocalIntervals.some(interval=>interval.classification==="VOICE");
+  const hasVoiceLike=vocalIntervals.some(interval=>interval.classification==="VOICE_LIKE");
+  const predictedClass=hasVoice?"voice":hasVoiceLike||analysis.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"?"ambiguous":"instrument";
   return {
     name, expectedClass, predictedClass, analysisMode: analysis.analysisMode,
     analysisStatus: analysis.analysisStatus, analysisReason: analysis.analysisReason,
