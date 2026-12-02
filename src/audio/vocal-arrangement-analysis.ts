@@ -853,23 +853,72 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
 }{
  const duration=Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:0;
  if(!duration)return {sections:[],transitions:[]};
- if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true}],transitions:[]};
- const grid=phraseBoundaryCandidates(windows,duration,tempoBpm,downbeatOffsetSeconds),boundaries=[0,...grid.boundaries.filter(time=>time>0&&time<duration),duration];
- const rawSections:InferredArrangementSection[]=boundaries.slice(0,-1).map((start,index)=>({index:index+1,label:"Section "+(index+1),startSeconds:start,endSeconds:boundaries[index+1]!,provisional:true}));
+ if(!windows.length)return {sections:[{index:1,label:"Section 1",startSeconds:0,endSeconds:duration,provisional:true,ruleFired:"INSUFFICIENT_SIGNAL",confidence:0,status:"ABSTAINED",reason:"No analysis windows were available."}],transitions:[]};
+ const grid=phraseBoundaryCandidates(windows,duration,tempoBpm,downbeatOffsetSeconds);
+ const boundaries=[0,...grid.boundaries.filter(time=>time>0&&time<duration),duration];
+ // Any section over 45 s triggers a second, finer Foote pass with smaller kernels and a lower threshold.
+ const refined:number[]=[boundaries[0]!];
+ for(let index=0;index<boundaries.length-1;index++){
+  const start=boundaries[index]!,end=boundaries[index+1]!,length=end-start;
+  if(length>45){
+   const local=windows.filter(window=>window.startSeconds>=start&&window.endSeconds<=end)
+    .map(window=>({...window,startSeconds:window.startSeconds-start,endSeconds:window.endSeconds-start}));
+   const secondPass=phraseBoundaryCandidates(local,length,null,0,.62,.78);
+   const splits=secondPass.boundaries.filter(time=>time>=6&&length-time>=6).map(time=>start+time);
+   refined.push(...splits);
+  }
+  refined.push(end);
+ }
+ let intervals=refined.slice(0,-1).map((start,index)=>({startSeconds:start,endSeconds:refined[index+1]!}));
+ // Merge sections shorter than six seconds into the preceding neighbour. Keep a 3+ s intro
+ // only when its end is the first vocal-like onset; otherwise the short opening is merged too.
+ const firstVocalOnset=windows.find(window=>window.vocalActivity)?.startSeconds??null;
+ for(let index=0;index<intervals.length;index++){
+  const section=intervals[index]!,length=section.endSeconds-section.startSeconds;
+  const keepIntro=index===0&&length>=3&&firstVocalOnset!==null&&firstVocalOnset>=section.endSeconds-.5;
+  if(length>=6||keepIntro)continue;
+  if(index===0&&intervals.length>1){
+   intervals[1]!.startSeconds=section.startSeconds;intervals.splice(0,1);index=-1;
+  }else if(index>0){
+   intervals[index-1]!.endSeconds=section.endSeconds;intervals.splice(index,1);index--;
+  }
+ }
+ const rawSections:InferredArrangementSection[]=intervals.map((section,index)=>({
+  index:index+1,label:"Section "+(index+1),startSeconds:section.startSeconds,endSeconds:section.endSeconds,provisional:true,
+  ruleFired:"NO_RULE_MET",confidence:0,clusterId:null,similarityScore:null,status:"ABSTAINED",
+  reason:section.endSeconds-section.startSeconds>45?"Fine resegmentation found no stable boundary under the lower threshold.":"Section label not yet supported."
+ }));
  assignSectionLabels(rawSections,windows);
+ for(const section of rawSections){
+  if(section.endSeconds-section.startSeconds>45){
+   section.label="Section "+section.index;section.ruleFired="LONG_SECTION_RESEGMENTATION_ABSTAINED";
+   section.confidence=0;section.status="ABSTAINED";section.reason="The 45-second resegmentation pass found no stable multi-scale novelty peak.";
+  }
+ }
  const sections:InferredArrangementSection[]=[];
- for(const section of rawSections){const previous=sections[sections.length-1];if(previous&&previous.label===section.label)previous.endSeconds=section.endSeconds;else sections.push({...section,index:sections.length+1});}
+ for(const section of rawSections){
+  const previous=sections[sections.length-1];
+  if(previous&&previous.label===section.label){
+   previous.endSeconds=section.endSeconds;
+   previous.confidence=Math.min(previous.confidence??0,section.confidence??0);
+   previous.reason=previous.reason+" Adjacent same-role section merged.";
+  }else sections.push({...section,index:sections.length+1});
+ }
  const transitions=sections.slice(1).map((section,index)=>{
   const before=[...windows].reverse().find(window=>window.startSeconds<section.startSeconds),after=windows.find(window=>window.startSeconds>=section.startSeconds);
   let reason:DetectedArrangementTransition["reason"]="Spectral change";
   if(before&&after&&before.vocalActivity!==after.vocalActivity)reason=after.vocalActivity?"Vocal re-entry":"Vocal offset";
   else if(before&&after&&after.rmsDbfs-before.rmsDbfs>=4)reason="Energy rise";
   else if(before&&after&&after.rmsDbfs-before.rmsDbfs<=-4)reason="Energy drop";
-  return {id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,reason};
+  return {
+   id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,
+   reason,ruleFired:reason,confidence:before&&after?Number(Math.min(1,Math.abs(after.rmsDbfs-before.rmsDbfs)/8+.45).toFixed(2)):.3,
+   evidenceRef:before&&after?"analysis-window:"+before.startSeconds.toFixed(3)+"->"+after.startSeconds.toFixed(3):"analysis-window:missing",
+   status:before&&after?"PROVISIONAL":"ABSTAINED"
+  };
  });
  return {sections,transitions};
 }
-
 /** Genre-agnostic arrangement entry point; roles remain provisional and require listening confirmation. */
 export function analyzeSongArrangement(
   windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0
