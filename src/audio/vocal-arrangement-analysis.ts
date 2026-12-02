@@ -311,7 +311,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const clamp01=(value:number)=>Math.max(0,Math.min(1,Number.isFinite(value)?value:0));
  const counter=clamp01(input.instrumentCounterEvidence);
  const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
- const corrected=(value:number)=>clamp01(value-.55*counter);
+ const corrected=(value:number)=>clamp01(value-.65*counter);
  const contributions={
   stem:stemAvailable?stemRaw:0,
   f0:corrected(input.f0Track),
@@ -323,7 +323,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  };
  const activeFamilies:string[]=[];
  if(contributions.stem>=.6)activeFamilies.push("stem");
- if(contributions.f0>=.45)activeFamilies.push("f0");
+ if(contributions.f0>=.3)activeFamilies.push("f0");
  if(contributions.formant>=.45)activeFamilies.push("formant");
  if(contributions.syllabic>=.45)activeFamilies.push("syllabic");
  if(contributions.consonant>=.45)activeFamilies.push("consonant");
@@ -471,7 +471,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const cueResult=classifyVocalCueFamilies({
       stemEnergyRatio:finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
-      f0Track:silent?0:f0Smoothness,
+      f0Track:silent?0:Math.max(f0Smoothness,f0InRegister?.7*confidence:0),
       formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion,harmonicFormantScore)),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
