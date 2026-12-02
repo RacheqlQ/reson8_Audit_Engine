@@ -258,6 +258,28 @@ const adversarialResults = adversarialFixtures.map(fixture =>
 );
 const arrangement = makeArrangementFixture();
 const arrangementResult = evaluateVocalFixture("six-section-arrangement", arrangement.samples, [[8, 40]], "mixed");
+const codecLikeInputs = [
+  {name:"gain-minus6db",samples:applyGain(arrangement.samples,-6),sampleRate},
+  {name:"gain-plus6db",samples:applyGain(arrangement.samples,6),sampleRate},
+  {name:"resampled-44k1",samples:resampleLinear(arrangement.samples,sampleRate,44_100),sampleRate:44_100},
+  {name:"resampled-48k",samples:resampleLinear(arrangement.samples,sampleRate,48_000),sampleRate:48_000},
+  {name:"pcm16-quantized",samples:quantizePcm16(arrangement.samples),sampleRate},
+];
+const codecLikeVariants = codecLikeInputs.map(variant => {
+  const before=process.memoryUsage(),started=process.hrtime.bigint();
+  const analysis=analyzeVocalArrangement(variant.samples,variant.sampleRate,1,null,0,false);
+  const runtimeMs=Number(process.hrtime.bigint()-started)/1e6,after=process.memoryUsage();
+  const agreement=compareSectionVariants(arrangementResult.inferredSections,analysis.inferredSections??[]);
+  return {name:variant.name,sampleRate:variant.sampleRate,sectionCount:analysis.inferredSections?.length??0,
+    boundaryAgreement:agreement.boundaryAgreement,labelAgreement:agreement.labelAgreement,score:agreement.score,
+    runtimeMs,heapDeltaBytes:after.heapUsed-before.heapUsed,peakRssBytes:process.resourceUsage().maxRSS*1024};
+});
+const codecPerturbationAgreement = {
+  score:codecLikeVariants.reduce((sum,variant)=>sum+variant.score,0)/Math.max(1,codecLikeVariants.length),
+  boundaryAgreement:codecLikeVariants.reduce((sum,variant)=>sum+variant.boundaryAgreement,0)/Math.max(1,codecLikeVariants.length),
+  labelAgreement:codecLikeVariants.reduce((sum,variant)=>sum+variant.labelAgreement,0)/Math.max(1,codecLikeVariants.length),
+  method:"GAIN_AND_SAMPLE_RATE_PERTURBATION_PROXY_NOT_CODEC_VALIDATION",
+};
 const predictedBoundaries = (arrangementResult.inferredSections ?? []).slice(1).map(section => section.startSeconds);
 const truthBoundaries = arrangement.sections.slice(1).map(section => section.startSeconds);
 const vocalAnalysis = {
