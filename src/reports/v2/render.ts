@@ -654,7 +654,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const firstKey=rec(candidates[0]),key=firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":str(rec(audio.tonalResolution).tonic,"key candidate not established");
  const orderedNames=sections.map(section=>section.label);
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
-  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:150,depthRows:6,ribbonDepth:.08
+  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.08
  }):null;
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
@@ -670,7 +670,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
    normalizedMin:normalized.length?Math.min(...normalized.map(point=>point.energy)):null,
    normalizedMax:normalized.length?Math.max(...normalized.map(point=>point.energy)):null,
    normalizedVariance:normalized.length?normalized.reduce((sum,point)=>sum+Math.pow(point.energy-normalized.reduce((total,item)=>total+item.energy,0)/normalized.length,2),0)/normalized.length:null,
-   projectedSamples:150,projectedDepthRows:6,
+   projectedSamples:200,projectedDepthRows:8,
    projectedHeightVariance:projectedYVariance,
    projectedYRange:projectedY.length?[Math.min(...projectedY),Math.max(...projectedY)]:null
   },
@@ -785,7 +785,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,fill:typeof C.teal,opacity:number,measured:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:150,depthRows:6,depthOffset,ribbonDepth:.08});
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:8,depthOffset,ribbonDepth:.08});
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
    const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
