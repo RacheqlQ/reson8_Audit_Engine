@@ -209,6 +209,10 @@ describe('Page 8 energy contour', () => {
 
 - `docs/page8_energy_contour_reference.html` — cleaned, labelled, working visualization
   (self-contained HTML; the mathematical model is documented in the page itself).
+- `docs/page8_energy_contour_preview.png` — verified render of that visualization.
+- `docs/mastersource_3d_venus_earth_wave_reference.html` — the original Mastersource
+  Venus–Earth wave-mesh intake component, kept here as the visual source of truth for
+  the dropzone animation (independent of the Page 8 chart).
 - This document — `docs/PAGE8_ENERGY_CONTOUR_CHATGPT_HANDOFF.md`.
 
 Give ChatGPT the raw URL of this file, or paste sections A and B directly into the chat.
