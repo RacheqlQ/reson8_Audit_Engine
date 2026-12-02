@@ -624,16 +624,31 @@ function checkerboardNovelty(similarity:number[][],index:number,halfWidth=2):num
  return sameCount&&crossCount?same/sameCount-cross/crossCount:0;
 }
 function buildPhraseSsm(features:number[][]):number[][]{return features.map(a=>features.map(b=>Math.max(0,1-cosineDistance(a,b))));}
-function phraseBoundaryCandidates(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0){
+function phraseBoundaryCandidates(
+ windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null|undefined,downbeatOffsetSeconds=0,kernelScale=1,thresholdScale=1
+){
  const hasConfirmedTempo=typeof tempoBpm==="number"&&Number.isFinite(tempoBpm)&&tempoBpm>=40&&tempoBpm<=220;
  const {phrases,phraseSeconds}=phraseGridFeatures(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
  if(phrases.length<3)return {phrases,phraseSeconds,boundaries:[] as number[]};
- const ssm=buildPhraseSsm(phrases.map(item=>item.features)),novelty=phrases.map((_,index)=>checkerboardNovelty(ssm,index,hasConfirmedTempo?2:4));
- const positive=novelty.filter(value=>value>0),threshold=Math.max(.015,median(positive)*.55),peaks:number[]=[];
- for(let i=1;i<phrases.length-1;i++)if(novelty[i]!>=threshold&&novelty[i]!>=novelty[i-1]!&&novelty[i]!>=novelty[i+1]!)peaks.push(i);
- const selected:number[]=[];
- const minSeparation=hasConfirmedTempo?1:4;
- for(const peak of peaks.sort((a,b)=>novelty[b]!-novelty[a]!))if(selected.every(existing=>Math.abs(existing-peak)>=minSeparation))selected.push(peak);
+ const ssm=buildPhraseSsm(phrases.map(item=>item.features));
+ const half8=Math.max(1,Math.round(8/Math.max(.5,phraseSeconds)*kernelScale));
+ const half16=Math.max(1,Math.round(16/Math.max(.5,phraseSeconds)*kernelScale));
+ const novelty8=phrases.map((_,index)=>checkerboardNovelty(ssm,index,half8));
+ const novelty16=phrases.map((_,index)=>checkerboardNovelty(ssm,index,half16));
+ const threshold8=Math.max(.015,median(novelty8.filter(value=>value>0))*.55*thresholdScale);
+ const threshold16=Math.max(.015,median(novelty16.filter(value=>value>0))*.55*thresholdScale);
+ const peaks:number[]=[];
+ for(let i=1;i<phrases.length-1;i++){
+  const peak8=novelty8[i]!>=threshold8&&novelty8[i]!>=novelty8[i-1]!&&novelty8[i]!>=novelty8[i+1]!;
+  const peak16=novelty16[i]!>=threshold16&&novelty16[i]!>=novelty16[i-1]!&&novelty16[i]!>=novelty16[i+1]!;
+  const adjacentScaleAgreement=(novelty8[i-1]!>=threshold8&&novelty16[i]!>=threshold16)||
+   (novelty8[i+1]!>=threshold8&&novelty16[i]!>=threshold16);
+  if((peak8&&peak16)||adjacentScaleAgreement)peaks.push(i);
+ }
+ const strength=(index:number)=>Math.min(novelty8[index]!,novelty16[index]!);
+ const selected:number[]=[],minSeparation=hasConfirmedTempo?1:Math.max(2,Math.round(4/Math.max(.5,phraseSeconds)));
+ for(const peak of peaks.sort((a,b)=>strength(b)-strength(a)))
+  if(selected.every(existing=>Math.abs(existing-peak)>=minSeparation))selected.push(peak);
  return {phrases,phraseSeconds,boundaries:selected.sort((a,b)=>a-b).map(index=>phrases[index]!.startSeconds)};
 }
 function hasTimbralEvidence(windows:AnalysisWindow[]):boolean{
@@ -649,9 +664,22 @@ function sectionSignature(windows:AnalysisWindow[]):number[]{
  const mfcc=Array.from({length:13},(_,i)=>mean(window=>window.mfcc?.[i]??0));
  const chroma=Array.from({length:12},(_,i)=>mean(window=>window.chroma[i]??0));
  const contrast=Array.from({length:6},(_,i)=>mean(window=>window.spectralContrast?.[i]??0));
- const vector=[...mfcc.map((value,index)=>value/(index===0?1000:150)),...chroma,...contrast.map(value=>value/40)];
+ const energy=mean(window=>Math.max(0,Math.min(1,(window.rmsDbfs+60)/60)));
+ const vocalDensity=mean(window=>window.vocalActivity?1:0);
+ const vector=[...mfcc.map((value,index)=>value/(index===0?1000:150)),...chroma,...contrast.map(value=>value/40),energy,vocalDensity];
  const norm=Math.sqrt(vector.reduce((sum,value)=>sum+value*value,0));
  return norm>EPSILON?vector.map(value=>value/norm):[];
+}
+function sectionSimilarity(left:number[],right:number[]):number{
+ if(!left.length||left.length!==right.length)return 0;
+ let best=1-cosineDistance(left,right);
+ // Chroma occupies signature bins 13..24. Rotate by ±1/±2 semitones to tolerate transposition.
+ for(let shift=-2;shift<=2;shift++){
+  const rotated=[...right];
+  for(let index=0;index<12;index++)rotated[13+index]=right[13+((index-shift+12)%12)]!;
+  best=Math.max(best,1-cosineDistance(left,rotated));
+ }
+ return best;
 }
 
 /**
