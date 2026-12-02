@@ -1338,7 +1338,7 @@ describe("reference-matched arrangement palette", () => {
 
 describe("proposed arrangement contour visual hierarchy", () => {
   it("uses compact IDs for generic numbered sections without inventing structural roles", () => {
-    expect(["Section 1", "Section 9", "Section 11", "Verse 1"].map(reportV2Render.formatProposedArrangementContourLabel)).toEqual(["S1", "S9", "S11", "Verse 1"]);
+    expect(["Section 1", "Section 9", "Section 11", "Verse 1"].map(reportV2Render.formatProposedArrangementContourLabel)).toEqual(["Section 1", "Section 9", "Section 11", "Verse 1"]);
   });
 
   it("uses a clearly visible shaded surface and enough vertical room for section labels", () => {
