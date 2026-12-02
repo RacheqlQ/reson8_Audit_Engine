@@ -17,6 +17,7 @@ export type InferredArrangementSection = {
   similarityScore?: number | null;
   boundaryAlignmentMethod?: string | null;
   boundaryAlignmentScore?: number | null;
+  perturbationAgreementScore?: number | null;
   status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
   reason?: string;
 };
