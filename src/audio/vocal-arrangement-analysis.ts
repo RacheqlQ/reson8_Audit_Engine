@@ -527,7 +527,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       quantizedPitch,
       instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
-    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?(stemRaw>=.3||instrumentPenalty<.18?"voice_like":"ambiguous_instrument"):"non_vocal";
+    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?(cueResult.contributions.stem>=.3||instrumentPenalty<.18?"voice_like":"ambiguous_instrument"):"non_vocal";
     const fusedScore=silent?0:cueResult.verdict==="VOICE"?Math.max(score,.9):cueResult.verdict==="VOICE_LIKE"?Math.max(score,.45):score;
     const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&instrumentPenalty>=.18;
     const rounded=(value:number)=>Number(value.toFixed(3));
