@@ -546,8 +546,11 @@ export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value
  if(points.length<4)return [];
  const sampleAt=(time:number):number|null=>{
   if(time<points[0]!.timeSeconds||time>points.at(-1)!.timeSeconds)return null;
-  let upper=1;while(upper<points.length&&points[upper]!.timeSeconds<time)upper++;
-  const left=points[Math.max(0,upper-1)]!,right=points[Math.min(points.length-1,upper)]!;
+  // Binary-search the adjacent source samples. A linear scan from the beginning
+  // for every 0.5 s output hop made large persisted series quadratic-time.
+  let low=0,high=points.length;
+  while(low<high){const middle=(low+high)>>>1;if(points[middle]!.timeSeconds<time)low=middle+1;else high=middle;}
+  const right=points[Math.min(points.length-1,low)]!,left=points[Math.max(0,low-1)]!;
   const span=right.timeSeconds-left.timeSeconds,fraction=span>0?(time-left.timeSeconds)/span:0;
   return left.value+(right.value-left.value)*fraction;
  };
