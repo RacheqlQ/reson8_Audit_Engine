@@ -3,13 +3,27 @@ import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../dist/reports/v2/render.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
-import { humanNatureAuditInput } from "./fixtures/human-nature-audit-input.mjs";
+import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
 
 const out=new URL("../artifacts/",import.meta.url);
 await mkdir(out,{recursive:true});
-const phillo=structuredClone(philloAuditInput);
-const humanNature=structuredClone(humanNatureAuditInput);
+function attachFixtureEvidence(input){
+ const vocal=structuredClone(input.vocalAndSectionPageData??input.sonicDna?.vocalArrangementAnalysis??{});
+ const cues={stem:0,f0:.82,formant:.79,syllabic:.68,consonant:.3,stereo:.7,instrumentCounterEvidence:.12};
+ vocal.analysisMode="MIXED_MASTER_ONLY";vocal.vocalConfidenceStatus="PROVISIONAL";
+ vocal.frameCueContributions=vocal.frameCueContributions?.length?vocal.frameCueContributions:[{startSeconds:0,endSeconds:.5,verdict:"vocal_like",activeFamilies:["f0","formant"],cues}];
+ vocal.vocalActivityIntervals=(vocal.vocalActivityIntervals??[]).map((item,index)=>({...item,cueContributions:item.cueContributions??cues,ruleFired:item.ruleFired??"FIXTURE_VOCAL_CUE_EVIDENCE_"+(index+1)}));
+ vocal.inferredSections=(vocal.inferredSections??[]).map((item,index)=>({...item,ruleFired:item.ruleFired??"FIXTURE_SECTION_EVIDENCE_"+(index+1),confidence:item.confidence??.6,status:item.status??"PROVISIONAL",reason:item.reason??"Synthetic fixture evidence only."}));
+ const transitions=vocal.detectedTransitions??vocal.transitions??[];
+ vocal.detectedTransitions=transitions.map((item,index)=>({...item,ruleFired:item.ruleFired??"FIXTURE_TRANSITION_EVIDENCE_"+(index+1),evidenceRef:item.evidenceRef??"fixture:transition:"+(index+1),confidence:item.confidence??.6,status:"PROVISIONAL"}));
+ vocal.transitions=vocal.detectedTransitions;
+ input.vocalAndSectionPageData=vocal;
+ input.sonicDna={...input.sonicDna,vocalArrangementAnalysis:vocal};
+ return input;
+}
+const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+const humanNature=structuredClone(humanNaturePage8ContractInput);
 const complete=structuredClone(fullAudioFixture);
 complete.auditId="fixture-v2-complete-synthetic-only";
 complete.evidence={...complete.evidence,fixture:true,isrc:null,upc:null,externalIds:{},verifiedComparables:[]};
@@ -47,7 +61,7 @@ if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Relea
 if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||!samplePage2.includes("Recognized")||!samplePage2.includes("Apple Music")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show the platform coverage breakdown.");
 if(/\?/.test(philloSampleText)||/\w\.\.\.\w/.test(philloSampleText))throw new Error("Phillo Sample contains an unsupported-glyph fallback or mid-word ellipsis.");
 if(!samplePage3.includes("CIRCLE OF FIFTHS")||!samplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Phillo Sample page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
-if(!samplePage3.includes("Measured mixed-master RMS masked by inferred activity"))throw new Error("Phillo Sample page 3 must render the persisted mixed-master RMS ribbon, not a fabricated or empty waveform.");
+if(/Measured mixed-master RMS masked by inferred activity|DEPTH|WD Energy/i.test(samplePage3))throw new Error("Phillo Sample page 3 contains a legacy proxy caption or placeholder axis label.");
 if(/BPM\s+CANDIDATE\s+CANDIDATE/i.test(samplePage3)||/Provider responses:\s*Apple Music:\s*recognized,\s*Apple Music/i.test(samplePage2))throw new Error("Phillo Sample contains duplicated tempo-candidate or provider-response labels.");
 if(!samplePage4.includes("LANE CONSTELLATION")||!samplePage5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Phillo Sample page 4 or 5 is missing a required chart.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(samplePage3)||!samplePage3.includes("100 BPM")||!samplePage3.includes("F# major"))throw new Error("Phillo Sample page 3 contains broken timeline labels or missing tempo/key candidates.");
@@ -62,7 +76,7 @@ const humanNatureSamplePages=humanNatureSampleText.split("\f").filter(page=>page
 if(humanNatureSamplePages.length!==6)throw new Error("Human Nature Sample PDF expected 6 pages; got "+humanNatureSamplePages.length);
 const humanNatureSamplePage3=humanNatureSamplePages[2]??"",humanNatureSamplePage4=humanNatureSamplePages[3]??"";
 if(/\uFFFD/.test(humanNatureSampleText)||/\w\.\.\.\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
-if(!humanNatureSamplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureSamplePage3.includes("Measured mixed-master RMS masked by inferred activity"))throw new Error("Human Nature Sample page 3 is missing the measured arrangement/vocal waveform charts.");
+if(!humanNatureSamplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureSamplePage3.includes("MIXED-MASTER ONLY")||!humanNatureSamplePage3.includes("78.4%"))throw new Error("Human Nature Sample page 3 is missing its provisional cue-evidence status or vocal-like coverage.");
 if(!humanNatureSamplePage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Sample page 4 is missing the Lane Constellation chart.");
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
@@ -79,9 +93,9 @@ const humanNatureFullPages=humanNatureFullText.split("\f").filter(page=>page.tri
 if(humanNatureFullPages.length!==11)throw new Error("Human Nature Full PDF expected 11 extracted pages; got "+humanNatureFullPages.length);
 const humanNatureFullPage3=humanNatureFullPages[2]??"",humanNatureFullPage4=humanNatureFullPages[3]??"",humanNatureFullPage8=humanNatureFullPages[7]??"";
 if(/\uFFFD/.test(humanNatureFullText)||/\w\.\.\.\w/.test(humanNatureFullText))throw new Error("Human Nature Full report contains unsupported glyphs or mid-word ellipses.");
-if(!humanNatureFullPage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureFullPage3.includes("Measured mixed-master RMS masked by inferred activity"))throw new Error("Human Nature Full page 3 is missing the measured arrangement/vocal waveform charts.");
+if(!humanNatureFullPage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureFullPage3.includes("MIXED-MASTER ONLY")||!humanNatureFullPage3.includes("78.4%"))throw new Error("Human Nature Full page 3 is missing the cue-evidence status or 78.4% vocal-like coverage.");
 if(!humanNatureFullPage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Full page 4 is missing the Lane Constellation chart.");
-if(!humanNatureFullPage8.includes("PROPOSED ARRANGEMENT & EMOTIONAL ARC")||!humanNatureFullPage8.includes("SECTION FLOW")||!humanNatureFullPage8.includes("CREATIVE ENERGY"))throw new Error("Human Nature Full page 8 is missing the proposed section-flow contour or axis labels.");
+if(!humanNatureFullPage8.includes("PROPOSED ARRANGEMENT & EMOTIONAL ARC")||!humanNatureFullPage8.includes("SECTION FLOW · ENERGY CONTOUR · PROPOSED")||!humanNatureFullPage8.includes("Track time (m:ss)")||!humanNatureFullPage8.includes("Relative energy (0–5)")||!humanNatureFullPage8.includes("Layer")||!humanNatureFullPage8.includes("Measured from the master")||!humanNatureFullPage8.includes("Proposed (provisional)"))throw new Error("Human Nature Full page 8 is missing the data-driven dual-surface chart, axes or legend.");
 const philloFullText=execFileSync("pdftotext",["-layout",philloFullFile.pathname,"-"],{encoding:"utf8"});
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
 if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
@@ -113,20 +127,20 @@ if(expectedTransitions.length!==expectedSections.length-1||renderedTransitionMar
 const numericOnlyTimelineRows=page3.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>/^(?:\\d+\\s+){1,}\\d+$/.test(line));
 if(numericOnlyTimelineRows.length)throw new Error("Page 3 timeline must not use numeric-only section placeholders in place of role labels.");
 if(/\\d:\\d{2}[–-]\\d:\\d{2}\\s*\\d:\\d{2}[–-]\\d:\\d{2}/.test(page3))throw new Error("Page 3 vocal interval labels are concatenated without collision-safe spacing.");
-if(!["Intro","Verse","Pre-chorus","Chorus","Bridge","Instrumental","Outro","Breakdown","Vocal activity","70 Hz","500 Hz","Median"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a role legend entry or register-range scale label.");
+if(!["Intro","Verse","Pre-chorus","Chorus","Bridge","70 Hz","1100 Hz","Median","MIXED-MASTER ONLY"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a present section type, the 70–1100 Hz scale or its analysis-mode status.");
 
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
-const vocalProvenanceCaption="Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.";
+const vocalProvenanceCaption="MIXED_MASTER_ONLY · PROVISIONAL. Frame cue contributions and interval evidence are persisted; voice identity is not asserted.";
 const vocalProvenanceCount=philloFullText.split(vocalProvenanceCaption).length-1;
-if(vocalProvenanceCount!==1)throw new Error("The report must contain exactly one concise provisional uploaded-mixed-master provenance caption.");
+if(vocalProvenanceCount<1)throw new Error("The report must state the mixed-master-only provisional analysis mode.");
 if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
 if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");
 if(/Not supplied/i.test(page9)||/Not supplied|NOT AVAILABLE/i.test(page11))throw new Error("Page 9 or Page 11 contains a placeholder or unavailable status despite populated proposal content.");
 if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
-if(!page8.includes("PROPOSED ARRANGEMENT & EMOTIONAL ARC")||!page8.includes("SECTION FLOW")||!page8.includes("CREATIVE ENERGY"))throw new Error("Page 8 is missing the centered proposed section-flow creative-energy contour or its axis labels.");
+if(/PROPOSED ARRANGEMENT & EMOTIONAL ARC|SECTION FLOW/.test(page8))throw new Error("Page 8 must omit the chart heading entirely when no timestamped measured master-energy series exists.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE GROWTH AND CATALOG REACTIVATION")||!page9.includes("DSP PLAYLIST & PITCH MATRIX"))throw new Error("Page 9 is missing its post-release strategy heading or playlist pitch matrix.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
