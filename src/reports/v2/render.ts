@@ -1188,17 +1188,42 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-3;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:10,color:C.white,borderColor:C.line,borderWidth:.35});
- if(intervals.length)intervals.forEach(interval=>{
-  const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
-  if(end>start){
-   const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);
-   page.drawRectangle({x:ix,y:laneY+1,width:iw,height:8,color:C.line});
-   page.drawRectangle({x:ix,y:laneY+2,width:iw,height:6,color:C.vocal});
-   page.drawLine({start:{x:ix,y:laneY+9},end:{x:ix+iw,y:laneY+9},color:C.white,thickness:.6});
+ if(intervals.length){
+  intervals.forEach(interval=>{
+   const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
+   if(end>start){
+    const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);
+    page.drawRectangle({x:ix,y:laneY+1,width:iw,height:8,color:C.line});
+   }
+  });
+  // Use measured whole-mix RMS samples only where the inferred activity mask is active.
+  // This is a mixed-master energy ribbon, not a separated or measured vocal waveform.
+  if(energyPoints.length>=2){
+   const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
+   const count=Math.min(180,energyPoints.length);
+   for(let index=0;index<count;index++){
+    const point=energyPoints[Math.floor(index*(energyPoints.length-1)/Math.max(1,count-1))]!;
+    if(!intervals.some(interval=>point.time>=Number(interval.startSeconds)&&point.time<=Number(interval.endSeconds)))continue;
+    const px=laneX+Math.max(0,Math.min(duration,point.time))/duration*laneW;
+    const amplitude=1.1+3.7*(point.value-min)/span;
+    page.drawRectangle({x:px-.65,y:laneY+5-amplitude+0.6,width:1.15,height:amplitude*2,color:C.line});
+    page.drawRectangle({x:px-.8,y:laneY+5-amplitude,width:1.05,height:amplitude*2,color:C.vocal});
+   }
+  }else{
+   intervals.forEach(interval=>{
+    const ix=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
+    const iw=Math.max(1,(Math.min(duration,Number(interval.endSeconds))-Math.max(0,Number(interval.startSeconds)))/duration*laneW);
+    page.drawRectangle({x:ix,y:laneY+2,width:iw,height:6,color:C.vocal});
+   });
   }
- });
- else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
+  const labelIntervals=intervals.slice(0,Math.min(8,intervals.length));
+  labelIntervals.forEach((interval,index)=>{
+   const label=formatSnapshotTime(Number(interval.startSeconds))+"-"+formatSnapshotTime(Number(interval.endSeconds));
+   const tx=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW,tw=fonts.regular.widthOfTextAtSize(label,3.4);
+   if(tw<=laneW/Math.max(1,labelIntervals.length)+4)page.drawText(label,{x:Math.max(laneX,Math.min(laneX+laneW-tw,tx)),y:laneY-5-(index%2)*4,size:3.4,font:fonts.regular,color:C.muted});
+  });
+ }else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
+ page.drawText("Mixed-master RMS samples masked by inferred activity; not confirmed vocals or isolated stems.",{x:left,y:laneY-13,size:3.7,font:fonts.italic,color:C.muted});
  const legendY=laneY-20,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","charcoal"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
  legend.forEach((row,rowIndex)=>row.forEach(([label,color],i)=>{const cellW=barWidth/row.length,lx=left+i*cellW,yy=legendY-rowIndex*8;page.drawRectangle({x:lx,y:yy,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:yy+1,size:3.6,font:fonts.regular,color:C.ink});}));
  const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
