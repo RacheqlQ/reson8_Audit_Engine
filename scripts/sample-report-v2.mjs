@@ -6,6 +6,16 @@ import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
 
+function assertNoTextOverlaps(pdfPath,pageNumber){
+ const html=execFileSync("pdftotext",["-f",String(pageNumber),"-l",String(pageNumber),"-bbox",pdfPath,"-"],{encoding:"utf8"});
+ const words=[...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)]
+  .map(match=>({x1:Number(match[1]),y1:Number(match[2]),x2:Number(match[3]),y2:Number(match[4]),text:match[5]}));
+ for(let i=0;i<words.length;i++)for(let j=i+1;j<words.length;j++){
+  const a=words[i]!,b=words[j]!;
+  if(Math.abs((a.y1+a.y2)/2-(b.y1+b.y2)/2)>3.5)continue;
+  if(Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)>.5)throw new Error("Page "+pageNumber+" overlapping text boxes: "+a.text+" / "+b.text);
+ }
+}
 const out=new URL("../artifacts/",import.meta.url);
 await mkdir(out,{recursive:true});
 function attachFixtureEvidence(input){
@@ -117,7 +127,7 @@ const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageDa
 const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,0.55);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
 const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
-const macroCount=(sectionGuide.match(/\bS\d+\s+/g)??[]).length;
+const macroCount=expectedSections.filter(section=>sectionGuide.includes(String(section.label))).length;
 const activityIntervalCount=Number(page3.match(/(\d+) activity interval\(s\)/i)?.[1]??0);
 const everySectionPrinted=expectedSections.every(section=>sectionGuide.includes(String(section.label)));
 if(macroCount!==expectedSections.length||!everySectionPrinted||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 must preserve every normalized vocal interval, section label and section-boundary transition, plus measured tempo/key candidates.");
@@ -164,3 +174,17 @@ if(!normalizedCover.includes("96 BPM")||confirmedCount<2)throw new Error("Full-r
 if(!normalizedCover.includes("Confirmed: A minor"))throw new Error("Full-report cover must show the confirmed consensus-stabilized key.");
 if(fullText.toUpperCase().includes("EVIDENCE LEDGER AND SCORECARD"))throw new Error("The removed evidence ledger and scorecard page must not be rendered.");
 process.stdout.write("v2-complete-synthetic-full: "+fullPdf.getPageCount()+" pages; cover tempo/key confirmations and removed-page contract verified.\n");
+
+// Rasterise and inspect the accepted Human Nature page 3 and page 8 layouts.
+const renderedDir=new URL("../artifacts/rendered-pages/",import.meta.url);
+await mkdir(renderedDir,{recursive:true});
+for(const pageNumber of [3,8]){
+ assertNoTextOverlaps(humanNatureFullFile.pathname,pageNumber);
+ execFileSync("pdftoppm",["-f",String(pageNumber),"-l",String(pageNumber),"-png","-r","130","-singlefile",humanNatureFullFile.pathname,new URL("page-"+pageNumber,renderedDir).pathname]);
+}
+const page8ContractText=humanNatureFullPage8;
+const requiredLabels=humanNaturePage8ExpectedSections.map(section=>section.label);
+if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8ContractText.includes(label)))throw new Error("The Human Nature page 3/page 8 report text is missing a persisted section label.");
+if(!page8ContractText.includes("TRANSITION RETENTION")||!page8ContractText.includes("Best energy-carrying transitions")&&!page8ContractText.includes("No transition met both provisional retention"))throw new Error("Page 8 is missing the measured transition-retention summary.");
+if(/Confirm this item against source records before external outreach|\\bDEPTH\\b|WD Energy|CREATIVE ENERGY|S1…S9/i.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
+process.stdout.write("Human Nature page 3 and page 8: rasterised at 130 dpi; text-box overlap and section-label checks passed.\\n");
