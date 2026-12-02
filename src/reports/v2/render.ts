@@ -657,7 +657,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const firstKey=rec(candidates[0]),key=firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":str(rec(audio.tonalResolution).tonic,"key candidate not established");
  const orderedNames=sections.map(section=>section.label);
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
-  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.08
+  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.08
  }):null;
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
@@ -735,7 +735,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // The chart and its heading are both omitted when measured master energy is absent.
  if(!model.original.available||model.original.points.length<2)return 0;
  const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=128;
- const depthX=-30,depthY=18;
+ const depthX=-68,depthY=40;
  const project=(progress:number,energy:number,depth:number)=>({
   x:originX+progress*scaleX+depth*depthX,
   y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
@@ -777,7 +777,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("Relative energy (0–5)",{x:x-1,y:flTop.y+8,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Relative energy (0–5)",{x:M-10,y:flTop.y+8,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Track time (m:ss)",{x:originX+scaleX/2-29,y:originY-23,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Layer",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
  const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
