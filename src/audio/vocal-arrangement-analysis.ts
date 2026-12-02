@@ -524,7 +524,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
     let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?"ambiguous_instrument":"non_vocal";
-    const fusedScore=silent?0:cueResult.verdict==="VOICE"?Math.max(score,.65):cueResult.verdict==="VOICE_LIKE"?Math.max(score,.45):score;
+    const fusedScore=silent?0:cueResult.verdict==="VOICE"?Math.max(score,.9):cueResult.verdict==="VOICE_LIKE"?Math.max(score,.45):score;
     const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&instrumentPenalty>=.18;
     const rounded=(value:number)=>Number(value.toFixed(3));
     return {
@@ -561,12 +561,13 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  for(let index=0;index<windows.length;index++){
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
   const row=states.map((state,stateIndex)=>{
-   const thresholdPenalty=state==="vocal_like"&&active<2?3.5:state==="vocal_like"&&item.score<.6?1.2:
+   const multiCueVoice=active>=2&&item.score>=.6;
+   const thresholdPenalty=state==="vocal_like"&&!multiCueVoice?3.5:
     state==="non_vocal"&&item.score>.6?.7:state==="ambiguous_instrument"&&item.score<.4?.5:0;
    const emission=(item.score-targets[stateIndex]!)**2*3+thresholdPenalty;
    if(index===0)return emission;
    const previous=costs[index-1]!;
-   const candidates=states.map((prior,priorIndex)=>previous[priorIndex]!+(prior===state?0:prior==="non_vocal"&&state==="vocal_like"?.55:.24));
+   const candidates=states.map((prior,priorIndex)=>previous[priorIndex]!+(prior===state?0:state==="vocal_like"&&multiCueVoice?.08:prior==="non_vocal"&&state==="vocal_like"?.55:.24));
    const best=candidates.reduce((winner,value,i)=>value<candidates[winner]!?i:winner,0);
    back[index]??=[];
    back[index]![stateIndex]=best;
@@ -898,7 +899,9 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   if(item.activity<.08){
    const distinctInstrumental=item.index>1&&item.index<entries.length-2&&item.section.endSeconds-item.section.startSeconds>=8&&Math.max(prevDistance,nextDistance)>=.28;
    if(item.section.endSeconds-item.section.startSeconds>=8)item.section.label=distinctInstrumental?"Interlude":lowerThanNeighbours?"Breakdown":"Instrumental";
-  }else if(item.index>1&&item.index<entries.length-2&&entries.slice(0,item.index).filter(entry=>/^Chorus(?:\\s|$)/i.test(entry.section.label)).length>=2&&Math.max(prevDistance,nextDistance)>=.2){
+  }else if(item.index>1&&item.index<entries.length-2&&
+    entries.slice(0,item.index).filter(entry=>/^Chorus(?:\\s|$)/i.test(entry.section.label)).length>=2&&
+    !repeated.some(cluster=>cluster.items.some(entry=>entry.index===item.index))&&item.signature.length>0){
    item.section.label="Bridge";
   }else if(next&&/^Chorus(?:\s|$)/i.test(next.section.label)&&
     item.section.endSeconds-item.section.startSeconds>=4&&item.section.endSeconds-item.section.startSeconds<=16&&
@@ -1296,7 +1299,6 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralBandEnergy:window.spectralBandEnergy??null,
     consonantBurstScore:window.consonantBurstScore??null,
     stereoCenteringScore:window.stereoCenteringScore??null,
-    vibratoHz:window.vibratoHz??null,
     mfcc:window.mfcc??null,
     f0Hz:pitchByIndex.get(index)??null,
     vibratoHz:vibratoByIndex.get(index)??null
