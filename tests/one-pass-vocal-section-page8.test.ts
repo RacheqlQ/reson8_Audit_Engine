@@ -66,6 +66,10 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(peak.progress * duration).toBeGreaterThanOrEqual(finalChorus.startSeconds);
     expect(peak.progress * duration).toBeLessThanOrEqual(finalChorus.endSeconds);
     expect(model.suggested.sections.map(section => section.label)).toEqual(humanNaturePage8ExpectedSections.map(section => section.label));
+    expect(model.suggested.sections.find(section=>section.label==="Final Chorus")?.ruleFired)
+      .toBe("FINAL_CHORUS_AT_LEAST_STRONGEST_EARLIER_CHORUS");
+    expect(model.suggested.sections.find(section=>section.label==="Outro")?.ruleFired)
+      .toBe("OUTRO_DECAYS_FROM_PREVIOUS_SECTION");
     expect(model.transitions.transitions).toHaveLength(8);
     expect(model.provenance).toContain("3 s RMS window");
   });
