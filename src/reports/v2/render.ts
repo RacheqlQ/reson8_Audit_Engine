@@ -1728,7 +1728,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
  page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
- if(energyPoints.length<2)page.drawText("Timestamped RMS envelope unavailable; no waveform is inferred.",{x:left,y:sectionY-29,size:3.5,font:fonts.italic,color:C.muted});
+ // No timestamped series: omit the waveform and its redundant note; no placeholder is rendered.
  // One compact, fixed-order legend row; only section types present in this track are shown.
  const legendTypes=[
   {type:"intro",label:"Intro"},{type:"verse",label:"Verse"},{type:"preChorus",label:"Pre-chorus"},
@@ -1840,7 +1840,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
   if(low!==null&&high!==null){
    const medianHz=pitch===null?(low+high)/2:pitch;
-   page.drawText("F0 search range 70 Hz–1100 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz",
+   page.drawText("F0 search range 70 Hz–1100 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz · MIXED-MASTER ONLY",
     {x:left,y:metricsY-12,size:3.9,font:fonts.regular,color:C.muted});
   }
   return height;
