@@ -75,6 +75,33 @@ describe("PDF text normalization regressions", () => {
 });
 
 describe("evidence-led proposed arrangement contour", () => {
+  it("finds measured RMS nested in persisted vocal analysis when the page projection omits it", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      vocalArrangementAnalysis: {
+        energyOverTime: [
+          { timeSeconds: 5, value: -30 },
+          { timeSeconds: 15, value: -10 },
+          { timeSeconds: 25, value: -25 },
+        ],
+      },
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+        { index: 2, label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true },
+        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
+      ],
+      vocalActivityIntervals: [],
+    };
+    const proposal = reportV2Render.buildProposedArrangement(input);
+    expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
+    expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
+    expect(proposal.summary).toMatch(/one-second RMS dBFS relative energy envelope/i);
+  });
+
   it("uses a clearly provisional role-based contour when no measured RMS series is available", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
