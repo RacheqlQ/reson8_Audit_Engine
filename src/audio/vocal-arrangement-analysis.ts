@@ -65,7 +65,7 @@ export type VocalArrangementAnalysis = {
   vocalMedianF0Hz: number | null;
   vocalF0RangeHz: { p10: number; p90: number } | null;
   vocalActivityIntervals: VocalActivityInterval[];
-  frameCueContributions: Array<{startSeconds:number;endSeconds:number;verdict:string;activeFamilies:string[];cues:Record<string,number>}>;
+  frameCueContributions: Array<{startSeconds:number;endSeconds:number;verdict:string;activeFamilies:string[];cues:Record<string,number>;vibratoHz:number|null}>;
   analysisMode: "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
   vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED";
   arrangementForm: {status:"VERSE_CHORUS"|"NOT_VERSE_CHORUS"|"UNDETERMINED";reason:string};
