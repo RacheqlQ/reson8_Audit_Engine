@@ -74,6 +74,57 @@ describe("PDF text normalization regressions", () => {
   });
 });
 
+describe("Page 8 dual energy contour model", () => {
+  it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+    if (input.sonicDna.vocalFeatures) delete input.sonicDna.vocalFeatures.energyOverTime;
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true },
+        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true },
+        { index: 3, label: "Chorus", startSeconds: 45, endSeconds: 75, provisional: true },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.original.points).toEqual([]);
+    expect(model.suggested.sections.map((section: any) => section.label))
+      .toEqual(["Intro", "Verse 1", "Chorus"]);
+    expect(model.suggested.sections).toHaveLength(3);
+  });
+
+  it("normalizes only persisted measured energy into the 0–5 WD axis and keeps the proposal distinct", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      energyOverTime: [
+        { timeSeconds: 5, value: -30 },
+        { timeSeconds: 15, value: -10 },
+        { timeSeconds: 25, value: -25 },
+      ],
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+        { index: 2, label: "Chorus", startSeconds: 10, endSeconds: 20, provisional: true },
+        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.original.points.length).toBeGreaterThanOrEqual(3);
+    expect(model.original.points.every((point: any) => point.energy >= 0 && point.energy <= 5)).toBe(true);
+    expect(model.suggested.sections).toHaveLength(3);
+    expect(model.original.points).not.toEqual(model.suggested.points);
+    expect(model.provenance).toMatch(/measured.*proposed/i);
+  });
+});
+
 describe("evidence-led proposed arrangement contour", () => {
   it("finds measured RMS nested in persisted vocal analysis when the page projection omits it", () => {
     const input = structuredClone(philloAuditInput) as any;
