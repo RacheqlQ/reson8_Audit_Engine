@@ -188,6 +188,7 @@ function evaluateVocalFixture(name, samples, expectedVoiceIntervals, expectedCla
     name, expectedClass, predictedClass, analysisMode: analysis.analysisMode,
     analysisStatus: analysis.analysisStatus, analysisReason: analysis.analysisReason,
     vocalFrameCount: frames.length, vocalFrameF1: f1(fused), confusionMatrix: fused,
+    perturbationAgreement: analysis.perturbationAgreement,
     cueMetrics, runtimeMs, heapDeltaBytes: after.heapUsed - before.heapUsed, peakRssBytes: after.rss,
     sectionCount: analysis.inferredSections?.length ?? 0,
     inferredSections: analysis.inferredSections ?? [],
@@ -222,7 +223,6 @@ const arrangement = makeArrangementFixture();
 const arrangementResult = evaluateVocalFixture("six-section-arrangement", arrangement.samples, [[8, 40]], "mixed");
 const predictedBoundaries = (arrangementResult.inferredSections ?? []).slice(1).map(section => section.startSeconds);
 const truthBoundaries = arrangement.sections.slice(1).map(section => section.startSeconds);
-const allFrames = adversarialResults.flatMap(result => result.cueMetrics);
 const vocalAnalysis = {
   evaluationType: "pure-synthesis-vocal-section-and-arrangement",
   copyrightedAudioIncluded: false,
@@ -232,6 +232,7 @@ const vocalAnalysis = {
   sixSectionArrangement: {
     expectedSections: arrangement.sections,
     inferredSections: arrangementResult.inferredSections,
+    perturbationAgreement: arrangementResult.perturbationAgreement,
     boundaryFMeasure: {
       tolerance500ms: boundaryMetrics(predictedBoundaries, truthBoundaries, 0.5),
       tolerance3s: boundaryMetrics(predictedBoundaries, truthBoundaries, 3),
