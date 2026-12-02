@@ -338,6 +338,20 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
   {label:"LOUDNESS / SIGNAL",value:loudness,provenance}
  ];
 }
+function proposedRoleIntensity(label:string,index:number,total:number):number{
+ // A role-based creative suggestion is used only when no measured RMS series
+ // exists. It is a drawing coordinate, not an inferred or measured audio metric.
+ if(/final chorus/i.test(label))return .96;
+ if(/chorus|hook|refrain/i.test(label))return .84;
+ if(/pre[ -]?chorus|build/i.test(label))return .72;
+ if(/bridge/i.test(label))return .64;
+ if(/verse/i.test(label))return .56;
+ if(/intro|opening/i.test(label))return .32;
+ if(/outro|ending|coda/i.test(label))return .42;
+ if(/breakdown|drop/i.test(label))return .38;
+ if(/instrumental|interlude|solo/i.test(label))return .48;
+ return total>1?.42+.12*Math.sin(Math.PI*index/(total-1)):.5;
+}
 export function buildProposedArrangement(input:AuditReportInput,chartSeries?:TimedPoint[]|null):{summary:string;segments:ProposedArrangementSegment[]}{
  const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
  const lane=str(evidence.genre,str(position.primaryLane,"genre lane to validate"));
@@ -363,7 +377,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const rawEnergy=sectionSamples.length?sectionSamples.reduce((sum,item)=>sum+item.value,0)/sectionSamples.length:nearest?.value??null;
   const energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
   const hasVocalCue=intervals.some(item=>Number(item.startSeconds)<end&&Number(item.endSeconds)>start);
-  const intensity=Math.max(.15,Math.min(1,energyLevel??.5)),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
+  const intensity=Math.max(.15,Math.min(1,energyLevel??proposedRoleIntensity(label,index,arrangementLabels.length))),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
   const emotion=energyLevel===null?"Dynamics not measured · creative contour only":energyLevel>=.8?"Peak energy / payoff":delta>=.12?"Building anticipation / lift":delta<=-.12?"Release / breathing space":energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space"):(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
   return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementSectionColor(label,index)};
@@ -383,7 +397,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
-function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
+function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,hasMeasuredEnergy=false):number{
  const x=M+12,width=W-2*M-24;
  page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
  page.drawText("PROPOSED · INFERRED CREATIVE CONTOUR",{x:x+width-142,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
@@ -436,7 +450,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  });
  page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-17,size:3.8,font:fonts.bold,color:C.teal});
  page.drawText("SECTION FLOW →",{x:x+width-58,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
- page.drawText("Proposed creative intensity only; not measured energy or automated emotion recognition.",{x,y:baseY-25,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText(hasMeasuredEnergy?"Measured RMS informs relative section shape; the contour remains a proposed creative interpretation, not emotion recognition.":"Role-based creative proposal only; no timestamped RMS series persisted.",{x,y:baseY-25,size:3.6,font:fonts.italic,color:C.muted});
  return Math.max(78,top-(baseY-30));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
@@ -1682,7 +1696,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
-    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts);y-=barHeight+5;}
+    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts,data.energySeries!==null);y-=barHeight+5;}
    }
    if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
