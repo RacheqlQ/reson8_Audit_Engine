@@ -1084,7 +1084,8 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===1){
    const audio=rec(input.sonicDna),persisted=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis);
-   const sections=normalizeArrangementSections(intelligence.vocalCadence.inferredSections.length?intelligence.vocalCadence.inferredSections:arr(persisted.inferredSections));
+   const persistedSections=arr(persisted.inferredSections);
+   const sections=normalizeArrangementSections(persistedSections.length?persistedSections:intelligence.vocalCadence.inferredSections);
    if(sections.length)answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
