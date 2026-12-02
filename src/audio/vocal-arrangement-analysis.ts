@@ -425,6 +425,14 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const confidence=clamp(finiteValue(win.f0Confidence)?win.f0Confidence:.65,0,1);
     const vibratoHz=finiteValue(win.vibratoHz)?win.vibratoHz:null;
     const hasVibrato=vibratoHz!==null&&vibratoHz>=4&&vibratoHz<=8;
+    // Adjacent FFT hops are only ~12 ms apart and understate a real sung
+    // contour. Measure robust pitch excursion across a wider local context.
+    const pitchNeighborhood=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9))
+      .map(item=>finiteValue(item.f0Hz)&&item.f0Hz>=minF0Hz&&item.f0Hz<=maxF0Hz?midi(item.f0Hz):null)
+      .filter((value):value is number=>value!==null);
+    const localPitchRange= pitchNeighborhood.length>=4
+      ?(percentile(pitchNeighborhood,.9)??0)-(percentile(pitchNeighborhood,.1)??0):0;
+    const coherentPitchMotion=hasVibrato||localPitchRange>=.35;
     const f0Smoothness=f0InRegister
       ?pitchSteps.length?clamp((avgStep<=maxStepSemitones?1-(avgStep/(maxStepSemitones*1.35))*.45:Math.max(0,.55-(avgStep-maxStepSemitones)*.12))*(.5+.5*confidence),0,1)
       :.45*confidence
@@ -504,9 +512,9 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // corroborates articulation; this trajectory survives whole-mix masking better
     // than broadband RMS while remaining distinct from the contrast feature itself.
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
-      pitchMotion>=.1&&localContrastMotion>=.65&&flux>=.03&&
+      coherentPitchMotion&&localContrastMotion>=.65&&flux>=.03&&
       (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
-    const pitchShapeCorroboration=f0InRegister&&pitchMotion>=.1&&
+    const pitchShapeCorroboration=f0InRegister&&coherentPitchMotion&&
       (spectralShapeMotion>=.3||spectralBandMotion>=.25);
     const corroboratedArticulation=directMod>=.18||pitchShapeCorroboration||contrastFormantMotion;
     let instrumentPenalty=0;
@@ -514,10 +522,10 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
     // is not syllabic articulation and must not turn a sustained instrument into vocals.
     if(harmonicity>=.9&&f0Smoothness>=.6&&directMod<.18&&steadyEnvelope&&
-      !(f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4)&&
+      !(f0InRegister&&coherentPitchMotion&&spectralShapeMotion>=.4)&&
       !contrastFormantMotion)instrumentPenalty+=.35;
     if(harmonicity>=.72&&flux<.01&&directMod<.18&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
-    const quantizedPitch=win.quantizedPitch??(f0InRegister&&pitchMotion<.05&&!hasVibrato);
+    const quantizedPitch=win.quantizedPitch??(f0InRegister&&!coherentPitchMotion);
     // Stable note centres are counter-evidence only when there is no measured
     // syllabic articulation; sustained sung vowels can be pitch-stable while
     // carrying clear 2–8 Hz syllable/envelope movement.
@@ -545,7 +553,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     // A moving, continuous F0 contour plus measured 2–8 Hz articulation is two
     // independent cues and may remain VOICE under the provisional mixed-master rule.
     const pitchAndEnvelopeOnly=cueResult.activeFamilies.includes("f0")&&cueResult.activeFamilies.includes("syllabic")&&
-      pitchMotion<.1&&!cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&cueResult.contributions.stem<.3;
+      !coherentPitchMotion&&!cueResult.activeFamilies.includes("formant")&&!cueResult.activeFamilies.includes("consonant")&&cueResult.contributions.stem<.3;
     let verdict:VocalWindowVerdict=pitchAndEnvelopeOnly?"ambiguous_instrument":
       cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?
       (cueResult.contributions.stem>=.3||cueResult.activeFamilies.includes("formant")||
