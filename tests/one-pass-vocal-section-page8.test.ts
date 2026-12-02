@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   normalizeMeasuredEnergySeries,
+  buildThreeSecondRmsSeries,
+  buildPage8EnergyContourModel,
   projectEnergySurface,
   calculateTransitionRetention,
 } from "../src/reports/v2/render.js";
 import { classifyVocalCueFamilies } from "../src/audio/vocal-arrangement-analysis.js";
+import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
   it("uses p5/p95 percentile scaling so digital-silence outliers cannot flatten the master contour", () => {
@@ -22,6 +25,29 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(variance).toBeGreaterThan(0.7);
   });
 
+
+  it("rebuilds legacy timestamped master RMS into a 3-second window at 0.5-second hops", () => {
+    const source = Array.from({ length: 21 }, (_, index) => ({ timeSeconds: index, value: -30 + index * 0.2 }));
+    const windows = buildThreeSecondRmsSeries(source);
+    expect(windows.length).toBeGreaterThan(20);
+    expect(windows[0]!.timeSeconds).toBe(1.5);
+    expect(windows[1]!.timeSeconds - windows[0]!.timeSeconds).toBeCloseTo(0.5, 6);
+    expect(windows.every(point => Number.isFinite(point.value))).toBe(true);
+  });
+
+  it("uses the sanitized nine-section Human Nature fixture and places the proposed maximum in Final Chorus", () => {
+    const model = buildPage8EnergyContourModel(humanNaturePage8ContractInput);
+    expect(model.original.available).toBe(true);
+    expect(model.original.points.length).toBeGreaterThan(400);
+    const finalChorus = humanNaturePage8ExpectedSections.find(section => section.label === "Final Chorus")!;
+    const duration = 247.6;
+    const peak = model.suggested.points.reduce((best, point) => point.energy > best.energy ? point : best, model.suggested.points[0]!);
+    expect(peak.progress * duration).toBeGreaterThanOrEqual(finalChorus.startSeconds);
+    expect(peak.progress * duration).toBeLessThanOrEqual(finalChorus.endSeconds);
+    expect(model.suggested.sections.map(section => section.label)).toEqual(humanNaturePage8ExpectedSections.map(section => section.label));
+    expect(model.transitions.transitions).toHaveLength(8);
+    expect(model.provenance).toContain("3 s RMS window");
+  });
   it("projects a 200 by 8 cosine-tapered ribbon in an actual oblique three-axis coordinate system", () => {
     const series = Array.from({ length: 201 }, (_, index) => ({
       progress: index / 200,
