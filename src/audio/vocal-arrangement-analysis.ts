@@ -219,6 +219,9 @@ export interface AudioAnalysisWindow {
   spectralFlux?: number | null; spectralContrast?: number | null; spectralContrastSpread?: number | null; spectralBandEnergy?: number[] | null; mfcc?: number[] | null; f0Hz?: number | null;
   f0Confidence?: number | null; syllabicModulationHz?: number | null;
   syllabicModulationDepth?: number | null; transientRatio?: number | null;
+  stemEnergyRatio?: number | null; instrumentalLeakageRatio?: number | null;
+  formantMotion?: number | null; consonantBurstScore?: number | null;
+  stereoCenteringScore?: number | null; quantizedPitch?: boolean;
 }
 export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vocal";
 export interface ScoredVocalWindow {
@@ -439,21 +442,71 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
   });
 }
 
+/** Three-state Viterbi smoothing with 0.6-on / 0.4-off hysteresis and minimum 0.5 s VOICE runs. */
+export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow[]{
+ if(!windows.length)return [];
+ const states:VocalWindowVerdict[]=["non_vocal","ambiguous_instrument","vocal_like"];
+ const targets=[.12,.5,.86];
+ const costs:Array<number[]>=[];
+ const back:Array<number[]>=[];
+ for(let index=0;index<windows.length;index++){
+  const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
+  const row=states.map((state,stateIndex)=>{
+   const thresholdPenalty=state==="vocal_like"&&active<2?3.5:state==="vocal_like"&&item.score<.6?1.2:
+    state==="non_vocal"&&item.score>.6?.7:state==="ambiguous_instrument"&&item.score<.4?.5:0;
+   const emission=(item.score-targets[stateIndex]!)**2*3+thresholdPenalty;
+   if(index===0)return emission;
+   const previous=costs[index-1]!;
+   const candidates=states.map((prior,priorIndex)=>previous[priorIndex]!+(prior===state?0:prior==="non_vocal"&&state==="vocal_like"?.55:.24));
+   const best=candidates.reduce((winner,value,i)=>value<candidates[winner]!?i:winner,0);
+   back[index]??=[];
+   back[index]![stateIndex]=best;
+   return candidates[best]!+emission;
+  });
+  costs.push(row);
+ }
+ let stateIndex=costs[costs.length-1]!.reduce((winner,value,index)=>value<costs[costs.length-1]![winner]!?index:winner,0);
+ const path=new Array<number>(windows.length);
+ for(let index=windows.length-1;index>=0;index--){path[index]=stateIndex;stateIndex=index>0?(back[index]?.[stateIndex]??0):0;}
+ const output=windows.map((item,index)=>{
+  let state=states[path[index]!]!;
+  const previous=index>0?states[path[index-1]!]!:"non_vocal";
+  if(previous==="vocal_like"&&item.score>=.4&&item.activeCueFamilies.filter(name=>name!=="stem").length>=2)state="vocal_like";
+  else if(state==="vocal_like"&&item.score<.4)state="ambiguous_instrument";
+  return {...item,verdict:state,classification:state};
+ });
+ let start=0;
+ while(start<output.length){
+  if(output[start]!.verdict!=="vocal_like"){start++;continue;}
+  let end=start+1;
+  while(end<output.length&&output[end]!.verdict==="vocal_like")end++;
+  const duration=output[end-1]!.endSec-output[start]!.startSec;
+  if(duration<.5)for(let index=start;index<end;index++){output[index]!.verdict="ambiguous_instrument";output[index]!.classification="ambiguous_instrument";}
+  start=end;
+ }
+ return output;
+}
 /** Merge only vocal-like windows; short gaps are treated as breath/syllable joins, long pauses split phrases. */
 export function refineVocalPhrases(
-  windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict">>,durationSeconds:number,options:VocalPhraseOptions={}
+  windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict"|"cueContributions">>,durationSeconds:number,options:VocalPhraseOptions={}
 ):VocalActivityInterval[]{
-  const mergeGap=Math.max(0,options.mergeGapSeconds??.55),minimum=Math.max(0,options.minimumPhraseSeconds??.35);
+  const mergeGap=Math.max(0,options.mergeGapSeconds??.4),minimum=Math.max(0,options.minimumPhraseSeconds??.5);
   const active=windows.filter(w=>w.verdict==="vocal_like"&&Number.isFinite(w.startSec)&&Number.isFinite(w.endSec)&&w.endSec>w.startSec)
     .sort((a,b)=>a.startSec-b.startSec);
-  const phrases:VocalActivityInterval[]=[];
+  const phrases:Array<VocalActivityInterval & {cueSums:Record<string,number>;cueCount:number}>=[];
   for(const item of active){
     const start=Math.max(0,item.startSec),end=Math.min(durationSeconds,item.endSec),previous=phrases[phrases.length-1];
     if(end<=start)continue;
     if(previous&&start-previous.endSeconds<=mergeGap)previous.endSeconds=Math.max(previous.endSeconds,end);
-    else phrases.push({startSeconds:start,endSeconds:end});
+    else phrases.push({startSeconds:start,endSeconds:end,cueSums:{},cueCount:0});
+    const target=phrases[phrases.length-1]!;
+    for(const [key,value] of Object.entries(item.cueContributions??{}))target.cueSums[key]=(target.cueSums[key]??0)+value;
+    target.cueCount++;
   }
-  return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum);
+  return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum).map(({cueSums,cueCount,...interval})=>({
+   ...interval,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES",
+   cueContributions:Object.fromEntries(Object.entries(cueSums).map(([key,value])=>[key,Number((value/Math.max(1,cueCount)).toFixed(3))]))
+  }));
 }
 
 export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 0.55): VocalActivityInterval[] {
@@ -815,7 +868,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
-    vocalActivityIntervals: [], energyOverTime: [],
+    vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL", energyOverTime: [],
     inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
@@ -847,7 +900,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
     Math.floor(index*(windows.length-1)/Math.max(1,Math.min(MAX_PITCH_FRAMES,windows.length)-1)));
   const sampledPitchByIndex=new Map<number,number>();
-  for(const index of sampledIndices){const hz=frameF0(mono,index*HOP_SIZE,rate);if(hz!==null&&hz>=70&&hz<=500)sampledPitchByIndex.set(index,hz);}
+  for(const index of sampledIndices){const hz=frameF0(mono,index*HOP_SIZE,rate);if(hz!==null&&hz>=70&&hz<=1100)sampledPitchByIndex.set(index,hz);}
   // Pitch extraction is intentionally bounded, but the scorer operates on every
   // FFT hop. Interpolate only across short, supported gaps so neighboring-window
   // continuity sees the measured contour instead of treating unsampled hops as
@@ -878,12 +931,13 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     mfcc:window.mfcc??null,
     f0Hz:pitchByIndex.get(index)??null
   })));
+  scored=smoothVocalStates(scored);
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
   const activeIndices=windows.map((window,index)=>window.vocalActivity?index:-1).filter(index=>index>=0);
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
-  const intervals=refineVocalPhrases(scored,durationSeconds,{mergeGapSeconds:.55,minimumPhraseSeconds:.35});
+  const intervals=refineVocalPhrases(scored,durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
   const activeWindowCount=activeIndices.length;
   const ambiguousWindowCount=scored.filter(item=>item.verdict==="ambiguous_instrument").length;
   const signalActivityWindowCount=activeWindowCount+ambiguousWindowCount;
@@ -906,15 +960,21 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalMedianF0Hz: vocalMedianF0Hz === null ? null : Number(vocalMedianF0Hz.toFixed(1)),
     vocalF0RangeHz: f0Range,
     vocalActivityIntervals: intervals,
+    frameCueContributions:scored.map((item,index)=>({
+      startSeconds:item.startSec,endSeconds:item.endSec,verdict:item.verdict,
+      activeFamilies:item.activeCueFamilies,
+      cues:item.cueContributions
+    })),
+    analysisMode:"MIXED_MASTER_ONLY",vocalConfidenceStatus:"PROVISIONAL",
     energyOverTime: buildMeasuredEnergyEnvelope(windows),
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: (activeWindowCount>0
-      ? "Percentage counts windows classified vocal_like by a composite mixed-master score using band salience, harmonicity, modulation, pitch motion and spectral shape; it is not a calibrated probability of human vocals."
+      ? "MIXED_MASTER_ONLY / PROVISIONAL. Frame-level F0, spectral-envelope, syllabic-modulation and instrument-counter-evidence contributions are persisted; no vocal stem was available, so this is not a confirmed human-voice classification."
       : ambiguousWindowCount>0
-        ? "Ambiguous instrument-overlap activity was detected in the mixed-master vocal band; this is not a calibrated probability of human vocals, is excluded from vocal-like intervals, and human vocal presence remains undetermined."
-        : "Low composite vocal-like activity was detected; no windows exceeded the provisional threshold, and human vocal presence remains undetermined."),
+        ? "MIXED_MASTER_ONLY / PROVISIONAL. Ambiguous instrument-overlap activity was detected; no stem was available and human vocal presence remains undetermined."
+        : "MIXED_MASTER_ONLY / PROVISIONAL. No independent vocal cue families exceeded the thresholds; human vocal presence remains undetermined."),
     labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
     limitations: [
       "Vocal-band activity and 70–500 Hz F0 candidates are inferred from the mixed uploaded master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
