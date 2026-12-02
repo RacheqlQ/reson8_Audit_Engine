@@ -154,7 +154,7 @@ describe("Page 8 measured/proposed energy contract", () => {
     }));
     const surface = projectEnergySurface(series, {
       originX: 100, originY: 80, scaleX: 400, scaleY: 70,
-      depthX: -36, depthY: 22, samples: 200, depthRows: 8,
+      depthX: -68, depthY: 40, samples: 200, depthRows: 8,
     });
     expect(surface.rows).toHaveLength(8);
     expect(surface.rows.every(row => row.length === 201)).toBe(true);
@@ -163,6 +163,8 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(surface.rows[3]![144]!.energy).toBeGreaterThan(2);
     expect(surface.rows[3]![100]!.x).not.toBe(surface.rows[3]![100]!.progress * 400 + 100);
     expect(surface.rows[3]![100]!.y).not.toBe(80 + surface.rows[3]![100]!.energy * 14);
+    const projectedRibbonDepth=Math.hypot(surface.rows[7]![100]!.x-surface.rows[0]![100]!.x,surface.rows[7]![100]!.y-surface.rows[0]![100]!.y);
+    expect(projectedRibbonDepth).toBeGreaterThan(6);
   });
 
   it("computes adjacent-section transition retention and end retention from measured energy only", () => {
