@@ -67,6 +67,8 @@ export type VocalArrangementAnalysis = {
   vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED";
   /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
   energyOverTime: Array<{ timeSeconds: number; value: number }>;
+  energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS" | "NOT_CALCULATED";
+  normalizationGainDb: number | null;
   inferredSections: InferredArrangementSection[];
   detectedTransitions: DetectedArrangementTransition[];
   analysisWindowCount: number;
@@ -929,7 +931,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
-    vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL", energyOverTime: [],
+    vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL",
+    energyOverTime: [],energyOverTimeMethod:"NOT_CALCULATED",normalizationGainDb:null,
     inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
@@ -1032,6 +1035,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     })),
     analysisMode:"MIXED_MASTER_ONLY",vocalConfidenceStatus:"PROVISIONAL",
     energyOverTime: buildMeasuredEnergyEnvelope(windows),
+    energyOverTimeMethod:"SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+    normalizationGainDb:Number(normalizedStereo.normalizationGainDb.toFixed(2)),
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,
