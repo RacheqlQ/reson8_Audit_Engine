@@ -71,6 +71,7 @@ export type VocalArrangementAnalysis = {
   vocalF0RangeHz: { p10: number; p90: number } | null;
   vocalActivityIntervals: VocalActivityInterval[];
   frameCueContributions: Array<{startSeconds:number;endSeconds:number;verdict:string;activeFamilies:string[];cues:Record<string,number>;vibratoHz:number|null}>;
+  cueFamilyFrameCounts:{stem:number;f0:number;formant:number;syllabic:number;consonant:number;stereo:number};
   analysisMode: "NOT_RUN" | "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
   vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED" | "NOT_CALCULATED";
   arrangementForm: {status:"VERSE_CHORUS"|"NOT_VERSE_CHORUS"|"UNDETERMINED";reason:string};
@@ -1201,7 +1202,9 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     analysisStatus: reason.includes("ENABLE_VOCAL_ANALYSIS") ? "NOT_ANALYSED" : "INSUFFICIENT_SIGNAL",
     vocalActivityStatus: reason.includes("ENABLE_VOCAL_ANALYSIS") ? "NOT_CALCULATED" : "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
-    vocalActivityIntervals: [], frameCueContributions: [], analysisMode:reason.includes("ENABLE_VOCAL_ANALYSIS")?"NOT_RUN":"MIXED_MASTER_ONLY",
+    vocalActivityIntervals: [], frameCueContributions: [],
+    cueFamilyFrameCounts:{stem:0,f0:0,formant:0,syllabic:0,consonant:0,stereo:0},
+    analysisMode:reason.includes("ENABLE_VOCAL_ANALYSIS")?"NOT_RUN":"MIXED_MASTER_ONLY",
     vocalConfidenceStatus:reason.includes("ENABLE_VOCAL_ANALYSIS")?"NOT_CALCULATED":"PROVISIONAL",
     arrangementForm:{status:"UNDETERMINED",reason:"Insufficient signal for structural form."},
     perturbationAgreement:{score:null,boundaryAgreement:null,labelAgreement:null,method:"NOT_CALCULATED"},
@@ -1303,6 +1306,10 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
   const intervals=refineVocalPhrases(scored,durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
   const activeWindowCount=activeIndices.length;
+  const cueFamilyFrameCounts={stem:0,f0:0,formant:0,syllabic:0,consonant:0,stereo:0};
+  for(const item of scored)for(const family of item.activeCueFamilies){
+   if(family in cueFamilyFrameCounts)cueFamilyFrameCounts[family as keyof typeof cueFamilyFrameCounts]++;
+  }
   const ambiguousWindowCount=scored.filter(item=>item.verdict==="ambiguous_instrument").length;
   const signalActivityWindowCount=activeWindowCount+ambiguousWindowCount;
   const vocalPresencePct = windows.length ? Number((activeWindowCount / windows.length * 100).toFixed(1)) : 0;
@@ -1346,6 +1353,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     arrangementForm,
     perturbationAgreement,
     identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
+    cueFamilyFrameCounts,
     frameCueContributions:scored.map((item,index)=>({
       startSeconds:item.startSec,endSeconds:item.endSec,verdict:item.verdict,
       activeFamilies:item.activeCueFamilies,
