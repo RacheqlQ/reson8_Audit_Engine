@@ -124,6 +124,43 @@ function makeArrangementFixture() {
   }
   return { samples, sections };
 }
+function resampleLinear(samples, fromRate, toRate) {
+  const output = new Float32Array(Math.round(samples.length * toRate / fromRate));
+  for (let index = 0; index < output.length; index++) {
+    const position = index * fromRate / toRate;
+    const left = Math.min(samples.length - 1, Math.floor(position));
+    const right = Math.min(samples.length - 1, left + 1);
+    const fraction = position - left;
+    output[index] = samples[left]! * (1 - fraction) + samples[right]! * fraction;
+  }
+  return output;
+}
+function applyGain(samples, gainDb) {
+  const gain = Math.pow(10, gainDb / 20);
+  return Float32Array.from(samples, sample => sample * gain);
+}
+function quantizePcm16(samples) {
+  return Float32Array.from(samples, sample => Math.round(Math.max(-1, Math.min(1, sample)) * 32767) / 32767);
+}
+function compareSectionVariants(baseline, variant) {
+  const baseBoundaries = baseline.slice(1).map(section => section.startSeconds);
+  const variantBoundaries = variant.slice(1).map(section => section.startSeconds);
+  const boundaryAgreement = baseBoundaries.length
+    ? baseBoundaries.filter(boundary => variantBoundaries.some(candidate => Math.abs(candidate - boundary) <= 1.5)).length / baseBoundaries.length
+    : 1;
+  const family = label => /^(?:Final )?Chorus/i.test(label) ? "Chorus" : /^Verse/i.test(label) ? "Verse" : label;
+  let matching = 0;
+  for (const section of baseline) {
+    const candidate = variant.reduce((best, other) => {
+      const overlap = Math.max(0, Math.min(section.endSeconds, other.endSeconds) - Math.max(section.startSeconds, other.startSeconds));
+      return overlap > best.overlap ? { section: other, overlap } : best;
+    }, { section: null, overlap: 0 });
+    if (candidate.section && candidate.overlap >= (section.endSeconds - section.startSeconds) * .5 &&
+      family(candidate.section.label) === family(section.label)) matching++;
+  }
+  const labelAgreement = matching / Math.max(1, baseline.length);
+  return { boundaryAgreement, labelAgreement, score: .5 * (boundaryAgreement + labelAgreement) };
+}
 function confusionMatrix(pairs) {
   return pairs.reduce((matrix, pair) => {
     if (pair.truth && pair.predicted) matrix.truePositive++;
@@ -164,10 +201,10 @@ function labelAccuracy(predictedSections, truthSections) {
   }
   return { correct, total: truthSections.length, accuracy: correct / Math.max(1, truthSections.length) };
 }
-function evaluateVocalFixture(name, samples, expectedVoiceIntervals, expectedClass) {
+function evaluateVocalFixture(name, samples, expectedVoiceIntervals, expectedClass, inputSampleRate = sampleRate, computePerturbation = true) {
   const before = process.memoryUsage();
   const started = process.hrtime.bigint();
-  const analysis = analyzeVocalArrangement(samples, sampleRate, 1, null, 0);
+  const analysis = analyzeVocalArrangement(samples, inputSampleRate, 1, null, 0, computePerturbation);
   const runtimeMs = Number(process.hrtime.bigint() - started) / 1e6;
   const after = process.memoryUsage();
   const frames = analysis.frameCueContributions ?? [];
@@ -233,6 +270,9 @@ const vocalAnalysis = {
     expectedSections: arrangement.sections,
     inferredSections: arrangementResult.inferredSections,
     perturbationAgreement: arrangementResult.perturbationAgreement,
+    codecLikePerturbationAgreement: codecPerturbationAgreement,
+    codecLikeVariants: codecAgreement,
+    codecLimitations: "MP3 and FLAC encode/decode paths are not included; PCM16 quantization and 44.1/48 kHz resampling are only proxies.",
     boundaryFMeasure: {
       tolerance500ms: boundaryMetrics(predictedBoundaries, truthBoundaries, 0.5),
       tolerance3s: boundaryMetrics(predictedBoundaries, truthBoundaries, 3),
@@ -240,7 +280,7 @@ const vocalAnalysis = {
     labelAccuracy: labelAccuracy(arrangementResult.inferredSections, arrangement.sections),
     runtimeMs: arrangementResult.runtimeMs,
     heapDeltaBytes: arrangementResult.heapDeltaBytes,
-    peakRssBytes: arrangementResult.peakRssBytes,
+    peakRssBytes: Math.max(arrangementResult.peakRssBytes, ...codecLikeVariants.map(variant => variant.peakRssBytes)),
   },
   fusedConfusionMatrix: adversarialResults.reduce((total, result) => ({
     truePositive: total.truePositive + result.confusionMatrix.truePositive,
@@ -256,7 +296,7 @@ const vocalAnalysis = {
     }), {truePositive:0,falsePositive:0,falseNegative:0,trueNegative:0});
     return [cue,{...combined,f1:f1(combined)}];
   })),
-  runtimeMs: adversarialResults.reduce((sum, result) => sum + result.runtimeMs, 0) + arrangementResult.runtimeMs,
+  runtimeMs: adversarialResults.reduce((sum, result) => sum + result.runtimeMs, 0) + arrangementResult.runtimeMs + codecLikeVariants.reduce((sum, variant) => sum + variant.runtimeMs, 0),
   peakRssBytes: Math.max(...adversarialResults.map(result => result.peakRssBytes), arrangementResult.peakRssBytes),
   realMasterAccuracy: "UNVERIFIED — requires owner-supplied reference masters and human annotations.",
 };
