@@ -114,6 +114,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-polling.js"));
   });
 
+  app.get("/wave-mesh.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("wave-mesh.js"));
+  });
+
   app.post<{
     Body: { url?: string; urls?: string[] };
   }>("/v1/audits/catalog", async (request, reply) => {
