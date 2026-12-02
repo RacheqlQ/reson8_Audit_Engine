@@ -449,9 +449,11 @@ describe("Phillo report prose normalization", () => {
   it("uses complete card copy and removes internal vocal-analysis jargon", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
+      analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL",
+      frameCueContributions: [{startSeconds:0,endSeconds:.5,verdict:"vocal_like",activeFamilies:["f0","formant"],cues:testCueEvidence.cueContributions}],
       vocalPresencePct: 41.4,
       vocalMedianF0Hz: 174.7,
-      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 2 }, { startSeconds: 3, endSeconds: 5 }],
+      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 2, ...testCueEvidence }, { startSeconds: 3, endSeconds: 5, ...testCueEvidence }],
     };
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input);
     const swot = reportV2Render.buildSwotSmartLines(input);
