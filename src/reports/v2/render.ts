@@ -783,9 +783,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("WD Energy (0–5)",{x:M-10,y:flTop.y+8,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Axis",{x:originX+scaleX/2-7,y:originY-23,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Creative Exits Labels",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
+ page.drawText("Relative energy (0–5)",{x:M+2,y:flTop.y+8,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-23,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Layer",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
  const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -815,7 +815,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
       ?rgb((30+64*(1-shadeFactor))/255,(41+66*(1-shadeFactor))/255,(59+70*(1-shadeFactor))/255)
       :rgb((150+62*(1-shadeFactor))/255,(163+58*(1-shadeFactor))/255,(160+55*(1-shadeFactor))/255);
     drawPath([a,b,c,d],{
-     color:shade,opacity:suggested?Math.max(.82,opacity):opacity,
+     color:shade,opacity:opacity,
      borderColor:fill,borderOpacity:suggested?.2:.45,borderWidth:suggested?.22:.16
     });
    }
@@ -832,14 +832,14 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   }
  };
  // Draw the original measured surface first, then the darker suggested arc on top.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,.4,rgb(150/255,163/255,160/255),.34,false);
- if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.22,.18,C.charcoal,.82,true);
+ if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.22,.18,C.charcoal,.34,true);
+ if(model.original.points.length>=2)drawSurface(model.original.points,0,.4,rgb(150/255,163/255,160/255),.82,false);
  // Direct layer labels distinguish the measured envelope from the proposed creative arc.
  const suggestedTag={x:originX+scaleX-48,y:originY+scaleY*.72};
  const originalTag={x:originX+scaleX-46,y:originY+scaleY*.32};
- page.drawText("SUGGESTED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
+ page.drawText("PROPOSED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
  page.drawLine({start:{x:suggestedTag.x+30,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.55,opacity:.8});
- page.drawText("ORIGINAL",{x:originalTag.x,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
+ page.drawText("MEASURED",{x:originalTag.x,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
  page.drawLine({start:{x:originalTag.x+25,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.45,opacity:.7});
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
