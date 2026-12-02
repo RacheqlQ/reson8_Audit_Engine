@@ -67,7 +67,7 @@ export type VocalArrangementAnalysis = {
   vocalActivityIntervals: VocalActivityInterval[];
   frameCueContributions: Array<{startSeconds:number;endSeconds:number;verdict:string;activeFamilies:string[];cues:Record<string,number>;vibratoHz:number|null}>;
   analysisMode: "NOT_RUN" | "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
-  vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED";
+  vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED" | "NOT_CALCULATED";
   arrangementForm: {status:"VERSE_CHORUS"|"NOT_VERSE_CHORUS"|"UNDETERMINED";reason:string};
   identityAssessment:{leadBacking:"NOT_ASSESSED";singerCount:"NOT_ASSESSED";delivery:"NOT_ASSESSED"};
   /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
