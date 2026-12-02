@@ -1364,6 +1364,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     labelBasis: "Section boundaries use beat-synchronous features, multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster, perturbation agreement and reason; scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
       "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
+      "No source separation or human-voice identity classifier ran; no vocal-stem measurement is claimed.",
       "Analysis mode is MIXED_MASTER_ONLY / PROVISIONAL. Lead versus backing, singer count, singing versus rap, lyrics and delivery quality are NOT_ASSESSED.",
       "Arrangement labels and transition triggers are deterministic provisional hypotheses and require human listening confirmation.",
     ],
