@@ -1667,19 +1667,19 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
  page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  if(energyPoints.length<2)page.drawText("Timestamped RMS envelope unavailable; no waveform is inferred.",{x:left,y:sectionY-19,size:3.5,font:fonts.italic,color:C.muted});
- const guideY=top-146,guideCols=3,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=10,guideColWidth=barWidth/guideCols;
- page.drawText("SECTION GUIDE",{x:left,y:guideY,size:5.3,font:fonts.bold,color:C.label});
+ const guideY=top-142,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=9.5,guideColWidth=barWidth/guideCols;
+ page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-11-row*guideRowHeight;
   const start=Number(section.startSeconds),end=Number(section.endSeconds),durationLabel=formatSnapshotTime(Math.max(0,end-start));
   const rule=str(section.ruleFired,"NO_RULE_MET").replace(/_/g," "),confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
-  page.drawRectangle({x:gx,y:gy-1,width:5,height:5,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  page.drawText(String(section.label??"Section "+(index+1))+" · "+confidence,{x:gx+8,y:gy,size:4.8,font:fonts.bold,color:C.ink});
-  page.drawText(rule+" · "+str(section.status,"ABSTAINED"),{x:gx+8,y:gy-4.2,size:3.2,font:fonts.regular,color:C.muted});
-  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+77,y:gy,size:4.3,font:fonts.regular,color:C.muted});
-  page.drawText(durationLabel,{x:gx+128,y:gy,size:4.3,font:fonts.regular,color:C.muted});
+  page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
+  page.drawText(String(section.label??"Section "+(index+1))+" · "+confidence,{x:gx+9,y:gy,size:5.8,font:fonts.bold,color:C.ink});
+  page.drawText(rule+" · "+str(section.status,"ABSTAINED"),{x:gx+9,y:gy-4.7,size:4.1,font:fonts.regular,color:C.muted});
+  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.2,font:fonts.regular,color:C.muted});
+  page.drawText(durationLabel,{x:gx+194,y:gy,size:5.2,font:fonts.regular,color:C.muted});
  });
- const vocalY=guideY-19-guideRows*guideRowHeight;
+ const vocalY=guideY-18-guideRows*guideRowHeight;
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
