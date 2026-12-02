@@ -466,7 +466,7 @@ export function projectEnergySurface(points:Array<{progress:number;energy:number
 export type TransitionRetentionRow={
  id:string;fromLabel:string;toLabel:string;timestampSeconds:number;windowSeconds:number;
  beforeMean:number;afterMean:number;energyChange:number;retention:number|null;
- carriesEnergyToEnd:boolean;evidenceRef:string;
+ carriesEnergyToEnd:boolean;evidenceRef:string;ruleFired:string;status:"PROVISIONAL";
 };
 export function calculateTransitionRetention(
  series:Array<{timeSeconds:number;energy:number}>,
@@ -494,7 +494,8 @@ export function calculateTransitionRetention(
    id:"T"+(index+1),fromLabel:previous.label,toLabel:section.label,timestampSeconds,windowSeconds,
    beforeMean:beforeMean??0,afterMean:afterMean??0,energyChange:afterMean!==null&&beforeMean!==null?afterMean-beforeMean:0,
    retention,carriesEnergyToEnd:retention!==null&&retention>=.9&&endRetention!==null&&endRetention>=.9,
-   evidenceRef:"master-energy:"+timestampSeconds.toFixed(3)
+   evidenceRef:"master-energy:"+timestampSeconds.toFixed(3),
+   ruleFired:"MEASURED_MASTER_ENERGY_RETENTION_WINDOW",status:"PROVISIONAL"
   };
  });
  const ranked=transitions.filter(item=>item.retention!==null&&item.retention>=.9)
@@ -599,7 +600,11 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
   suggested:{sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
-  provenance:originalAvailable?"Measured master loudness: 3 s window / 0.5 s hop; p5 maps to 0 and p95 maps to 5, clipped. Proposed arc is a deterministic hypothesis from measured section statistics.":"No persisted timestamped measured master-energy series.",
+  provenance:originalAvailable
+   ?(sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
+     ?"3 s RMS window · 0.5 s hop · RMS-normalised to −18 dBFS · p5 → 0 / p95 → 5 (clipped)."
+     :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 → 0 / p95 → 5 (clipped); not reprocessed from source PCM.")
+   :"No persisted timestamped measured master-energy series.",
   transitions
  };
 }
