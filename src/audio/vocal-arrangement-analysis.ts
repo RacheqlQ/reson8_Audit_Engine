@@ -430,13 +430,15 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const pitchNeighborhood=windows.slice(Math.max(0,index-8),Math.min(windows.length,index+9))
       .map(item=>finiteValue(item.f0Hz)&&item.f0Hz>=minF0Hz&&item.f0Hz<=maxF0Hz?midi(item.f0Hz):null)
       .filter((value):value is number=>value!==null);
-    const localPitchRange= pitchNeighborhood.length>=4
+    const localPitchRange=pitchNeighborhood.length>=4
       ?(percentile(pitchNeighborhood,.9)??0)-(percentile(pitchNeighborhood,.1)??0):0;
-    const coherentPitchMotion=hasVibrato||localPitchRange>=.35;
     const f0Smoothness=f0InRegister
       ?pitchSteps.length?clamp((avgStep<=maxStepSemitones?1-(avgStep/(maxStepSemitones*1.35))*.45:Math.max(0,.55-(avgStep-maxStepSemitones)*.12))*(.5+.5*confidence),0,1)
       :.45*confidence
       :0;
+    // Require a smooth, sustained pitch excursion (or detected 4–8 Hz vibrato);
+    // isolated harmonic jumps are not an independent melodic-contour cue.
+    const coherentPitchMotion=hasVibrato||(localPitchRange>=.35&&f0Smoothness>=.7);
     const flux=finiteValue(win.spectralFlux)?Math.max(0,win.spectralFlux):0;
     const fluxNorm=clamp(flux/.45,0,1);
     const deltaRms=Math.max(
@@ -542,7 +544,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
       f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,hasVibrato ? .8 : 0),
       formantMotion:silent?0:Math.max(finiteValue(win.formantMotion)?win.formantMotion:0,
-        spectralShapeMotion,spectralBandMotion,pitchShapeCorroboration?.65:0),
+        spectralShapeMotion,pitchShapeCorroboration?.65:0),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
