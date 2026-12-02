@@ -22,6 +22,10 @@ export type DetectedArrangementTransition = {
   fromLabel: string;
   toLabel: string;
   reason: "Vocal onset" | "Vocal offset" | "Vocal re-entry" | "Energy rise" | "Energy drop" | "Spectral change";
+  ruleFired?: string;
+  confidence?: number;
+  evidenceRef?: string;
+  status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
 };
 export type AnalysisWindow = {
   startSeconds: number;
@@ -696,32 +700,48 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   section,index,group:groups[index]!,signature:sectionSignature(groups[index]!),
   activity:activity(groups[index]!),energy:energy(groups[index]!),
  }));
- for(const entry of entries)entry.section.label="Section "+(entry.index+1);
+ for(const entry of entries){
+  entry.section.label="Section "+(entry.index+1);
+  entry.section.ruleFired="NO_RULE_MET";entry.section.confidence=.25;
+  entry.section.clusterId=null;entry.section.similarityScore=null;
+  entry.section.status="ABSTAINED";entry.section.reason="No structural rule met the provisional evidence threshold.";
+ }
  if(entries.length===1)return;
 
  // Intro/outro need both a quiet boundary and lower vocal activity; position
  // alone is not sufficient evidence for a song-form label.
  const first=entries[0]!,second=entries[1]!,last=entries[entries.length-1]!,penultimate=entries[entries.length-2]!;
- if(first.group.length>=3&&first.activity<=.1&&first.energy<=second.energy-3)first.section.label="Intro";
+ const firstVocalOnset=windows.find(window=>window.vocalActivity)?.startSeconds??null;
+ if(first.group.length>=3&&first.section.endSeconds-first.section.startSeconds>=3&&first.activity<=.1&&first.energy<=second.energy-3&&
+   (firstVocalOnset===null||firstVocalOnset>=first.section.endSeconds-.5))first.section.label="Intro";
  if(last.group.length>=3&&last.activity<=.1&&last.energy<=penultimate.energy-3)last.section.label="Outro";
 
  const inner=entries.filter(item=>item.section.label!=="Intro"&&item.section.label!=="Outro");
- if(!inner.length)return;
- const clusters:Array<{items:typeof inner;centroid:number[]}>=[];
+ if(!inner.length){
+  for(const item of entries){const label=item.section.label;item.section.ruleFired=label==="Intro"?"INTRO_BEFORE_FIRST_VOCAL_ONSET":label==="Outro"?"OUTRO_FADING_OR_QUIET_TAIL":"NO_RULE_MET";item.section.confidence=label==="Section "+(item.index+1)?.25:.62;item.section.status=item.section.confidence>=.55?"PROVISIONAL":"ABSTAINED";item.section.reason=label==="Intro"?"Quiet opening ends before first vocal onset.":label==="Outro"?"Low-activity, lower-energy closing section.":"No structural rule met.";}
+  return;
+ }
+ const clusters:Array<{id:string;items:typeof inner;centroid:number[]}>=[];
  for(const item of inner){
   if(!item.signature.length)continue;
-  const match=clusters.map(cluster=>({
-   cluster,
-   similarity:1-cosineDistance(item.signature,cluster.centroid),
-  })).filter(candidate=>candidate.cluster.centroid.length>0)
+  const itemDuration=item.section.endSeconds-item.section.startSeconds;
+  const match=clusters.map(cluster=>{
+   const referenceDuration=median(cluster.items.map(entry=>entry.section.endSeconds-entry.section.startSeconds));
+   const durationRatio=Math.max(itemDuration,referenceDuration)/Math.max(1e-6,Math.min(itemDuration,referenceDuration));
+   return {cluster,similarity:sectionSimilarity(item.signature,cluster.centroid),durationCompatible:durationRatio<=1.25};
+  }).filter(candidate=>candidate.cluster.centroid.length>0&&candidate.durationCompatible)
     .sort((a,b)=>b.similarity-a.similarity)[0];
   if(match&&match.similarity>=.92){
    match.cluster.items.push(item);
+   item.section.clusterId=match.cluster.id;item.section.similarityScore=match.similarity;
    const vectors=match.cluster.items.map(entry=>entry.signature);
    match.cluster.centroid=Array.from({length:item.signature.length},(_,i)=>
     vectors.reduce((sum,vector)=>sum+(vector[i]??0),0)/vectors.length
    );
-  }else clusters.push({items:[item],centroid:item.signature});
+  }else{
+   const cluster={id:"R"+(clusters.length+1),items:[item],centroid:item.signature};
+   item.section.clusterId=cluster.id;item.section.similarityScore=1;clusters.push(cluster);
+  }
  }
  // A single family containing virtually every section is not meaningful
  // recurrence; it is usually a stable groove or missing discriminative data.
@@ -780,7 +800,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   ).sort((a,b)=>b.index-a.index);
   const finalChorusCandidate=closingCandidates.find(candidate=>{
     const similarity=chorusCluster?.centroid.length
-      ? 1-cosineDistance(candidate.signature,chorusCluster.centroid) : 0;
+      ? sectionSimilarity(candidate.signature,chorusCluster.centroid) : 0;
     const chorusLike=similarity>=.5||(
       candidate.energy>=top!.energy-3&&candidate.activity>=top!.activity-.12
     );
@@ -797,20 +817,35 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  for(const item of inner){
   if(item.section.label!=="Section "+(item.index+1)||item.group.length===0)continue;
   const previous=entries[item.index-1],next=entries[item.index+1];
-  const prevDistance=previous?.signature.length&&item.signature.length?cosineDistance(item.signature,previous.signature):0;
-  const nextDistance=next?.signature.length&&item.signature.length?cosineDistance(item.signature,next.signature):0;
+  const prevDistance=previous?.signature.length&&item.signature.length?1-sectionSimilarity(item.signature,previous.signature):0;
+  const nextDistance=next?.signature.length&&item.signature.length?1-sectionSimilarity(item.signature,next.signature):0;
   const adjacentEnergy=[previous?.energy,next?.energy].filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));
   const lowerThanNeighbours=adjacentEnergy.length>0&&item.energy<=median(adjacentEnergy)-3;
   if(item.activity<.08){
-   const distinctInstrumental=item.index>1&&item.index<entries.length-2&&Math.max(prevDistance,nextDistance)>=.28;
-   item.section.label=distinctInstrumental?"Interlude":lowerThanNeighbours?"Breakdown":"Instrumental";
-  }else if(item.index>1&&item.index<entries.length-2&&Math.max(prevDistance,nextDistance)>=.28){
+   const distinctInstrumental=item.index>1&&item.index<entries.length-2&&item.section.endSeconds-item.section.startSeconds>=8&&Math.max(prevDistance,nextDistance)>=.28;
+   if(item.section.endSeconds-item.section.startSeconds>=8)item.section.label=distinctInstrumental?"Interlude":lowerThanNeighbours?"Breakdown":"Instrumental";
+  }else if(item.index>1&&item.index<entries.length-2&&entries.slice(0,item.index).filter(entry=>/^Chorus(?:\\s|$)/i.test(entry.section.label)).length>=2&&Math.max(prevDistance,nextDistance)>=.28){
    item.section.label="Bridge";
   }else if(next&&/^Chorus(?:\s|$)/i.test(next.section.label)&&
-    item.section.endSeconds-item.section.startSeconds<=24&&
+    item.section.endSeconds-item.section.startSeconds>=4&&item.section.endSeconds-item.section.startSeconds<=16&&
     (next.energy-item.energy>=2||next.activity-item.activity>=.18)){
    item.section.label="Pre-Chorus";
   }
+ }
+ // Persist the exact rule, evidence strength and abstention reason with every section.
+ for(const item of entries){
+  const section=item.section,label=section.label,duration=section.endSeconds-section.startSeconds;
+  let rule="NO_RULE_MET",confidence=.25,reason="No structural rule met the provisional evidence threshold.";
+  if(label==="Intro"){rule="INTRO_BEFORE_FIRST_VOCAL_ONSET";confidence=firstVocalOnset===null?.56:firstVocalOnset>=section.endSeconds-.5?.72:.3;reason="Quiet opening precedes the first vocal-like onset.";}
+  else if(label==="Outro"){rule="OUTRO_AFTER_LAST_CHORUS_FADING_OR_LOOPED";confidence=.66;reason="Closing section has lower energy or vocal density than the preceding section.";}
+  else if(/^Final Chorus$/i.test(label)){rule="FINAL_CHORUS_AT_CLOSING_SLOT";confidence=.72;reason="Closing refrain matches the repeated high-energy vocal-dense chorus family.";}
+  else if(/^Chorus(?:\s|$)/i.test(label)){rule="REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER";confidence=.68;reason="Repeated cluster ranks highest on section energy and vocal-like density.";}
+  else if(/^Verse(?:\s|$)/i.test(label)){rule="REPEATED_LOWER_ENERGY_VOCAL_CLUSTER_BEFORE_CHORUS";confidence=.61;reason="Repeated vocal-active cluster is lower-energy than the chorus family.";}
+  else if(/^Pre-Chorus$/i.test(label)){rule="RISING_4_TO_16S_SECTION_BEFORE_CHORUS";confidence=.6;reason="Short rising-energy section immediately precedes a chorus.";}
+  else if(/^Bridge$/i.test(label)){rule="NON_REPEATING_CONTRAST_AFTER_SECOND_CHORUS";confidence=.6;reason="Non-repeating contrast occurs after the second chorus.";}
+  else if(/^(?:Instrumental|Interlude|Breakdown)$/.test(label)&&duration>=8&&item.activity<.08){rule="VOCAL_ACTIVITY_ABSENT_FOR_8S_MIDSONG";confidence=.62;reason="No vocal-like activity for at least eight seconds in a mid-song contrast section.";}
+  if(confidence<.55){section.label="Section "+(item.index+1);rule="NO_RULE_MET";reason="Evidence strength below the provisional label threshold.";}
+  section.ruleFired=rule;section.confidence=Number(confidence.toFixed(2));section.status=confidence>=.55?"PROVISIONAL":"ABSTAINED";section.reason=reason;
  }
 }
 export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0):{
