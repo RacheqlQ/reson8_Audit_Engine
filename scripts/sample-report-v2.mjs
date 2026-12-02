@@ -11,7 +11,7 @@ function assertNoTextOverlaps(pdfPath,pageNumber){
  const words=[...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)]
   .map(match=>({x1:Number(match[1]),y1:Number(match[2]),x2:Number(match[3]),y2:Number(match[4]),text:match[5]}));
  for(let i=0;i<words.length;i++)for(let j=i+1;j<words.length;j++){
-  const a=words[i]!,b=words[j]!;
+  const a=words[i],b=words[j];
   if(Math.abs((a.y1+a.y2)/2-(b.y1+b.y2)/2)>3.5)continue;
   if(Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)>.5)throw new Error("Page "+pageNumber+" overlapping text boxes: "+a.text+" / "+b.text);
  }
