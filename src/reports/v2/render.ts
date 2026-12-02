@@ -608,131 +608,166 @@ export function distributeContourLabelPositions(items:Array<{center:number;width
  }
  return output as Array<{x:number;row:number}>;
 }
+
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
- const x=M+18,width=W-2*M-36,chartTop=top-25,baseY=top-128,chartHeight=82;
  const model=buildPage8EnergyContourModel(input);
- const original=model.original.points.filter(point=>finite(point.progress)&&finite(point.energy));
- const proposed=model.suggested.points.filter(point=>finite(point.progress)&&finite(point.energy));
- const px=(progress:number)=>x+Math.max(0,Math.min(1,progress))*width;
- const py=(energy:number)=>baseY+Math.max(0,Math.min(5,energy))/5*chartHeight;
- const yFor=(energy:number)=>py(energy);
- page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
- page.drawText("SECTION FLOW · DUAL ENERGY CONTOUR",{x,y:top-17,size:5.2,font:fonts.bold,color:C.muted});
- page.drawText("MEASURED MASTER + PROPOSED CREATIVE ARC",{x:x+width-164,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
- // WD Energy axis and projected floor grid.
+ // The chart and its heading are both omitted when measured master energy is absent.
+ if(!model.original.available||model.original.points.length<2)return 0;
+ const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=128;
+ const depthX=-30,depthY=18;
+ const project=(progress:number,energy:number,depth:number)=>({
+  x:originX+progress*scaleX+depth*depthX,
+  y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
+ });
+ const timeLabel=(seconds:number)=>{
+  const value=Math.max(0,Math.round(seconds)),minutes=Math.floor(value/60),remaining=value%60;
+  return minutes+":"+String(remaining).padStart(2,"0");
+ };
+ const sections=model.suggested.sections;
+ const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
+ page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
+ let summaryY=top-23;
+ summaryLines.slice(0,3).forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
+ const titleY=summaryY-summaryLines.slice(0,3).length*9-8;
+ page.drawText("SECTION FLOW · ENERGY CONTOUR · PROPOSED",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
+ // Open axonometric box: cream floor, left back wall and rear wall.
+ const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.2),br=project(1,0,.2);
+ const flTop=project(0,5,0),blTop=project(0,5,.2),brTop=project(1,5,.2);
+ const path=(points:Array<{x:number;y:number}>)=>"M "+points.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+ page.drawSvgPath(path([fl,fr,br,bl]),{color:C.paper,opacity:.9,borderColor:C.line,borderOpacity:.5,borderWidth:.35});
+ page.drawSvgPath(path([fl,bl,blTop,flTop]),{color:rgb(238/255,235/255,228/255),opacity:.68,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
+ page.drawSvgPath(path([bl,br,brTop,blTop]),{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
+ // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
  for(let tick=0;tick<=5;tick++){
-  const yy=yFor(tick);
-  page.drawLine({start:{x,y:yy},end:{x:x+width,y:yy},color:C.line,thickness:.35,opacity:.8});
-  page.drawText(String(tick),{x:x-9,y:yy-1.5,size:4,font:fonts.regular,color:C.muted});
+  const left=project(0,tick,.2),right=project(1,tick,.2);
+  page.drawLine({start:left,end:right,color:C.line,thickness:.38,opacity:.9});
+  const axis=project(0,tick,0);
+  page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
+  page.drawText(String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
  }
- page.drawText("CREATIVE ENERGY · WD ENERGY RELATIVE (0–5)",{x:x+2,y:chartTop+1,size:4.1,font:fonts.bold,color:C.muted});
- page.drawLine({start:{x,y:baseY},end:{x:x+width,y:baseY},color:C.muted,thickness:.65});
- const progressTicks=[0,25,50,75,100];
- for(const tick of progressTicks){
-  const tx=x+width*tick/100;
-  page.drawLine({start:{x:tx,y:baseY-2},end:{x:tx,y:baseY+2},color:C.muted,thickness:.55});
-  page.drawText(String(tick)+"%",{x:Math.max(x,Math.min(x+width-12,tx-5)),y:baseY-10,size:3.7,font:fonts.regular,color:C.muted});
-  page.drawLine({start:{x:tx,y:baseY},end:{x:tx-10,y:baseY+8},color:C.line,thickness:.3,opacity:.65});
+ for(let tick=0;tick<=10;tick++){
+  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,.2);
+  page.drawLine({start:a,end:b,color:C.line,thickness:.32,opacity:.75});
  }
- page.drawText("TRACK PROGRESS",{x:x+width/2-22,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
- // Each surface is a vector quad mesh. Depth is a projected drawing axis, not
- // another measured variable; all heights still come from the source curve.
- const drawSurface=(points:Array<{progress:number;energy:number}>,fill:typeof C.teal,depthX:number,depthY:number,opacity:number)=>{
-  if(points.length<2)return;
-  const sorted=[...points].sort((a,b)=>a.progress-b.progress);
-  const valueAt=(progress:number)=>{
-   let lo=sorted[0]!,hi=sorted[sorted.length-1]!;
-   for(let i=1;i<sorted.length;i++)if(sorted[i]!.progress>=progress){lo=sorted[i-1]!;hi=sorted[i]!;break;}
-   const span=hi.progress-lo.progress;
-   const t=span>0?Math.max(0,Math.min(1,(progress-lo.progress)/span)):0;
-   return lo.energy+(hi.energy-lo.energy)*t;
-  };
-  const depthRows=5;
-  const progressSteps=Math.min(60,Math.max(20,sorted.length-1));
-  const samples=Array.from({length:progressSteps+1},(_,i)=>i/progressSteps);
-  const pointAt=(progress:number,depth:number)=>{
-   const energy=Math.max(0,Math.min(5,valueAt(progress)));
-   return {x:px(progress)+depthX*depth,y:py(energy)+depthY*depth};
-  };
-  const shadeFacet=(a:{x:number;y:number},b:{x:number;y:number},c:{x:number;y:number},d:{x:number;y:number})=>{
-   const dx=Math.max(.001,b.x-a.x),dh=(b.y-a.y)/dx;
-   const normalLength=Math.hypot(dh,1);
-   const nx=-dh/normalLength,ny=1/normalLength;
-   const lightLength=Math.hypot(-.36,.82),dot=Math.max(0,(nx*-.36+ny*.82)/lightLength);
-   const lambert=.34+.66*dot;
-   const depthShade=1-(Math.abs(d.x-a.x)+Math.abs(d.y-a.y))*.0015;
-   const factor=Math.max(.28,Math.min(1,lambert*depthShade));
-   return rgb(Math.min(1,fill.red*factor),Math.min(1,fill.green*factor),Math.min(1,fill.blue*factor));
-  };
-  for(let row=0;row<depthRows-1;row++){
-   const d0=row/(depthRows-1),d1=(row+1)/(depthRows-1);
-   for(let i=0;i<samples.length-1;i++){
-    const p0=samples[i]!,p1=samples[i+1]!;
-    const a=pointAt(p0,d0),b=pointAt(p1,d0),c=pointAt(p1,d1),d=pointAt(p0,d1);
-    const path="M "+a.x.toFixed(2)+" "+a.y.toFixed(2)+" L "+b.x.toFixed(2)+" "+b.y.toFixed(2)+" L "+c.x.toFixed(2)+" "+c.y.toFixed(2)+" L "+d.x.toFixed(2)+" "+d.y.toFixed(2)+" Z";
-    page.drawSvgPath(path,{color:shadeFacet(a,b,c,d),opacity,borderColor:fill,borderOpacity:.12,borderWidth:.18});
+ for(let tick=0;tick<=4;tick++){
+  const depth=tick/4*.2,a=project(0,0,depth),b=project(1,0,depth);
+  page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.7:.32,opacity:tick===0?.9:.65});
+ }
+ page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
+ page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
+ page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
+ page.drawText("Relative energy (0–5)",{x:x-1,y:flTop.y+8,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Track time (m:ss)",{x:originX+scaleX/2-29,y:originY-23,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Layer",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
+ const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
+ for(let tick=0;tick<=4;tick++){
+  const progress=tick/4,point=project(progress,0,0);
+  page.drawLine({start:{x:point.x,y:point.y-2},end:{x:point.x,y:point.y+2},color:C.muted,thickness:.45});
+  const label=timeLabel(duration*progress),labelWidth=fonts.regular.widthOfTextAtSize(label,5.2);
+  page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
+ }
+ const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,fill:typeof C.teal,opacity:number,measured:boolean)=>{
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:8,depthOffset,ribbonDepth:.2});
+  // Painter's algorithm: rear depth rows first, then the front rows.
+  for(let row=mesh.rows.length-2;row>=0;row--){
+   const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
+   for(let column=0;column<mesh.samples;column++){
+    const a=back[column]!,b=back[column+1]!,c=front[column+1]!,d=front[column]!;
+    const peak=Math.max(a.energy,b.energy,c.energy,d.energy)/5;
+    const light=.91-.54*peak;
+    const shade=measured
+      ?rgb((184/255)*light,(179/255)*light,(166/255)*light)
+      :rgb((54/255)*(.8+.2*light),(151/255)*(.8+.2*light),(137/255)*(.8+.2*light));
+    page.drawSvgPath(path([a,b,c,d]),{
+     color:shade,opacity:measured?Math.max(.88,opacity):opacity,
+     borderColor:fill,borderOpacity:measured?.12:.72,borderWidth:measured?.12:.24
+    });
    }
   }
-  // Surface-normal highlight, longitudinal ribs, transverse depth grid and
-  // cross-hatching make the sculpted relief legible at report scale.
-  for(let row=0;row<depthRows;row++){
-   const depth=row/(depthRows-1),a=pointAt(0,depth),b=pointAt(1,depth);
-   page.drawLine({start:a,end:b,color:fill,thickness:row===0?1.15:.45,opacity:row===0?.95:.48});
-  }
-  for(let i=0;i<=12;i++){
-   const progress=i/12;
-   const a=pointAt(progress,0),b=pointAt(progress,1);
-   page.drawLine({start:a,end:b,color:fill,thickness:i%3===0?.55:.28,opacity:i%3===0?.48:.24});
-  }
-  for(let row=0;row<depthRows-1;row++){
-   const d0=row/(depthRows-1),d1=(row+1)/(depthRows-1);
-   for(let i=3;i<samples.length-1;i+=6){
-    const a=pointAt(samples[i]!,d0),b=pointAt(samples[i+1]!,d1);
-    page.drawLine({start:a,end:b,color:fill,thickness:.28,opacity:.25});
-   }
+  // Silhouette outlines and a soft floor shadow keep the smooth ridge legible.
+  const edge=mesh.rows[0]!,ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
+  const silhouette="M "+edge.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
+  page.drawSvgPath(silhouette,{borderColor:measured?C.charcoal:fill,borderOpacity:measured?.8:.95,borderWidth:measured?.7:1.05});
+  if(measured){
+   const shadowPoints=ridge.map(point=>({x:point.x,y:originY+depthY*.04}));
+   const shadowPath="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
+   page.drawSvgPath(shadowPath,{borderColor:C.charcoal,borderOpacity:.12,borderWidth:4});
   }
  };
- // Back/near surfaces have independent palettes and small offsets so both remain visible.
- if(model.original.available)drawSurface(original,C.cyan,-12,8,.62);
- if(proposed.length>=2)drawSurface(proposed,C.teal,-2,1,.66);
- // Explicit depth axis and depth ticks.
- const depthOrigin={x:x+width-2,y:baseY+1},depthEnd={x:depthOrigin.x-12,y:depthOrigin.y+8};
- page.drawLine({start:depthOrigin,end:depthEnd,color:C.muted,thickness:.55});
- for(let tick=0;tick<=4;tick++){
-  const t=tick/4,tx=depthOrigin.x-12*t,ty=depthOrigin.y+8*t;
-  page.drawLine({start:{x:tx-1,y:ty+1},end:{x:tx+1,y:ty-1},color:C.muted,thickness:.45});
-  page.drawText(String(tick),{x:tx-7,y:ty+2,size:3.4,font:fonts.regular,color:C.muted});
+ // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
+ if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.2,C.teal,.28,false);
+ drawSurface(model.original.points,0,C.charcoal,.96,true);
+ // Winning transitions are marked on the measured time axis, not inferred from the proposed arc.
+ for(const transition of model.transitions.transitions){
+  if(!model.transitions.winningPath.includes(transition.id))continue;
+  const progress=transition.timestampSeconds/duration,point=project(progress,0,0);
+  page.drawLine({start:{x:point.x,y:point.y-1},end:{x:point.x,y:point.y+scaleY*.88},color:C.gold,thickness:1.05,opacity:.9});
+  page.drawCircle({x:point.x,y:point.y+2,size:2.1,color:C.gold});
  }
- page.drawText("DEPTH",{x:depthEnd.x-18,y:depthEnd.y+6,size:3.5,font:fonts.bold,color:C.muted});
- if(!model.original.available){
-  page.drawText("MEASURED SURFACE UNAVAILABLE · NO PERSISTED TIMESTAMPED MASTER ENERGY",{x:x+5,y:baseY+chartHeight+10,size:4.1,font:fonts.italic,color:C.amber});
+ // The canonical section palette is used for the floor strip and section labels.
+ const sectionType=(label:string):string=>{
+  const value=label.toLowerCase();
+  if(/^intro/.test(value))return "intro";
+  if(/pre[ -]?chorus/.test(value))return "preChorus";
+  if(/chorus|hook|refrain/.test(value))return "chorus";
+  if(/verse/.test(value))return "verse";
+  if(/bridge/.test(value))return "bridge";
+  if(/instrumental|solo|interlude/.test(value))return "instrumental";
+  if(/breakdown|drop/.test(value))return "breakdown";
+  if(/outro|ending|coda/.test(value))return "outro";
+  return "muted";
+ };
+ for(const section of sections){
+  const start=Math.max(0,Math.min(1,section.startSeconds/duration)),end=Math.max(start,Math.min(1,section.endSeconds/duration));
+  const a=project(start,0,0),b=project(end,0,0),swatch=C[sectionType(section.label) as keyof typeof C]??C.muted;
+  page.drawRectangle({x:a.x,y:originY-15,width:Math.max(1,b.x-a.x),height:4,color:swatch,opacity:.95});
  }
- if(!model.suggested.sections.length){
-  page.drawText("PROPOSED ARC UNAVAILABLE · NO SUPPORTED INFERRED SECTION SEQUENCE",{x:x+5,y:baseY+chartHeight+2,size:4.1,font:fonts.italic,color:C.amber});
-  page.drawText("No section labels or creative contour are fabricated; confirm the arrangement by listening.",{x:x+5,y:baseY+chartHeight-7,size:3.8,font:fonts.italic,color:C.muted});
- }
- // Place all available section labels with bounded search across four clear callout rows.
- const labels=model.suggested.sections.map(section=>{
-  const label=formatProposedArrangementContourLabel(section.label).slice(0,22);
-  return {label,center:px(section.progress),width:Math.min(width,fonts.bold.widthOfTextAtSize(label,3.7))};
+ const labelItems=sections.map(section=>{
+  const center=(section.startSeconds+section.endSeconds)/(2*duration);
+  const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
+  const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
+  const anchor=project(center,Math.min(5,peak+.1),.2);
+  const label=section.label;
+  return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,6.1),anchor};
  });
- const placements=distributeContourLabelPositions(labels.map(item=>({center:item.center,width:item.width})),x,x+width,3,4);
- labels.forEach((item,index)=>{
-  const placed=placements[index]!;
-  const pyLabel=chartTop-5-placed.row*5;
-  const anchorX=Math.max(x,Math.min(x+width, item.center));
-  page.drawLine({start:{x:anchorX,y:pyLabel-1},end:{x:anchorX,y:pyLabel-4},color:C.teal,thickness:.35,opacity:.7});
-  page.drawText(item.label,{x:placed.x,y:pyLabel,size:3.7,font:fonts.bold,color:C.ink});
+ const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,4,4);
+ labelItems.forEach((item,index)=>{
+  const placed=placements[index]!,labelY=flTop.y+10-placed.row*9;
+  page.drawLine({start:item.anchor,end:{x:item.anchor.x,y:labelY-2},color:C.teal,thickness:.42,opacity:.75});
+  page.drawText(item.label,{x:placed.x,y:labelY,size:6.1,font:fonts.bold,color:C.ink});
  });
- // Surface key and provenance always render, including abstention states.
- const legendY=baseY-25;
- page.drawRectangle({x,y:legendY,width:6,height:4,color:C.cyan,opacity:.65});
- page.drawText(model.original.available?"MEASURED MASTER ENERGY · RELATIVE":"MEASURED MASTER ENERGY · UNAVAILABLE",{x:x+9,y:legendY,size:3.7,font:fonts.bold,color:C.muted});
- page.drawRectangle({x:x+width*.57,y:legendY,width:6,height:4,color:C.teal,opacity:.72});
- page.drawText(model.suggested.sections.length?"PROPOSED CREATIVE ARC · PROVISIONAL":"PROPOSED CREATIVE ARC · UNAVAILABLE",{x:x+width*.57+9,y:legendY,size:3.7,font:fonts.bold,color:C.teal});
- page.drawText(model.provenance,{x,y:legendY-9,size:3.45,font:fonts.italic,color:C.muted});
- return Math.max(146,top-(legendY-15));
+ const legendY=originY-27;
+ page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
+ page.drawText("Measured from the master",{x:x+12,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
+ page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.teal,opacity:.35,borderColor:C.teal,borderWidth:.8});
+ page.drawText("Proposed (provisional)",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
+ page.drawText(model.provenance,{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
+ const tableTitleY=legendY-23;
+ page.drawText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75",{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
+ const headers=[["TRANSITION",0],["FROM → TO",42],["TIME",214],["Δ ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
+ headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
+ const rows=model.transitions.transitions.slice(0,10),rowStart=tableTitleY-21;
+ rows.forEach((item,index)=>{
+  const y=rowStart-index*8;
+  if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:8,color:C.paper,opacity:.72});
+  const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" RETAINS":retention<.75?" DROP":" MID");
+  const carry=item.carriesEnergyToEnd?"YES":"—";
+  const marker=model.transitions.winningPath.includes(item.id)?"★ ":"";
+  const values=[
+   [marker+item.id,0],[item.fromLabel+" → "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
+   [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),260],[retentionLabel,319],[carry,385]
+  ];
+  values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:4.5,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
+ });
+ const best=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
+ const endText=model.transitions.endRetention===null?"End retention not calculated":("End retention "+model.transitions.endRetention.toFixed(2)+" (last 20% / highest section mean).");
+ const pathText=best.length?"Best energy-carrying transitions: "+best.join(", ")+".":"No transition met both provisional retention and end-retention thresholds; no winning path is asserted.";
+ const footerY=rowStart-Math.max(1,rows.length)*8-4;
+ page.drawText(endText+" "+pathText,{x,y:footerY,size:4.7,font:fonts.italic,color:C.muted});
+ page.drawText("VOICE / SECTION LABELS REMAIN PROVISIONAL; transition values use only the measured master series.",{x,y:footerY-8,size:4.4,font:fonts.italic,color:C.muted});
+ return Math.max(260,top-(footerY-14));
 }
+
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
   ...(data.tempo.value!==null?["TEMPO INFERENCE · CONFIRMED — weighted voting, window agreement, prominence and runner-up margin passed; "+data.tempo.value+" BPM informs the tempo and rhythmic-consistency scorecard dimensions. Tempo-to-lane fit remains unscored when no source-backed lane range exists."]:[]),
