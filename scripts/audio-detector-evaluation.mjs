@@ -293,7 +293,7 @@ const vocalAnalysis = {
     inferredSections: arrangementResult.inferredSections,
     perturbationAgreement: arrangementResult.perturbationAgreement,
     codecLikePerturbationAgreement: codecPerturbationAgreement,
-    codecLikeVariants: codecAgreement,
+    codecLikeVariants,
     codecLimitations: "MP3 and FLAC encode/decode paths are not included; PCM16 quantization and 44.1/48 kHz resampling are only proxies.",
     boundaryFMeasure: {
       tolerance500ms: boundaryMetrics(predictedBoundaries, truthBoundaries, 0.5),
