@@ -588,7 +588,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  }
 
  for(const item of inner){
-  if(item.section.label!=="Section "+(item.index+1))continue;
+  if(item.section.label!=="Section "+(item.index+1)||item.group.length===0)continue;
   const previous=entries[item.index-1],next=entries[item.index+1];
   const prevDistance=previous?.signature.length&&item.signature.length?cosineDistance(item.signature,previous.signature):0;
   const nextDistance=next?.signature.length&&item.signature.length?cosineDistance(item.signature,next.signature):0;
