@@ -349,9 +349,10 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const counter=clamp01(input.instrumentCounterEvidence);
  const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
  const corrected=(value:number)=>clamp01(value-.65*counter);
+ const independentArticulation=input.formantMotion>=.45||input.syllabicModulation>=.45||input.consonantBursts>=.45;
  const contributions={
   stem:stemAvailable?stemRaw:0,
-  f0:input.quantizedPitch&&input.formantMotion<.45?Math.min(corrected(input.f0Track),.29):corrected(input.f0Track),
+  f0:input.quantizedPitch&&!independentArticulation?Math.min(corrected(input.f0Track),.29):corrected(input.f0Track),
   formant:corrected(input.formantMotion),
   syllabic:corrected(input.syllabicModulation),
   consonant:corrected(input.consonantBursts),
@@ -900,7 +901,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
    const distinctInstrumental=item.index>1&&item.index<entries.length-2&&item.section.endSeconds-item.section.startSeconds>=8&&Math.max(prevDistance,nextDistance)>=.28;
    if(item.section.endSeconds-item.section.startSeconds>=8)item.section.label=distinctInstrumental?"Interlude":lowerThanNeighbours?"Breakdown":"Instrumental";
   }else if(item.index>1&&item.index<entries.length-2&&
-    entries.slice(0,item.index).filter(entry=>/^Chorus(?:\\s|$)/i.test(entry.section.label)).length>=2&&
+    entries.slice(0,item.index).filter(entry=>/^Chorus(?:\s|$)/i.test(entry.section.label)).length>=2&&
     !repeated.some(cluster=>cluster.items.some(entry=>entry.index===item.index))&&item.signature.length>0){
    item.section.label="Bridge";
   }else if(next&&/^Chorus(?:\s|$)/i.test(next.section.label)&&
@@ -1341,7 +1342,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   }
   const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.clusterId).filter(Boolean)).size;
   const hasRepeatedCluster=arrangement.sections.some(section=>section.clusterId&&arrangement.sections.filter(other=>other.clusterId===section.clusterId).length>=2);
-  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\\s|$)/i.test(section.label));
+  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\s|$)/i.test(section.label));
   const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
    reason:(hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted.")+
     (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated.":" Feature perturbation agreement: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
