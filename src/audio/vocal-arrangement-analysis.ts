@@ -69,6 +69,7 @@ export type VocalArrangementAnalysis = {
   frameCueContributions: Array<{startSeconds:number;endSeconds:number;verdict:string;activeFamilies:string[];cues:Record<string,number>}>;
   analysisMode: "MIXED_MASTER_ONLY" | "STEM_ASSISTED";
   vocalConfidenceStatus: "PROVISIONAL" | "CONFIRMED";
+  arrangementForm: {status:"VERSE_CHORUS"|"NOT_VERSE_CHORUS"|"UNDETERMINED";reason:string};
   /** Timestamped whole-mix RMS samples for the report waveform; values are measured dBFS. */
   energyOverTime: Array<{ timeSeconds: number; value: number }>;
   energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS" | "NOT_CALCULATED";
@@ -763,6 +764,16 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   : top.energy>=allEnergy+2.5||top.activity>=allActivity+.2);
  const chorusCluster=chorusDistinct?top?.cluster:undefined;
  const verseCluster=chorusCluster?ranked.find(item=>item.cluster!==chorusCluster)?.cluster:undefined;
+ if(!chorusCluster&&repeated.length){
+  const letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  repeated.forEach((cluster,clusterIndex)=>{
+   cluster.items.forEach(item=>{item.section.label=letters[clusterIndex%letters.length]!;});
+  });
+  const lastRepeatedIndex=Math.max(...repeated.flatMap(cluster=>cluster.items.map(item=>item.index)));
+  const contrast=entries.find(item=>item.index>lastRepeatedIndex&&item.section.label==="Section "+(item.index+1)&&
+   Math.max(...entries.filter(other=>other.index<item.index).slice(-2).map(other=>item.signature.length&&other.signature.length?1-sectionSimilarity(item.signature,other.signature):0),0)>=.28);
+  if(contrast)contrast.section.label="Bridge";
+ }
 
  const numberRepeated=(cluster:{items:typeof inner},role:"chorus"|"verse")=>{
   const ordered=[...cluster.items].sort((a,b)=>a.index-b.index);
@@ -841,8 +852,9 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   else if(/^Final Chorus$/i.test(label)){rule="FINAL_CHORUS_AT_CLOSING_SLOT";confidence=.72;reason="Closing refrain matches the repeated high-energy vocal-dense chorus family.";}
   else if(/^Chorus(?:\s|$)/i.test(label)){rule="REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER";confidence=.68;reason="Repeated cluster ranks highest on section energy and vocal-like density.";}
   else if(/^Verse(?:\s|$)/i.test(label)){rule="REPEATED_LOWER_ENERGY_VOCAL_CLUSTER_BEFORE_CHORUS";confidence=.61;reason="Repeated vocal-active cluster is lower-energy than the chorus family.";}
+  else if(/^[A-Z]$/.test(label)&&section.clusterId){rule="REPEATED_NON_VERSE_CHORUS_FORM";confidence=.58;reason="Repeated section family is retained as a letter because verse/chorus evidence is insufficient.";}
   else if(/^Pre-Chorus$/i.test(label)){rule="RISING_4_TO_16S_SECTION_BEFORE_CHORUS";confidence=.6;reason="Short rising-energy section immediately precedes a chorus.";}
-  else if(/^Bridge$/i.test(label)){rule="NON_REPEATING_CONTRAST_AFTER_SECOND_CHORUS";confidence=.6;reason="Non-repeating contrast occurs after the second chorus.";}
+  else if(/^Bridge$/i.test(label)){rule="NON_REPEATING_CONTRAST_AFTER_SECOND_CHORUS";confidence=.6;reason="Non-repeating contrast occurs after the second chorus or after a repeated-form contrast."}
   else if(/^(?:Instrumental|Interlude|Breakdown)$/.test(label)&&duration>=8&&item.activity<.08){rule="VOCAL_ACTIVITY_ABSENT_FOR_8S_MIDSONG";confidence=.62;reason="No vocal-like activity for at least eight seconds in a mid-song contrast section.";}
   if(confidence<.55){section.label="Section "+(item.index+1);rule="NO_RULE_MET";reason="Evidence strength below the provisional label threshold.";}
   section.ruleFired=rule;section.confidence=Number(confidence.toFixed(2));section.status=confidence>=.55?"PROVISIONAL":"ABSTAINED";section.reason=reason;
@@ -1044,6 +1056,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     analysisStatus: "INSUFFICIENT_SIGNAL", vocalActivityStatus: "LOW_VOCAL_ACTIVITY",
     vocalPresencePct: 0, vocalBandEnergyDbfs: null, vocalMedianF0Hz: null, vocalF0RangeHz: null,
     vocalActivityIntervals: [], frameCueContributions: [], analysisMode:"MIXED_MASTER_ONLY", vocalConfidenceStatus:"PROVISIONAL",
+    arrangementForm:{status:"UNDETERMINED",reason:"Insufficient signal for structural form."},
     energyOverTime: [],energyOverTimeMethod:"NOT_CALCULATED",normalizationGainDb:null,
     inferredSections: durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
@@ -1130,6 +1143,11 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
   const arrangement = analyzeSongArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
+  const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.clusterId).filter(Boolean)).size;
+  const hasRepeatedCluster=arrangement.sections.some(section=>section.clusterId&&arrangement.sections.filter(other=>other.clusterId===section.clusterId).length>=2);
+  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\\s|$)/i.test(section.label));
+  const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
+   reason:hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted."};
   const activityDetected = signalActivityWindowCount > 0;
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
@@ -1140,6 +1158,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vocalMedianF0Hz: vocalMedianF0Hz === null ? null : Number(vocalMedianF0Hz.toFixed(1)),
     vocalF0RangeHz: f0Range,
     vocalActivityIntervals: intervals,
+    arrangementForm,
     frameCueContributions:scored.map((item,index)=>({
       startSeconds:item.startSec,endSeconds:item.endSec,verdict:item.verdict,
       activeFamilies:item.activeCueFamilies,
@@ -1157,7 +1176,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
       : ambiguousWindowCount>0
         ? "MIXED_MASTER_ONLY / PROVISIONAL. Ambiguous instrument-overlap activity was detected; no stem was available and human vocal presence remains undetermined."
         : "MIXED_MASTER_ONLY / PROVISIONAL. No independent vocal cue families exceeded the thresholds; human vocal presence remains undetermined."),
-    labelBasis: "Section boundaries use phrase/bar-snapped spectral novelty, timbral similarity, relative RMS energy and composite vocal-like density. Repeated-section similarity and measured boundary contrasts inform provisional labels; position alone does not establish Intro or Outro.",
+    labelBasis: "Section boundaries require multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster and reason; these scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
       "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "No source separation or human-voice classifier is used; singing versus rap, lead versus backing, singer count, lyrics and delivery quality are not determined.",
