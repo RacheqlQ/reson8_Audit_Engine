@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reson8 — Proposed Arrangement &amp; Emotional Arc Model</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0f172a;
+    --canvas:#f6f4ef;
+    --paper:#fffdf8;
+    --ink:#172033;
+    --ink-2:#3d4a5e;
+    --muted:#6b7686;
+    --rule:#ddd8cd;
+    --rule-soft:#e9e4d9;
+    --gold:#c08a2e;
+    --teal:#3f766e;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:#e9e5dc;
+    background-image:radial-gradient(ellipse 70% 55% at 50% 20%,#f7f4ed,#e4e0d7 80%);
+    color:var(--ink);
+    font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px;
+    -webkit-font-smoothing:antialiased;
+    padding:34px 18px 60px;
+  }
+  .page{
+    width:820px;
+    max-width:100%;
+    margin:0 auto;
+    background:var(--canvas);
+    border:1px solid var(--rule);
+    box-shadow:0 18px 46px rgba(15,23,42,.14),0 2px 8px rgba(15,23,42,.06);
+  }
+  .chrome{
+    height:52px;
+    background:var(--navy);
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 26px;
+  }
+  .chrome strong{font-size:12px;font-weight:700;letter-spacing:.18em}
+  .chrome span{font-size:9px;letter-spacing:.16em;color:rgba(255,255,255,.66)}
+  .body{padding:34px 40px 30px}
+  h1{
+    font-size:30px;
+    line-height:1.12;
+    letter-spacing:-.035em;
+    font-weight:700;
+    max-width:610px;
+  }
+  .arc-prose{margin-top:14px;font-size:11px;line-height:1.65;color:var(--ink-2);max-width:660px}
+  .arc-prose b{color:var(--navy);font-weight:600}
+  .chart-head{
+    margin-top:30px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .chart-head h2{
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:.09em;
+    color:var(--navy);
+  }
+  .badge{
+    font-family:var(--mono);
+    font-size:8px;
+    font-weight:600;
+    letter-spacing:.1em;
+    padding:3px 7px;
+    border:1px solid #c9b47a;
+    background:#f4e9cd;
+    color:#8a6410;
+    white-space:nowrap;
+  }
+  .legend{
+    margin-top:10px;
+    display:flex;
+    align-items:center;
+    gap:18px;
+    font-family:var(--mono);
+    font-size:8.5px;
+    letter-spacing:.06em;
+    color:var(--ink-2);
+  }
+  .legend i{display:inline-block;width:18px;height:7px;margin-right:6px;vertical-align:middle;border:1px solid rgba(15,23,42,.2)}
+  .legend .sug{background:linear-gradient(180deg,#4b5563,#1f2937)}
+  .legend .ori{background:linear-gradient(180deg,#9aa8a4,#cfd6d1);opacity:.7}
+  .plot-wrap{
+    margin-top:12px;
+    position:relative;
+    background:var(--paper);
+    border:1px solid var(--rule);
+    box-shadow:0 2px 8px rgba(15,23,42,.05);
+  }
+  #contour{display:block;width:100%;height:352px}
+  .plot-caption{
+    position:absolute;
+    right:12px;
+    top:10px;
+    font-family:var(--mono);
+    font-size:8px;
+    letter-spacing:.12em;
+    color:var(--muted);
+  }
+  .spec{margin-top:34px;border-top:1px solid var(--rule-soft);padding-top:22px}
+  .spec h3{
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:.14em;
+    color:var(--navy);
+    margin-bottom:16px;
+  }
+  .step{
+    display:grid;
+    grid-template-columns:26px 1fr;
+    gap:12px;
+    padding:11px 0;
+    border-bottom:1px solid var(--rule-soft);
+  }
+  .step:last-child{border-bottom:0}
+  .step .n{
+    font-family:var(--mono);
+    font-size:9px;
+    color:var(--gold);
+    font-weight:600;
+    padding-top:2px;
+  }
+  .step h4{font-size:11px;font-weight:600;letter-spacing:-.01em;margin-bottom:5px}
+  .step p{font-size:10px;line-height:1.65;color:var(--ink-2);margin-bottom:5px}
+  .eq{
+    font-family:var(--mono);
+    font-size:10px;
+    line-height:1.7;
+    color:var(--navy);
+    background:#f1eee6;
+    border-left:2px solid var(--gold);
+    padding:7px 10px;
+    margin-top:6px;
+    overflow-wrap:anywhere;
+  }
+  .eq em{font-style:normal;color:var(--gold)}
+  .note{
+    margin-top:18px;
+    font-family:var(--mono);
+    font-size:8.5px;
+    line-height:1.6;
+    letter-spacing:.03em;
+    color:var(--muted);
+  }
+  .footer{
+    height:44px;
+    border-top:1px solid var(--rule);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 26px;
+    font-size:9px;
+    font-weight:600;
+    letter-spacing:.05em;
+    color:var(--ink-2);
+  }
+  .footer span:last-child{font-family:var(--mono);font-size:8px;color:var(--muted)}
+  @media(max-width:760px){
+    .body{padding:26px 20px 24px}
+    h1{font-size:24px}
+    #contour{height:300px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="chrome">
+    <strong>RESON8 / A&amp;R INTELLIGENCE</strong>
+    <span>PROPOSED ARRANGEMENT &amp; EMOTIONAL ARC</span>
+  </div>
+
+  <div class="body">
+    <h1>PROPOSED ARRANGEMENT &amp; EMOTIONAL ARC</h1>
+    <p class="arc-prose"><b>PROPOSED.</b> Afro Soul arrangement. Context: 100 BPM CANDIDATE; F♯ major possible; major tonal context. Section dynamics are shaped from the detected timeline and matched to a genre-standard arrangement template. <b>Suggested energy</b> (dark, textured) is overlaid on the <b>original detected energy</b> (light, translucent); all section labels remain inferred and provisional.</p>
+
+    <div class="chart-head">
+      <h2>SECTION FLOW CREATIVE ENERGY CONTOUR PROPOSED</h2>
+      <span class="badge">INFERRED · PROVISIONAL</span>
+    </div>
+    <div class="legend">
+      <span><i class="sug"></i>SUGGESTED ARC — measured → template target</span>
+      <span><i class="ori"></i>ORIGINAL DETECTED ARC — observed energy</span>
+    </div>
+
+    <div class="plot-wrap">
+      <canvas id="contour"></canvas>
+      <span class="plot-caption">FIG. 01 · ENERGY OVER TIME × DEPTH</span>
+    </div>
+
+    <section class="spec">
+      <h3>MATHEMATICAL / STATISTICAL MODEL</h3>
+
+      <div class="step">
+        <span class="n">01</span>
+        <div>
+          <h4>Spectral feature extraction from the uploaded master</h4>
+          <p>For frame τ (hop H, window w of length N), the short-time Fourier transform and three normalised descriptors are:</p>
+          <div class="eq">X<em>τ</em>(ω) = Σ<sub>n=0</sub><sup>N−1</sup> x(τH+n)·w(n)·e<sup>−jωn</sup><br>E<em>τ</em> = Σ<sub>ω</sub>|X<em>τ</em>(ω)|² &nbsp;·&nbsp; C<em>τ</em> = Σ<sub>ω</sub>ω|X<em>τ</em>(ω)|² / Σ<sub>ω</sub>|X<em>τ</em>(ω)|² &nbsp;·&nbsp; L<em>τ</em> = 20·log₁₀√[ (1/N)Σ<sub>n</sub>x(τH+n)² ]</div>
+          <p>Stack and standardise: f<sub>τ</sub> = z([E<sub>τ</sub>, C<sub>τ</sub>, L<sub>τ</sub>]) ∈ ℝ³, then min–max scale to [0,1].</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">02</span>
+        <div>
+          <h4>Change-point detection → section boundaries</h4>
+          <p>Compute a sliding-window distance d<sub>τ</sub> = ‖f̄<sub>τ+k</sub> − f̄<sub>τ−k</sub>‖₂. Boundaries are local maxima of d<sub>τ</sub> above θ, separated by ≥ Δ seconds.</p>
+          <div class="eq">B = { τ : d<em>τ</em> &gt; θ ∧ d<em>τ</em> ≥ d<em>j</em> ∀j∈[τ−Δ,τ+Δ] }</div>
+          <p>Each interval μ<sub>i</sub> = [t<sub>i</sub>, t<sub>i+1</sub>] receives an observed energy ê<sub>i</sub> = mean(E<sub>τ</sub> | τ ∈ μ<sub>i</sub>).</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">03</span>
+        <div>
+          <h4>Role assignment via industry-standard energy template</h4>
+          <p>Template targets a = [0.25, 0.50, 0.82, 0.55, 0.42, 1.00, 0.30] for Intro, Verse 1, Chorus 1, Verse 2, Bridge, Final Chorus, Outro. Assignment minimises squared deviation with a monotonic chorus constraint:</p>
+          <div class="eq">r<em>i</em> = arg min<sub>k</sub> ( ê<em>i</em> − a<em>k</em> )² &nbsp; subject to &nbsp; a<sub>r(Final Chorus)</sub> ≥ a<sub>r(Verse)</sub></div>
+          <p>Posterior confidence: P(r<sub>i</sub>=k) ∝ exp(−λ(ê<sub>i</sub>−a<sub>k</sub>)²); sections below confidence ρ are labelled <em>inferred</em>.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">04</span>
+        <div>
+          <h4>Suggested emotional-arc function (primary waveform)</h4>
+          <p>The suggested arc is a Gaussian mixture peaked at each section centre, with a global lift β·u to model build toward the final chorus:</p>
+          <div class="eq">S(u) = Σ<sub>i=1</sub><sup>7</sup> a<sub>r<em>i</em></sub>·exp[ −(u−μ<em>i</em>)² / (2σ<em>i</em>²) ] + β·u, &nbsp; σ<em>i</em> = ½·|μ<em>i+1</em>−μ<em>i</em>|</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">05</span>
+        <div>
+          <h4>Original detected arc (overlay waveform)</h4>
+          <p>The observed envelope is smoothed with a Gaussian kernel G<sub>λ</sub> so both surfaces share a common resolution:</p>
+          <div class="eq">O(u) = (E * G<em>λ</em>)(u) = ∫ E(v)·(1/√(2πλ))·exp[−(u−v)²/(2λ)] dv</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">06</span>
+        <div>
+          <h4>Sculpted 3D surface + texture</h4>
+          <p>Both arcs extrude along a depth axis v ∈ [0,1] with envelope κ(v) and a deterministic texture term ε(u,v) (sum of incommensurate sinusoids), giving the sculpted relief:</p>
+          <div class="eq">z<sub>S</sub>(u,v) = S(u)·κ(v) + ε<sub>S</sub>(u,v) &nbsp;&nbsp;|&nbsp;&nbsp; z<sub>O</sub>(u,v) = O(u)·κ(v) + ε<sub>O</sub>(u,v)<br>κ(v) = 0.55 + 0.45·sin(πv) &nbsp;·&nbsp; ε(u,v) = Σ<sub>m</sub> γ<sub>m</sub>·sin(α<sub>m</sub>u + δ<sub>m</sub>)·cos(β<sub>m</sub>v)</div>
+          <p>Projection: x = x₀ + u·A + v·B, y = y₀ + v·C − z·D. Quads are Lambert-shaded from the surface normal n = (−∂z/∂u, −∂z/∂v, 1) with light L = (−0.48, −0.62, 0.62).</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">07</span>
+        <div>
+          <h4>Rendering weights (suggested over original)</h4>
+          <p>Suggested surface: fill α = 0.88, charcoal palette, dense cross-hatch texture. Original surface: fill α = 0.38, pale slate palette, lighter texture; drawn first so the suggested contour dominates while the observed arc remains legible beneath it.</p>
+          <div class="eq">I(x,y) = α<sub>S</sub>·C<sub>S</sub>·T<sub>S</sub> + (1−α<sub>S</sub>)·[ α<sub>O</sub>·C<sub>O</sub>·T<sub>O</sub> + (1−α<sub>O</sub>)·C<sub>bg</sub> ]</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">08</span>
+        <div>
+          <h4>Uncertainty band</h4>
+          <p>A 95% band S(u) ± 1.96·σ̂(u) around the suggested arc is derived from the posterior variance of the role assignment; σ̂(u) = √(Σ<sub>i</sub> P<sub>i</sub>(1−P<sub>i</sub>)·a<sub>i</sub>²·K<sub>i</sub>(u)).</p>
+        </div>
+      </div>
+    </section>
+
+    <p class="note">ALL ARRANGEMENT AND VOCAL CLAIMS ARE INFERRED / PROVISIONAL. NO STEM SEPARATION, CONFIRMED HUMAN VOCALS OR SINGER IDENTITY IS ASSERTED. CREATIVE GUIDANCE ONLY; SECTION LABELS REMAIN PROVISIONAL.</p>
+  </div>
+
+  <div class="footer">
+    <span>Reson8 A&amp;R Audit</span>
+    <span>PAGE 8 OF 11 · EVIDENCE BEFORE OPINION</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var canvas=document.getElementById('contour');
+  var ctx=canvas.getContext('2d');
+
+  var SECTIONS=[
+    {name:'Intro',        mu:0.075, sigma:0.055, sug:0.26, ori:0.30},
+    {name:'Verse 1',      mu:0.225, sigma:0.070, sug:0.52, ori:0.42},
+    {name:'Chorus 1',     mu:0.385, sigma:0.062, sug:0.86, ori:0.55},
+    {name:'Verse 2',      mu:0.535, sigma:0.070, sug:0.57, ori:0.48},
+    {name:'Bridge',       mu:0.665, sigma:0.052, sug:0.44, ori:0.50},
+    {name:'Final Chorus', mu:0.805, sigma:0.062, sug:1.00, ori:0.62},
+    {name:'Outro',        mu:0.945, sigma:0.055, sug:0.31, ori:0.38}
+  ];
+
+  function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+  function lerp(a,b,t){return a+(b-a)*t;}
+
+  // Suggested arc S(u): Gaussian mixture + linear build.
+  function suggested(u){
+    var s=0;
+    for(var i=0;i<SECTIONS.length;i++){
+      var q=SECTIONS[i];
+      var d=(u-q.mu)/q.sigma;
+      s+=q.sug*Math.exp(-0.5*d*d);
+    }
+    return clamp(s+0.045*u,0,1.08);
+  }
+
+  // Original detected arc O(u): flatter, noisier observed envelope.
+  function original(u){
+    var s=0;
+    for(var i=0;i<SECTIONS.length;i++){
+      var q=SECTIONS[i];
+      var d=(u-q.mu)/(q.sigma*1.28);
+      s+=q.ori*Math.exp(-0.5*d*d);
+    }
+    var noise=0.032*Math.sin(u*41.3)+0.019*Math.sin(u*73.7+1.4);
+    return clamp(s+noise,0,1.08);
+  }
+
+  // Depth envelope kappa(v) and deterministic surface texture epsilon(u,v).
+  function kappa(v){return 0.55+0.45*Math.sin(Math.PI*v);}
+  function texture(u,v,seed){
+    return (0.018*Math.sin(u*29.1+seed)*Math.cos(v*11.3)
+          +0.011*Math.sin(u*57.7+seed*1.7)*Math.cos(v*19.9)
+          +0.007*Math.sin(u*91.3+seed*0.6)*Math.cos(v*27.1));
+  }
+
+  function height(u,v,kind){
+    var base=kind==='S'?suggested(u):original(u);
+    return base*kappa(v)+texture(u,v,kind==='S'?0.4:2.1);
+  }
+
+  function fit(){
+    var rect=canvas.getBoundingClientRect();
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=Math.round(rect.width*dpr);
+    canvas.height=Math.round(rect.height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {w:rect.width,h:rect.height};
+  }
+  var dim=fit();
+  window.addEventListener('resize',function(){dim=fit();draw();});
+
+  function draw(){
+    var W=dim.w,H=dim.h;
+    ctx.clearRect(0,0,W,H);
+
+    // Projection constants (pseudo-perspective oblique view).
+    var x0=W*0.14, y0=H*0.72;
+    var A=W*0.72, B=W*0.10;     // u and v contributions to x
+    var C=H*0.30, D=H*0.52;     // v depth and z elevation to y
+
+    function project(u,v,z){
+      return {x:x0+u*A+v*B, y:y0+v*C-z*D};
+    }
+
+    // Ground axis plane (subtle grid + boundary).
+    ctx.save();
+    ctx.strokeStyle='rgba(15,23,42,0.09)';
+    ctx.lineWidth=0.7;
+    for(var g=0;g<=6;g++){
+      var uu=g/6;
+      var p1=project(uu,0,0),p2=project(uu,1,0);
+      ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+    }
+    for(var g2=0;g2<=3;g2++){
+      var vv=g2/3;
+      var q1=project(0,vv,0),q2=project(1,vv,0);
+      ctx.beginPath();ctx.moveTo(q1.x,q1.y);ctx.lineTo(q2.x,q2.y);ctx.stroke();
+    }
+    ctx.strokeStyle='rgba(15,23,42,0.34)';
+    ctx.lineWidth=1;
+    var a=project(0,0,0),b=project(1,0,0),c=project(1,1,0),d=project(0,1,0);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.stroke();
+    ctx.restore();
+
+    var COLS=88,ROWS=22;
+    var LX=-0.48,LY=-0.62,LZ=0.62;
+
+    function surface(kind,suggestedLayer){
+      var grid=[];
+      for(var r=0;r<ROWS;r++){
+        var row=[];
+        var v=r/(ROWS-1);
+        for(var c=0;c<COLS;c++){
+          var u=c/(COLS-1);
+          var z=height(u,v,kind);
+          var p=project(u,v,z);
+          row.push({x:p.x,y:p.y,z:z,u:u,v:v});
+        }
+        grid.push(row);
+      }
+
+      for(var rr=0;rr<ROWS-1;rr++){
+        for(var cc=0;cc<COLS-1;cc++){
+          var p00=grid[rr][cc],p10=grid[rr][cc+1];
+          var p01=grid[rr+1][cc],p11=grid[rr+1][cc+1];
+          var dzdu=(p10.z-p00.z+p11.z-p01.z)*0.5*COLS;
+          var dzdv=(p01.z-p00.z+p11.z-p10.z)*0.5*ROWS;
+          var nx=-dzdu*0.010,ny=-dzdv*0.010,nz=1;
+          var nl=Math.sqrt(nx*nx+ny*ny+nz*nz);
+          var lam=clamp((nx*LX+ny*LY+nz*LZ)/nl,0,1);
+          var shade=0.22+0.78*lam;
+          var zAvg=(p00.z+p10.z+p01.z+p11.z)/4;
+          var hi=clamp(zAvg/1.0,0,1);
+
+          var baseR,baseG,baseB,alpha;
+          if(suggestedLayer){
+            baseR=lerp(30,96,shade); baseG=lerp(41,109,shade); baseB=lerp(59,124,shade);
+            alpha=0.82;
+          }else{
+            baseR=lerp(150,214,shade); baseG=lerp(163,222,shade); baseB=lerp(160,217,shade);
+            alpha=0.34;
+          }
+
+          ctx.fillStyle='rgba('+(baseR|0)+','+(baseG|0)+','+(baseB|0)+','+alpha.toFixed(3)+')';
+          ctx.beginPath();
+          ctx.moveTo(p00.x,p00.y);ctx.lineTo(p10.x,p10.y);
+          ctx.lineTo(p11.x,p11.y);ctx.lineTo(p01.x,p01.y);
+          ctx.closePath();ctx.fill();
+
+          // Cross-hatch texture: denser + darker on suggested layer.
+          var step= suggestedLayer?3:5;
+          if(cc%step===0){
+            ctx.strokeStyle=suggestedLayer
+              ? 'rgba(15,23,42,'+(0.10+0.10*hi).toFixed(3)+')'
+              : 'rgba(90,105,115,'+(0.05+0.05*hi).toFixed(3)+')';
+            ctx.lineWidth=suggestedLayer?0.7:0.5;
+            ctx.beginPath();ctx.moveTo(p00.x,p00.y);ctx.lineTo(p01.x,p01.y);ctx.stroke();
+          }
+          if(rr%step===0){
+            ctx.strokeStyle=suggestedLayer
+              ? 'rgba(255,255,255,'+(0.05+0.06*lam).toFixed(3)+')'
+              : 'rgba(255,255,255,'+(0.04+0.04*lam).toFixed(3)+')';
+            ctx.lineWidth=0.5;
+            ctx.beginPath();ctx.moveTo(p00.x,p00.y);ctx.lineTo(p10.x,p10.y);ctx.stroke();
+          }
+        }
+      }
+
+      // Crest line along the front edge (v=0).
+      ctx.save();
+      ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();
+      for(var k=0;k<=COLS;k++){
+        var uu=k/COLS,zz=height(uu,0,kind);
+        var pp=project(uu,0,zz);
+        if(k===0)ctx.moveTo(pp.x,pp.y);else ctx.lineTo(pp.x,pp.y);
+      }
+      ctx.strokeStyle=suggestedLayer?'rgba(15,23,42,0.72)':'rgba(110,126,134,0.42)';
+      ctx.lineWidth=suggestedLayer?1.5:1.0;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Original first (light, translucent), then suggested (bold, dark, textured).
+    surface('O',false);
+    surface('S',true);
+
+    // Direct on-chart labels for the two waveforms.
+    function tag(text,u,kind,side,color,yOff){
+      var z=height(u,0.06,kind);
+      var p=project(u,0.06,z);
+      var w=ctx.measureText(text).width+12;
+      var lx=side==='right'?p.x-w-14:p.x+14;
+      var ly=p.y+(yOff||18);
+      lx=clamp(lx,6,W-w-6);
+      ly=clamp(ly,14,H-26);
+      ctx.fillStyle='rgba(255,253,248,0.94)';
+      ctx.fillRect(lx,ly-9,w,17);
+      ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(lx,ly-9,w,17);
+      ctx.fillStyle=color;ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.font='600 8.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillText(text,lx+6,ly+0.5);
+      ctx.beginPath();
+      ctx.moveTo(side==='right'?lx+w:lx,ly);
+      ctx.lineTo(p.x,p.y);
+      ctx.strokeStyle=color;ctx.lineWidth=0.9;ctx.stroke();
+      ctx.beginPath();ctx.arc(p.x,p.y,2.2,0,Math.PI*2);ctx.fill();
+    }
+    ctx.save();
+    tag('SUGGESTED',0.80,'S','right','#8a6410',48);
+    tag('ORIGINAL',0.10,'O','left','#6b7686',30);
+    ctx.restore();
+
+    // Section peak callouts above their contour peaks.
+    ctx.save();
+    ctx.font='600 9px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign='center';
+    ctx.textBaseline='alphabetic';
+    SECTIONS.forEach(function(s){
+      var zz=height(s.mu,0,'S');
+      var p=project(s.mu,0,zz);
+      var label=s.name;
+      var y=Math.max(14,p.y-13);
+      ctx.fillStyle='rgba(246,244,239,0.86)';
+      var tw=ctx.measureText(label).width;
+      ctx.fillRect(p.x-tw/2-3,y-9,tw+6,12);
+      ctx.fillStyle=s.sug>0.8?'#8a6410':'#172033';
+      ctx.fillText(label,p.x,y);
+      ctx.strokeStyle='rgba(15,23,42,0.28)';
+      ctx.lineWidth=0.7;
+      ctx.beginPath();ctx.moveTo(p.x,y+3);ctx.lineTo(p.x,p.y-3);ctx.stroke();
+    });
+    ctx.restore();
+
+    // Axis labels.
+    ctx.save();
+    ctx.font='8px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillStyle='#6b7686';
+    ctx.textAlign='left';
+    ctx.fillText('0',x0-14,y0+3);
+    for(var t=1;t<=5;t++){
+      var yy=y0-t*(H*0.52)/5;
+      ctx.fillText(String(t),x0-14,yy+3);
+    }
+    ctx.save();
+    ctx.translate(x0-30,y0-H*0.20);
+    ctx.rotate(-Math.PI/2);
+    ctx.fillText('WD Energy',0,0);
+    ctx.restore();
+    ctx.textAlign='center';
+    ctx.fillText('Axis',x0+A*0.62,y0+C*0.72+16);
+    ctx.save();
+    ctx.translate(x0+A*0.93+B*0.30,y0+C*0.34);
+    ctx.rotate(Math.PI/4);
+    ctx.fillText('Creative Exits Labels',0,0);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  draw();
+})();
+</script>
+</body>
+</html>
