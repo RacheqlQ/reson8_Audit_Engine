@@ -642,7 +642,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const firstKey=rec(candidates[0]),key=firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":str(rec(audio.tonalResolution).tonic,"key candidate not established");
  const orderedNames=sections.map(section=>section.label);
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
-  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.2
+  originX:0,originY:0,scaleX:1,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.08
  }):null;
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
@@ -773,7 +773,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,fill:typeof C.teal,opacity:number,measured:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:8,depthOffset,ribbonDepth:.2});
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:8,depthOffset,ribbonDepth:.08});
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
    const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
@@ -809,7 +809,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   }
  };
  // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
- if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.2,C.teal,.28,false);
+ if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.22,C.teal,.28,false);
  drawSurface(model.original.points,0,C.charcoal,.96,true);
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
