@@ -405,19 +405,24 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  provenance:string;
 }{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna),vocalPage=rec(input.vocalAndSectionPageData);
- const persisted=[vocalPage.energyOverTime,rec(audio.vocalArrangementAnalysis).energyOverTime,
-  rec(audio.vocalFeatures).energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries]
-  .find(value=>Array.isArray(value)&&value.length>=2);
- const measured=hasSubmittedMasterAudio(evidence,audio)&&Array.isArray(persisted)
-  ?arr(persisted).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
-   .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
-   .filter(point=>point.time>=0)
-   .sort((a,b)=>a.time-b.time)
-   .filter((point,index,items)=>index===0||point.time>items[index-1]!.time):[];
+ const persistedCandidates=[vocalPage.energyOverTime,rec(audio.vocalArrangementAnalysis).energyOverTime,
+  rec(audio.vocalFeatures).energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries];
+ // A present array is not necessarily usable: reject malformed/short candidates and
+ // continue to the next persisted source instead of hiding a valid master series.
+ const measuredCandidate=hasSubmittedMasterAudio(evidence,audio)
+  ?persistedCandidates.map(value=>arr(value).map(entry=>rec(entry))
+    .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
+    .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
+    .filter(point=>point.time>=0)
+    .sort((a,b)=>a.time-b.time)
+    .filter((point,index,items)=>index===0||point.time>items[index-1]!.time))
+    .find(points=>points.length>=2)??[]
+  :[];
+ const measured=measuredCandidate;
  const sections=buildProposedArrangement(input,null).segments;
  let min=0,max=0;
  if(measured.length){min=Infinity;max=-Infinity;for(const point of measured){if(point.value<min)min=point.value;if(point.value>max)max=point.value;}}
- const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):measured[measured.length-1]?.time??1);
+ const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,measured[measured.length-1]?.time??0);
  // Gaussian smoothing reduces frame-level jaggedness without creating evidence outside the observed timeline.
  const originalPoints=measured.length>=2?Array.from({length:61},(_,sample)=>{
   const progress=sample/60,time=progress*duration;
