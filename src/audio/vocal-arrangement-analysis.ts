@@ -1370,7 +1370,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
       ? "MIXED_MASTER_ONLY / PROVISIONAL. Frame-level F0, spectral-envelope, syllabic-modulation and instrument-counter-evidence contributions are persisted; no vocal stem was available, so this is not a confirmed human-voice classification or a calibrated probability of human vocals."
       : ambiguousWindowCount>0
         ? "MIXED_MASTER_ONLY / PROVISIONAL. Ambiguous instrument-overlap activity was detected; no stem was available and human vocal presence remains undetermined; this is not a calibrated probability of human vocals."
-        : "MIXED_MASTER_ONLY / PROVISIONAL. Silence or insufficient independent vocal cue families; no human vocal activity was established; this is not a calibrated probability of human vocals."),
+        : "MIXED_MASTER_ONLY / PROVISIONAL. Silence or insufficient independent vocal cue families; no human vocal activity was established; this is not a calibrated probability of human vocals.")+
+      " Cue-family active-frame counts: "+Object.entries(cueFamilyFrameCounts).map(([family,count])=>family+"="+count).join(", ")+".",
     labelBasis: "Section boundaries use beat-synchronous features, multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster, perturbation agreement and reason; scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
       "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
