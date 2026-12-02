@@ -36,7 +36,7 @@ const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
- originX:100,originY:200,scaleX:420,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.08
+ originX:100,originY:200,scaleX:420,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
 });
 const variance=values=>{const mean=values.reduce((sum,value)=>sum+value,0)/Math.max(1,values.length);return values.reduce((sum,value)=>sum+(value-mean)**2,0)/Math.max(1,values.length);};
 const measuredEnergy=page8Model.original.points.map(point=>point.energy);
