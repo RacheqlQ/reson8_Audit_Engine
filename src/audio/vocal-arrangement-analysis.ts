@@ -349,7 +349,8 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const clamp01=(value:number)=>Math.max(0,Math.min(1,Number.isFinite(value)?value:0));
  const counter=clamp01(input.instrumentCounterEvidence);
  const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
- const corrected=(value:number)=>clamp01(value-.65*counter);
+ // Counter-evidence lowers cue weight without erasing independent pitch/formant evidence.
+ const corrected=(value:number)=>clamp01(value*(1-.25*counter));
  const independentArticulation=input.formantMotion>=.45||input.syllabicModulation>=.45||input.consonantBursts>=.45;
  const contributions={
   stem:stemAvailable?stemRaw:0,
@@ -491,9 +492,9 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const contrastFormantMotion=f0InRegister&&f0Smoothness>=.7&&
       pitchMotion>=.1&&localContrastMotion>=.65&&flux>=.03&&
       (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
-    const corroboratedArticulation=directMod>=.18||
-      (f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4)||
-      contrastFormantMotion;
+    const pitchShapeCorroboration=f0InRegister&&pitchMotion>=.1&&
+      (spectralShapeMotion>=.3||spectralBandMotion>=.25);
+    const corroboratedArticulation=directMod>=.18||pitchShapeCorroboration||contrastFormantMotion;
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
     // Preserve the bowed-string/synth-vibrato guard: periodic pitch motion alone
@@ -518,7 +519,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       stemEnergyRatio:!silent&&finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
       f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,hasVibrato ? .8 : 0),
-      formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion)),
+      formantMotion:silent?0:Math.max(finiteValue(win.formantMotion)?win.formantMotion:0,
+        spectralShapeMotion,spectralBandMotion,pitchShapeCorroboration?.65:0),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
