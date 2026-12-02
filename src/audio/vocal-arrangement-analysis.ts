@@ -262,7 +262,7 @@ function frameF0(samples: Float32Array, start: number, sampleRate: number, frame
 
 /** F0 candidates from the uploaded mono master. These are periodicity candidates, not confirmed human-voice pitches. */
 /** Detects 4–8 Hz periodic F0 modulation after removing a local linear pitch glide. */
-function estimateVibratoFrequency(pitchByIndex:Map<number,number>,centerIndex:number,hopSeconds:number):number|null{
+export function estimateVibratoFrequency(pitchByIndex:Map<number,number>,centerIndex:number,hopSeconds:number):number|null{
  const radius=Math.max(8,Math.round(.48/Math.max(.001,hopSeconds))),values:Array<{index:number;midi:number}>=[];
  for(let index=centerIndex-radius;index<=centerIndex+radius;index++){
   const hz=pitchByIndex.get(index);
@@ -501,7 +501,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const cueResult=classifyVocalCueFamilies({
       stemEnergyRatio:!silent&&finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
-      f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,finiteValue(win.vibratoHz)&&win.vibratoHz>=4&&win.vibratoHz<=8?.8:0),
+      f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,finiteValue(win.vibratoHz)&&win.vibratoHz>=4&&win.vibratoHz<=8 ? .8 : 0),
       formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion,harmonicFormantScore)),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
