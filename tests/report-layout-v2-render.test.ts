@@ -424,9 +424,9 @@ describe("arrangement section normalization", () => {
       { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
-      { label: "Intro", startSeconds: 0, endSeconds: 10, ...testSectionEvidence },
-      { label: "Verse 1", startSeconds: 10, endSeconds: 30, ...testSectionEvidence },
-      { label: "Chorus", startSeconds: 30, endSeconds: 45, ...testSectionEvidence },
+      { label: "Intro", startSeconds: 0, endSeconds: 10 },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 30 },
+      { label: "Chorus", startSeconds: 30, endSeconds: 45 },
     ]);
     expect(sections.every((section, index) =>
       Number(section.endSeconds) > Number(section.startSeconds)
