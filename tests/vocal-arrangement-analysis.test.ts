@@ -534,7 +534,7 @@ describe("composite vocal-window scoring", () => {
     expect(scored.some(item => item.instrumentOverlapRisk)).toBe(true);
   });
 
-  it("uses measured 2–7 Hz envelope modulation as corroborating articulation evidence", async () => {
+  it("uses measured 2–8 Hz envelope modulation as corroborating articulation evidence", async () => {
     const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
     const articulated = Array.from({ length: 7 }, (_, index) => ({
       startSec: index * 0.1, endSec: (index + 1) * 0.1,
