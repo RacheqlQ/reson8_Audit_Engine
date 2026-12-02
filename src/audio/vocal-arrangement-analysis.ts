@@ -912,7 +912,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  }
  // The final repeated chorus is labelled Final Chorus only when it occupies the closing
  // structural slot and its measured section mean is at least the strongest earlier chorus.
- const chorusEntries=entries.filter(item=>/^Chorus(?:\\s|$)/i.test(item.section.label));
+ const chorusEntries=entries.filter(item=>/^Chorus(?:\s|$)/i.test(item.section.label));
  if(chorusEntries.length>=3){
   const lastChorus=chorusEntries[chorusEntries.length-1]!,earlierMax=Math.max(...chorusEntries.slice(0,-1).map(item=>item.energy));
   if(lastChorus.index>=entries.length-3&&lastChorus.energy>=earlierMax)lastChorus.section.label="Final Chorus";
@@ -1342,7 +1342,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
   }
   const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.clusterId).filter(Boolean)).size;
   const hasRepeatedCluster=arrangement.sections.some(section=>section.clusterId&&arrangement.sections.filter(other=>other.clusterId===section.clusterId).length>=2);
-  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\s|$)/i.test(section.label));
+  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\s|$)/i.test(section.label));
   const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
    reason:(hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted.")+
     (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated.":" Feature perturbation agreement: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
