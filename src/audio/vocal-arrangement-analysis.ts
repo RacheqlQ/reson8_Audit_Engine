@@ -928,8 +928,8 @@ function refineRepeatedSectionBoundaries(
    }
    if(bestScore<.9)continue;
    const bestEnd=bestStart+shortDuration;
-   if(longIndex>0&&bestStart-longer.startSeconds>=1){intervals[longIndex-1]!.endSeconds=bestStart;longer.startSeconds=bestStart;}
-   if(longIndex<intervals.length-1&&longer.endSeconds-bestEnd>=1){intervals[longIndex+1]!.startSeconds=bestEnd;longer.endSeconds=bestEnd;}
+   if(longIndex>0&&bestStart-longer.startSeconds>=1&&bestStart-intervals[longIndex-1]!.startSeconds>=6){intervals[longIndex-1]!.endSeconds=bestStart;longer.startSeconds=bestStart;}
+   if(longIndex<intervals.length-1&&longer.endSeconds-bestEnd>=1&&intervals[longIndex+1]!.endSeconds-bestEnd>=6){intervals[longIndex+1]!.startSeconds=bestEnd;longer.endSeconds=bestEnd;}
    longer.boundaryAlignmentMethod="REPETITION_STRIPE_WINDOW_ALIGNMENT";
    longer.boundaryAlignmentScore=Number(bestScore.toFixed(3));
   }
