@@ -17,7 +17,7 @@ const C={
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
  charcoal:rgb(15/255,23/255,42/255),gold:rgb(176/255,141/255,87/255),
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(194/255,139/255,52/255),coral:rgb(216/255,90/255,78/255),violet:rgb(99/255,107/255,184/255),
- intro:rgb(190/255,151/255,91/255),verse:rgb(29/255,158/255,117/255),chorus:rgb(216/255,90/255,78/255),bridge:rgb(99/255,107/255,184/255),outro:rgb(111/255,73/255,48/255),preChorus:rgb(205/255,156/255,76/255),finalChorus:rgb(183/255,76/255,66/255),instrumental:rgb(112/255,125/255,142/255),vocal:rgb(29/255,158/255,117/255),
+ intro:rgb(83/255,89/255,105/255),verse:rgb(96/255,122/255,122/255),chorus:rgb(198/255,160/255,83/255),bridge:rgb(137/255,129/255,95/255),outro:rgb(79/255,86/255,104/255),preChorus:rgb(113/255,142/255,139/255),finalChorus:rgb(184/255,145/255,67/255),instrumental:rgb(43/255,156/255,136/255),breakdown:rgb(129/255,153/255,146/255),vocal:rgb(25/255,153/255,126/255),
  blue:rgb(38/255,132/255,232/255),purple:rgb(151/255,58/255,214/255),orange:rgb(239/255,139/255,31/255),cyan:rgb(27/255,184/255,199/255),magenta:rgb(205/255,57/255,190/255)
 };
 type Fonts={regular:PDFFont;bold:PDFFont;italic:PDFFont;boldItalic:PDFFont};
@@ -43,7 +43,9 @@ export function getArrangementIdentityColor(label:string,index=0):keyof typeof C
  if(/chorus|hook|refrain/.test(value))return "chorus";
  if(/verse/.test(value))return "verse";
  if(/bridge|middle[ -]?eight|interlude/.test(value))return "bridge";
- if(/instrumental|loop|solo|breakdown|drop/.test(value))return "instrumental";
+ if(/breakdown|drop/.test(value))return "breakdown";
+ if(/instrumental|loop|solo/.test(value))return "instrumental";
+ if(/vocal activity/.test(value))return "vocal";
  return (["intro","verse","chorus","bridge","outro"] as const)[index%5]!;
 }
 export type Block={label:string;value:string;provenance?:string;confidence?:string;color?:keyof typeof C;arrangementBar?:ProposedArrangementSegment[]};
@@ -135,22 +137,25 @@ export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<str
   .map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}));
 }
 
-function normalizeArrangementLabel(value:string):string{
+function normalizeArrangementLabel(value:string,index=0):string{
  const label=value.trim().replace(/\s+/g," ");
+ if(!label||/^\d+$/.test(label))return "Section "+(index+1);
  if(/^final chorus$/i.test(label))return "Final Chorus";
  if(/^intro$/i.test(label))return "Intro";
  if(/^outro$/i.test(label))return "Outro";
  const verse=label.match(/^verse\s+(\d+)$/i);if(verse)return "Verse "+verse[1];
+ const chorus=label.match(/^chorus\s*(\d+)$/i);if(chorus)return "Chorus "+chorus[1];
+ if(/^pre[ -]?chorus$/i.test(label))return "Pre-chorus";
  if(/^chorus$/i.test(label))return "Chorus";
  if(/^bridge$/i.test(label))return "Bridge";
- return label;
+ return label.replace(/^final chorus$/i,"Final Chorus");
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
-  const label=normalizeArrangementLabel(str(item.label,"Section")),previous=merged[merged.length-1];
+  const label=normalizeArrangementLabel(str(item.label,""),merged.length),previous=merged[merged.length-1];
   const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
   // Source section estimates can overlap. Clip the later block to the prior
   // block's end and discard any interval that no longer has positive length.
@@ -333,12 +338,28 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
   {label:"LOUDNESS / SIGNAL",value:loudness,provenance}
  ];
 }
+function proposedRoleIntensity(label:string,index:number,total:number):number{
+ // A role-based creative suggestion is used only when no measured RMS series
+ // exists. It is a drawing coordinate, not an inferred or measured audio metric.
+ if(/final chorus/i.test(label))return .96;
+ if(/chorus|hook|refrain/i.test(label))return .84;
+ if(/pre[ -]?chorus|build/i.test(label))return .72;
+ if(/bridge/i.test(label))return .64;
+ if(/verse/i.test(label))return .56;
+ if(/intro|opening/i.test(label))return .32;
+ if(/outro|ending|coda/i.test(label))return .42;
+ if(/breakdown|drop/i.test(label))return .38;
+ if(/instrumental|interlude|solo/i.test(label))return .48;
+ return total>1?.42+.12*Math.sin(Math.PI*index/(total-1)):.5;
+}
 export function buildProposedArrangement(input:AuditReportInput,chartSeries?:TimedPoint[]|null):{summary:string;segments:ProposedArrangementSegment[]}{
  const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
  const lane=str(evidence.genre,str(position.primaryLane,"genre lane to validate"));
  let cursor=0;
  const duration=hasMasterAudio&&finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:null;
- const rawEnergySeries=arr(audio.energyOverTime??audio.energySeries??audio.loudnessTimeSeries).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
+ const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
+ const rawEnergySource=[vocalPageData.energyOverTime,persistedVocal.energyOverTime,legacyVocal.energyOverTime,audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries].find(value=>Array.isArray(value)&&value.length>=2)??[];
+ const rawEnergySeries=arr(rawEnergySource).map(value=>rec(value)).filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness)).map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}));
  const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):rawEnergySeries.length>=2?rawEnergySeries:(data.energySeries??[]);
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
@@ -358,7 +379,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const rawEnergy=sectionSamples.length?sectionSamples.reduce((sum,item)=>sum+item.value,0)/sectionSamples.length:nearest?.value??null;
   const energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
   const hasVocalCue=intervals.some(item=>Number(item.startSeconds)<end&&Number(item.endSeconds)>start);
-  const intensity=Math.max(.15,Math.min(1,energyLevel??.5)),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
+  const intensity=Math.max(.15,Math.min(1,energyLevel??proposedRoleIntensity(label,index,arrangementLabels.length))),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
   const emotion=energyLevel===null?"Dynamics not measured · creative contour only":energyLevel>=.8?"Peak energy / payoff":delta>=.12?"Building anticipation / lift":delta<=-.12?"Release / breathing space":energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space"):(hasVocalCue?"Vocal-forward connection":"Steady momentum");
   previousEnergyLevel=energyLevel;
   return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementSectionColor(label,index)};
@@ -378,40 +399,67 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
-function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts):number{
+export function formatProposedArrangementContourLabel(label:string):string{
+ const section=label.trim().match(/^Section\s+(\d+)$/i);
+ return section?"S"+section[1]:label;
+}
+export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
+ return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4};
+}
+function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,hasMeasuredEnergy=false):number{
  const x=M+12,width=W-2*M-24;
  page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
- page.drawText("PROPOSED · HUMAN-LISTENING CONTOUR",{x:x+width-132,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
+ page.drawText("PROPOSED · INFERRED CREATIVE CONTOUR",{x:x+width-142,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
  if(!segments.length){
   page.drawText("No supported section sequence is available to map. Confirm the arrangement by listening.",{x,y:top-25,size:5.2,font:fonts.italic,color:C.muted});
   return 36;
  }
- // Raised contour sits below the narrative card. The layered strokes are a
- // vector 3D-style illustration of proposed dynamics, not measured waveform data.
- const chartTop=top-23,baseY=chartTop-32,chartH=26,cols=segments.length;
- page.drawLine({start:{x:x+4,y:baseY-3},end:{x:x+width-4,y:baseY-3},color:C.line,thickness:1.2});
- const points=segments.map((segment,index)=>{
-  const center=x+width*(segment.startPct+segment.endPct)/200;
-  const intensity=Math.max(.12,Math.min(1,segment.intensity));
-  return {x:center,y:baseY+4+intensity*chartH,color:C[segment.color],segment,intensity};
+ // The chart is deliberately below the narrative card and spans its full inner width.
+ // Its raised, layered surface is a proposed creative contour, never measured audio.
+ const style=getProposedArrangementContourStyle(),chartTop=top-25,baseY=chartTop-62,chartH=style.chartHeight;
+ const valid=segments.filter(segment=>finite(segment.startPct)&&finite(segment.endPct)&&segment.endPct>segment.startPct);
+ if(!valid.length){
+  page.drawText("No valid section timing is available for the proposed contour.",{x,y:baseY-8,size:4.8,font:fonts.italic,color:C.muted});
+  return 76;
+ }
+ const points=valid.map((segment,index)=>{
+  const start=Math.max(0,Math.min(100,segment.startPct)),end=Math.max(start,Math.min(100,segment.endPct));
+  const intensity=Math.max(.08,Math.min(1,segment.intensity));
+  return {left:x+width*start/100,right:x+width*end/100,mid:x+width*(start+end)/200,
+   y:baseY+4+intensity*chartH,color:C[segment.color],segment,intensity,index};
  });
- // Back extrusion and front contour create depth without inventing sampled audio.
+ // Soft projected floor and axis establish the 3D perspective without implying samples.
+ page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+width-3,y:baseY-2},color:C.muted,thickness:.65});
+ page.drawLine({start:{x:x+3,y:baseY-2},end:{x:x+16,y:baseY+4},color:C.line,thickness:.55});
+ // Draw each section as a continuous raised ridge with a shaded front face and extrusion.
+ const labelRows:Array<Array<{left:number;right:number}>>=Array.from({length:style.labelRows},()=>[]);
+ // Filled stepped surface: shaded front planes, offset extrusion and raised ridges.
+ // PDF rectangles are used instead of the previous SVG compound paths, which
+ // rendered as outlines only in the production PDF engine.
  points.forEach((point,index)=>{
-  const next=points[index+1];
-  if(next){
-   page.drawLine({start:{x:point.x+2,y:point.y-3},end:{x:next.x+2,y:next.y-3},color:C.line,thickness:3});
-   page.drawLine({start:point,end:next,color:point.color,thickness:2.2});
+  const cellWidth=Math.max(1,point.right-point.left),frontY=baseY+4,frontHeight=Math.max(3,point.y-frontY),depth=style.surfaceDepth;
+  page.drawRectangle({x:point.left+depth,y:frontY+depth,width:cellWidth,height:frontHeight,color:C.charcoal,opacity:style.backOpacity});
+  page.drawRectangle({x:point.left,y:frontY,width:Math.max(1,cellWidth-depth),height:frontHeight,color:point.color,opacity:style.frontOpacity,borderColor:point.color,borderOpacity:.9,borderWidth:.45});
+  page.drawRectangle({x:point.left+Math.max(1,cellWidth-depth),y:frontY,width:Math.min(depth,cellWidth),height:frontHeight,color:C.charcoal,opacity:style.extrusionOpacity});
+  page.drawRectangle({x:point.left+1,y:point.y-1,width:Math.max(1,cellWidth-depth-2),height:2,color:C.white,opacity:.38});
+  page.drawLine({start:{x:point.left,y:frontY},end:{x:point.right,y:frontY},color:C.charcoal,thickness:.7,opacity:.35});
+  if(index>0){
+   const previous=points[index-1]!;
+   page.drawLine({start:{x:previous.right-1,y:previous.y},end:{x:point.left+1,y:point.y},color:point.color,thickness:2.1,opacity:.92});
+   page.drawLine({start:{x:previous.right+depth,y:previous.y+depth},end:{x:point.left+depth,y:point.y+depth},color:C.charcoal,thickness:1.1,opacity:style.backOpacity});
   }
-  for(let layer=1;layer<=3;layer++){
-   page.drawLine({start:{x:point.x-layer,y:baseY-2},end:{x:point.x-layer,y:point.y-layer*1.2},color:point.color,thickness:.65,opacity:.22});
+  const label=formatProposedArrangementContourLabel(point.segment.label),size=style.labelSize,tw=fonts.bold.widthOfTextAtSize(label,size);
+  const labelX=Math.max(x,Math.min(x+width-tw,point.mid-tw/2));
+  const row=labelRows.findIndex(boxes=>boxes.every(box=>labelX+tw+4<=box.left||labelX>=box.right+4));
+  if(row>=0&&tw<=width){
+   labelRows[row]!.push({left:labelX,right:labelX+tw});
+   page.drawText(label,{x:labelX,y:chartTop-4-row*6.2,size,font:fonts.bold,color:C.ink});
   }
-  page.drawCircle({x:point.x,y:point.y,size:2.7,color:point.color,borderColor:C.white,borderWidth:.6});
-  const label=point.segment.label,size=4.2,tw=fonts.bold.widthOfTextAtSize(label,size);
-  page.drawText(label,{x:Math.max(x,Math.min(x+width-tw,point.x-tw/2)),y:baseY-12,size,font:fonts.bold,color:point.color});
  });
- const disclaimer="Illustrative proposed energy contour from section-level creative intensity; not a measured waveform or automated emotion finding.";
- page.drawText(disclaimer,{x,y:baseY-21,size:4.0,font:fonts.italic,color:C.muted});
- return Math.max(58,top-(baseY-27));
+ page.drawText("CREATIVE ENERGY · PROPOSED",{x,y:baseY-17,size:3.8,font:fonts.bold,color:C.teal});
+ page.drawText("SECTION FLOW",{x:x+width-48,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
+ page.drawText(hasMeasuredEnergy?"Measured RMS informs relative section shape; the contour remains a proposed creative interpretation, not emotion recognition.":"Role-based creative proposal only; no timestamped RMS series persisted.",{x,y:baseY-25,size:3.6,font:fonts.italic,color:C.muted});
+ return Math.max(78,top-(baseY-30));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
@@ -524,6 +572,22 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  return lines.length?lines:["No song-key result is available from the supplied recording."];
 }
 
+/**
+ * Keep executive-summary identity claims aligned with the Page 2 reconciliation ledger.
+ * A provider-returned value is not treated as reconciled until it is cross-checked;
+ * conflicting or missing identity fields must never be upgraded by assessment prose.
+ */
+export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:AuditReportInput):string{
+ const rows=buildIdentityReconciliationRows(input);
+ const critical=new Set(["Artist","Track","Album","Release date","Recording code","Label"]);
+ const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+ if(!unresolved.length)return summary;
+ const unsafe=/(?:fully identified|core release details?.{0,32}reconcil|reconciled across|confirmed.{0,50}(?:album|release date)|(?:album|release date).{0,50}(?:confirmed|reconciled)|from the [^.;]{1,70} album|release date\s*[:=]?\s*\d{4}-\d{2}-\d{2})/i;
+ const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe.test(sentence)).join(" ").trim();
+ const fields=unresolved.map(row=>row.field.toLowerCase()).join(", ");
+ const disclosure="Recording identity remains unconfirmed: "+fields+" are unavailable, source-returned but not cross-checked, or conflicting. Album and release-date metadata must not be described as reconciled.";
+ return [disclosure,retained].filter(Boolean).join(" ");
+}
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
  const supplied=str(assessment.executiveSummary,"");
@@ -533,7 +597,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :"Release-date reconciliation remains a diligence item; timing is not assumed.";
  const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
-  return normalizeTempoKeyCopy(releaseClause+" "+supplied+" "+signalClause,input,data);
+  return normalizeTempoKeyCopy(releaseClause+" "+sanitizeExecutiveSummaryIdentityClaims(supplied,input)+" "+signalClause,input,data);
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording"),album=str(evidence.album,"");
  const genre=str(evidence.genre,"");
  const audioDetails=[
@@ -682,10 +746,17 @@ export function buildEvidenceLedgerSummary(labels: Array<{ label: string }>): st
 }
 
 export function buildNextActionLine(input: AuditReportInput): string {
- const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)), recommendation=str(rec(assessment.releaseStrategy).recommendation,"");
+ const evidence=rec(input.evidence);
+ const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence),recommendation=str(rec(assessment.releaseStrategy).recommendation,"");
  const firstGap=arr(assessment.evidenceGaps).map(value=>str(value,"")).find(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value))??"";
  const usableRecommendation=/^(?:not supplied|not provided|not available)$/i.test(recommendation)?"":recommendation;
- return "Recommended next step: "+(usableRecommendation||firstGap||"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
+ // The cover's second paragraph is separate assessment prose; apply the same
+ // identity truth guard used by the executive summary before it reaches the PDF.
+ const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
+ const safeRecommendation=guardedRecommendation&&!/^Recording identity remains unconfirmed:/i.test(guardedRecommendation)?guardedRecommendation:"";
+ const safeGap=firstGap?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
+ const safeFirstGap=safeGap&&!/^Recording identity remains unconfirmed:/i.test(safeGap)?safeGap:"";
+ return "Recommended next step: "+(safeRecommendation||safeFirstGap||"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
 }
 
 function buildArIntelligence(input: AuditReportInput) {
@@ -1081,14 +1152,39 @@ export function formatVocalActivityInterval(startSeconds:number,endSeconds:numbe
 }
 
 export function buildVocalTimelineEnergyPoints(input:AuditReportInput):Array<{time:number;value:number}>{
- const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
- return arr(analysis.energyOverTime??audio.energyOverTime??audio.energySeries??audio.loudnessTimeSeries)
+ const audio=rec(input.sonicDna),pageData=rec(input.vocalAndSectionPageData),arrangement=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
+ // The page projection can omit the energy series while the persisted Sonic DNA
+ // projection still contains it. Resolve all canonical persisted locations before
+ // declaring the measured waveform unavailable.
+ const sources=[pageData.energyOverTime,arrangement.energyOverTime,legacy.energyOverTime,
+  audio.energyOverTime,audio.energySeries,audio.loudnessTimeSeries];
+ const raw=sources.find(value=>Array.isArray(value)&&value.length>=2)??[];
+ return arr(raw)
   .map(value=>rec(value))
   .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
   .map(item=>({time:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))
   .filter(item=>item.time>=0)
   .sort((a,b)=>a.time-b.time)
   .filter((item,index,items)=>index===0||item.time>items[index-1]!.time);
+}
+export function distributeTimelineLabelCenters(centers:number[],widths:number[],left:number,right:number,gap=2):number[]{
+ if(centers.length!==widths.length||!centers.length||right<=left)return [];
+ const total=widths.reduce((sum,width)=>sum+Math.max(0,width),0)+Math.max(0,gap)*(widths.length-1);
+ if(total>right-left)return [];
+ const lefts=centers.map((center,index)=>Math.max(left,Math.min(right-widths[index]!,center-widths[index]!/2)));
+ for(let index=1;index<lefts.length;index++)
+  lefts[index]=Math.max(lefts[index]!,lefts[index-1]!+widths[index-1]!+gap);
+ if(lefts.at(-1)!+widths.at(-1)!>right){
+  lefts[lefts.length-1]=right-widths.at(-1)!;
+  for(let index=lefts.length-2;index>=0;index--)
+   lefts[index]=Math.min(lefts[index]!,lefts[index+1]!-gap-widths[index]!);
+ }
+ if(lefts[0]!<left){
+  lefts[0]=left;
+  for(let index=1;index<lefts.length;index++)
+   lefts[index]=lefts[index-1]!+widths[index-1]!+gap;
+ }
+ return lefts.map((value,index)=>value+widths[index]!/2);
 }
 export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12,maxRows=3):Array<number|null>{
  const occupied=Array.from({length:Math.max(1,maxRows)},()=>[] as number[]);
@@ -1119,84 +1215,153 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const headingY=top-44;
  page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
  page.drawText(hasMasterAudio?"INFERRED LABELS · PROVISIONAL":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
- const waveTop=top-54,waveBottom=top-82,waveMid=(waveTop+waveBottom)/2,waveH=waveTop-waveBottom;
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
- page.drawLine({start:{x:left,y:waveMid},end:{x:right,y:waveMid},color:C.line,thickness:.45});
- if(energyPoints.length>=2){
-  const vals=energyPoints.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1,count=Math.min(220,Math.max(36,energyPoints.length));
-  for(let i=0;i<count;i++){
-   const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
-   for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
-   const amp=2+(.08+.42*(nearest.value-min)/span)*(waveH/2-2),bx=left+time/duration*barWidth;
-   const sectionIndex=sections.findIndex(item=>time>=Number(item.startSeconds)&&time<Number(item.endSeconds));
-   const section=sectionIndex>=0?sections[sectionIndex]:undefined;
-   // Uncovered timeline gaps stay neutral instead of indexing the role palette at -1.
-   const color=section?C[getArrangementIdentityColor(String(section.label??"Section"),sectionIndex)]:C.muted;
-   // Offset shadow + face gives each measured RMS bar a restrained 3D relief.
-   page.drawRectangle({x:bx-.55,y:waveMid-amp+1.1,width:1.35,height:amp*2,color:C.line});
-   page.drawRectangle({x:bx-.9,y:waveMid-amp,width:1.25,height:amp*2,color});
-  }
- }else page.drawText(hasMasterAudio?"Measured waveform unavailable: no timestamped RMS samples were persisted.":noMasterText,{x:left+4,y:waveMid-2,size:4.5,font:fonts.italic,color:C.muted});
- if(energyPoints.length>=2)page.drawText("MEASURED RMS ENVELOPE · dBFS",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
- const sectionY=top-113,sectionH=25;
+ // A single segmented lane carries the role colors and, only when persisted,
+ // the measured whole-master RMS waveform. No synthetic waveform is drawn.
+ const sectionY=top-91,sectionH=32;
  if(sections.length){
   sections.forEach((section,index)=>{
-   const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));if(end<=start)return;
-   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth),color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
-   page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,borderColor:C.white,borderWidth:.45});
-   if(bw>=42){
-    const label=String(section.label??("Section "+(index+1))),size=bw<58?4.1:5.1,tw=fonts.bold.widthOfTextAtSize(label,size),time=formatSnapshotTime(start)+"-"+formatSnapshotTime(end),ttw=fonts.regular.widthOfTextAtSize(time,3.8);
-    if(tw<=bw-4)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+14,size,font:fonts.bold,color:C.white});
-    if(ttw<=bw-3)page.drawText(time,{x:bx+(bw-ttw)/2,y:sectionY+5,size:3.8,font:fonts.regular,color:C.white});
-   }else if(bw>=8){const tag=String(index+1),tw=fonts.bold.widthOfTextAtSize(tag,4.2);page.drawText(tag,{x:bx+(bw-tw)/2,y:sectionY+9,size:4.2,font:fonts.bold,color:C.white});}
+   const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
+   if(end<=start)return;
+   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
+   const color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
+   page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,opacity:.82,borderColor:C.white,borderWidth:.45});
+  });
+  if(energyPoints.length>=2){
+   const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
+   const count=Math.min(220,energyPoints.length),upper:Array<{x:number;y:number}>=[],lower:Array<{x:number;y:number}>=[];
+   for(let index=0;index<count;index++){
+    const point=energyPoints[Math.floor(index*(energyPoints.length-1)/Math.max(1,count-1))]!;
+    if(point.time<0||point.time>duration)continue;
+    const sectionIndex=sections.findIndex(section=>point.time>=Number(section.startSeconds)&&point.time<Number(section.endSeconds));
+    if(sectionIndex<0)continue;
+    const px=left+point.time/duration*barWidth,normalized=(point.value-min)/span;
+    const amplitude=2.2+normalized*(sectionH/2-3),centerY=sectionY+sectionH/2;
+    upper.push({x:px,y:centerY+amplitude});lower.push({x:px,y:centerY-amplitude});
+   }
+   if(upper.length>=2){
+    const pathPoints=[...upper,...lower.reverse()];
+    const polygon="M "+pathPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    const shadowPoints=pathPoints.map(point=>({x:point.x,y:point.y-1.15}));
+    const shadow="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    page.drawSvgPath(shadow,{color:C.charcoal,opacity:.24});
+    page.drawSvgPath(polygon,{color:C.charcoal,opacity:.62,borderColor:C.charcoal,borderOpacity:.78,borderWidth:.45});
+   }
+  }
+  // Draw labels after the waveform so the measured envelope never obscures role names.
+  sections.forEach((section,index)=>{
+   const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds)),bw=(end-start)/duration*barWidth;
+   if(bw<=0)return;
+   const bx=left+start/duration*barWidth,label=String(section.label??"Section "+(index+1)),size=bw<48?3.8:4.5,tw=fonts.bold.widthOfTextAtSize(label,size);
+   if(bw>=tw+5)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+sectionH/2-1.5,size,font:fonts.bold,color:C.white});
   });
  }else{
   page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH,color:C.white,borderColor:C.line,borderWidth:.5});
-  page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+9,size:4.5,font:fonts.italic,color:C.muted});
+  page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+13,size:4.5,font:fonts.italic,color:C.muted});
  }
- page.drawText("0:00",{x:left,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
- page.drawText(formatSnapshotTime(duration),{x:right-22,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
- const markerXs=transitions.map(t=>left+Math.max(0,Math.min(duration,Number(t.timestampSeconds)))/duration*barWidth),markerRows=staggerTransitionMarkerRows(markerXs,18,3),markerBase=sectionY+sectionH+4;
+ // T1..Tn are placed above the segmented lane; collision rows are deterministic
+ // and every canonical transition is retained.
+ const markerXs=transitions.map(item=>left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth);
+ const markerIds=transitions.map((_item,index)=>"T"+(index+1)),markerWidths=markerIds.map(id=>fonts.bold.widthOfTextAtSize(id,3.5));
+ const markerCenters=distributeTimelineLabelCenters(markerXs,markerWidths,left,right,2);
+ const markerBase=sectionY+sectionH+4;
  transitions.forEach((item,index)=>{
-  const tx=markerXs[index]!,row=markerRows[index],destination=sections[index+1],color=C[getArrangementIdentityColor(String(destination?.label??item.toLabel??"Section"),index+1)];
-  page.drawLine({start:{x:tx,y:sectionY-1},end:{x:tx,y:markerBase+10},color,thickness:.8});
-  if(row!==null&&row!==undefined){
-   const id="T"+(index+1),iw=fonts.bold.widthOfTextAtSize(id,4.1),time=formatSnapshotTime(Number(item.timestampSeconds)),tw=fonts.regular.widthOfTextAtSize(time,3.7);
-   page.drawText(id,{x:Math.max(left,Math.min(right-iw,tx-iw/2)),y:markerBase+row*5,size:4.1,font:fonts.bold,color:C.ink});
-   page.drawText(time,{x:Math.max(left,Math.min(right-tw,tx-tw/2)),y:markerBase-5-row*5,size:3.7,font:fonts.regular,color:C.muted});
-  }
+  const tx=markerXs[index]!,labelCenter=markerCenters[index]??tx,color=C[getArrangementIdentityColor(String(sections[index+1]?.label??item.toLabel??"Section"),index+1)];
+  page.drawLine({start:{x:tx,y:sectionY+sectionH-1},end:{x:tx,y:markerBase-2},color,thickness:.65});
+  if(Math.abs(labelCenter-tx)>1)page.drawLine({start:{x:tx,y:markerBase-2},end:{x:labelCenter,y:markerBase-2},color,thickness:.45});
+  const id=markerIds[index]!,tw=markerWidths[index]!;
+  page.drawText(id,{x:labelCenter-tw/2,y:markerBase,size:3.5,font:fonts.bold,color:C.ink});
  });
+ // Every boundary time is printed in chronological order below the segmented lane.
+ const boundaryLabels=transitions.map(item=>formatSnapshotTime(Number(item.timestampSeconds)));
+ const boundaryWidths=boundaryLabels.map(label=>fonts.regular.widthOfTextAtSize(label,3.4));
+ const boundaryCenters=distributeTimelineLabelCenters(markerXs,boundaryWidths,left+18,right-18,2);
+ transitions.forEach((item,index)=>{
+  const tx=markerXs[index]!,labelCenter=boundaryCenters[index]??tx,label=boundaryLabels[index]!,tw=boundaryWidths[index]!;
+  page.drawLine({start:{x:tx,y:sectionY},end:{x:tx,y:sectionY-2},color:C.muted,thickness:.45});
+  page.drawText(label,{x:labelCenter-tw/2,y:sectionY-7,size:3.4,font:fonts.regular,color:C.muted});
+ });
+ page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
+ const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
+ page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
+ if(energyPoints.length<2)page.drawText("Timestamped RMS envelope unavailable; no waveform is inferred.",{x:left,y:sectionY-19,size:3.5,font:fonts.italic,color:C.muted});
  const guideY=top-146,cols=6,guideW=(barWidth-30)/cols,guideRows=Math.ceil(sections.length/cols),guideRowHeight=guideRows>4?4.8:6;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
   const col=index%cols,row=Math.floor(index/cols),gx=left+col*(guideW+6),gy=guideY-6-row*guideRowHeight;
   page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  drawWrapped(page,"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds)),gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
+  const guideLabel="S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds));
+  drawWrapped(page,guideLabel,gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
  });
  const vocalY=top-185-guideRows*guideRowHeight;
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
- const laneX=left+116,laneW=right-laneX,laneY=vocalY-3;
- page.drawRectangle({x:laneX,y:laneY,width:laneW,height:10,color:C.white,borderColor:C.line,borderWidth:.35});
- if(intervals.length)intervals.forEach(interval=>{
-  const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
-  if(end>start){
-   const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);
-   page.drawRectangle({x:ix,y:laneY+1,width:iw,height:8,color:C.line});
-   page.drawRectangle({x:ix,y:laneY+2,width:iw,height:6,color:C.vocal});
-   page.drawLine({start:{x:ix,y:laneY+9},end:{x:ix+iw,y:laneY+9},color:C.white,thickness:.6});
+ const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
+ page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
+ if(intervals.length){
+  intervals.forEach(interval=>{
+   const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
+   if(end>start){
+    const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);
+    page.drawRectangle({x:ix,y:laneY+1,width:iw,height:laneHeight-2,color:C.vocal,opacity:.16});
+   }
+  });
+  // The ribbon is driven by measured whole-mix RMS only where inferred activity
+  // is active; it is never presented as a separated vocal stem.
+  if(energyPoints.length>=2){
+   const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
+   intervals.forEach(interval=>{
+    const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
+    const samples=energyPoints.filter(point=>point.time>=start&&point.time<=end);
+    if(samples.length<2)return;
+    const upper:Array<{x:number;y:number}>=[],lower:Array<{x:number;y:number}>=[];
+    samples.forEach(point=>{
+     const px=laneX+point.time/duration*laneW,normalized=(point.value-min)/span;
+     const amplitude=2+6*normalized,centerY=laneY+laneHeight/2;
+     upper.push({x:px,y:centerY+amplitude});lower.push({x:px,y:centerY-amplitude});
+    });
+    const polygonPoints=[...upper,...lower.reverse()];
+    const polygon="M "+polygonPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    const shadowPoints=polygonPoints.map(point=>({x:point.x,y:point.y-1}));
+    const shadow="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    page.drawSvgPath(shadow,{color:C.charcoal,opacity:.18});
+    page.drawSvgPath(polygon,{color:C.vocal,opacity:.9,borderColor:C.vocal,borderOpacity:.95,borderWidth:.4});
+   });
+  }else{
+   intervals.forEach(interval=>{
+    const ix=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
+    const iw=Math.max(1,(Math.min(duration,Number(interval.endSeconds))-Math.max(0,Number(interval.startSeconds)))/duration*laneW);
+    page.drawRectangle({x:ix,y:laneY+4,width:iw,height:laneHeight-8,color:C.vocal,opacity:.8});
+   });
   }
- });
- else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("Signal-derived activity windows; not confirmed human vocals or isolated stems.",{x:left,y:laneY-8,size:4,font:fonts.italic,color:C.muted});
- const legendY=laneY-20,legend=[["Intro","intro"],["Verse","verse"],["Chorus","chorus"],["Bridge","bridge"],["Outro","outro"],["Vocal activity","vocal"]] as Array<[string,keyof typeof C]>;
- legend.forEach(([label,color],i)=>{const lx=left+i*72;page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:legendY+1,size:3.8,font:fonts.regular,color:C.ink});});
- const metricsY=legendY-12,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
+  // Label a small, evenly distributed subset of phrases. Collision checks use
+  // measured font widths so mm:ss labels cannot run into adjacent labels.
+  const labelIndexes=intervals.length<=4?intervals.map((_item,index)=>index):
+   Array.from({length:4},(_,index)=>Math.round(index*(intervals.length-1)/3));
+  const occupied:[Array<{left:number;right:number}>,Array<{left:number;right:number}>]=[[],[]];
+  labelIndexes.forEach(intervalIndex=>{
+   const interval=intervals[intervalIndex]!;
+   const label=formatVocalActivityInterval(Number(interval.startSeconds),Number(interval.endSeconds));
+   const tw=fonts.regular.widthOfTextAtSize(label,3.5),tx=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
+   const desired=Math.max(laneX,Math.min(laneX+laneW-tw,tx));
+   const row=occupied.findIndex(boxes=>boxes.every(box=>desired+tw+3<=box.left||desired>=box.right+3));
+   if(row>=0){
+    occupied[row]!.push({left:desired,right:desired+tw});
+    page.drawText(label,{x:desired,y:laneY-5-row*4,size:3.5,font:fonts.regular,color:C.muted});
+   }
+  });
+ }else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
+ page.drawText(energyPoints.length>=2?"Measured mixed-master RMS masked by inferred activity; not confirmed vocals or isolated stems.":"Inferred mixed-master activity windows only; timestamped RMS ribbon data was not persisted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ const legendY=laneY-21,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","breakdown"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
+ legend.forEach((row,rowIndex)=>row.forEach(([label,color],i)=>{const cellW=barWidth/row.length,lx=left+i*cellW,yy=legendY-rowIndex*8;page.drawRectangle({x:lx,y:yy,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:yy+1,size:3.6,font:fonts.regular,color:C.ink});}));
+ const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
  if(low!==null&&high!==null){
-  const rangeY=metricsY-11;page.drawText("REGISTER ESTIMATE RANGE",{x:left,y:rangeY+7,size:3.8,font:fonts.bold,color:C.muted});
-  page.drawRectangle({x:left,y:rangeY,width:barWidth,height:3,color:C.line});
-  const lo=Math.max(70,Math.min(500,low)),hi=Math.max(lo,Math.min(500,high));
-  page.drawRectangle({x:left+(lo-70)/430*barWidth,y:rangeY,width:Math.max(1,(hi-lo)/430*barWidth),height:3,color:C.amber});
+  const rangeY=metricsY-13;page.drawText("REGISTER ESTIMATE RANGE (70–500 Hz) · INFERRED",{x:left,y:rangeY+8,size:3.8,font:fonts.bold,color:C.muted});
+  page.drawRectangle({x:left,y:rangeY,width:barWidth,height:4,color:C.line});
+  const lo=Math.max(70,Math.min(500,low)),hi=Math.max(lo,Math.min(500,high)),medianHz=pitch===null?(lo+hi)/2:pitch;
+  page.drawRectangle({x:left+(lo-70)/430*barWidth,y:rangeY,width:Math.max(1,(hi-lo)/430*barWidth),height:4,color:C.preChorus});
+  const medianX=left+(Math.max(70,Math.min(500,medianHz))-70)/430*barWidth;page.drawLine({start:{x:medianX,y:rangeY-1},end:{x:medianX,y:rangeY+6},color:C.ink,thickness:.7});
+  page.drawText("70 Hz",{x:left,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});page.drawText("Median "+Math.round(medianHz)+" Hz",{x:Math.max(left+18,Math.min(right-48,medianX-22)),y:rangeY-7,size:3.6,font:fonts.bold,color:C.ink});page.drawText("500 Hz",{x:right-20,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});
  }
  page.drawText(hasMasterAudio?"Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.":"No uploaded master; arrangement and vocal measurements are unavailable.",{x:left,y:bottom+7,size:3.8,font:fonts.italic,color:C.muted});
  return height;
@@ -1582,7 +1747,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
-    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts);y-=barHeight+5;}
+    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts,buildVocalTimelineEnergyPoints(input).length>=2);y-=barHeight+5;}
    }
    if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);

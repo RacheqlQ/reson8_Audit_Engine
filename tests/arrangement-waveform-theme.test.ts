@@ -11,7 +11,7 @@ describe("Reson8 arrangement waveform palette", () => {
     expect(getArrangementIdentityColor("Final Chorus")).toBe("finalChorus");
     expect(getArrangementIdentityColor("Bridge")).toBe("bridge");
     expect(getArrangementIdentityColor("Interlude")).toBe("bridge");
-    expect(getArrangementIdentityColor("Breakdown")).toBe("instrumental");
+    expect(getArrangementIdentityColor("Breakdown")).toBe("breakdown");
     expect(getArrangementIdentityColor("Outro")).toBe("outro");
     expect(getArrangementIdentityColor("Final Chorus")).not.toBe(getArrangementIdentityColor("Chorus"));
   });

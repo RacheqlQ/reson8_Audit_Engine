@@ -58,7 +58,7 @@ export type VocalArrangementAnalysis = {
 const FFT_SIZE = 2048;
 const HOP_SIZE = 1024;
 const MAX_ANALYSIS_SAMPLES = 3_000_000;
-const MAX_PITCH_FRAMES = 96;
+const MAX_PITCH_FRAMES = 768;
 const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 500;
@@ -133,7 +133,7 @@ function monoPcm(samples: Float32Array, sampleRate: number, channels: number): {
 
 function frameF0(samples: Float32Array, start: number, sampleRate: number, frameLength = FFT_SIZE): number | null {
   if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || start < 0 || start + frameLength > samples.length) return null;
-  const downsample = sampleRate >= 12_000 ? 2 : 1;
+  const downsample = sampleRate >= 24_000 ? 4 : sampleRate >= 10_000 ? 2 : 1;
   const rate = sampleRate / downsample;
   const length = Math.floor(frameLength / downsample);
   const frame = new Float64Array(length);
@@ -588,7 +588,7 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
  }
 
  for(const item of inner){
-  if(item.section.label!=="Section "+(item.index+1))continue;
+  if(item.section.label!=="Section "+(item.index+1)||item.group.length===0)continue;
   const previous=entries[item.index-1],next=entries[item.index+1];
   const prevDistance=previous?.signature.length&&item.signature.length?cosineDistance(item.signature,previous.signature):0;
   const nextDistance=next?.signature.length&&item.signature.length?cosineDistance(item.signature,next.signature):0;

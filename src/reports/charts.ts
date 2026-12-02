@@ -543,10 +543,13 @@ function drawConstellation(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:Retur
  legendRows.forEach((row,i)=>{
   const labelWidth=(g.width-36)/2,rowIndex=Math.floor(i/2),column=i%2;
   const rowTop=graphBottom-7-labelHeights.slice(0,rowIndex).reduce((sum,value)=>sum+value,0);
-  const labelX=g.x+12+column*(labelWidth+12),labelBottom=rowTop-labelHeights[rowIndex]+2;
-  p.drawCircle({x:labelX+3,y:labelBottom+labelHeights[rowIndex]/2-2,size:2.5,color:constellationLaneColor(i)});
-  const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-12);
-  lines.forEach((part,lineIndex)=>text(p,part,labelX+11,rowTop-9-lineIndex*8,f,5.6,C.ink));
+  const labelX=g.x+12+column*(labelWidth+12);
+  const lines=wrap(cleanConstellationLabel(shown(row.value)),f,5.6,labelWidth-14);
+  const firstBaseline=rowTop-9,lastBaseline=firstBaseline-Math.max(0,lines.length-1)*8;
+  // Center each role bullet on its own wrapped label block; never let a marker
+  // float between rows or become visually detached from its lane name.
+  p.drawCircle({x:labelX+3,y:(firstBaseline+lastBaseline)/2+2,size:2.6,color:constellationLaneColor(i)});
+  lines.forEach((part,lineIndex)=>text(p,part,labelX+11,firstBaseline-lineIndex*8,f,5.6,C.ink));
  });
 }
 function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){

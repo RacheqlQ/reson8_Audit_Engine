@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, formatSnapshotTime, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -11,6 +11,43 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     expect(formatSnapshotTime(2)).toBe("0:02");
     expect(formatSnapshotTime(62)).toBe("1:02");
     expect(formatSnapshotTime(122.9)).toBe("2:02");
+  });
+
+  it("replaces numeric-only upstream labels with neutral provisional section names", () => {
+    expect(normalizeArrangementSections([
+      { label: "2", startSeconds: 0, endSeconds: 8 },
+      { label: "3", startSeconds: 8, endSeconds: 16 },
+      { label: "Verse 1", startSeconds: 16, endSeconds: 32 },
+    ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Verse 1"]);
+  });
+
+  it("formats vocal interval labels with a stable mm:ss separator", () => {
+    expect(formatVocalActivityInterval(47, 50)).toBe("0:47–0:50");
+    expect(formatVocalActivityInterval(62, 128)).toBe("1:02–2:08");
+  });
+
+  it("distributes every transition ID and timestamp inside the lane without label collisions", () => {
+    const centers = [90, 94, 99, 150, 151, 240, 310, 314];
+    const widths = [7, 7, 7, 12, 12, 12, 12, 12];
+    const placed = distributeTimelineLabelCenters(centers, widths, 50, 530, 3);
+    expect(placed).toHaveLength(centers.length);
+    const lefts = placed.map((center, index) => center - widths[index]! / 2);
+    for (let index = 0; index < lefts.length; index++) {
+      expect(lefts[index]).toBeGreaterThanOrEqual(50);
+      expect(lefts[index]! + widths[index]!).toBeLessThanOrEqual(530);
+      if (index > 0) expect(lefts[index]).toBeGreaterThanOrEqual(lefts[index - 1]! + widths[index - 1]! + 3);
+    }
+  });
+
+  it("staggeres dense transition markers without dropping canonical IDs", () => {
+    const rows = staggerTransitionMarkerRows([0, 5, 10, 15, 20, 25, 30, 35], 14, 4);
+    expect(rows).toHaveLength(8);
+    expect(rows.every(row => row !== null)).toBe(true);
+    for (let i = 0; i < rows.length; i++) {
+      for (let j = i + 1; j < rows.length; j++) {
+        if (rows[i] === rows[j]) expect(Math.abs([0, 5, 10, 15, 20, 25, 30, 35][i]! - [0, 5, 10, 15, 20, 25, 30, 35][j]!)).toBeGreaterThanOrEqual(14);
+      }
+    }
   });
 
   it("rebuilds chronological T1..Tn transitions from the canonical section boundaries", () => {
@@ -38,6 +75,59 @@ describe("PDF text normalization regressions", () => {
 });
 
 describe("evidence-led proposed arrangement contour", () => {
+  it("finds measured RMS nested in persisted vocal analysis when the page projection omits it", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      vocalArrangementAnalysis: {
+        energyOverTime: [
+          { timeSeconds: 5, value: -30 },
+          { timeSeconds: 15, value: -10 },
+          { timeSeconds: 25, value: -25 },
+        ],
+      },
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+        { index: 2, label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true },
+        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
+      ],
+      vocalActivityIntervals: [],
+    };
+    const proposal = reportV2Render.buildProposedArrangement(input);
+    expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
+    expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
+    expect(proposal.summary).toMatch(/one-second RMS dBFS relative energy envelope/i);
+  });
+
+  it("uses a clearly provisional role-based contour when no measured RMS series is available", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+    if (input.sonicDna.vocalFeatures) delete input.sonicDna.vocalFeatures.energyOverTime;
+    input.sonicDna.durationSeconds = 180;
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true },
+        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true },
+        { index: 3, label: "Chorus 1", startSeconds: 45, endSeconds: 75, provisional: true },
+        { index: 4, label: "Bridge", startSeconds: 75, endSeconds: 130, provisional: true },
+        { index: 5, label: "Final Chorus", startSeconds: 130, endSeconds: 165, provisional: true },
+        { index: 6, label: "Outro", startSeconds: 165, endSeconds: 180, provisional: true },
+      ],
+      vocalActivityIntervals: [],
+    };
+    const proposal = reportV2Render.buildProposedArrangement(input, []);
+    expect(proposal.segments[2]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
+    expect(proposal.segments[4]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
+    expect(proposal.segments[2]!.emotion).toContain("creative contour only");
+    expect(proposal.summary).toMatch(/proposed creative contour because no timestamped energy series was supplied/i);
+  });
+
   it("uses measured section energy rather than a fixed genre-index intensity template", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = {
@@ -48,6 +138,8 @@ describe("evidence-led proposed arrangement contour", () => {
         { timeSeconds: 15, value: -10 },
         { timeSeconds: 25, value: -25 },
       ],
+      vocalArrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis, energyOverTime: [] },
+      vocalFeatures: { ...input.sonicDna.vocalFeatures, energyOverTime: [] },
     };
     input.vocalAndSectionPageData = {
       inferredSections: [
@@ -329,7 +421,7 @@ describe("v2 decision and date framing", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm recording identifiers");
+    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
     input.assessment.evidenceGaps = [];
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
@@ -1055,5 +1147,40 @@ describe("v2 PDF renderer with verbose assessment context", () => {
       expect((await PDFDocument.load(sample)).getPageCount(), source + " sample").toBe(6);
       expect((await PDFDocument.load(full)).getPageCount(), source + " full").toBe(11);
     }
+  });
+});
+
+
+describe("reference-matched arrangement palette", () => {
+  it("assigns stable colors to the full reference role legend", () => {
+    expect([
+      reportV2Render.getArrangementIdentityColor("Intro"),
+      reportV2Render.getArrangementIdentityColor("Verse 1"),
+      reportV2Render.getArrangementIdentityColor("Pre-chorus"),
+      reportV2Render.getArrangementIdentityColor("Chorus 1"),
+      reportV2Render.getArrangementIdentityColor("Bridge"),
+      reportV2Render.getArrangementIdentityColor("Instrumental"),
+      reportV2Render.getArrangementIdentityColor("Outro"),
+      reportV2Render.getArrangementIdentityColor("Breakdown"),
+      reportV2Render.getArrangementIdentityColor("Vocal activity"),
+    ]).toEqual(["intro", "verse", "preChorus", "chorus", "bridge", "instrumental", "outro", "breakdown", "vocal"]);
+  });
+});
+
+
+describe("proposed arrangement contour visual hierarchy", () => {
+  it("uses compact IDs for generic numbered sections without inventing structural roles", () => {
+    expect(["Section 1", "Section 9", "Section 11", "Verse 1"].map(reportV2Render.formatProposedArrangementContourLabel)).toEqual(["S1", "S9", "S11", "Verse 1"]);
+  });
+
+  it("uses a clearly visible shaded surface and enough vertical room for section labels", () => {
+    const style = reportV2Render.getProposedArrangementContourStyle();
+    expect(style.chartHeight).toBeGreaterThanOrEqual(48);
+    expect(style.frontOpacity).toBeGreaterThanOrEqual(0.6);
+    expect(style.backOpacity).toBeGreaterThanOrEqual(0.25);
+    expect(style.extrusionOpacity).toBeGreaterThanOrEqual(0.25);
+    expect(style.labelRows).toBeGreaterThanOrEqual(4);
+    expect(style.labelSize).toBeGreaterThanOrEqual(4.8);
+    expect(style.surfaceDepth).toBeGreaterThanOrEqual(3);
   });
 });
