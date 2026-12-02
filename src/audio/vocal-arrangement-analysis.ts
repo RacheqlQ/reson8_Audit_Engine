@@ -2,6 +2,8 @@ export type VocalActivityInterval = {
   startSeconds: number; endSeconds: number;
   cueContributions?: Record<string, number>;
   ruleFired?: string;
+  confidence?: number;
+  status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
 };
 export type InferredArrangementSection = {
   index: number;
@@ -600,10 +602,12 @@ export function refineVocalPhrases(
     for(const [key,value] of Object.entries(item.cueContributions??{}))target.cueSums[key]=(target.cueSums[key]??0)+value;
     target.cueCount++;
   }
-  return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum).map(({cueSums,cueCount,...interval})=>({
-   ...interval,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES",
-   cueContributions:Object.fromEntries(Object.entries(cueSums).map(([key,value])=>[key,Number((value/Math.max(1,cueCount)).toFixed(3))]))
-  }));
+  return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum).map(({cueSums,cueCount,...interval})=>{
+   const cueContributions=Object.fromEntries(Object.entries(cueSums).map(([key,value])=>[key,Number((value/Math.max(1,cueCount)).toFixed(3))]));
+   const independent=["f0","formant","syllabic","consonant"].map(key=>cueContributions[key]??0).sort((a,b)=>b-a);
+   return {...interval,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES",
+    cueContributions,confidence:Number(((independent[0]??0)+(independent[1]??0))/2).toFixed(3),status:"PROVISIONAL" as const};
+  });
 }
 
 export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 0.55): VocalActivityInterval[] {
