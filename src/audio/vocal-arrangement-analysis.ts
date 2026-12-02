@@ -1,5 +1,6 @@
 export type VocalActivityInterval = {
   startSeconds: number; endSeconds: number;
+  classification?: "VOICE" | "VOICE_LIKE";
   cueContributions?: Record<string, number>;
   ruleFired?: string;
   confidence?: number;
@@ -323,7 +324,7 @@ export interface AudioAnalysisWindow {
   formantMotion?: number | null; consonantBurstScore?: number | null;
   stereoCenteringScore?: number | null; vibratoHz?: number | null; quantizedPitch?: boolean;
 }
-export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vocal";
+export type VocalWindowVerdict = "vocal_like" | "voice_like" | "ambiguous_instrument" | "non_vocal";
 export interface ScoredVocalWindow {
   index: number; startSec: number; endSec: number; vocalScore: number; score: number;
   classification: VocalWindowVerdict;
@@ -524,7 +525,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       quantizedPitch,
       instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
-    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?"ambiguous_instrument":"non_vocal";
+    let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?(instrumentPenalty>=.18?"ambiguous_instrument":"voice_like"):"non_vocal";
     const fusedScore=silent?0:cueResult.verdict==="VOICE"?Math.max(score,.9):cueResult.verdict==="VOICE_LIKE"?Math.max(score,.45):score;
     const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&instrumentPenalty>=.18;
     const rounded=(value:number)=>Number(value.toFixed(3));
@@ -553,22 +554,30 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
 }
 
 /** Three-state Viterbi smoothing with 0.6-on / 0.4-off hysteresis and minimum 0.5 s VOICE runs. */
+/** Four-state Viterbi smoothing: NON_VOCAL, instrument ambiguity, VOICE-LIKE and VOICE. */
 export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow[]{
  if(!windows.length)return [];
- const states:VocalWindowVerdict[]=["non_vocal","ambiguous_instrument","vocal_like"];
- const targets=[.12,.5,.86];
+ const states:VocalWindowVerdict[]=["non_vocal","ambiguous_instrument","voice_like","vocal_like"];
+ const targets=[.12,.34,.5,.86];
  const costs:Array<number[]>=[];
  const back:Array<number[]>=[];
  for(let index=0;index<windows.length;index++){
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
+  const multiCueVoice=active>=2&&item.score>=.6;
+  const singleCueVoiceLike=item.verdict==="voice_like"&&active>=1&&item.score>=.4;
+  const ambiguousEvidence=item.verdict==="ambiguous_instrument"||item.instrumentOverlapRisk;
   const row=states.map((state,stateIndex)=>{
-   const multiCueVoice=active>=2&&item.score>=.6;
    const thresholdPenalty=state==="vocal_like"&&!multiCueVoice?3.5:
-    state==="non_vocal"&&item.score>.6?.7:state==="ambiguous_instrument"&&item.score<.4?.5:0;
+    state==="voice_like"&&!singleCueVoiceLike?3.5:
+    state==="ambiguous_instrument"&&!ambiguousEvidence?1.2:
+    state==="non_vocal"&&item.score>.6?.7:0;
    const emission=(item.score-targets[stateIndex]!)**2*3+thresholdPenalty;
    if(index===0)return emission;
    const previous=costs[index-1]!;
-   const candidates=states.map((prior,priorIndex)=>previous[priorIndex]!+(prior===state?0:state==="vocal_like"&&multiCueVoice?.08:prior==="non_vocal"&&state==="vocal_like"?.55:.24));
+   const candidates=states.map((prior,priorIndex)=>previous[priorIndex]!+(prior===state?0:
+    state==="vocal_like"&&multiCueVoice?.08:
+    state==="voice_like"&&singleCueVoiceLike?.12:
+    prior==="non_vocal"&&state==="vocal_like"?.55:.24));
    const best=candidates.reduce((winner,value,i)=>value<candidates[winner]!?i:winner,0);
    back[index]??=[];
    back[index]![stateIndex]=best;
@@ -582,15 +591,17 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  const output=windows.map((item,index)=>{
   let state=states[path[index]!]!;
   const previous=index>0?states[path[index-1]!]!:"non_vocal";
-  if(previous==="vocal_like"&&item.score>=.4&&item.activeCueFamilies.filter(name=>name!=="stem").length>=2)state="vocal_like";
-  else if(state==="vocal_like"&&item.score<.4)state="ambiguous_instrument";
+  const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
+  if(previous==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
+  else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
   return {...item,verdict:state,classification:state};
  });
  let start=0;
  while(start<output.length){
-  if(output[start]!.verdict!=="vocal_like"){start++;continue;}
+  const classification=output[start]!.verdict;
+  if(classification!=="vocal_like"&&classification!=="voice_like"){start++;continue;}
   let end=start+1;
-  while(end<output.length&&output[end]!.verdict==="vocal_like")end++;
+  while(end<output.length&&output[end]!.verdict===classification)end++;
   const duration=output[end-1]!.endSec-output[start]!.startSec;
   if(duration<.5)for(let index=start;index<end;index++){output[index]!.verdict="ambiguous_instrument";output[index]!.classification="ambiguous_instrument";}
   start=end;
@@ -598,28 +609,30 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  return output;
 }
 /** Merge only vocal-like windows; short gaps are treated as breath/syllable joins, long pauses split phrases. */
+/** Merge voice and voice-like windows; retain the classification and cue rule on every interval. */
 export function refineVocalPhrases(
-  windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict"|"cueContributions">>,durationSeconds:number,options:VocalPhraseOptions={}
+ windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict"|"cueContributions">>,durationSeconds:number,options:VocalPhraseOptions={}
 ):VocalActivityInterval[]{
-  const mergeGap=Math.max(0,options.mergeGapSeconds??.4),minimum=Math.max(0,options.minimumPhraseSeconds??.5);
-  const active=windows.filter(w=>w.verdict==="vocal_like"&&Number.isFinite(w.startSec)&&Number.isFinite(w.endSec)&&w.endSec>w.startSec)
-    .sort((a,b)=>a.startSec-b.startSec);
-  const phrases:Array<VocalActivityInterval & {cueSums:Record<string,number>;cueCount:number}>=[];
-  for(const item of active){
-    const start=Math.max(0,item.startSec),end=Math.min(durationSeconds,item.endSec),previous=phrases[phrases.length-1];
-    if(end<=start)continue;
-    if(previous&&start-previous.endSeconds<=mergeGap)previous.endSeconds=Math.max(previous.endSeconds,end);
-    else phrases.push({startSeconds:start,endSeconds:end,cueSums:{},cueCount:0});
-    const target=phrases[phrases.length-1]!;
-    for(const [key,value] of Object.entries(item.cueContributions??{}))target.cueSums[key]=(target.cueSums[key]??0)+value;
-    target.cueCount++;
-  }
-  return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum).map(({cueSums,cueCount,...interval})=>{
-   const cueContributions=Object.fromEntries(Object.entries(cueSums).map(([key,value])=>[key,Number((value/Math.max(1,cueCount)).toFixed(3))]));
-   const independent=["f0","formant","syllabic","consonant"].map(key=>cueContributions[key]??0).sort((a,b)=>b-a);
-   return {...interval,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES",
-    cueContributions,confidence:Number((((independent[0]??0)+(independent[1]??0))/2).toFixed(3)),status:"PROVISIONAL" as const};
-  });
+ const mergeGap=Math.max(0,options.mergeGapSeconds??.4),minimum=Math.max(0,options.minimumPhraseSeconds??.5);
+ const active=windows.filter(w=>(w.verdict==="vocal_like"||w.verdict==="voice_like")&&
+   Number.isFinite(w.startSec)&&Number.isFinite(w.endSec)&&w.endSec>w.startSec).sort((a,b)=>a.startSec-b.startSec);
+ const phrases:Array<VocalActivityInterval & {cueSums:Record<string,number>;cueCount:number;classification:"VOICE"|"VOICE_LIKE"}>=[];
+ for(const item of active){
+  const start=Math.max(0,item.startSec),end=Math.min(durationSeconds,item.endSec),previous=phrases[phrases.length-1];
+  if(end<=start)continue;
+  const classification=item.verdict==="vocal_like"?"VOICE":"VOICE_LIKE";
+  if(previous&&previous.classification===classification&&start-previous.endSeconds<=mergeGap)previous.endSeconds=Math.max(previous.endSeconds,end);
+  else phrases.push({startSeconds:start,endSeconds:end,classification,cueSums:{},cueCount:0});
+  const target=phrases[phrases.length-1]!;
+  for(const [key,value] of Object.entries(item.cueContributions??{}))target.cueSums[key]=(target.cueSums[key]??0)+value;
+  target.cueCount++;
+ }
+ return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum).map(({cueSums,cueCount,classification,...interval})=>{
+  const cueContributions=Object.fromEntries(Object.entries(cueSums).map(([key,value])=>[key,Number((value/Math.max(1,cueCount)).toFixed(3))]));
+  const independent=["f0","formant","syllabic","consonant"].map(key=>cueContributions[key]??0).sort((a,b)=>b-a);
+  return {...interval,classification,ruleFired:classification==="VOICE"?"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES":"SINGLE_CUE_FAMILY_VOICE_LIKE_AMBIGUOUS",
+   cueContributions,confidence:Number((classification==="VOICE"?((independent[0]??0)+(independent[1]??0))/2:(independent[0]??0)).toFixed(3)),status:"PROVISIONAL" as const};
+ });
 }
 
 export function detectVocalActivityIntervals(windows: AnalysisWindow[], durationSeconds: number, mergeGapSeconds = 0.55): VocalActivityInterval[] {
