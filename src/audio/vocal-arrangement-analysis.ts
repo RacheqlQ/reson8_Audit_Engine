@@ -501,7 +501,10 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       !contrastFormantMotion)instrumentPenalty+=.35;
     if(harmonicity>=.72&&flux<.01&&directMod<.18&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
     const quantizedPitch=win.quantizedPitch??(f0InRegister&&pitchMotion<.05&&!hasVibrato);
-    if(quantizedPitch&&spectralShapeMotion<.2&&spectralBandMotion<.2)instrumentPenalty+=.24;
+    // Stable note centres are counter-evidence only when there is no measured
+    // syllabic articulation; sustained sung vowels can be pitch-stable while
+    // carrying clear 2–8 Hz syllable/envelope movement.
+    if(quantizedPitch&&spectralShapeMotion<.2&&spectralBandMotion<.2&&directMod<.18)instrumentPenalty+=.24;
     const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
     if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
     if(bandRatio>.45&&f0Smoothness<.2&&syllabicScore<.22)instrumentPenalty+=.14;
