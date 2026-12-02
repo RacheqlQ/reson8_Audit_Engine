@@ -416,6 +416,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const avgStep=pitchSteps.length?pitchSteps.reduce((sum,value)=>sum+value,0)/pitchSteps.length:0;
     const pitchMotion=pitchSteps.length?clamp(avgStep/.25,0,1):0;
     const confidence=clamp(finiteValue(win.f0Confidence)?win.f0Confidence:.65,0,1);
+    const vibratoHz=finiteValue(win.vibratoHz)?win.vibratoHz:null;
+    const hasVibrato=vibratoHz!==null&&vibratoHz>=4&&vibratoHz<=8;
     const f0Smoothness=f0InRegister
       ?pitchSteps.length?clamp((avgStep<=maxStepSemitones?1-(avgStep/(maxStepSemitones*1.35))*.45:Math.max(0,.55-(avgStep-maxStepSemitones)*.12))*(.5+.5*confidence),0,1)
       :.45*confidence
@@ -497,7 +499,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       !(f0InRegister&&pitchMotion>=.1&&spectralShapeMotion>=.4)&&
       !contrastFormantMotion)instrumentPenalty+=.35;
     if(harmonicity>=.72&&flux<.01&&directMod<.18&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.32;
-    const quantizedPitch=win.quantizedPitch??(f0InRegister&&pitchMotion<.05);
+    const quantizedPitch=win.quantizedPitch??(f0InRegister&&pitchMotion<.05&&!hasVibrato);
     if(quantizedPitch&&spectralShapeMotion<.2&&spectralBandMotion<.2)instrumentPenalty+=.24;
     const transient=clamp(finiteValue(win.transientRatio)?win.transientRatio:(flux>.45&&harmonicity<.35?.7:.1),0,1);
     if(transient>.45&&harmonicity<.45)instrumentPenalty+=.24*transient;
@@ -509,12 +511,12 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const cueResult=classifyVocalCueFamilies({
       stemEnergyRatio:!silent&&finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
-      f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,finiteValue(win.vibratoHz)&&win.vibratoHz>=4&&win.vibratoHz<=8 ? .8 : 0),
+      f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,hasVibrato ? .8 : 0),
       formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion)),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
-      quantizedPitch:win.quantizedPitch??(f0InRegister&&pitchMotion<.05),
+      quantizedPitch,
       instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
     let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?"ambiguous_instrument":"non_vocal";
@@ -1263,6 +1265,12 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
       pitchByIndex.set(index,440*Math.pow(2,(leftMidi+(rightMidi-leftMidi)*fraction-69)/12));
     }
   }
+  const hopSeconds=HOP_SIZE/rate;
+  const vibratoByIndex=new Map<number,number>();
+  for(let index=0;index<windows.length;index++){
+    const vibrato=estimateVibratoFrequency(pitchByIndex,index,hopSeconds);
+    if(vibrato!==null)vibratoByIndex.set(index,vibrato);
+  }
   let scored=scoreVocalWindows(windows.map((window,index)=>({
     startSec:window.startSeconds,endSec:window.endSeconds,rmsDb:window.rmsDbfs,
     midBandEnergyRatio:window.midBandRatio,midBandRmsDb:window.midBandRmsDbfs,
@@ -1277,7 +1285,8 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     stereoCenteringScore:window.stereoCenteringScore??null,
     vibratoHz:window.vibratoHz??null,
     mfcc:window.mfcc??null,
-    f0Hz:pitchByIndex.get(index)??null
+    f0Hz:pitchByIndex.get(index)??null,
+    vibratoHz:vibratoByIndex.get(index)??null
   })));
   scored=smoothVocalStates(scored);
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like";
