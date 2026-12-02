@@ -26,6 +26,8 @@ describe("Sonic Journey Timeline semantics", () => {
     delete input.sonicDna.energyOverTime;
     delete input.sonicDna.energySeries;
     delete input.sonicDna.loudnessTimeSeries;
+    if(input.sonicDna.vocalArrangementAnalysis)delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+    if(input.sonicDna.vocalFeatures)delete input.sonicDna.vocalFeatures.energyOverTime;
     expect(buildVocalTimelineEnergyPoints(input)).toEqual([]);
   });
 
