@@ -1745,7 +1745,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-142,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=14,guideColWidth=barWidth/guideCols;
+ const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=13,guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
@@ -1763,7 +1763,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.8,font:fonts.regular,color:C.muted});
   page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
  });
- const vocalY=guideY-28-guideRows*guideRowHeight;
+ const vocalY=guideY-33-guideRows*guideRowHeight;
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
@@ -1837,17 +1837,13 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(label,{x:lx+7,y:legendY+1,size:4.2,font:fonts.regular,color:C.ink});
  });
  const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
- page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
- if(low!==null&&high!==null){
-  const rangeY=metricsY-13;page.drawText("REGISTER ESTIMATE RANGE (70–1100 Hz) · INFERRED",{x:left,y:rangeY+8,size:3.8,font:fonts.bold,color:C.muted});
-  page.drawRectangle({x:left,y:rangeY,width:barWidth,height:4,color:C.line});
-  const lo=Math.max(70,Math.min(1100,low)),hi=Math.max(lo,Math.min(1100,high)),medianHz=pitch===null?(lo+hi)/2:pitch;
-  page.drawRectangle({x:left+(lo-70)/1030*barWidth,y:rangeY,width:Math.max(1,(hi-lo)/1030*barWidth),height:4,color:C.preChorus});
-  const medianX=left+(Math.max(70,Math.min(1100,medianHz))-70)/1030*barWidth;page.drawLine({start:{x:medianX,y:rangeY-1},end:{x:medianX,y:rangeY+6},color:C.ink,thickness:.7});
-  page.drawText("70 Hz",{x:left,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});page.drawText("Median "+Math.round(medianHz)+" Hz",{x:Math.max(left+18,Math.min(right-48,medianX-22)),y:rangeY-7,size:3.6,font:fonts.bold,color:C.ink});page.drawText("1100 Hz",{x:right-24,y:rangeY-7,size:3.6,font:fonts.regular,color:C.muted});
- }
- page.drawText(hasMasterAudio?"Signal-derived from uploaded mixed master; section identities and vocal activity remain provisional.":"No uploaded master; arrangement and vocal measurements are unavailable.",{x:left,y:bottom+7,size:3.8,font:fonts.italic,color:C.muted});
- return height;
+  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
+  if(low!==null&&high!==null){
+   const medianHz=pitch===null?(low+high)/2:pitch;
+   page.drawText("F0 search range 70 Hz–1100 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz",
+    {x:left,y:metricsY-12,size:3.9,font:fonts.regular,color:C.muted});
+  }
+  return height;
 }
 export function snapshotPage3LayoutContract():{
  pageNumber:number;metricHeight:number;keyMapHeight:number;vocalModuleHeight:number;overviewHeight:number;
