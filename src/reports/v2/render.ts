@@ -1710,7 +1710,23 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
  page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
- if(energyPoints.length<2)page.drawText("Timestamped RMS envelope unavailable; no waveform is inferred.",{x:left,y:sectionY-19,size:3.5,font:fonts.italic,color:C.muted});
+ if(energyPoints.length<2)page.drawText("Timestamped RMS envelope unavailable; no waveform is inferred.",{x:left,y:sectionY-29,size:3.5,font:fonts.italic,color:C.muted});
+ // One compact, fixed-order legend row; only section types present in this track are shown.
+ const legendTypes=[
+  {type:"intro",label:"Intro"},{type:"verse",label:"Verse"},{type:"preChorus",label:"Pre-chorus"},
+  {type:"chorus",label:"Chorus"},{type:"bridge",label:"Bridge"},{type:"instrumental",label:"Instrumental/solo"},
+  {type:"breakdown",label:"Breakdown/drop"},{type:"outro",label:"Outro"},{type:"vocalActivity",label:"Vocal activity"}
+ ] as const;
+ const presentTypes=new Set(sections.map(section=>sectionPaletteKey(String(section.label??"Section"))));
+ if(intervals.length)presentTypes.add("vocalActivity");
+ let legendX=left;
+ for(const item of legendTypes){
+  if(!presentTypes.has(item.type))continue;
+  const swatch=C[SECTION_PALETTE[item.type]],labelWidth=fonts.regular.widthOfTextAtSize(item.label,4.5);
+  page.drawRectangle({x:legendX,y:sectionY-20,width:5,height:5,color:swatch});
+  page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
+  legendX+=12+labelWidth;
+ }
  const guideY=top-142,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=9.5,guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
