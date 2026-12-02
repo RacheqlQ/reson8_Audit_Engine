@@ -30,12 +30,12 @@ const testTransitionEvidence = {
 describe("canonical arrangement section labels", () => {
   it("keeps only the final closing section labelled Final Chorus", () => {
     const sections = normalizeArrangementSections([
-      { label: "Intro", startSeconds: 0, endSeconds: 8 },
-      { label: "Chorus", startSeconds: 8, endSeconds: 24 },
-      { label: "Final Chorus", startSeconds: 24, endSeconds: 40 },
-      { label: "Bridge", startSeconds: 40, endSeconds: 52 },
-      { label: "Final Chorus", startSeconds: 52, endSeconds: 68 },
-      { label: "Outro", startSeconds: 68, endSeconds: 76 },
+      { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 8, endSeconds: 24, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 24, endSeconds: 40, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 40, endSeconds: 52, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 52, endSeconds: 68, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 68, endSeconds: 76, ...testSectionEvidence },
     ]);
     expect(sections.filter(section => section.label === "Final Chorus")).toHaveLength(1);
     expect(sections.map(section => section.label)).toEqual([
