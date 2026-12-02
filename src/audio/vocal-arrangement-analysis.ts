@@ -63,7 +63,7 @@ export type VocalArrangementAnalysis = {
   schemaVersion: "1.0.0";
   provenance: "SIGNAL_DERIVED_NO_STEM_WORKER";
   method: "WINDOWED_FFT_MID_BAND_SALIENCE_AND_AUTOCORRELATION" | "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION";
-  analysisStatus: "MEASURED_SIGNAL" | "INSUFFICIENT_SIGNAL";
+  analysisStatus: "MEASURED_SIGNAL" | "INSUFFICIENT_SIGNAL" | "NOT_ANALYSED";
   vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED" | "LOW_VOCAL_ACTIVITY";
   vocalPresencePct: number;
   vocalBandEnergyDbfs: number | null;
@@ -330,7 +330,7 @@ export interface ScoredVocalWindow {
   activeCueFamilies: string[];
   cueContributions: { stem: number; f0: number; formant: number; syllabic: number; consonant: number; stereo: number; instrumentCounterEvidence: number };
   confidenceStatus: "PROVISIONAL" | "CONFIRMED";
-  evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number };
+  evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number; vibratoHz:number|null };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
 }
 export type VocalCueFamilyInput={
@@ -608,7 +608,7 @@ export function refineVocalPhrases(
    const cueContributions=Object.fromEntries(Object.entries(cueSums).map(([key,value])=>[key,Number((value/Math.max(1,cueCount)).toFixed(3))]));
    const independent=["f0","formant","syllabic","consonant"].map(key=>cueContributions[key]??0).sort((a,b)=>b-a);
    return {...interval,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES",
-    cueContributions,confidence:Number(((independent[0]??0)+(independent[1]??0))/2).toFixed(3),status:"PROVISIONAL" as const};
+    cueContributions,confidence:Number((((independent[0]??0)+(independent[1]??0))/2).toFixed(3)),status:"PROVISIONAL" as const};
   });
 }
 
@@ -969,7 +969,7 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
   }
   refined.push(end);
  }
- let intervals=refined.slice(0,-1).map((start,index)=>({startSeconds:start,endSeconds:refined[index+1]!}));
+ let intervals:Array<{startSeconds:number;endSeconds:number;boundaryAlignmentMethod?:string;boundaryAlignmentScore?:number}>=refined.slice(0,-1).map((start,index)=>({startSeconds:start,endSeconds:refined[index+1]!}));
  // Merge sections shorter than six seconds into the preceding neighbour. Keep a 3+ s intro
  // only when its end is the first vocal-like onset; otherwise the short opening is merged too.
  const firstVocalOnset=windows.find(window=>window.vocalActivity)?.startSeconds??null;
