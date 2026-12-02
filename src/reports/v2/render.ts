@@ -501,7 +501,7 @@ export function distributeContourLabelPositions(items:Array<{center:number;width
  }
  return output as Array<{x:number;row:number}>;
 }
-function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,input:AuditReportInput):number{
+function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const x=M+18,width=W-2*M-36,chartTop=top-25,baseY=top-128,chartHeight=82;
  const model=buildPage8EnergyContourModel(input);
  const original=model.original.points.filter(point=>finite(point.progress)&&finite(point.energy));
@@ -539,7 +539,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
    const t=span>0?Math.max(0,Math.min(1,(progress-lo.progress)/span)):0;
    return lo.energy+(hi.energy-lo.energy)*t;
   };
-  const depthRows=5,depthSteps=4;
+  const depthRows=5;
   const progressSteps=Math.min(60,Math.max(20,sorted.length-1));
   const samples=Array.from({length:progressSteps+1},(_,i)=>i/progressSteps);
   const pointAt=(progress:number,depth:number)=>{
@@ -1908,10 +1908,19 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
    const narrativeBlocks=compactNarrative?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)})):spec.blocks;
+   let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
-    if(b.arrangementBar?.length||spec.title==="Production and arrangement guidance"){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar??[],fonts,input);y-=barHeight+5;}
+    if(b.arrangementBar?.length){
+     const barHeight=drawProposedArrangementBar(page,y,fonts,input);
+     y-=barHeight+5;
+     arrangementContourRendered=true;
+    }
+   }
+   if(spec.title==="Production and arrangement guidance"&&!arrangementContourRendered){
+    const barHeight=drawProposedArrangementBar(page,y,fonts,input);
+    y-=barHeight+5;
    }
    if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
