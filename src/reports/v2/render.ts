@@ -804,8 +804,11 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const silhouette="M "+ridge.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
   page.drawSvgPath(silhouette,{borderColor:measured?C.charcoal:fill,borderOpacity:measured?.8:.95,borderWidth:measured?.7:1.05});
   if(measured){
-   const floorShadow=[...ridge.map(point=>({x:point.x,y:originY+depthY*.08})),...ridge.slice().reverse().map(point=>({x:point.x,y:originY+depthY*.02}))];
-   page.drawSvgPath(path(floorShadow),{color:C.charcoal,opacity:.12});
+   const frontFloor=mesh.rows[0]!.map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
+   const rearFloor=mesh.rows[mesh.rows.length-1]!.slice().reverse().map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
+   const footprint=[...frontFloor,...rearFloor];
+   page.drawSvgPath(path(footprint),{color:C.charcoal,opacity:.07});
+   page.drawSvgPath(path(footprint.map(point=>({x:point.x,y:point.y-1.1}))),{color:C.charcoal,opacity:.035});
   }
  };
  // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
