@@ -26,9 +26,9 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
 
   it("replaces numeric-only upstream labels with neutral provisional section names", () => {
     expect(normalizeArrangementSections([
-      { label: "2", startSeconds: 0, endSeconds: 8 },
-      { label: "3", startSeconds: 8, endSeconds: 16 },
-      { label: "Verse 1", startSeconds: 16, endSeconds: 32 },
+      { label: "2", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
+      { label: "3", startSeconds: 8, endSeconds: 16, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 16, endSeconds: 32, ...testSectionEvidence },
     ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Verse 1"]);
   });
 
@@ -420,10 +420,10 @@ describe("Phillo signal and cover rendering regressions", () => {
 describe("arrangement section normalization", () => {
   it("clips overlapping section estimates and merges adjacent duplicate labels", () => {
     const sections = reportV2Render.normalizeArrangementSections([
-      { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
-      { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 20, provisional: true },
-      { index: 3, label: "Verse 1", startSeconds: 20, endSeconds: 30, provisional: true },
-      { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true },
+      { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+      { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 20, provisional: true, ...testSectionEvidence },
+      { index: 3, label: "Verse 1", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
+      { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
       { label: "Intro", startSeconds: 0, endSeconds: 10 },
