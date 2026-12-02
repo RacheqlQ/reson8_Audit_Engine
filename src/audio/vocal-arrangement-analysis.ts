@@ -508,7 +508,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       stemEnergyRatio:!silent&&finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
       f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,finiteValue(win.vibratoHz)&&win.vibratoHz>=4&&win.vibratoHz<=8 ? .8 : 0),
-      formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion,harmonicFormantScore)),
+      formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion)),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
       stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
