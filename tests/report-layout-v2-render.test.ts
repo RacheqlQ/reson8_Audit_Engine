@@ -1060,7 +1060,7 @@ describe("v2 PDF renderer with verbose assessment context", () => {
 
 
 describe("reference-matched arrangement palette", () => {
-  it("assigns stable role colors to the nine reference legend identities", () => {
+  it("assigns stable colors to the full reference role legend", () => {
     expect([
       reportV2Render.getArrangementIdentityColor("Intro"),
       reportV2Render.getArrangementIdentityColor("Verse 1"),
@@ -1070,6 +1070,7 @@ describe("reference-matched arrangement palette", () => {
       reportV2Render.getArrangementIdentityColor("Instrumental"),
       reportV2Render.getArrangementIdentityColor("Outro"),
       reportV2Render.getArrangementIdentityColor("Breakdown"),
-    ]).toEqual(["intro", "verse", "preChorus", "chorus", "bridge", "instrumental", "outro", "instrumental"]);
+      reportV2Render.getArrangementIdentityColor("Vocal activity"),
+    ]).toEqual(["intro", "verse", "preChorus", "chorus", "bridge", "instrumental", "outro", "breakdown", "vocal"]);
   });
 });
