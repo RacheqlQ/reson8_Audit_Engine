@@ -38,6 +38,15 @@ describe("Page 8 measured/proposed energy contract", () => {
   });
 
 
+  it("keeps measured sample positions on absolute track time so the curve aligns with section boundaries", () => {
+    const normalized=normalizeMeasuredEnergySeries([
+      {timeSeconds:1.5,value:-28},{timeSeconds:2,value:-24},{timeSeconds:2.5,value:-20},
+      {timeSeconds:97.5,value:-22},{timeSeconds:98,value:-25}
+    ],100);
+    expect(normalized[0]!.progress).toBeCloseTo(.015,6);
+    expect(normalized.at(-1)!.progress).toBeCloseTo(.98,6);
+  });
+
   it("rebuilds legacy timestamped master RMS into a 3-second window at 0.5-second hops", () => {
     const source = Array.from({ length: 21 }, (_, index) => ({ timeSeconds: index, value: -30 + index * 0.2 }));
     const windows = buildThreeSecondRmsSeries(source);
