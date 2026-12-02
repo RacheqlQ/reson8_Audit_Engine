@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, formatSnapshotTime, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -11,6 +11,30 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     expect(formatSnapshotTime(2)).toBe("0:02");
     expect(formatSnapshotTime(62)).toBe("1:02");
     expect(formatSnapshotTime(122.9)).toBe("2:02");
+  });
+
+  it("replaces numeric-only upstream labels with neutral provisional section names", () => {
+    expect(normalizeArrangementSections([
+      { label: "2", startSeconds: 0, endSeconds: 8 },
+      { label: "3", startSeconds: 8, endSeconds: 16 },
+      { label: "Verse 1", startSeconds: 16, endSeconds: 32 },
+    ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Verse 1"]);
+  });
+
+  it("formats vocal interval labels with a stable mm:ss separator", () => {
+    expect(formatVocalActivityInterval(47, 50)).toBe("0:47–0:50");
+    expect(formatVocalActivityInterval(62, 128)).toBe("1:02–2:08");
+  });
+
+  it("staggeres dense transition markers without dropping canonical IDs", () => {
+    const rows = staggerTransitionMarkerRows([0, 5, 10, 15, 20, 25, 30, 35], 14, 4);
+    expect(rows).toHaveLength(8);
+    expect(rows.every(row => row !== null)).toBe(true);
+    for (let i = 0; i < rows.length; i++) {
+      for (let j = i + 1; j < rows.length; j++) {
+        if (rows[i] === rows[j]) expect(Math.abs([0, 5, 10, 15, 20, 25, 30, 35][i]! - [0, 5, 10, 15, 20, 25, 30, 35][j]!)).toBeGreaterThanOrEqual(14);
+      }
+    }
   });
 
   it("rebuilds chronological T1..Tn transitions from the canonical section boundaries", () => {
