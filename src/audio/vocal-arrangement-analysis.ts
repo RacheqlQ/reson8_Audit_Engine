@@ -13,6 +13,8 @@ export type InferredArrangementSection = {
   confidence?: number;
   clusterId?: string | null;
   similarityScore?: number | null;
+  boundaryAlignmentMethod?: string | null;
+  boundaryAlignmentScore?: number | null;
   status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
   reason?: string;
 };
@@ -902,6 +904,37 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
   section.ruleFired=rule;section.confidence=Number(confidence.toFixed(2));section.status=confidence>=.55?"PROVISIONAL":"ABSTAINED";section.reason=reason;
  }
 }
+function refineRepeatedSectionBoundaries(
+ intervals:Array<{startSeconds:number;endSeconds:number;boundaryAlignmentMethod?:string;boundaryAlignmentScore?:number}>,
+ windows:AnalysisWindow[]
+):void{
+ for(let leftIndex=0;leftIndex<intervals.length;leftIndex++){
+  for(let rightIndex=leftIndex+1;rightIndex<intervals.length;rightIndex++){
+   const left=intervals[leftIndex]!,right=intervals[rightIndex]!;
+   const leftDuration=left.endSeconds-left.startSeconds,rightDuration=right.endSeconds-right.startSeconds;
+   const ratio=Math.max(leftDuration,rightDuration)/Math.max(1e-6,Math.min(leftDuration,rightDuration));
+   if(ratio<=1.25)continue;
+   const leftSignature=sectionSignature(windows.filter(window=>window.startSeconds>=left.startSeconds&&window.endSeconds<=left.endSeconds));
+   const rightSignature=sectionSignature(windows.filter(window=>window.startSeconds>=right.startSeconds&&window.endSeconds<=right.endSeconds));
+   if(sectionSimilarity(leftSignature,rightSignature)<.86)continue;
+   const shortDuration=Math.min(leftDuration,rightDuration),longIndex=leftDuration>rightDuration?leftIndex:rightIndex;
+   const longer=intervals[longIndex]!,shorter=leftDuration>rightDuration?right:left;
+   let bestScore=0,bestStart=longer.startSeconds;
+   for(let start=longer.startSeconds;start+shortDuration<=longer.endSeconds+.001;start+=.5){
+    const end=start+shortDuration;
+    const signature=sectionSignature(windows.filter(window=>window.startSeconds>=start&&window.endSeconds<=end));
+    const score=sectionSimilarity(sectionSignature(windows.filter(window=>window.startSeconds>=shorter.startSeconds&&window.endSeconds<=shorter.endSeconds)),signature);
+    if(score>bestScore){bestScore=score;bestStart=start;}
+   }
+   if(bestScore<.9)continue;
+   const bestEnd=bestStart+shortDuration;
+   if(longIndex>0&&bestStart-longer.startSeconds>=1){intervals[longIndex-1]!.endSeconds=bestStart;longer.startSeconds=bestStart;}
+   if(longIndex<intervals.length-1&&longer.endSeconds-bestEnd>=1){intervals[longIndex+1]!.startSeconds=bestEnd;longer.endSeconds=bestEnd;}
+   longer.boundaryAlignmentMethod="REPETITION_STRIPE_WINDOW_ALIGNMENT";
+   longer.boundaryAlignmentScore=Number(bestScore.toFixed(3));
+  }
+ }
+}
 export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0):{
  sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[];
 }{
@@ -937,9 +970,11 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
    intervals[index-1]!.endSeconds=section.endSeconds;intervals.splice(index,1);index--;
   }
  }
+ refineRepeatedSectionBoundaries(intervals,windows);
  const rawSections:InferredArrangementSection[]=intervals.map((section,index)=>({
   index:index+1,label:"Section "+(index+1),startSeconds:section.startSeconds,endSeconds:section.endSeconds,provisional:true,
-  ruleFired:"NO_RULE_MET",confidence:0,clusterId:null,similarityScore:null,status:"ABSTAINED",
+  ruleFired:"NO_RULE_MET",confidence:0,clusterId:null,similarityScore:null,
+  boundaryAlignmentMethod:section.boundaryAlignmentMethod??null,boundaryAlignmentScore:section.boundaryAlignmentScore??null,status:"ABSTAINED",
   reason:section.endSeconds-section.startSeconds>45?"Fine resegmentation found no stable boundary under the lower threshold.":"Section label not yet supported."
  }));
  assignSectionLabels(rawSections,windows);
