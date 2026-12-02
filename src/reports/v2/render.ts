@@ -780,12 +780,14 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // Layer B is behind and translucent; Layer A is the solid measured master surface in front.
  if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.2,C.teal,.28,false);
  drawSurface(model.original.points,0,C.charcoal,.96,true);
- // Winning transitions are marked on the measured time axis, not inferred from the proposed arc.
- for(const transition of model.transitions.transitions){
-  if(!model.transitions.winningPath.includes(transition.id))continue;
-  const progress=transition.timestampSeconds/duration,point=project(progress,0,0);
-  page.drawLine({start:{x:point.x,y:point.y-1},end:{x:point.x,y:point.y+scaleY*.88},color:C.gold,thickness:1.05,opacity:.9});
-  page.drawCircle({x:point.x,y:point.y+2,size:2.1,color:C.gold});
+ // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
+ const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
+  .map(transition=>({transition,point:project(transition.timestampSeconds/duration,0,0)}));
+ for(let index=0;index<winningPoints.length;index++){
+  const current=winningPoints[index]!;
+  if(index>0)page.drawLine({start:{x:winningPoints[index-1]!.point.x,y:current.point.y+2},end:{x:current.point.x,y:current.point.y+2},color:C.gold,thickness:1.8,opacity:.95});
+  page.drawLine({start:{x:current.point.x,y:current.point.y-1},end:{x:current.point.x,y:current.point.y+scaleY*.88},color:C.gold,thickness:1.05,opacity:.9});
+  page.drawCircle({x:current.point.x,y:current.point.y+2,size:2.1,color:C.gold});
  }
  // The canonical section palette is used for the floor strip and section labels.
  const sectionType=(label:string)=>getArrangementIdentityColor(label);
