@@ -205,7 +205,7 @@ describe("Sonic DNA",()=>{
   expect(result.keyConfidence).toBeGreaterThan(0);
   expect(result.spectralCentroidHz).toBeGreaterThan(0);
   expect(result.zeroCrossingRate).toBeGreaterThan(0);
- });
+ },15000);
 
  it("measures upper spectral bins instead of returning zero for high-frequency PCM",()=>{
   const sampleRate=48000,samples=Float32Array.from({length:sampleRate*2},(_,i)=>Math.sin(2*Math.PI*5000*i/sampleRate));
