@@ -80,7 +80,7 @@ describe("Page 8 dual energy contour model", () => {
       center: 80 + index * 4,
       width: 26 + (index % 3) * 3,
     }));
-    const placed = reportV2Render.distributeContourLabelPositions(labels, 40, 520, 3, 8);
+    const placed = reportV2Render.distributeContourLabelPositions(labels, 40, 520, 3, 4);
     expect(placed).toHaveLength(labels.length);
     for (let index = 0; index < placed.length; index++) {
       expect(placed[index]!.x).toBeGreaterThanOrEqual(40);
