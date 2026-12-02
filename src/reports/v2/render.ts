@@ -1079,8 +1079,10 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
  return [...swot, ...smart];
 }
 
-export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
- const strategy=rec(input.marketPlacement?.commercialStrategy);
+export function buildCommercialStrategyLines(_input: AuditReportInput): string[] {
+ return [];
+ /* Commercial, sync, DJ and club positioning has no verified pipeline in this report tier. */
+ const strategy=rec(_input.marketPlacement?.commercialStrategy);
  if(!Object.keys(strategy).length)return [];
  const coverage=rec(input.marketPlacement?.isrcCoverage);
  const primary=rec(strategy.primaryLane);
@@ -1327,13 +1329,13 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const rawAssessment=rec(input.assessment),promotion=rec(rawAssessment.promotionPlan??a.promotionPlan),partner=rec(rawAssessment.labelPartnerFit??a.labelPartnerFit),execution=rec(rawAssessment.executionPlan??a.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
   const isPostRelease=releaseStatus.verdict==="DETERMINED"&&releaseStatus.context==="POST-RELEASE";
-  const paragraph=(label:string,value:unknown,fallback="Confirm this item against source records before external outreach."):Block=>{
+  const paragraph=(label:string,value:unknown,fallback=""):Block=>{
    const rendered=str(value,fallback);
    const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:normalizeTempoKeyCopy(sanitizePublicReportLine(rendered),input,data);
    return {label,value:candidate||fallback};
   };
   const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
-  const list=(label:string,value:unknown[],fallback="Define and verify this item before external outreach."):Block=>{
+  const list=(label:string,value:unknown[],fallback=""):Block=>{
    const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(str(item,"")),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
    return {label,value:items.join("\n\n")||fallback};
   };
@@ -1368,16 +1370,14 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       ?"A verified ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
       :"No verified ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching.",
       "No verified ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
-    paragraph("Audience and short-form strategy","No source-backed audience metrics were supplied; use the proposed content concepts below and measure only attributable responses."),
-    paragraph("Playlist and curator pitch hooks","The matrix below contains proposed category-level pitch angles; verify editorial fit and submission routes. No curator acceptance or playlist placement is claimed."),    paragraph(campaignLabels.postRelease,isPostRelease?[compact(promotion.postRelease,210),"PROPOSED continuation: re-frame the human-reviewed hook; create rights-approved short-form and visual cutdowns; reconcile recording identity, version and credits; re-pitch lane-matched curators; schedule one catalyst drop; measure attributable response only."].filter(Boolean).join(" "):compact(promotion.postRelease,360),"Post-release reactivation: refresh the source-backed pitch pack, follow up with responsive curators, publish approved creator assets and record only attributable platform activity."),
-    list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100)),"No approved content concept was supplied; define one before production."),
-    list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100)),"Verify each proposed pitch angle against the master and provider metadata before outreach."),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70)),"No source-backed playlist categories were supplied; research current editorial fits before pitching."),
-    paragraph("Industry practice",compact(promotion.industryPractice,260),"Verify each platform's current submission guidance, eligibility and intake route before pitching.")
+     
+         paragraph(campaignLabels.postRelease,isPostRelease?[compact(promotion.postRelease,210),"PROPOSED continuation: re-frame the human-reviewed hook; create rights-approved short-form and visual cutdowns; reconcile recording identity, version and credits; re-pitch lane-matched curators; schedule one catalyst drop; measure attributable response only."].filter(Boolean).join(" "):compact(promotion.postRelease,360),"Post-release reactivation: refresh the source-backed pitch pack, follow up with responsive curators, publish approved creator assets and record only attributable platform activity."),
+    list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
+    list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
+    paragraph("Industry practice",compact(promotion.industryPractice,260))
    ],kind:"narrative"},   {title:"Label and partner fit",blocks:[
     paragraph("Partner profile hypothesis",partner.partnerProfile),list("Criteria to demonstrate",arr(partner.criteriaToDemonstrate)),
-    paragraph("Commercial sync/partner gate",str(rec(rec(input.marketPlacement?.commercialStrategy).syncFit).rationale,"Rights, master approval and a defined partner brief must be verified.")),
-    list("Commercial partner fit criteria",arr(rec(input.marketPlacement?.commercialStrategy).partnerFitCriteria).slice(0,2)),
-    paragraph("Rights and submission diligence",partner.diligenceBeforeContact),paragraph("Industry practice",[
+     paragraph("Rights and submission diligence",partner.diligenceBeforeContact),paragraph("Industry practice",[
       ...arr(rec(input.marketPlacement?.commercialStrategy).industryPractice).slice(0,1).map(value=>str(value,"")),      str(partner.industryPractice,""),
     ].filter(Boolean).join(" "))
    ],kind:"narrative"},
@@ -1385,7 +1385,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
     postReleasePhase(campaignLabels.days3160,execution.days60,executionFallback("run a controlled post-release reactivation with approved short-form excerpts, follow up on curator responses, refresh visual assets and record only source-attributed platform and campaign observations")),
     postReleasePhase(campaignLabels.days6190,days90Plan,buildDays6190Plan(input)),
-    paragraph("Commercial verification gates","The gates below are proposed checks; no completion status is reported.")
+ 
    ],kind:"narrative"}
   );
   // Keep supplied Sonic DNA axis scores and notes inside the existing
@@ -2018,7 +2018,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  assertRenderActive(signal);
  const input:AuditReportInput={...source,assessment:sanitizeAssessmentForEvidence(rec(source.assessment),rec(source.sonicDna),rec(source.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
- const pages=buildReportSections(input,data,tier).map(spec=>({...spec,lines:sanitizePublicReportLines(spec.lines??[]),blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence}))})),total=pages.length;
+ const pages=buildReportSections(input,data,tier).map(spec=>({...spec,lines:sanitizePublicReportLines(spec.lines??[]),blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence})).filter(block=>!!block.value.trim()||!!block.arrangementBar?.length)})).filter(spec=>spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||spec.title==="Comparable lanes and listening references"),total=pages.length;
  // input.assessment is already the canonical evidence-sanitized assessment at this boundary.
  // Reuse that exact object for source counts and chart rows; re-sanitizing a sanitized
  // assessment can remove risk language a second time and create false count drift.
