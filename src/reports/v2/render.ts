@@ -432,6 +432,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  page.drawText("Illustrative creative intensity only; no emotional state or measured energy is inferred.",{x,y:baseY-31,size:3.8,font:fonts.italic,color:C.muted});
  return Math.max(78,top-(baseY-36));
 }
+export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
+ return [
+  ...(data.tempo.value!==null?["TEMPO INFERENCE · CONFIRMED — weighted voting, window agreement, prominence and runner-up margin passed; "+data.tempo.value+" BPM informs the tempo and rhythmic-consistency scorecard dimensions. Tempo-to-lane fit remains unscored when no source-backed lane range exists."]:[]),
+  ...(data.key.value!==null?["TONAL INFERENCE · CONFIRMED — the tonal resolver passed its window/bootstrap consensus and runner-up margin; "+String(data.key.value)+" informs the tonal-consensus scorecard dimension. This is signal-consensus evidence, not a rating of artistic harmonic quality."]:[])
+ ];
+}
 function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,value:string,color:typeof C.teal,fonts:Fonts){
  page.drawRectangle({x,y,width,height:48,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawCircle({x:x+13,y:y+31,size:3.5,color});
