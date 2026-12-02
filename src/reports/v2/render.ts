@@ -732,8 +732,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
  page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
  let summaryY=top-23;
- summaryLines.slice(0,3).forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
- const titleY=summaryY-summaryLines.slice(0,3).length*9-8;
+ summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
+ const titleY=summaryY-summaryLines.length*9-8;
  page.drawText("SECTION FLOW · ENERGY CONTOUR · PROPOSED",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
  const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.4),br=project(1,0,.4);
