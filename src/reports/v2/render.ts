@@ -1280,15 +1280,23 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   // is active; it is never presented as a separated vocal stem.
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
-   const count=Math.min(220,energyPoints.length);
-   for(let index=0;index<count;index++){
-    const point=energyPoints[Math.floor(index*(energyPoints.length-1)/Math.max(1,count-1))]!;
-    if(!intervals.some(interval=>point.time>=Number(interval.startSeconds)&&point.time<=Number(interval.endSeconds)))continue;
-    const px=laneX+Math.max(0,Math.min(duration,point.time))/duration*laneW;
-    const amplitude=2+4*(point.value-min)/span;
-    page.drawRectangle({x:px-.65,y:laneY+laneHeight/2-amplitude+0.7,width:1.2,height:amplitude*2,color:C.line,opacity:.55});
-    page.drawRectangle({x:px-.8,y:laneY+laneHeight/2-amplitude,width:1.05,height:amplitude*2,color:C.vocal});
-   }
+   intervals.forEach(interval=>{
+    const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
+    const samples=energyPoints.filter(point=>point.time>=start&&point.time<=end);
+    if(samples.length<2)return;
+    const upper:Array<{x:number;y:number}>=[],lower:Array<{x:number;y:number}>=[];
+    samples.forEach(point=>{
+     const px=laneX+point.time/duration*laneW,normalized=(point.value-min)/span;
+     const amplitude=2+6*normalized,centerY=laneY+laneHeight/2;
+     upper.push({x:px,y:centerY+amplitude});lower.push({x:px,y:centerY-amplitude});
+    });
+    const polygonPoints=[...upper,...lower.reverse()];
+    const polygon="M "+polygonPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    const shadowPoints=polygonPoints.map(point=>({x:point.x,y:point.y-1}));
+    const shadow="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    page.drawSvgPath(shadow,{color:C.charcoal,opacity:.18});
+    page.drawSvgPath(polygon,{color:C.vocal,opacity:.9,borderColor:C.vocal,borderOpacity:.95,borderWidth:.4});
+   });
   }else{
    intervals.forEach(interval=>{
     const ix=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
