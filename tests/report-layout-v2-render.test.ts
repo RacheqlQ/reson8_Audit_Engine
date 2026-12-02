@@ -63,9 +63,9 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
 
   it("rebuilds chronological T1..Tn transitions from the canonical section boundaries", () => {
     const sections = [
-      { label: "Intro", startSeconds: 0, endSeconds: 8 },
-      { label: "Verse 1", startSeconds: 8, endSeconds: 42 },
-      { label: "Chorus 1", startSeconds: 42, endSeconds: 82 },
+      { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 42, ...testSectionEvidence },
+      { label: "Chorus 1", startSeconds: 42, endSeconds: 82, ...testSectionEvidence },
     ];
     const transitions = normalizeTransitions([
       { id: "T9", timestampSeconds: 42.1, fromLabel: "stale", toLabel: "stale", reason: "Energy rise", ...testTransitionEvidence, evidenceRef: "test:T2" },
@@ -134,9 +134,9 @@ describe("Page 8 dual energy contour model", () => {
     if (input.sonicDna.vocalFeatures) delete input.sonicDna.vocalFeatures.energyOverTime;
     input.vocalAndSectionPageData = {
       inferredSections: [
-        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true },
-        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true },
-        { index: 3, label: "Chorus", startSeconds: 45, endSeconds: 75, provisional: true },
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Chorus", startSeconds: 45, endSeconds: 75, provisional: true, ...testSectionEvidence },
       ],
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
@@ -167,9 +167,9 @@ describe("Page 8 dual energy contour model", () => {
         { timeSeconds: 8, value: null },
       ],
       inferredSections: [
-        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
-        { index: 2, label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true },
-        { index: 3, label: "Chorus", startSeconds: 20, endSeconds: 30, provisional: true },
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Chorus", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
       ],
     };
     input.sonicDna.energyOverTime = [
@@ -197,9 +197,9 @@ describe("Page 8 dual energy contour model", () => {
     };
     input.vocalAndSectionPageData = {
       inferredSections: [
-        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
-        { index: 2, label: "Chorus", startSeconds: 10, endSeconds: 20, provisional: true },
-        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Chorus", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
       ],
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
@@ -251,12 +251,12 @@ describe("evidence-led proposed arrangement contour", () => {
     input.sonicDna.durationSeconds = 180;
     input.vocalAndSectionPageData = {
       inferredSections: [
-        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true },
-        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true },
-        { index: 3, label: "Chorus 1", startSeconds: 45, endSeconds: 75, provisional: true },
-        { index: 4, label: "Bridge", startSeconds: 75, endSeconds: 130, provisional: true },
-        { index: 5, label: "Final Chorus", startSeconds: 130, endSeconds: 165, provisional: true },
-        { index: 6, label: "Outro", startSeconds: 165, endSeconds: 180, provisional: true },
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 12, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 12, endSeconds: 45, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Chorus 1", startSeconds: 45, endSeconds: 75, provisional: true, ...testSectionEvidence },
+        { index: 4, label: "Bridge", startSeconds: 75, endSeconds: 130, provisional: true, ...testSectionEvidence },
+        { index: 5, label: "Final Chorus", startSeconds: 130, endSeconds: 165, provisional: true, ...testSectionEvidence },
+        { index: 6, label: "Outro", startSeconds: 165, endSeconds: 180, provisional: true, ...testSectionEvidence },
       ],
       vocalActivityIntervals: [],
     };
@@ -282,9 +282,9 @@ describe("evidence-led proposed arrangement contour", () => {
     };
     input.vocalAndSectionPageData = {
       inferredSections: [
-        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
-        { index: 2, label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true },
-        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true },
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Outro", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
       ],
       vocalActivityIntervals: [{ startSeconds: 10, endSeconds: 20, ...testCueEvidence }],
     };
@@ -426,9 +426,9 @@ describe("arrangement section normalization", () => {
       { index: 4, label: "Chorus", startSeconds: 29, endSeconds: 45, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
-      { label: "Intro", startSeconds: 0, endSeconds: 10 },
-      { label: "Verse 1", startSeconds: 10, endSeconds: 30 },
-      { label: "Chorus", startSeconds: 30, endSeconds: 45 },
+      { label: "Intro", startSeconds: 0, endSeconds: 10, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 30, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 30, endSeconds: 45, ...testSectionEvidence },
     ]);
     expect(sections.every((section, index) =>
       Number(section.endSeconds) > Number(section.startSeconds)
@@ -841,7 +841,7 @@ describe("v2 gated report pages", () => {
   it("keeps a complete evidence-rich sample at nine pages without dropping gated evidence", async () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = { ...input.sonicDna, tempoConfidence: .9, keyConfidence: .9, keySegmentAgreement: .9, energyConfidence: .9,
-      structure: [{ label: "Intro", startSeconds: 0, endSeconds: 12 }],
+      structure: [{ label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence }],
       energyOverTime: [{ timeSeconds: 0, value: 20 }, { timeSeconds: 12, value: 70 }],
       sonicDnaAxes: Object.fromEntries(["Rhythm", "Harmony", "Texture", "Vocal", "Space"].map(name => [name, { score: 70 }])),
       flaggedMoments: [{ timestampSeconds: 12, title: "Hook entry", note: "Synthetic test observation", tag: "Strength" }] };
@@ -885,7 +885,7 @@ describe("v2 gated report pages", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
       ...input.sonicDna,
-      structure: [{ label: "Intro", startSeconds: 0, endSeconds: 12 }],
+      structure: [{ label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence }],
       energyOverTime: [{ timeSeconds: 0, value: 20 }, { timeSeconds: 12, value: 70 }],
       sonicDnaAxes: Object.fromEntries(["Rhythm", "Harmony", "Texture", "Vocal", "Space"].map(name => [name, { score: 70 }])),
       flaggedMoments: [{ timestampSeconds: 12, title: "Hook entry", note: "Synthetic test observation", tag: "Strength" }]
@@ -924,10 +924,10 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
           { startSeconds: 131, endSeconds: 159, ...testCueEvidence }
         ],
         inferredSections: [
-          { index: 1, label: "Intro", startSeconds: 0, endSeconds: 18, provisional: true },
-          { index: 2, label: "Verse 1", startSeconds: 18, endSeconds: 72, provisional: true },
-          { index: 3, label: "Chorus", startSeconds: 72, endSeconds: 131, provisional: true },
-          { index: 4, label: "Outro", startSeconds: 131, endSeconds: 180, provisional: true }
+          { index: 1, label: "Intro", startSeconds: 0, endSeconds: 18, provisional: true, ...testSectionEvidence },
+          { index: 2, label: "Verse 1", startSeconds: 18, endSeconds: 72, provisional: true, ...testSectionEvidence },
+          { index: 3, label: "Chorus", startSeconds: 72, endSeconds: 131, provisional: true, ...testSectionEvidence },
+          { index: 4, label: "Outro", startSeconds: 131, endSeconds: 180, provisional: true, ...testSectionEvidence }
         ],
         detectedTransitions: [
           { id: "T1", timestampSeconds: 18, fromLabel: "Intro", toLabel: "Verse 1", reason: "Vocal onset" },
@@ -979,7 +979,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
         vocalMedianF0Hz: null,
         vocalF0RangeHz: null,
         vocalActivityIntervals: [],
-        inferredSections: [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: 180, provisional: true }],
+        inferredSections: [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: 180, provisional: true, ...testSectionEvidence }],
         detectedTransitions: [],
         analysisReason: "Low vocal-band salience and insufficient periodicity for F0 candidates."
       }
