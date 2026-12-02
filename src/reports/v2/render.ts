@@ -468,63 +468,162 @@ export function formatProposedArrangementContourLabel(label:string):string{
 export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
  return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4};
 }
+export function distributeContourLabelPositions(items:Array<{center:number;width:number}>,left:number,right:number,gap=3,rowCount=8):Array<{x:number;row:number}>{
+ const rows:Array<Array<{left:number;right:number}>>=Array.from({length:Math.max(1,rowCount)},()=>[]);
+ const output:Array<{x:number;row:number}|undefined>=new Array(items.length);
+ const order=items.map((item,index)=>({item,index})).sort((a,b)=>a.item.center-b.item.center);
+ for(const entry of order){
+  const width=Math.min(Math.max(1,entry.item.width),Math.max(1,right-left));
+  const candidates:number[]=[];
+  const center=Math.max(left,Math.min(right-width,entry.item.center-width/2));
+  candidates.push(center);
+  for(let offset=2;offset<=right-left;offset+=2){
+   candidates.push(Math.max(left,Math.min(right-width,center+offset)));
+   candidates.push(Math.max(left,Math.min(right-width,center-offset)));
+  }
+  let placed:{x:number;row:number}|null=null;
+  for(let row=0;row<rows.length&&!placed;row++){
+   const xPos=candidates.find(candidate=>rows[row]!.every(box=>candidate+width+gap<=box.left||candidate>=box.right+gap));
+   if(xPos!==undefined){
+    rows[row]!.push({left:xPos,right:xPos+width});
+    placed={x:xPos,row};
+   }
+  }
+  if(!placed){
+   // Last-resort bounded placement: keep the label inside the chart and use the
+   // least occupied row. The caller truncates labels before reaching this path.
+   const row=rows.reduce((best,current,index)=>current.length<rows[best]!.length?index:best,0);
+   const xPos=center;
+   rows[row]!.push({left:xPos,right:xPos+width});
+   placed={x:xPos,row};
+  }
+  output[entry.index]=placed;
+ }
+ return output as Array<{x:number;row:number}>;
+}
 function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArrangementSegment[],fonts:Fonts,input:AuditReportInput):number{
- const x=M+12,width=W-2*M-24,chartTop=top-26,baseY=top-128,chartHeight=82;
+ const x=M+18,width=W-2*M-36,chartTop=top-25,baseY=top-128,chartHeight=82;
  const model=buildPage8EnergyContourModel(input);
+ const original=model.original.points.filter(point=>finite(point.progress)&&finite(point.energy));
+ const proposed=model.suggested.points.filter(point=>finite(point.progress)&&finite(point.energy));
+ const px=(progress:number)=>x+Math.max(0,Math.min(1,progress))*width;
+ const py=(energy:number)=>baseY+Math.max(0,Math.min(5,energy))/5*chartHeight;
+ const yFor=(energy:number)=>py(energy);
  page.drawText("SECTION FLOW · DUAL ENERGY CONTOUR",{x,y:top-8,size:6.3,font:fonts.bold,color:C.ink});
  page.drawText("MEASURED MASTER + PROPOSED CREATIVE ARC",{x:x+width-164,y:top-8,size:4.1,font:fonts.bold,color:C.teal});
- const valid=(points:Array<{progress:number;energy:number}>)=>points.filter(point=>finite(point.progress)&&finite(point.energy)).map(point=>({x:x+Math.max(0,Math.min(1,point.progress))*width,y:baseY+Math.max(0,Math.min(5,point.energy))/5*chartHeight}));
- const original=valid(model.original.points),suggested=valid(model.suggested.points);
- const yFor=(v:number)=>baseY+v/5*chartHeight;
- // Grid and explicit WD Energy scale: both surfaces use the same relative 0–5 display axis.
+ // WD Energy axis and projected floor grid.
  for(let tick=0;tick<=5;tick++){
   const yy=yFor(tick);
   page.drawLine({start:{x,y:yy},end:{x:x+width,y:yy},color:C.line,thickness:.35,opacity:.8});
-  page.drawText(String(tick),{x:x-10,y:yy-1.5,size:4,font:fonts.regular,color:C.muted});
+  page.drawText(String(tick),{x:x-9,y:yy-1.5,size:4,font:fonts.regular,color:C.muted});
  }
- page.drawText("WD ENERGY · RELATIVE (0–5)",{x:x+2,y:chartTop+2,size:4.1,font:fonts.bold,color:C.muted});
+ page.drawText("WD ENERGY · RELATIVE (0–5)",{x:x+2,y:chartTop+1,size:4.1,font:fonts.bold,color:C.muted});
  page.drawLine({start:{x,y:baseY},end:{x:x+width,y:baseY},color:C.muted,thickness:.65});
- const area=(points:Array<{x:number;y:number}>,offsetX:number,offsetY:number,fill:typeof C.teal,opacity:number)=>{
+ const progressTicks=[0,25,50,75,100];
+ for(const tick of progressTicks){
+  const tx=x+width*tick/100;
+  page.drawLine({start:{x:tx,y:baseY-2},end:{x:tx,y:baseY+2},color:C.muted,thickness:.55});
+  page.drawText(String(tick)+"%",{x:Math.max(x,Math.min(x+width-12,tx-5)),y:baseY-10,size:3.7,font:fonts.regular,color:C.muted});
+  page.drawLine({start:{x:tx,y:baseY},end:{x:tx-10,y:baseY+8},color:C.line,thickness:.3,opacity:.65});
+ }
+ page.drawText("TRACK PROGRESS",{x:x+width/2-22,y:baseY-17,size:3.8,font:fonts.bold,color:C.muted});
+ // Each surface is a vector quad mesh. Depth is a projected drawing axis, not
+ // another measured variable; all heights still come from the source curve.
+ const drawSurface=(points:Array<{progress:number;energy:number}>,fill:typeof C.teal,depthX:number,depthY:number,opacity:number)=>{
   if(points.length<2)return;
-  const projected=points.map(point=>({x:point.x+offsetX,y:point.y+offsetY}));
-  const polygon=[{x:projected[0]!.x,y:baseY+offsetY},...projected,{x:projected[projected.length-1]!.x,y:baseY+offsetY}];
-  const path="M "+polygon.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
-  page.drawSvgPath(path,{color:fill,opacity,borderColor:fill,borderOpacity:.75,borderWidth:.45});
-  // Highlighted ridges and sparse cross-contour facets create a restrained 3D cue
-  // while remaining a deterministic PDF vector drawing (not a sampled 3D model).
-  for(let i=1;i<projected.length;i+=Math.max(1,Math.floor(projected.length/14))){
-   const a=projected[i-1]!,b=projected[i]!;
-   page.drawLine({start:a,end:b,color:fill,thickness:1.15,opacity:.9});
-   if(i%Math.max(1,Math.floor(projected.length/7))===0){
-    page.drawLine({start:{x:a.x,y:baseY+offsetY},end:a,color:fill,thickness:.35,opacity:.35});
+  const sorted=[...points].sort((a,b)=>a.progress-b.progress);
+  const valueAt=(progress:number)=>{
+   let lo=sorted[0]!,hi=sorted[sorted.length-1]!;
+   for(let i=1;i<sorted.length;i++)if(sorted[i]!.progress>=progress){lo=sorted[i-1]!;hi=sorted[i]!;break;}
+   const span=hi.progress-lo.progress;
+   const t=span>0?Math.max(0,Math.min(1,(progress-lo.progress)/span)):0;
+   return lo.energy+(hi.energy-lo.energy)*t;
+  };
+  const depthRows=5,depthSteps=4;
+  const progressSteps=Math.min(60,Math.max(20,sorted.length-1));
+  const samples=Array.from({length:progressSteps+1},(_,i)=>i/progressSteps);
+  const pointAt=(progress:number,depth:number)=>{
+   const energy=Math.max(0,Math.min(5,valueAt(progress)));
+   return {x:px(progress)+depthX*depth,y:py(energy)+depthY*depth};
+  };
+  const shadeFacet=(a:{x:number;y:number},b:{x:number;y:number},c:{x:number;y:number},d:{x:number;y:number})=>{
+   const dx=Math.max(.001,b.x-a.x),dh=(b.y-a.y)/dx;
+   const normalLength=Math.hypot(dh,1);
+   const nx=-dh/normalLength,ny=1/normalLength;
+   const lightLength=Math.hypot(-.36,.82),dot=Math.max(0,(nx*-.36+ny*.82)/lightLength);
+   const lambert=.34+.66*dot;
+   const depthShade=1-(Math.abs(d.x-a.x)+Math.abs(d.y-a.y))*.0015;
+   const factor=Math.max(.28,Math.min(1,lambert*depthShade));
+   return rgb(Math.min(1,fill.red*factor),Math.min(1,fill.green*factor),Math.min(1,fill.blue*factor));
+  };
+  for(let row=0;row<depthRows-1;row++){
+   const d0=row/(depthRows-1),d1=(row+1)/(depthRows-1);
+   for(let i=0;i<samples.length-1;i++){
+    const p0=samples[i]!,p1=samples[i+1]!;
+    const a=pointAt(p0,d0),b=pointAt(p1,d0),c=pointAt(p1,d1),d=pointAt(p0,d1);
+    const path="M "+a.x.toFixed(2)+" "+a.y.toFixed(2)+" L "+b.x.toFixed(2)+" "+b.y.toFixed(2)+" L "+c.x.toFixed(2)+" "+c.y.toFixed(2)+" L "+d.x.toFixed(2)+" "+d.y.toFixed(2)+" Z";
+    page.drawSvgPath(path,{color:shadeFacet(a,b,c,d),opacity,borderColor:fill,borderOpacity:.12,borderWidth:.18});
+   }
+  }
+  // Surface-normal highlight, longitudinal ribs, transverse depth grid and
+  // cross-hatching make the sculpted relief legible at report scale.
+  for(let row=0;row<depthRows;row++){
+   const depth=row/(depthRows-1),a=pointAt(0,depth),b=pointAt(1,depth);
+   page.drawLine({start:a,end:b,color:fill,thickness:row===0?1.15:.45,opacity:row===0?.95:.48});
+  }
+  for(let i=0;i<=12;i++){
+   const progress=i/12;
+   const a=pointAt(progress,0),b=pointAt(progress,1);
+   page.drawLine({start:a,end:b,color:fill,thickness:i%3===0?.55:.28,opacity:i%3===0?.48:.24});
+  }
+  for(let row=0;row<depthRows-1;row++){
+   const d0=row/(depthRows-1),d1=(row+1)/(depthRows-1);
+   for(let i=3;i<samples.length-1;i+=6){
+    const a=pointAt(samples[i]!,d0),b=pointAt(samples[i+1]!,d1);
+    page.drawLine({start:a,end:b,color:fill,thickness:.28,opacity:.25});
    }
   }
  };
- // The measured surface sits behind and slightly below the creative proposal.
- if(model.original.available)area(original,-2.5,-3,C.cyan,.24);
- // The role-based proposal is the foreground surface, visually separated in depth.
- area(suggested,2.5,3,C.teal,.34);
- if(!model.original.available){
-  page.drawText("MEASURED SURFACE UNAVAILABLE · NO PERSISTED TIMESTAMPED MASTER ENERGY",{x:x+6,y:baseY+chartHeight+7,size:4.2,font:fonts.italic,color:C.amber});
+ // Back/near surfaces have independent palettes and small offsets so both remain visible.
+ if(model.original.available)drawSurface(original,C.cyan,-12,8,.62);
+ if(proposed.length>=2)drawSurface(proposed,C.teal,-2,1,.66);
+ // Explicit depth axis and depth ticks.
+ const depthOrigin={x:x+width-2,y:baseY+1},depthEnd={x:depthOrigin.x-12,y:depthOrigin.y+8};
+ page.drawLine({start:depthOrigin,end:depthEnd,color:C.muted,thickness:.55});
+ for(let tick=0;tick<=4;tick++){
+  const t=tick/4,tx=depthOrigin.x-12*t,ty=depthOrigin.y+8*t;
+  page.drawLine({start:{x:tx-1,y:ty+1},end:{x:tx+1,y:ty-1},color:C.muted,thickness:.45});
+  page.drawText(String(tick),{x:tx-7,y:ty+2,size:3.4,font:fonts.regular,color:C.muted});
  }
- // Section callouts use the actual inferred timeline; no fixed seven-section scaffold.
- model.suggested.sections.forEach((section,index)=>{
-  const px=x+Math.max(0,Math.min(1,section.progress))*width,py=yFor(section.energy);
-  page.drawLine({start:{x:px,y:py+3},end:{x:px,y:py+9},color:C.teal,thickness:.5});
-  const label=formatProposedArrangementContourLabel(section.label),size=4.2,tw=fonts.bold.widthOfTextAtSize(label,size);
-  const labelX=Math.max(x,Math.min(x+width-tw,px-tw/2));
-  page.drawText(label,{x:labelX,y:chartTop-4-(index%2)*6,size,font:fonts.bold,color:C.ink});
+ page.drawText("DEPTH",{x:depthEnd.x-18,y:depthEnd.y+6,size:3.5,font:fonts.bold,color:C.muted});
+ if(!model.original.available){
+  page.drawText("MEASURED SURFACE UNAVAILABLE · NO PERSISTED TIMESTAMPED MASTER ENERGY",{x:x+5,y:baseY+chartHeight+10,size:4.1,font:fonts.italic,color:C.amber});
+ }
+ if(!model.suggested.sections.length){
+  page.drawText("PROPOSED ARC UNAVAILABLE · NO SUPPORTED INFERRED SECTION SEQUENCE",{x:x+5,y:baseY+chartHeight+2,size:4.1,font:fonts.italic,color:C.amber});
+  page.drawText("No section labels or creative contour are fabricated; confirm the arrangement by listening.",{x:x+5,y:baseY+chartHeight-7,size:3.8,font:fonts.italic,color:C.muted});
+ }
+ // Place all available section labels with bounded search across eight rows.
+ const labels=model.suggested.sections.map(section=>{
+  const label=formatProposedArrangementContourLabel(section.label).slice(0,22);
+  return {label,center:px(section.progress),width:Math.min(width,fonts.bold.widthOfTextAtSize(label,3.7))};
  });
- // Surface key and provenance are explicit; no uncalibrated confidence interval is shown.
- const legendY=baseY-13;
- page.drawRectangle({x,y:legendY,width:6,height:4,color:C.cyan,opacity:.55});
- page.drawText(model.original.available?"MEASURED MASTER ENERGY · RELATIVE":"MEASURED MASTER ENERGY · UNAVAILABLE",{x:x+9,y:legendY,size:3.8,font:fonts.bold,color:C.muted});
- page.drawRectangle({x:x+width*.57,y:legendY,width:6,height:4,color:C.teal,opacity:.7});
- page.drawText("PROPOSED CREATIVE ARC",{x:x+width*.57+9,y:legendY,size:3.8,font:fonts.bold,color:C.teal});
- page.drawText(model.original.available
-  ?"Measured values are normalized to this track's observed range; proposed arc is role-based guidance, not emotion recognition."
-  :"Only the proposed role-based arc is shown; no measured energy series is fabricated.",{x,y:legendY-9,size:3.6,font:fonts.italic,color:C.muted});
- return Math.max(112,top-(legendY-15));
+ const placements=distributeContourLabelPositions(labels.map(item=>({center:item.center,width:item.width})),x,x+width,3,8);
+ labels.forEach((item,index)=>{
+  const placed=placements[index]!;
+  const pyLabel=chartTop-5-placed.row*5;
+  const anchorX=Math.max(x,Math.min(x+width, item.center));
+  page.drawLine({start:{x:anchorX,y:pyLabel-1},end:{x:anchorX,y:pyLabel-4},color:C.teal,thickness:.35,opacity:.7});
+  page.drawText(item.label,{x:placed.x,y:pyLabel,size:3.7,font:fonts.bold,color:C.ink});
+ });
+ // Surface key and provenance always render, including abstention states.
+ const legendY=baseY-25;
+ page.drawRectangle({x,y:legendY,width:6,height:4,color:C.cyan,opacity:.65});
+ page.drawText(model.original.available?"MEASURED MASTER ENERGY · RELATIVE":"MEASURED MASTER ENERGY · UNAVAILABLE",{x:x+9,y:legendY,size:3.7,font:fonts.bold,color:C.muted});
+ page.drawRectangle({x:x+width*.57,y:legendY,width:6,height:4,color:C.teal,opacity:.72});
+ page.drawText(model.suggested.sections.length?"PROPOSED CREATIVE ARC · PROVISIONAL":"PROPOSED CREATIVE ARC · UNAVAILABLE",{x:x+width*.57+9,y:legendY,size:3.7,font:fonts.bold,color:C.teal});
+ page.drawText(model.provenance,{x,y:legendY-9,size:3.45,font:fonts.italic,color:C.muted});
+ return Math.max(146,top-(legendY-15));
 }
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
@@ -1812,7 +1911,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
     y-=h+(compactNarrative?3:6);
-    if(b.arrangementBar?.length){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar,fonts,input);y-=barHeight+5;}
+    if(b.arrangementBar?.length||spec.title==="Production and arrangement guidance"){const barHeight=drawProposedArrangementBar(page,y,b.arrangementBar??[],fonts,input);y-=barHeight+5;}
    }
    if(spec.title==="Comparable lanes and listening references"&&data.sonicAxes){
     const axesHeight=drawCompactSonicAxes(page,data,fonts,y);
