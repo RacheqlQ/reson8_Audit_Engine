@@ -9,7 +9,8 @@
 
   var canvas = document.querySelector('#wave-canvas');
   if (!canvas) return;
-  var ctx = canvas.getContext('2d');
+  var ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) return;
 
   var W = 622;
   var H = 315;
@@ -19,6 +20,8 @@
     W = Math.max(1, Math.round(rect.width));
     H = Math.max(1, Math.round(rect.height));
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -32,8 +35,8 @@
   }
 
   // 3D front-facing wave mesh grid.
-  var COLS = 64;
-  var ROWS = 32;
+  var COLS = 52;
+  var ROWS = 26;
   var SPAN_X = 3.55;
   var SPAN_Y = 1.85;
 
@@ -54,7 +57,7 @@
 
   // Gaussian ridge along the traced portion of the '8'.
   function tracedEightRidge(nx, ny, progress) {
-    var samples = 56;
+    var samples = 28;
     var maxTheta = Math.max(0.015, progress * Math.PI);
     var minDistSq = 999;
     for (var i = 0; i <= samples; i++) {
@@ -75,12 +78,13 @@
   function project(x, y, z) {
     var cameraDist = 2.6;
     var fz = Math.max(0.8, cameraDist - z);
-    var scale = 470 / fz;
+    var scale = Math.min(W * 0.115, H * 0.58) / fz * 2.6;
     return { sx: W * 0.5 + x * scale, sy: H * 0.5 + y * scale };
   }
 
   function renderFrame(time) {
     ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
 
     var targetBoost = (isHovered || hasFile) ? 1 : 0;
     hoverBoost += (targetBoost - hoverBoost) * 0.06;
@@ -132,7 +136,7 @@
     }
 
     // Perpendicular wave mesh lines.
-    ctx.lineWidth = 0.75;
+    ctx.lineWidth = Math.max(0.85, Math.min(1.15, W / 520));
     for (var r2 = 0; r2 < ROWS; r2++) {
       for (var c2 = 0; c2 < COLS; c2++) {
         var curr = grid[r2][c2];
@@ -141,10 +145,10 @@
           var right = grid[r2][c2 + 1];
           if (curr.ridge > 0.34 || right.ridge > 0.34) {
             var eH = Math.max(curr.ridge, right.ridge);
-            ctx.strokeStyle = 'rgba(217, 255, 79, ' + ((0.25 + eH * 0.55) * cycleAlpha) + ')';
+            ctx.strokeStyle = 'rgba(217, 255, 79, ' + ((0.48 + eH * 0.48) * cycleAlpha) + ')';
           } else {
             var nH = Math.max(curr.energy, right.energy);
-            ctx.strokeStyle = 'rgba(142, 152, 163, ' + (0.10 + nH * 0.15) + ')';
+            ctx.strokeStyle = 'rgba(142, 152, 163, ' + (0.28 + nH * 0.22) + ')';
           }
           ctx.beginPath();
           ctx.moveTo(curr.sx, curr.sy);
@@ -156,10 +160,10 @@
           var down = grid[r2 + 1][c2];
           if (curr.ridge > 0.34 || down.ridge > 0.34) {
             var eV = Math.max(curr.ridge, down.ridge);
-            ctx.strokeStyle = 'rgba(217, 255, 79, ' + ((0.22 + eV * 0.52) * cycleAlpha) + ')';
+            ctx.strokeStyle = 'rgba(217, 255, 79, ' + ((0.44 + eV * 0.46) * cycleAlpha) + ')';
           } else {
             var nV = Math.max(curr.energy, down.energy);
-            ctx.strokeStyle = 'rgba(142, 152, 163, ' + (0.09 + nV * 0.14) + ')';
+            ctx.strokeStyle = 'rgba(142, 152, 163, ' + (0.25 + nV * 0.20) + ')';
           }
           ctx.beginPath();
           ctx.moveTo(curr.sx, curr.sy);
@@ -217,12 +221,12 @@
     // Earth & Venus bodies.
     ctx.fillStyle = 'rgba(242, 244, 245, ' + (0.95 * cycleAlpha) + ')';
     ctx.beginPath();
-    ctx.arc(pEarth.sx, pEarth.sy, 3.6, 0, Math.PI * 2);
+    ctx.arc(pEarth.sx, pEarth.sy, 4.4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = 'rgba(217, 255, 79, ' + cycleAlpha + ')';
     ctx.beginPath();
-    ctx.arc(pVenus.sx, pVenus.sy, 4.0, 0, Math.PI * 2);
+    ctx.arc(pVenus.sx, pVenus.sy, 4.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = 'rgba(217, 255, 79, ' + (0.42 * cycleAlpha) + ')';
     ctx.lineWidth = 1;
