@@ -436,9 +436,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
   const cellWidth=Math.max(1,point.right-point.left),frontY=baseY+4,frontHeight=Math.max(3,point.y-frontY),depth=style.surfaceDepth;
   page.drawRectangle({x:point.left+depth,y:frontY+depth,width:cellWidth,height:frontHeight,color:C.charcoal,opacity:style.backOpacity});
   page.drawRectangle({x:point.left,y:frontY,width:Math.max(1,cellWidth-depth),height:frontHeight,color:point.color,opacity:style.frontOpacity,borderColor:point.color,borderOpacity:.9,borderWidth:.45});
-  page.drawRectangle({x:point.left+Math.max(1,cellWidth-depth),y:frontY,width:Math.min(depth,cellWidth),height:frontHeight,color:C.navy,opacity:style.extrusionOpacity});
+  page.drawRectangle({x:point.left+Math.max(1,cellWidth-depth),y:frontY,width:Math.min(depth,cellWidth),height:frontHeight,color:C.charcoal,opacity:style.extrusionOpacity});
   page.drawRectangle({x:point.left+1,y:point.y-1,width:Math.max(1,cellWidth-depth-2),height:2,color:C.white,opacity:.38});
-  page.drawLine({start:{x:point.left,y:frontY},end:{x:point.right,y:frontY},color:C.navy,thickness:.7,opacity:.35});
+  page.drawLine({start:{x:point.left,y:frontY},end:{x:point.right,y:frontY},color:C.charcoal,thickness:.7,opacity:.35});
   if(index>0){
    const previous=points[index-1]!;
    page.drawLine({start:{x:previous.right-1,y:previous.y},end:{x:point.left+1,y:point.y},color:point.color,thickness:2.1,opacity:.92});
