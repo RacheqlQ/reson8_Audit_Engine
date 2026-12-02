@@ -137,22 +137,25 @@ export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<str
   .map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}));
 }
 
-function normalizeArrangementLabel(value:string):string{
+function normalizeArrangementLabel(value:string,index=0):string{
  const label=value.trim().replace(/\s+/g," ");
+ if(!label||/^\d+$/.test(label))return "Section "+(index+1);
  if(/^final chorus$/i.test(label))return "Final Chorus";
  if(/^intro$/i.test(label))return "Intro";
  if(/^outro$/i.test(label))return "Outro";
  const verse=label.match(/^verse\s+(\d+)$/i);if(verse)return "Verse "+verse[1];
+ const chorus=label.match(/^chorus\s*(\d+)$/i);if(chorus)return "Chorus "+chorus[1];
+ if(/^pre[ -]?chorus$/i.test(label))return "Pre-chorus";
  if(/^chorus$/i.test(label))return "Chorus";
  if(/^bridge$/i.test(label))return "Bridge";
- return label;
+ return label.replace(/^final chorus$/i,"Final Chorus");
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
-  const label=normalizeArrangementLabel(str(item.label,"Section")),previous=merged[merged.length-1];
+  const label=normalizeArrangementLabel(str(item.label,""),merged.length),previous=merged[merged.length-1];
   const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
   // Source section estimates can overlap. Clip the later block to the prior
   // block's end and discard any interval that no longer has positive length.
@@ -1138,101 +1141,119 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const headingY=top-44;
  page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
  page.drawText(hasMasterAudio?"INFERRED LABELS · PROVISIONAL":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
- const waveTop=top-54,waveBottom=top-82,waveMid=(waveTop+waveBottom)/2,waveH=waveTop-waveBottom;
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
- page.drawLine({start:{x:left,y:waveMid},end:{x:right,y:waveMid},color:C.line,thickness:.45});
- if(energyPoints.length>=2){
-  const vals=energyPoints.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1,count=Math.min(220,Math.max(36,energyPoints.length));
-  for(let i=0;i<count;i++){
-   const time=duration*i/Math.max(1,count-1);let nearest=energyPoints[0]!;
-   for(const point of energyPoints)if(Math.abs(point.time-time)<Math.abs(nearest.time-time))nearest=point;
-   const amp=2+(.08+.42*(nearest.value-min)/span)*(waveH/2-2),bx=left+time/duration*barWidth;
-   const sectionIndex=sections.findIndex(item=>time>=Number(item.startSeconds)&&time<Number(item.endSeconds));
-   const section=sectionIndex>=0?sections[sectionIndex]:undefined;
-   // Uncovered timeline gaps stay neutral instead of indexing the role palette at -1.
-   const color=section?C[getArrangementIdentityColor(String(section.label??"Section"),sectionIndex)]:C.muted;
-   // Offset shadow + face gives each measured RMS bar a restrained 3D relief.
-   page.drawRectangle({x:bx-.55,y:waveMid-amp+1.1,width:1.35,height:amp*2,color:C.line});
-   page.drawRectangle({x:bx-.9,y:waveMid-amp,width:1.25,height:amp*2,color});
-  }
- }else page.drawText(hasMasterAudio?"Measured waveform unavailable: no timestamped RMS samples were persisted.":noMasterText,{x:left+4,y:waveMid-2,size:4.5,font:fonts.italic,color:C.muted});
- if(energyPoints.length>=2)page.drawText("MEASURED RMS ENVELOPE · dBFS",{x:left,y:waveBottom-6,size:4,font:fonts.bold,color:C.muted});
- const sectionY=top-113,sectionH=25;
+ // A single segmented lane carries the role colors and, only when persisted,
+ // the measured whole-master RMS waveform. No synthetic waveform is drawn.
+ const sectionY=top-91,sectionH=32;
  if(sections.length){
   sections.forEach((section,index)=>{
-   const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));if(end<=start)return;
-   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth),color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
-   page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,borderColor:C.white,borderWidth:.45});
-   if(bw>=42){
-    const label=String(section.label??("Section "+(index+1))),size=bw<58?4.1:5.1,tw=fonts.bold.widthOfTextAtSize(label,size),time=formatSnapshotTime(start)+"-"+formatSnapshotTime(end),ttw=fonts.regular.widthOfTextAtSize(time,3.8);
-    if(tw<=bw-4)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+14,size,font:fonts.bold,color:C.white});
-    if(ttw<=bw-3)page.drawText(time,{x:bx+(bw-ttw)/2,y:sectionY+5,size:3.8,font:fonts.regular,color:C.white});
-   }else if(bw>=8){const tag=String(index+1),tw=fonts.bold.widthOfTextAtSize(tag,4.2);page.drawText(tag,{x:bx+(bw-tw)/2,y:sectionY+9,size:4.2,font:fonts.bold,color:C.white});}
+   const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
+   if(end<=start)return;
+   const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
+   const color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
+   page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,opacity:.82,borderColor:C.white,borderWidth:.45});
+   const label=String(section.label??"Section "+(index+1)),size=bw<48?3.8:4.5,tw=fonts.bold.widthOfTextAtSize(label,size);
+   if(bw>=tw+5)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+sectionH/2-1.5,size,font:fonts.bold,color:C.white});
   });
+  if(energyPoints.length>=2){
+   const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
+   const count=Math.min(220,energyPoints.length);
+   for(let index=0;index<count;index++){
+    const point=energyPoints[Math.floor(index*(energyPoints.length-1)/Math.max(1,count-1))]!;
+    if(point.time<0||point.time>duration)continue;
+    const sectionIndex=sections.findIndex(section=>point.time>=Number(section.startSeconds)&&point.time<Number(section.endSeconds));
+    if(sectionIndex<0)continue;
+    const section=sections[sectionIndex]!,px=left+point.time/duration*barWidth;
+    const normalized=(point.value-min)/span,amplitude=2.2+normalized*(sectionH/2-3);
+    const color=C[getArrangementIdentityColor(String(section.label??"Section"),sectionIndex)];
+    page.drawRectangle({x:px-.72,y:sectionY+sectionH/2-amplitude+1,width:1.25,height:amplitude*2,color:C.charcoal,opacity:.22});
+    page.drawRectangle({x:px-.9,y:sectionY+sectionH/2-amplitude,width:1.15,height:amplitude*2,color,opacity:.95});
+   }
+  }else{
+   page.drawText("TIMESTAMPED RMS ENVELOPE NOT PERSISTED · SECTION LABELS ONLY",{x:left+4,y:sectionY+sectionH/2-1.5,size:3.8,font:fonts.italic,color:C.white,opacity:.92});
+  }
  }else{
   page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH,color:C.white,borderColor:C.line,borderWidth:.5});
-  page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+9,size:4.5,font:fonts.italic,color:C.muted});
+  page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+13,size:4.5,font:fonts.italic,color:C.muted});
  }
- page.drawText("0:00",{x:left,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
- page.drawText(formatSnapshotTime(duration),{x:right-22,y:sectionY-7,size:4.2,font:fonts.regular,color:C.muted});
- const markerXs=transitions.map(t=>left+Math.max(0,Math.min(duration,Number(t.timestampSeconds)))/duration*barWidth),markerRows=staggerTransitionMarkerRows(markerXs,18,3),markerBase=sectionY+sectionH+4;
+ // T1..Tn are placed above the segmented lane; collision rows are deterministic
+ // and every canonical transition is retained.
+ const markerXs=transitions.map(item=>left+Math.max(0,Math.min(duration,Number(item.timestampSeconds)))/duration*barWidth);
+ const markerRows=staggerTransitionMarkerRows(markerXs,14,4),markerBase=sectionY+sectionH+4;
  transitions.forEach((item,index)=>{
-  const tx=markerXs[index]!,row=markerRows[index],destination=sections[index+1],color=C[getArrangementIdentityColor(String(destination?.label??item.toLabel??"Section"),index+1)];
-  page.drawLine({start:{x:tx,y:sectionY-1},end:{x:tx,y:markerBase+10},color,thickness:.8});
-  if(row!==null&&row!==undefined){
-   const id="T"+(index+1),iw=fonts.bold.widthOfTextAtSize(id,4.1),time=formatSnapshotTime(Number(item.timestampSeconds)),tw=fonts.regular.widthOfTextAtSize(time,3.7);
-   page.drawText(id,{x:Math.max(left,Math.min(right-iw,tx-iw/2)),y:markerBase+row*5,size:4.1,font:fonts.bold,color:C.ink});
-   page.drawText(time,{x:Math.max(left,Math.min(right-tw,tx-tw/2)),y:markerBase-5-row*5,size:3.7,font:fonts.regular,color:C.muted});
-  }
+  const tx=markerXs[index]!,row=markerRows[index]??(index%4),id="T"+(index+1),iw=fonts.bold.widthOfTextAtSize(id,3.5);
+  page.drawLine({start:{x:tx,y:sectionY+sectionH-1},end:{x:tx,y:markerBase+row*3.1-1},color:C[getArrangementIdentityColor(String(sections[index+1]?.label??item.toLabel??"Section"),index+1)],thickness:.65});
+  page.drawText(id,{x:Math.max(left,Math.min(right-iw,tx-iw/2)),y:markerBase+row*3.1,size:3.5,font:fonts.bold,color:C.ink});
  });
+ // Boundary timestamps sit below the lane on two collision-managed rows.
+ const boundaryRows=staggerTransitionMarkerRows(markerXs,18,2);
+ transitions.forEach((item,index)=>{
+  const tx=markerXs[index]!,row=boundaryRows[index]??(index%2),label=formatSnapshotTime(Number(item.timestampSeconds)),tw=fonts.regular.widthOfTextAtSize(label,3.4);
+  page.drawText(label,{x:Math.max(left,Math.min(right-tw,tx-tw/2)),y:sectionY-7-row*4,size:3.4,font:fonts.regular,color:C.muted});
+ });
+ page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
+ const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
+ page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
+ if(energyPoints.length<2)page.drawText("No timestamped RMS waveform is available for this persisted fixture; no waveform has been fabricated.",{x:left,y:sectionY-19,size:3.5,font:fonts.italic,color:C.muted});
  const guideY=top-146,cols=6,guideW=(barWidth-30)/cols,guideRows=Math.ceil(sections.length/cols),guideRowHeight=guideRows>4?4.8:6;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:4.3,font:fonts.bold,color:C.label});
  sections.forEach((section,index)=>{
   const col=index%cols,row=Math.floor(index/cols),gx=left+col*(guideW+6),gy=guideY-6-row*guideRowHeight;
   page.drawRectangle({x:gx,y:gy-1,width:4,height:4,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  drawWrapped(page,"S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds)),gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
+  const guideLabel="S"+(index+1)+" "+String(section.label??"Section")+" "+formatSnapshotTime(Number(section.startSeconds))+"-"+formatSnapshotTime(Number(section.endSeconds));
+  drawWrapped(page,guideLabel,gx+6,gy+2,guideW-6,fonts.regular,3.2,C.ink,3.6);
  });
  const vocalY=top-185-guideRows*guideRowHeight;
  page.drawText("VOCAL-LIKE ACTIVITY WINDOWS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
- const laneX=left+116,laneW=right-laneX,laneY=vocalY-3;
- page.drawRectangle({x:laneX,y:laneY,width:laneW,height:10,color:C.white,borderColor:C.line,borderWidth:.35});
+ const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
+ page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
  if(intervals.length){
   intervals.forEach(interval=>{
    const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
    if(end>start){
     const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);
-    page.drawRectangle({x:ix,y:laneY+1,width:iw,height:8,color:C.line});
+    page.drawRectangle({x:ix,y:laneY+1,width:iw,height:laneHeight-2,color:C.vocal,opacity:.16});
    }
   });
-  // Use measured whole-mix RMS samples only where the inferred activity mask is active.
-  // This is a mixed-master energy ribbon, not a separated or measured vocal waveform.
+  // The ribbon is driven by measured whole-mix RMS only where inferred activity
+  // is active; it is never presented as a separated vocal stem.
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
-   const count=Math.min(180,energyPoints.length);
+   const count=Math.min(220,energyPoints.length);
    for(let index=0;index<count;index++){
     const point=energyPoints[Math.floor(index*(energyPoints.length-1)/Math.max(1,count-1))]!;
     if(!intervals.some(interval=>point.time>=Number(interval.startSeconds)&&point.time<=Number(interval.endSeconds)))continue;
     const px=laneX+Math.max(0,Math.min(duration,point.time))/duration*laneW;
-    const amplitude=1.1+3.7*(point.value-min)/span;
-    page.drawRectangle({x:px-.65,y:laneY+5-amplitude+0.6,width:1.15,height:amplitude*2,color:C.line});
-    page.drawRectangle({x:px-.8,y:laneY+5-amplitude,width:1.05,height:amplitude*2,color:C.vocal});
+    const amplitude=2+4*(point.value-min)/span;
+    page.drawRectangle({x:px-.65,y:laneY+laneHeight/2-amplitude+0.7,width:1.2,height:amplitude*2,color:C.line,opacity:.55});
+    page.drawRectangle({x:px-.8,y:laneY+laneHeight/2-amplitude,width:1.05,height:amplitude*2,color:C.vocal});
    }
   }else{
    intervals.forEach(interval=>{
     const ix=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
     const iw=Math.max(1,(Math.min(duration,Number(interval.endSeconds))-Math.max(0,Number(interval.startSeconds)))/duration*laneW);
-    page.drawRectangle({x:ix,y:laneY+2,width:iw,height:6,color:C.vocal});
+    page.drawRectangle({x:ix,y:laneY+4,width:iw,height:laneHeight-8,color:C.vocal,opacity:.8});
    });
   }
-  const labelIntervals=intervals.slice(0,Math.min(8,intervals.length));
-  labelIntervals.forEach((interval,index)=>{
-   const label=formatSnapshotTime(Number(interval.startSeconds))+"-"+formatSnapshotTime(Number(interval.endSeconds));
-   const tx=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW,tw=fonts.regular.widthOfTextAtSize(label,3.4);
-   if(tw<=laneW/Math.max(1,labelIntervals.length)+4)page.drawText(label,{x:Math.max(laneX,Math.min(laneX+laneW-tw,tx)),y:laneY-5-(index%2)*4,size:3.4,font:fonts.regular,color:C.muted});
+  // Label a small, evenly distributed subset of phrases. Collision checks use
+  // measured font widths so mm:ss labels cannot run into adjacent labels.
+  const labelIndexes=intervals.length<=4?intervals.map((_item,index)=>index):
+   Array.from({length:4},(_,index)=>Math.round(index*(intervals.length-1)/3));
+  const occupied:[Array<{left:number;right:number}>,Array<{left:number;right:number}>]=[[],[]];
+  labelIndexes.forEach(intervalIndex=>{
+   const interval=intervals[intervalIndex]!;
+   const label=formatVocalActivityInterval(Number(interval.startSeconds),Number(interval.endSeconds));
+   const tw=fonts.regular.widthOfTextAtSize(label,3.5),tx=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
+   const desired=Math.max(laneX,Math.min(laneX+laneW-tw,tx));
+   const row=occupied.findIndex(boxes=>boxes.every(box=>desired+tw+3<=box.left||desired>=box.right+3));
+   if(row>=0){
+    occupied[row]!.push({left:desired,right:desired+tw});
+    page.drawText(label,{x:desired,y:laneY-5-row*4,size:3.5,font:fonts.regular,color:C.muted});
+   }
   });
- }else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+3,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("Mixed-master RMS samples masked by inferred activity; not confirmed vocals or isolated stems.",{x:left,y:laneY-13,size:3.7,font:fonts.italic,color:C.muted});
- const legendY=laneY-20,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","breakdown"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
+ }else page.drawText(hasMasterAudio?"No reliable vocal-like intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
+ page.drawText(energyPoints.length>=2?"Measured mixed-master RMS masked by inferred activity; not confirmed vocals or isolated stems.":"Inferred mixed-master activity windows only; timestamped RMS ribbon data was not persisted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ const legendY=laneY-21,legend=[[["Intro","intro"],["Verse","verse"],["Pre-chorus","preChorus"],["Chorus","chorus"],["Bridge","bridge"]],[["Instrumental","instrumental"],["Outro","outro"],["Breakdown","breakdown"],["Vocal activity","vocal"]]] as Array<Array<[string,keyof typeof C]>>;
  legend.forEach((row,rowIndex)=>row.forEach(([label,color],i)=>{const cellW=barWidth/row.length,lx=left+i*cellW,yy=legendY-rowIndex*8;page.drawRectangle({x:lx,y:yy,width:5,height:5,color:C[color]});page.drawText(label,{x:lx+7,y:yy+1,size:3.6,font:fonts.regular,color:C.ink});}));
  const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
  page.drawText("Vocal-like coverage "+coverage+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.3,font:fonts.bold,color:C.ink});
