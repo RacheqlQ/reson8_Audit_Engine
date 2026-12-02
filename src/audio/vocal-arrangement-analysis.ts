@@ -311,7 +311,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const clamp01=(value:number)=>Math.max(0,Math.min(1,Number.isFinite(value)?value:0));
  const counter=clamp01(input.instrumentCounterEvidence);
  const stemRaw=input.stemEnergyRatio===null?0:clamp01(input.stemEnergyRatio-(input.instrumentalLeakageRatio??0));
- const corrected=(value:number)=>clamp01(value-.45*counter);
+ const corrected=(value:number)=>clamp01(value-.55*counter);
  const contributions={
   stem:stemAvailable?stemRaw:0,
   f0:corrected(input.f0Track),
@@ -323,10 +323,10 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  };
  const activeFamilies:string[]=[];
  if(contributions.stem>=.6)activeFamilies.push("stem");
- if(contributions.f0>=.55)activeFamilies.push("f0");
- if(contributions.formant>=.55)activeFamilies.push("formant");
- if(contributions.syllabic>=.55)activeFamilies.push("syllabic");
- if(contributions.consonant>=.55)activeFamilies.push("consonant");
+ if(contributions.f0>=.45)activeFamilies.push("f0");
+ if(contributions.formant>=.45)activeFamilies.push("formant");
+ if(contributions.syllabic>=.45)activeFamilies.push("syllabic");
+ if(contributions.consonant>=.45)activeFamilies.push("consonant");
  const independentCount=activeFamilies.filter(name=>name!=="stem").length;
  const stemQuantizedAmbiguity=contributions.stem>=.6&&!input.formantMotion&&input.quantizedPitch;
  const verdict:VocalCueFamilyResult["verdict"]=independentCount>=2
@@ -471,13 +471,13 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const cueResult=classifyVocalCueFamilies({
       stemEnergyRatio:finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
-      f0Track:f0Smoothness,
-      formantMotion:finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion),
-      syllabicModulation:syllabicScore,
-      consonantBursts:finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0,
-      stereoCentering:finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0,
+      f0Track:silent?0:f0Smoothness,
+      formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion,harmonicFormantScore)),
+      syllabicModulation:silent?0:syllabicScore,
+      consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
+      stereoCentering:silent?0:(finiteValue(win.stereoCenteringScore)?win.stereoCenteringScore:0),
       quantizedPitch:win.quantizedPitch??(f0InRegister&&pitchMotion<.05),
-      instrumentCounterEvidence:instrumentPenalty
+      instrumentCounterEvidence:silent?0:instrumentPenalty
     },finiteValue(win.stemEnergyRatio));
     let verdict:VocalWindowVerdict=cueResult.verdict==="VOICE"?"vocal_like":cueResult.verdict==="VOICE_LIKE"?"ambiguous_instrument":"non_vocal";
     const instrumentOverlapRisk=!silent&&verdict!=="vocal_like"&&instrumentPenalty>=.18;
@@ -1185,7 +1185,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
       ? "MIXED_MASTER_ONLY / PROVISIONAL. Frame-level F0, spectral-envelope, syllabic-modulation and instrument-counter-evidence contributions are persisted; no vocal stem was available, so this is not a confirmed human-voice classification."
       : ambiguousWindowCount>0
         ? "MIXED_MASTER_ONLY / PROVISIONAL. Ambiguous instrument-overlap activity was detected; no stem was available and human vocal presence remains undetermined."
-        : "MIXED_MASTER_ONLY / PROVISIONAL. No independent vocal cue families exceeded the thresholds; human vocal presence remains undetermined."),
+        : "MIXED_MASTER_ONLY / PROVISIONAL. Silence or insufficient independent vocal cue families; no human vocal activity was established."),
     labelBasis: "Section boundaries require multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster and reason; these scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
       "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
