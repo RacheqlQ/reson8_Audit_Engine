@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -24,6 +24,19 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
   it("formats vocal interval labels with a stable mm:ss separator", () => {
     expect(formatVocalActivityInterval(47, 50)).toBe("0:47–0:50");
     expect(formatVocalActivityInterval(62, 128)).toBe("1:02–2:08");
+  });
+
+  it("distributes every transition ID and timestamp inside the lane without label collisions", () => {
+    const centers = [90, 94, 99, 150, 151, 240, 310, 314];
+    const widths = [7, 7, 7, 12, 12, 12, 12, 12];
+    const placed = distributeTimelineLabelCenters(centers, widths, 50, 530, 3);
+    expect(placed).toHaveLength(centers.length);
+    const lefts = placed.map((center, index) => center - widths[index]! / 2);
+    for (let index = 0; index < lefts.length; index++) {
+      expect(lefts[index]).toBeGreaterThanOrEqual(50);
+      expect(lefts[index]! + widths[index]!).toBeLessThanOrEqual(530);
+      if (index > 0) expect(lefts[index]).toBeGreaterThanOrEqual(lefts[index - 1]! + widths[index - 1]! + 3);
+    }
   });
 
   it("staggeres dense transition markers without dropping canonical IDs", () => {
