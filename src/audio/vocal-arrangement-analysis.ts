@@ -46,13 +46,11 @@ export type AnalysisWindow = {
   transientRatio?: number;
   syllabicModulationHz?: number;
   syllabicModulationDepth?: number;
-  consonantBurstScore?: number;
-  stereoCenteringScore?: number;
   stemEnergyRatio?: number | null;
   instrumentalLeakageRatio?: number | null;
   formantMotion?: number | null;
-  consonantBurstScore?: number | null;
-  stereoCenteringScore?: number | null;
+  consonantBurstScore?: number;
+  stereoCenteringScore?: number;
   quantizedPitch?: boolean;
 };
 export type VocalArrangementAnalysis = {
@@ -931,7 +929,7 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
    id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:sections[index]!.label,toLabel:section.label,
    reason,ruleFired:reason,confidence:before&&after?Number(Math.min(1,Math.abs(after.rmsDbfs-before.rmsDbfs)/8+.45).toFixed(2)):.3,
    evidenceRef:before&&after?"analysis-window:"+before.startSeconds.toFixed(3)+"->"+after.startSeconds.toFixed(3):"analysis-window:missing",
-   status:before&&after?"PROVISIONAL":"ABSTAINED"
+   status:(before&&after?"PROVISIONAL":"ABSTAINED") as "PROVISIONAL"|"ABSTAINED"
   };
  });
  return {sections,transitions};
@@ -1120,7 +1118,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
       pitchByIndex.set(index,440*Math.pow(2,(leftMidi+(rightMidi-leftMidi)*fraction-69)/12));
     }
   }
-  const scored=scoreVocalWindows(windows.map((window,index)=>({
+  let scored=scoreVocalWindows(windows.map((window,index)=>({
     startSec:window.startSeconds,endSec:window.endSeconds,rmsDb:window.rmsDbfs,
     midBandEnergyRatio:window.midBandRatio,midBandRmsDb:window.midBandRmsDbfs,
     harmonicity:window.harmonicity,hnrDb:window.hnrDb,
