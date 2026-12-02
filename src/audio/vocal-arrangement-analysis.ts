@@ -51,6 +51,7 @@ export type AnalysisWindow = {
   formantMotion?: number | null;
   consonantBurstScore?: number;
   stereoCenteringScore?: number;
+  vibratoHz?: number | null;
   quantizedPitch?: boolean;
 };
 export type VocalArrangementAnalysis = {
@@ -83,9 +84,9 @@ export type VocalArrangementAnalysis = {
 };
 
 const FFT_SIZE = 2048;
-const HOP_SIZE = 1024;
+const HOP_SIZE = 512;
 const MAX_ANALYSIS_SAMPLES = 3_000_000;
-const MAX_PITCH_FRAMES = 768;
+const MAX_PITCH_FRAMES = 5000;
 const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 1100;
@@ -215,7 +216,7 @@ function monoPcm(samples: Float32Array, sampleRate: number, channels: number): {
 
 function frameF0(samples: Float32Array, start: number, sampleRate: number, frameLength = FFT_SIZE): number | null {
   if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || start < 0 || start + frameLength > samples.length) return null;
-  const downsample = sampleRate >= 24_000 ? 4 : sampleRate >= 10_000 ? 2 : 1;
+  const downsample = sampleRate >= 24_000 ? 8 : sampleRate >= 10_000 ? 4 : 1;
   const rate = sampleRate / downsample;
   const length = Math.floor(frameLength / downsample);
   const frame = new Float64Array(length);
@@ -260,6 +261,35 @@ function frameF0(samples: Float32Array, start: number, sampleRate: number, frame
 }
 
 /** F0 candidates from the uploaded mono master. These are periodicity candidates, not confirmed human-voice pitches. */
+/** Detects 4–8 Hz periodic F0 modulation after removing a local linear pitch glide. */
+function estimateVibratoFrequency(pitchByIndex:Map<number,number>,centerIndex:number,hopSeconds:number):number|null{
+ const radius=Math.max(8,Math.round(.48/Math.max(.001,hopSeconds))),values:Array<{index:number;midi:number}>=[];
+ for(let index=centerIndex-radius;index<=centerIndex+radius;index++){
+  const hz=pitchByIndex.get(index);
+  if(hz&&hz>=MIN_F0_HZ&&hz<=MAX_F0_HZ)values.push({index,midi:69+12*Math.log2(hz/440)});
+ }
+ if(values.length<10)return null;
+ const meanX=values.reduce((sum,item)=>sum+item.index,0)/values.length,meanY=values.reduce((sum,item)=>sum+item.midi,0)/values.length;
+ const denominator=values.reduce((sum,item)=>sum+(item.index-meanX)**2,0);
+ const slope=denominator>0?values.reduce((sum,item)=>sum+(item.index-meanX)*(item.midi-meanY),0)/denominator:0;
+ const residuals=values.map(item=>item.midi-(meanY+slope*(item.index-meanX)));
+ const meanResidual=residuals.reduce((sum,value)=>sum+value,0)/residuals.length;
+ const centered=residuals.map(value=>value-meanResidual);
+ const spacing=values.slice(1).reduce((sum,item,index)=>sum+(item.index-values[index]!.index),0)/(values.length-1)*hopSeconds;
+ const minLag=Math.max(1,Math.ceil(1/(8*Math.max(.001,spacing)))),maxLag=Math.max(minLag,Math.floor(1/(4*Math.max(.001,spacing))));
+ let bestCorrelation=0,bestLag=0;
+ for(let lag=minLag;lag<=maxLag;lag++){
+  let numerator=0,leftPower=0,rightPower=0;
+  for(let index=0;index+lag<centered.length;index++){
+   numerator+=centered[index]!*centered[index+lag]!;
+   leftPower+=centered[index]!*centered[index]!;
+   rightPower+=centered[index+lag]!*centered[index+lag]!;
+  }
+  const correlation=numerator/Math.sqrt(Math.max(EPSILON,leftPower*rightPower));
+  if(correlation>bestCorrelation){bestCorrelation=correlation;bestLag=lag;}
+ }
+ return bestLag&&bestCorrelation>=.28?Number((1/(bestLag*spacing)).toFixed(2)):null;
+}
 export function estimateF0Candidates(samples: Float32Array, sampleRate: number): number[] {
   if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || samples.length < FFT_SIZE) return [];
   const hop = Math.max(1, Math.floor(sampleRate * 0.08));
@@ -284,7 +314,7 @@ export interface AudioAnalysisWindow {
   syllabicModulationDepth?: number | null; transientRatio?: number | null;
   stemEnergyRatio?: number | null; instrumentalLeakageRatio?: number | null;
   formantMotion?: number | null; consonantBurstScore?: number | null;
-  stereoCenteringScore?: number | null; quantizedPitch?: boolean;
+  stereoCenteringScore?: number | null; vibratoHz?: number | null; quantizedPitch?: boolean;
 }
 export type VocalWindowVerdict = "vocal_like" | "ambiguous_instrument" | "non_vocal";
 export interface ScoredVocalWindow {
@@ -471,7 +501,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
     const cueResult=classifyVocalCueFamilies({
       stemEnergyRatio:!silent&&finiteValue(win.stemEnergyRatio)?win.stemEnergyRatio:null,
       instrumentalLeakageRatio:finiteValue(win.instrumentalLeakageRatio)?win.instrumentalLeakageRatio:null,
-      f0Track:silent?0:Math.max(f0Smoothness,f0InRegister?.7*confidence:0),
+      f0Track:silent?0:Math.max(f0Smoothness,f0InRegister ? .7*confidence : 0,finiteValue(win.vibratoHz)&&win.vibratoHz>=4&&win.vibratoHz<=8?.8:0),
       formantMotion:silent?0:(finiteValue(win.formantMotion)?win.formantMotion:Math.max(spectralShapeMotion,spectralBandMotion,harmonicFormantScore)),
       syllabicModulation:silent?0:syllabicScore,
       consonantBursts:silent?0:(finiteValue(win.consonantBurstScore)&&!f0InRegister?win.consonantBurstScore:0),
@@ -501,7 +531,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
         f0Smoothness:rounded(f0Smoothness),harmonicFormantScore:rounded(harmonicFormantScore)
       },
       evidence:{f0InRegister, f0Smoothness:rounded(f0Smoothness),syllabicScore:rounded(syllabicScore),
-        harmonicFormantScore:rounded(harmonicFormantScore),instrumentPenalty:rounded(instrumentPenalty),silencePenalty:silent?1:0}
+        harmonicFormantScore:rounded(harmonicFormantScore),instrumentPenalty:rounded(instrumentPenalty),silencePenalty:silent?1:0,
+        vibratoHz:finiteValue(win.vibratoHz)?Number(win.vibratoHz.toFixed(2)):null}
     };
   });
 }
@@ -1138,6 +1169,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     spectralBandEnergy:window.spectralBandEnergy??null,
     consonantBurstScore:window.consonantBurstScore??null,
     stereoCenteringScore:window.stereoCenteringScore??null,
+    vibratoHz:window.vibratoHz??null,
     mfcc:window.mfcc??null,
     f0Hz:pitchByIndex.get(index)??null
   })));
@@ -1180,7 +1212,7 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     frameCueContributions:scored.map((item,index)=>({
       startSeconds:item.startSec,endSeconds:item.endSec,verdict:item.verdict,
       activeFamilies:item.activeCueFamilies,
-      cues:item.cueContributions
+      cues:item.cueContributions,vibratoHz:item.evidence.vibratoHz
     })),
     analysisMode:"MIXED_MASTER_ONLY",vocalConfidenceStatus:"PROVISIONAL",
     energyOverTime: buildMeasuredEnergyEnvelope(windows),
