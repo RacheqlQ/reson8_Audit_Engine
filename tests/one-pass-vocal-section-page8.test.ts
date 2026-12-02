@@ -133,7 +133,7 @@ describe("Page 8 measured/proposed energy contract", () => {
   it("projects a 200 by 8 cosine-tapered ribbon in an actual oblique three-axis coordinate system", () => {
     const series = Array.from({ length: 201 }, (_, index) => ({
       progress: index / 200,
-      energy: 1.2 + 2.8 * Math.exp(-((index / 200 - 0.72) / 0.12) ** 2),
+      energy: 1.2 + 2.8 * Math.exp(-1 * (((index / 200 - 0.72) / 0.12) ** 2)),
     }));
     const surface = projectEnergySurface(series, {
       originX: 100, originY: 80, scaleX: 400, scaleY: 70,
