@@ -350,7 +350,7 @@ export function classifyVocalCueFamilies(input:VocalCueFamilyInput,stemAvailable
  const corrected=(value:number)=>clamp01(value-.65*counter);
  const contributions={
   stem:stemAvailable?stemRaw:0,
-  f0:corrected(input.f0Track),
+  f0:input.quantizedPitch&&input.formantMotion<.45?Math.min(corrected(input.f0Track),.29):corrected(input.f0Track),
   formant:corrected(input.formantMotion),
   syllabic:corrected(input.syllabicModulation),
   consonant:corrected(input.consonantBursts),
