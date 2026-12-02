@@ -1378,7 +1378,6 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
     ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("References to verify (not asserted matches)",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
     ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[]),
-    ...(!buildPage8EnergyContourModel(input).original.available?[paragraph("Measured energy availability","No timestamped measured master-energy series was persisted; the Page 8 energy contour and its heading are omitted.")]:[])
    ],kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("ISRC-anchored catalogue coverage",str(rec(input.evidence).isrc,"").trim()
