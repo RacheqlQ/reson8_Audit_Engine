@@ -85,7 +85,7 @@ function formantVibratoTone(fundamentalHz: number, seconds: number, sampleRate =
 }
 
 describe("in-process vocal and arrangement signal analysis", () => {
-  it("retains up to 1024 evenly distributed measured RMS samples across the full analysis duration", async () => {
+  it("retains 3-second measured RMS windows at 0.5-second hops across the analysis duration", async () => {
     const { buildMeasuredEnergyEnvelope } = await import("../src/audio/vocal-arrangement-analysis.js");
     const windows: AnalysisWindow[] = Array.from({ length: 2400 }, (_, index) => ({
       startSeconds: index, endSeconds: index + 1, rmsDbfs: -30 + (index % 17) / 10,
@@ -93,18 +93,18 @@ describe("in-process vocal and arrangement signal analysis", () => {
       vocalActivity: false,
     }));
     const envelope = buildMeasuredEnergyEnvelope(windows);
-    expect(envelope).toHaveLength(1024);
-    expect(envelope[0]!.timeSeconds).toBe(0.5);
-    expect(envelope.at(-1)!.timeSeconds).toBe(2399.5);
+    expect(envelope).toHaveLength(2048);
+    expect(envelope[0]!.timeSeconds).toBe(1.5);
+    expect(envelope.at(-1)!.timeSeconds).toBe(2398.5);
     expect(envelope.every(point => Number.isFinite(point.timeSeconds) && Number.isFinite(point.value))).toBe(true);
   });
 
 
-  it("tracks 70–500 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
+  it("tracks 70–1100 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
     const sampleRate = 16_000;
     const candidates = estimateF0Candidates(join(tone(220, 1, sampleRate), tone(330, 1, sampleRate), tone(440, 1, sampleRate)), sampleRate);
     expect(candidates.length).toBeGreaterThan(5);
-    expect(candidates.every(value => value >= 70 && value <= 500)).toBe(true);
+    expect(candidates.every(value => value >= 70 && value <= 1100)).toBe(true);
     const median = [...candidates].sort((a, b) => a - b)[Math.floor(candidates.length / 2)]!;
     expect(median).toBeGreaterThan(200);
     expect(median).toBeLessThan(450);
