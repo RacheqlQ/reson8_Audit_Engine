@@ -22,6 +22,20 @@ function join(...parts: Float32Array[]): Float32Array {
   return output;
 }
 
+function chordBed(seconds: number, sampleRate = 16_000): Float32Array {
+  const samples = new Float32Array(Math.floor(seconds * sampleRate));
+  for (let i = 0; i < samples.length; i++) {
+    const time = i / sampleRate;
+    samples[i] = 0.12 * (
+      Math.sin(2 * Math.PI * 110 * time) +
+      0.8 * Math.sin(2 * Math.PI * 165 * time) +
+      0.7 * Math.sin(2 * Math.PI * 277 * time) +
+      0.5 * Math.sin(2 * Math.PI * 440 * time)
+    );
+  }
+  return samples;
+}
+
 function voicedTone(fundamentalHz: number, seconds: number, sampleRate = 16_000, modulationHz = 4): Float32Array {
   const samples = new Float32Array(Math.floor(seconds * sampleRate));
   const harmonics = [1, 0.65, 0.38, 0.2, 0.1];
@@ -424,6 +438,30 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.analysisReason).toMatch(/not a calibrated probability of human vocals/i);
     expect(result.limitations.join(" ")).toMatch(/instruments can produce similar energy and periodicity/i);
     expect(result.limitations.join(" ")).toMatch(/No source separation or human-voice classifier/i);
+  });
+
+  it("retains multiple sung phrases across a long mixed master instead of losing F0 continuity to sparse sampling", () => {
+    const sampleRate = 16_000;
+    const backing = (seconds: number) => chordBed(seconds, sampleRate);
+    const mixedPhrase = (hz: number, seconds: number) => {
+      const vocal = voicedTone(hz, seconds, sampleRate, 4);
+      const bed = backing(seconds);
+      return Float32Array.from(vocal, (value, index) => value + bed[index]!);
+    };
+    const longMaster = join(
+      backing(10),
+      mixedPhrase(220, 20),
+      backing(10),
+      mixedPhrase(247, 20),
+      backing(10),
+      mixedPhrase(196, 20),
+      backing(10),
+    );
+    const result = analyzeVocalArrangement(longMaster, sampleRate, 1);
+    expect(result.vocalPresencePct).toBeGreaterThan(2);
+    expect(result.vocalActivityIntervals.length).toBeGreaterThanOrEqual(3);
+    expect(result.vocalActivityIntervals[0]!.startSeconds).toBeGreaterThanOrEqual(8);
+    expect(result.vocalActivityIntervals.at(-1)!.endSeconds).toBeLessThan(95);
   });
 
   it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
