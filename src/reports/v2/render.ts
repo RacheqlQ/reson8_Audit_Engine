@@ -374,7 +374,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const vocalPageData=rec(input.vocalAndSectionPageData),persistedVocal=rec(audio.vocalArrangementAnalysis),legacyVocal=rec(audio.vocalFeatures);
  const measuredModel=buildPage8EnergyContourModel(input);
  const measuredSeries:TimedPoint[]=measuredModel.original.points.filter(point=>finite(point.timeSeconds)).map(point=>({timeSeconds:Number(point.timeSeconds),value:point.energy}));
- const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined?(chartSeries??[]):measuredSeries;
+ const energySeries:TimedPoint[]=!hasMasterAudio?[]:chartSeries!==undefined&&chartSeries!==null?chartSeries:measuredSeries;
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
