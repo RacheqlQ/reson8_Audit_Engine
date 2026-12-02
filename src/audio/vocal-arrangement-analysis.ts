@@ -1028,13 +1028,20 @@ export function computeArrangementPerturbationAgreement(
  if(durationSeconds<24||windows.length<300||baseline.length<2)
   return {score:null,boundaryAgreement:null,labelAgreement:null,method:"INSUFFICIENT_DURATION"};
  const variants=[
-  {name:"gain-minus6-normalized",windows:windows.map(window=>({...window,rmsDbfs:(window.rmsDbfs-6)+6,midBandRmsDbfs:window.midBandRmsDbfs===undefined?undefined:(window.midBandRmsDbfs-6)+6})),offset:downbeatOffsetSeconds},
-  {name:"gain-plus6-normalized",windows:windows.map(window=>({...window,rmsDbfs:(window.rmsDbfs+6)-6,midBandRmsDbfs:window.midBandRmsDbfs===undefined?undefined:(window.midBandRmsDbfs+6)-6})),offset:downbeatOffsetSeconds},
-  {name:"sample-rate-48k-grid-jitter",windows:windows.map((window,index)=>{const jitter=.005*Math.sin(index*.17);return {...window,startSeconds:window.startSeconds+jitter,endSeconds:window.endSeconds+jitter};}),offset:downbeatOffsetSeconds+.005},
-  {name:"codec-feature-quantization",windows:windows.map(window=>({...window,
-   mfcc:window.mfcc?.map(value=>Number(value.toFixed(2))),
-   chroma:window.chroma.map(value=>Number(value.toFixed(3))),
-   spectralContrast:window.spectralContrast?.map(value=>Number(value.toFixed(2)))
+  {name:"rms-quarter-db-quantization",windows:windows.map(window=>({...window,
+   rmsDbfs:Number((Math.round(window.rmsDbfs*4)/4).toFixed(2)),
+   midBandRmsDbfs:window.midBandRmsDbfs===undefined?undefined:Number((Math.round(window.midBandRmsDbfs*4)/4).toFixed(2))
+  })),offset:downbeatOffsetSeconds},
+  {name:"20ms-time-grid-jitter",windows:windows.map((window,index)=>{const jitter=.02*Math.sin(index*.17);return {...window,startSeconds:window.startSeconds+jitter,endSeconds:window.endSeconds+jitter};}),offset:downbeatOffsetSeconds+.02},
+  {name:"feature-quantization",windows:windows.map(window=>({...window,
+   mfcc:window.mfcc?.map(value=>Number(value.toFixed(1))),
+   chroma:window.chroma.map(value=>Number(value.toFixed(2))),
+   spectralContrast:window.spectralContrast?.map(value=>Number(value.toFixed(1)))
+  })),offset:downbeatOffsetSeconds},
+  {name:"bounded-feature-perturbation",windows:windows.map((window,index)=>({...window,
+   rmsDbfs:window.rmsDbfs+.1*Math.sin(index*.31),
+   chroma:window.chroma.map((value,bin)=>Math.max(0,value+.002*Math.sin(index*.13+bin))),
+   mfcc:window.mfcc?.map((value,bin)=>value+.05*Math.sin(index*.11+bin))
   })),offset:downbeatOffsetSeconds}
  ];
  const labelFamily=(label:string)=>/^(?:Final )?Chorus/i.test(label)?"Chorus":/^(?:Verse)/i.test(label)?"Verse":label;
@@ -1056,7 +1063,7 @@ export function computeArrangementPerturbationAgreement(
  const boundaryAgreement=boundaryScores.reduce((sum,value)=>sum+value,0)/boundaryScores.length;
  const labelAgreement=labelScores.reduce((sum,value)=>sum+value,0)/labelScores.length;
  return {score:Number((.5*boundaryAgreement+.5*labelAgreement).toFixed(3)),boundaryAgreement:Number(boundaryAgreement.toFixed(3)),
-  labelAgreement:Number(labelAgreement.toFixed(3)),method:"DETERMINISTIC_FEATURE_PERTURBATION_PROXY_NOT_CODEC_VALIDATION"};
+  labelAgreement:Number(labelAgreement.toFixed(3)),method:"DETERMINISTIC_FEATURE_PERTURBATION_PROXY_NOT_CODEC_VALIDATION_OR_GAIN_TEST"};
 }
 /** Genre-agnostic arrangement entry point; roles remain provisional and require listening confirmation. */
 export function analyzeSongArrangement(
