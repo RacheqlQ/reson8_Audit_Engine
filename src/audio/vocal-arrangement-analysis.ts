@@ -846,6 +846,13 @@ export function assignSectionLabels(sections:InferredArrangementSection[],window
    item.section.label="Pre-Chorus";
   }
  }
+ // The final repeated chorus is labelled Final Chorus only when it occupies the closing
+ // structural slot and its measured section mean is at least the strongest earlier chorus.
+ const chorusEntries=entries.filter(item=>/^Chorus(?:\\s|$)/i.test(item.section.label));
+ if(chorusEntries.length>=3){
+  const lastChorus=chorusEntries[chorusEntries.length-1]!,earlierMax=Math.max(...chorusEntries.slice(0,-1).map(item=>item.energy));
+  if(lastChorus.index>=entries.length-3&&lastChorus.energy>=earlierMax)lastChorus.section.label="Final Chorus";
+ }
  // Persist the exact rule, evidence strength and abstention reason with every section.
  for(const item of entries){
   const section=item.section,label=section.label,duration=section.endSeconds-section.startSeconds;
