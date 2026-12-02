@@ -1166,3 +1166,16 @@ describe("reference-matched arrangement palette", () => {
     ]).toEqual(["intro", "verse", "preChorus", "chorus", "bridge", "instrumental", "outro", "breakdown", "vocal"]);
   });
 });
+
+
+describe("proposed arrangement contour visual hierarchy", () => {
+  it("uses a clearly visible shaded surface and enough vertical room for section labels", () => {
+    const style = reportV2Render.getProposedArrangementContourStyle();
+    expect(style.chartHeight).toBeGreaterThanOrEqual(48);
+    expect(style.frontOpacity).toBeGreaterThanOrEqual(0.6);
+    expect(style.backOpacity).toBeGreaterThanOrEqual(0.25);
+    expect(style.extrusionOpacity).toBeGreaterThanOrEqual(0.25);
+    expect(style.labelRows).toBeGreaterThanOrEqual(4);
+    expect(style.labelSize).toBeGreaterThanOrEqual(4.8);
+  });
+});
