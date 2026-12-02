@@ -212,6 +212,18 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.activeFamilies).toContain("formant");
   });
 
+  it("keeps stable F0 as an independent cue when syllabic modulation corroborates it", () => {
+    const result=classifyVocalCueFamilies({
+      stemEnergyRatio:null,instrumentalLeakageRatio:null,
+      f0Track:.85,formantMotion:.1,syllabicModulation:.9,consonantBursts:.1,
+      stereoCentering:.1,quantizedPitch:true,instrumentCounterEvidence:.05
+    },false);
+    expect(result.verdict).toBe("VOICE");
+    expect(result.activeFamilies).toContain("f0");
+    expect(result.activeFamilies).toContain("syllabic");
+    expect(result.status).toBe("PROVISIONAL");
+  });
+
   it("returns NON_VOCAL when no independent cue family fires", () => {
     const result = classifyVocalCueFamilies({
       stemEnergyRatio: null, instrumentalLeakageRatio: null,
