@@ -484,20 +484,26 @@ function drawProposedArrangementBar(page:PDFPage,top:number,segments:ProposedArr
  }
  page.drawText("WD ENERGY · RELATIVE (0–5)",{x:x+2,y:chartTop+2,size:4.1,font:fonts.bold,color:C.muted});
  page.drawLine({start:{x,y:baseY},end:{x:x+width,y:baseY},color:C.muted,thickness:.65});
- const area=(points:Array<{x:number;y:number}>,offset:number,fill:typeof C.teal,opacity:number)=>{
+ const area=(points:Array<{x:number;y:number}>,offsetX:number,offsetY:number,fill:typeof C.teal,opacity:number)=>{
   if(points.length<2)return;
-  const polygon=[{x:points[0]!.x,y:baseY+offset},...points.map(point=>({x:point.x,y:point.y+offset})),{x:points[points.length-1]!.x,y:baseY+offset}];
+  const projected=points.map(point=>({x:point.x+offsetX,y:point.y+offsetY}));
+  const polygon=[{x:projected[0]!.x,y:baseY+offsetY},...projected,{x:projected[projected.length-1]!.x,y:baseY+offsetY}];
   const path="M "+polygon.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
   page.drawSvgPath(path,{color:fill,opacity,borderColor:fill,borderOpacity:.75,borderWidth:.45});
-  for(let i=1;i<points.length;i+=Math.max(1,Math.floor(points.length/14))){
-   const a=points[i-1]!,b=points[i]!;
-   page.drawLine({start:{x:a.x,y:a.y+offset},end:{x:b.x,y:b.y+offset},color:fill,thickness:1.15,opacity:.9});
+  // Highlighted ridges and sparse cross-contour facets create a restrained 3D cue
+  // while remaining a deterministic PDF vector drawing (not a sampled 3D model).
+  for(let i=1;i<projected.length;i+=Math.max(1,Math.floor(projected.length/14))){
+   const a=projected[i-1]!,b=projected[i]!;
+   page.drawLine({start:a,end:b,color:fill,thickness:1.15,opacity:.9});
+   if(i%Math.max(1,Math.floor(projected.length/7))===0){
+    page.drawLine({start:{x:a.x,y:baseY+offsetY},end:a,color:fill,thickness:.35,opacity:.35});
+   }
   }
  };
- // Original measured energy is a lighter underlay. It is omitted entirely when absent.
- if(model.original.available)area(original,0,C.cyan,.22);
- // Proposed creative energy is a separate role-based surface, not a measured prediction.
- area(suggested,0,C.teal,.30);
+ // The measured surface sits behind and slightly below the creative proposal.
+ if(model.original.available)area(original,-2.5,-3,C.cyan,.24);
+ // The role-based proposal is the foreground surface, visually separated in depth.
+ area(suggested,2.5,3,C.teal,.34);
  if(!model.original.available){
   page.drawText("MEASURED SURFACE UNAVAILABLE · NO PERSISTED TIMESTAMPED MASTER ENERGY",{x:x+6,y:baseY+chartHeight+7,size:4.2,font:fonts.italic,color:C.amber});
  }
