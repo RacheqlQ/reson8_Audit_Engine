@@ -297,7 +297,7 @@ const vocalAnalysis = {
     return [cue,{...combined,f1:f1(combined)}];
   })),
   runtimeMs: adversarialResults.reduce((sum, result) => sum + result.runtimeMs, 0) + arrangementResult.runtimeMs + codecLikeVariants.reduce((sum, variant) => sum + variant.runtimeMs, 0),
-  peakRssBytes: Math.max(...adversarialResults.map(result => result.peakRssBytes), arrangementResult.peakRssBytes),
+  peakRssBytes: Math.max(...adversarialResults.map(result => result.peakRssBytes), arrangementResult.peakRssBytes, ...codecLikeVariants.map(variant => variant.peakRssBytes)),
   realMasterAccuracy: "UNVERIFIED — requires owner-supplied reference masters and human annotations.",
 };
 
