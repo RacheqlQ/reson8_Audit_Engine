@@ -7,7 +7,7 @@ const durationSeconds=247.6;
 const inferredSections=[
  {index:1,label:"Intro",startSeconds:0,endSeconds:8,clusterId:null,similarityScore:null,ruleFired:"INTRO_BEFORE_FIRST_VOCAL_ONSET",confidence:.72,status:"PROVISIONAL",reason:"Quiet opening before first vocal-like onset."},
  {index:2,label:"Verse 1",startSeconds:8,endSeconds:42,clusterId:"verse-A",similarityScore:.94,ruleFired:"REPEATED_LOWER_ENERGY_VOCAL_CLUSTER_BEFORE_CHORUS",confidence:.68,status:"PROVISIONAL",reason:"Repeated lower-energy vocal-active cluster."},
- {index:3,label:"Pre-Chorus",startSeconds:42,endSeconds:56,clusterId:null,similarityScore:null,ruleFired:"RISING_4_TO_16S_SECTION_BEFORE_CHORUS",confidence:.63,status:"PROVISIONAL",reason:"Rising-energy section immediately before chorus."},
+ {index:3,label:"Pre-chorus",startSeconds:42,endSeconds:56,clusterId:null,similarityScore:null,ruleFired:"RISING_4_TO_16S_SECTION_BEFORE_CHORUS",confidence:.63,status:"PROVISIONAL",reason:"Rising-energy section immediately before chorus."},
  {index:4,label:"Chorus 1",startSeconds:56,endSeconds:84,clusterId:"chorus-A",similarityScore:.96,ruleFired:"REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER",confidence:.82,status:"PROVISIONAL",reason:"Repeated high-energy vocal-dense cluster."},
  {index:5,label:"Verse 2",startSeconds:84,endSeconds:118,clusterId:"verse-A",similarityScore:.94,ruleFired:"REPEATED_LOWER_ENERGY_VOCAL_CLUSTER_BEFORE_CHORUS",confidence:.68,status:"PROVISIONAL",reason:"Repeated lower-energy vocal-active cluster."},
  {index:6,label:"Chorus 2",startSeconds:118,endSeconds:146,clusterId:"chorus-A",similarityScore:.95,ruleFired:"REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER",confidence:.82,status:"PROVISIONAL",reason:"Repeated high-energy vocal-dense cluster."},
