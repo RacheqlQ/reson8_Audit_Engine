@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases } from "../dist/reports/v2/render.js";
+import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
@@ -34,6 +34,38 @@ function attachFixtureEvidence(input){
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
 const humanNature=structuredClone(humanNaturePage8ContractInput);
+const page8Model=buildPage8EnergyContourModel(humanNature);
+const page8Mesh=projectEnergySurface(page8Model.original.points,{
+ originX:100,originY:200,scaleX:420,scaleY:128,depthX:-30,depthY:18,samples:200,depthRows:8,ribbonDepth:.2
+});
+const variance=values=>{const mean=values.reduce((sum,value)=>sum+value,0)/Math.max(1,values.length);return values.reduce((sum,value)=>sum+(value-mean)**2,0)/Math.max(1,values.length);};
+const measuredEnergy=page8Model.original.points.map(point=>point.energy);
+const proposedEnergy=page8Model.suggested.points.map(point=>point.energy);
+const ridge=page8Mesh.rows[Math.floor(page8Mesh.rows.length/2)]??[];
+const geometryVertices=page8Mesh.rows.flat();
+const finalChorus=humanNaturePage8ExpectedSections.find(section=>section.label==="Final Chorus");
+const measuredPeak=page8Model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,page8Model.original.points[0]);
+if(!page8Model.original.available||measuredEnergy.length<400||variance(measuredEnergy)<.5)throw new Error("Page 8 measured series is absent, flat or incorrectly normalized.");
+if(!finalChorus||!measuredPeak||measuredPeak.timeSeconds<finalChorus.startSeconds||measuredPeak.timeSeconds>finalChorus.endSeconds)throw new Error("Measured Page 8 peak is outside the fixture's Final Chorus range.");
+if(page8Mesh.rows.length!==8||page8Mesh.samples!==200||geometryVertices.length!==8*201)throw new Error("Page 8 projected surface mesh collapsed or has the wrong dimensions.");
+const page8GeometryBounds={
+ minX:Math.min(...geometryVertices.map(point=>point.x)),maxX:Math.max(...geometryVertices.map(point=>point.x)),
+ minY:Math.min(...geometryVertices.map(point=>point.y)),maxY:Math.max(...geometryVertices.map(point=>point.y)),
+ minDepth:Math.min(...geometryVertices.map(point=>point.depth)),maxDepth:Math.max(...geometryVertices.map(point=>point.depth)),
+ vertexCount:geometryVertices.length
+};
+if(page8GeometryBounds.maxX-page8GeometryBounds.minX<300||page8GeometryBounds.maxY-page8GeometryBounds.minY<80||page8GeometryBounds.maxDepth-page8GeometryBounds.minDepth<.15)throw new Error("Page 8 projected geometry is collapsed.");
+await writeFile(new URL("../artifacts/page8-energy-contour-diagnostics.json",import.meta.url),JSON.stringify({
+ source:"sanitized Human Nature assessment fixture; no audio bytes",
+ rawInputEnergyOverTime:humanNature.vocalAndSectionPageData.energyOverTime,
+ mapping:"3 s loudness-normalized RMS windows, 0.5 s hop; p5 -> 0, p95 -> 5; clipped to [0,5]",
+ measured:{count:measuredEnergy.length,min:Math.min(...measuredEnergy),max:Math.max(...measuredEnergy),variance:variance(measuredEnergy),points:page8Model.original.points},
+ proposed:{count:proposedEnergy.length,min:Math.min(...proposedEnergy),max:Math.max(...proposedEnergy),variance:variance(proposedEnergy),points:page8Model.suggested.points},
+ projectedGeometry:{samples:page8Mesh.samples,depthRows:page8Mesh.rows.length,bounds:page8GeometryBounds,centerRidge:ridge},
+ sectionLabels:page8Model.suggested.sections.map(section=>({label:section.label,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),
+ measuredPeak:{timeSeconds:measuredPeak.timeSeconds,energy:measuredPeak.energy,expectedRange:[finalChorus.startSeconds,finalChorus.endSeconds]}
+},null,2)+"\\n");
+
 const complete=structuredClone(fullAudioFixture);
 complete.auditId="fixture-v2-complete-synthetic-only";
 complete.evidence={...complete.evidence,fixture:true,isrc:null,upc:null,externalIds:{},verifiedComparables:[]};
