@@ -1626,12 +1626,12 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterText=dspOnly?"Not measured - no uploaded master signal supplied.":"Not analysed - no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[],transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections):[];
+ const cueFrames=arr(analysis.frameCueContributions);
+ const hasCueEvidence=hasPersistedVocalCueEvidence(analysis);
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,.55):[];
  const uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.uncertainActivityIntervals),sections,.55):[];
  const uncertainPresence=hasMasterAudio&&hasCueEvidence&&finite(analysis.uncertainPresencePct)?Math.max(0,Math.min(100,analysis.uncertainPresencePct)):null;
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(s=>Number(s.endSeconds)));
- const cueFrames=arr(analysis.frameCueContributions);
- const hasCueEvidence=hasPersistedVocalCueEvidence(analysis);
  const presence=hasMasterAudio&&hasCueEvidence&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
  const pitch=hasMasterAudio&&hasCueEvidence&&finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null,range=rec(analysis.vocalF0RangeHz);
  const low=hasMasterAudio&&hasCueEvidence&&finite(range.p10)?range.p10:null,high=hasMasterAudio&&hasCueEvidence&&finite(range.p90)?range.p90:null;
