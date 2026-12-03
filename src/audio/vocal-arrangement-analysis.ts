@@ -67,6 +67,10 @@ export type VocalArrangementAnalysis = {
   analysisStatus: "MEASURED_SIGNAL" | "INSUFFICIENT_SIGNAL" | "NOT_ANALYSED";
   vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED" | "LOW_VOCAL_ACTIVITY" | "NOT_CALCULATED";
   vocalPresencePct: number;
+  /** Mixed-master windows without sufficient evidence to confirm or reject vocals. */
+  uncertainPresencePct?: number;
+  nonVocalPresencePct?: number;
+  uncertainActivityIntervals?: VocalActivityInterval[];
   vocalBandEnergyDbfs: number | null;
   vocalMedianF0Hz: number | null;
   vocalF0RangeHz: { p10: number; p90: number } | null;
@@ -1396,18 +1400,24 @@ export function analyzeVocalArrangement(
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like"||scored[index]?.verdict==="voice_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
-  const intervals=refineVocalPhrases(scored,durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
+  const intervals=refineVocalPhrases(scored.filter(item=>item.verdict==="vocal_like"),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
+  const uncertainIntervals=refineVocalPhrases(scored.filter(item=>item.verdict==="voice_like"||item.verdict==="ambiguous_instrument").map(item=>({...item,verdict:"voice_like" as const})),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
   
   const cueFamilyFrameCounts={stem:0,f0:0,formant:0,syllabic:0,consonant:0,stereo:0};
   for(const item of scored)for(const family of item.activeCueFamilies){
    if(family in cueFamilyFrameCounts)cueFamilyFrameCounts[family as keyof typeof cueFamilyFrameCounts]++;
   }
   const voiceWindowCount=scored.filter(item=>item.verdict==="vocal_like").length;
-   const voiceLikeWindowCount=scored.filter(item=>item.verdict==="voice_like").length;
-   const activeWindowCount=voiceWindowCount+voiceLikeWindowCount;
-   const ambiguousWindowCount=scored.filter(item=>item.verdict==="ambiguous_instrument").length;
-  const signalActivityWindowCount=activeWindowCount+ambiguousWindowCount;
-  const vocalPresencePct = windows.length ? Number((activeWindowCount / windows.length * 100).toFixed(1)) : 0;
+  const voiceLikeWindowCount=scored.filter(item=>item.verdict==="voice_like").length;
+  const ambiguousWindowCount=scored.filter(item=>item.verdict==="ambiguous_instrument").length;
+  const uncertainWindowCount=voiceLikeWindowCount+ambiguousWindowCount;
+  const nonVocalWindowCount=scored.filter(item=>item.verdict==="non_vocal").length;
+  const activeWindowCount=voiceWindowCount;
+  const signalActivityWindowCount=voiceWindowCount+uncertainWindowCount;
+  const percentage=(count:number)=>windows.length?Number((count/windows.length*100).toFixed(1)):0;
+  const vocalPresencePct=percentage(voiceWindowCount);
+  const uncertainPresencePct=percentage(uncertainWindowCount);
+  const nonVocalPresencePct=percentage(nonVocalWindowCount);
   const totalMidPower = midPowers.reduce((sum, value) => sum + value, 0);
   const midRms = midPowers.length && totalMidPower > EPSILON ? Math.sqrt(totalMidPower / midPowers.length) : null;
   const vocalBandEnergyDbfs = midRms === null ? null : Number((20 * Math.log10(Math.max(EPSILON, midRms))).toFixed(1));
@@ -1441,10 +1451,11 @@ export function analyzeVocalArrangement(
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "MEASURED_SIGNAL",
     vocalActivityStatus: activityDetected ? "SIGNAL_ACTIVITY_DETECTED" : "LOW_VOCAL_ACTIVITY",
-    vocalPresencePct, vocalBandEnergyDbfs,
+    vocalPresencePct, uncertainPresencePct, nonVocalPresencePct, vocalBandEnergyDbfs,
     vocalMedianF0Hz: vocalMedianF0Hz === null ? null : Number(vocalMedianF0Hz.toFixed(1)),
     vocalF0RangeHz: f0Range,
     vocalActivityIntervals: intervals,
+    uncertainActivityIntervals: uncertainIntervals,
     arrangementForm,
     perturbationAgreement,
     identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
@@ -1463,17 +1474,15 @@ export function analyzeVocalArrangement(
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: (voiceWindowCount>0
        ? "MIXED_MASTER_ONLY / PROVISIONAL. VOICE intervals met the two-independent-cue gate; frame-level cue contributions are persisted, but no vocal stem was available and this is not a calibrated probability of human vocals."
-       : voiceLikeWindowCount>0
-         ? "MIXED_MASTER_ONLY / PROVISIONAL. VOICE-LIKE ambiguous intervals met the single-cue provisional gate; human vocal presence is not confirmed and no vocal stem was available."
-         : ambiguousWindowCount>0
-           ? "MIXED_MASTER_ONLY / PROVISIONAL. Ambiguous instrument-overlap activity was detected; no stem was available and human vocal presence remains undetermined; this is not a calibrated probability of human vocals."
-           : "MIXED_MASTER_ONLY / PROVISIONAL. Silence or insufficient independent vocal cue families; no human vocal activity was established; this is not a calibrated probability of human vocals.")+
+       : uncertainWindowCount>0
+         ? "MIXED_MASTER_ONLY / ESTIMATED. Voice-like or instrument-overlap windows are uncertain and are not counted as confirmed vocal presence; no vocal stem was available."
+         : "MIXED_MASTER_ONLY / ESTIMATED. No independent vocal cue families were established; no vocal stem was available.")+
        " Voice windows: "+voiceWindowCount+"; VOICE-LIKE windows: "+voiceLikeWindowCount+"; ambiguous instrument windows: "+ambiguousWindowCount+". Cue-family active-frame counts: "+Object.entries(cueFamilyFrameCounts).map(([family,count])=>family+"="+count).join(", ")+".",
      labelBasis: "Section boundaries use beat-synchronous features, multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster, perturbation agreement and reason; scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
       "Vocal-band activity and 70–1100 Hz F0 candidates are inferred from an RMS-normalised mixed master; this is not proof of human vocals, and instruments can produce similar energy and periodicity.",
       "No source separation or human-voice classifier ran; no vocal-stem measurement is claimed.",
-      "Analysis mode is MIXED_MASTER_ONLY / PROVISIONAL. Lead versus backing, singer count, singing versus rap, lyrics and delivery quality are NOT_ASSESSED.",
+      "Analysis mode is MIXED_MASTER_ONLY / ESTIMATED. Voice-like and instrument-overlap windows remain uncertain, not confirmed vocal presence. Lead versus backing, singer count, singing versus rap, lyrics and delivery quality are NOT_ASSESSED.",
       "Arrangement labels and transition triggers are deterministic provisional hypotheses and require human listening confirmation.",
     ],
   };
