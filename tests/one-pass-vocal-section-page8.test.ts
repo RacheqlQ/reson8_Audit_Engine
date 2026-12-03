@@ -57,7 +57,7 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(windows.every(point => Number.isFinite(point.value))).toBe(true);
   });
 
-  it("uses the sanitized nine-section Human Nature fixture and places the proposed maximum in Final Chorus", () => {
+  it("preserves the sanitized Human Nature structure without imposing a role-template peak", () => {
     const model = buildPage8EnergyContourModel(humanNaturePage8ContractInput);
     const renderedSurface = projectEnergySurface(model.original.points.map(point=>({progress:point.progress,energy:point.energy})), {
       originX:100,originY:80,scaleX:400,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
@@ -73,18 +73,18 @@ describe("Page 8 measured/proposed energy contract", () => {
     },null,2)+"\n");
     expect(model.original.available).toBe(true);
     expect(model.original.points.length).toBeGreaterThan(400);
-    const finalChorus = humanNaturePage8ExpectedSections.find(section => section.label === "Final Chorus")!;
-    const duration = 247.6;
-    const peak = model.suggested.points.reduce((best, point) => point.energy > best.energy ? point : best, model.suggested.points[0]!);
-    expect(peak.progress * duration).toBeGreaterThanOrEqual(finalChorus.startSeconds);
-    expect(peak.progress * duration).toBeLessThanOrEqual(finalChorus.endSeconds);
+    expect(model.original.available).toBe(true);
     expect(model.suggested.sections.map(section => section.label)).toEqual(humanNaturePage8ExpectedSections.map(section => section.label));
-    expect(model.suggested.sections.find(section=>section.label==="Final Chorus")?.ruleFired)
-      .toBe("FINAL_CHORUS_AT_LEAST_STRONGEST_EARLIER_CHORUS");
-    expect(model.suggested.sections.find(section=>section.label==="Outro")?.ruleFired)
-      .toBe("OUTRO_DECAYS_FROM_PREVIOUS_SECTION");
+    expect(model.suggested.sections.every(section=>section.ruleFired==="MEASURED_SECTION_MEAN")).toBe(true);
+    for(const section of model.suggested.sections){
+      const measured=model.original.points.filter(point=>(point.timeSeconds??-1)>=section.startSeconds&&(point.timeSeconds??Infinity)<section.endSeconds);
+      expect(measured.length).toBeGreaterThan(0);
+      const mean=measured.reduce((sum,point)=>sum+point.energy,0)/measured.length;
+      expect(section.energy).toBeCloseTo(mean,2);
+    }
     expect(model.transitions.transitions).toHaveLength(8);
     expect(model.provenance).toContain("3 s RMS window");
+    expect(model.summary).toContain("not inferred from RMS");
   });
 
 

@@ -163,6 +163,14 @@ function normalizeArrangementLabel(value:string,index=0):string{
  if(/^bridge$/i.test(label))return "Bridge";
  return label.replace(/^final chorus$/i,"Final Chorus");
 }
+function isRecognizedArrangementLabel(label:string):boolean{
+ return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|chorus(?:\s+\d+)?|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|solo|breakdown|drop|outro|ending|coda)$/i.test(label.trim());
+}
+function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
+ return sections.length>=2&&sections.every(section=>
+  isRecognizedArrangementLabel(String(section.label??""))&&String(section.status??"").toUpperCase()!=="ABSTAINED"
+ );
+}
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>
   finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds&&
@@ -363,20 +371,6 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
   {label:"LOUDNESS / SIGNAL",value:loudness,provenance}
  ];
 }
-function proposedRoleIntensity(label:string,index:number,total:number):number{
- // A role-based creative suggestion is used only when no measured RMS series
- // exists. It is a drawing coordinate, not an inferred or measured audio metric.
- if(/final chorus/i.test(label))return .96;
- if(/chorus|hook|refrain/i.test(label))return .84;
- if(/pre[ -]?chorus|build/i.test(label))return .72;
- if(/bridge/i.test(label))return .64;
- if(/verse/i.test(label))return .56;
- if(/intro|opening/i.test(label))return .32;
- if(/outro|ending|coda/i.test(label))return .42;
- if(/breakdown|drop/i.test(label))return .38;
- if(/instrumental|interlude|solo/i.test(label))return .48;
- return total>1?.42+.12*Math.sin(Math.PI*index/(total-1)):.5;
-}
 export function buildProposedArrangement(input:AuditReportInput,chartSeries?:TimedPoint[]|null):{summary:string;segments:ProposedArrangementSegment[]}{
  const evidence=rec(input.evidence),assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),audio=rec(input.sonicDna),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")),data=adaptReportV2(input);
  const lane=str(evidence.genre,str(position.primaryLane,"genre lane to validate"));
@@ -389,7 +383,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),sections=normalizeArrangementSections(arr(vocal.inferredSections)),arrangementLabels=sections.map(section=>String(section.label)),arrangementWeights=sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[],uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.uncertainActivityIntervals),sections,0.55):[];
+ const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),normalizedSections=normalizeArrangementSections(arr(vocal.inferredSections)),sections=hasUsableArrangementSequence(normalizedSections)?normalizedSections:[],arrangementLabels=sections.map(section=>String(section.label)),arrangementWeights=sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[],uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.uncertainActivityIntervals),sections,0.55):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const tonalContext=mode?mode+" tonal context (not an emotion classification)":"tonal centre unconfirmed";
@@ -403,10 +397,8 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const nearest=time===null?null:energySeries.reduce((best,item)=>Math.abs(item.timeSeconds-time)<(best===null?Infinity:Math.abs(best.timeSeconds-time))?item:best,null as TimedPoint|null);
   const rawEnergy=sectionSamples.length?sectionSamples.reduce((sum,item)=>sum+item.value,0)/sectionSamples.length:nearest?.value??null;
   const energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
-  const hasVocalCue=intervals.some(item=>Number(item.startSeconds)<end&&Number(item.endSeconds)>start);
-  const hasUncertainVocalCue=uncertainIntervals.some(item=>Number(item.startSeconds)<end&&Number(item.endSeconds)>start);
-  const intensity=Math.max(.15,Math.min(1,energyLevel??proposedRoleIntensity(label,index,arrangementLabels.length))),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
-  const emotion=hasUncertainVocalCue&&!hasVocalCue?"Vocal presence uncertain":energyLevel===null?"Dynamics not measured · creative contour only":energyLevel>=.8?"Peak energy / payoff":delta>=.12?"Building anticipation / lift":delta<=-.12?"Release / breathing space":energyLevel<=.3?(hasVocalCue?"Intimate vocal-led space":"Low-density / open space"):(hasVocalCue?"Vocal-forward connection":"Steady momentum");
+  const intensity=energyLevel===null?.5:Math.max(.15,Math.min(1,energyLevel)),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
+  const emotion=energyLevel===null?"Dynamics not measured; emotional intent requires human listening":delta>=.12?"Measured energy rises; emotional intent requires human listening":delta<=-.12?"Measured energy falls; emotional intent requires human listening":"Measured energy is relatively steady; emotional intent requires human listening";
   previousEnergyLevel=energyLevel;
   return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementSectionColor(label,index)};
  }):[]; 
@@ -614,7 +606,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const normalized=normalizeMeasuredEnergySeries(raw,duration);
  const originalAvailable=normalized.length>=2;
  const sectionSource=arr(vocalPage.inferredSections??nested.inferredSections??legacy.inferredSections);
- const sections=normalizeArrangementSections(sectionSource).map(section=>({
+ const normalizedSections=normalizeArrangementSections(sectionSource);
+ const sections=(hasUsableArrangementSequence(normalizedSections)?normalizedSections:[]).map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds))
@@ -626,32 +619,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   return normalized.reduce((best,point)=>Math.abs(point.timeSeconds-center)<Math.abs(best.timeSeconds-center)?point:best,normalized[0]??{timeSeconds:center,energy:0}).energy;
  };
  const proposedSections=sections.map(section=>({...section,progress:(section.startSeconds+section.endSeconds)/(2*duration),energy:meanForSection(section)}));
- let strongestEarlierChorus=0,previous=0,previousLabel="";
- const firstVerseEnergy=proposedSections.find(section=>/^verse/i.test(section.label))?.energy??null;
  const arcRules=new Map<number,string>();
- for(let index=0;index<proposedSections.length;index++){
-  const item=proposedSections[index]!,label=item.label.toLowerCase();
-  let rule="MEASURED_SECTION_MEAN";
-  if(/^(?:chorus|final chorus|hook|refrain)/.test(label)&&!/final chorus/.test(label))strongestEarlierChorus=Math.max(strongestEarlierChorus,item.energy);
-  if(/^(?:intro|opening)/.test(label)&&firstVerseEnergy!==null){
-   item.energy=Math.min(item.energy,firstVerseEnergy);rule="INTRO_NOT_ABOVE_FIRST_VERSE";
-  }
-  if(/^verse/.test(label)&&/(?:intro|opening|bridge)/.test(previousLabel)){
-   item.energy=Math.max(item.energy,previous+.25);rule="VERSE_BUILDS_FROM_INTRO_OR_BRIDGE";
-  }
-  if(/pre[ -]?chorus/.test(label)){item.energy=Math.max(item.energy,previous+.35);rule="PRECHORUS_RISES_ABOVE_PREVIOUS_SECTION";}
-  if(/^(?:chorus|hook|refrain)/.test(label)){item.energy=Math.max(item.energy,previous+.25);rule="CHORUS_RISES_ABOVE_PREVIOUS_SECTION";}
-  if(/^bridge/.test(label)&&/(?:chorus|hook|refrain)/.test(previousLabel)){
-   item.energy=Math.min(item.energy,Math.max(0,previous-.25));rule="BRIDGE_RELEASES_AFTER_CHORUS";
-  }
-  if(/final chorus/.test(label)){item.energy=Math.max(item.energy,strongestEarlierChorus);rule="FINAL_CHORUS_AT_LEAST_STRONGEST_EARLIER_CHORUS";}
-  if(strongestEarlierChorus>0&&!/outro|ending|coda/.test(label)&&!(/final chorus/.test(label))){
-   const laterFinal=proposedSections.slice(index+1).some(section=>/final chorus/i.test(section.label));
-   if(laterFinal&&index>0){item.energy=Math.max(item.energy,strongestEarlierChorus*.72);rule="AVOID_COLLAPSE_BEFORE_FINAL_CHORUS";}
-  }
-  if(/outro|ending|coda/.test(label)){item.energy=Math.min(item.energy,Math.max(0,previous-.6));rule="OUTRO_DECAYS_FROM_PREVIOUS_SECTION";}
-  item.energy=Math.max(0,Math.min(5,item.energy));arcRules.set(index,rule);previous=item.energy;previousLabel=label;
- }
+ for(let index=0;index<proposedSections.length;index++)arcRules.set(index,"MEASURED_SECTION_MEAN");
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -675,7 +644,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary="PROPOSED. "+lane+" arrangement. Context: "+tempo+"; "+key+". Shape section dynamics around the detected timeline: "+(orderedNames.length?orderedNames.join(", "):"no confidently labelled sections")+". Creative guidance only; section labels remain provisional.";
+ const summary="PROPOSED. "+lane+" arrangement hypothesis. Context: "+tempo+"; "+key+". The suggested contour interpolates measured section means only: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". No fixed verse/chorus energy template is imposed. Emotional intent, tension and release are not inferred from RMS; section labels remain provisional.";
  return {
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
   diagnostics:{
@@ -695,7 +664,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   provenance:originalAvailable
    ?"Measured timestamped energy from the uploaded master; proposed arc remains a separate provisional hypothesis. "+
     (sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
-     ?"3 s RMS window · 0.5 s hop · RMS-normalised to -18 dBFS · p5 -> 0 / p95 -> 5 (clipped). Proposed arc rules: measured section means; verse/pre-chorus/chorus build; bridge release; final chorus >= strongest earlier chorus; no pre-final collapse; outro decay."
+     ?"3 s RMS window · 0.5 s hop · RMS-normalised to -18 dBFS · p5 -> 0 / p95 -> 5 (clipped). Proposed contour interpolates measured section means only; no role-based energy template is imposed; emotional intent is not inferred from RMS."
      :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 -> 0 / p95 -> 5 (clipped); not reprocessed from source PCM.")
    :"No persisted timestamped measured master-energy series.",
   transitions
@@ -759,11 +728,11 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  };
  const sections=model.suggested.sections;
  const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
- page.drawText("PROPOSED ARRANGEMENT & EMOTIONAL ARC",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
+ page.drawText(sections.length>=2?"PROPOSED ARRANGEMENT & EMOTIONAL ARC":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
  let summaryY=top-23;
  summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
  const titleY=summaryY-summaryLines.length*9-8;
- page.drawText("SECTION FLOW · ENERGY CONTOUR · PROPOSED",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
+ page.drawText(sections.length>=2?"SECTION FLOW · ENERGY CONTOUR · PROPOSED":"MEASURED ENERGY CONTOUR · NO RELIABLE SECTION SEQUENCE",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
  const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.4),br=project(1,0,.4);
  const flTop=project(0,5,0),blTop=project(0,5,.4),brTop=project(1,5,.4);
@@ -796,9 +765,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("Relative energy (0–5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Measured energy (0-5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-18,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Layer",{x:bl.x-20,y:bl.y+5,size:5.3,font:fonts.bold,color:C.muted});
+ page.drawText("Surface depth",{x:bl.x-30,y:bl.y+18,size:5.3,font:fonts.bold,color:C.muted});
  const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -844,16 +813,21 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
    drawPath(footprint.map(point=>({x:point.x,y:point.y-1.1})),{color:C.charcoal,opacity:.035});
   }
  };
- // Draw the original measured surface first, then the darker suggested arc on top.
- if(model.suggested.points.length>=2)drawSurface(model.suggested.points,.22,.18,C.charcoal,.34,true);
+ // The measured master surface is the primary evidence: draw it first at full
+ // clarity. A proposed contour is only drawn when a reliable section sequence
+ // exists, and is layered on top darker so it cannot be mistaken for measured.
  if(model.original.points.length>=2)drawSurface(model.original.points,0,.4,rgb(150/255,163/255,160/255),.82,false);
- // Direct layer labels distinguish the measured envelope from the proposed creative arc.
- const suggestedTag={x:originX+scaleX-48,y:originY+scaleY*.72};
+ const hasProposed=sections.length>=2&&model.suggested.points.length>=2;
+ if(hasProposed)drawSurface(model.suggested.points,.22,.18,C.charcoal,.34,true);
+ // Direct layer labels distinguish the measured envelope from the proposed contour.
  const originalTag={x:originX+scaleX-46,y:originY+scaleY*.32};
- page.drawText("PROPOSED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
- page.drawLine({start:{x:suggestedTag.x+30,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.55,opacity:.8});
  page.drawText("MEASURED",{x:originalTag.x,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
  page.drawLine({start:{x:originalTag.x+25,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.45,opacity:.7});
+ if(hasProposed){
+  const suggestedTag={x:originX+scaleX-48,y:originY+scaleY*.72};
+  page.drawText("PROPOSED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
+  page.drawLine({start:{x:suggestedTag.x+30,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.55,opacity:.8});
+ }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
   .map(transition=>({transition,point:project(transition.timestampSeconds/duration,0,0)}));
@@ -887,8 +861,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const legendY=originY-27;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
  page.drawText("Measured from the master",{x:x+12,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
- page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.teal,opacity:.35,borderColor:C.teal,borderWidth:.8});
- page.drawText("Proposed (provisional)",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
+ if(hasProposed){
+  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.teal,opacity:.35,borderColor:C.teal,borderWidth:.8});
+  page.drawText("Proposed (provisional)",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
+ }
  page.drawText(normalizePdfText(model.provenance),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
  const tableTitleY=legendY-23;
  page.drawText(normalizePdfText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
