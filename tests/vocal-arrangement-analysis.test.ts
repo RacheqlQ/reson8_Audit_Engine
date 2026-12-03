@@ -448,11 +448,16 @@ describe("in-process vocal and arrangement signal analysis", () => {
       const time = index / 8_000, envelope = 0.55 + 0.45 * Math.sin(2 * Math.PI * 2 * time);
       return envelope * (0.15 * Math.sin(2 * Math.PI * 220 * time) + 0.08 * Math.sin(2 * Math.PI * 440 * time) + 0.04 * Math.sin(2 * Math.PI * 660 * time));
     });
-    const longMaster = join(chordBed(10, sampleRate), denseMix, chordBed(10, sampleRate),
-      Float32Array.from(formantVibratoTone(247, 20, sampleRate), (v, i) => v + chordBed(20, sampleRate)[i]!),
-      chordBed(10, sampleRate),
-      Float32Array.from(formantVibratoTone(196, 20, sampleRate), (v, i) => v + chordBed(20, sampleRate)[i]!),
-      chordBed(10, sampleRate));
+    const backing20A = chordBed(20, sampleRate);
+    const backing20B = chordBed(20, sampleRate);
+    const phraseA = formantVibratoTone(247, 20, sampleRate);
+    const phraseB = formantVibratoTone(196, 20, sampleRate);
+    const mixedPhraseA = Float32Array.from(phraseA, (value, index) => value + backing20A[index]!);
+    const mixedPhraseB = Float32Array.from(phraseB, (value, index) => value + backing20B[index]!);
+    const longMaster = join(
+      chordBed(10, sampleRate), denseMix, chordBed(10, sampleRate),
+      mixedPhraseA, chordBed(10, sampleRate), mixedPhraseB, chordBed(10, sampleRate)
+    );
     const fixtures = [
       { name: "harmonic-pad-8khz", samples: pad, rate: 8_000 },
       { name: "clean-formant-vibrato", samples: cleanVoice, rate: sampleRate },
