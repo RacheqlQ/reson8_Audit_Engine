@@ -285,11 +285,19 @@ function prepareNormalizedStereoPcm(samples:Float32Array,sampleRate:number,chann
  }
  return {samples:stereo,sampleRate:44100,channels:2,stereoCentering,normalizationGainDb:20*Math.log10(Math.max(EPSILON,gain))};
 }
-function monoPcm(samples: Float32Array, sampleRate: number, channels: number): { samples: Float32Array; sampleRate: number } {
+/**
+ * Downmix to mono and bound the working buffer to MAX_ANALYSIS_SAMPLES frames.
+ * The decimation stride is rounded up to a power of two so the caller can divide
+ * FFT_SIZE by exactly that factor and hold the analysis window at a fixed 46 ms.
+ * Without it the window silently doubles in duration for every track past the
+ * budget, which smears the spectral cues and collapses vocal recall.
+ */
+function monoPcm(samples: Float32Array, sampleRate: number, channels: number): { samples: Float32Array; sampleRate: number; stride: number } {
   const channelCount = Number.isInteger(channels) && channels > 0 ? channels : 1;
   const frames = Math.floor(samples.length / channelCount);
-  const stride = Math.max(1, Math.ceil(frames / MAX_ANALYSIS_SAMPLES));
-  if (channelCount === 1 && stride === 1 && frames === samples.length) return { samples, sampleRate };
+  const rawStride = Math.max(1, Math.ceil(frames / MAX_ANALYSIS_SAMPLES));
+  const stride = rawStride === 1 ? 1 : Math.pow(2, Math.ceil(Math.log2(rawStride)));
+  if (channelCount === 1 && stride === 1 && frames === samples.length) return { samples, sampleRate, stride };
   const output = new Float32Array(Math.ceil(frames / stride));
   for (let out = 0; out < output.length; out++) {
     const first = out * stride, last = Math.min(frames, first + stride);
@@ -304,7 +312,7 @@ function monoPcm(samples: Float32Array, sampleRate: number, channels: number): {
     }
     output[out] = sum / Math.max(1, last - first);
   }
-  return { samples: output, sampleRate: sampleRate / stride };
+  return { samples: output, sampleRate: sampleRate / stride, stride };
 }
 
 /**
@@ -766,6 +774,11 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
   return {...item,verdict:state,classification:state};
  });
+ // De-flicker: a VOICE run shorter than the 0.5 s floor is demoted to instrument
+ // ambiguity. This is the documented phrase-duration floor and is intentionally
+ // left unchanged. Note that refineVocalPhrases() applies the same floor again
+ // after merging, so recall on heavily masked lines is governed by this
+ // pre-merge pass rather than by the merged phrase length.
  let start=0;
  while(start<output.length){
   const classification=output[start]!.verdict;
@@ -1281,8 +1294,8 @@ export function analyzeSongArrangement(
 
 function melFrequency(hz:number):number{return 2595*Math.log10(1+hz/700);}
 function inverseMel(mel:number):number{return 700*(Math.pow(10,mel/2595)-1);}
-function mfccFromSpectrum(magnitudes:number[],sampleRate:number):number[]{
- const filters=20,minMel=melFrequency(250),maxMel=melFrequency(Math.min(8000,sampleRate/2)),points=Array.from({length:filters+2},(_,i)=>Math.round(inverseMel(minMel+(maxMel-minMel)*i/(filters+1))/(sampleRate/FFT_SIZE)));
+function mfccFromSpectrum(magnitudes:number[],sampleRate:number,frameSize=FFT_SIZE):number[]{
+ const filters=20,minMel=melFrequency(250),maxMel=melFrequency(Math.min(8000,sampleRate/2)),points=Array.from({length:filters+2},(_,i)=>Math.round(inverseMel(minMel+(maxMel-minMel)*i/(filters+1))/(sampleRate/frameSize)));
  const energies:number[]=[];
  for(let filter=0;filter<filters;filter++){
   const left=points[filter]!,center=points[filter+1]!,right=points[filter+2]!;let energy=0;
@@ -1294,21 +1307,24 @@ function mfccFromSpectrum(magnitudes:number[],sampleRate:number):number[]{
  }
  return Array.from({length:13},(_,coefficient)=>energies.reduce((sum,value,index)=>sum+value*Math.cos(Math.PI*coefficient*(index+.5)/filters),0));
 }
-function spectralContrastFromSpectrum(magnitudes:number[],sampleRate:number):number[]{
+function spectralContrastFromSpectrum(magnitudes:number[],sampleRate:number,frameSize=FFT_SIZE):number[]{
  const edges=[250,500,1000,2000,3500,5000,8000];
  return Array.from({length:6},(_,band)=>{
   const values:number[]=[];
-  for(let index=0;index<magnitudes.length;index++){const hz=(index+1)*sampleRate/FFT_SIZE;if(hz>=edges[band]!&&hz<edges[band+1]!)values.push(magnitudes[index]!);}
+  for(let index=0;index<magnitudes.length;index++){const hz=(index+1)*sampleRate/frameSize;if(hz>=edges[band]!&&hz<edges[band+1]!)values.push(magnitudes[index]!);}
   if(!values.length)return 0;
   values.sort((a,b)=>a-b);const low=values[Math.floor((values.length-1)*.05)]!,high=values[Math.floor((values.length-1)*.95)]!;
   return 20*Math.log10(Math.max(EPSILON,high))-20*Math.log10(Math.max(EPSILON,low));
  });
 }
-function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previousMagnitudes:number[]|null,previousPreviousMagnitudes:number[]|null):{window:AnalysisWindow;midRmsDbfs:number;magnitudes:number[]}{
- const real=new Float64Array(FFT_SIZE),imag=new Float64Array(FFT_SIZE);let sumSquares=0;
- for(let i=0;i<FFT_SIZE;i++){const value=samples[start+i]??0;sumSquares+=value*value;real[i]=value*(.5-.5*Math.cos(2*Math.PI*i/(FFT_SIZE-1)));}
+function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previousMagnitudes:number[]|null,previousPreviousMagnitudes:number[]|null,frameSize=FFT_SIZE):{window:AnalysisWindow;midRmsDbfs:number;magnitudes:number[]}{
+ // The frame length tracks the effective analysis rate so the analysis window
+ // stays fixed in seconds (46 ms) no matter how long the track is.
+ const N=frameSize;
+ const real=new Float64Array(N),imag=new Float64Array(N);let sumSquares=0;
+ for(let i=0;i<N;i++){const value=samples[start+i]??0;sumSquares+=value*value;real[i]=value*(.5-.5*Math.cos(2*Math.PI*i/(N-1)));}
  fft(real,imag);
- const magnitudes:number[]=[];for(let bin=1;bin<=FFT_SIZE/2;bin++)magnitudes.push(Math.hypot(real[bin]!,imag[bin]!));
+ const magnitudes:number[]=[];for(let bin=1;bin<=N/2;bin++)magnitudes.push(Math.hypot(real[bin]!,imag[bin]!));
  const median3=(a:number,b:number,c:number)=>a>b?(b>c?b:Math.min(a,c)):(a>c?a:Math.min(b,c));
  let totalPower=0,percussivePower=0,midPower=0,flatnessLog=0,flatnessArithmetic=0,bandMagnitude=0,bandWeighted=0,bandPower=0,bandCumulative=0,rolloffHz=3500;
  const chroma=new Array<number>(12).fill(0),harmonicMagnitudes=new Array<number>(magnitudes.length).fill(0);
@@ -1316,16 +1332,16 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
   const magnitude=magnitudes[index]!,temporal=median3(magnitude,previousMagnitudes?.[index]??magnitude,previousPreviousMagnitudes?.[index]??magnitude);
   const percussive=median3(magnitudes[Math.max(0,index-1)]??magnitude,magnitude,magnitudes[Math.min(magnitudes.length-1,index+1)]??magnitude);
   const hMask=temporal*temporal/(temporal*temporal+percussive*percussive+EPSILON),harmonic=magnitude*Math.sqrt(Math.max(0,Math.min(1,hMask)));
-  harmonicMagnitudes[index]=harmonic;const hz=(index+1)*sampleRate/FFT_SIZE,power=harmonic*harmonic,rawPower=magnitude*magnitude;
+  harmonicMagnitudes[index]=harmonic;const hz=(index+1)*sampleRate/N,power=harmonic*harmonic,rawPower=magnitude*magnitude;
   totalPower+=power;percussivePower+=Math.max(0,rawPower-power);
   if(hz>=250&&hz<=3500){midPower+=power;flatnessLog+=Math.log(Math.max(EPSILON,harmonic));flatnessArithmetic+=harmonic;const midi=69+12*Math.log2(hz/440),pitchClass=((Math.round(midi)%12)+12)%12;chroma[pitchClass]=(chroma[pitchClass]??0)+power;bandMagnitude+=harmonic;bandWeighted+=hz*harmonic;bandPower+=power;}
  }
- const binsInBand=Math.max(1,Math.floor(3500/(sampleRate/FFT_SIZE))-Math.ceil(250/(sampleRate/FFT_SIZE)));
+ const binsInBand=Math.max(1,Math.floor(3500/(sampleRate/N))-Math.ceil(250/(sampleRate/N)));
  const flatness=flatnessArithmetic>EPSILON?Math.exp(flatnessLog/binsInBand)/(flatnessArithmetic/binsInBand):1;
  const harmonicity=Math.max(0,Math.min(1,1-flatness)),midBandRatio=totalPower>EPSILON?midPower/totalPower:0,hnrDb=10*Math.log10(Math.max(EPSILON,totalPower)/Math.max(EPSILON,percussivePower));
- const rms=Math.sqrt(sumSquares/FFT_SIZE),midRms=rms*Math.sqrt(midBandRatio),midRmsDbfs=20*Math.log10(Math.max(EPSILON,midRms)),rmsDbfs=20*Math.log10(Math.max(EPSILON,rms));
+ const rms=Math.sqrt(sumSquares/N),midRms=rms*Math.sqrt(midBandRatio),midRmsDbfs=20*Math.log10(Math.max(EPSILON,midRms)),rmsDbfs=20*Math.log10(Math.max(EPSILON,rms));
  const spectralCentroidHz=bandMagnitude>EPSILON?bandWeighted/bandMagnitude:0;
- for(let index=0;index<harmonicMagnitudes.length;index++){const hz=(index+1)*sampleRate/FFT_SIZE;if(hz<250||hz>3500)continue;bandCumulative+=harmonicMagnitudes[index]!**2;if(bandCumulative>=bandPower*.85){rolloffHz=hz;break;}}
+ for(let index=0;index<harmonicMagnitudes.length;index++){const hz=(index+1)*sampleRate/N;if(hz<250||hz>3500)continue;bandCumulative+=harmonicMagnitudes[index]!**2;if(bandCumulative>=bandPower*.85){rolloffHz=hz;break;}}
  const spectralFlux=previousMagnitudes&&previousMagnitudes.length===magnitudes.length?magnitudes.reduce((sum,value,index)=>sum+Math.max(0,value-previousMagnitudes[index]!),0)/Math.max(EPSILON,magnitudes.reduce((sum,value)=>sum+value,0)):0;
  const chromaNorm=Math.sqrt(chroma.reduce((sum,value)=>sum+value*value,0)),normalizedChroma=chromaNorm>EPSILON?chroma.map(value=>value/chromaNorm):chroma;
  // HNR is deliberately not a hard gate: a lead vocal inside a dense mixed master
@@ -1335,29 +1351,29 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  // Keep a lower salience floor and retain the independent syllabic-modulation gate
  // applied across windows to reject steady harmonic instrument beds.
  const vocalActivity=midBandRatio>=.06&&midRmsDbfs>=-48&&harmonicity>=.48&&spectralCentroidHz>=250&&spectralCentroidHz<=3400&&rolloffHz<=3400;
- const mfcc=mfccFromSpectrum(harmonicMagnitudes,sampleRate),spectralContrast=spectralContrastFromSpectrum(harmonicMagnitudes,sampleRate);
+ const mfcc=mfccFromSpectrum(harmonicMagnitudes,sampleRate,N),spectralContrast=spectralContrastFromSpectrum(harmonicMagnitudes,sampleRate,N);
  const bandEdges=[250,500,1000,2000,3500,5000,8000],bandEnergy=new Array<number>(6).fill(0);
  for(let index=0;index<harmonicMagnitudes.length;index++){
-  const hz=(index+1)*sampleRate/FFT_SIZE;
+  const hz=(index+1)*sampleRate/N;
   for(let band=0;band<6;band++)if(hz>=bandEdges[band]!&&hz<bandEdges[band+1]!){bandEnergy[band]+=harmonicMagnitudes[index]!**2;break;}
  }
  const bandTotal=bandEnergy.reduce((sum,value)=>sum+value,0);
  const spectralBandEnergy=bandTotal>EPSILON?bandEnergy.map(value=>value/bandTotal):bandEnergy;
  let highBandPower=0,previousHighBandPower=0;
  for(let index=0;index<magnitudes.length;index++){
-  const hz=(index+1)*sampleRate/FFT_SIZE;
+  const hz=(index+1)*sampleRate/N;
   if(hz>=4000&&hz<=9000){highBandPower+=magnitudes[index]!**2;previousHighBandPower+=(previousMagnitudes?.[index]??0)**2;}
  }
  const highBandRatio=highBandPower/Math.max(EPSILON,totalPower+percussivePower);
  const previousHighBandRatio=previousHighBandPower/Math.max(EPSILON,(previousMagnitudes??[]).reduce((sum,value)=>sum+value*value,0));
  const consonantBurstScore=clamp(Math.max(0,highBandRatio-previousHighBandRatio)*8,0,1);
- return {window:{startSeconds:start/sampleRate,endSeconds:(start+FFT_SIZE)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+N)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
 /** Estimate 2–8 Hz syllabic modulation from the measured 300–3400 Hz amplitude envelope. */
-function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number):void {
-  const hopSeconds=HOP_SIZE/sampleRate;
+function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hopSize=HOP_SIZE):void {
+  const hopSeconds=hopSize/sampleRate;
   // Keep approximately two seconds of envelope context across supported sample rates.
-  const halfWidth=Math.min(64,Math.max(16,Math.ceil(sampleRate/HOP_SIZE)));
+  const halfWidth=Math.min(64,Math.max(16,Math.ceil(sampleRate/hopSize)));
   for(let index=0;index<windows.length;index++){
     const local=windows.slice(Math.max(0,index-halfWidth),Math.min(windows.length,index+halfWidth+1));
     if(local.length*hopSeconds<1.25)continue;
@@ -1499,19 +1515,27 @@ export function analyzeVocalArrangement(
   const normalizedStereo=prepareNormalizedStereoPcm(samples,sampleRate,channels);
   const prepared = monoPcm(normalizedStereo.samples, normalizedStereo.sampleRate, normalizedStereo.channels);
   const mono = prepared.samples, rate = prepared.sampleRate;
+  // Keep the analysis *window* fixed at 46 ms. The decimation stride is a power
+  // of two, so dividing the frame length by it holds the window duration and the
+  // per-bin frequency width constant no matter how long the track is. The hop is
+  // deliberately left at HOP_SIZE so the analysis stays within its fixed cost
+  // budget: on a six-minute master the window count is unchanged, only the
+  // spectral resolution of each window is restored.
+  const frameSize = Math.max(64, Math.floor(FFT_SIZE / prepared.stride));
+  const hopSize = HOP_SIZE;
   const durationSeconds = mono.length / rate;
-  if (mono.length < FFT_SIZE) return empty(durationSeconds, "Insufficient PCM after channel downmixing.");
+  if (mono.length < frameSize) return empty(durationSeconds, "Insufficient PCM after channel downmixing.");
   const windows: AnalysisWindow[] = [];
   let previousMagnitudes: number[] | null = null;
   let previousPreviousMagnitudes: number[] | null = null;
   const midPowers: number[] = [];
   const pitchStarts: number[] = [];
-  const totalFrames=Math.max(0,Math.floor((mono.length-FFT_SIZE)/HOP_SIZE)+1),CHUNK_FRAMES=512;
+  const totalFrames=Math.max(0,Math.floor((mono.length-frameSize)/hopSize)+1),CHUNK_FRAMES=512;
   for(let chunkStart=0;chunkStart<totalFrames;chunkStart+=CHUNK_FRAMES){
    const chunkEnd=Math.min(totalFrames,chunkStart+CHUNK_FRAMES);
    for(let frameIndex=chunkStart;frameIndex<chunkEnd;frameIndex++){
-    const start=frameIndex*HOP_SIZE;
-    const result = analyzeWindow(mono, start, rate, previousMagnitudes, previousPreviousMagnitudes);
+    const start=frameIndex*hopSize;
+    const result = analyzeWindow(mono, start, rate, previousMagnitudes, previousPreviousMagnitudes, frameSize);
     const stereoIndex=Math.min(normalizedStereo.stereoCentering.length-1,Math.floor((start/rate)/.5));
     windows.push({...result.window,stereoCenteringScore:normalizedStereo.stereoCentering[stereoIndex]??0});
     previousPreviousMagnitudes = previousMagnitudes;
@@ -1519,7 +1543,7 @@ export function analyzeVocalArrangement(
     midPowers.push(Math.pow(10, result.midRmsDbfs / 20) ** 2);
    }
   }
-  attachSyllabicModulation(windows,rate);
+  attachSyllabicModulation(windows,rate,hopSize);
   // Estimate pitch on a bounded, evenly spaced set of frames. The scorer uses
   // neighboring candidates as weak evidence; it never treats F0 as voice identity.
   const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
@@ -1530,7 +1554,7 @@ export function analyzeVocalArrangement(
   const frameF0Traces:FrameF0FrameTrace[]=[];
   const traceF0=(trace:FrameF0FrameTrace)=>{if(frameF0Traces.length<MAX_TRACED_F0_FRAMES)frameF0Traces.push(trace);};
   for(const index of sampledIndices){
-   const hz=frameF0(mono,index*HOP_SIZE,rate,FFT_SIZE,frameF0Traces.length<MAX_TRACED_F0_FRAMES?traceF0:undefined);
+   const hz=frameF0(mono,index*hopSize,rate,frameSize,frameF0Traces.length<MAX_TRACED_F0_FRAMES?traceF0:undefined);
    if(hz!==null&&hz>=70&&hz<=1100)sampledPitchByIndex.set(index,hz);
   }
   // Pitch extraction is intentionally bounded, but the scorer operates on every
@@ -1538,7 +1562,7 @@ export function analyzeVocalArrangement(
   // continuity sees the measured contour instead of treating unsampled hops as
   // missing F0. Long gaps remain unknown rather than being bridged speculatively.
   const pitchByIndex=new Map<number,number>(sampledPitchByIndex);
-  const maxInterpolationGap=Math.max(1,Math.ceil(.35*rate/HOP_SIZE));
+  const maxInterpolationGap=Math.max(1,Math.ceil(.35*rate/hopSize));
   const pitchAnchors=[...sampledPitchByIndex.entries()].sort((a,b)=>a[0]-b[0]);
   for(let anchor=0;anchor<pitchAnchors.length-1;anchor++){
     const [leftIndex,leftHz]=pitchAnchors[anchor]!,[rightIndex,rightHz]=pitchAnchors[anchor+1]!;
@@ -1550,7 +1574,7 @@ export function analyzeVocalArrangement(
       pitchByIndex.set(index,440*Math.pow(2,(leftMidi+(rightMidi-leftMidi)*fraction-69)/12));
     }
   }
-  const hopSeconds=HOP_SIZE/rate;
+  const hopSeconds=hopSize/rate;
   const vibratoByIndex=new Map<number,number>();
   for(let index=0;index<windows.length;index++){
     const vibrato=estimateVibratoFrequency(pitchByIndex,index,hopSeconds);
@@ -1607,7 +1631,7 @@ export function analyzeVocalArrangement(
   }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like"||scored[index]!.verdict==="voice_like";
   
-  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
+  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*hopSize,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
   // Observation-only: the phrase observer reports funnel counts; it cannot
@@ -1635,7 +1659,7 @@ export function analyzeVocalArrangement(
   const totalMidPower = midPowers.reduce((sum, value) => sum + value, 0);
   const midRms = midPowers.length && totalMidPower > EPSILON ? Math.sqrt(totalMidPower / midPowers.length) : null;
   const vocalBandEnergyDbfs = midRms === null ? null : Number((20 * Math.log10(Math.max(EPSILON, midRms))).toFixed(1));
-  const pitches = pitchStarts.map(start => frameF0(mono, start, rate)).filter((value): value is number => value !== null);
+  const pitches = pitchStarts.map(start => frameF0(mono, start, rate, frameSize)).filter((value): value is number => value !== null);
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;

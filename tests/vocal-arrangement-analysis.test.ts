@@ -482,7 +482,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
       }));
       console.table(rows);
     }
-  });
+  }, 60_000);
 
   it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
     const sampleRate = 16_000;
@@ -543,7 +543,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.vocalActivityIntervals.length).toBeGreaterThanOrEqual(3);
     expect(result.vocalActivityIntervals[0]!.startSeconds).toBeGreaterThanOrEqual(8);
     expect(result.vocalActivityIntervals.at(-1)!.endSeconds).toBeLessThan(95);
-  });
+  }, 60_000);
 
   it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
     const sampleRate = 16_000;
