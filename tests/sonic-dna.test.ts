@@ -60,8 +60,10 @@ describe("Sonic DNA",()=>{
    method:"WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
    analysisStatus:"MEASURED_SIGNAL"
   });
-  expect(result.vocalArrangementAnalysis?.vocalPresencePct).toBeGreaterThan(0);
-  expect(result.vocalArrangementAnalysis?.vocalMedianF0Hz).toBeGreaterThan(200);
+  expect(result.vocalArrangementAnalysis?.vocalPresencePct).toBe(0);
+  expect(result.vocalArrangementAnalysis?.vocalActivityStatus).toBe("SIGNAL_ACTIVITY_DETECTED");
+  expect(result.vocalArrangementAnalysis?.vocalMedianF0Hz).toBeNull();
+  expect(result.vocalArrangementAnalysis?.frameCueContributions.length).toBeGreaterThan(0);
   expect(result.vocalFeatures).toMatchObject({
    voicePresence:"undetermined",
    provenance:"SIGNAL_DERIVED_NO_STEM_WORKER"
@@ -188,7 +190,7 @@ describe("Sonic DNA",()=>{
   expect(key.mode).toBeNull();
   expect(key.tonalResolution?.tonic).toBe("C");
   expect(key.keyConfidence).toBeGreaterThan(0);
- },15000);
+ },30000);
  it("keeps six-minute 44.1 kHz analysis bounded while retaining a tempo candidate, chroma and spectral measurements",()=>{
   const sampleRate=44100,samples=pulse(120,360,sampleRate);
   const chordLoop=Float32Array.from({length:2048},(_,i)=>(

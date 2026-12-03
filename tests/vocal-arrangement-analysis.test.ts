@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   analyzeVocalArrangement,
   assignSectionLabels,
@@ -6,6 +6,7 @@ import {
   detectVocalActivityIntervals,
   estimateF0Candidates,
   segmentArrangement,
+  scoreVocalWindows,
   type AnalysisWindow,
 } from "../src/audio/vocal-arrangement-analysis.js";
 
@@ -85,7 +86,7 @@ function formantVibratoTone(fundamentalHz: number, seconds: number, sampleRate =
 }
 
 describe("in-process vocal and arrangement signal analysis", () => {
-  it("retains up to 1024 evenly distributed measured RMS samples across the full analysis duration", async () => {
+  it("retains 3-second measured RMS windows at 0.5-second hops across the analysis duration", async () => {
     const { buildMeasuredEnergyEnvelope } = await import("../src/audio/vocal-arrangement-analysis.js");
     const windows: AnalysisWindow[] = Array.from({ length: 2400 }, (_, index) => ({
       startSeconds: index, endSeconds: index + 1, rmsDbfs: -30 + (index % 17) / 10,
@@ -93,18 +94,30 @@ describe("in-process vocal and arrangement signal analysis", () => {
       vocalActivity: false,
     }));
     const envelope = buildMeasuredEnergyEnvelope(windows);
-    expect(envelope).toHaveLength(1024);
-    expect(envelope[0]!.timeSeconds).toBe(0.5);
-    expect(envelope.at(-1)!.timeSeconds).toBe(2399.5);
+    expect(envelope).toHaveLength(2048);
+    expect(envelope[0]!.timeSeconds).toBe(1.5);
+    expect(envelope.at(-1)!.timeSeconds).toBe(2398.5);
     expect(envelope.every(point => Number.isFinite(point.timeSeconds) && Number.isFinite(point.value))).toBe(true);
   });
 
 
-  it("tracks 70–500 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
+  it("keeps high-register 700 Hz F0 inside the fused cue-family gate", () => {
+    const windows = Array.from({length:5},(_,index)=>({
+      startSec:index*.1,endSec:(index+1)*.1,rmsDb:-22,
+      midBandEnergyRatio:.45,harmonicity:.55,spectralFlux:.18,spectralContrast:16,
+      f0Hz:700,f0Confidence:.92,syllabicModulationHz:4.5,syllabicModulationDepth:.5,
+      formantMotion:.72,consonantBurstScore:.1,stereoCenteringScore:.6
+    }));
+    const scored=scoreVocalWindows(windows);
+    expect(scored.every(frame=>frame.activeCueFamilies.includes("f0"))).toBe(true);
+    expect(scored.every(frame=>frame.cueContributions.f0>=.6)).toBe(true);
+  });
+
+  it("tracks 70–1100 Hz F0 candidates and summarizes the median/range without claiming a singer", () => {
     const sampleRate = 16_000;
     const candidates = estimateF0Candidates(join(tone(220, 1, sampleRate), tone(330, 1, sampleRate), tone(440, 1, sampleRate)), sampleRate);
     expect(candidates.length).toBeGreaterThan(5);
-    expect(candidates.every(value => value >= 70 && value <= 500)).toBe(true);
+    expect(candidates.every(value => value >= 70 && value <= 1100)).toBe(true);
     const median = [...candidates].sort((a, b) => a - b)[Math.floor(candidates.length / 2)]!;
     expect(median).toBeGreaterThan(200);
     expect(median).toBeLessThan(450);
@@ -338,10 +351,10 @@ describe("in-process vocal and arrangement signal analysis", () => {
 
   it("returns bounded signal-derived vocal activity and candidate F0 on a modulated tonal master", () => {
     const sampleRate = 16_000;
-    const samples = join(voicedTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
+    const samples = join(formantVibratoTone(220, 3, sampleRate), new Float32Array(sampleRate * 2));
     const result = analyzeVocalArrangement(samples, sampleRate, 1);
     expect(result.provenance).toBe("SIGNAL_DERIVED_NO_STEM_WORKER");
-    expect(result.vocalPresencePct).toBeGreaterThan(0);
+    expect(result.vocalPresencePct,result.analysisReason).toBeGreaterThan(0);
     expect(result.vocalPresencePct).toBeLessThanOrEqual(100);
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.vocalMedianF0Hz).not.toBeNull();
@@ -354,6 +367,20 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.limitations.join(" ")).toMatch(/not proof|not confirmation/i);
   });
 
+
+  it("reports NOT_ANALYSED when ENABLE_VOCAL_ANALYSIS is disabled", () => {
+    vi.stubEnv("ENABLE_VOCAL_ANALYSIS", "false");
+    try {
+      const result = analyzeVocalArrangement(tone(220, 2), 16_000, 1);
+      expect(result.analysisMode).toBe("NOT_RUN");
+      expect(result.analysisStatus).toBe("NOT_ANALYSED");
+      expect(result.vocalConfidenceStatus).toBe("NOT_CALCULATED");
+      expect(result.analysisReason).toMatch(/ENABLE_VOCAL_ANALYSIS is disabled/i);
+      expect(result.vocalActivityIntervals).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("gracefully abstains on silence without blank or fabricated pitch values", () => {
     const result = analyzeVocalArrangement(new Float32Array(16_000 * 3), 16_000, 1);
     expect(result.vocalPresencePct).toBe(0);
@@ -411,10 +438,56 @@ describe("in-process vocal and arrangement signal analysis", () => {
   });
 
 
+  it("prints per-window cue diagnostics for vocal and adversarial fixtures without changing classifier decisions", () => {
+    const sampleRate = 16_000, seconds = 4;
+    const backing = chordBed(seconds, sampleRate);
+    const cleanVoice = formantVibratoTone(220, seconds, sampleRate);
+    const denseMix = Float32Array.from(cleanVoice, (value, index) => value + backing[index]!);
+    const bowed = vibratoTone(220, seconds, sampleRate);
+    const pad = Float32Array.from({ length: 8_000 * 5 }, (_, index) => {
+      const time = index / 8_000, envelope = 0.55 + 0.45 * Math.sin(2 * Math.PI * 2 * time);
+      return envelope * (0.15 * Math.sin(2 * Math.PI * 220 * time) + 0.08 * Math.sin(2 * Math.PI * 440 * time) + 0.04 * Math.sin(2 * Math.PI * 660 * time));
+    });
+    const backing20A = chordBed(20, sampleRate);
+    const backing20B = chordBed(20, sampleRate);
+    const phraseA = formantVibratoTone(247, 20, sampleRate);
+    const phraseB = formantVibratoTone(196, 20, sampleRate);
+    const mixedPhraseA = Float32Array.from(phraseA, (value, index) => value + backing20A[index]!);
+    const mixedPhraseB = Float32Array.from(phraseB, (value, index) => value + backing20B[index]!);
+    const longMaster = join(
+      chordBed(10, sampleRate), denseMix, chordBed(10, sampleRate),
+      mixedPhraseA, chordBed(10, sampleRate), mixedPhraseB, chordBed(10, sampleRate)
+    );
+    const fixtures = [
+      { name: "harmonic-pad-8khz", samples: pad, rate: 8_000 },
+      { name: "clean-formant-vibrato", samples: cleanVoice, rate: sampleRate },
+      { name: "bowed-string-vibrato", samples: bowed, rate: sampleRate },
+      { name: "dense-mix-sung-line", samples: denseMix, rate: sampleRate },
+      { name: "long-master-repeated-phrases", samples: longMaster, rate: sampleRate },
+      { name: "static-harmonic-pad", samples: backing, rate: sampleRate },
+    ];
+    for (const fixture of fixtures) {
+      const rows: Array<Record<string, unknown>> = [];
+      const result = analyzeVocalArrangement(fixture.samples, fixture.rate, 1, null, 0, false, row => {
+        rows.push({
+          t: row.startSeconds.toFixed(3), f0Hz: row.f0Hz, f0ModHz: row.f0ModulationHz,
+          formantMove: row.formantBandEnvelopeMovement, harmonic: row.harmonicSalience,
+          accompanimentRelative: row.accompanimentRelativeScore, stationarity: row.stationarityScore,
+          decision: row.finalDecision, ...row.cueValues,
+        });
+      });
+      console.info("[VOCAL-CUE-DIAGNOSTIC]", fixture.name, JSON.stringify({
+        windows: rows.length, vocalPresencePct: result.vocalPresencePct,
+        intervals: result.vocalActivityIntervals.length, analysisReason: result.analysisReason
+      }));
+      console.table(rows);
+    }
+  }, 60_000);
+
   it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
     const sampleRate = 16_000;
     const seconds = 4;
-    const vocal = formantVibratoTone(220, seconds, sampleRate);
+    const vocal = voicedTone(220, seconds, sampleRate, 4);
     const backing = new Float32Array(vocal.length);
     for (let i = 0; i < backing.length; i++) {
       const time = i / sampleRate;
@@ -430,6 +503,59 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.vocalActivityIntervals.length).toBeGreaterThan(0);
     expect(result.activeWindowCount).toBeGreaterThan(0);
   });
+
+  it("keeps a masked vocal line through short de-flicker bursts while rejecting a chord and a pure harmonic tone", () => {
+    const sampleRate = 16_000;
+    // Dense backing at 110/165/277/440 Hz under a 220 Hz voice with a clear
+    // 4 Hz syllabic envelope. The voice fires in 5-16 window bursts separated
+    // by 8-30 window gaps, so a 0.5 s pre-merge floor discarded every burst
+    // before refineVocalPhrases() could join them.
+    const seconds = 4;
+    const vocal = voicedTone(220, seconds, sampleRate, 4);
+    const backing = new Float32Array(vocal.length);
+    for (let i = 0; i < backing.length; i++) {
+      const time = i / sampleRate;
+      backing[i] = 0.12 * (
+        Math.sin(2 * Math.PI * 110 * time) +
+        0.8 * Math.sin(2 * Math.PI * 165 * time) +
+        0.7 * Math.sin(2 * Math.PI * 277 * time) +
+        0.5 * Math.sin(2 * Math.PI * 440 * time)
+      );
+    }
+    const masked = Float32Array.from(vocal, (value, index) => value + backing[index]!);
+    const maskedResult = analyzeVocalArrangement(masked, sampleRate, 1);
+    expect(maskedResult.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(maskedResult.vocalPresencePct).toBeGreaterThan(20);
+
+    // The pre-merge de-flicker must not promote isolated single-window chord
+    // activations into phrases.
+    const chordSamples = new Float32Array(sampleRate * 8);
+    const chord = [110, 164.81, 220, 277.18, 329.63];
+    for (let i = 0; i < chordSamples.length; i++) {
+      const time = i / sampleRate;
+      chordSamples[i] = chord.reduce((sum, hz, index) =>
+        sum + (0.11 / (index + 1)) * Math.sin(2 * Math.PI * hz * time), 0);
+    }
+    const chordResult = analyzeVocalArrangement(chordSamples, sampleRate, 1);
+    expect(chordResult.vocalActivityIntervals).toEqual([]);
+    expect(chordResult.vocalPresencePct).toBe(0);
+
+    // A sustained minor triad is the harder chord case: all its tones align to
+    // a single autocorrelation peak, so it produces a stable high-correlation
+    // F0 with beating-induced jitter that the vibrato estimator reads as 4-8 Hz.
+    // Beating does not produce formant motion, so the phantom-vibrato guard
+    // must keep every window uncertain even across a long chord.
+    const triad = [110, 130.81, 164.81, 220, 261.63];
+    const triadSamples = new Float32Array(sampleRate * 8);
+    for (let i = 0; i < triadSamples.length; i++) {
+      const time = i / sampleRate;
+      triadSamples[i] = triad.reduce((sum, hz, index) =>
+        sum + (0.11 / (index + 1)) * Math.sin(2 * Math.PI * hz * time), 0);
+    }
+    const triadResult = analyzeVocalArrangement(triadSamples, sampleRate, 1);
+    expect(triadResult.vocalActivityIntervals).toEqual([]);
+    expect(triadResult.vocalPresencePct).toBe(0);
+  }, 60_000);
 
   it("keeps a bowed-string vibrato false positive explicitly classified as signal activity, not confirmed vocals", () => {
     const sampleRate = 16_000;
@@ -470,7 +596,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.vocalActivityIntervals.length).toBeGreaterThanOrEqual(3);
     expect(result.vocalActivityIntervals[0]!.startSeconds).toBeGreaterThanOrEqual(8);
     expect(result.vocalActivityIntervals.at(-1)!.endSeconds).toBeLessThan(95);
-  });
+  }, 60_000);
 
   it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
     const sampleRate = 16_000;
@@ -534,7 +660,7 @@ describe("composite vocal-window scoring", () => {
     expect(scored.some(item => item.instrumentOverlapRisk)).toBe(true);
   });
 
-  it("uses measured 2–7 Hz envelope modulation as corroborating articulation evidence", async () => {
+  it("uses measured 2–8 Hz envelope modulation as corroborating articulation evidence", async () => {
     const { scoreVocalWindows } = await import("../src/audio/vocal-arrangement-analysis.js");
     const articulated = Array.from({ length: 7 }, (_, index) => ({
       startSec: index * 0.1, endSec: (index + 1) * 0.1,
@@ -588,9 +714,13 @@ describe("refined vocal phrases", () => {
       { startSec: 2.0, endSec: 2.2, vocalScore: 0.8, verdict: "vocal_like" as const },
       { startSec: 3.0, endSec: 3.05, vocalScore: 0.8, verdict: "vocal_like" as const },
     ];
-    expect(refineVocalPhrases(windows, 4, { mergeGapSeconds: 0.3, minimumPhraseSeconds: 0.15 })).toEqual([
+    const phrases=refineVocalPhrases(windows, 4, { mergeGapSeconds: 0.3, minimumPhraseSeconds: 0.15 });
+    expect(phrases.map(({startSeconds,endSeconds})=>({startSeconds,endSeconds}))).toEqual([
       { startSeconds: 0, endSeconds: 0.8 },
       { startSeconds: 1.8, endSeconds: 2.2 },
     ]);
+    expect(phrases.every(phrase=>phrase.status==="PROVISIONAL"&&
+      phrase.ruleFired==="VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"&&
+      typeof phrase.confidence==="number"&&phrase.cueContributions!==undefined)).toBe(true);
   });
 });

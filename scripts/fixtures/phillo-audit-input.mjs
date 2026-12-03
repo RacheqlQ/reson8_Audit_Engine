@@ -6016,3 +6016,38 @@ export const philloAuditInput = {
     "periodicityActivityRatio": 0.4004
   }
 };
+/* Synthetic fixture-only evidence annotations for renderer contract tests; not production measurements. */
+const philloFixtureCueContributions = {
+  stem: 0, f0: 0.72, formant: 0.68, syllabic: 0.61,
+  consonant: 0.24, stereo: 0.66, instrumentCounterEvidence: 0.14
+};
+philloAuditInput.vocalAndSectionPageData = {
+  ...philloAuditInput.vocalAndSectionPageData,
+  analysisMode: "MIXED_MASTER_ONLY",
+  vocalConfidenceStatus: "PROVISIONAL",
+  arrangementForm: { status: "NOT_VERSE_CHORUS", reason: "Synthetic fixture repeats do not establish a verse/chorus form." },
+  identityAssessment: { leadBacking: "NOT_ASSESSED", singerCount: "NOT_ASSESSED", delivery: "NOT_ASSESSED" },
+  frameCueContributions: philloAuditInput.vocalAndSectionPageData.vocalActivityIntervals.map((interval, index) => ({
+    startSeconds: interval.startSeconds, endSeconds: interval.endSeconds,
+    verdict: "vocal_like", activeFamilies: ["f0", "formant", "syllabic"],
+    cues: philloFixtureCueContributions, fixtureIndex: index
+  })),
+  vocalActivityIntervals: philloAuditInput.vocalAndSectionPageData.vocalActivityIntervals.map((interval, index) => ({
+    ...interval, cueContributions: philloFixtureCueContributions,
+    ruleFired: "FIXTURE_VITERBI_TWO_CUE_FAMILIES_" + (index + 1)
+  })),
+  inferredSections: philloAuditInput.vocalAndSectionPageData.inferredSections.map((section, index) => {
+    const label = String(section.label ?? "");
+    const clusterId = /^Verse/i.test(label) ? "fixture-verse" : /^Chorus/i.test(label) ? "fixture-chorus" : null;
+    return {
+      ...section, clusterId, similarityScore: clusterId ? 0.92 : null,
+      ruleFired: "FIXTURE_SECTION_BOUNDARY_" + (index + 1),
+      confidence: 0.62, status: "PROVISIONAL",
+      reason: "Synthetic renderer fixture only; not an external measured claim."
+    };
+  }),
+  detectedTransitions: philloAuditInput.vocalAndSectionPageData.detectedTransitions.map((transition, index) => ({
+    ...transition, ruleFired: "FIXTURE_TRANSITION_RULE_" + (index + 1),
+    evidenceRef: "fixture:phillo:transition:" + (index + 1), confidence: 0.62, status: "PROVISIONAL"
+  }))
+};

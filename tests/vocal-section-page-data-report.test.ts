@@ -16,15 +16,26 @@ function voicedMaster(seconds = 5, sampleRate = 16_000): Float32Array {
   return samples;
 }
 
+const testCueEvidence = {
+  cueContributions: { stem: 0, f0: 0.8, formant: 0.75, syllabic: 0.65, consonant: 0.2, stereo: 0.7, instrumentCounterEvidence: 0.1 },
+  ruleFired: "TEST_VITERBI_TWO_CUE_FAMILIES",
+};
+const testSectionEvidence = {
+  ruleFired: "TEST_SECTION_RULE", confidence: 0.7, status: "PROVISIONAL",
+  reason: "Synthetic test fixture evidence.", clusterId: null, similarityScore: null,
+};
+const testTransitionEvidence = {
+  ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
+};
 describe("canonical arrangement section labels", () => {
   it("keeps only the final closing section labelled Final Chorus", () => {
     const sections = normalizeArrangementSections([
-      { label: "Intro", startSeconds: 0, endSeconds: 8 },
-      { label: "Chorus", startSeconds: 8, endSeconds: 24 },
-      { label: "Final Chorus", startSeconds: 24, endSeconds: 40 },
-      { label: "Bridge", startSeconds: 40, endSeconds: 52 },
-      { label: "Final Chorus", startSeconds: 52, endSeconds: 68 },
-      { label: "Outro", startSeconds: 68, endSeconds: 76 },
+      { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 8, endSeconds: 24, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 24, endSeconds: 40, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 40, endSeconds: 52, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 52, endSeconds: 68, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 68, endSeconds: 76, ...testSectionEvidence },
     ]);
     expect(sections.filter(section => section.label === "Final Chorus")).toHaveLength(1);
     expect(sections.map(section => section.label)).toEqual([
@@ -97,8 +108,9 @@ describe("vocal and section timeline normalization", () => {
     const intervals = Array.from({ length: 10 }, (_, index) => ({
       startSeconds: index * 3,
       endSeconds: index * 3 + 1,
+      ...testCueEvidence,
     }));
-    const sections = [{ label: "Verse 1", startSeconds: 0, endSeconds: 30 }];
+    const sections = [{ label: "Verse 1", startSeconds: 0, endSeconds: 30, ...testSectionEvidence }];
     expect(normalizeVocalPhrases(intervals, sections)).toHaveLength(10);
     expect(normalizeVocalPhrases(intervals, sections).map(item => item.startSeconds))
       .toEqual(intervals.map(item => item.startSeconds));
@@ -110,6 +122,7 @@ describe("vocal and section timeline normalization", () => {
       startSeconds: index * 8,
       endSeconds: (index + 1) * 8,
       provisional: true,
+      ...testSectionEvidence,
     }));
     const normalized = normalizeArrangementSections(sections);
     expect(normalized).toHaveLength(11);
@@ -123,8 +136,11 @@ describe("vocal and section timeline normalization", () => {
       label: "Section " + (index + 1),
       startSeconds: index * 8,
       endSeconds: (index + 1) * 8,
+      ...testSectionEvidence,
     }));
-    const transitions = normalizeTransitions([], sections);
+    const transitions = normalizeTransitions(sections.slice(1).map((section,index)=>({
+      id:"T"+(index+1),timestampSeconds:section.startSeconds, ...testTransitionEvidence, evidenceRef:"test:T"+(index+1)
+    })), sections);
     expect(transitions).toHaveLength(10);
     expect(transitions.map(item => item.timestampSeconds))
       .toEqual(sections.slice(1).map(item => item.startSeconds));
