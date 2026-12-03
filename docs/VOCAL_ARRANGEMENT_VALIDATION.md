@@ -20,6 +20,36 @@ Synthetic fixtures are useful for repeatability but cannot stand in for real per
 
 The generated speech-like case is only a modulation stress test. It is not a validated rap, spoken-word, or language-recognition test.
 
+## Provisional secondary-source reference (Human Nature)
+
+`scripts/fixtures/human-nature-reference-arrangement.mjs` records the published
+song form of Michael Jackson's "Human Nature" as a **provisional, secondary-source
+reference**: Intro, Verse 1, Verse 2, Chorus 1, Verse 3, Chorus 2, Interlude,
+Verse 5, Chorus 3, Outro. It comes from a published chord transcription
+(chordog.com/tabs/31633, retrieved 2026-12-03) with album duration and production
+facts cross-checked against Wikipedia.
+
+This reference is **not** a human annotation of a submitted master:
+
+- It has **no boundary timestamps** — the sources publish no timings, so no
+  boundary precision/recall can be scored against it.
+- It has **one reviewer**, not the independent consensus the acceptance gates
+  require. The source labels the post-interlude verse "Verse 5" with no
+  "Verse 4"; that inconsistency is preserved, not silently corrected.
+- It must **never** be injected into production report labels. A published
+  chord chart is not evidence measured from the uploaded recording; doing so
+  would be exactly the hard-coded label the acceptance criteria forbid.
+
+`tests/human-nature-reference-arrangement.test.ts` checks the fixture's
+integrity and provenance, and verifies that the real `assignSectionLabels()`
+function can recover verse/chorus/intro/outro families from measured-style
+window evidence shaped like the documented structure. That is an engine
+capability regression, **not** proof of accuracy on the commercial recording.
+
+To reach the release gate below, add rights-cleared audio plus independent
+human section annotations with timings for this track and at least one other
+musical structure.
+
 ## Real-recording acceptance set (manual, rights-cleared masters)
 
 Populate this set with user-supplied or otherwise rights-cleared audio. Do not commit commercial recordings or stems to the repository without permission. Use at least two independently reviewed tracks per row before making genre-wide claims.
