@@ -83,6 +83,18 @@ describe("PDF text normalization regressions", () => {
     expect(normalizePdfText("1.33?kHz; Nov?29 vs. Nov?30; distri distribution; Tums possible"))
       .toBe("1.33 kHz; Nov 29 vs. Nov 30; distribution; Turns possible");
   });
+
+  it("spells out mathematical and arrow glyphs instead of replacing them with question marks", () => {
+    const normalized = normalizePdfText("RETAINS ≥ 0.90 · DROPS < 0.75 · FROM → TO · Δ ENERGY · p5 → 0 / p95 → 5 · ★ path");
+    expect(normalized).toBe("RETAINS >= 0.90 · DROPS < 0.75 · FROM -> TO · DELTA ENERGY · p5 -> 0 / p95 -> 5 · * path");
+    expect(normalized).not.toContain("?");
+  });
+
+  it("normalizes narrow no-break spaces so provider copy does not render as question marks", () => {
+    const normalized = normalizePdfText("8–10\u202FkHz; ~4\u202Fmin; 1.33\u202FkHz; A\u2060&B");
+    expect(normalized).toBe("8-10 kHz; ~4 min; 1.33 kHz; A &B");
+    expect(normalized).not.toContain("?");
+  });
 });
 
 describe("Page 8 dual energy contour model", () => {
@@ -1164,6 +1176,29 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     expect(panel?.rows[1]?.value).toBe(summary.riskCount);
     expect(summary.strengthCount).toBeGreaterThan(0);
     expect(summary.riskCount).toBeGreaterThan(0);
+  });
+
+  it("reconciles an undetermined-vocal risk when cue-backed vocal activity is persisted", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment.risks = ["Vocal presence is undetermined due to signal-only diagnostics."];
+    const frames = Array.from({ length: 4 }, () => ({ cues: { f0: 0.8, formant: 0.6 } }));
+    input.vocalAndSectionPageData = {
+      ...(input.vocalAndSectionPageData ?? {}),
+      analysisMode: "MIXED_MASTER_ONLY",
+      frameCueContributions: frames,
+      vocalPresencePct: 90.1,
+    };
+    const summary = reportV2Render.buildStrengthRiskSummary(input);
+    expect(summary.risks).toHaveLength(1);
+    expect(summary.risks[0]).toContain("vocal-like activity in 90.1% of windows");
+    expect(summary.risks[0]).not.toMatch(/undetermined/i);
+    expect(summary.risks[0]).toContain("voice identity is not confirmed");
+
+    // Without persisted cue evidence the provider's undetermined wording stays.
+    const noCue = structuredClone(input) as any;
+    noCue.vocalAndSectionPageData = {};
+    const guarded = reportV2Render.buildStrengthRiskSummary(noCue);
+    expect(guarded.risks[0]).toMatch(/undetermined/i);
   });
 });
 

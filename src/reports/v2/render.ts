@@ -50,6 +50,9 @@ export function normalizePdfText(value:string):string {
  return value
   .replace(/[\u2018\u2019]/g,"'")
   .replace(/[\u201c\u201d]/g,'"')
+  // Narrow no-break and word-joiner spaces are invisible but outside Latin-1;
+  // without this they reach the lossy catch-all below and render as '?'.
+  .replace(/[\u00A0\u202F\u2060]/g," ")
   .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g,"-")
   .replace(/([A-Za-z])\?([A-Za-z])/g,"$1-$2")
   .replace(/\?(?=\s+[A-Z])/g,".")
@@ -73,7 +76,15 @@ export function normalizePdfText(value:string):string {
   .replace(/\bpossible:\s*([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"Provisional: $1")
   .replace(/\u2026/g,".")
   .replace(/\.{3,}/g,".")
+  // Glyphs outside the report font's Latin-1 coverage must be spelled out
+  // before the lossy catch-all below turns them into '?'. Keep arrows and
+  // comparison symbols readable in the rasterised/A&R pages.
+  .replace(/≥/g,">=").replace(/≤/g,"<=").replace(/≠/g,"!=")
   .replace(/→|⇒|➜/g,"->")
+  .replace(/←|⇐/g,"<-")
+  .replace(/[×]/g,"x").replace(/[÷]/g,"/")
+  .replace(/Δ/g,"DELTA").replace(/★|☆/g,"*")
+  .replace(/±/g,"+/-")
   .replace(/\b(a)\s+\1\b/gi,"$1")
   .replace(/\buploaded mas\b/gi,"uploaded master")
   .replace(/True peak violation of ([+-]?\d+(?:\.\d+)?) dBFS/gi,"True peak measures +$1 dBFS; compare against the -1.0 dBTP delivery target")
@@ -684,8 +695,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
   provenance:originalAvailable
    ?"Measured timestamped energy from the uploaded master; proposed arc remains a separate provisional hypothesis. "+
     (sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
-     ?"3 s RMS window · 0.5 s hop · RMS-normalised to −18 dBFS · p5 → 0 / p95 → 5 (clipped). Proposed arc rules: measured section means; verse/pre-chorus/chorus build; bridge release; final chorus ≥ strongest earlier chorus; no pre-final collapse; outro decay."
-     :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 → 0 / p95 → 5 (clipped); not reprocessed from source PCM.")
+     ?"3 s RMS window · 0.5 s hop · RMS-normalised to -18 dBFS · p5 -> 0 / p95 -> 5 (clipped). Proposed arc rules: measured section means; verse/pre-chorus/chorus build; bridge release; final chorus >= strongest earlier chorus; no pre-final collapse; outro decay."
+     :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 -> 0 / p95 -> 5 (clipped); not reprocessed from source PCM.")
    :"No persisted timestamped measured master-energy series.",
   transitions
  };
@@ -878,10 +889,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawText("Measured from the master",{x:x+12,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.teal,opacity:.35,borderColor:C.teal,borderWidth:.8});
  page.drawText("Proposed (provisional)",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
- page.drawText(model.provenance,{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
+ page.drawText(normalizePdfText(model.provenance),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
  const tableTitleY=legendY-23;
- page.drawText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75",{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
- const headers=[["TRANSITION",0],["FROM → TO",42],["TIME",214],["Δ ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
+ page.drawText(normalizePdfText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
+ const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
  const rows=model.transitions.transitions.slice(0,10),rowStart=tableTitleY-21;
  rows.forEach((item,index)=>{
@@ -889,9 +900,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:8,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" RETAINS":retention<.75?" DROP":" MID");
   const carry=item.carriesEnergyToEnd?"YES":"—";
-  const marker=model.transitions.winningPath.includes(item.id)?"★ ":"";
+  const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
   const values=[
-   [marker+item.id,0],[item.fromLabel+" → "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
+   [marker+item.id,0],[item.fromLabel+" -> "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
    [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),260],[retentionLabel,319],[carry,385]
   ];
   values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:4.5,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
@@ -1308,6 +1319,20 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const strengths=reconciledAssessmentItems(clean(assessment.strengths)),risks=reconciledAssessmentItems(clean(assessment.risks));
+ // Provider risk copy can claim vocal presence is undetermined while the same
+ // report's page 3 carries measured, cue-backed vocal-like activity. Reconcile
+ // that contradiction only when persisted cue evidence exists; never invent a
+ // presence claim when the audio analysis is absent or still undetermined.
+ const audio=rec(input.sonicDna),vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
+ if(hasPersistedVocalCueEvidence(vocal)){
+  const presence=typeof vocal.vocalPresencePct==="number"&&Number.isFinite(vocal.vocalPresencePct)?Number(vocal.vocalPresencePct).toFixed(1):null;
+  const reconciled=presence
+   ?"Mixed-master cue evidence reports vocal-like activity in "+presence+"% of windows; voice identity is not confirmed without stem separation or a human listening review."
+   :"Mixed-master cue evidence reports vocal-like activity; voice identity is not confirmed without stem separation or a human listening review.";
+  for(let index=0;index<risks.length;index++){
+   if(/vocal presence (?:is|remains) undetermined/i.test(risks[index]!))risks[index]=reconciled;
+  }
+ }
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
@@ -1639,7 +1664,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
- const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":hasCueEvidence?"MIXED-MASTER ONLY · ESTIMATED":"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
+ const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":hasCueEvidence?"MIXED-MASTER ONLY · PROVISIONAL":"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
  page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,4.8)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:4.8,font:fonts.bold,color:C.white});
  const headingY=top-44;
@@ -2233,8 +2258,11 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    }
    const metricTop=H-(data.headlineScore!==null?420:320),width=(W-2*M-16)/3;
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
-   const summary=spec.lines?.[2]??"Executive summary not supplied.";
-   const next=spec.lines?.[3]??"Recommended next step not supplied.";
+   const summary=spec.lines?.[2]??("Executive summary: "+buildExecutiveSummary(input,data));
+   // A provider can leave the persisted next-action line out entirely. Derive
+   // the fallback from the same builder that produced the cover so the PDF
+   // never prints a "not supplied" placeholder next to an actual recommendation.
+   const next=spec.lines?.[3]??buildNextActionLine(input);
    const summaryTop=metricTop-Math.max(130,metricHeight+20);
    card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
     summary.replace(/^Executive summary:\s*/,""),
