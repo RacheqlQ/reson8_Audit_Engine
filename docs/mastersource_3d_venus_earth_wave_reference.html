@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mastersource Container — Reson8 3D Venus-Earth Wave Mesh</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080a0d;
+      --line-strong: #343c45;
+      --accent: #d9ff4f;
+      --accent-soft: rgba(217, 255, 79, 0.08);
+      --muted: #8e98a3;
+      --text: #f2f4f5;
+      --muted-2: #626c77;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 622px;
+      height: 315px;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    .dropzone {
+      position: relative;
+      width: 622px;
+      height: 315px;
+      border: 1px dashed var(--line-strong);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.024), transparent 55%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 180ms ease, background-color 180ms ease;
+      overflow: hidden;
+    }
+
+    .dropzone::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.035);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus-within,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      outline: none;
+    }
+
+    .dropzone input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #wave-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .scrim {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 42% 46% at 50% 50%, rgba(8, 10, 13, 0.58) 0%, rgba(8, 10, 13, 0.22) 65%, rgba(8, 10, 13, 0) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .drop-content {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+    }
+
+    .drop-icon {
+      width: 54px;
+      height: 54px;
+      border: 1px solid var(--line-strong);
+      background: rgba(8, 10, 13, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      margin-bottom: 18px;
+      transition: border-color 180ms ease, transform 180ms ease;
+    }
+
+    .dropzone:hover .drop-icon,
+    .dropzone.dragover .drop-icon {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .drop-icon span {
+      width: 3px;
+      background: var(--muted);
+      display: block;
+      transition: transform 180ms ease;
+    }
+
+    .drop-icon span:nth-child(1) { height: 13px; }
+    .drop-icon span:nth-child(2) { height: 24px; background: var(--accent); }
+    .drop-icon span:nth-child(3) { height: 17px; }
+
+    .drop-copy strong {
+      display: block;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .drop-copy span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    .drop-copy u {
+      color: var(--text);
+      text-underline-offset: 3px;
+    }
+
+    .drop-note {
+      color: var(--muted-2);
+      font-size: 10px;
+      margin-top: 26px;
+      letter-spacing: 0.01em;
+    }
+
+    .loaded-badge {
+      display: none;
+      margin-top: 10px;
+      padding: 3px 8px;
+      border: 1px solid rgba(217, 255, 79, 0.45);
+      background: rgba(217, 255, 79, 0.1);
+      color: var(--accent);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+
+    .dropzone.has-file .loaded-badge {
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <label class="dropzone" id="mastersource-dropzone" for="audioFile" tabindex="0">
+    <input
+      id="audioFile"
+      type="file"
+      accept="audio/mpeg,audio/wav,audio/x-wav,audio/flac,audio/aac,audio/ogg,audio/mp4,audio/x-m4a"
+    />
+
+    <canvas id="wave-canvas" aria-hidden="true"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
+
+    <div class="drop-content">
+      <div class="drop-icon" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="drop-copy">
+        <strong id="drop-title">Drop a master here</strong>
+        <span id="drop-sub">
+          or <u>browse from your device</u>
+        </span>
+      </div>
+      <div class="loaded-badge" id="loaded-badge"></div>
+      <div class="drop-note" id="drop-note">
+        The uploaded master is the source of measured Sonic DNA.
+      </div>
+    </div>
+  </label>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('wave-canvas');
+      const ctx = canvas.getContext('2d');
+      const dropzone = document.getElementById('mastersource-dropzone');
+      const fileInput = document.getElementById('audioFile');
+      const dropTitle = document.getElementById('drop-title');
+      const dropSub = document.getElementById('drop-sub');
+      const loadedBadge = document.getElementById('loaded-badge');
+
+      const W = 622;
+      const H = 315;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.scale(dpr, dpr);
+
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // 3D Front-Facing Wave Mesh Grid (fills 100% of 622x315 frame)
+      const COLS = 64;
+      const ROWS = 32;
+      const SPAN_X = 3.55;
+      const SPAN_Y = 1.85;
+
+      let simTime = 0.75;
+      let lastTimestamp = null;
+      let hoverBoost = 0;
+      let isHovered = false;
+      let hasFile = false;
+
+      function easeInOutCubic(x) {
+        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      }
+
+      // Smoothly proportioned upright '8' starting from single origin (0, 0) at theta = 0
+      function eightPoint(theta) {
+        return {
+          x: 0.40 * Math.sin(2 * theta),
+          y: -0.60 * Math.sin(theta)
+        };
+      }
+
+      // Smooth Gaussian ridge along the traced portion of the '8'
+      function tracedEightRidge(nx, ny, progress) {
+        const samples = 56;
+        const maxTheta = Math.max(0.015, progress * Math.PI);
+        let minDistSq = 999;
+
+        for (let i = 0; i <= samples; i++) {
+          const th = (i / samples) * maxTheta;
+          const pE = eightPoint(th);
+          const dE = (nx - pE.x) * (nx - pE.x) + (ny - pE.y) * (ny - pE.y);
+          if (dE < minDistSq) minDistSq = dE;
+
+          const pV = eightPoint(-th);
+          const dV = (nx - pV.x) * (nx - pV.x) + (ny - pV.y) * (ny - pV.y);
+          if (dV < minDistSq) minDistSq = dV;
+        }
+        return Math.exp(-minDistSq / 0.0115);
+      }
+
+      // Front-facing 3D perspective projection (+z extrudes toward viewer)
+      function project(x, y, z) {
+        const cameraDist = 2.6;
+        const fz = Math.max(0.8, cameraDist - z);
+        const fov = 470;
+        const scale = fov / fz;
+        return {
+          sx: W * 0.5 + x * scale,
+          sy: H * 0.5 + y * scale
+        };
+      }
+
+      function renderFrame(time) {
+        ctx.clearRect(0, 0, W, H);
+
+        const targetBoost = (isHovered || hasFile) ? 1 : 0;
+        hoverBoost += (targetBoost - hoverBoost) * 0.06;
+
+        // Smooth 9-second cycle: 5.4s eased trace -> 2.4s luminous hold -> 1.2s graceful dissolve
+        const cycleDuration = 9.0;
+        const rawPhase = (time % cycleDuration) / cycleDuration;
+        let progress = 1;
+        let cycleAlpha = 1;
+
+        if (rawPhase < 0.60) {
+          progress = easeInOutCubic(rawPhase / 0.60);
+          cycleAlpha = Math.min(1, rawPhase / 0.06); // Smooth fade-in from origin
+        } else if (rawPhase < 0.86) {
+          progress = 1;
+          cycleAlpha = 1;
+        } else {
+          progress = 1;
+          cycleAlpha = 1 - easeInOutCubic((rawPhase - 0.86) / 0.14);
+        }
+
+        // Both planets start at (0,0) and glide smoothly along opposite lobes
+        const earthPos = eightPoint(progress * Math.PI);
+        const venusPos = eightPoint(-progress * Math.PI);
+
+        // Compute 3D mesh vertices filling the entire intake frame
+        const grid = [];
+        for (let r = 0; r < ROWS; r++) {
+          const row = [];
+          const v = (r / (ROWS - 1)) * 2 - 1;
+          const y = v * (SPAN_Y * 0.5);
+          for (let c = 0; c < COLS; c++) {
+            const u = (c / (COLS - 1)) * 2 - 1;
+            const x = u * (SPAN_X * 0.5);
+
+            const dE = Math.hypot(x - earthPos.x, y - earthPos.y);
+            const dV = Math.hypot(x - venusPos.x, y - venusPos.y);
+
+            const waveE = Math.sin(dE * 6.5 - time * 2.4) * Math.exp(-dE * 1.05) * 0.13 * cycleAlpha;
+            const waveV = Math.sin(dV * 8.5 - time * 3.1) * Math.exp(-dV * 1.15) * 0.12 * cycleAlpha;
+            const ambientWave = Math.sin(x * 2.0 + time * 0.9) * Math.cos(y * 2.2 - time * 0.8) * 0.032;
+
+            const ridge = tracedEightRidge(x, y, progress) * cycleAlpha;
+            const z = waveE + waveV + ambientWave + ridge * (0.28 + hoverBoost * 0.15);
+
+            const p = project(x, y, z);
+            row.push({
+              sx: p.sx,
+              sy: p.sy,
+              energy: Math.min(1, ridge + (Math.abs(waveE) + Math.abs(waveV)) * 1.05),
+              ridge: ridge
+            });
+          }
+          grid.push(row);
+        }
+
+        // 1. Perpendicular wave mesh lines (lower opacity than the '8' being formed)
+        ctx.lineWidth = 0.75;
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const curr = grid[r][c];
+
+            if (c < COLS - 1) {
+              const right = grid[r][c + 1];
+              const isEight = curr.ridge > 0.34 || right.ridge > 0.34;
+              if (isEight) {
+                const e = Math.max(curr.ridge, right.ridge);
+                ctx.strokeStyle = `rgba(217, 255, 79, ${(0.25 + e * 0.55) * cycleAlpha})`;
+              } else {
+                const e = Math.max(curr.energy, right.energy);
+                ctx.strokeStyle = `rgba(142, 152, 163, ${0.10 + e * 0.15})`;
+              }
+              ctx.beginPath();
+              ctx.moveTo(curr.sx, curr.sy);
+              ctx.lineTo(right.sx, right.sy);
+              ctx.stroke();
+            }
+
+            if (r < ROWS - 1) {
+              const down = grid[r + 1][c];
+              const isEight = curr.ridge > 0.34 || down.ridge > 0.34;
+              if (isEight) {
+                const e = Math.max(curr.ridge, down.ridge);
+                ctx.strokeStyle = `rgba(217, 255, 79, ${(0.22 + e * 0.52) * cycleAlpha})`;
+              } else {
+                const e = Math.max(curr.energy, down.energy);
+                ctx.strokeStyle = `rgba(142, 152, 163, ${0.09 + e * 0.14})`;
+              }
+              ctx.beginPath();
+              ctx.moveTo(curr.sx, curr.sy);
+              ctx.lineTo(down.sx, down.sy);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // 2. Perpendicular synodic connector line between the two planets
+        const pEarth = project(earthPos.x, earthPos.y, 0.30 * cycleAlpha);
+        const pVenus = project(venusPos.x, venusPos.y, 0.30 * cycleAlpha);
+        ctx.save();
+        ctx.strokeStyle = `rgba(242, 244, 245, ${0.22 * cycleAlpha})`;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pEarth.sx, pEarth.sy);
+        ctx.lineTo(pVenus.sx, pVenus.sy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 3. Smooth high-res dual-pass '8' path in sync with the two planets
+        const traceSteps = 160;
+        const maxTh = progress * Math.PI;
+        const zTrace = 0.32 * cycleAlpha;
+
+        function strokeEightLobe(sign) {
+          ctx.beginPath();
+          for (let i = 0; i <= traceSteps; i++) {
+            const th = sign * (i / traceSteps) * maxTh;
+            const pt = eightPoint(th);
+            const proj = project(pt.x, pt.y, zTrace);
+            if (i === 0) ctx.moveTo(proj.sx, proj.sy);
+            else ctx.lineTo(proj.sx, proj.sy);
+          }
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Soft outer bloom pass
+        ctx.strokeStyle = `rgba(217, 255, 79, ${0.20 * cycleAlpha})`;
+        ctx.lineWidth = 6.5;
+        strokeEightLobe(1);
+        strokeEightLobe(-1);
+
+        // Crisp core '8' pass
+        ctx.strokeStyle = `rgba(217, 255, 79, ${0.95 * cycleAlpha})`;
+        ctx.lineWidth = 2.0;
+        strokeEightLobe(1);
+        strokeEightLobe(-1);
+        ctx.restore();
+
+        // 4. Earth & Venus orbital bodies
+        ctx.fillStyle = `rgba(242, 244, 245, ${0.95 * cycleAlpha})`;
+        ctx.beginPath();
+        ctx.arc(pEarth.sx, pEarth.sy, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(217, 255, 79, ${cycleAlpha})`;
+        ctx.beginPath();
+        ctx.arc(pVenus.sx, pVenus.sy, 4.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(217, 255, 79, ${0.42 * cycleAlpha})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(pVenus.sx, pVenus.sy, 8.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function animate(now) {
+        if (lastTimestamp === null) lastTimestamp = now;
+        const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
+        lastTimestamp = now;
+        const speed = (isHovered || hasFile) ? 1.35 : 1.0;
+        simTime += dt * speed;
+        renderFrame(simTime);
+        requestAnimationFrame(animate);
+      }
+
+      if (prefersReducedMotion) {
+        renderFrame(6.0);
+      } else {
+        requestAnimationFrame(animate);
+      }
+
+      // Dropzone Interaction
+      dropzone.addEventListener('mouseenter', () => { isHovered = true; });
+      dropzone.addEventListener('mouseleave', () => { isHovered = false; });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('dragover');
+          isHovered = true;
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+          isHovered = false;
+        });
+      });
+
+      function handleFile(file) {
+        if (!file) return;
+        hasFile = true;
+        dropzone.classList.add('has-file');
+        const mb = (file.size / (1024 * 1024)).toFixed(2);
+        dropTitle.textContent = 'Master staged for Sonic DNA';
+        dropSub.innerHTML = 'Drop another file or <u>browse to replace</u>';
+        loadedBadge.textContent = `${file.name} · ${mb} MB`;
+      }
+
+      dropzone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        handleFile(file);
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        handleFile(file);
+      });
+    })();
+  </script>
+</body>
+</html>
