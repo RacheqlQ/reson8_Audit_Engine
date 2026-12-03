@@ -92,7 +92,7 @@ function synthVocoder(duration = 8) {
   const output = new Float32Array(carrier.length);
   for (let index = 0; index < output.length; index++) {
     const envelope = Math.min(1, Math.abs(modulator[index] ?? 0) * 7);
-    output[index] = carrier[index]! * (0.18 + 0.82 * envelope);
+    output[index] = (carrier[index] ?? 0) * (0.18 + 0.82 * envelope);
   }
   return output;
 }
@@ -131,7 +131,7 @@ function resampleLinear(samples, fromRate, toRate) {
     const left = Math.min(samples.length - 1, Math.floor(position));
     const right = Math.min(samples.length - 1, left + 1);
     const fraction = position - left;
-    output[index] = samples[left]! * (1 - fraction) + samples[right]! * fraction;
+    output[index] = (samples[left] ?? 0) * (1 - fraction) + (samples[right] ?? 0) * fraction;
   }
   return output;
 }
