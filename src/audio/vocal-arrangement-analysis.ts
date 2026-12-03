@@ -521,7 +521,7 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       coherentPitchMotion&&localContrastMotion>=.65&&flux>=.03&&
       (directMod>=.18||localMidSwing>=.12)&&spectralBandMotion>=.25;
     const pitchShapeCorroboration=f0InRegister&&coherentPitchMotion&&
-      (spectralShapeMotion>=.3||spectralBandMotion>=.25);
+      (spectralShapeMotion>=.18||(spectralBandMotion>=.25&&(directMod>=.12||localMidSwing>=.12)));
     const corroboratedArticulation=directMod>=.18||pitchShapeCorroboration||contrastFormantMotion;
     let instrumentPenalty=0;
     if(lowFlux&&lowModulation&&steadyEnvelope&&!corroboratedArticulation)instrumentPenalty+=.28*clamp(harmonicity+.25,0,1);
@@ -1397,7 +1397,7 @@ export function analyzeVocalArrangement(
   }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like"||scored[index]!.verdict==="voice_like";
   
-  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like"||scored[index]?.verdict==="voice_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
+  const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
   const intervals=refineVocalPhrases(scored.filter(item=>item.verdict==="vocal_like"),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
@@ -1446,6 +1446,7 @@ export function analyzeVocalArrangement(
    reason:(hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted.")+
     (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated.":" Feature perturbation agreement: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
   const activityDetected = signalActivityWindowCount > 0;
+  const silenceOrInsufficientEnergy = windows.length > 0 && windows.every(window => window.rmsDbfs <= -80);
   return {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
@@ -1473,10 +1474,12 @@ export function analyzeVocalArrangement(
     detectedTransitions: arrangement.transitions,
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: (voiceWindowCount>0
-       ? "MIXED_MASTER_ONLY / PROVISIONAL. VOICE intervals met the two-independent-cue gate; frame-level cue contributions are persisted, but no vocal stem was available and this is not a calibrated probability of human vocals."
+       ? "MIXED_MASTER_ONLY / PROVISIONAL. VOICE intervals met the two-independent-cue gate; frame-level cue contributions are persisted, but no vocal stem was available."
        : uncertainWindowCount>0
-         ? "MIXED_MASTER_ONLY / ESTIMATED. Voice-like or instrument-overlap windows are uncertain and are not counted as confirmed vocal presence; no vocal stem was available."
-         : "MIXED_MASTER_ONLY / ESTIMATED. No independent vocal cue families were established; no vocal stem was available.")+
+         ? "MIXED_MASTER_ONLY / PROVISIONAL. Voice-like or instrument-overlap windows are uncertain and are not counted as confirmed vocal presence; no vocal stem was available."
+         : silenceOrInsufficientEnergy
+           ? "MIXED_MASTER_ONLY / PROVISIONAL. Silence or insufficient signal energy prevented reliable vocal cue analysis; no vocal stem was available."
+           : "MIXED_MASTER_ONLY / PROVISIONAL. No independent vocal cue families were established; no vocal stem was available.")+" Confidence is not a calibrated probability of human vocals."+
        " Voice windows: "+voiceWindowCount+"; VOICE-LIKE windows: "+voiceLikeWindowCount+"; ambiguous instrument windows: "+ambiguousWindowCount+". Cue-family active-frame counts: "+Object.entries(cueFamilyFrameCounts).map(([family,count])=>family+"="+count).join(", ")+".",
      labelBasis: "Section boundaries use beat-synchronous features, multi-scale 8 s / 16 s Foote novelty and duration constraints. Labels persist the rule fired, evidence-strength score, recurrence cluster, perturbation agreement and reason; scores are provisional, not calibrated probabilities. "+arrangementForm.reason,
     limitations: [
