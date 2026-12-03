@@ -778,19 +778,39 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
   return {...item,verdict:state,classification:state};
  });
- // De-flicker: a VOICE run shorter than the 0.5 s floor is demoted to instrument
- // ambiguity. This is the documented phrase-duration floor and is intentionally
- // left unchanged. Note that refineVocalPhrases() applies the same floor again
- // after merging, so recall on heavily masked lines is governed by this
- // pre-merge pass rather than by the merged phrase length.
+ // De-flicker: an isolated VOICE window is a scoring artefact, not evidence.
+ // The old test used the 0.5 s phrase-duration floor here, which is applied a
+ // second time by refineVocalPhrases() after merging. Applying it pre-merge
+ // discarded the very hops the merge step exists to accumulate: a vocal line
+ // masked by a dense backing fires in short 5-16 window bursts separated by
+ // 8-30 window gaps, so every burst was demoted before it could be joined.
+ // A run-length floor rejects isolated hops. The documented 0.5 s floor is
+ // kept as one qualifying path below (for runs without timbral evidence) and
+ // minimumPhraseSeconds in refineVocalPhrases() is untouched; neither value
+ // is changed, only their combination.
+ const MIN_DEFLICKER_WINDOWS=3;
  let start=0;
  while(start<output.length){
   const classification=output[start]!.verdict;
   if(classification!=="vocal_like"&&classification!=="voice_like"){start++;continue;}
   let end=start+1;
   while(end<output.length&&output[end]!.verdict===classification)end++;
+  const run=output.slice(start,end);
+  // A short VOICE run needs an alternative to duration as evidence: sustained
+  // formant/consonant motion. This keeps the documented 0.5 s floor as one
+  // qualifying path instead of a blanket gate, so:
+  //   - a long tonal master (4 Hz envelope, f0+syllabic only) still qualifies
+  //     by duration, as it did before;
+  //   - a masked voice qualifies by formant motion across its short bursts;
+  //   - a pure harmonic stack whose short flanks fire f0+syllabic at a 2 Hz
+  //     envelope has neither duration nor formant and stays uncertain.
   const duration=output[end-1]!.endSec-output[start]!.startSec;
-  if(duration<.5)for(let index=start;index<end;index++){output[index]!.verdict="ambiguous_instrument";output[index]!.classification="ambiguous_instrument";}
+  const timbralWindows=run.filter(item=>
+   (item.cueContributions.formant??0)>=.45||(item.cueContributions.consonant??0)>=.45).length;
+  const hasTimbralEvidence=timbralWindows>=Math.max(1,Math.ceil(run.length*.2));
+  const reject=end-start<MIN_DEFLICKER_WINDOWS||
+   (classification==="vocal_like"&&duration<.5&&!hasTimbralEvidence);
+  if(reject)for(let index=start;index<end;index++){output[index]!.verdict="ambiguous_instrument";output[index]!.classification="ambiguous_instrument";}
   start=end;
  }
  return output;

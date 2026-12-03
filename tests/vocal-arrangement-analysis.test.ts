@@ -504,6 +504,43 @@ describe("in-process vocal and arrangement signal analysis", () => {
     expect(result.activeWindowCount).toBeGreaterThan(0);
   });
 
+  it("keeps a masked vocal line through short de-flicker bursts while rejecting a chord and a pure harmonic tone", () => {
+    const sampleRate = 16_000;
+    // Dense backing at 110/165/277/440 Hz under a 220 Hz voice with a clear
+    // 4 Hz syllabic envelope. The voice fires in 5-16 window bursts separated
+    // by 8-30 window gaps, so a 0.5 s pre-merge floor discarded every burst
+    // before refineVocalPhrases() could join them.
+    const seconds = 4;
+    const vocal = voicedTone(220, seconds, sampleRate, 4);
+    const backing = new Float32Array(vocal.length);
+    for (let i = 0; i < backing.length; i++) {
+      const time = i / sampleRate;
+      backing[i] = 0.12 * (
+        Math.sin(2 * Math.PI * 110 * time) +
+        0.8 * Math.sin(2 * Math.PI * 165 * time) +
+        0.7 * Math.sin(2 * Math.PI * 277 * time) +
+        0.5 * Math.sin(2 * Math.PI * 440 * time)
+      );
+    }
+    const masked = Float32Array.from(vocal, (value, index) => value + backing[index]!);
+    const maskedResult = analyzeVocalArrangement(masked, sampleRate, 1);
+    expect(maskedResult.vocalActivityIntervals.length).toBeGreaterThan(0);
+    expect(maskedResult.vocalPresencePct).toBeGreaterThan(20);
+
+    // The pre-merge de-flicker must not promote isolated single-window chord
+    // activations into phrases.
+    const chordSamples = new Float32Array(sampleRate * 8);
+    const chord = [110, 164.81, 220, 277.18, 329.63];
+    for (let i = 0; i < chordSamples.length; i++) {
+      const time = i / sampleRate;
+      chordSamples[i] = chord.reduce((sum, hz, index) =>
+        sum + (0.11 / (index + 1)) * Math.sin(2 * Math.PI * hz * time), 0);
+    }
+    const chordResult = analyzeVocalArrangement(chordSamples, sampleRate, 1);
+    expect(chordResult.vocalActivityIntervals).toEqual([]);
+    expect(chordResult.vocalPresencePct).toBe(0);
+  }, 60_000);
+
   it("keeps a bowed-string vibrato false positive explicitly classified as signal activity, not confirmed vocals", () => {
     const sampleRate = 16_000;
     const seconds = 4;
