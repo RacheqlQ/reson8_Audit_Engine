@@ -739,6 +739,27 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
 /** Four-state Viterbi smoothing: NON_VOCAL, instrument ambiguity, VOICE-LIKE and VOICE. */
 export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow[]{
  if(!windows.length)return [];
+ // Phantom-vibrato guard. Beating between the static partials of a sustained
+ // chord produces a strong 4-8 Hz autocorrelation in the F0 track, but no
+ // articulation: formant/consonant motion is scarce and the syllabic envelope
+ // is weak. A sung tone with a real 4 Hz amplitude envelope carries strong
+ // syllabic evidence (0.65 in the sustained-tone fixture) alongside its F0
+ // modulation, while a chord's beating reaches only ~0.48. Detect the chord
+ // signature globally -- F0 modulation on most windows with formant on a small
+ // minority and a weak syllabic envelope -- and keep every window uncertain.
+ // This is decided from evidence only, never from track duration, so a long
+ // chord is rejected exactly like a short one. The 32-window minimum keeps the
+ // guard off short synthetic windows that supply a lone F0/vibrato family.
+ const vibratoWindows=windows.filter(item=>{
+  const hz=item.evidence.vibratoHz;
+  return hz!==null&&hz>=4&&hz<=8;
+ }).length;
+ const formantWindows=windows.filter(item=>
+  (item.cueContributions.formant??0)>=.45||(item.cueContributions.consonant??0)>=.45).length;
+ const meanSyllabic=windows.length
+  ?windows.reduce((sum,item)=>sum+(item.cueContributions.syllabic??0),0)/windows.length:0;
+ const phantomVibrato=windows.length>=32&&vibratoWindows/windows.length>=.6&&
+  formantWindows/windows.length<.1&&meanSyllabic<.55;
  const states:VocalWindowVerdict[]=["non_vocal","ambiguous_instrument","voice_like","vocal_like"];
  const targets=[.12,.34,.5,.86];
  const costs:Array<number[]>=[];
@@ -776,6 +797,7 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
   if(previous==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
+  if(phantomVibrato&&(state==="vocal_like"||state==="voice_like"))state="ambiguous_instrument";
   return {...item,verdict:state,classification:state};
  });
  // De-flicker: an isolated VOICE window is a scoring artefact, not evidence.

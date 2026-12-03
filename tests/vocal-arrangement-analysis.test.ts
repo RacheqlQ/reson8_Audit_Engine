@@ -539,6 +539,22 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const chordResult = analyzeVocalArrangement(chordSamples, sampleRate, 1);
     expect(chordResult.vocalActivityIntervals).toEqual([]);
     expect(chordResult.vocalPresencePct).toBe(0);
+
+    // A sustained minor triad is the harder chord case: all its tones align to
+    // a single autocorrelation peak, so it produces a stable high-correlation
+    // F0 with beating-induced jitter that the vibrato estimator reads as 4-8 Hz.
+    // Beating does not produce formant motion, so the phantom-vibrato guard
+    // must keep every window uncertain even across a long chord.
+    const triad = [110, 130.81, 164.81, 220, 261.63];
+    const triadSamples = new Float32Array(sampleRate * 8);
+    for (let i = 0; i < triadSamples.length; i++) {
+      const time = i / sampleRate;
+      triadSamples[i] = triad.reduce((sum, hz, index) =>
+        sum + (0.11 / (index + 1)) * Math.sin(2 * Math.PI * hz * time), 0);
+    }
+    const triadResult = analyzeVocalArrangement(triadSamples, sampleRate, 1);
+    expect(triadResult.vocalActivityIntervals).toEqual([]);
+    expect(triadResult.vocalPresencePct).toBe(0);
   }, 60_000);
 
   it("keeps a bowed-string vibrato false positive explicitly classified as signal activity, not confirmed vocals", () => {
