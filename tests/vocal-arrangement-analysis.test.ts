@@ -438,6 +438,47 @@ describe("in-process vocal and arrangement signal analysis", () => {
   });
 
 
+  it("prints per-window cue diagnostics for vocal and adversarial fixtures without changing classifier decisions", () => {
+    const sampleRate = 16_000, seconds = 4;
+    const backing = chordBed(seconds, sampleRate);
+    const cleanVoice = formantVibratoTone(220, seconds, sampleRate);
+    const denseMix = Float32Array.from(cleanVoice, (value, index) => value + backing[index]!);
+    const bowed = vibratoTone(220, seconds, sampleRate);
+    const pad = Float32Array.from({ length: 8_000 * 5 }, (_, index) => {
+      const time = index / 8_000, envelope = 0.55 + 0.45 * Math.sin(2 * Math.PI * 2 * time);
+      return envelope * (0.15 * Math.sin(2 * Math.PI * 220 * time) + 0.08 * Math.sin(2 * Math.PI * 440 * time) + 0.04 * Math.sin(2 * Math.PI * 660 * time));
+    });
+    const longMaster = join(chordBed(10, sampleRate), denseMix, chordBed(10, sampleRate),
+      Float32Array.from(formantVibratoTone(247, 20, sampleRate), (v, i) => v + chordBed(20, sampleRate)[i]!),
+      chordBed(10, sampleRate),
+      Float32Array.from(formantVibratoTone(196, 20, sampleRate), (v, i) => v + chordBed(20, sampleRate)[i]!),
+      chordBed(10, sampleRate));
+    const fixtures = [
+      { name: "harmonic-pad-8khz", samples: pad, rate: 8_000 },
+      { name: "clean-formant-vibrato", samples: cleanVoice, rate: sampleRate },
+      { name: "bowed-string-vibrato", samples: bowed, rate: sampleRate },
+      { name: "dense-mix-sung-line", samples: denseMix, rate: sampleRate },
+      { name: "long-master-repeated-phrases", samples: longMaster, rate: sampleRate },
+      { name: "static-harmonic-pad", samples: backing, rate: sampleRate },
+    ];
+    for (const fixture of fixtures) {
+      const rows: Array<Record<string, unknown>> = [];
+      const result = analyzeVocalArrangement(fixture.samples, fixture.rate, 1, null, 0, false, row => {
+        rows.push({
+          t: row.startSeconds.toFixed(3), f0Hz: row.f0Hz, f0ModHz: row.f0ModulationHz,
+          formantMove: row.formantBandEnvelopeMovement, harmonic: row.harmonicSalience,
+          accompanimentRelative: row.accompanimentRelativeScore, stationarity: row.stationarityScore,
+          decision: row.finalDecision, ...row.cueValues,
+        });
+      });
+      console.info("[VOCAL-CUE-DIAGNOSTIC]", fixture.name, JSON.stringify({
+        windows: rows.length, vocalPresencePct: result.vocalPresencePct,
+        intervals: result.vocalActivityIntervals.length, analysisReason: result.analysisReason
+      }));
+      console.table(rows);
+    }
+  });
+
   it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
     const sampleRate = 16_000;
     const seconds = 4;

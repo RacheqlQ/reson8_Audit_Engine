@@ -1249,7 +1249,17 @@ export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: 
  * Zero-cost whole-master signal analysis. Vocal-band activity and F0 are
  * inferred proxies: periodic instruments can satisfy the same thresholds.
  */
-export function analyzeVocalArrangement(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0, computePerturbation = true): VocalArrangementAnalysis {
+export type VocalWindowDiagnostic = {
+ startSeconds:number;endSeconds:number;f0Hz:number|null;f0ModulationHz:number|null;
+ formantBandEnvelopeMovement:number;harmonicSalience:number;hnrDb:number|null;
+ accompanimentRelativeScore:number|null;stationarityScore:number;finalDecision:VocalWindowVerdict;
+ cueValues:Record<string,number|null>;
+};
+export function analyzeVocalArrangement(
+ samples:Float32Array,sampleRate:number,channels=1,tempoBpm:number|null=null,
+ downbeatOffsetSeconds=0,computePerturbation=true,
+ onWindowDiagnostic?:(diagnostic:VocalWindowDiagnostic)=>void
+):VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
@@ -1352,6 +1362,35 @@ export function analyzeVocalArrangement(samples: Float32Array, sampleRate: numbe
     vibratoHz:vibratoByIndex.get(index)??null
   })));
   scored=smoothVocalStates(scored);
+  // Test-only observer: emits measured cues after scoring without changing decisions.
+  if(onWindowDiagnostic){
+   for(let index=0;index<scored.length;index++){
+    const window=windows[index]!,item=scored[index]!,previous=windows[index-1],next=windows[index+1];
+    const rmsMotion=Math.max(previous?Math.abs(window.rmsDbfs-previous.rmsDbfs):0,next?Math.abs(next.rmsDbfs-window.rmsDbfs):0);
+    const contrastMotion=Math.max(
+     previous&&window.spectralContrast&&previous.spectralContrast?Math.abs(median(window.spectralContrast)-median(previous.spectralContrast)):0,
+     next&&window.spectralContrast&&next.spectralContrast?Math.abs(median(next.spectralContrast)-median(window.spectralContrast)):0
+    );
+    const stationarityScore=Number((.4*(rmsMotion<2?1:0)+.3*((window.spectralFlux??0)<.12?1:0)+.2*(contrastMotion<.5?1:0)+.1*((window.syllabicModulationDepth??0)<.15?1:0)).toFixed(3));
+    const accompanimentRelativeScore=finiteValue(window.stemEnergyRatio)?Number((window.stemEnergyRatio-(window.instrumentalLeakageRatio??0)).toFixed(3)):null;
+    onWindowDiagnostic({
+     startSeconds:window.startSeconds,endSeconds:window.endSeconds,
+     f0Hz:finiteValue(pitchByIndex.get(index))?Number(pitchByIndex.get(index)!.toFixed(2)):null,
+     f0ModulationHz:item.evidence.vibratoHz,
+     formantBandEnvelopeMovement:Number(Math.max(window.formantMotion??0,item.components.spectralShapeMotion,item.components.spectralBandMotion).toFixed(3)),
+     harmonicSalience:Number((window.harmonicity??0).toFixed(3)),hnrDb:window.hnrDb??null,
+     accompanimentRelativeScore,stationarityScore,finalDecision:item.verdict,
+     cueValues:{
+      f0:item.cueContributions.f0,formant:item.cueContributions.formant,syllabic:item.cueContributions.syllabic,
+      consonant:item.cueContributions.consonant,stem:item.cueContributions.stem,stereo:item.cueContributions.stereo,
+      instrumentCounterEvidence:item.cueContributions.instrumentCounterEvidence,vocalScore:item.score,
+      syllabicModulationHz:window.syllabicModulationHz??null,syllabicModulationDepth:window.syllabicModulationDepth??null,
+      spectralShapeMotion:item.components.spectralShapeMotion,spectralBandMotion:item.components.spectralBandMotion,
+      instrumentPenalty:item.components.instrumentPenalty,spectralFlux:window.spectralFlux??null,midBandRatio:window.midBandRatio??null
+     }
+    });
+   }
+  }
   for(let index=0;index<windows.length;index++)windows[index]!.vocalActivity=scored[index]!.verdict==="vocal_like"||scored[index]!.verdict==="voice_like";
   
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like"||scored[index]?.verdict==="voice_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
