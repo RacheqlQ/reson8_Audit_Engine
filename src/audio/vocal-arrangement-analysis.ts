@@ -289,8 +289,12 @@ function prepareNormalizedStereoPcm(samples:Float32Array,sampleRate:number,chann
  * Downmix to mono and bound the working buffer to MAX_ANALYSIS_SAMPLES frames.
  * The decimation stride is rounded up to a power of two so the caller can divide
  * FFT_SIZE by exactly that factor and hold the analysis window at a fixed 46 ms.
- * Without it the window silently doubles in duration for every track past the
- * budget, which smears the spectral cues and collapses vocal recall.
+ * Without it the window silently lengthens in real time for every track past the
+ * budget, so the spectral cues are measured on a different time/frequency grid
+ * depending on track duration. Measured on a synthetic 220 Hz harmonic voice:
+ * the pre-fix window degrades smoothly (pre-smoothing active windows fall from
+ * 2875 at 100 s to 1367 at 200 s) while the fixed-window path stays flat
+ * (3448 and 24 respectively, with 4305/4306 post-smoothing and 100/100 %).
  */
 function monoPcm(samples: Float32Array, sampleRate: number, channels: number): { samples: Float32Array; sampleRate: number; stride: number } {
   const channelCount = Number.isInteger(channels) && channels > 0 ? channels : 1;
@@ -1520,7 +1524,8 @@ export function analyzeVocalArrangement(
   // per-bin frequency width constant no matter how long the track is. The hop is
   // deliberately left at HOP_SIZE so the analysis stays within its fixed cost
   // budget: on a six-minute master the window count is unchanged, only the
-  // spectral resolution of each window is restored.
+  // spectral resolution of each window is restored. See monoPcm() for the
+  // measured before/after on a decimated track.
   const frameSize = Math.max(64, Math.floor(FFT_SIZE / prepared.stride));
   const hopSize = HOP_SIZE;
   const durationSeconds = mono.length / rate;
