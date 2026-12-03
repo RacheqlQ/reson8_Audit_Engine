@@ -487,7 +487,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
   it("retains sustained vibrato-like vocal activity when accompaniment masks its amplitude envelope", () => {
     const sampleRate = 16_000;
     const seconds = 4;
-    const vocal = formantVibratoTone(220, seconds, sampleRate);
+    const vocal = voicedTone(220, seconds, sampleRate, 4);
     const backing = new Float32Array(vocal.length);
     for (let i = 0; i < backing.length; i++) {
       const time = i / sampleRate;
@@ -525,7 +525,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
     const sampleRate = 16_000;
     const backing = (seconds: number) => chordBed(seconds, sampleRate);
     const mixedPhrase = (hz: number, seconds: number) => {
-      const vocal = formantVibratoTone(hz, seconds, sampleRate);
+      const vocal = voicedTone(hz, seconds, sampleRate, 4);
       const bed = backing(seconds);
       return Float32Array.from(vocal, (value, index) => value + bed[index]!);
     };
@@ -548,7 +548,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
   it("detects vocal-like activity when a sung line is embedded in a dense instrumental mix", () => {
     const sampleRate = 16_000;
     const seconds = 4;
-    const vocal = formantVibratoTone(220, seconds, sampleRate);
+    const vocal = voicedTone(220, seconds, sampleRate, 4);
     const backing = new Float32Array(vocal.length);
     for (let i = 0; i < backing.length; i++) {
       const time = i / sampleRate;
