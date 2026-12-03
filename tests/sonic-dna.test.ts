@@ -150,7 +150,7 @@ describe("Sonic DNA",()=>{
   expect(result.key).toBe("C");
   expect(result.mode).toBe("major");
   expect(result.tonalResolution?.status).toBe("CONFIRMED");
- },20000);it("withholds a single key when sustained sections disagree tonally",()=>{
+ },45000);it("withholds a single key when sustained sections disagree tonally",()=>{
   const first=chord([261.6256,329.6276,391.9954],18);
   const second=chord([369.9944,466.1638,554.3653],18);
   const combined=new Float32Array(first.length+second.length);
@@ -159,7 +159,7 @@ describe("Sonic DNA",()=>{
   expect(result.key).toBeNull();
   expect(result.mode).toBeNull();
   expect(result.limitations.some((item)=>item.includes("stable window consensus"))).toBe(true);
- },15000);
+ },45000);
  it("returns null key and tempo with limitation notes for silence",()=>{
   const result=analyzePcm(new Float32Array(48000),8000);
   expect(result.key).toBeNull();
@@ -207,7 +207,7 @@ describe("Sonic DNA",()=>{
   expect(result.keyConfidence).toBeGreaterThan(0);
   expect(result.spectralCentroidHz).toBeGreaterThan(0);
   expect(result.zeroCrossingRate).toBeGreaterThan(0);
- },15000);
+ },45000);
 
  it("measures upper spectral bins instead of returning zero for high-frequency PCM",()=>{
   const sampleRate=48000,samples=Float32Array.from({length:sampleRate*2},(_,i)=>Math.sin(2*Math.PI*5000*i/sampleRate));

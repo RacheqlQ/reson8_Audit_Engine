@@ -251,7 +251,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/i);
   });
 
-  it("uses a clearly provisional role-based contour when no measured RMS series is available", () => {
+  it("uses a neutral flat contour when no measured RMS series is available", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
     delete input.sonicDna.energySeries;
@@ -271,9 +271,8 @@ describe("evidence-led proposed arrangement contour", () => {
       vocalActivityIntervals: [],
     };
     const proposal = reportV2Render.buildProposedArrangement(input, []);
-    expect(proposal.segments[2]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
-    expect(proposal.segments[4]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
-    expect(proposal.segments[2]!.emotion).toContain("creative contour only");
+    expect(proposal.segments.map(segment => segment.intensity)).toEqual([0.5,0.5,0.5,0.5,0.5,0.5]);
+    expect(proposal.segments.every(segment => segment.emotion === "Dynamics not measured; emotional intent requires human listening")).toBe(true);
     expect(proposal.summary).toMatch(/not calculated because no timestamped measured master-energy series was supplied/i);
   });
 
@@ -301,8 +300,9 @@ describe("evidence-led proposed arrangement contour", () => {
     const proposal = reportV2Render.buildProposedArrangement(input);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
-    expect(proposal.segments[1]!.emotion).toMatch(/Peak energy/);
-    expect(proposal.segments[2]!.emotion).toMatch(/Release/);
+    expect(proposal.segments[1]!.emotion).toMatch(/Measured energy rises/);
+    expect(proposal.segments[2]!.emotion).toMatch(/Measured energy falls/);
+    expect(proposal.segments.every(segment => !/Peak energy|Release|Building anticipation|payoff/i.test(segment.emotion))).toBe(true);
     expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/);
     expect(proposal.summary).toMatch(/not automated emotion recognition/);
   });
