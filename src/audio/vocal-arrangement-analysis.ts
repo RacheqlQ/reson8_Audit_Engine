@@ -93,6 +93,81 @@ export type VocalArrangementAnalysis = {
   analysisReason: string;
   labelBasis: string;
   limitations: string[];
+  /**
+   * Canonical, read-only D1 observation record. Every value here is copied from
+   * decisions the pipeline already made; nothing in this object feeds back into
+   * scoring, smoothing, phrase refinement or any threshold.
+   */
+  diagnostics: VocalDiagnostics;
+};
+
+/** One autocorrelation peak considered by frameF0. */
+export type FrameF0CandidatePeak = { lag: number; hz: number; correlation: number; selected: boolean };
+/** Read-only trace of a single frameF0() call. */
+export type FrameF0FrameTrace = {
+  startSample: number;
+  downsample: number;
+  effectiveSampleRate: number;
+  candidates: FrameF0CandidatePeak[];
+  selectedLag: number | null;
+  selectedHz: number | null;
+  returnedHz: number | null;
+  rejection: string | null;
+};
+export type VocalWindowStageReason = "pre-smoothing" | "smoothing" | "phrase-refinement" | "accepted";
+/** Pre/post-smoothing observation of one scored window. */
+export type VocalWindowStageTrace = {
+  index: number;
+  startSeconds: number;
+  endSeconds: number;
+  preSmoothingVerdict: VocalWindowVerdict;
+  preSmoothingScore: number;
+  postSmoothingVerdict: VocalWindowVerdict;
+  postSmoothingScore: number;
+  stageReason: VocalWindowStageReason;
+  activeCueFamilies: string[];
+  cueValues: Record<string, number>;
+  /** Internal, diagnostic-only pitch excursion in semitones. Not a jitter/shimmer estimate. */
+  localPitchRangeSemitones: number;
+  localPitchRangeProvenance: "INTERNAL_DIAGNOSTIC_ONLY";
+  vibratoHz: number | null;
+};
+/** Phrase and long-master funnel counts plus explicit drop reasons. */
+export type VocalPhraseFunnel = {
+  windows: number;
+  scored: number;
+  preSmoothingActive: number;
+  postSmoothingActive: number;
+  candidatePhrases: number;
+  refinedIntervals: number;
+  shortPhraseDrops: number;
+  dropReasons: Record<string, number>;
+  stageReasonCounts: Record<VocalWindowStageReason, number>;
+};
+export type VocalVibratoDiagnostics = {
+  measuredRateHz: number | null;
+  localPitchRangeSemitones: number | null;
+  localPitchRangeProvenance: "INTERNAL_DIAGNOSTIC_ONLY";
+  /** Independent jitter/shimmer are never estimated from this mixed-master pipeline. */
+  jitter: "unavailable";
+  shimmer: "unavailable";
+  provenance: string;
+};
+export type Page3Subcondition = { id: string; label: string; passed: boolean; reason: string };
+export type VocalPresenceVerdict = "positive_confirmation" | "uncertain" | "rejected";
+export type VocalDiagnostics = {
+  schemaVersion: "1.0.0";
+  observationOnly: true;
+  baselineCommit: string;
+  frameF0Candidates: FrameF0FrameTrace[];
+  frameF0CandidateLimit: number;
+  windowStages: VocalWindowStageTrace[];
+  windowStageLimit: number;
+  vibrato: VocalVibratoDiagnostics;
+  phraseFunnel: VocalPhraseFunnel;
+  /** Signal-level activity status per fixture; never a claim of human-voice identity. */
+  presenceVerdict: VocalPresenceVerdict;
+  page3Subconditions: Page3Subcondition[];
 };
 
 const FFT_SIZE = 2048;
@@ -102,6 +177,12 @@ const MAX_PITCH_FRAMES = 5000;
 const EPSILON = 1e-12;
 const MIN_F0_HZ = 70;
 const MAX_F0_HZ = 1100;
+/** Immutable behavioural baseline this diagnostic layer observes without altering. */
+export const VOCAL_DIAGNOSTIC_BASELINE_COMMIT = "f6c5791c6b49cc9d05e5744d55bc49a02d51995d";
+/** Bounded observation budgets: diagnostics never grow with track length. */
+const MAX_TRACED_F0_FRAMES = 48;
+const MAX_TRACED_WINDOW_STAGES = 96;
+const MAX_CANDIDATE_PEAKS = 8;
 
 export function buildMeasuredEnergyEnvelope(windows: AnalysisWindow[], maxPoints = 2048): Array<{ timeSeconds: number; value: number }> {
   const valid = windows.filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) && window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs))
@@ -226,8 +307,18 @@ function monoPcm(samples: Float32Array, sampleRate: number, channels: number): {
   return { samples: output, sampleRate: sampleRate / stride };
 }
 
-function frameF0(samples: Float32Array, start: number, sampleRate: number, frameLength = FFT_SIZE): number | null {
-  if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || start < 0 || start + frameLength > samples.length) return null;
+/**
+ * Read-only observation hook for frameF0(). It receives the candidate peaks and
+ * the already-made selection; it can never influence the returned value.
+ */
+function frameF0(
+  samples: Float32Array, start: number, sampleRate: number, frameLength = FFT_SIZE,
+  onCandidates?: (trace: FrameF0FrameTrace) => void,
+): number | null {
+  if (!Number.isFinite(sampleRate) || sampleRate < 4_000 || start < 0 || start + frameLength > samples.length) {
+    onCandidates?.({ startSample: start, downsample: 0, effectiveSampleRate: sampleRate, candidates: [], selectedLag: null, selectedHz: null, returnedHz: null, rejection: "INPUT_OUT_OF_RANGE" });
+    return null;
+  }
   const downsample = sampleRate >= 24_000 ? 8 : sampleRate >= 10_000 ? 4 : 1;
   const rate = sampleRate / downsample;
   const length = Math.floor(frameLength / downsample);
@@ -242,10 +333,16 @@ function frameF0(samples: Float32Array, start: number, sampleRate: number, frame
   mean /= length;
   let energy = 0;
   for (let i = 0; i < length; i++) { frame[i] -= mean; energy += frame[i]! * frame[i]!; }
-  if (energy / length < 1e-8) return null;
+  if (energy / length < 1e-8) {
+    onCandidates?.({ startSample: start, downsample, effectiveSampleRate: rate, candidates: [], selectedLag: null, selectedHz: null, returnedHz: null, rejection: "SILENT_FRAME" });
+    return null;
+  }
   const minLag = Math.max(2, Math.floor(rate / MAX_F0_HZ));
   const maxLag = Math.min(length - 3, Math.ceil(rate / MIN_F0_HZ));
-  if (maxLag <= minLag) return null;
+  if (maxLag <= minLag) {
+    onCandidates?.({ startSample: start, downsample, effectiveSampleRate: rate, candidates: [], selectedLag: null, selectedHz: null, returnedHz: null, rejection: "LAG_RANGE_EMPTY" });
+    return null;
+  }
   const correlations = new Float64Array(maxLag + 2);
   for (let lag = minLag; lag <= maxLag; lag++) {
     let cross = 0, left = 0, right = 0;
@@ -255,6 +352,20 @@ function frameF0(samples: Float32Array, start: number, sampleRate: number, frame
     }
     correlations[lag] = cross / Math.sqrt(Math.max(EPSILON, left * right));
   }
+  // Observation only: collect the local maxima already present in the
+  // correlation curve. The loop below is untouched and still decides.
+  const tracedPeaks: FrameF0CandidatePeak[] = [];
+  if (onCandidates) {
+    for (let lag = minLag + 1; lag < maxLag; lag++) {
+      const value = correlations[lag]!;
+      if (value >= 0.15 && value >= correlations[lag - 1]! && value >= correlations[lag + 1]!) {
+        tracedPeaks.push({ lag, hz: Number((rate / lag).toFixed(2)), correlation: Number(value.toFixed(4)), selected: false });
+      }
+    }
+    tracedPeaks.sort((a, b) => b.correlation - a.correlation);
+    tracedPeaks.length = Math.min(tracedPeaks.length, MAX_CANDIDATE_PEAKS);
+    tracedPeaks.sort((a, b) => a.lag - b.lag);
+  }
   let selectedLag = 0;
   for (let lag = minLag + 1; lag < maxLag; lag++) {
     const value = correlations[lag]!;
@@ -263,12 +374,30 @@ function frameF0(samples: Float32Array, start: number, sampleRate: number, frame
       break;
     }
   }
-  if (!selectedLag) return null;
+  if (!selectedLag) {
+    onCandidates?.({ startSample: start, downsample, effectiveSampleRate: rate, candidates: tracedPeaks, selectedLag: null, selectedHz: null, returnedHz: null, rejection: "NO_PEAK_AT_OR_ABOVE_0_28" });
+    return null;
+  }
   const left = correlations[selectedLag - 1]!, center = correlations[selectedLag]!, right = correlations[selectedLag + 1]!;
   const denominator = left - 2 * center + right;
   const correction = Math.abs(denominator) > EPSILON ? 0.5 * (left - right) / denominator : 0;
   const refinedLag = selectedLag + Math.max(-0.5, Math.min(0.5, correction));
   const hz = rate / refinedLag;
+  if (onCandidates) {
+    let matched = false;
+    for (const peak of tracedPeaks) if (peak.lag === selectedLag) { peak.selected = true; matched = true; }
+    if (!matched) {
+      tracedPeaks.push({ lag: selectedLag, hz: Number((rate / selectedLag).toFixed(2)), correlation: Number(center.toFixed(4)), selected: true });
+      tracedPeaks.sort((a, b) => a.lag - b.lag);
+    }
+    const inRange = hz >= MIN_F0_HZ && hz <= MAX_F0_HZ;
+    onCandidates({
+      startSample: start, downsample, effectiveSampleRate: rate, candidates: tracedPeaks,
+      selectedLag, selectedHz: Number((rate / selectedLag).toFixed(2)),
+      returnedHz: inRange ? Number(hz.toFixed(2)) : null,
+      rejection: inRange ? null : "SELECTED_HZ_OUTSIDE_REGISTER",
+    });
+  }
   return hz >= MIN_F0_HZ && hz <= MAX_F0_HZ ? hz : null;
 }
 
@@ -336,7 +465,9 @@ export interface ScoredVocalWindow {
   activeCueFamilies: string[];
   cueContributions: { stem: number; f0: number; formant: number; syllabic: number; consonant: number; stereo: number; instrumentCounterEvidence: number };
   confidenceStatus: "PROVISIONAL" | "CONFIRMED";
-  evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number; vibratoHz:number|null };
+  evidence: { f0InRegister: boolean; f0Smoothness: number; syllabicScore: number; harmonicFormantScore: number; instrumentPenalty: number; silencePenalty: number; vibratoHz:number|null;
+    /** Diagnostic-only pitch excursion in semitones. Not jitter or shimmer. */
+    localPitchRangeSemitones?: number; localPitchRangeProvenance?: "INTERNAL_DIAGNOSTIC_ONLY" };
   verdict: VocalWindowVerdict; instrumentOverlapRisk: boolean;
 }
 export type VocalCueFamilyInput={
@@ -586,7 +717,8 @@ export function scoreVocalWindows(windows:AudioAnalysisWindow[],options:VocalSco
       },
       evidence:{f0InRegister, f0Smoothness:rounded(f0Smoothness),syllabicScore:rounded(syllabicScore),
         harmonicFormantScore:rounded(harmonicFormantScore),instrumentPenalty:rounded(instrumentPenalty),silencePenalty:silent?1:0,
-        vibratoHz:finiteValue(win.vibratoHz)?Number(win.vibratoHz.toFixed(2)):null}
+        vibratoHz:finiteValue(win.vibratoHz)?Number(win.vibratoHz.toFixed(2)):null,
+        localPitchRangeSemitones:Number(localPitchRange.toFixed(3)),localPitchRangeProvenance:"INTERNAL_DIAGNOSTIC_ONLY"}
     };
   });
 }
@@ -649,7 +781,8 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
 /** Merge only vocal-like windows; short gaps are treated as breath/syllable joins, long pauses split phrases. */
 /** Merge voice and voice-like windows; retain the classification and cue rule on every interval. */
 export function refineVocalPhrases(
- windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict"|"cueContributions">>,durationSeconds:number,options:VocalPhraseOptions={}
+ windows:Array<Pick<ScoredVocalWindow,"startSec"|"endSec"|"verdict"|"cueContributions">>,durationSeconds:number,options:VocalPhraseOptions={},
+ onPhraseTrace?:(trace:{candidatePhrases:number;shortPhraseDrops:number;dropReasons:Record<string,number>})=>void
 ):VocalActivityInterval[]{
  const mergeGap=Math.max(0,options.mergeGapSeconds??.4),minimum=Math.max(0,options.minimumPhraseSeconds??.5);
  const active=windows.filter(w=>(w.verdict==="vocal_like"||w.verdict==="voice_like")&&
@@ -665,7 +798,11 @@ export function refineVocalPhrases(
   for(const [key,value] of Object.entries(item.cueContributions??{}))target.cueSums[key]=(target.cueSums[key]??0)+value;
   target.cueCount++;
  }
- return phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum).map(({cueSums,cueCount,classification,...interval})=>{
+ const keptPhrases=phrases.filter(p=>p.endSeconds-p.startSeconds>=minimum);
+ // Observation only: report the funnel without changing which phrases survive.
+ onPhraseTrace?.({candidatePhrases:phrases.length,shortPhraseDrops:phrases.length-keptPhrases.length,
+  dropReasons:phrases.length===keptPhrases.length?{}:{"SHORT_PHRASE_BELOW_MINIMUM":phrases.length-keptPhrases.length}});
+ return keptPhrases.map(({cueSums,cueCount,classification,...interval})=>{
   const cueContributions=Object.fromEntries(Object.entries(cueSums).map(([key,value])=>[key,Number((value/Math.max(1,cueCount)).toFixed(3))]));
   const independent=["f0","formant","syllabic","consonant"].map(key=>cueContributions[key]??0).sort((a,b)=>b-a);
   return {...interval,classification,ruleFired:classification==="VOICE"?"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES":"SINGLE_CUE_FAMILY_VOICE_LIKE_AMBIGUOUS",
@@ -1259,6 +1396,68 @@ export type VocalWindowDiagnostic = {
  accompanimentRelativeScore:number|null;stationarityScore:number;finalDecision:VocalWindowVerdict;
  cueValues:Record<string,number|null>;
 };
+/** Canonical empty diagnostics record so `diagnostics` is never absent, even on short-circuit paths. */
+function emptyVocalDiagnostics(reason:string):VocalDiagnostics{
+ return {
+  schemaVersion:"1.0.0",observationOnly:true,baselineCommit:VOCAL_DIAGNOSTIC_BASELINE_COMMIT,
+  frameF0Candidates:[],frameF0CandidateLimit:MAX_TRACED_F0_FRAMES,
+  windowStages:[],windowStageLimit:MAX_TRACED_WINDOW_STAGES,
+  vibrato:{measuredRateHz:null,localPitchRangeSemitones:null,localPitchRangeProvenance:"INTERNAL_DIAGNOSTIC_ONLY",
+   jitter:"unavailable",shimmer:"unavailable",
+   provenance:"Vibrato rate and local pitch range require a measured F0 contour. Independent jitter and shimmer are never estimated from a mixed master and are reported as unavailable rather than aliased from another feature."},
+  phraseFunnel:{windows:0,scored:0,preSmoothingActive:0,postSmoothingActive:0,candidatePhrases:0,refinedIntervals:0,
+   shortPhraseDrops:0,dropReasons:{},stageReasonCounts:{"pre-smoothing":0,smoothing:0,"phrase-refinement":0,accepted:0}},
+  presenceVerdict:"rejected",
+  page3Subconditions:[{id:"analysis_available",label:"Signal analysis completed",passed:false,reason}],
+ };
+}
+
+/**
+ * Structured Page 3 pass/fail/reason ledger. Pure inspection of values the
+ * pipeline already produced; it does not gate or mutate report rendering.
+ */
+export function evaluatePage3Subconditions(analysis:{
+ vocalActivityIntervals:VocalActivityInterval[];uncertainActivityIntervals?:VocalActivityInterval[];
+ inferredSections:InferredArrangementSection[];frameCueContributions:Array<{verdict:string}>;
+ vocalPresencePct:number;uncertainPresencePct?:number;nonVocalPresencePct?:number;analysisReason:string;
+ diagnostics?:VocalDiagnostics;
+}):Page3Subcondition[]{
+ const conditions:Page3Subcondition[]=[];
+ const intervals=analysis.vocalActivityIntervals;
+ conditions.push({id:"interval_count_positive",label:"At least one confirmed VOICE interval",
+  passed:intervals.length>0,reason:intervals.length+" confirmed interval(s) persisted."});
+ const chronological=intervals.every((item,index)=>index===0||item.startSeconds>=intervals[index-1]!.startSeconds);
+ conditions.push({id:"interval_chronology",label:"Intervals are chronological",
+  passed:chronological,reason:chronological?"Interval starts are non-decreasing.":"Interval starts are out of order."});
+ const validRanges=intervals.every(item=>Number.isFinite(item.startSeconds)&&Number.isFinite(item.endSeconds)&&item.endSeconds>item.startSeconds);
+ conditions.push({id:"interval_ranges_valid",label:"Every interval has start < end",
+  passed:validRanges,reason:validRanges?"All interval ranges are positive.":"At least one interval has a non-positive duration."});
+ const classified=intervals.every(item=>item.classification==="VOICE"||item.classification==="VOICE_LIKE");
+ conditions.push({id:"interval_classification_present",label:"Every interval carries a classification",
+  passed:classified,reason:classified?"All intervals carry VOICE or VOICE_LIKE.":"An interval is missing its classification."});
+ const sections=analysis.inferredSections;
+ const contiguous=sections.every((item,index)=>index===0||Math.abs(item.startSeconds-sections[index-1]!.endSeconds)<1e-6);
+ conditions.push({id:"section_boundaries_contiguous",label:"Section boundaries are contiguous",
+  passed:contiguous,reason:contiguous?"Each section starts where the previous one ends.":"A section boundary is discontinuous."});
+ const labelled=sections.length>0&&sections.every(item=>typeof item.label==="string"&&item.label.trim().length>0);
+ conditions.push({id:"section_labels_present",label:"Every section has a label",
+  passed:labelled,reason:labelled?sections.length+" labelled section(s).":"A section label is missing."});
+ const cueFrames=analysis.frameCueContributions.length;
+ conditions.push({id:"frame_cues_persisted",label:"Frame-level cue contributions persisted",
+  passed:cueFrames>0,reason:cueFrames+" frame cue record(s) persisted."});
+ const pctSum=analysis.vocalPresencePct+(analysis.uncertainPresencePct??0)+(analysis.nonVocalPresencePct??0);
+ const pctOk=Math.abs(pctSum-100)<0.25||pctSum===0;
+ conditions.push({id:"presence_percentages_total_100",label:"Presence percentages sum to 100",
+  passed:pctOk,reason:"Measured total "+Number(pctSum.toFixed(1))+"%."});
+ const provisional=/PROVISIONAL/i.test(analysis.analysisReason);
+ conditions.push({id:"provisional_framing",label:"Analysis reason keeps provisional framing",
+  passed:provisional,reason:provisional?"Analysis reason states PROVISIONAL.":"Analysis reason omits provisional framing."});
+ const hasDiagnostics=Boolean(analysis.diagnostics);
+ conditions.push({id:"diagnostics_object_present",label:"Canonical diagnostics object present",
+  passed:hasDiagnostics,reason:hasDiagnostics?"VocalArrangementAnalysis.diagnostics is populated.":"Input has no diagnostics object."});
+ return conditions;
+}
+
 export function analyzeVocalArrangement(
  samples:Float32Array,sampleRate:number,channels=1,tempoBpm:number|null=null,
  downbeatOffsetSeconds=0,computePerturbation=true,
@@ -1282,6 +1481,7 @@ export function analyzeVocalArrangement(
     detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
     limitations: ["Signal-derived vocal-band activity is not proof of human vocals or a separated vocal stem; confidence is not a calibrated probability of human vocals."],
+    diagnostics: emptyVocalDiagnostics(reason),
   });
   if(process.env.ENABLE_VOCAL_ANALYSIS==="false"){
     const duration=Number.isFinite(sampleRate)&&sampleRate>0?samples.length/Math.max(1,channels)/sampleRate:0;
@@ -1325,7 +1525,14 @@ export function analyzeVocalArrangement(
   const sampledIndices=Array.from({length:Math.min(MAX_PITCH_FRAMES,windows.length)},(_,index)=>
     Math.floor(index*(windows.length-1)/Math.max(1,Math.min(MAX_PITCH_FRAMES,windows.length)-1)));
   const sampledPitchByIndex=new Map<number,number>();
-  for(const index of sampledIndices){const hz=frameF0(mono,index*HOP_SIZE,rate);if(hz!==null&&hz>=70&&hz<=1100)sampledPitchByIndex.set(index,hz);}
+  // Observation-only: keep the first bounded set of frameF0 traces. Once the
+  // budget is spent the observer is not attached, so cost stays flat.
+  const frameF0Traces:FrameF0FrameTrace[]=[];
+  const traceF0=(trace:FrameF0FrameTrace)=>{if(frameF0Traces.length<MAX_TRACED_F0_FRAMES)frameF0Traces.push(trace);};
+  for(const index of sampledIndices){
+   const hz=frameF0(mono,index*HOP_SIZE,rate,FFT_SIZE,frameF0Traces.length<MAX_TRACED_F0_FRAMES?traceF0:undefined);
+   if(hz!==null&&hz>=70&&hz<=1100)sampledPitchByIndex.set(index,hz);
+  }
   // Pitch extraction is intentionally bounded, but the scorer operates on every
   // FFT hop. Interpolate only across short, supported gaps so neighboring-window
   // continuity sees the measured contour instead of treating unsampled hops as
@@ -1365,6 +1572,9 @@ export function analyzeVocalArrangement(
     f0Hz:pitchByIndex.get(index)??null,
     vibratoHz:vibratoByIndex.get(index)??null
   })));
+  // Observation-only: snapshot the pre-smoothing decision before Viterbi
+  // smoothing overwrites it. The snapshot is never read back by the pipeline.
+  const preSmoothingSnapshot=scored.map(item=>({verdict:item.verdict,score:item.score}));
   scored=smoothVocalStates(scored);
   // Test-only observer: emits measured cues after scoring without changing decisions.
   if(onWindowDiagnostic){
@@ -1400,7 +1610,11 @@ export function analyzeVocalArrangement(
   const pitchTrack=[...pitchByIndex.entries()].filter(([index])=>scored[index]?.verdict==="vocal_like").map(([index,hz])=>({index,start:index*HOP_SIZE,hz}));
   const stablePitchTrack=pitchTrack.filter(item=>pitchTrack.some(other=>other.index!==item.index&&Math.abs(other.index-item.index)<=48&&Math.abs(other.hz-item.hz)<=80));
   if(stablePitchTrack.length>=2)for(const item of stablePitchTrack)pitchStarts.push(item.start);
-  const intervals=refineVocalPhrases(scored.filter(item=>item.verdict==="vocal_like"),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
+  // Observation-only: the phrase observer reports funnel counts; it cannot
+  // change which phrases survive the minimum-duration filter.
+  const phraseObserver:{value:{candidatePhrases:number;shortPhraseDrops:number;dropReasons:Record<string,number>}|null}={value:null};
+  const intervals=refineVocalPhrases(scored.filter(item=>item.verdict==="vocal_like"),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5},
+   trace=>{phraseObserver.value=trace;});
   const uncertainIntervals=refineVocalPhrases(scored.filter(item=>item.verdict==="voice_like"||item.verdict==="ambiguous_instrument").map(item=>({...item,verdict:"voice_like" as const})),durationSeconds,{mergeGapSeconds:.4,minimumPhraseSeconds:.5});
   
   const cueFamilyFrameCounts={stem:0,f0:0,formant:0,syllabic:0,consonant:0,stereo:0};
@@ -1447,7 +1661,55 @@ export function analyzeVocalArrangement(
     (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated.":" Feature perturbation agreement: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
   const activityDetected = signalActivityWindowCount > 0;
   const silenceOrInsufficientEnergy = windows.length > 0 && windows.every(window => window.rmsDbfs <= -80);
-  return {
+
+  // ---- D1 observation layer -------------------------------------------------
+  // Everything below only reads values the pipeline already produced.
+  const isActiveVerdict=(verdict:VocalWindowVerdict)=>verdict==="vocal_like"||verdict==="voice_like";
+  const stageReasonCounts:Record<VocalWindowStageReason,number>={"pre-smoothing":0,smoothing:0,"phrase-refinement":0,accepted:0};
+  const overlapsRefinedInterval=(item:ScoredVocalWindow)=>intervals.some(interval=>item.startSec<interval.endSeconds&&item.endSec>interval.startSeconds);
+  const stageReasons:VocalWindowStageReason[]=scored.map((item,index)=>{
+   const pre=preSmoothingSnapshot[index]!;
+   if(isActiveVerdict(pre.verdict)!==isActiveVerdict(item.verdict))return "smoothing";
+   if(isActiveVerdict(item.verdict))return overlapsRefinedInterval(item)?"accepted":"phrase-refinement";
+   return "pre-smoothing";
+  });
+  for(const reason of stageReasons)stageReasonCounts[reason]++;
+  const stageSampleCount=Math.min(MAX_TRACED_WINDOW_STAGES,scored.length);
+  const windowStages:VocalWindowStageTrace[]=Array.from({length:stageSampleCount},(_,position)=>{
+   const index=stageSampleCount===1?0:Math.round(position*(scored.length-1)/(stageSampleCount-1));
+   const item=scored[index]!,pre=preSmoothingSnapshot[index]!;
+   return {
+    index,startSeconds:Number(item.startSec.toFixed(3)),endSeconds:Number(item.endSec.toFixed(3)),
+    preSmoothingVerdict:pre.verdict,preSmoothingScore:Number(pre.score.toFixed(3)),
+    postSmoothingVerdict:item.verdict,postSmoothingScore:Number(item.score.toFixed(3)),
+    stageReason:stageReasons[index]!,activeCueFamilies:item.activeCueFamilies,
+    cueValues:{...item.cueContributions},
+    localPitchRangeSemitones:Number((item.evidence.localPitchRangeSemitones??0).toFixed(3)),
+    localPitchRangeProvenance:"INTERNAL_DIAGNOSTIC_ONLY",
+    vibratoHz:item.evidence.vibratoHz,
+   };
+  });
+  const vibratoValues=scored.map(item=>item.evidence.vibratoHz).filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));
+  const localRangeValues=scored.map(item=>item.evidence.localPitchRangeSemitones).filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));
+  const vibratoDiagnostics:VocalVibratoDiagnostics={
+   measuredRateHz:vibratoValues.length?Number((percentile(vibratoValues,.5)??0).toFixed(2)):null,
+   localPitchRangeSemitones:localRangeValues.length?Number((percentile(localRangeValues,.5)??0).toFixed(3)):null,
+   localPitchRangeProvenance:"INTERNAL_DIAGNOSTIC_ONLY",jitter:"unavailable",shimmer:"unavailable",
+   provenance:"measuredRateHz is the median 4–8 Hz F0-modulation rate measured on the mixed master. localPitchRangeSemitones is an internal, diagnostic-only p90–p10 pitch excursion in semitones; it is not a jitter or shimmer measurement. Independent jitter and shimmer are unavailable and are never aliased from vibrato, pitch range or any other feature.",
+  };
+  const phraseFunnel:VocalPhraseFunnel={
+   windows:windows.length,scored:scored.length,
+   preSmoothingActive:preSmoothingSnapshot.filter(item=>isActiveVerdict(item.verdict)).length,
+   postSmoothingActive:scored.filter(item=>isActiveVerdict(item.verdict)).length,
+   candidatePhrases:phraseObserver.value?.candidatePhrases??0,
+   refinedIntervals:intervals.length,
+   shortPhraseDrops:phraseObserver.value?.shortPhraseDrops??0,
+   dropReasons:phraseObserver.value?.dropReasons??{},
+   stageReasonCounts,
+  };
+  const presenceVerdict:VocalPresenceVerdict=voiceWindowCount>0?"positive_confirmation":uncertainWindowCount>0?"uncertain":"rejected";
+
+  const draft:Omit<VocalArrangementAnalysis,"diagnostics"> = {
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
     method: "WINDOWED_FFT_COMPOSITE_VOCAL_LIKENESS_AND_AUTOCORRELATION",
     analysisStatus: "MEASURED_SIGNAL",
@@ -1489,4 +1751,16 @@ export function analyzeVocalArrangement(
       "Arrangement labels and transition triggers are deterministic provisional hypotheses and require human listening confirmation.",
     ],
   };
+  const diagnostics:VocalDiagnostics={
+   schemaVersion:"1.0.0",observationOnly:true,baselineCommit:VOCAL_DIAGNOSTIC_BASELINE_COMMIT,
+   frameF0Candidates:frameF0Traces,frameF0CandidateLimit:MAX_TRACED_F0_FRAMES,
+   windowStages,windowStageLimit:MAX_TRACED_WINDOW_STAGES,
+   vibrato:vibratoDiagnostics,phraseFunnel,presenceVerdict,
+   page3Subconditions:[],
+  };
+  const analysis:VocalArrangementAnalysis={...draft,diagnostics};
+  // Evaluate the Page 3 ledger against the finished object so its own
+  // diagnostics-presence check reflects what consumers actually receive.
+  diagnostics.page3Subconditions=evaluatePage3Subconditions(analysis);
+  return analysis;
 }
