@@ -317,8 +317,7 @@ export function classifyMarketingContext(evidenceValue: unknown, generatedAt?: s
   const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
   const suppliedLinks = [evidence.dspLink, evidence.dspUrl, evidence.dspLinks, evidence.catalogUrl, evidence.catalogUrls]
     .some(value => typeof value === "string" ? /^https?:\/\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\/\//i.test(item)) : false);
-  const dspLinkSupplied = suppliedLinks || catalogSources.length > 0 ||
-    combination === "master_and_dsp" || combination === "dsp_only" || combination === "combined";
+  const dspLinkSupplied = suppliedLinks;
   const reconciliation = record(evidence.reconciliation);
   const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const isrc = text(evidence.isrc);
@@ -327,34 +326,18 @@ export function classifyMarketingContext(evidenceValue: unknown, generatedAt?: s
     .map(source => text(source.platform) ?? text(source.provider) ?? "DSP")
     .filter((value): value is string => Boolean(value));
   const isrcMatched = Boolean(isrc) && reconciledFields.includes("isrc") && matchedProviders.length > 0;
-  const release = releaseDateStatus(evidence, generatedAt);
 
-  if (release.verdict === "DETERMINED" && release.context === "POST-RELEASE") {
-    return {
-      lifecycle: "POST_RELEASE",
-      identityConfidence: isrcMatched ? "MATCHED" : dspLinkSupplied ? "UNVERIFIED" : "NOT_APPLICABLE",
-      dspLinkSupplied,
-      matchedProviders,
-      nextGate: dspLinkSupplied
-        ? isrcMatched
-          ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
-          : "Treat this as a post-release candidate; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims."
-        : "A historical release date is independently reconciled; verify current public DSP availability and release-version identity before catalogue-specific promotion."
-    };
-  }
-
-  if (release.verdict === "DETERMINED" && release.context === "UPCOMING") {
+  // Marketing lifecycle is a strict decision tree: an explicitly supplied DSP URL
+  // selects POST_RELEASE; its absence selects PRE_RELEASE. Release-date and
+  // catalogue-reconciliation evidence qualify claims but never override this branch.
+  if (!dspLinkSupplied) {
     return {
       lifecycle: "PRE_RELEASE",
-      identityConfidence: dspLinkSupplied ? "UNVERIFIED" : "NOT_APPLICABLE",
-      dspLinkSupplied,
-      matchedProviders,
-      nextGate: "A future release date is independently reconciled; complete distributor delivery, rights and platform pitch preparation before scheduling launch activity. Reconcile any supplied catalogue link that appears live before external claims."
+      identityConfidence: "NOT_APPLICABLE",
+      dspLinkSupplied: false,
+      matchedProviders: [],
+      nextGate: "Prepare a pre-release campaign; verify distributor delivery, rights and release metadata before scheduling. A historical release date alone does not establish public DSP availability."
     };
-  }
-
-  if (!dspLinkSupplied) {
-    return { lifecycle: "PRE_RELEASE", identityConfidence: "NOT_APPLICABLE", dspLinkSupplied: false, matchedProviders: [], nextGate: "Prepare a pre-release campaign; verify distributor delivery and release metadata before scheduling." };
   }
 
   return {
@@ -364,7 +347,7 @@ export function classifyMarketingContext(evidenceValue: unknown, generatedAt?: s
     matchedProviders,
     nextGate: isrcMatched
       ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
-      : "Treat this as a post-release candidate; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims."
+      : "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently."
   };
 }
 export function buildReconciledArIntelligence(input: {
