@@ -1,0 +1,12 @@
+tradition_id,preferred_label,region_or_community,concept_type,related_genre_ids,source_ids,community_review_status,notes
+trad:yoruba-apala,Àpàlà,Yoruba communities in Nigeria,traditional_practice,gen:apala,src:musicbrainz-genres,not_started,Do not infer from artist nationality; community/specialist review required
+trad:yoruba-fuji,Fuji,Yoruba communities in Nigeria,regional_style,gen:fuji,src:musicbrainz-genres,not_started,Retain Yoruba cultural and historical context
+trad:senegal-mbalax,Mbalax,Senegal,regional_style,gen:mbalax,src:musicbrainz-genres,not_started,Review regional histories and spelling
+trad:west-africa-highlife,Highlife,West Africa,regional_style,gen:highlife,src:musicbrainz-genres,not_started,Maintain separate national histories and variants
+trad:andean-traditions,Andean musical traditions,Andean regions,traditional_practice,,src:musicbrainz-genres,not_started,Placeholder only; split into named community and local traditions before annotation
+trad:hindustani,Hindustani classical music,North India and related diasporas,traditional_practice,gen:hindustani,src:musicbrainz-genres,not_started,Specialist review required
+trad:carnatic,Carnatic music,South India and related diasporas,traditional_practice,gen:carnatic,src:musicbrainz-genres,not_started,Specialist review required
+trad:baul,Baul traditions,Bengal,traditional_practice,gen:baul,src:musicbrainz-genres,not_started,Do not reduce to a generic folk genre
+trad:gamelan,Gamelan traditions,Indonesia,traditional_practice,gen:gamelan,src:musicbrainz-genres,not_started,Create distinct entries for regional systems; do not aggregate as one sound
+trad:maori-waiata,Waiata traditions,Māori communities in Aotearoa New Zealand,traditional_practice,gen:maori-waiata,src:musicbrainz-genres,not_started,Community review required
+trad:aboriginal-song,Aboriginal Australian song traditions,First Nations communities across Australia,traditional_practice,gen:aboriginal-australian-song,src:musicbrainz-genres,not_started,Not one homogeneous tradition; nation/community-level research required
