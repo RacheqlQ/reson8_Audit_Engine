@@ -1483,7 +1483,6 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
  const marketing=buildArIntelligence(input).marketingContext;
- const release=buildReleaseDateStatus(input);
  const postRelease=marketing.lifecycle==="POST_RELEASE";
  return postRelease?{
   preRelease:"Pre-release stage (historical; already passed)",
