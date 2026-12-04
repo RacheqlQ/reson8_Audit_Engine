@@ -186,6 +186,23 @@ function segmentEnergy(windows: AnalysisWindow[], start: number, end: number, sm
   return { group: group.map(item => item.window), meanDb: mean(values), slope, lowBand: mean(group.map(item => item.window.lowBandRatio ?? item.window.spectralBandEnergy?.[0] ?? 0)),
     flux: mean(group.map(item => Math.max(0, item.window.spectralFlux))), vocal: mean(group.map(item => item.window.vocalActivity ? 1 : 0)) };
 }
+/**
+ * Attach the legacy perturbation-agreement measurement as an independent
+ * robustness diagnostic. It must never rescore or abstain energy-first roles:
+ * section labels are decided by measured energy, novelty, recurrence and
+ * optional reference priors, not by the former vocal-mask consensus gate.
+ */
+export function attachPerturbationDiagnostic(
+  result: EnergyArrangementResult,
+  score: number | null,
+): EnergyArrangementResult {
+  if (score !== null && Number.isFinite(score)) {
+    const bounded = clamp(score);
+    for (const section of result.sections) section.perturbationAgreementScore = bounded;
+  }
+  return result;
+}
+
 export function analyzeEnergyFirstArrangement(
   inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), genreHint?: string
 ): EnergyArrangementResult {
