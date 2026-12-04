@@ -13,94 +13,94 @@
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.05,
-      "relativeEnergy": 0.3,
-      "energySlope": 0.04,
+      "endRatio": 0.06,
+      "relativeEnergy": 0.24,
+      "energySlope": 0.08,
       "recurrenceGroup": "A"
     },
     {
       "role": "Verse",
-      "startRatio": 0.05,
-      "endRatio": 0.17,
+      "startRatio": 0.06,
+      "endRatio": 0.19,
+      "relativeEnergy": 0.38,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.19,
+      "endRatio": 0.32,
+      "relativeEnergy": 0.42,
+      "energySlope": 0.04,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.32,
+      "endRatio": 0.44,
       "relativeEnergy": 0.48,
       "energySlope": 0.01,
-      "recurrenceGroup": "B"
-    },
-    {
-      "role": "Verse",
-      "startRatio": 0.17,
-      "endRatio": 0.3,
-      "relativeEnergy": 0.49,
-      "energySlope": 0.01,
-      "recurrenceGroup": "B"
-    },
-    {
-      "role": "Chorus",
-      "startRatio": 0.3,
-      "endRatio": 0.42,
-      "relativeEnergy": 0.62,
-      "energySlope": 0.04,
-      "recurrenceGroup": "C"
-    },
-    {
-      "role": "Verse",
-      "startRatio": 0.42,
-      "endRatio": 0.53,
-      "relativeEnergy": 0.5,
-      "energySlope": 0,
-      "recurrenceGroup": "B"
-    },
-    {
-      "role": "Chorus",
-      "startRatio": 0.53,
-      "endRatio": 0.65,
-      "relativeEnergy": 0.64,
-      "energySlope": 0.04,
-      "recurrenceGroup": "C"
-    },
-    {
-      "role": "Instrumental",
-      "startRatio": 0.65,
-      "endRatio": 0.72,
-      "relativeEnergy": 0.54,
-      "energySlope": -0.02,
       "recurrenceGroup": "D"
     },
     {
+      "role": "Verse",
+      "startRatio": 0.44,
+      "endRatio": 0.56,
+      "relativeEnergy": 0.4,
+      "energySlope": 0.03,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.56,
+      "endRatio": 0.68,
+      "relativeEnergy": 0.5,
+      "energySlope": 0,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.68,
+      "endRatio": 0.73,
+      "relativeEnergy": 0.43,
+      "energySlope": -0.02,
+      "recurrenceGroup": "F"
+    },
+    {
       "role": "Bridge",
-      "startRatio": 0.72,
-      "endRatio": 0.8,
-      "relativeEnergy": 0.58,
-      "energySlope": 0.02,
+      "startRatio": 0.73,
+      "endRatio": 0.82,
+      "relativeEnergy": 0.37,
+      "energySlope": 0.03,
       "recurrenceGroup": "A"
     },
     {
       "role": "Verse",
-      "startRatio": 0.8,
-      "endRatio": 0.88,
-      "relativeEnergy": 0.52,
-      "energySlope": 0,
-      "recurrenceGroup": "B"
+      "startRatio": 0.82,
+      "endRatio": 0.9,
+      "relativeEnergy": 0.46,
+      "energySlope": 0.05,
+      "recurrenceGroup": "G"
     },
     {
       "role": "Final Chorus",
-      "startRatio": 0.88,
+      "startRatio": 0.9,
       "endRatio": 0.96,
-      "relativeEnergy": 0.68,
-      "energySlope": 0.03,
-      "recurrenceGroup": "C"
+      "relativeEnergy": 0.5,
+      "energySlope": 0.02,
+      "recurrenceGroup": "D"
     },
     {
       "role": "Outro",
       "startRatio": 0.96,
       "endRatio": 1,
-      "relativeEnergy": 0.35,
-      "energySlope": -0.18,
+      "relativeEnergy": 0.28,
+      "energySlope": -0.16,
       "recurrenceGroup": "A"
     }
   ],
   "grooveTraits": "Mid-tempo 4/4 pop-R&B with flowing syncopated synth/bass pulse, bright arpeggiated keyboard/guitar figures and spacious gated drums; smooth, restrained dynamics.",
-  "transitionNotes": "The lyric section map gives Intro, three verse blocks, three choruses, Bridge and Outro; the production analysis clarifies that the opening verse is effectively doubled, a synth post-chorus tag follows the second chorus, the bridge replays the intro motif, and a fourth verse precedes the final chorus. Ratios are editorial estimates, not measured master timestamps.",
+  "transitionNotes": "Puremix's production analysis describes a short intro, two consecutive opening verses (the first is effectively doubled), Chorus 1, a single third verse, Chorus 2, a short synth post-chorus tag, a replay of the intro motif as bridge, Verse 4, Chorus 3 with ad-libs, then an outro that reprises the intro/bridge motif with synth modulation. The synth arpeggio is not used in the choruses; the groove remains even with little chorus lift. Ratios are editorial structural priors because the cited production analysis gives section order rather than exact original-master timestamps.",
   "sourceEvidence": [
     {
       "url": "https://lyricsweb.com/song/michael-jackson/michael-jackson-human-nature",
