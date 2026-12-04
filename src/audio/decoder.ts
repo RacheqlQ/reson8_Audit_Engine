@@ -1,8 +1,3 @@
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import ffmpegPath from "ffmpeg-static";
 import { decodeWav } from "./wav-reader.js";
 
 export interface DecodedAudio {
@@ -19,7 +14,6 @@ export interface AudioDecoder {
 }
 
 export const MAX_DECODED_PCM_BYTES = 256 * 1024 * 1024;
-const MAX_WAV_CONTAINER_OVERHEAD_BYTES = 64 * 1024;
 
 export function validateDecodedPcmSize(pcmBytes: number): void {
   if (!Number.isSafeInteger(pcmBytes) || pcmBytes < 0 || pcmBytes > MAX_DECODED_PCM_BYTES) {
@@ -41,31 +35,33 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
     };
   }
 
-  const binary = ffmpegPath as unknown as string | null;
   return {
     async decode(bytes, signal) {
       signal?.throwIfAborted();
-      // Uploaded PCM/IEEE-float WAVs are decoded in-process. The arrangement
-      // and section-energy path therefore needs no child process or model for
-      // the most common lossless master format.
-      if (bytes.byteLength >= 12) {
-        const header = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, Math.min(12, bytes.byteLength));
-        if (header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WAVE") {
-          const wavBuffer = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
-          const decoded = decodeWav(wavBuffer, MAX_DECODED_PCM_BYTES);
-          validateDecodedPcmSize(decoded.samples.byteLength);
-          signal?.throwIfAborted();
-          return { samples: decoded.samples, sampleRate: decoded.sampleRate, channels: decoded.channels,
-            loudnessLufs: null, loudnessRangeLu: null, truePeakDbfs: null };
-        }
+      if (bytes.byteLength < 12) {
+        throw new Error("Only RIFF/WAVE audio is supported by the in-process decoder");
       }
-      if (!binary) throw new Error("FFmpeg binary is unavailable for non-WAV audio");
-      return decodeWithFfmpeg(bytes, binary, signal);
+      const header = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, 12);
+      if (header.toString("ascii", 0, 4) !== "RIFF" || header.toString("ascii", 8, 12) !== "WAVE") {
+        throw new Error("Only RIFF/WAVE audio is supported by the in-process decoder");
+      }
+      const wavBuffer = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
+      const decoded = decodeWav(wavBuffer, MAX_DECODED_PCM_BYTES);
+      validateDecodedPcmSize(decoded.samples.byteLength);
+      signal?.throwIfAborted();
+      return {
+        samples: decoded.samples,
+        sampleRate: decoded.sampleRate,
+        channels: decoded.channels,
+        loudnessLufs: null,
+        loudnessRangeLu: null,
+        truePeakDbfs: null,
+      };
     },
   };
 }
 
-/** Decode FFmpeg's float WAV without forcing mono or resampling: the header is the source of truth. */
+/** Decode interleaved float32 WAV without forcing mono or resampling. */
 export function parseFloatPcmWav(buffer: Buffer): Pick<DecodedAudio, "samples" | "sampleRate" | "channels"> {
   if (buffer.length < 44 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") {
     throw new Error("FFmpeg did not return a valid RIFF/WAVE stream");
@@ -137,55 +133,3 @@ export function parseEbur128Summary(stderr: string): Pick<DecodedAudio, "loudnes
   };
 }
 
-async function decodeWithFfmpeg(bytes: Uint8Array, binary: string, signal?: AbortSignal): Promise<DecodedAudio> {
-  signal?.throwIfAborted();
-  // Write decoded PCM to the service's ephemeral filesystem instead of retaining
-  // every stdout chunk and then allocating a second full-size Buffer.concat copy.
-  // The parsed Float32Array is a view over the single read buffer, as before.
-  const tempDir = await mkdtemp(path.join(tmpdir(), "reson8-audio-"));
-  const outputPath = path.join(tempDir, "decoded.wav");
-  try {
-    let stderr = "";
-    await new Promise<void>((resolve, reject) => {
-      const ffmpeg = spawn(binary, [
-        "-hide_banner", "-nostats", "-loglevel", "info", "-i", "pipe:0", "-vn",
-        "-af", "ebur128=peak=true", "-c:a", "pcm_f32le", "-f", "wav", "-y", outputPath,
-      ], { stdio: ["pipe", "ignore", "pipe"], signal });
-      let settled = false;
-      const fail = (error: Error) => {
-        if (settled) return;
-        settled = true;
-        reject(error);
-      };
-      ffmpeg.stderr.on("data", (chunk: Buffer) => {
-        // FFmpeg frame logs can be verbose; only the final diagnostic tail is needed.
-        stderr = (stderr + chunk.toString()).slice(-32_768);
-      });
-      ffmpeg.on("error", fail);
-      ffmpeg.on("close", (code: number | null) => {
-        if (settled) return;
-        if (code !== 0) {
-          fail(new Error(`Audio decode failed: ${stderr.trim() || `ffmpeg exited ${code}`}`));
-          return;
-        }
-        settled = true;
-        resolve();
-      });
-      ffmpeg.stdin.end(bytes);
-    });
-
-    signal?.throwIfAborted();
-    // Bound the file before readFile can allocate a correspondingly large Buffer.
-    // The allowance covers WAV headers/chunks; the exact PCM payload is checked below.
-    const output = await stat(outputPath);
-    if (output.size > MAX_DECODED_PCM_BYTES + MAX_WAV_CONTAINER_OVERHEAD_BYTES) {
-      throw new Error("Decoded audio exceeds the 256 MiB PCM limit");
-    }
-    const decodedBuffer = await readFile(outputPath);
-    const decoded = parseFloatPcmWav(decodedBuffer);
-    validateDecodedPcmSize(decoded.samples.byteLength);
-    return { ...decoded, ...parseEbur128Summary(stderr) };
-  } finally {
-    await rm(tempDir, { recursive: true, force: true }).catch(() => {});
-  }
-}
