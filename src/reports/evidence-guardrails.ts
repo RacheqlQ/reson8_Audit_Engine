@@ -343,7 +343,8 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   const conflicts = Array.isArray(reconciliation.conflicts)
     ? reconciliation.conflicts.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
   const required = ["album", "releaseDate", "isrc", "upc", "label"];
-  const fullyReconciled = required.every(field => reconciled.includes(field))
+  const fullyReconciled = required.every(field => reconciled.includes(field)
+      && typeof evidence?.[field] === "string" && (evidence[field] as string).trim().length > 0)
     && !conflicts.some(item => required.includes(String(item.field ?? "")));
   if (fullyReconciled) return value;
   const rewrite = (item: unknown): unknown => {
