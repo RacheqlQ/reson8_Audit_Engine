@@ -1,0 +1,271 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { AnalysisWindow, DetectedArrangementTransition, InferredArrangementSection } from "./vocal-arrangement-analysis.js";
+
+export type ReferenceSectionRole = "Intro" | "Verse" | "Pre-Chorus" | "Chorus" | "Bridge" | "Breakdown" | "Instrumental" | "Final Chorus" | "Outro";
+export interface ReferenceSectionTemplate {
+  role: ReferenceSectionRole;
+  startRatio: number;
+  endRatio: number;
+  relativeEnergy: number;
+  energySlope: number;
+  recurrenceGroup: string;
+}
+export interface ReferenceArrangementManifest {
+  schemaVersion: "1.0.0";
+  id: string;
+  title: string;
+  artist: string;
+  genre: string;
+  structureType: string;
+  durationSec: number;
+  timingBasis: string;
+  timingConfidence: "low" | "medium" | "high";
+  energyBasis: string;
+  sections: ReferenceSectionTemplate[];
+  grooveTraits: string;
+  transitionNotes: string;
+  sourceEvidence: Array<{ url: string; description: string }>;
+}
+export interface EnergyArrangementResult {
+  sections: InferredArrangementSection[];
+  transitions: DetectedArrangementTransition[];
+  status: "INFERRED_PROVISIONAL" | "ABSTAINED" | "UNAVAILABLE";
+  dynamicRangeDb: number;
+  vocalSummary: {
+    coverageRatio: number;
+    intervalCount: number;
+    medianRegisterHz: number | null;
+    intervals: Array<{ startSeconds: number; endSeconds: number; meanScore: number; medianF0Hz: number | null }>;
+    provenanceNote: string;
+  };
+}
+const MIN_DYNAMIC_RANGE_DB = 2.2;
+const MIN_SECTION_SECONDS = 6;
+const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
+const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+const median = (values: number[]) => {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+};
+const quantile = (values: number[], p: number) => {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)))]!;
+};
+function movingAverage(values: number[], radius: number): number[] {
+  return values.map((_, index) => mean(values.slice(Math.max(0, index - radius), Math.min(values.length, index + radius + 1))));
+}
+function normalizeManifest(value: unknown): ReferenceArrangementManifest | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as Partial<ReferenceArrangementManifest>;
+  if (item.schemaVersion !== "1.0.0" || !item.id || !item.genre || !Array.isArray(item.sections) || !item.sections.length) return null;
+  const valid = item.sections.every(section =>
+    !!section && typeof section.role === "string" &&
+    Number.isFinite(section.startRatio) && Number.isFinite(section.endRatio) &&
+    section.startRatio! >= 0 && section.endRatio! <= 1 && section.endRatio! > section.startRatio! &&
+    Number.isFinite(section.relativeEnergy) && section.relativeEnergy! >= 0 && section.relativeEnergy! <= 1 &&
+    Number.isFinite(section.energySlope) && typeof section.recurrenceGroup === "string"
+  );
+  return valid ? item as ReferenceArrangementManifest : null;
+}
+let corpusCache: ReferenceArrangementManifest[] | null = null;
+/** Loads only the checked-in JSON corpus; malformed files are ignored rather than guessed. */
+export function loadReferenceArrangementCorpus(directory = resolve(process.cwd(), "fixtures/reference-arrangements")): ReferenceArrangementManifest[] {
+  if (corpusCache && directory === resolve(process.cwd(), "fixtures/reference-arrangements")) return corpusCache;
+  if (!existsSync(directory)) return [];
+  const manifests = readdirSync(directory).filter(name => name.endsWith(".json")).sort().flatMap(name => {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(resolve(directory, name), "utf8"));
+      const manifest = normalizeManifest(parsed);
+      return manifest ? [manifest] : [];
+    } catch { return []; }
+  });
+  if (directory === resolve(process.cwd(), "fixtures/reference-arrangements")) corpusCache = manifests;
+  return manifests;
+}
+function matchingReferences(references: ReferenceArrangementManifest[], genreHint?: string): ReferenceArrangementManifest[] {
+  if (!genreHint?.trim()) return [];
+  const tokens = genreHint.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return references.filter(reference => {
+    const genre = reference.genre.toLowerCase();
+    return genre === genreHint.toLowerCase() || tokens.some(token => token.length > 2 && genre.includes(token));
+  });
+}
+function frameVector(windows: AnalysisWindow[]): number[] {
+  if (!windows.length) return [];
+  const average = (pick: (window: AnalysisWindow) => number) => mean(windows.map(pick).filter(Number.isFinite));
+  const chroma = Array.from({ length: 12 }, (_, index) => average(window => window.chroma?.[index] ?? 0));
+  const mfcc = Array.from({ length: 13 }, (_, index) => average(window => window.mfcc?.[index] ?? 0));
+  const contrast = Array.from({ length: 6 }, (_, index) => average(window => window.spectralContrast?.[index] ?? 0));
+  const centroid = average(window => (window.spectralCentroidHz ?? 0) / 8000);
+  const bass = average(window => (window.lowBandRatio ?? window.spectralBandEnergy?.[0] ?? 0));
+  const vector = [...chroma, ...mfcc.slice(1).map(value => value / 100), ...contrast.map(value => value / 40), centroid, bass];
+  const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  return norm > 1e-9 ? vector.map(value => value / norm) : [];
+}
+function similarity(left: number[], right: number[]): number {
+  if (!left.length || left.length !== right.length) return 0;
+  return clamp(left.reduce((sum, value, index) => sum + value * right[index]!, 0));
+}
+function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWindow[]): EnergyArrangementResult {
+  const meanRms = mean(windows.map(window => window.rmsDbfs));
+  return {
+    status: "ABSTAINED", dynamicRangeDb,
+    sections: [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: duration, provisional: true,
+      ruleFired: "ENERGY_CONTRAST_BELOW_MINIMUM", confidence: 0.25, status: "ABSTAINED",
+      reason: "Flat/degenerate energy profile or duration below 12 seconds; musical role deliberately withheld." }],
+    transitions: [],
+    vocalSummary: buildVocalSummary(windows, duration),
+  };
+}
+function buildVocalSummary(windows: AnalysisWindow[], duration: number): EnergyArrangementResult["vocalSummary"] {
+  const active = windows.map(window => ({ window, active: window.vocalActivity && window.rmsDbfs > -60 }));
+  const coverageRatio = active.length ? active.filter(item => item.active).length / active.length : 0;
+  const intervals: EnergyArrangementResult["vocalSummary"]["intervals"] = [];
+  let start = -1, scores: number[] = [];
+  for (let index = 0; index <= active.length; index++) {
+    const isActive = index < active.length && active[index]!.active;
+    if (isActive && start < 0) { start = index; scores = []; }
+    if (isActive) scores.push(clamp(active[index]!.window.midBandRatio ?? 0));
+    if (!isActive && start >= 0) {
+      const first = active[start]!.window, last = active[index - 1]!.window;
+      const startSeconds = Math.max(0, first.startSeconds), endSeconds = Math.min(duration, last.endSeconds);
+      if (endSeconds - startSeconds >= 0.35) intervals.push({ startSeconds, endSeconds, meanScore: Number(mean(scores).toFixed(3)), medianF0Hz: null });
+      start = -1; scores = [];
+    }
+  }
+  return { coverageRatio: Number(coverageRatio.toFixed(3)), intervalCount: intervals.length, medianRegisterHz: null, intervals,
+    provenanceNote: "Mixed-master vocal-band activity proxy only; inferred and provisional, not isolated stems or confirmed human vocals. Register estimate is unavailable in this feature stream." };
+}
+function segmentEnergy(windows: AnalysisWindow[], start: number, end: number, smoothed: number[]) {
+  const group = windows.map((window, index) => ({ window, energy: smoothed[index]! }))
+    .filter(item => item.window.startSeconds < end && item.window.endSeconds > start);
+  const values = group.map(item => item.energy);
+  const third = Math.max(1, Math.floor(values.length / 3));
+  const slope = values.length > 1 ? (mean(values.slice(-third)) - mean(values.slice(0, third))) / Math.max(1, end - start) : 0;
+  return { group: group.map(item => item.window), meanDb: mean(values), slope, lowBand: mean(group.map(item => item.window.lowBandRatio ?? item.window.spectralBandEnergy?.[0] ?? 0)),
+    flux: mean(group.map(item => Math.max(0, item.window.spectralFlux))), vocal: mean(group.map(item => item.window.vocalActivity ? 1 : 0)) };
+}
+export function analyzeEnergyFirstArrangement(
+  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), genreHint?: string
+): EnergyArrangementResult {
+  const windows = [...inputWindows].filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) &&
+    window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs)).sort((a, b) => a.startSeconds - b.startSeconds);
+  const duration = Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds :
+    windows.length ? Math.max(...windows.map(window => window.endSeconds)) : 0;
+  if (!windows.length || duration <= 0) return { status: "UNAVAILABLE", dynamicRangeDb: 0, sections: [], transitions: [],
+    vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Audio not supplied; arrangement and vocal-band metrics unavailable." } };
+  const step = median(windows.slice(1, 80).map((window, index) => window.startSeconds - windows[index]!.startSeconds).filter(value => value > 0)) || 0.05;
+  const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
+  const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
+  const vocalSummary = buildVocalSummary(windows, duration);
+  if (duration < 12 || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
+
+  const radius = Math.max(2, Math.round(3 / step)), low = windows.map(window => window.lowBandRatio ?? window.spectralBandEnergy?.[0] ?? 0);
+  const flux = movingAverage(windows.map(window => Math.max(0, window.spectralFlux)), Math.max(1, Math.round(.25 / step)));
+  const candidates: Array<{ index: number; score: number }> = [];
+  const novelty: number[] = new Array(windows.length).fill(0);
+  for (let index = radius; index < windows.length - radius; index++) {
+    const beforeEnergy = mean(smooth.slice(index - radius, index)), afterEnergy = mean(smooth.slice(index, index + radius));
+    const beforeLow = mean(low.slice(index - radius, index)), afterLow = mean(low.slice(index, index + radius));
+    const localFlux = flux[index]!;
+    const fluxScale = Math.max(1e-6, quantile(flux, .95));
+    novelty[index] = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
+      .24 * clamp(Math.abs(afterLow - beforeLow) / .25) + .28 * clamp(localFlux / fluxScale);
+  }
+  const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
+  const threshold = Math.max(novMedian + 1.8 * novMad, quantile(novelty, .82));
+  for (let index = radius; index < windows.length - radius; index++) {
+    if (novelty[index]! < threshold || novelty[index]! < novelty[index - 1]! || novelty[index]! < novelty[index + 1]!) continue;
+    const time = windows[index]!.startSeconds;
+    const prior = candidates[candidates.length - 1];
+    if (!prior || time - windows[prior.index]!.startSeconds >= MIN_SECTION_SECONDS) candidates.push({ index, score: novelty[index]! });
+    else if (novelty[index]! > prior.score) candidates[candidates.length - 1] = { index, score: novelty[index]! };
+  }
+  const boundaries = [0, ...candidates.map(candidate => windows[candidate.index]!.startSeconds).filter(time => time >= MIN_SECTION_SECONDS && duration - time >= MIN_SECTION_SECONDS), duration];
+  const merged = [boundaries[0]!];
+  for (let index = 1; index < boundaries.length; index++) {
+    const previous = merged[merged.length - 1]!;
+    if (boundaries[index]! - previous < MIN_SECTION_SECONDS && index < boundaries.length - 1) continue;
+    merged.push(boundaries[index]!);
+  }
+  if (merged.length < 3) return abstained(duration, dynamicRangeDb, windows);
+
+  const raw = merged.slice(0, -1).map((start, index) => {
+    const end = merged[index + 1]!, profile = segmentEnergy(windows, start, end, smooth);
+    const segmentWindows = windows.filter(window => window.startSeconds < end && window.endSeconds > start);
+    return { start, end, ...profile, vector: frameVector(segmentWindows), relativeEnergy: 0, cluster: -1 };
+  });
+  const energies = raw.map(segment => segment.meanDb);
+  raw.forEach(segment => { segment.relativeEnergy = raw.length <= 1 ? .5 : raw.filter(other => other.meanDb <= segment.meanDb).length / (raw.length - 1); });
+  let nextCluster = 0;
+  for (let index = 0; index < raw.length; index++) {
+    if (raw[index]!.cluster >= 0) continue;
+    raw[index]!.cluster = nextCluster;
+    for (let other = index + 1; other < raw.length; other++) {
+      const left = raw[index]!, right = raw[other]!;
+      const ratio = Math.max(left.end - left.start, right.end - right.start) / Math.max(1, Math.min(left.end - left.start, right.end - right.start));
+      if (ratio <= 1.45 && similarity(left.vector, right.vector) >= .91 &&
+        Math.abs(left.relativeEnergy - right.relativeEnergy) <= .25) right.cluster = nextCluster;
+    }
+    nextCluster++;
+  }
+  const clusterCounts = new Map<number, number>();
+  raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
+  const repeated = raw.filter(segment => (clusterCounts.get(segment.cluster) ?? 0) >= 2);
+  const refs = matchingReferences(references, genreHint);
+  const scored = raw.map((segment, index) => {
+    const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
+    const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
+    const scores: Record<ReferenceSectionRole, number> = { Intro: 0, Verse: 0, "Pre-Chorus": 0, Chorus: 0, Bridge: 0, Breakdown: 0, Instrumental: 0, "Final Chorus": 0, Outro: 0 };
+    const previous = raw[index - 1], next = raw[index + 1];
+    if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
+    if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
+    if (repeats) scores.Verse = .45 + (segment.relativeEnergy < .72 ? .12 : 0);
+    if (repeats && segment.relativeEnergy >= .55) scores.Chorus = .55 + segment.relativeEnergy * .22;
+    if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 && next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .62;
+    if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
+    if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .52;
+    if (!first && !last && !repeats && segment.vocal < .08 && segment.relativeEnergy >= .4) scores.Instrumental = .50;
+    for (const reference of refs) for (const template of reference.sections) {
+      const mid = (segment.start + segment.end) / (2 * duration), templateMid = (template.startRatio + template.endRatio) / 2;
+      const positionSimilarity = clamp(1 - Math.abs(mid - templateMid) * 2);
+      const energySimilarity = clamp(1 - Math.abs(segment.relativeEnergy - template.relativeEnergy));
+      const bonus = .12 * (.6 * positionSimilarity + .4 * energySimilarity);
+      scores[template.role] = Math.max(scores[template.role], scores[template.role] + bonus);
+    }
+    const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
+    return { ...segment, role: role[1] >= .55 ? role[0] : "Section" as const, confidence: role[1] >= .55 ? clamp(role[1], .55, .82) : .25 };
+  });
+  const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
+  const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
+  if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
+  const counters = new Map<string, number>();
+  const sections: InferredArrangementSection[] = scored.map((section, index) => {
+    const key = section.role === "Final Chorus" ? "Final Chorus" : section.role;
+    const number = (counters.get(key) ?? 0) + 1; counters.set(key, number);
+    const label = section.role === "Section" ? "Section " + (index + 1) :
+      ["Intro", "Outro", "Final Chorus", "Bridge", "Breakdown", "Instrumental"].includes(section.role) ? section.role :
+      section.role + " " + number;
+    return { index: index + 1, label, startSeconds: section.start, endSeconds: section.end, provisional: true,
+      ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR",
+      confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: section.vector.length ? 1 : null,
+      status: section.role === "Section" ? "ABSTAINED" : "PROVISIONAL",
+      reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
+        "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
+  });
+  const transitions: DetectedArrangementTransition[] = sections.slice(1).map((section, index) => {
+    const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;
+    const nearest = windows.reduce((best, window) => Math.abs(window.startSeconds - boundary) < Math.abs(best.startSeconds - boundary) ? window : best, windows[0]!);
+    const delta = right.meanDb - left.meanDb;
+    const reason: DetectedArrangementTransition["reason"] = Math.abs(delta) >= 3 ? delta > 0 ? "Energy rise" : "Energy drop" : "Spectral change";
+    return { id: "T" + (index + 1), timestampSeconds: boundary, fromLabel: sections[index]!.label, toLabel: section.label,
+      reason, ruleFired: "ENERGY_BASS_SPECTRAL_NOVELTY", confidence: Number(clamp(.45 + Math.abs(delta) / 12 + nearest.spectralFlux).toFixed(2)),
+      evidenceRef: "analysis-window:" + nearest.startSeconds.toFixed(3), status: "PROVISIONAL" };
+  });
+  return { status: sections.some(section => section.status === "PROVISIONAL") ? "INFERRED_PROVISIONAL" : "ABSTAINED",
+    dynamicRangeDb, sections, transitions, vocalSummary };
+}
