@@ -61,9 +61,12 @@ function verifiedCommercialEvidence(evidence: UnknownRecord): boolean {
 function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): ReleaseDateStatus {
   const date = text(evidence.releaseDate) ?? "";
   const provenance = record(evidence.fieldProvenance);
+  const reconciliation = record(evidence.reconciliation);
+  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const source = text(provenance.releaseDate) ?? text(evidence.releaseDateSource) ?? "";
   const attributed = Boolean(source) && !/^(?:unknown|unavailable|unverified)$/i.test(source);
-  if (!validCalendarDate(date) || !attributed) {
+  const independentlyReconciled = reconciledFields.includes("releaseDate");
+  if (!validCalendarDate(date) || !attributed || !independentlyReconciled) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
