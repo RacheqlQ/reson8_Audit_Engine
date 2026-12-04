@@ -34,6 +34,7 @@ export interface CanonicalArrangementSection extends InferredArrangementSection 
   displayLabel: string;
   durationSec: number;
   meanRmsDb: number;
+  meanRmsDbfs: number;
   relativeEnergy: number;
   energySlope: number;
   recurrenceCluster: number;
@@ -136,7 +137,7 @@ function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWi
   const meanRmsDb = mean(windows.map(window => window.rmsDbfs));
   const section: CanonicalArrangementSection = {
     id: "S1", role: "Section", displayLabel: "Section 1", index: 1, label: "Section 1",
-    startSeconds: 0, endSeconds: duration, durationSec: duration, meanRmsDb,
+    startSeconds: 0, endSeconds: duration, durationSec: duration, meanRmsDb, meanRmsDbfs: meanRmsDb,
     relativeEnergy: 0.5, energySlope: 0, recurrenceCluster: 0, vocalLikeCoverage: 0,
     provisional: true, abstained: true, ruleFired: "ENERGY_CONTRAST_BELOW_MINIMUM", confidence: 0.25, status: "ABSTAINED",
     reason: "Flat/degenerate energy profile or duration below 12 seconds; musical role deliberately withheld."
@@ -297,7 +298,7 @@ export function analyzeEnergyFirstArrangement(
       section.role + " " + number;
     return { id: "S" + (index + 1), role: section.role, displayLabel: label,
       index: index + 1, label, startSeconds: section.start, endSeconds: section.end,
-      durationSec: Number((section.end - section.start).toFixed(2)), meanRmsDb: Number(section.meanDb.toFixed(2)),
+      durationSec: Number((section.end - section.start).toFixed(2)), meanRmsDb: Number(section.meanDb.toFixed(2)), meanRmsDbfs: Number(section.meanDb.toFixed(2)),
       relativeEnergy: Number(section.relativeEnergy.toFixed(3)), energySlope: Number(section.slope.toFixed(4)),
       recurrenceCluster: section.cluster, vocalLikeCoverage: Number(section.vocal.toFixed(3)),
       provisional: true, abstained: section.role === "Section",
