@@ -1118,7 +1118,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
    ?"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied. Release date DETERMINED: "+release.date+" ("+release.source+"); public DSP availability is not assumed."
    :"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied; prepare distribution and launch readiness without assuming public catalogue availability.";
  const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
- if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
+ if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied)&&!hasMarketingLifecycleConflict(supplied,marketing.lifecycle))
   return normalizeTempoKeyCopy(releaseClause+" "+sanitizeExecutiveSummaryIdentityClaims(supplied,input)+" "+signalClause,input,data);
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording");
  const albumClause=album&&albumConfirmed?" from "+album:"";
@@ -1263,10 +1263,11 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const safeGap=firstGap?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
  const safeFirstGap=safeGap&&!/^Recording identity remains unconfirmed:/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
+ const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,marketing.lifecycle)?safeRecommendation:"";
  const fallback=marketing.lifecycle==="POST_RELEASE"
   ?"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation."
   :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
- return "Recommended next step: "+(safeRecommendation||safeFirstGap||fallback);
+ return "Recommended next step: "+(lifecycleAlignedRecommendation||safeFirstGap||fallback);
 }
 
 function buildArIntelligence(input: AuditReportInput) {
@@ -1344,6 +1345,13 @@ export function buildGenreReconciliationDisclosure(input: AuditReportInput): str
  return "";
 }
 
+function hasMarketingLifecycleConflict(value: string, lifecycle: "PRE_RELEASE" | "POST_RELEASE"): boolean {
+ const copy=value.replace(/\\s+/g," ").trim();
+ if(lifecycle==="PRE_RELEASE"){
+  return /\\bpost[- ]release\\b.{0,80}\\b(?:catalog(?:ue)?|reactivat\\w*|re[- ]pitch|growth|curator|creator|campaign)\\b|\\b(?:reactivat\\w*|re[- ]pitch)\\b.{0,80}\\b(?:catalog(?:ue)?|curator|creator)\\b/i.test(copy);
+ }
+ return /\\bpre[- ]release\\b.{0,80}\\b(?:launch|distribution|pitch|campaign|delivery|pre[- ]save)\\b|\\bpre[- ]save\\b/i.test(copy);
+}
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
 }
