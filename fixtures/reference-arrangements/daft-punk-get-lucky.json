@@ -4,111 +4,119 @@
   "title": "Get Lucky (feat. Pharrell Williams & Nile Rodgers)",
   "artist": "Daft Punk",
   "genre": "Disco / Funk-Pop",
-  "structureType": "verse-prechorus-chorus-groove-vamp",
+  "structureType": "verse-prechorus-chorus-interlude-bridge-solo",
   "durationSec": 257,
-  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingBasis": "Section onsets are transcribed from the Songparts recording map (0:00, 0:17, 0:33, 0:50, 1:14, 1:23, 1:39, 1:56, 2:04, 2:21, 2:54, 3:10 and 3:44) and normalized to the 4:17 recording. The two Bridge entries in the source map are represented as a pre-bridge instrumental transition followed by Bridge. Energy values are editorial priors.",
   "timingConfidence": "medium",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.066,
-      "relativeEnergy": 0.43,
-      "energySlope": 0.04,
+      "endRatio": 0.066148,
+      "relativeEnergy": 0.36,
+      "energySlope": 0.02,
       "recurrenceGroup": "A"
     },
     {
       "role": "Verse",
-      "startRatio": 0.066,
-      "endRatio": 0.128,
-      "relativeEnergy": 0.55,
-      "energySlope": 0.02,
-      "recurrenceGroup": "B"
-    },
-    {
-      "role": "Pre-Chorus",
-      "startRatio": 0.128,
-      "endRatio": 0.194,
-      "relativeEnergy": 0.63,
-      "energySlope": 0.12,
-      "recurrenceGroup": "C"
-    },
-    {
-      "role": "Chorus",
-      "startRatio": 0.194,
-      "endRatio": 0.288,
-      "relativeEnergy": 0.78,
-      "energySlope": 0.1,
-      "recurrenceGroup": "D"
-    },
-    {
-      "role": "Instrumental",
-      "startRatio": 0.288,
-      "endRatio": 0.322,
-      "relativeEnergy": 0.68,
-      "energySlope": -0.02,
-      "recurrenceGroup": "E"
-    },
-    {
-      "role": "Verse",
-      "startRatio": 0.322,
-      "endRatio": 0.385,
+      "startRatio": 0.066148,
+      "endRatio": 0.128405,
       "relativeEnergy": 0.55,
       "energySlope": 0.01,
       "recurrenceGroup": "B"
     },
     {
       "role": "Pre-Chorus",
-      "startRatio": 0.385,
-      "endRatio": 0.456,
-      "relativeEnergy": 0.65,
+      "startRatio": 0.128405,
+      "endRatio": 0.194553,
+      "relativeEnergy": 0.64,
       "energySlope": 0.12,
       "recurrenceGroup": "C"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.456,
-      "endRatio": 0.49,
-      "relativeEnergy": 0.8,
-      "energySlope": 0.08,
-      "recurrenceGroup": "D"
-    },
-    {
-      "role": "Bridge",
-      "startRatio": 0.49,
-      "endRatio": 0.684,
-      "relativeEnergy": 0.72,
-      "energySlope": 0.03,
-      "recurrenceGroup": "F"
-    },
-    {
-      "role": "Pre-Chorus",
-      "startRatio": 0.684,
-      "endRatio": 0.738,
-      "relativeEnergy": 0.68,
-      "energySlope": 0.08,
-      "recurrenceGroup": "C"
-    },
-    {
-      "role": "Final Chorus",
-      "startRatio": 0.738,
-      "endRatio": 0.871,
-      "relativeEnergy": 0.88,
-      "energySlope": 0.12,
+      "startRatio": 0.194553,
+      "endRatio": 0.287938,
+      "relativeEnergy": 0.84,
+      "energySlope": 0.06,
       "recurrenceGroup": "D"
     },
     {
       "role": "Instrumental",
-      "startRatio": 0.871,
+      "startRatio": 0.287938,
+      "endRatio": 0.322957,
+      "relativeEnergy": 0.68,
+      "energySlope": -0.04,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.322957,
+      "endRatio": 0.385214,
+      "relativeEnergy": 0.56,
+      "energySlope": 0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.385214,
+      "endRatio": 0.451362,
+      "relativeEnergy": 0.66,
+      "energySlope": 0.11,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.451362,
+      "endRatio": 0.48249,
+      "relativeEnergy": 0.84,
+      "energySlope": 0.02,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.48249,
+      "endRatio": 0.548638,
+      "relativeEnergy": 0.7,
+      "energySlope": 0.04,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Bridge",
+      "startRatio": 0.548638,
+      "endRatio": 0.677043,
+      "relativeEnergy": 0.74,
+      "energySlope": -0.02,
+      "recurrenceGroup": "F"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.677043,
+      "endRatio": 0.7393,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.09,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.7393,
+      "endRatio": 0.871595,
+      "relativeEnergy": 0.9,
+      "energySlope": 0.05,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.871595,
       "endRatio": 1,
-      "relativeEnergy": 0.78,
-      "energySlope": 0,
+      "relativeEnergy": 0.88,
+      "energySlope": -0.02,
       "recurrenceGroup": "G"
     }
   ],
   "grooveTraits": "Four-on-the-floor disco/funk groove, live-feel syncopated Nile Rodgers guitar, elastic bass, clipped rhythm guitar and handclap-like percussion; harmonic loop remains stable while vocal and instrumental layers change.",
-  "transitionNotes": "Rounded timestamps follow the cited 4:17 song map: intro, verse/pre-chorus/chorus cycles, interlude, bridge, later pre-chorus and chorus, then the instrumental solo from 3:44 to the end. The closing solo is not mislabeled as a separate vocal outro.",
+  "transitionNotes": "A steady disco-funk groove is maintained by the repeating guitar/bass/drum pocket. The source map shows recurring verse/pre-chorus/chorus cycles, an interlude, a pre-bridge transition, bridge, return pre-chorus and final chorus, then an extended instrumental solo to the end; no separate outro is inferred.",
   "sourceEvidence": [
     {
       "url": "https://songparts.com/songs/daft-punk/get-lucky",
