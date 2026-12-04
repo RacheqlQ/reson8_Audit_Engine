@@ -311,9 +311,8 @@ function buildSmartActions(
     }
   ];
 }
-export function classifyMarketingContext(evidenceValue: unknown, generatedAt?: string): MarketingContext {
+export function classifyMarketingContext(evidenceValue: unknown, _generatedAt?: string): MarketingContext {
   const evidence = record(evidenceValue);
-  const combination = String(evidence.sourceCombination ?? "").toLowerCase();
   const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
   const suppliedLinks = [evidence.dspLink, evidence.dspUrl, evidence.dspLinks, evidence.catalogUrl, evidence.catalogUrls]
     .some(value => typeof value === "string" ? /^https?:\/\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\/\//i.test(item)) : false);
