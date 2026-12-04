@@ -1344,7 +1344,10 @@ export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
 }
 export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
- if(marketing.lifecycle==="PRE_RELEASE")return "Marketing lifecycle: PRE-RELEASE — no DSP link was supplied. Treat the recording as not yet released online for campaign planning; prepare distributor delivery, DSP pitching and release assets. Audio measurements remain unchanged.";
+ if(marketing.lifecycle==="PRE_RELEASE"){
+  if(status.verdict==="DETERMINED"&&status.context==="UPCOMING")return "Marketing lifecycle: PRE-RELEASE — verified release date UPCOMING: "+status.date+" · "+status.source+". Prepare distributor delivery, DSP pitching and release assets. Audio measurements remain unchanged.";
+  return "Marketing lifecycle: PRE-RELEASE — no verified public DSP release was established. Treat this as pre-release planning; prepare distributor delivery, DSP pitching and release assets. Audio measurements remain unchanged.";
+ }
  return status.verdict==="DETERMINED"
   ? "Marketing lifecycle: POST-RELEASE — a DSP link was supplied. Release date independently DETERMINED: "+status.date+" · "+status.source+" ("+status.context+"). "+marketing.nextGate
   : "Marketing lifecycle: POST-RELEASE CANDIDATE — a DSP link was supplied, but release-date or identity reconciliation remains incomplete. "+marketing.nextGate;
@@ -1471,7 +1474,8 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
  const marketing=buildArIntelligence(input).marketingContext;
- const postRelease=marketing.lifecycle==="POST_RELEASE";
+ const release=buildReleaseDateStatus(input);
+ const postRelease=marketing.lifecycle==="POST_RELEASE"||(release.verdict==="DETERMINED"&&release.context==="POST-RELEASE");
  return postRelease?{
   preRelease:"Pre-release stage (historical; already passed)",
   releaseWindow:"Release window (historical; already passed)",
