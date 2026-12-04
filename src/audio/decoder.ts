@@ -64,7 +64,7 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
 /** Decode interleaved float32 WAV without forcing mono or resampling. */
 export function parseFloatPcmWav(buffer: Buffer): Pick<DecodedAudio, "samples" | "sampleRate" | "channels"> {
   if (buffer.length < 44 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") {
-    throw new Error("FFmpeg did not return a valid RIFF/WAVE stream");
+    throw new Error("Expected a valid RIFF/WAVE stream");
   }
   let offset = 12;
   let format = 0;
@@ -93,11 +93,11 @@ export function parseFloatPcmWav(buffer: Buffer): Pick<DecodedAudio, "samples" |
     offset = start + size + (size % 2);
   }
   if (format !== 3 || bitsPerSample !== 32 || channels < 1 || sampleRate < 1 || dataOffset < 0) {
-    throw new Error("Unsupported FFmpeg WAV format; expected interleaved 32-bit float PCM");
+    throw new Error("Unsupported WAV format; expected interleaved 32-bit float PCM");
   }
   const alignedLength = dataLength - (dataLength % 4);
   const sampleCount = alignedLength / 4;
-  // FFmpeg's WAV data is little-endian float32. A typed view shares the
+  // WAV data is little-endian float32. A typed view shares the
   // single decoded WAV allocation and avoids another audio-sized PCM copy.
   const absoluteDataOffset = buffer.byteOffset + dataOffset;
   const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
