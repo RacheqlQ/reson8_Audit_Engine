@@ -118,6 +118,17 @@ describe("zero-cost reconciled A&R intelligence", () => {
     }
   });
 
+  it("does not treat source provenance alone as independent release-date reconciliation", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-04T00:00:00.000Z";
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.fieldProvenance = { releaseDate: "reconciled_tracks" };
+    input.evidence.reconciliation = { reconciledFields: [] };
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
+    input.evidence.reconciliation.reconciledFields = ["releaseDate"];
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
+  });
+
   it("rejects impossible calendar dates and does not infer release dates from unverified values", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-02-30";
