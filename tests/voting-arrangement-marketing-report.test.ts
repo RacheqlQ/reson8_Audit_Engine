@@ -177,6 +177,41 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(buildDays6190Plan(input)).toMatch(/Post-release catalog momentum/i);
   });
 
+  it("uses an explicit DSP link as the sole lifecycle selector even when the release date is upcoming", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/upcoming-fixture";
+    input.evidence.releaseDate = "2027-06-01";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
+    input.evidence.reconciliation = { reconciledFields: ["releaseDate"], conflicts: [] };
+    input.evidence.isrc = null;
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_and_dsp";
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.context).toBe("UPCOMING");
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(true);
+  });
+
+  it("does not infer a supplied DSP link from catalog metadata or source-combination labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.dspLinks;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    input.evidence.catalogSources = [{ platform: "Spotify", status: "recognized" }];
+    input.evidence.sourceCombination = "master_and_dsp";
+    input.evidence.releaseDate = "2026-10-01";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
+    input.evidence.reconciliation = { reconciledFields: ["releaseDate"], conflicts: [] };
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.context).toBe("POST-RELEASE");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(false);
+  });
+
   it("keeps audio-derived findings identical across PRE_RELEASE and POST_RELEASE contexts", () => {
     const pre = structuredClone(fullAudioFixture) as any;
     const post = structuredClone(fullAudioFixture) as any;
