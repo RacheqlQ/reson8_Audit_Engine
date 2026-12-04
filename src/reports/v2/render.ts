@@ -356,7 +356,8 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
  if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
- const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
+   const guarded=sanitizeCampaignIdentityClaims(rendered,input);
+   const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:normalizeTempoKeyCopy(sanitizePublicReportLine(guarded),input,data);
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
  if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM CANDIDATE";
  return "Not determined";
@@ -1306,6 +1307,24 @@ function buildArIntelligence(input: AuditReportInput) {
  }
  return result;
 }
+const CAMPAIGN_IDENTITY_FIELDS = new Set(["Artist", "Track", "Album", "Release date", "Recording code", "Release code", "Label"]);
+
+export function sanitizeCampaignIdentityClaims(value: string, input: AuditReportInput): string {
+ const unresolved=buildIdentityReconciliationRows(input).filter(row=>
+  CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
+ );
+ if(!unresolved.length)return value;
+ const unsafe=/(?:\b(?:reconciled|cross-checked|confirmed|verified)\b[^.!?]{0,100}\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b|\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b[^.!?]{0,100}\b(?:reconciled|cross-checked|confirmed|verified)\b)/i;
+ return value.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe.test(sentence)).join(" ").trim();
+}
+
+export function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
+ const unresolved=buildIdentityReconciliationRows(input).filter(row=>
+  CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
+ );
+ return unresolved.length ? "Release details remain subject to independent source reconciliation." : "";
+}
+
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
 }
@@ -1500,7 +1519,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   };
   const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
   const list=(label:string,value:unknown[],fallback=""):Block=>{
-   const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(str(item,"")),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
+   const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
    return {label,value:items.join("\n\n")||fallback};
   };
   const executionFallback=(phase:string)=>"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.";
@@ -1535,9 +1554,10 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("Catalogue identity coverage",(()=>{
       const identity=rec(input.evidence),isrc=str(identity.isrc,"").trim(),status=metadataFieldStatus(identity,"isrc");
-      return isrc&&status.startsWith("Cross-checked")
+      const coverage=isrc&&status.startsWith("Cross-checked")
        ?"A cross-checked ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
        :"No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching.";
+      return [coverage,buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" ");
      })(),
       "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
      
