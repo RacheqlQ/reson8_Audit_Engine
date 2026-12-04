@@ -52,7 +52,7 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
         const header = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, Math.min(12, bytes.byteLength));
         if (header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WAVE") {
           const wavBuffer = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
-          const decoded = decodeWav(wavBuffer);
+          const decoded = decodeWav(wavBuffer, MAX_DECODED_PCM_BYTES);
           validateDecodedPcmSize(decoded.samples.byteLength);
           signal?.throwIfAborted();
           return { samples: decoded.samples, sampleRate: decoded.sampleRate, channels: decoded.channels,
