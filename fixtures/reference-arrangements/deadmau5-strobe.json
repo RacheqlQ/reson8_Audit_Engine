@@ -6,7 +6,7 @@
   "genre": "Progressive House / Instrumental",
   "structureType": "progressive-arch-form-build-central-module-return",
   "durationSec": 637,
-  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingBasis": "Ratios are normalized from the published formal-outline timestamps (3:25, 3:47, 5:37, 9:17, 9:50, 10:05) against the 10:37 recording duration; energy values remain editorial priors.",
   "timingConfidence": "medium",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
@@ -27,7 +27,7 @@
       "recurrenceGroup": "B"
     },
     {
-      "role": "Pre-Chorus",
+      "role": "Instrumental",
       "startRatio": 0.3563579277864992,
       "endRatio": 0.5290423861852434,
       "relativeEnergy": 0.48,
@@ -43,7 +43,7 @@
       "recurrenceGroup": "D"
     },
     {
-      "role": "Pre-Chorus",
+      "role": "Instrumental",
       "startRatio": 0.8744113029827315,
       "endRatio": 0.9262166405023547,
       "relativeEnergy": 0.54,
@@ -68,7 +68,7 @@
     }
   ],
   "grooveTraits": "Long-form progressive-house development; arpeggiated harmonic layers and gradual timbral density precede full kick/bass arrival; large breakdown removes low-end before the climactic return.",
-  "transitionNotes": "Richard Cohn's formal outline gives an arch form: ambient opening to transition at 3:25, preparatory module at 3:47, central module at 5:37, second preparatory module at 9:17, transition at 9:50, then ambient ending at 10:05. The 10:37 duration is the album-length reference version. The central module is an instrumental climax; the return preparatory module is retained rather than being collapsed into the breakdown. Ratios are normalized from the cited timestamps and duration.",
+  "transitionNotes": "The peer-reviewed Music Theory Online formal outline describes an ambient opening, transition, preparatory module, central module, second preparatory module, transition and ambient ending. These are all instrumental structural roles; no verse/chorus labels are imposed. Build/breakdown/drop language is not asserted where the cited formal outline does not distinguish it.",
   "sourceEvidence": [
     {
       "url": "https://mtosmt.org/issues/mto.16.22.2/cohn_examples.pdf",
