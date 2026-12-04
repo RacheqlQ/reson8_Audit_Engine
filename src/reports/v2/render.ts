@@ -262,11 +262,14 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
   .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
  if(sections&&sections.length>1){
-  return sections.slice(1).flatMap((section,index)=>{
+  return sections.slice(1).map((section,index)=>{
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
-   return matched?[{...matched,id:"T"+(index+1),timestampSeconds:boundary,
-    fromLabel:String(sections[index]?.label??"Section"),toLabel:String(section.label??"Section")}]:[];
+   const fromLabel=String(sections[index]?.label??"Section"),toLabel=String(section.label??"Section");
+   return matched?{...matched,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
+    :{id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel,
+      reason:"Provisional section boundary; transition novelty was not separately persisted.",
+      ruleFired:"SECTION_BOUNDARY_DERIVED",status:"PROVISIONAL"};
   });
  }
  const result:Array<Record<string,unknown>>=[];
