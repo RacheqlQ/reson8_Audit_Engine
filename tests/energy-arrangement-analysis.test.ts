@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, loadReferenceArrangementCorpus, matchReferenceArrangements } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
@@ -159,6 +159,20 @@ describe("energy-first arrangement analysis", () => {
       Number.isFinite(transition.energyDeltaDb) &&
       transition.noveltyScore >= 0 && transition.noveltyScore <= 1
     )).toBe(true);
+  });
+
+  it("keeps energy-first section roles when perturbation agreement is low and records it as a diagnostic only", () => {
+    const result = analyzeEnergyFirstArrangement(
+      windowsForTrack(72, [-27, -19, -10, -19, -10, -26]), 72, []
+    );
+    const before = result.sections.map(section => ({
+      role: section.role, label: section.label, confidence: section.confidence, status: section.status,
+    }));
+    attachPerturbationDiagnostic(result, 0.25);
+    expect(result.sections.map(section => ({
+      role: section.role, label: section.label, confidence: section.confidence, status: section.status,
+    }))).toEqual(before);
+    expect(result.sections.every(section => section.perturbationAgreementScore === 0.25)).toBe(true);
   });
 
   it("does not force an unsupported segment into Verse when recurrence and energy evidence are absent", () => {
