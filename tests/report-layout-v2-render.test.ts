@@ -990,6 +990,73 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(full.getPageCount()).toBe(11);
   });
 
+  it("uses the canonical energy-first sections, transitions, contour and vocal summary", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 120,
+      vocalArrangementAnalysis: {
+        provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
+        analysisMode: "MIXED_MASTER_ONLY",
+        vocalConfidenceStatus: "PROVISIONAL",
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          provenanceLabel: "INFERRED - PROVISIONAL LABELS",
+          durationSec: 120,
+          dynamicRangeDb: 5.1,
+          sections: [
+            { id: "S1", role: "Intro", displayLabel: "Intro", startSec: 0, endSec: 12, durationSec: 12, meanRmsDb: -25, relativeEnergy: 0.2, energySlope: 0.08, recurrenceCluster: 0, vocalLikeCoverage: 0.1, confidence: 0.72, abstained: false },
+            { id: "S2", role: "Verse", displayLabel: "Verse 1", startSec: 12, endSec: 50, durationSec: 38, meanRmsDb: -21, relativeEnergy: 0.48, energySlope: 0.02, recurrenceCluster: 1, vocalLikeCoverage: 0.42, confidence: 0.68, abstained: false },
+            { id: "S3", role: "Chorus", displayLabel: "Chorus 1", startSec: 50, endSec: 92, durationSec: 42, meanRmsDb: -17, relativeEnergy: 0.82, energySlope: 0.04, recurrenceCluster: 2, vocalLikeCoverage: 0.66, confidence: 0.76, abstained: false },
+            { id: "S4", role: "Final Chorus", displayLabel: "Final Chorus", startSec: 92, endSec: 120, durationSec: 28, meanRmsDb: -15, relativeEnergy: 1, energySlope: -0.02, recurrenceCluster: 2, vocalLikeCoverage: 0.7, confidence: 0.79, abstained: false }
+          ],
+          transitions: [
+            { id: "T1", timeSec: 12, fromSectionId: "S1", toSectionId: "S2", fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 4, noveltyScore: 0.62 },
+            { id: "T2", timeSec: 50, fromSectionId: "S2", toSectionId: "S3", fromLabel: "Verse 1", toLabel: "Chorus 1", energyDeltaDb: 4, noveltyScore: 0.88 },
+            { id: "T3", timeSec: 92, fromSectionId: "S3", toSectionId: "S4", fromLabel: "Chorus 1", toLabel: "Final Chorus", energyDeltaDb: 2, noveltyScore: 0.74 }
+          ],
+          vocalSummary: {
+            coverageRatio: 0.34,
+            intervalCount: 1,
+            medianRegisterHz: 218.5,
+            intervals: [{ startSec: 12, endSec: 50, meanScore: 0.71, medianF0Hz: 218.5 }],
+            provenanceNote: "Mixed-master 70–500 Hz and mid-band activity proxy; provisional only, not confirmed human vocals."
+          },
+          contourPoints: [
+            { timeSec: 0, normalizedEnergy: 0.2, sectionId: "S1", displayLabel: "Intro" },
+            { timeSec: 30, normalizedEnergy: 0.4, sectionId: "S2", displayLabel: "Verse 1" },
+            { timeSec: 60, normalizedEnergy: 0.9, sectionId: "S3", displayLabel: "Chorus 1" },
+            { timeSec: 90, normalizedEnergy: 0.76, sectionId: "S3", displayLabel: "Chorus 1" },
+            { timeSec: 120, normalizedEnergy: 0.3, sectionId: "S4", displayLabel: "Final Chorus" }
+          ]
+        }
+      }
+    };
+    input.vocalAndSectionPageData = {};
+    const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
+    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
+    expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("Vocal-like activity spans 34.0%");
+    expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("218.5 Hz");
+    const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
+    expect(sample.getPageCount()).toBe(6);
+  });
+
+  it("does not turn an unavailable metadata-only vocal summary into a zero-percent measurement", () => {
+    const input = structuredClone(metadataOnlyFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          status: "UNAVAILABLE",
+          vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Audio frames unavailable." }
+        }
+      }
+    };
+    const summary = reportV2Render.buildVocalCadenceSummaryLine(input);
+    expect(summary).toContain("MASTER AUDIO NOT SUPPLIED");
+    expect(summary).not.toMatch(/0\.0%|70–500 Hz/);
+  });
+
   it("keeps an explicit low-activity fallback with no fabricated pitch or blank structural timeline", async () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
