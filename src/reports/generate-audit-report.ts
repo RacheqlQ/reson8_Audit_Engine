@@ -601,6 +601,7 @@ function sections(i:AuditReportInput):Section[]{
  const acousticProfile=s?.acousticFeatureProfile&&typeof s.acousticFeatureProfile==="object"?s.acousticFeatureProfile as Record<string,unknown>:{};
  const audioGenre=s?.audioGenreInference&&typeof s.audioGenreInference==="object"?s.audioGenreInference as Record<string,unknown>:{};
  const audioGenreCandidates=Array.isArray(audioGenre.candidates)?audioGenre.candidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
+ const audioGenreRanking=audioGenreCandidates.slice(0,3).map((item)=>text(item.label)+" "+text(item.score)+"/100").join(", ");
  const audioGenrePrimary=text(audioGenre.primaryGenre);
  const audioGenreEvidence=Array.isArray(audioGenre.evidence)?audioGenre.evidence.map(text).filter(Boolean):[];
  const audioGenreLimitations=Array.isArray(audioGenre.limitations)?audioGenre.limitations.map(text).filter(Boolean):[];
@@ -630,7 +631,7 @@ function sections(i:AuditReportInput):Section[]{
   sonicDnaBody.push(audioGenre.status==="PROVISIONAL"&&audioGenrePrimary
    ? "Audio-only genre hypothesis: "+audioGenrePrimary+" (provisional broad-family inference; heuristic compatibility score "+text(audioGenre.confidence)+"/100, not a calibrated probability). Supporting acoustic evidence: "+(audioGenreEvidence.join("; ")||"not recorded")+". DSP-reconciled genre evidence, when available, remains the primary metadata source."
    : audioGenre.status==="ABSTAINED"
-    ? "Audio-only genre inference: abstained. No genre family is asserted because the measured acoustic evidence did not meet the confidence and separation gates."
+    ? "Audio-only genre inference: abstained. No genre family is asserted because the measured acoustic evidence did not meet the confidence and separation gates. Ranked heuristic compatibility scores (not probabilities): "+(audioGenreRanking||"not available")+". "
     : "Audio-only genre inference: unavailable; there were not enough usable measured acoustic windows to make a defensible family-level hypothesis.");
   if(audioGenreLimitations.length)sonicDnaBody.push("Genre inference limitations: "+audioGenreLimitations.slice(0,3).join(" "));
   sonicDnaBody.push(
