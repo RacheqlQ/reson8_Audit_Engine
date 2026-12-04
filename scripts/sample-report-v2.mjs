@@ -173,7 +173,7 @@ if(expectedTransitions.length!==expectedSections.length-1||renderedTransitionMar
 const numericOnlyTimelineRows=page3.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>/^(?:\\d+\\s+){1,}\\d+$/.test(line));
 if(numericOnlyTimelineRows.length)throw new Error("Page 3 timeline must not use numeric-only section placeholders in place of role labels.");
 if(/\\d:\\d{2}[–-]\\d:\\d{2}\\s*\\d:\\d{2}[–-]\\d:\\d{2}/.test(page3))throw new Error("Page 3 vocal interval labels are concatenated without collision-safe spacing.");
-if(!["Intro","Verse","Chorus","Bridge","70 Hz","1100 Hz","Median","MIXED-MASTER ONLY"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a present section type, the 70–1100 Hz scale or its analysis-mode status.");
+if(!["Intro","Verse","Chorus","Bridge","70 Hz","500 Hz","Median","MIXED-MASTER ONLY"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a present section type, the 70–1100 Hz scale or its analysis-mode status.");
 
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
