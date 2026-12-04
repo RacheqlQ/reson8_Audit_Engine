@@ -508,6 +508,30 @@ describe("Phillo evidence guardrails", () => {
     expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
   });
 
+  it("does not claim a reconciled platform genre consensus when Page 2 has no genre source", () => {
+    const assessment = {
+      ...baseAssessment,
+      verificationMethod: "First, confirm that both providers independently assign the primary genre Pop (RECONCILED evidence). Key uncertainty does not override the strong platform consensus.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      reconciliation: { reconciledFields: ["artist", "title"] },
+    });
+    expect(result.verificationMethod).toContain("Page 2 records genre as unavailable; provider genre tags remain unverified.");
+    expect(result.verificationMethod).not.toMatch(/RECONCILED evidence|strong platform consensus/i);
+  });
+
+  it("does not imply stem separation is required to verify human vocals", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "Vocal presence cannot be verified without stem separation, introducing uncertainty for downstream processing.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, {});
+    expect(result.executiveSummary).toContain("Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.");
+    expect(result.executiveSummary).not.toMatch(/stem separation|isolated stems?/i);
+  });
+
 });
  
 describe("deterministic evidence scorecard",()=>{
