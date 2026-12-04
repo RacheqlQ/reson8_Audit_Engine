@@ -101,22 +101,14 @@
     {
       "role": "Instrumental",
       "startRatio": 0.871,
-      "endRatio": 0.93,
+      "endRatio": 1,
       "relativeEnergy": 0.78,
       "energySlope": 0,
       "recurrenceGroup": "G"
-    },
-    {
-      "role": "Outro",
-      "startRatio": 0.93,
-      "endRatio": 1,
-      "relativeEnergy": 0.55,
-      "energySlope": -0.15,
-      "recurrenceGroup": "H"
     }
   ],
   "grooveTraits": "Four-on-the-floor disco/funk groove, live-feel syncopated Nile Rodgers guitar, elastic bass, clipped rhythm guitar and handclap-like percussion; harmonic loop remains stable while vocal and instrumental layers change.",
-  "transitionNotes": "Published arrangement map identifies intro, verse, pre-chorus, chorus, interlude, bridge, solo and repeated refrain; a later extended instrumental passage is represented as instrumental rather than mislabelled vocal chorus.",
+  "transitionNotes": "Rounded timestamps follow the cited 4:17 song map: intro, verse/pre-chorus/chorus cycles, interlude, bridge, later pre-chorus and chorus, then the instrumental solo from 3:44 to the end. The closing solo is not mislabeled as a separate vocal outro.",
   "sourceEvidence": [
     {
       "url": "https://songparts.com/songs/daft-punk/get-lucky",
