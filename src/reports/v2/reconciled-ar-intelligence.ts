@@ -237,8 +237,8 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
     { category: "Strengths", items: safeStrengths.length ? [...safeStrengths, ...measuredSignal].slice(0, 4) : measuredSignal.length ? measuredSignal.slice(0, 3) : ["No track-specific strength is asserted beyond the supplied, source-attributed evidence."] },
     { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...signalRisks].slice(0, 4) },
     { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
-      ? ["[PROPOSED · POST-RELEASE] Audit the supplied DSP destination and improve verified catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED · POST-RELEASE] Review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test targeted re-pitch and creator cutdowns using attributable response evidence."]
-      : ["[PROPOSED · PRE-RELEASE] Complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED · PRE-RELEASE] Review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test a limited pre-release creator/curator seeding plan."] },
+      ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve verified catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test targeted re-pitch and creator cutdowns using attributable response evidence."]
+      : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED] PRE-RELEASE — review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test a limited pre-release creator/curator seeding plan."] },
     { category: "Threats", items: [gaps.length ? "Release identity and delivery diligence remains open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Unverified audience demand or commercial performance must not be used to justify spend, partner claims or forecast outcomes."] }
   ];
 }
@@ -311,7 +311,7 @@ function buildSmartActions(
     }
   ];
 }
-export function classifyMarketingContext(evidenceValue: unknown): MarketingContext {
+export function classifyMarketingContext(evidenceValue: unknown, generatedAt?: string): MarketingContext {
   const evidence = record(evidenceValue);
   const combination = String(evidence.sourceCombination ?? "").toLowerCase();
   const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
@@ -319,9 +319,6 @@ export function classifyMarketingContext(evidenceValue: unknown): MarketingConte
     .some(value => typeof value === "string" ? /^https?:\/\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\/\//i.test(item)) : false);
   const dspLinkSupplied = suppliedLinks || catalogSources.length > 0 ||
     combination === "master_and_dsp" || combination === "dsp_only" || combination === "combined";
-  if (!dspLinkSupplied) {
-    return { lifecycle: "PRE_RELEASE", identityConfidence: "NOT_APPLICABLE", dspLinkSupplied: false, matchedProviders: [], nextGate: "Prepare a pre-release campaign; verify distributor delivery and release metadata before scheduling." };
-  }
   const reconciliation = record(evidence.reconciliation);
   const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const isrc = text(evidence.isrc);
@@ -330,6 +327,36 @@ export function classifyMarketingContext(evidenceValue: unknown): MarketingConte
     .map(source => text(source.platform) ?? text(source.provider) ?? "DSP")
     .filter((value): value is string => Boolean(value));
   const isrcMatched = Boolean(isrc) && reconciledFields.includes("isrc") && matchedProviders.length > 0;
+  const release = releaseDateStatus(evidence, generatedAt);
+
+  if (release.verdict === "DETERMINED" && release.context === "POST-RELEASE") {
+    return {
+      lifecycle: "POST_RELEASE",
+      identityConfidence: isrcMatched ? "MATCHED" : dspLinkSupplied ? "UNVERIFIED" : "NOT_APPLICABLE",
+      dspLinkSupplied,
+      matchedProviders,
+      nextGate: dspLinkSupplied
+        ? isrcMatched
+          ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
+          : "Treat this as a post-release candidate; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims."
+        : "A historical release date is independently reconciled; verify current public DSP availability and release-version identity before catalogue-specific promotion."
+    };
+  }
+
+  if (release.verdict === "DETERMINED" && release.context === "UPCOMING") {
+    return {
+      lifecycle: "PRE_RELEASE",
+      identityConfidence: dspLinkSupplied ? "UNVERIFIED" : "NOT_APPLICABLE",
+      dspLinkSupplied,
+      matchedProviders,
+      nextGate: "A future release date is independently reconciled; complete distributor delivery, rights and platform pitch preparation before scheduling launch activity. Reconcile any supplied catalogue link that appears live before external claims."
+    };
+  }
+
+  if (!dspLinkSupplied) {
+    return { lifecycle: "PRE_RELEASE", identityConfidence: "NOT_APPLICABLE", dspLinkSupplied: false, matchedProviders: [], nextGate: "Prepare a pre-release campaign; verify distributor delivery and release metadata before scheduling." };
+  }
+
   return {
     lifecycle: "POST_RELEASE",
     identityConfidence: isrcMatched ? "MATCHED" : "UNVERIFIED",
@@ -340,7 +367,6 @@ export function classifyMarketingContext(evidenceValue: unknown): MarketingConte
       : "Treat this as a post-release candidate; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims."
   };
 }
-
 export function buildReconciledArIntelligence(input: {
   evidence?: Record<string, unknown>;
   sonicDna?: Record<string, unknown> | null;
