@@ -27,6 +27,32 @@ describe("cover and identity reconciliation consistency", () => {
     expect(summary).not.toContain("release-date release details");
   });
 
+  it("does not promote an unconfirmed album or identifiers into Page 1 catalogue claims", () => {
+    const input = {
+      evidence: {
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        album: "Thriller",
+        releaseDate: "1982-11-30",
+        isrc: "USSM19902992",
+        upc: "074643811228",
+        label: "Epic"
+      },
+      sonicDna: {}
+    } as any;
+    const rows = buildIdentityReconciliationRows(input);
+    expect(rows.find(row => row.field === "Album")?.status).toBe("Unconfirmed");
+    expect(rows.find(row => row.field === "Recording code")?.status).toBe("Unconfirmed");
+    expect(rows.find(row => row.field === "Release code")?.status).toBe("Unconfirmed");
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Album and release date remain unconfirmed pending independent source reconciliation.");
+    expect(summary).toContain("Recording and release identifiers remain unconfirmed pending independent source reconciliation.");
+    expect(summary).not.toContain("from Thriller");
+    expect(summary).not.toContain("1982-11-30");
+    expect(summary).not.toContain("USSM19902992");
+    expect(summary).not.toContain("074643811228");
+  });
+
   it("prints a release date on the cover only when the reconciled verdict is determined", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "1982-11-30";
