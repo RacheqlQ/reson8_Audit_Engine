@@ -104,6 +104,14 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
+function arrangementSectionsFrom(value:unknown):unknown[]{
+ const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).sections);
+ return canonical.length?canonical:arr(record.inferredSections);
+}
+function arrangementTransitionsFrom(value:unknown):unknown[]{
+ const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
+ return canonical.length?canonical:arr(record.detectedTransitions);
+}
 function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=0.55):Array<{startSeconds:number;endSeconds:number}>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds)
   .map(item=>({startSeconds:Math.max(0,Number(item.startSeconds)),endSeconds:Number(item.endSeconds)}))
@@ -383,7 +391,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),normalizedSections=normalizeArrangementSections(arr(vocal.inferredSections)),sections=hasUsableArrangementSequence(normalizedSections)?normalizedSections:[],arrangementLabels=sections.map(section=>String(section.label)),arrangementWeights=sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[],uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.uncertainActivityIntervals),sections,0.55):[];
+ const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),normalizedSections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),sections=hasUsableArrangementSequence(normalizedSections)?normalizedSections:[],arrangementLabels=sections.map(section=>String(section.label)),arrangementWeights=sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[],uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.uncertainActivityIntervals),sections,0.55):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const tonalContext=mode?mode+" tonal context (not an emotion classification)":"tonal centre unconfirmed";
@@ -605,7 +613,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,raw.at(-1)?.timeSeconds??0);
  const normalized=normalizeMeasuredEnergySeries(raw,duration);
  const originalAvailable=normalized.length>=2;
- const sectionSource=arr(vocalPage.inferredSections??nested.inferredSections??legacy.inferredSections);
+ const sectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=(hasUsableArrangementSequence(normalizedSections)?normalizedSections:[]).map(section=>({
   label:String(section.label??"Section"),
@@ -1045,7 +1053,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
  const register=cueEvidenceAvailable&&signal.vocalMedianF0Hz!==null?(()=>{const hz=signal.vocalMedianF0Hz!;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
- const sections=normalizeArrangementSections(arr(analysis.inferredSections));
+ const sections=normalizeArrangementSections(arrangementSectionsFrom(analysis));
  const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
  const phrases=normalizeVocalPhrases(intervals,sections,0.55);
  const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
@@ -1103,7 +1111,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===1){
    const audio=rec(input.sonicDna),persisted=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis);
-   const persistedSections=arr(persisted.inferredSections);
+   const persistedSections=arrangementSectionsFrom(persisted);
    const sections=normalizeArrangementSections(persistedSections.length?persistedSections:intelligence.vocalCadence.inferredSections);
    if(sections.length)answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
   }
@@ -1626,7 +1634,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures),evidence=rec(input.evidence);
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterText=dspOnly?"Not measured - no uploaded master signal supplied.":"Not analysed - no uploaded master signal supplied.";
- const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[],transitions=hasMasterAudio?normalizeTransitions(arr(analysis.detectedTransitions),sections):[];
+ const sections=hasMasterAudio?normalizeArrangementSections(arr(analysis.inferredSections)):[],transitions=hasMasterAudio?normalizeTransitions(arrangementTransitionsFrom(analysis),sections):[];
  const cueFrames=arr(analysis.frameCueContributions);
  const hasCueEvidence=hasPersistedVocalCueEvidence(analysis);
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,.55):[];
@@ -1634,8 +1642,11 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const uncertainPresence=hasMasterAudio&&hasCueEvidence&&finite(analysis.uncertainPresencePct)?Math.max(0,Math.min(100,analysis.uncertainPresencePct)):null;
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(s=>Number(s.endSeconds)));
  const presence=hasMasterAudio&&hasCueEvidence&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
- const pitch=hasMasterAudio&&hasCueEvidence&&finite(analysis.vocalMedianF0Hz)?analysis.vocalMedianF0Hz:null,range=rec(analysis.vocalF0RangeHz);
- const low=hasMasterAudio&&hasCueEvidence&&finite(range.p10)?range.p10:null,high=hasMasterAudio&&hasCueEvidence&&finite(range.p90)?range.p90:null;
+ const canonicalVocalSummary=rec(rec(analysis.arrangementAnalysis).vocalSummary);
+ const canonicalRegister=finite(canonicalVocalSummary.medianRegisterHz)&&canonicalVocalSummary.medianRegisterHz>=70&&canonicalVocalSummary.medianRegisterHz<=500?canonicalVocalSummary.medianRegisterHz:null;
+ const legacyRegister=finite(analysis.vocalMedianF0Hz)&&analysis.vocalMedianF0Hz>=70&&analysis.vocalMedianF0Hz<=500?analysis.vocalMedianF0Hz:null;
+ const pitch=hasMasterAudio&&hasCueEvidence?(canonicalRegister??legacyRegister):null,range=rec(analysis.vocalF0RangeHz);
+ const low=hasMasterAudio&&hasCueEvidence&&finite(range.p10)&&range.p10>=70&&range.p10<=500?range.p10:null,high=hasMasterAudio&&hasCueEvidence&&finite(range.p90)&&range.p90>=70&&range.p90<=500?range.p90:null;
  const x=M,width=W-2*M,height=SNAPSHOT_VOCAL_MODULE_HEIGHT,bottom=top-height,pad=10,left=x+pad,right=x+width-pad,barWidth=right-left;
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
@@ -1899,7 +1910,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const noMasterLabel=dspOnly?"Not measured":"Not analysed";
  const duration=hasMasterAudio&&finite(sonic.durationSeconds)?sonic.durationSeconds:null;
  const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
- const sections=normalizeArrangementSections(arr(vocal.inferredSections)),transitions=normalizeTransitions(arr(vocal.detectedTransitions),sections);
+ const sections=normalizeArrangementSections(arr(vocal.inferredSections)),transitions=normalizeTransitions(arrangementTransitionsFrom(vocal),sections);
  const keyRaw=buildCoverKeyLabel(input,data),keyLabel=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:data.key.value!==null?"Confirmed: "+keyRaw:/^Provisional:/i.test(keyRaw)?keyRaw:"Provisional: "+keyRaw; const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*(?:·\s*)?(?:CANDIDATE|CONFIRMED)$/i,"");
  const tempoLabel=tempoRaw==="Not measured"?"Not measured":tempoRaw==="Not determined"?"Not analysed":tempoRaw+(data.tempo.value===null?" CANDIDATE":" CONFIRMED");
  const vocalStatus=!hasMasterAudio?noMasterLabel:vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
