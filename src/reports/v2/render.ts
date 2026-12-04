@@ -1051,11 +1051,11 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
+ const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const audioForCues=rec(input.sonicDna),vocalForCues=rec(input.vocalAndSectionPageData??audioForCues.vocalArrangementAnalysis??audioForCues.vocalFeatures);
  const cueEvidenceAvailable=hasPersistedVocalCueEvidence(vocalForCues);
  const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
- const canonicalRegister=rec(rec(signal.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
- const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
+ const canonicalRegister=rec(rec(analysis.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
  const sections=normalizeArrangementSections(arrangementSectionsFrom(analysis));
  const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
  const phrases=normalizeVocalPhrases(intervals,sections,0.55);
