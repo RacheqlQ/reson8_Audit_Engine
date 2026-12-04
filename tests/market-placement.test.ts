@@ -259,7 +259,7 @@ describe("Phase 5 market placement strategy", () => {
       releaseDateVerdict: "DETERMINED",
       releaseLifecycle: "POST_RELEASE",
     });
-    expect(plan.commercialStrategy.nextStep ?? plan.commercialStrategy.readinessActions.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
+    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
   });
 
   it("marks unresolved ISRC and preserves pre-release framing with a determined date", () => {
