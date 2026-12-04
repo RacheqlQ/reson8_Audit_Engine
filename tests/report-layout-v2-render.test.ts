@@ -1088,10 +1088,10 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-band activity coverage is 34.0%");
     expect(vocalLine).toContain("218.5 Hz");
-    expect(vocalLine).toContain("00:12–00:50");
+    expect(vocalLine).toContain("0:12–0:50");
     expect(vocalLine).not.toContain("95.0%");
     expect(vocalLine).not.toContain("440 Hz");
-    expect(vocalLine).not.toContain("00:50–01:00");
+    expect(vocalLine).not.toContain("0:50–1:00");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     expect(sample.getPageCount()).toBe(6);
   });
