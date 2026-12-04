@@ -218,6 +218,24 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.marketingContext.dspLinkSupplied).toBe(false);
   });
 
+  it("rejects post-release model copy from pre-release executive and next-step recommendations", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.dspLinks;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_only";
+    input.assessment.executiveSummary = "The post-release campaign should reactivate the catalogue and re-pitch curators.";
+    input.assessment.releaseStrategy.recommendation = "Run a post-release catalogue reactivation and re-pitch creators.";
+
+    expect(buildExecutiveSummary(input)).toMatch(/Marketing lifecycle PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).not.toMatch(/post-release campaign|reactivate the catalogue/i);
+    expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
+    expect(buildNextActionLine(input)).not.toMatch(/post-release catalogue reactivation/i);
+  });
+
   it("keeps audio-derived findings identical across PRE_RELEASE and POST_RELEASE contexts", () => {
     const pre = structuredClone(fullAudioFixture) as any;
     const post = structuredClone(fullAudioFixture) as any;
