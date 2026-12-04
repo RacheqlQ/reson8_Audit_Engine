@@ -1024,7 +1024,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
  if(!unresolved.length)return summary;
- const unsafe=/(?:fully identified|core release details?.{0,32}reconcil|reconciled across|confirmed.{0,50}(?:album|release date|recording code|release code|ISRC|UPC|identifier|label)|(?:album|release date|recording code|release code|ISRC|UPC|identifier|label).{0,50}(?:confirmed|reconciled)|from the [^.;]{1,70} album|release date\s*[:=]?\s*\d{4}-\d{2}-\d{2})/i;
+ const unsafe=/(?:fully identified|core release details?.{0,32}reconcil|reconciled across|confirmed.{0,50}(?:album|release date|recording code|release code|ISRC|UPC|identifier|label)|(?:album|release date|recording code|release code|ISRC|UPC|identifier|label).{0,50}(?:confirmed|reconciled|determined)|from the [^.;]{1,70} album|release date\s*[:=]?\s*\d{4}-\d{2}-\d{2})/i;
  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe.test(sentence)).join(" ").trim();
  const fields=unresolved.map(row=>row.field.toLowerCase()).join(", ");
  const disclosure="Recording identity remains unconfirmed: "+fields+" are unavailable, source-returned but not cross-checked, or conflicting. Album and release-date metadata must not be described as reconciled.";
