@@ -640,6 +640,7 @@ describe("v2 decision and date framing", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2025-01-01T00:00:00.000Z";
     input.evidence.releaseDate = "2025-06-01";
+    input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     expect(buildReleaseFramingLine(input)).toContain("UPCOMING");
@@ -1204,6 +1205,7 @@ describe("v2 report structure and release framing regressions", () => {
   it("always supplies a post-release Days 61-90 plan when the assessment omits it", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
+    input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
