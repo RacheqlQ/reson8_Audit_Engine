@@ -1654,7 +1654,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
   page.drawText(note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isConfirmed||isCandidate?C.white:C.ink});
  });
- const status=!hasMasterAudio
+ const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":(hasCanonicalBandProxy||hasCueEvidence)?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL":hasCanonicalModel?"VOCAL-BAND PROXY NOT CALCULATED · "+str(canonicalVocalSummary.provenanceNote,"NO CANONICAL VOCAL-BAND SUMMARY"):"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
   ?(dspOnly?"Not measured — no uploaded master audio; tonal analysis was not performed.":"Not analysed — no uploaded master audio was supplied.")
   :["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())
    ?"Provisional tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". Highlighted notes are candidates, not a confirmed key."
@@ -1921,9 +1921,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
- page.drawText("VOCAL ACTIVITY · TRI-STATE",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
- const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertainText=uncertainPresence===null?"—":uncertainPresence.toFixed(1)+"%",bandText=hasCanonicalBandProxy?(Number(canonicalVocalSummary.coverageRatio)*100).toFixed(1)+"%":"Not analysed";
- const vocalMetrics="Cue "+coverageText+" · Band "+bandText+" · Uncertain "+uncertainText+" · "+intervals.length+" cue / "+bandProxyIntervals.length+" band intervals";
+ page.drawText("VOCAL-BAND ACTIVITY · PROVISIONAL",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
+ const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
+ const vocalMetrics=hasCanonicalBandProxy?"Coverage "+coverageText+" · Median register "+registerText+" · "+bandProxyIntervals.length+" active intervals":"Legacy cue coverage "+coverageText+" · Register "+registerText+" · "+intervals.length+" cue intervals";
  const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,3.45);
  page.drawText(vocalMetrics,{x:Math.max(left+108,right-vocalMetricsWidth),y:vocalY+8,size:3.45,font:fonts.regular,color:C.muted});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
@@ -2004,7 +2004,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("MIXED_MASTER_ONLY · INFERRED - PROVISIONAL. Teal ribbon = 70–500 Hz band proxy; brighter overlay = cue-supported intervals; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText("MIXED-MASTER ONLY · INFERRED - PROVISIONAL. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
