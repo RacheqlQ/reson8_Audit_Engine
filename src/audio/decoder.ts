@@ -1,4 +1,4 @@
-import { decodeWav } from "./wav-reader.js";
+import { decode as decodeAudio } from "audiobox";
 
 export interface DecodedAudio {
   samples: Float32Array;
@@ -38,19 +38,15 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
   return {
     async decode(bytes, signal) {
       signal?.throwIfAborted();
-      if (bytes.byteLength < 12) {
-        throw new Error("Only RIFF/WAVE audio is supported by the in-process decoder");
-      }
-      const header = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, 12);
-      if (header.toString("ascii", 0, 4) !== "RIFF" || header.toString("ascii", 8, 12) !== "WAVE") {
-        throw new Error("Only RIFF/WAVE audio is supported by the in-process decoder");
-      }
-      const wavBuffer = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
-      const decoded = decodeWav(wavBuffer, MAX_DECODED_PCM_BYTES);
-      validateDecodedPcmSize(decoded.samples.byteLength);
+      const decoded = await decodeAudio(bytes, {
+        limits: { maxDecodedBytes: MAX_DECODED_PCM_BYTES },
+        signal,
+      });
+      const samples = decoded.toInterleaved();
+      validateDecodedPcmSize(samples.byteLength);
       signal?.throwIfAborted();
       return {
-        samples: decoded.samples,
+        samples,
         sampleRate: decoded.sampleRate,
         channels: decoded.channels,
         loudnessLufs: null,
