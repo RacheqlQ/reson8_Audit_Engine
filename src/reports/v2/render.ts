@@ -1343,10 +1343,11 @@ export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  return release.verdict==="DETERMINED" ? release.date+" · DETERMINED" : "Unconfirmed / unavailable";
 }
 export function buildReleaseFramingLine(input: AuditReportInput): string {
- const status=buildReleaseDateStatus(input);
+ const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
+ if(marketing.lifecycle==="PRE_RELEASE")return "Marketing lifecycle: PRE-RELEASE — no DSP link was supplied. Treat the recording as not yet released online for campaign planning; prepare distributor delivery, DSP pitching and release assets. Audio measurements remain unchanged.";
  return status.verdict==="DETERMINED"
-  ? "Release date verdict: DETERMINED — "+status.date+" · "+status.source+" · "+status.context+". Campaign guidance is framed as post-release."
-  : "Release date is not source-reconciled; campaign timing must be confirmed before scheduling.";
+  ? "Marketing lifecycle: POST-RELEASE — release date DETERMINED: "+status.date+" · "+status.source+". "+marketing.nextGate
+  : "Marketing lifecycle: POST-RELEASE CANDIDATE — a DSP link was supplied, but release-date or identity reconciliation remains incomplete. "+marketing.nextGate;
 }
 export function buildDays6190Plan(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
@@ -1464,21 +1465,22 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
- const release=buildReleaseDateStatus(input),postRelease=release.verdict==="DETERMINED"&&release.context==="POST-RELEASE";
+ const marketing=buildArIntelligence(input).marketingContext;
+ const postRelease=marketing.lifecycle==="POST_RELEASE";
  return postRelease?{
   preRelease:"Pre-release stage (historical; already passed)",
   releaseWindow:"Release window (historical; already passed)",
-  postRelease:"Post-release growth and catalog reactivation",
+  postRelease:marketing.identityConfidence==="MATCHED"?"Post-release growth and catalog reactivation":"Post-release growth · identity verification required",
   first30:"First 30 days · post-release (audit-relative)",
   days3160:"Days 31–60 · post-release (audit-relative)",
   days6190:"Days 61–90 · post-release (audit-relative)"
  }:{
-  preRelease:"Pre-release",
-  releaseWindow:"Release window",
-  postRelease:"Post-release",
-  first30:"First 30 days",
-  days3160:"Days 31–60",
-  days6190:"Days 61–90"
+  preRelease:"Pre-release preparation and audience development",
+  releaseWindow:"Release week · delivery and launch",
+  postRelease:"Post-release follow-through (planned)",
+  first30:"Pre-release · first 30 days of preparation",
+  days3160:"Pre-release · days 31–60",
+  days6190:"Pre-release · days 61–90"
  };
 }
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
@@ -1521,7 +1523,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  if(tier==="full"){
   const rawAssessment=rec(input.assessment),promotion=rec(rawAssessment.promotionPlan??a.promotionPlan),execution=rec(rawAssessment.executionPlan??a.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
-  const isPostRelease=releaseStatus.verdict==="DETERMINED"&&releaseStatus.context==="POST-RELEASE";
+  const marketingContext=buildArIntelligence(input).marketingContext;\n  const isPostRelease=marketingContext.lifecycle==="POST_RELEASE";
   const paragraph=(label:string,value:unknown,fallback=""):Block=>{
    const rendered=str(value,fallback);
    const guarded=sanitizeCampaignIdentityClaims(rendered,input);
@@ -1533,7 +1535,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
    return {label,value:items.join("\n\n")||fallback};
   };
-  const executionFallback=(phase:string)=>"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.";
+  const executionFallback=(phase:string)=>isPostRelease?"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.":"Pre-release action: "+phase+". Build a release-ready asset and delivery checklist; confirm distributor deadlines, DSP pitch eligibility, rights and metadata before scheduling.";
   const postReleasePhase=(label:string,value:unknown,fallback:string):Block=>{
    const block=paragraph(label,value,fallback);
    if(!isPostRelease)return block;
