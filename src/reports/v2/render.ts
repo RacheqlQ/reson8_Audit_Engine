@@ -105,10 +105,10 @@ export function normalizePdfText(value:string):string {
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 function arrangementSectionsFrom(value:unknown):unknown[]{
- const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).sections);
+ const record=rec(value),arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
  if(!canonical.length)return arr(record.inferredSections);
- return canonical.map((value,index)=>{
-  const section=rec(value),abstained=section.abstained===true;
+ const normalized=canonical.map((value,index)=>{
+  const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
   return {...section,
    label:str(section.displayLabel,str(section.label,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
@@ -120,6 +120,12 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
    status:abstained?"ABSTAINED":"PROVISIONAL",
   };
  });
+ const canonicalStatus=String(arrangement.status??"").toUpperCase();
+ if(canonicalStatus==="ABSTAINED"||canonicalStatus==="UNAVAILABLE")return normalized;
+ const hasUsableCanonical=normalized.some(section=>
+  isRecognizedArrangementLabel(String(section.label??""))&&String(section.status).toUpperCase()!=="ABSTAINED"
+ );
+ return hasUsableCanonical||!arr(record.inferredSections).length?normalized:arr(record.inferredSections);
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
  const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
@@ -1485,6 +1491,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   // The five full-report narrative sections follow the seven core analytical pages.
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
+    paragraph("Arrangement and vocal provenance","INFERRED - PROVISIONAL LABELS. MIXED-MASTER ONLY. Section roles and 70–500 Hz vocal-band metrics are provisional mixed-master estimates; human-vocal identity remains unconfirmed. No isolated stems or confirmed human vocals are claimed."),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",[...arr(a.listeningChecks).map(value=>str(value,"")).filter(Boolean),...buildDerivedListeningChecks(input)])
