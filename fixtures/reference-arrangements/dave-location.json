@@ -6,7 +6,7 @@
   "genre": "UK Rap / Afro-Fusion",
   "structureType": "hook-verse-hook-verse-hook",
   "durationSec": 240,
-  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingBasis": "Section handoffs are approximated from the cited synced LRC refrain/verse timestamps; lyrics do not establish exact instrumental boundaries.",
   "timingConfidence": "low",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
@@ -29,38 +29,38 @@
     {
       "role": "Verse",
       "startRatio": 0.26,
-      "endRatio": 0.52,
+      "endRatio": 0.55,
       "relativeEnergy": 0.63,
       "energySlope": 0.02,
       "recurrenceGroup": "C"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.52,
-      "endRatio": 0.7,
+      "startRatio": 0.55,
+      "endRatio": 0.62,
       "relativeEnergy": 0.78,
       "energySlope": 0.08,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.7,
-      "endRatio": 0.88,
+      "startRatio": 0.62,
+      "endRatio": 0.92,
       "relativeEnergy": 0.67,
       "energySlope": 0.01,
       "recurrenceGroup": "D"
     },
     {
       "role": "Final Chorus",
-      "startRatio": 0.88,
-      "endRatio": 0.97,
+      "startRatio": 0.92,
+      "endRatio": 0.99,
       "relativeEnergy": 0.84,
       "energySlope": 0.08,
       "recurrenceGroup": "B"
     },
     {
       "role": "Outro",
-      "startRatio": 0.97,
+      "startRatio": 0.99,
       "endRatio": 1,
       "relativeEnergy": 0.38,
       "energySlope": -0.2,
@@ -68,7 +68,7 @@
     }
   ],
   "grooveTraits": "Mid-tempo Afro-fusion bounce with syncopated percussion, deep rounded bass, sparse melodic loop and conversational rap verses; hook is repetitive and melodic, verses carry denser rhythmic syllables.",
-  "transitionNotes": "Synced lyric timestamps establish the repeated 'location' hook and extended rap passages; ratios are coarse because the available LRC sources do not consistently identify performer handoffs or instrumental-only boundaries.",
+  "transitionNotes": "The synced lyric timeline shows the repeated hook from 0:09, again around 1:02, a long Dave verse through about 2:11, a hook return, an extended later rap section, and a final hook beginning around 3:39. Boundaries are rounded and grouped by recurring hook vs rap passages.",
   "sourceEvidence": [
     {
       "url": "https://www.lyricdown.com/lrc/dave-burna-boy-location-feat-burna-boy-2507728",
