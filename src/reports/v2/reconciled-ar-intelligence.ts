@@ -5,6 +5,13 @@ export type ReleaseDateStatus = {
   date: string;
   source: string;
 };
+export type MarketingContext = {
+  lifecycle: "PRE_RELEASE" | "POST_RELEASE";
+  identityConfidence: "NOT_APPLICABLE" | "MATCHED" | "UNVERIFIED";
+  dspLinkSupplied: boolean;
+  matchedProviders: string[];
+  nextGate: string;
+};
 export type SmartAction = {
   window: "Days 1–14" | "Days 15–30" | "Days 31–60" | "Days 61–90";
   specific: string;
@@ -16,7 +23,7 @@ export type SmartAction = {
 export type SwotItem = { category: "Strengths" | "Weaknesses" | "Opportunities" | "Threats"; items: string[] };
 export type ReconciledArIntelligence = {
   answers: Array<{ question: string; answer: string }>;
-  releaseDate: ReleaseDateStatus;
+  releaseDate: ReleaseDateStatus;\n  marketingContext: MarketingContext;
   marketVerdict: "PROPOSED" | "PERFORMANCE VERIFIED";
   vocalCadence: {
     provenance: "HEURISTIC_SIGNAL_DERIVED";
@@ -243,6 +250,36 @@ function buildSmartActions(release: ReleaseDateStatus, evidence: UnknownRecord, 
     { window: "Days 61–90", specific: postRelease ? "Compound catalog momentum with one approved catalyst drop (alternate visual, live/acoustic excerpt, remix/feature or creator activation), then re-pitch only the lanes showing documented response." : "Review the test, refresh only responsive curator/creator follow-ups and decide whether to continue, revise or pause the proposition.", measurable: postRelease ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable." : "Compare like-for-like source reports and document available saves, listeners, streams or conversions only when provider-sourced; list unavailable metrics separately.", achievable: "Use platform-native exports and the day-30 baseline; do not estimate missing results.", relevant: "Creates a defensible next-step decision for " + releaseAnchor + " without fabricating commercial performance.", timeBound: "Document the decision, owner and evidence still required by day 90." }
   ];
 }
+export function classifyMarketingContext(evidenceValue: unknown): MarketingContext {
+  const evidence = record(evidenceValue);
+  const combination = String(evidence.sourceCombination ?? "").toLowerCase();
+  const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
+  const suppliedLinks = [evidence.dspLink, evidence.dspUrl, evidence.dspLinks, evidence.catalogUrl, evidence.catalogUrls]
+    .some(value => typeof value === "string" ? /^https?:\\/\\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\\/\\//i.test(item)) : false);
+  const dspLinkSupplied = suppliedLinks || catalogSources.length > 0 ||
+    combination === "master_and_dsp" || combination === "dsp_only" || combination === "combined";
+  if (!dspLinkSupplied) {
+    return { lifecycle: "PRE_RELEASE", identityConfidence: "NOT_APPLICABLE", dspLinkSupplied: false, matchedProviders: [], nextGate: "Prepare a pre-release campaign; verify distributor delivery and release metadata before scheduling." };
+  }
+  const reconciliation = record(evidence.reconciliation);
+  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
+  const isrc = text(evidence.isrc);
+  const matchedProviders = catalogSources
+    .filter(source => source.status === "recognized" || source.status === "matched" || source.status === "cross_checked")
+    .map(source => text(source.platform) ?? text(source.provider) ?? "DSP")
+    .filter((value): value is string => Boolean(value));
+  const isrcMatched = Boolean(isrc) && reconciledFields.includes("isrc") && matchedProviders.length > 0;
+  return {
+    lifecycle: "POST_RELEASE",
+    identityConfidence: isrcMatched ? "MATCHED" : "UNVERIFIED",
+    dspLinkSupplied: true,
+    matchedProviders,
+    nextGate: isrcMatched
+      ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
+      : "Treat this as a post-release candidate; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims."
+  };
+}
+
 export function buildReconciledArIntelligence(input: {
   evidence?: Record<string, unknown>;
   sonicDna?: Record<string, unknown> | null;
@@ -280,5 +317,5 @@ export function buildReconciledArIntelligence(input: {
     { question: "7. What is the marketing and rollout proposition?", answer: "PROPOSED: prepare an approved, track-specific pitch pack and human-verified short-form excerpt, then test a limited curator/creator shortlist. Anchor timing to " + (release.verdict === "DETERMINED" ? release.date : "a release date that must first be reconciled") + "; report only attributable outcomes." },
     { question: "8. What is the next decision trigger?", answer: "Proceed to external pitching only when recording identity, rights, delivery and approved-master checks are evidenced; then review source-attributed response data at day 30/60/90. Hold if a material identity conflict or rights gate remains open." }
   ];
-  return { answers, releaseDate: release, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal), smartActions: buildSmartActions(release, evidence, signal) };
+  return { answers, releaseDate: release, marketingContext: classifyMarketingContext(evidence), marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal), smartActions: buildSmartActions(release, evidence, signal) };
 }
