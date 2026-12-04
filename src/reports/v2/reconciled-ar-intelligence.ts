@@ -99,7 +99,7 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
   const findings: string[] = [];
   const canonicalIntervals = Array.isArray(canonicalSummary.intervals)
     ? canonicalSummary.intervals.map(value => record(value))
-      .filter(item => finite(item.startSec) && finite(item.endSec) && item.endSec > item.startSec)
+      .filter(item => finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
     : [];
   const registerCandidates = canonicalIntervals.map(item => item.medianF0Hz)
     .filter((value): value is number => finite(value) && value >= 70 && value <= 500);
@@ -120,7 +120,7 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
       })();
   const vocalActivityIntervals = hasCanonicalModel
     ? canonicalAvailable ? canonicalIntervals.map(item => ({
-        startSeconds: item.startSec as number, endSeconds: item.endSec as number,
+        startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number,
       })) : []
     : (() => {
         const intervalSource = arrangement.vocalActivityIntervals ?? arrangement.vocalIntervals;
@@ -133,8 +133,8 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
   const inferredSections = hasCanonicalModel
     ? canonicalAvailable && Array.isArray(canonical.sections)
       ? canonical.sections.map(value => record(value))
-        .filter(item => text(item.displayLabel ?? item.label) && finite(item.startSec) && finite(item.endSec) && item.endSec > item.startSec)
-        .map(item => ({ label: text(item.displayLabel ?? item.label)!, startSeconds: item.startSec as number, endSeconds: item.endSec as number }))
+        .filter(item => text(item.displayLabel ?? item.label) && finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
+        .map(item => ({ label: text(item.displayLabel ?? item.label)!, startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
       : []
     : Array.isArray(arrangement.inferredSections)
       ? arrangement.inferredSections.map(value => record(value))
@@ -144,9 +144,9 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
   const detectedTransitions = hasCanonicalModel
     ? canonicalAvailable && Array.isArray(canonical.transitions)
       ? canonical.transitions.map(value => record(value))
-        .filter(item => text(item.id) && finite(item.timeSec) && text(item.fromLabel) && text(item.toLabel))
+        .filter(item => text(item.id) && finite(item.timestampSeconds) && text(item.fromLabel) && text(item.toLabel))
         .map(item => ({
-          id: text(item.id)!, timestampSeconds: item.timeSec as number,
+          id: text(item.id)!, timestampSeconds: item.timestampSeconds as number,
           fromLabel: text(item.fromLabel)!, toLabel: text(item.toLabel)!,
           reason: "Energy/novelty boundary",
         }))
