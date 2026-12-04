@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, loadReferenceArrangementCorpus } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, loadReferenceArrangementCorpus, matchReferenceArrangements } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
@@ -35,6 +35,65 @@ describe("energy-first arrangement analysis", () => {
       )).toBe(true);
       expect(manifest.sourceEvidence.length).toBeGreaterThan(0);
     }
+  });
+
+  it("matches each of the ten references by genre without falling back to unrelated priors", () => {
+    const corpus = loadReferenceArrangementCorpus();
+    expect(matchReferenceArrangements(corpus)).toHaveLength(10);
+    for (const manifest of corpus) {
+      expect(matchReferenceArrangements(corpus, manifest.genre).some(match => match.id === manifest.id)).toBe(true);
+    }
+    expect(matchReferenceArrangements(corpus, "unmatched experimental genre")).toEqual([]);
+  });
+
+  it("merges short repeated loops at the six-second minimum and retains recurrence", () => {
+    const windows = windowsForTrack(24, [-24, -18, -24, -18], 6).map(window => {
+      const pattern = Math.floor(window.startSeconds / 6) % 2;
+      return {
+        ...window,
+        lowBandRatio: pattern === 0 ? .12 : .32,
+        spectralCentroidHz: pattern === 0 ? 900 : 1500,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 0 ? Math.sin(index + 1) : Math.cos(index + 1)),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 0 ? index : index * 1.5),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 0 ? index : index + 1),
+        vocalActivity: false,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 24, []);
+    expect(result.status).toBe("INFERRED_PROVISIONAL");
+    expect(result.sections.length).toBeGreaterThanOrEqual(2);
+    expect(result.sections.length).toBeLessThanOrEqual(4);
+    expect(result.sections.every(section => section.durationSec >= 6)).toBe(true);
+    if (result.sections.length === 4) {
+      expect(result.sections[0]!.recurrenceCluster).toBe(result.sections[2]!.recurrenceCluster);
+      expect(result.sections[1]!.recurrenceCluster).toBe(result.sections[3]!.recurrenceCluster);
+    }
+  });
+
+  it("labels a repeated instrumental energy arc without relying on vocal activity", () => {
+    const base = windowsForTrack(72, [-27, -19, -10, -19, -10, -26], 12);
+    const windows = base.map(window => {
+      const block = Math.floor(window.startSeconds / 12);
+      const pattern = block === 1 || block === 3 ? 1 : block === 2 || block === 4 ? 2 : block;
+      return {
+        ...window,
+        lowBandRatio: pattern === 1 ? .16 : pattern === 2 ? .28 : .12,
+        spectralCentroidHz: pattern === 1 ? 1050 : pattern === 2 ? 1750 : 800 + pattern * 100,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : .1 * index),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : index * .2),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : index * .2),
+        vocalActivity: false,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    const roles = result.sections.map(section => section.role);
+    expect(roles[0]).toBe("Intro");
+    expect(roles).toContain("Verse");
+    expect(roles).toContain("Chorus");
+    expect(roles[roles.length - 2]).toBe("Final Chorus");
+    expect(roles[roles.length - 1]).toBe("Outro");
+    const labels = result.sections.map(section => section.displayLabel);
+    expect(new Set(labels).size).toBe(labels.length);
   });
 
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
