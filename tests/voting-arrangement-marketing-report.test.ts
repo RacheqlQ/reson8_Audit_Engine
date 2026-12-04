@@ -229,6 +229,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     input.evidence.sourceCombination = "master_only";
     input.assessment.executiveSummary = "The post-release campaign should reactivate the catalogue and re-pitch curators.";
     input.assessment.releaseStrategy.recommendation = "Run a post-release catalogue reactivation and re-pitch creators.";
+    input.assessment.evidenceGaps = [];
 
     expect(buildExecutiveSummary(input)).toMatch(/Marketing lifecycle PRE-RELEASE/);
     expect(buildExecutiveSummary(input)).not.toMatch(/post-release campaign|reactivate the catalogue/i);
