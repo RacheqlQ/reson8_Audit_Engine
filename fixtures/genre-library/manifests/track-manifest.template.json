@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "track_id": "replace-with-stable-id",
+  "version_id": "v1",
+  "track": {
+    "title": "Unknown",
+    "artist": "Unknown",
+    "featured_artists": [],
+    "release_date": null,
+    "release_year": null,
+    "isrc": null,
+    "recording_type": "studio",
+    "language": null,
+    "notes": null
+  },
+  "audio": {
+    "filename": "track.wav",
+    "private_storage_provider": "private_supabase_or_local",
+    "private_object_key": null,
+    "sha256": "64-character-lowercase-hex-checksum",
+    "container": "wav",
+    "codec": "pcm_s24le",
+    "sample_rate_hz": 48000,
+    "bit_depth": 24,
+    "channels": 2,
+    "duration_seconds": 0,
+    "is_complete_mix": true,
+    "contains_leading_or_trailing_added_silence": false,
+    "master_version_notes": null
+  },
+  "genre": {
+    "primary": null,
+    "secondary": [],
+    "subgenres": [],
+    "label_status": "unreviewed",
+    "label_source": null
+  },
+  "rights": {
+    "rights_holder": null,
+    "permission_status": "unknown",
+    "permitted_uses": [],
+    "attribution": null,
+    "evidence_or_agreement_reference": null,
+    "public_redistribution_allowed": false
+  },
+  "reference": {
+    "intended_use": [
+      "genre_evaluation",
+      "arrangement_evaluation"
+    ],
+    "reference_source": null,
+    "reference_version_description": null,
+    "annotated_by": [],
+    "annotation_date": null,
+    "known_uncertainties": []
+  }
+}
