@@ -316,7 +316,11 @@ export function classifyMarketingContext(evidenceValue: unknown, _generatedAt?: 
   const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
   const suppliedLinks = [evidence.dspLink, evidence.dspUrl, evidence.dspLinks, evidence.catalogUrl, evidence.catalogUrls]
     .some(value => typeof value === "string" ? /^https?:\/\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\/\//i.test(item)) : false);
-  const dspLinkSupplied = suppliedLinks;
+  // process-audit-job derives sourceCombination from the actual submitted catalogUrl/catalogUrls.
+  // Unlike catalogSources (which can be enriched independently), this is trusted intake provenance.
+  const sourceCombination = text(evidence.sourceCombination);
+  const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
+  const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink;
   const reconciliation = record(evidence.reconciliation);
   const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const isrc = text(evidence.isrc);
@@ -326,9 +330,9 @@ export function classifyMarketingContext(evidenceValue: unknown, _generatedAt?: 
     .filter((value): value is string => Boolean(value));
   const isrcMatched = Boolean(isrc) && reconciledFields.includes("isrc") && matchedProviders.length > 0;
 
-  // Marketing lifecycle is a strict decision tree: an explicitly supplied DSP URL
-  // selects POST_RELEASE; its absence selects PRE_RELEASE. Release-date and
-  // catalogue-reconciliation evidence qualify claims but never override this branch.
+  // Marketing lifecycle is a strict decision tree: a supplied DSP URL (or its
+  // trusted intake-mode record) selects POST_RELEASE; its absence selects PRE_RELEASE.
+  // Release-date and catalogue-reconciliation evidence qualify claims but never override this branch.
   if (!dspLinkSupplied) {
     return {
       lifecycle: "PRE_RELEASE",
