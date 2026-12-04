@@ -1748,6 +1748,13 @@ export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12
   return row;
  });
 }
+export function buildVocalActivityMetricLine(input:{
+ transitionsCount:number;coveragePct:number|null;medianRegisterHz:number|null;activeIntervalsCount:number;canonical:boolean;
+}):string{
+ const coverage=input.coveragePct===null?"not available":input.coveragePct.toFixed(1)+"%";
+ const register=input.medianRegisterHz===null?"not available":(Number.isInteger(input.medianRegisterHz)?String(input.medianRegisterHz):input.medianRegisterHz.toFixed(1))+" Hz";
+ return "Transitions "+Math.max(0,Math.floor(input.transitionsCount))+" detected · Coverage "+coverage+" · Median register "+register+" · "+Math.max(0,Math.floor(input.activeIntervalsCount))+" active intervals";
+}
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=mergedVocalArrangementSource(input),evidence=rec(input.evidence);
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
@@ -1921,7 +1928,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const vocalY=guideY-33-guideRows*guideRowHeight;
  page.drawText("VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
- const vocalMetrics=hasCanonicalBandProxy?"Coverage "+coverageText+" · Median register "+registerText+" · "+bandProxyIntervals.length+" active intervals":"Legacy cue coverage "+coverageText+" · Register "+registerText+" · "+intervals.length+" cue intervals";
+ const vocalMetrics=buildVocalActivityMetricLine({transitionsCount:transitions.length,coveragePct:presence,medianRegisterHz:pitch,activeIntervalsCount:hasCanonicalBandProxy?bandProxyIntervals.length:intervals.length,canonical:hasCanonicalBandProxy});
  const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,3.45);
  page.drawText(vocalMetrics,{x:Math.max(left+108,right-vocalMetricsWidth),y:vocalY+8,size:3.45,font:fonts.regular,color:C.muted});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
