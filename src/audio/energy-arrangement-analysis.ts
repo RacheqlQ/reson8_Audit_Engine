@@ -114,10 +114,10 @@ export function matchReferenceArrangements(
   genreHint?: string,
 ): ReferenceArrangementManifest[] {
   if (!genreHint?.trim()) return references;
-  const tokens = genreHint.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
+  const tokens: string[] = genreHint.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
   const meaningfulTokens = tokens.filter(token => token.length >= 3 || token === "r&b");
   return references.filter(reference => {
-    const genreTokens = reference.genre.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
+    const genreTokens: string[] = reference.genre.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
     return meaningfulTokens.some(token => genreTokens.includes(token));
   });
 }
