@@ -120,6 +120,11 @@ export function matchReferenceArrangements(
     const genreTokens: string[] = reference.genre.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
     return meaningfulTokens.some(token => genreTokens.includes(token));
   });
+
+/** A missing DSP genre must never receive the full weight of a genre-matched template. */
+export function arrangementReferencePriorWeight(genreHint?: string): number {
+  return genreHint?.trim() ? 0.12 : 0.035;
+}
 }
 function frameVector(windows: AnalysisWindow[]): number[] {
   if (!windows.length) return [];
@@ -303,7 +308,7 @@ export function analyzeEnergyFirstArrangement(
       // before comparing it with the manifest's normalized qualitative prior.
       const normalizedSlope = clamp(segment.slope * (segment.end - segment.start) / Math.max(2.2, dynamicRangeDb), -1, 1);
       const slopeSimilarity = clamp(1 - Math.abs(normalizedSlope - template.energySlope) / 2);
-      const referencePriorWeight = genreHint?.trim() ? .12 : .035;
+      const referencePriorWeight = arrangementReferencePriorWeight(genreHint);
       const bonus = referencePriorWeight * (.40 * positionSimilarity + .25 * energySimilarity +
         .15 * durationSimilarity + .10 * slopeSimilarity + .10 * recurrenceSimilarity);
       referenceBonuses[template.role] = Math.max(referenceBonuses[template.role] ?? 0, bonus);
