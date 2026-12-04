@@ -627,7 +627,15 @@ function sections(i:AuditReportInput):Section[]{
     ? "Mood and energy: these are provisional listening directions from the uploaded recording, not confirmed descriptions."
     : "No supported mood or energy description is available from this recording."
   );
-  sonicDnaBody.push("Track structure and section boundaries: not calculated in this pipeline version; no section-segmentation result is available to support verse, chorus, bridge or intro/outro claims.");
+  const arrangementAnalysis = s?.vocalArrangementAnalysis && typeof s.vocalArrangementAnalysis === "object" && !Array.isArray(s.vocalArrangementAnalysis) ? s.vocalArrangementAnalysis as Record<string, unknown> : null;
+  const arrangementSections = Array.isArray(arrangementAnalysis?.sections) ? arrangementAnalysis.sections.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item))) : [];
+  const arrangementTransitions = Array.isArray(arrangementAnalysis?.transitions) ? arrangementAnalysis.transitions : [];
+  if (arrangementSections.length) {
+   const sequence = arrangementSections.slice(0, 12).map((item) => String(item.displayLabel ?? item.label ?? "Section")).join(" → ");
+   sonicDnaBody.push("Track structure and section boundaries: " + arrangementSections.length + " provisional signal-derived section(s) and " + arrangementTransitions.length + " transition(s) detected. Sequence: " + sequence + (arrangementSections.length > 12 ? " → …" : "") + ". Boundaries are hypotheses from the uploaded master; reference arrangements guide interpretation but do not replace measured transitions or human listening confirmation.");
+  } else {
+   sonicDnaBody.push("Track structure and section boundaries: no usable section sequence was produced from this master; canonical section labels are withheld rather than inferred from track position or metadata alone.");
+  }
   const provisionalTempoCandidate=typeof s?.tempoCandidateBpm==="number"&&Number.isFinite(s.tempoCandidateBpm)?s.tempoCandidateBpm:null;
   if(provisionalTempoCandidate!==null&&!tempoReliable&&typeof s?.tempoConfidence==="number"&&Number.isFinite(s.tempoConfidence)&&s.tempoConfidence>0){
    const tempoRelationships=[
