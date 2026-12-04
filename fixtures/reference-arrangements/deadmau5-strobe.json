@@ -13,62 +13,54 @@
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.306,
+      "endRatio": 0.322,
       "relativeEnergy": 0.22,
       "energySlope": 0.05,
       "recurrenceGroup": "A"
     },
     {
       "role": "Instrumental",
-      "startRatio": 0.306,
-      "endRatio": 0.355,
+      "startRatio": 0.322,
+      "endRatio": 0.357,
       "relativeEnergy": 0.34,
       "energySlope": 0.12,
       "recurrenceGroup": "B"
     },
     {
       "role": "Pre-Chorus",
-      "startRatio": 0.355,
-      "endRatio": 0.528,
+      "startRatio": 0.357,
+      "endRatio": 0.53,
       "relativeEnergy": 0.47,
       "energySlope": 0.1,
       "recurrenceGroup": "C"
     },
     {
-      "role": "Chorus",
-      "startRatio": 0.528,
-      "endRatio": 0.863,
-      "relativeEnergy": 0.72,
+      "role": "Instrumental",
+      "startRatio": 0.53,
+      "endRatio": 0.871,
+      "relativeEnergy": 0.82,
       "energySlope": 0.04,
       "recurrenceGroup": "D"
     },
     {
       "role": "Breakdown",
-      "startRatio": 0.863,
+      "startRatio": 0.871,
       "endRatio": 0.947,
       "relativeEnergy": 0.38,
       "energySlope": -0.14,
       "recurrenceGroup": "E"
     },
     {
-      "role": "Final Chorus",
-      "startRatio": 0.947,
-      "endRatio": 0.984,
-      "relativeEnergy": 0.92,
-      "energySlope": 0.32,
-      "recurrenceGroup": "F"
-    },
-    {
       "role": "Outro",
-      "startRatio": 0.984,
+      "startRatio": 0.947,
       "endRatio": 1,
       "relativeEnergy": 0.26,
       "energySlope": -0.42,
-      "recurrenceGroup": "G"
+      "recurrenceGroup": "F"
     }
   ],
   "grooveTraits": "Long-form progressive-house development; arpeggiated harmonic layers and gradual timbral density precede full kick/bass arrival; large breakdown removes low-end before the climactic return.",
-  "transitionNotes": "Academic formal outline identifies ambient opening, transition, preparatory module, central module, second preparatory module, transition and ambient ending. This is not a conventional verse/chorus song; role names are mapped to instrumental function.",
+  "transitionNotes": "Academic formal outline identifies ambient opening, transition at 3:25, preparatory build at 3:47, central module/drop at 5:37, second preparatory/breakdown module at 9:17, transition at 9:50 and ambient outro at 10:05. The drop is represented as an Instrumental climax because the canonical role vocabulary has no dedicated Drop role.",
   "sourceEvidence": [
     {
       "url": "https://mtosmt.org/issues/mto.16.22.2/cohn_examples.pdf",
