@@ -1548,7 +1548,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const postReleasePhase=(label:string,value:unknown,fallback:string):Block=>{
    const block=paragraph(label,value,fallback);
    if(!isPostRelease)return block;
-   const anchor="Post-release action relative to the audit date; original release date "+releaseStatus.date+" was determined by "+releaseStatus.source+". ";
+   const anchor=releaseStatus.verdict==="DETERMINED"
+    ? "Post-release action relative to the audit date; release date independently determined as "+releaseStatus.date+" from "+releaseStatus.source+". "
+    : "Post-release marketing context selected because a DSP link was supplied; release date and catalogue identity remain unverified. ";
    return {label:/post-release/i.test(label)?label:label+" · post-release (audit-relative)",value:anchor+block.value};
   };
   const historicalPhase=(label:string,value:unknown,fallback:string):Block=>{
