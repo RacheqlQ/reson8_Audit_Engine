@@ -180,7 +180,7 @@ export function analyzeVocalStem(
 ): VocalAnalysisResult {
   const length = Math.min(channelLength(vocalChannels), channelLength(mixChannels));
   if (!Number.isFinite(sampleRate) || sampleRate < 4000 || length < sampleRate * 0.5) {
-    return unavailableVocalAnalysis("At least half a second of decoded master and vocal-stem PCM at 4 kHz or higher is required.", "insufficient_evidence", "open_unmix_umxhq_vocal_stem");
+    return unavailableVocalAnalysis("At least half a second of decoded master and vocal-stem PCM at 4 kHz or higher is required.", "insufficient_evidence");
   }
 
   let vocalEnergy = 0;
