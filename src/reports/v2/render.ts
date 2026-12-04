@@ -793,7 +793,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  let summaryY=top-23;
  summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
  const titleY=summaryY-summaryLines.length*9-8;
- page.drawText(sections.length>=2?"SECTION FLOW CREATIVE ENERGY CONTOUR PROPOSED":"MEASURED ENERGY CONTOUR · NO RELIABLE SECTION SEQUENCE",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
+ page.drawText(sections.length>=2?"SECTION FLOW · PROPOSED ENERGY CONTOUR":"MEASURED ENERGY CONTOUR · NO RELIABLE SECTION SEQUENCE",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
  const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.4),br=project(1,0,.4);
  const flTop=project(0,5,0),blTop=project(0,5,.4),brTop=project(1,5,.4);
