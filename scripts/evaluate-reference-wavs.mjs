@@ -20,13 +20,21 @@ for (const name of files) {
     file: name, durationSeconds: Number((decoded.samples.length / decoded.channels / decoded.sampleRate).toFixed(2)),
     sampleRate: decoded.sampleRate, channels: decoded.channels, encoding: decoded.encoding,
     arrangementStatus: result.arrangementAnalysis?.status ?? "UNAVAILABLE",
-    sections: result.inferredSections.map(section => ({
-      label: section.label, startSeconds: section.startSeconds, endSeconds: section.endSeconds,
+    provenanceLabel: result.arrangementAnalysis?.provenanceLabel ?? "INFERRED - PROVISIONAL LABELS",
+    dynamicRangeDb: result.arrangementAnalysis?.dynamicRangeDb ?? null,
+    sections: (result.arrangementAnalysis?.sections ?? []).map(section => ({
+      id: section.id, role: section.role, label: section.displayLabel,
+      startSeconds: section.startSeconds, endSeconds: section.endSeconds,
+      relativeEnergy: section.relativeEnergy, energySlope: section.energySlope,
+      recurrenceCluster: section.recurrenceCluster, vocalLikeCoverage: section.vocalLikeCoverage,
       status: section.status, confidence: section.confidence
     })),
-    transitions: result.detectedTransitions.map(transition => ({
-      id: transition.id, timestampSeconds: transition.timestampSeconds, fromLabel: transition.fromLabel, toLabel: transition.toLabel
+    transitions: (result.arrangementAnalysis?.transitions ?? []).map(transition => ({
+      id: transition.id, timestampSeconds: transition.timestampSeconds,
+      fromLabel: transition.fromLabel, toLabel: transition.toLabel,
+      energyDeltaDb: transition.energyDeltaDb, noveltyScore: transition.noveltyScore
     })),
+    vocalSummary: result.arrangementAnalysis?.vocalSummary,
     vocalProvenance: result.arrangementAnalysis?.vocalSummary.provenanceNote
   }, null, 2) + "\n");
 }
