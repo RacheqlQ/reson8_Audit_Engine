@@ -1934,6 +1934,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     const shadow="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
     page.drawSvgPath(shadow,{color:C.charcoal,opacity:.18});
     page.drawSvgPath(polygon,{color:C.vocal,opacity:.9,borderColor:C.vocal,borderOpacity:.95,borderWidth:.4});
+    for(let point=1;point<upper.length;point++){
+     page.drawLine({start:upper[point-1]!,end:upper[point]!,color:C.white,thickness:.7,opacity:.85});
+     page.drawLine({start:lower[point-1]!,end:lower[point]!,color:C.charcoal,thickness:.45,opacity:.45});
+    }
    });
   }else{
    const fallbackRibbon=bandProxyIntervals.length?bandProxyIntervals:intervals;
