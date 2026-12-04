@@ -1075,11 +1075,21 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
         }
       }
     };
+    input.sonicDna.vocalArrangementAnalysis.vocalPresencePct = 95;
+    input.sonicDna.vocalArrangementAnalysis.vocalMedianF0Hz = 440;
+    input.sonicDna.vocalArrangementAnalysis.vocalActivityIntervals = [
+      { startSeconds: 50, endSeconds: 60, ruleFired: "VOICE_ACTIVITY_CUES", cueContributions: { f0: 1 } },
+    ];
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
     expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
-    expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("Vocal-like activity spans 34.0%");
-    expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("218.5 Hz");
+    const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
+    expect(vocalLine).toContain("Vocal-like activity spans 34.0%");
+    expect(vocalLine).toContain("218.5 Hz");
+    expect(vocalLine).toContain("00:12–00:50");
+    expect(vocalLine).not.toContain("95.0%");
+    expect(vocalLine).not.toContain("440 Hz");
+    expect(vocalLine).not.toContain("00:50–01:00");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     expect(sample.getPageCount()).toBe(6);
   });
