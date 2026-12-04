@@ -57,6 +57,39 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(joined).not.toMatch(/vocal present|lead vocal detected|singer identified/i);
   });
 
+  it("uses canonical energy-first sections, transitions and vocalSummary ahead of legacy vocal cues", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      vocalArrangementAnalysis: {
+        vocalPresencePct: 95,
+        vocalMedianF0Hz: 440,
+        vocalF0RangeHz: { p10: 400, p90: 480 },
+        vocalActivityIntervals: [{ startSeconds: 50, endSeconds: 60 }],
+        inferredSections: [{ label: "Legacy Verse", startSeconds: 0, endSeconds: 120 }],
+        detectedTransitions: [{ id: "L1", timestampSeconds: 50, fromLabel: "Legacy Verse", toLabel: "Legacy Chorus", reason: "legacy" }],
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          sections: [{ id: "S1", displayLabel: "Verse 1", startSec: 0, endSec: 120, role: "Verse" }],
+          transitions: [{ id: "T1", timeSec: 12, fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 3, noveltyScore: .8 }],
+          vocalSummary: {
+            coverageRatio: .25, intervalCount: 1, medianRegisterHz: 220,
+            intervals: [{ startSec: 12, endSec: 18, meanScore: .4, medianF0Hz: 220 }],
+            provenanceNote: "Mixed-master 70–500 Hz/mid-band proxy only.",
+          },
+        },
+      },
+    };
+    const result = buildReconciledArIntelligence(input).vocalCadence;
+    expect(result.vocalPresencePct).toBe(25);
+    expect(result.vocalMedianF0Hz).toBe(220);
+    expect(result.vocalF0RangeHz).toEqual({ p10: 220, p90: 220 });
+    expect(result.vocalActivityIntervals).toEqual([{ startSeconds: 12, endSeconds: 18 }]);
+    expect(result.inferredSections).toEqual([{ label: "Verse 1", startSeconds: 0, endSeconds: 120 }]);
+    expect(result.detectedTransitions).toEqual([
+      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Energy/novelty boundary" },
+    ]);
+  });
+
   it("provides complete SWOT and four fully specified SMART windows", () => {
     const result = buildReconciledArIntelligence(structuredClone(fullAudioFixture) as any);
     expect(result.swot.map(item => item.category)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
