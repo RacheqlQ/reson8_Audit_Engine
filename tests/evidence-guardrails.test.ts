@@ -487,6 +487,27 @@ describe("Phillo evidence guardrails", () => {
     expect(result.strengths).toEqual([]);
   });
 
+  it("removes claims that release details are reconciled while Page 2 identity fields remain unconfirmed", () => {
+    const assessment = {
+      ...baseAssessment,
+      verificationMethod: "This multi-source triangulation satisfies the requirement for RECONCILED release details and OBSERVED audio evidence, establishing the Pop lane.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      bpm: null,
+      tempoConfidence: 0,
+      genreClassification: { primaryGenre: "Pop", abstained: false },
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-30",
+      isrc: "USSM19902992",
+      reconciliation: { reconciledFields: ["artist", "title"] },
+    });
+    expect(result.verificationMethod).not.toMatch(/RECONCILED release details/i);
+    expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
+  });
+
 });
  
 describe("deterministic evidence scorecard",()=>{
