@@ -1,3 +1,4 @@
+import { analyzeEnergyFirstArrangement } from "./energy-arrangement-analysis.js";
 export type VocalActivityInterval = {
   startSeconds: number; endSeconds: number;
   classification?: "VOICE" | "VOICE_LIKE";
@@ -1313,7 +1314,7 @@ export function computeArrangementPerturbationAgreement(
  const labelFamily=(label:string)=>/^(?:Final )?Chorus/i.test(label)?"Chorus":/^(?:Verse)/i.test(label)?"Verse":label;
  const boundaryScores:number[]=[],labelScores:number[]=[];
  for(const variant of variants){
-  const sections=segmentArrangement(variant.windows,durationSeconds,tempoBpm,variant.offset).sections;
+  const sections=analyzeSongArrangement(variant.windows,durationSeconds,tempoBpm,variant.offset).sections;
   const predictedBoundaries=sections.slice(1).map(section=>section.startSeconds),baseBoundaries=baseline.slice(1).map(section=>section.startSeconds);
   const boundaryAgreement=baseBoundaries.length?baseBoundaries.filter(boundary=>predictedBoundaries.some(candidate=>Math.abs(candidate-boundary)<=1.5)).length/baseBoundaries.length:1;
   let matching=0;
@@ -1333,9 +1334,11 @@ export function computeArrangementPerturbationAgreement(
 }
 /** Genre-agnostic arrangement entry point; roles remain provisional and require listening confirmation. */
 export function analyzeSongArrangement(
-  windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0
+  windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0,genreHint?:string
 ):{sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[]}{
-  return segmentArrangement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
+  void tempoBpm; void downbeatOffsetSeconds;
+  const result=analyzeEnergyFirstArrangement(windows,durationSeconds,undefined,genreHint);
+  return {sections:result.sections,transitions:result.transitions};
 }
 
 function melFrequency(hz:number):number{return 2595*Math.log10(1+hz/700);}
