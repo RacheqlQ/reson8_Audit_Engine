@@ -114,18 +114,50 @@ export function createSupabaseAuditStore(
 
   const fencedStep = async (jobId: string, claimToken: string, operation: string, payload: Record<string, unknown> = {}, signal?: AbortSignal) => {
     signal?.throwIfAborted();
-    let request = admin.rpc("persist_fenced_audit_step", {
-      p_job_id: jobId, p_claim_token: claimToken, p_operation: operation, p_payload: payload,
-    });
-    if (signal) request = request.abortSignal(signal);
-    const { data, error } = await request;
-    if (error) {
-      if (error.message.includes("AUDIT_LEASE_LOST") || error.code === "P0001") {
-        throw new Error("AUDIT_LEASE_LOST");
-      }
-      throw new Error(`Unable to persist fenced ${operation}: ${error.message}`);
+    const sonicDnaPersistence = operation === "sonic_dna";
+    const startedAt = Date.now();
+    const payloadBytes = sonicDnaPersistence ? Buffer.byteLength(JSON.stringify(payload), "utf8") : undefined;
+    if (sonicDnaPersistence) {
+      console.info(JSON.stringify({ worker: "audit", jobId, event: "sonic_dna_persist_started", operation, payloadBytes }));
     }
-    return data as Record<string, unknown> | null;
+    try {
+      let request = admin.rpc("persist_fenced_audit_step", {
+        p_job_id: jobId, p_claim_token: claimToken, p_operation: operation, p_payload: payload,
+      });
+      if (signal) request = request.abortSignal(signal);
+      const { data, error } = await request;
+      if (error) {
+        if (error.message.includes("AUDIT_LEASE_LOST") || error.code === "P0001") {
+          throw new Error("AUDIT_LEASE_LOST");
+        }
+        const persistenceError = new Error(`Unable to persist fenced ${operation}: ${error.message}`);
+        if (sonicDnaPersistence) {
+          console.error(JSON.stringify({
+            worker: "audit", jobId, event: "sonic_dna_persist_failed", operation,
+            durationMs: Date.now() - startedAt, payloadBytes, errorCode: error.code ?? null,
+            httpStatus: (error as { status?: number }).status ?? null,
+          }));
+        }
+        throw persistenceError;
+      }
+      if (sonicDnaPersistence) {
+        console.info(JSON.stringify({
+          worker: "audit", jobId, event: "sonic_dna_persist_completed", operation,
+          durationMs: Date.now() - startedAt, payloadBytes,
+        }));
+      }
+      return data as Record<string, unknown> | null;
+    } catch (error) {
+      if (sonicDnaPersistence && !(error instanceof Error && error.message.startsWith("Unable to persist fenced"))) {
+        console.error(JSON.stringify({
+          worker: "audit", jobId, event: "sonic_dna_persist_failed", operation,
+          durationMs: Date.now() - startedAt, payloadBytes,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorCode: error instanceof Error ? error.message : "UNKNOWN",
+        }));
+      }
+      throw error;
+    }
   };
   const recordSubmittedCatalogLinks = async (jobId: string, links: string[]) => {
     if (!links.length) return;
