@@ -1847,7 +1847,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
- const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":(hasCueEvidence||hasCanonicalBandProxy)?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS":"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
+ const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":(hasCueEvidence||hasCanonicalBandProxy)?"MIXED-MASTER ONLY · PROVISIONAL":"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
  page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,4.8)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:4.8,font:fonts.bold,color:C.white});
  const headingY=top-44;
@@ -2076,7 +2076,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",{x:left,y:laneY-8,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText("MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
