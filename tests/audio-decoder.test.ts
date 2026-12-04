@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Audio as AudioBox, encode as encodeAudio } from "audiobox";
 import { createAudioDecoder, MAX_DECODED_PCM_BYTES, parseEbur128Summary, parseFloatPcmWav, validateDecodedPcmSize } from "../src/audio/decoder.js";
 
 describe("audio decoder", () => {
@@ -64,6 +65,65 @@ describe("audio decoder", () => {
   it("rejects compressed/non-WAV input instead of spawning an external decoder", async () => {
     await expect(createAudioDecoder().decode(new Uint8Array([1, 2, 3])))
       .rejects.toThrow("Only RIFF/WAVE audio is supported by the in-process decoder");
+  });
+
+  const sourceAudio = () => {
+    const sampleRate = 44100;
+    const left = Float32Array.from({ length: sampleRate * 2 }, (_, i) =>
+      0.2 * Math.sin(2 * Math.PI * 440 * i / sampleRate) +
+      0.05 * Math.sin(2 * Math.PI * 880 * i / sampleRate));
+    const right = Float32Array.from({ length: sampleRate * 2 }, (_, i) =>
+      0.18 * Math.sin(2 * Math.PI * 330 * i / sampleRate));
+    return new AudioBox([left, right], sampleRate);
+  };
+
+  it("decodes MP3 CBR stereo in-process into the shared interleaved PCM shape", async () => {
+    const source = sourceAudio();
+    const bytes = await encodeAudio(source, "mp3", { bitrate: 192 });
+    const decoded = await createAudioDecoder().decode(bytes);
+    expect(decoded.sampleRate).toBe(44100);
+    expect(decoded.channels).toBe(2);
+    expect(decoded.samples.length).toBe(source.frames * 2);
+    expect(decoded.samples.some((sample) => Math.abs(sample) > 0.01)).toBe(true);
+  });
+
+  it("decodes lossless FLAC stereo without changing PCM sample values", async () => {
+    const source = sourceAudio();
+    const bytes = await encodeAudio(source, "flac");
+    const decoded = await createAudioDecoder().decode(bytes);
+    expect(decoded.sampleRate).toBe(source.sampleRate);
+    expect(decoded.channels).toBe(source.channels);
+    expect(decoded.samples.length).toBe(source.frames * source.channels);
+    const expected = source.toInterleaved();
+    let maxError = 0;
+    for (let i = 0; i < expected.length; i++) {
+      maxError = Math.max(maxError, Math.abs(decoded.samples[i]! - expected[i]!));
+    }
+    expect(maxError).toBeLessThan(0.00001);
+  });
+
+  it("decodes AIFF, CAF and AU containers through the same in-process adapter", async () => {
+    const source = sourceAudio();
+    const fixtures = [
+      { name: "AIFF", bytes: await encodeAudio(source, "aiff") },
+      { name: "CAF", bytes: await encodeAudio(source, "caf") },
+      { name: "AU", bytes: await encodeAudio(source, "au") },
+    ];
+    for (const fixture of fixtures) {
+      const decoded = await createAudioDecoder().decode(fixture.bytes);
+      expect(decoded.sampleRate, fixture.name).toBe(source.sampleRate);
+      expect(decoded.channels, fixture.name).toBe(source.channels);
+      expect(decoded.samples.length, fixture.name).toBe(source.frames * source.channels);
+    }
+  });
+
+  it("rejects OGG/Opus and M4A/AAC explicitly instead of invoking a fallback process", async () => {
+    const ogg = new Uint8Array(16);
+    ogg.set([0x4f, 0x67, 0x67, 0x53]);
+    const m4a = new Uint8Array(16);
+    m4a.set([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
+    await expect(createAudioDecoder().decode(ogg)).rejects.toThrow(/Ogg/);
+    await expect(createAudioDecoder().decode(m4a)).rejects.toThrow(/MP4\/M4A/);
   });
 
   it("extracts EBU R128 integrated loudness, loudness range and true peak", () => {
