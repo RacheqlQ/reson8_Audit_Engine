@@ -1,0 +1,2 @@
+track_id,version_id,sequence_index,section_name,start_seconds,end_seconds,energy_1_to_5,vocal_status,section_role,repeat_group,confidence_0_to_1,annotator_or_source,annotation_note
+replace-track-id,v1,1,Intro,0.0,12.5,2,instrumental,opening,,0.9,replace-annotator,Replace with measured boundaries for this exact audio version
