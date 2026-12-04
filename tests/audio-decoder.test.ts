@@ -38,7 +38,7 @@ describe("audio decoder", () => {
     expect(decoded.samples.buffer).toBe(buffer.buffer);
   });
 
-  it("decodes a real stereo WAV without downmixing and returns EBU R128 measurements", async () => {
+  it("decodes an uploaded PCM WAV in-process without invoking FFmpeg", async () => {
     const sampleRate = 48000, channels = 2, frames = sampleRate * 2;
     const dataBytes = frames * channels * 2;
     const wav = Buffer.alloc(44 + dataBytes);
@@ -56,10 +56,9 @@ describe("audio decoder", () => {
     expect(decoded.sampleRate).toBe(sampleRate);
     expect(decoded.channels).toBe(channels);
     expect(decoded.samples.length).toBe(frames * channels);
-    expect(decoded.loudnessLufs).toBeTypeOf("number");
-    expect(decoded.loudnessLufs).toBeGreaterThan(-30);
-    expect(decoded.loudnessLufs).toBeLessThan(-5);
-    expect(decoded.truePeakDbfs).toBeTypeOf("number");
+    expect(decoded.loudnessLufs).toBeNull();
+    expect(decoded.loudnessRangeLu).toBeNull();
+    expect(decoded.truePeakDbfs).toBeNull();
   });
 
   it("extracts EBU R128 integrated loudness, loudness range and true peak", () => {
