@@ -232,12 +232,16 @@ export function analyzeEnergyFirstArrangement(
     if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
     if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .52;
     if (!first && !last && !repeats && segment.vocal < .08 && segment.relativeEnergy >= .4) scores.Instrumental = .50;
+    const referenceBonuses: Partial<Record<ReferenceSectionRole, number>> = {};
     for (const reference of refs) for (const template of reference.sections) {
       const mid = (segment.start + segment.end) / (2 * duration), templateMid = (template.startRatio + template.endRatio) / 2;
       const positionSimilarity = clamp(1 - Math.abs(mid - templateMid) * 2);
       const energySimilarity = clamp(1 - Math.abs(segment.relativeEnergy - template.relativeEnergy));
       const bonus = .12 * (.6 * positionSimilarity + .4 * energySimilarity);
-      scores[template.role] = Math.max(scores[template.role], scores[template.role] + bonus);
+      referenceBonuses[template.role] = Math.max(referenceBonuses[template.role] ?? 0, bonus);
+    }
+    for (const [role, bonus] of Object.entries(referenceBonuses) as Array<[ReferenceSectionRole, number]>) {
+      scores[role] += bonus;
     }
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
     return { ...segment, role: role[1] >= .55 ? role[0] : "Section" as const, confidence: role[1] >= .55 ? clamp(role[1], .55, .82) : .25 };
