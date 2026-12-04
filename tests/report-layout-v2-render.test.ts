@@ -1569,6 +1569,10 @@ describe("campaign identity reconciliation guard", () => {
     );
     expect(copy).not.toMatch(/RECONCILED release details|confirm the Thriller release date|1982-11-30/i);
     expect(copy).toContain("rights-approved visual assets");
+    expect(reportV2Render.sanitizeCampaignIdentityClaims(
+      "Release details remain subject to independent source reconciliation.",
+      input,
+    )).toBe("Release details remain subject to independent source reconciliation.");
     expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe(
       "Release details remain subject to independent source reconciliation.",
     );
