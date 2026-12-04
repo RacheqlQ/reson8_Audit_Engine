@@ -98,7 +98,11 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
   const canonicalAvailable = hasCanonicalModel && canonical.status !== "UNAVAILABLE";
   const findings: string[] = [];
   const canonicalIntervals = Array.isArray(canonicalSummary.intervals)
-    ? canonicalSummary.intervals.map(value => record(value))
+    ? canonicalSummary.intervals.map(value => record(value)).map(item => ({
+        ...item,
+        startSeconds: finite(item.startSeconds) ? item.startSeconds : item.startSec,
+        endSeconds: finite(item.endSeconds) ? item.endSeconds : item.endSec,
+      }))
       .filter(item => finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
     : [];
   const registerCandidates = canonicalIntervals.map(item => item.medianF0Hz)
@@ -133,6 +137,7 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
   const inferredSections = hasCanonicalModel
     ? canonicalAvailable && Array.isArray(canonical.sections)
       ? canonical.sections.map(value => record(value))
+        .map(item => ({ ...item, startSeconds: finite(item.startSeconds) ? item.startSeconds : item.startSec, endSeconds: finite(item.endSeconds) ? item.endSeconds : item.endSec }))
         .filter(item => text(item.displayLabel ?? item.label) && finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
         .map(item => ({ label: text(item.displayLabel ?? item.label)!, startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
       : []
@@ -144,6 +149,7 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
   const detectedTransitions = hasCanonicalModel
     ? canonicalAvailable && Array.isArray(canonical.transitions)
       ? canonical.transitions.map(value => record(value))
+        .map(item => ({ ...item, timestampSeconds: finite(item.timestampSeconds) ? item.timestampSeconds : item.timeSec }))
         .filter(item => text(item.id) && finite(item.timestampSeconds) && text(item.fromLabel) && text(item.toLabel))
         .map(item => ({
           id: text(item.id)!, timestampSeconds: item.timestampSeconds as number,
