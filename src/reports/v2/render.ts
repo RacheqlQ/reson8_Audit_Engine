@@ -1654,7 +1654,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
   page.drawText(note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isConfirmed||isCandidate?C.white:C.ink});
  });
- const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":(hasCanonicalBandProxy||hasCueEvidence)?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL":hasCanonicalModel?"VOCAL-BAND PROXY NOT CALCULATED · "+str(canonicalVocalSummary.provenanceNote,"NO CANONICAL VOCAL-BAND SUMMARY"):"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
+ const status=!hasMasterAudio
   ?(dspOnly?"Not measured — no uploaded master audio; tonal analysis was not performed.":"Not analysed — no uploaded master audio was supplied.")
   :["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())
    ?"Provisional tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". Highlighted notes are candidates, not a confirmed key."
