@@ -329,7 +329,9 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1,arr
  frames.sort((x,y)=>x-y);
  const p10=Math.max(EPSILON,percentile(frames,0.1)),p95=Math.max(p10,percentile(frames,0.95)),tempo=estimateTempo(a,rate),key=estimateKey(a,rate,tempo.downbeatCandidateTimesSeconds),independentKey:IndependentKeyEstimate=estimateGoertzelKey(a,rate),independentKeyDisagrees=key.key!==null&&independentKey.key!==null&&(key.key!==independentKey.key||key.mode!==independentKey.mode);
  const downbeatOffsetSeconds=tempo.bpm===null?0:(tempo.downbeatCandidateTimesSeconds.find(time=>Number.isFinite(time)&&time>=0)??0);
- const audioGenreInference=inferAudioGenreFamily(acousticFeatureProfile,tempo.bpm,tempo.confidence);\n const effectiveArrangementGenreHint=arrangementGenreHint??audioGenreInference.primaryGenre??undefined;\n const vocalArrangementAnalysis=buildVocalAndSectionPageData(samples,sampleRate,channels,tempo.bpm,downbeatOffsetSeconds,effectiveArrangementGenreHint);
+  const audioGenreInference=inferAudioGenreFamily(acousticFeatureProfile,tempo.bpm,tempo.confidence);
+  const effectiveArrangementGenreHint=arrangementGenreHint??audioGenreInference.primaryGenre??undefined;
+  const vocalArrangementAnalysis=buildVocalAndSectionPageData(samples,sampleRate,channels,tempo.bpm,downbeatOffsetSeconds,effectiveArrangementGenreHint);
  const energyOverTime:Array<{timeSeconds:number;value:number}>=[];
  const energyWindowSamples=Math.max(1,Math.round(rate));
  if(rate>0)for(let start=0;start<a.length;start+=energyWindowSamples){
