@@ -132,11 +132,17 @@ function buildVocalSummary(windows: AnalysisWindow[], duration: number): EnergyA
     if (!isActive && start >= 0) {
       const first = active[start]!.window, last = active[index - 1]!.window;
       const startSeconds = Math.max(0, first.startSeconds), endSeconds = Math.min(duration, last.endSeconds);
-      if (endSeconds - startSeconds >= 0.35) intervals.push({ startSeconds, endSeconds, meanScore: Number(mean(scores).toFixed(3)), medianF0Hz: null });
+      if (endSeconds - startSeconds >= 0.35) {
+        const register = active.slice(start, index).map(item => item.window.f0Hz)
+          .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value >= 70 && value <= 500);
+        intervals.push({ startSeconds, endSeconds, meanScore: Number(mean(scores).toFixed(3)),
+          medianF0Hz: register.length ? Number(median(register).toFixed(1)) : null });
+      }
       start = -1; scores = [];
     }
   }
-  return { coverageRatio: Number(coverageRatio.toFixed(3)), intervalCount: intervals.length, medianRegisterHz: null, intervals,
+  const registerValues = intervals.map(interval => interval.medianF0Hz).filter((value): value is number => value !== null);
+  return { coverageRatio: Number(coverageRatio.toFixed(3)), intervalCount: intervals.length, medianRegisterHz: registerValues.length ? Number(median(registerValues).toFixed(1)) : null, intervals,
     provenanceNote: "Mixed-master vocal-band activity proxy only; inferred and provisional, not isolated stems or confirmed human vocals. Register estimate is unavailable in this feature stream." };
 }
 function segmentEnergy(windows: AnalysisWindow[], start: number, end: number, smoothed: number[]) {
