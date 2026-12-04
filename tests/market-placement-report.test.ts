@@ -34,7 +34,7 @@ describe("Phase 5 report integration", () => {
     expect(text).toContain("Timestamped short-form edit candidates");
     expect(text).toContain("DJ, club and sync positioning");
     expect(text).toContain("360-degree marketing rollout");
-    expect(text).toContain("Rights and identity verified");
+    expect(text).toContain("Rights and recording identity verified");
     expect(text).not.toMatch(/guaranteed playlist placement|guaranteed audience growth/i);
     const pdf = await PDFDocument.load(await generateAuditReport(input, "full"));
     expect(pdf.getPageCount()).toBeLessThanOrEqual(20);
