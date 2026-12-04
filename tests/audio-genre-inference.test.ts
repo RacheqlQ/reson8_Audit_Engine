@@ -39,12 +39,15 @@ function profile(overrides: Partial<Record<"spectralCentroidHz"|"spectralFlatnes
 describe("audio-only genre family inference", () => {
   it("returns a provisional broad-family hypothesis with explicit evidence and non-probability semantics", () => {
     const result = inferAudioGenreFamily(profile({
-      spectralCentroidHz: 3300, spectralFlatness: 0.22, spectralFlux: 0.34,
-      zeroCrossingRate: 0.12, lowBandEnergyRatio: 0.3, midBandEnergyRatio: 0.4,
-      highBandEnergyRatio: 0.3, crestFactorDb: 8,
+      spectralCentroidHz: 4000, spectralFlatness: 0.2, spectralFlux: 0.4,
+      zeroCrossingRate: 0.15, lowBandEnergyRatio: 0.35, midBandEnergyRatio: 0.35,
+      highBandEnergyRatio: 0.3, crestFactorDb: 9,
     }), 128, 0.82);
     expect(result.method).toBe("transparent_acoustic_rule_ensemble_v1");
     expect(result.confidenceSemantics).toBe("heuristic_compatibility_score_not_calibrated_probability");
+    expect(result.status).toBe("PROVISIONAL");
+    expect(result.primaryGenre).toBe("Electronic/Dance");
+    expect(result.evidence.length).toBeGreaterThanOrEqual(2);
     expect(result.candidates).toHaveLength(4);
     expect(result.candidates.every(candidate => candidate.score >= 0 && candidate.score <= 100)).toBe(true);
   });
