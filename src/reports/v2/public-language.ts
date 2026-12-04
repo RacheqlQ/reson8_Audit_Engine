@@ -39,7 +39,7 @@ export function sanitizePublicReportLine(value: string): string {
   // stylistic adjectives. Protect them from the generic "provisional" wording
   // normalization below, then restore their canonical uppercase spelling.
   const provisionalDisclosure = "__RESON8_INFERRED_PROVISIONAL__";
-  let result = line.replace(/INFERRED\\s*-\\s*PROVISIONAL/gi, provisionalDisclosure)
+  let result = line.replace(/INFERRED\s*-\s*PROVISIONAL/gi, provisionalDisclosure)
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
     .replace(/\bNOT ESTABLISHED\b/gi, "PROPOSED")
     .replace(/Market evidence:\s*Insufficient[^.]*\.?/gi, "Market proposition: PROPOSED; no historical commercial performance is asserted.")
