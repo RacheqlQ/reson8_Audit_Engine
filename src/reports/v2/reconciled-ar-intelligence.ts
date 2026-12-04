@@ -23,7 +23,8 @@ export type SmartAction = {
 export type SwotItem = { category: "Strengths" | "Weaknesses" | "Opportunities" | "Threats"; items: string[] };
 export type ReconciledArIntelligence = {
   answers: Array<{ question: string; answer: string }>;
-  releaseDate: ReleaseDateStatus;\n  marketingContext: MarketingContext;
+  releaseDate: ReleaseDateStatus;
+  marketingContext: MarketingContext;
   marketVerdict: "PROPOSED" | "PERFORMANCE VERIFIED";
   vocalCadence: {
     provenance: "HEURISTIC_SIGNAL_DERIVED";
