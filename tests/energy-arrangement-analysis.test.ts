@@ -78,6 +78,17 @@ describe("energy-first arrangement analysis", () => {
       result.sections.slice(1).map((_, index) => "T" + (index + 1))
     );
     expect(result.sections.every(section => section.confidence >= 0.25 && section.confidence <= 0.82)).toBe(true);
+    expect(result.sections.every(section =>
+      Number.isFinite(section.meanRmsDbfs) &&
+      section.relativeEnergy >= 0 && section.relativeEnergy <= 1 &&
+      Number.isFinite(section.energySlope) &&
+      Number.isInteger(section.recurrenceCluster) &&
+      section.vocalLikeCoverage >= 0 && section.vocalLikeCoverage <= 1
+    )).toBe(true);
+    expect(result.transitions.every(transition =>
+      Number.isFinite(transition.energyDeltaDb) &&
+      transition.noveltyScore >= 0 && transition.noveltyScore <= 1
+    )).toBe(true);
   });
 
   it("does not force an unsupported segment into Verse when recurrence and energy evidence are absent", () => {
