@@ -1,4 +1,4 @@
-import { analyzeEnergyFirstArrangement, type EnergyArrangementResult } from "./energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, type EnergyArrangementResult } from "./energy-arrangement-analysis.js";
 export type VocalActivityInterval = {
   startSeconds: number; endSeconds: number;
   classification?: "VOICE" | "VOICE_LIKE";
@@ -1736,26 +1736,13 @@ export function analyzeVocalArrangement(
   const perturbationAgreement=computePerturbation
    ?computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections,genreHint)
    :{score:null,boundaryAgreement:null,labelAgreement:null,method:"SKIPPED_FOR_VARIANT_EVALUATION"};
-  if(perturbationAgreement.score!==null){
-   for(const section of arrangement.sections){
-    section.perturbationAgreementScore=perturbationAgreement.score;
-    section.confidence=Number(((section.confidence??.25)*perturbationAgreement.score).toFixed(2));
-    if(perturbationAgreement.score<.75||section.confidence<.55){
-     section.label="Section "+section.index;
-     section.ruleFired=perturbationAgreement.score<.75?"PERTURBATION_AGREEMENT_BELOW_THRESHOLD":"ROLE_CONFIDENCE_BELOW_THRESHOLD";
-     section.status="ABSTAINED";
-     section.reason=perturbationAgreement.score<.75
-      ?"Feature perturbation agreement "+Math.round(perturbationAgreement.score*100)+"% is below the 75% stability threshold."
-      :"Role evidence confidence "+Math.round(section.confidence*100)+"% is below the 55% provisional-label threshold.";
-    }
-   }
-  }
-  const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.clusterId).filter(Boolean)).size;
-  const hasRepeatedCluster=arrangement.sections.some(section=>section.clusterId&&arrangement.sections.filter(other=>other.clusterId===section.clusterId).length>=2);
-  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\s|$)/i.test(section.label));
+  attachPerturbationDiagnostic(arrangementAnalysis,perturbationAgreement.score);
+  const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.recurrenceCluster)).size;
+  const hasRepeatedCluster=arrangement.sections.some(section=>arrangement.sections.filter(other=>other.recurrenceCluster===section.recurrenceCluster).length>=2);
+  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\\s|$)/i.test(section.label));
   const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
-   reason:(hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted.")+
-    (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated.":" Feature perturbation agreement: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
+   reason:(hasVerseChorus?"Repeated section recurrence and energy hierarchy support a provisional verse/chorus form.":hasRepeatedCluster?"Repeated acoustic section families exist, but canonical verse/chorus role evidence did not meet threshold.":"No repeated section family met the recurrence threshold; form is not asserted.")+
+    (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated; energy-first labels are retained.":" Feature perturbation agreement is retained as a diagnostic only: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
   const activityDetected = signalActivityWindowCount > 0;
   const silenceOrInsufficientEnergy = windows.length > 0 && windows.every(window => window.rmsDbfs <= -80);
 
