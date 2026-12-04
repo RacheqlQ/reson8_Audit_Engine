@@ -1,0 +1,14 @@
+language_code,language_name,script_code,script_name,notes
+en,English,Latn,Latin,BCP-47-style language tag; refine to region/script where needed
+yo,Yorùbá,Latn,Latin,Preserve tone marks where known
+pt,Português,Latn,Latin,Use regional variants where relevant
+ht,Kreyòl ayisyen,Latn,Latin,Confirm preferred local spelling with sources
+mi,Te reo Māori,Latn,Latin,Macrons must be preserved
+fr,Français,Latn,Latin,Preserve accents and regional language variants
+ar,العربية,Arab,Arabic,Add transliteration as separate alias rather than replacing original script
+ja,日本語,Jpan,Japanese,Use original script and romanized aliases where useful
+ko,한국어,Kore,Hangul,Use original script and romanized aliases where useful
+zh-Hans,中文（简体）,Hans,Han,Simplified Chinese script variant
+zh-Hant,中文（繁體）,Hant,Han,Traditional Chinese script variant
+sa,संस्कृतम्,Deva,Devanagari,Use community and scholarly naming conventions
+fa,فارسی,Arab,Perso-Arabic,Preserve original script and transliteration
