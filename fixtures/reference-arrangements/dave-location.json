@@ -5,94 +5,86 @@
   "artist": "Dave",
   "genre": "UK Rap / Afro-Fusion",
   "structureType": "hook-verse-recurring-dual-refrain",
-  "durationSec": 241,
-  "timingBasis": "Hook/verse handoffs are approximated from two independent synced LRC lyric timelines and normalized to the catalog-listed 4:01 (241 s) duration. The LRCs extend to approximately 4:06, so the final hook is clipped to the catalog duration; lyric synchronization does not establish exact instrumental boundaries. Timing confidence remains low and energy values are editorial priors.",
+  "durationSec": 246,
+  "timingBasis": "Normalized section handoffs are rounded from the synced LRC refrain/verse timestamps for the 4:06 version; lyrics do not establish exact instrumental boundaries. Energy values are editorial priors, not measured RMS.",
   "timingConfidence": "low",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.037344,
-      "relativeEnergy": 0.28,
-      "energySlope": 0.04,
+      "endRatio": 0.036585,
+      "relativeEnergy": 0.3,
+      "energySlope": 0.05,
       "recurrenceGroup": "A"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.037344,
-      "endRatio": 0.074689,
-      "relativeEnergy": 0.76,
-      "energySlope": 0.08,
+      "startRatio": 0.036585,
+      "endRatio": 0.105691,
+      "relativeEnergy": 0.74,
+      "energySlope": 0.06,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.074689,
-      "endRatio": 0.257261,
-      "relativeEnergy": 0.6,
+      "startRatio": 0.105691,
+      "endRatio": 0.252033,
+      "relativeEnergy": 0.63,
       "energySlope": 0.02,
       "recurrenceGroup": "C"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.257261,
-      "endRatio": 0.33195,
+      "startRatio": 0.252033,
+      "endRatio": 0.325203,
       "relativeEnergy": 0.78,
-      "energySlope": 0.05,
+      "energySlope": 0.08,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.33195,
-      "endRatio": 0.543568,
-      "relativeEnergy": 0.65,
+      "startRatio": 0.325203,
+      "endRatio": 0.53252,
+      "relativeEnergy": 0.67,
       "energySlope": 0.01,
       "recurrenceGroup": "D"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.543568,
-      "endRatio": 0.609959,
-      "relativeEnergy": 0.8,
-      "energySlope": 0.05,
+      "startRatio": 0.53252,
+      "endRatio": 0.597561,
+      "relativeEnergy": 0.78,
+      "energySlope": 0.06,
       "recurrenceGroup": "B"
     },
     {
-      "role": "Chorus",
-      "startRatio": 0.609959,
-      "endRatio": 0.684647,
-      "relativeEnergy": 0.82,
-      "energySlope": 0.03,
-      "recurrenceGroup": "E"
-    },
-    {
       "role": "Verse",
-      "startRatio": 0.684647,
-      "endRatio": 0.825726,
+      "startRatio": 0.597561,
+      "endRatio": 0.808943,
       "relativeEnergy": 0.7,
-      "energySlope": -0.01,
-      "recurrenceGroup": "F"
+      "energySlope": 0.02,
+      "recurrenceGroup": "E"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.825726,
-      "endRatio": 0.908714,
-      "relativeEnergy": 0.84,
-      "energySlope": 0.06,
-      "recurrenceGroup": "E"
+      "startRatio": 0.808943,
+      "endRatio": 0.930894,
+      "relativeEnergy": 0.82,
+      "energySlope": 0.08,
+      "recurrenceGroup": "B"
     },
     {
       "role": "Final Chorus",
-      "startRatio": 0.908714,
+      "startRatio": 0.930894,
       "endRatio": 1,
-      "relativeEnergy": 0.88,
-      "energySlope": -0.02,
+      "relativeEnergy": 0.86,
+      "energySlope": 0.04,
       "recurrenceGroup": "B"
     }
   ],
   "grooveTraits": "Mid-tempo Afro-fusion bounce with syncopated percussion, deep rounded bass, sparse melodic loop and conversational rap verses; hook is repetitive and melodic, verses carry denser rhythmic syllables.",
-  "transitionNotes": "The arrangement alternates a repeated 'location' hook with Dave's rap verses, then introduces a distinct repeated 'right now' refrain and Burna Boy's contrasting verse before the final location-hook return. The hook and right-now refrain are kept in separate recurrence groups; no separate outro is asserted.",
+  "transitionNotes": "A short intro leads into the repeated 'location' hook, followed by Dave's long rap verse; the hook returns, then a second extended rap passage develops into a Burna Boy section. The refrain returns around 3:19 and the final hook around 3:49. The manifest uses the recurring hook as the chorus group and does not invent a separate outro.",
   "sourceEvidence": [
     {
       "url": "https://www.lyricdown.com/lrc/dave-burna-boy-location-feat-burna-boy-2507728",
