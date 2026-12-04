@@ -68,7 +68,7 @@
     },
     {
       "role": "Final Chorus",
-      "startRatio": 0.72,
+      "startRatio": 0.696,
       "endRatio": 0.91,
       "relativeEnergy": 0.75,
       "energySlope": 0.06,
@@ -84,7 +84,7 @@
     }
   ],
   "grooveTraits": "Relaxed 4/4 soft-rock groove with rolling bass, restrained kick/snare, shakers, layered electric piano/guitar and floating vocal harmonies; low-to-moderate energy with subtle chorus lift.",
-  "transitionNotes": "Published maps agree on intro, verse, pre-chorus and chorus; a guitar/instrumental solo or break appears between early chorus and second verse. Outro is inferred as the closing tail where the map omits a distinct timestamp.",
+  "transitionNotes": "Rounded timestamps follow the cited 4:14 song map: Intro 0:00, Verse 1 0:17, Pre-Chorus 0:49, Chorus 1:13, guitar solo 1:45, Verse 2 2:01, Pre-Chorus 2:33 and final chorus from 2:57. A short outro is retained only as a low-confidence lyric-section estimate.",
   "sourceEvidence": [
     {
       "url": "https://songparts.com/songs/fleetwood-mac/dreams",
