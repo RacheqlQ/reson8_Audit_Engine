@@ -89,7 +89,7 @@ describe("audio decoder", () => {
 
   it("decodes lossless FLAC stereo without changing PCM sample values", async () => {
     const source = sourceAudio();
-    const bytes = await encodeAudio(source, "flac");
+    const bytes = await encodeAudio(source, "flac", { bitDepth: 24 });
     const decoded = await createAudioDecoder().decode(bytes);
     expect(decoded.sampleRate).toBe(source.sampleRate);
     expect(decoded.channels).toBe(source.channels);
@@ -99,7 +99,7 @@ describe("audio decoder", () => {
     for (let i = 0; i < expected.length; i++) {
       maxError = Math.max(maxError, Math.abs(decoded.samples[i]! - expected[i]!));
     }
-    expect(maxError).toBeLessThan(0.00001);
+    expect(maxError).toBeLessThan(0.000001);
   });
 
   it("decodes AIFF, CAF and AU containers through the same in-process adapter", async () => {
