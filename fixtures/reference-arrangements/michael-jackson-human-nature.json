@@ -4,103 +4,87 @@
   "title": "Human Nature",
   "artist": "Michael Jackson",
   "genre": "80s Pop / R&B",
-  "structureType": "verse-chorus-postchorus-bridge",
-  "durationSec": 246,
-  "timingBasis": "Section order reconciled across a published lyric map and production analysis; normalized ratios are editorial estimates.",
-  "timingConfidence": "low",
+  "structureType": "verse-chorus-bridge-outro",
+  "durationSec": 248,
+  "timingBasis": "Section starts follow the Songparts recording map for its recommended 4:08 version (Intro 0:00, Verse 0:10, Chorus 0:52, Verse 1:12, Chorus 1:33, Bridge 1:59, Verse 2:14, Chorus 2:35, Outro 3:39). Ratios are normalized to that version. Puremix independently describes the two-verse opening, post-chorus synth tag, intro/bridge reprise and restrained chorus lift. Energy values are editorial priors, not measured RMS.",
+  "timingConfidence": "medium",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.06,
-      "relativeEnergy": 0.24,
-      "energySlope": 0.08,
+      "endRatio": 0.040323,
+      "relativeEnergy": 0.32,
+      "energySlope": 0.04,
       "recurrenceGroup": "A"
     },
     {
       "role": "Verse",
-      "startRatio": 0.06,
-      "endRatio": 0.19,
-      "relativeEnergy": 0.38,
+      "startRatio": 0.040323,
+      "endRatio": 0.209677,
+      "relativeEnergy": 0.52,
       "energySlope": 0.02,
       "recurrenceGroup": "B"
     },
     {
-      "role": "Verse",
-      "startRatio": 0.19,
-      "endRatio": 0.32,
-      "relativeEnergy": 0.42,
+      "role": "Chorus",
+      "startRatio": 0.209677,
+      "endRatio": 0.290323,
+      "relativeEnergy": 0.62,
       "energySlope": 0.04,
       "recurrenceGroup": "C"
     },
     {
-      "role": "Chorus",
-      "startRatio": 0.32,
-      "endRatio": 0.44,
-      "relativeEnergy": 0.48,
-      "energySlope": 0.01,
-      "recurrenceGroup": "D"
-    },
-    {
       "role": "Verse",
-      "startRatio": 0.44,
-      "endRatio": 0.56,
-      "relativeEnergy": 0.4,
-      "energySlope": 0.03,
-      "recurrenceGroup": "E"
+      "startRatio": 0.290323,
+      "endRatio": 0.375,
+      "relativeEnergy": 0.54,
+      "energySlope": -0.01,
+      "recurrenceGroup": "B"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.56,
-      "endRatio": 0.68,
-      "relativeEnergy": 0.5,
-      "energySlope": 0,
-      "recurrenceGroup": "D"
-    },
-    {
-      "role": "Instrumental",
-      "startRatio": 0.68,
-      "endRatio": 0.73,
-      "relativeEnergy": 0.43,
-      "energySlope": -0.02,
-      "recurrenceGroup": "F"
+      "startRatio": 0.375,
+      "endRatio": 0.479839,
+      "relativeEnergy": 0.64,
+      "energySlope": 0.03,
+      "recurrenceGroup": "C"
     },
     {
       "role": "Bridge",
-      "startRatio": 0.73,
-      "endRatio": 0.82,
-      "relativeEnergy": 0.37,
-      "energySlope": 0.03,
-      "recurrenceGroup": "A"
-    },
-    {
-      "role": "Verse",
-      "startRatio": 0.82,
-      "endRatio": 0.9,
-      "relativeEnergy": 0.46,
-      "energySlope": 0.05,
-      "recurrenceGroup": "G"
-    },
-    {
-      "role": "Final Chorus",
-      "startRatio": 0.9,
-      "endRatio": 0.96,
-      "relativeEnergy": 0.5,
-      "energySlope": 0.02,
+      "startRatio": 0.479839,
+      "endRatio": 0.540323,
+      "relativeEnergy": 0.48,
+      "energySlope": -0.04,
       "recurrenceGroup": "D"
     },
     {
+      "role": "Verse",
+      "startRatio": 0.540323,
+      "endRatio": 0.625,
+      "relativeEnergy": 0.57,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.625,
+      "endRatio": 0.883065,
+      "relativeEnergy": 0.69,
+      "energySlope": 0.02,
+      "recurrenceGroup": "C"
+    },
+    {
       "role": "Outro",
-      "startRatio": 0.96,
+      "startRatio": 0.883065,
       "endRatio": 1,
-      "relativeEnergy": 0.28,
-      "energySlope": -0.16,
-      "recurrenceGroup": "A"
+      "relativeEnergy": 0.3,
+      "energySlope": -0.18,
+      "recurrenceGroup": "E"
     }
   ],
   "grooveTraits": "Mid-tempo 4/4 pop-R&B with flowing syncopated synth/bass pulse, bright arpeggiated keyboard/guitar figures and spacious gated drums; smooth, restrained dynamics.",
-  "transitionNotes": "Puremix's production analysis describes a short intro, two consecutive opening verses (the first is effectively doubled), Chorus 1, a single third verse, Chorus 2, a short synth post-chorus tag, a replay of the intro motif as bridge, Verse 4, Chorus 3 with ad-libs, then an outro that reprises the intro/bridge motif with synth modulation. The synth arpeggio is not used in the choruses; the groove remains even with little chorus lift. Ratios are editorial structural priors because the cited production analysis gives section order rather than exact original-master timestamps.",
+  "transitionNotes": "A restrained 1980s pop/R&B arrangement with a short synth intro, alternating verses and choruses, a brief bridge, a long final chorus and an intro-derived outro. The chorus does not create a dramatic loudness lift; the post-chorus synth motif and the recurring harmonic bed provide continuity.",
   "sourceEvidence": [
     {
       "url": "https://lyricsweb.com/song/michael-jackson/michael-jackson-human-nature",
@@ -113,6 +97,10 @@
     {
       "url": "https://www.puremix.com/blog/human-nature-michael-jackson",
       "description": "Production analysis describes two opening verses, chorus, another verse/chorus, post-chorus synth tag, intro-like bridge, fourth verse, third chorus and intro-like ending."
+    },
+    {
+      "url": "https://songparts.com/songs/michael-jackson/human-nature",
+      "description": "Songparts recommended 4:08 arrangement provides the section-onset map used for normalized timing."
     }
   ]
 }
