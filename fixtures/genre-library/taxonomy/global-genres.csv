@@ -1,0 +1,76 @@
+genre_id,preferred_label,concept_type,scope_region,parent_genre_id,definition_or_boundary_note,status,evidence_status,source_ids,reviewed_by,reviewed_at_utc,notes
+gen:electronic-dance,Electronic/Dance,genre,global,,Electronic production and/or dance-oriented rhythmic structures; legacy routing family only,active,legacy_routing_vocabulary,src:reson8-legacy-taxonomy,,,Do not interpret as a comprehensive genre parent
+gen:hip-hop-rnb,Hip-Hop/R&B,genre,global,,Legacy combined routing family; split concepts below remain distinct,candidate,legacy_routing_vocabulary,src:reson8-legacy-taxonomy,,,Do not use this combined label where a specific tradition is known
+gen:rock,Rock,genre,global,,Rock-oriented musical styles; broad routing family only,active,legacy_routing_vocabulary,src:reson8-legacy-taxonomy,,,
+gen:acoustic-folk,Acoustic/Folk,genre,global,,Legacy combined routing family for acoustic and folk-oriented styles,active,legacy_routing_vocabulary,src:reson8-legacy-taxonomy,,,
+gen:afrobeat,Afrobeat,genre,West Africa,,Distinctive Nigerian/Ghanaian-influenced band music associated with extended grooves and layered arrangements; distinguish from Afrobeats,candidate,label_presence_only,src:musicbrainz-genres,,,Definition requires specialist review
+gen:afrobeats,Afrobeats,genre,West Africa,,Contemporary West African popular music umbrella; do not conflate with Afrobeat,candidate,label_presence_only,src:musicbrainz-genres,,,Definition and boundaries vary by scene
+gen:amapiano,Amapiano,genre,South Africa,,South African-origin dance music associated with log-drum bass patterns and house-derived production,candidate,label_presence_only,src:musicbrainz-genres,,,Regional scope and stylistic boundaries need review
+gen:kwaito,Kwaito,genre,South Africa,,South African popular dance music and scene,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:highlife,Highlife,genre,West Africa,,West African popular music tradition with multiple regional and historical forms,candidate,label_presence_only,src:musicbrainz-genres,,,Avoid flattening Ghanaian and Nigerian histories
+gen:juju,Jùjú,genre,Nigeria,,Nigerian popular music tradition; preserve diacritics and regional context,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:fuji,Fuji,genre,Nigeria,,Nigerian popular music tradition with specific Yoruba cultural context,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:apala,Àpàlà,traditional_practice,Nigeria,,Yoruba musical tradition; spelling and diacritics should be reviewed with authoritative sources,candidate,label_presence_only,src:musicbrainz-genres,,,Do not silently normalize to Apala
+gen:makossa,Makossa,genre,Cameroon,,Cameroonian popular music style,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:soukous,Soukous,genre,Central Africa,,Central African dance music style with multiple national scenes,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:mbalax,Mbalax,genre,Senegal,,Senegalese popular music style,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:wassoulou,Wassoulou,traditional_practice,West Africa,,Regional music tradition associated with the Wassoulou area; requires community/specialist boundary review,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:taarab,Taarab,genre,East Africa,,Coastal East African musical tradition with Swahili and Indian Ocean cultural histories,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:reggae,Reggae,genre,Jamaica,,Jamaican-origin popular music family,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:dancehall,Dancehall,genre,Jamaica,,Jamaican popular music style and scene,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:calypso,Calypso,genre,Caribbean,,Caribbean musical tradition with strong Trinidadian history,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:soca,Soca,genre,Caribbean,,Caribbean dance music genre with Trinidadian origins,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:kompa,Kompa,genre,Haiti,,Haitian popular dance music; spelling variants should be retained as aliases,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:zouk,Zouk,genre,Caribbean,,Caribbean popular dance music family,candidate,label_presence_only,src:musicbrainz-genres,,,Candidate label; verify regional scope and stylistic boundaries before promotion
+gen:reggaeton,Reggaeton,genre,Latin America,,Spanish-language urban popular music with Caribbean roots,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:son-cubano,Son cubano,genre,Cuba,,Cuban musical tradition with multiple historical forms,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:salsa,Salsa,genre,Latin America,,Transnational Afro-Caribbean popular music family with multiple regional scenes,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:bachata,Bachata,genre,Dominican Republic,,Dominican popular music and dance tradition,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:merengue,Merengue,genre,Dominican Republic,,Dominican music and dance tradition with multiple forms,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:cumbia,Cumbia,genre,Latin America,,Music and dance family with distinct regional transformations,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:forro,Forró,genre,Brazil,,Brazilian music and dance family; retain regional substyles,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:samba,Samba,genre,Brazil,,Brazilian music and dance family with multiple forms and contexts,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:sertanejo,Sertanejo,genre,Brazil,,Brazilian popular music family; do not conflate all rural/caipira traditions,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:tango,Tango,genre,Argentina/Uruguay,,Rioplatense music and dance tradition,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:flamenco,Flamenco,traditional_practice,Andalusia,,"Andalusian art and performance tradition spanning music, dance and song",candidate,label_presence_only,src:musicbrainz-genres,,,Not reducible to a single audio genre
+gen:bluegrass,Bluegrass,genre,United States,,US-rooted string-band music tradition,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:blues,Blues,genre,United States,,Broad musical family with deep African American roots and diverse regional forms,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:jazz,Jazz,genre,United States,,Broad musical family with African American origins and global developments,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:gospel,Gospel,genre,United States,,Christian music family with distinct Black gospel and other traditions,candidate,label_presence_only,src:musicbrainz-genres,,,Avoid treating all sacred music as one style
+gen:country,Country,genre,United States,,US popular music family with multiple regional and historical forms,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:hip-hop,Hip-hop,genre,United States,,Music and cultural practice originating in the Bronx; distinguish musical styles and broader culture,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:rnb,R&B,genre,United States,,Broad and historically changing popular music category; define period/scene when annotating,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:metal,Metal,genre,global,,Broad rock-derived family with many distinct subgenres,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:punk,Punk,genre,global,,Broad music and scene family; regional histories matter,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:shoegaze,Shoegaze,genre,United Kingdom,,Alternative rock scene/style,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:techno,Techno,genre,United States,,Electronic dance music genre with Detroit origins and global scenes,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:house,House,genre,United States,,Electronic dance music genre with Chicago origins and global scenes,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:drum-and-bass,Drum and bass,genre,United Kingdom,,Electronic dance music family with multiple scenes and substyles,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:ambient,Ambient,genre,global,,Broad listening/production-oriented style; boundaries overlap with experimental and electronic music,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:trance,Trance,genre,global,,Electronic dance music family with multiple regional scenes,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:classical-western,Western classical,genre,Europe/global,,Historical art-music traditions with many periods and schools of practice,candidate,label_presence_only,src:musicbrainz-genres,,,Use period/composer/form facets separately
+gen:opera,Opera,performance_form,Europe/global,,Dramatic vocal-theatrical form; may be a form/function rather than a genre for some tasks,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:hindustani,Hindustani classical music,traditional_practice,South Asia,,North Indian classical music tradition; terminology and gharana/context matter,candidate,label_presence_only,src:musicbrainz-genres,,,Specialist review required
+gen:carnatic,Carnatic music,traditional_practice,South India,,South Indian classical music tradition; terminology and practice context matter,candidate,label_presence_only,src:musicbrainz-genres,,,Specialist review required
+gen:qawwali,Qawwali,traditional_practice,South Asia,,Sufi devotional musical practice with multiple regional lineages,candidate,label_presence_only,src:musicbrainz-genres,,,Do not classify as generic pop genre
+gen:ghazal,Ghazal,genre,South Asia,,Poetic-song tradition with multiple linguistic and regional forms,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:bhajan,Bhajan,traditional_practice,South Asia,,Devotional song practice; not a single uniform genre,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:baul,Baul,traditional_practice,Bengal,,Bengal-associated song and spiritual practice,candidate,label_presence_only,src:musicbrainz-genres,,,Community/specialist review required
+gen:rai,Raï,genre,Algeria,,Algerian popular music tradition; preserve diacritics and transliterations,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:arabesk,Arabesk,genre,Turkey,,Turkish popular music style and scene,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:maqam,Arabic maqam,modal_system,Middle East,,"Modal system and performance practice, not a single genre; retained as a facet/practice candidate",candidate,label_presence_only,src:musicbrainz-genres,,,Do not assign as a genre without task-specific justification
+gen:persian-classical,Persian classical music,traditional_practice,Iran,,Iranian classical music tradition,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:turkish-classical,Turkish classical music,traditional_practice,Turkey,,Historical art-music tradition; terminology and periodization need specialist review,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:enka,Enka,genre,Japan,,Japanese popular song tradition/style,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:city-pop,City pop,genre,Japan,,Japanese popular music category associated with particular late-20th-century scenes,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:j-pop,J-pop,genre,Japan,,Japanese popular music umbrella; broad and historically changing,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:k-pop,K-pop,genre,South Korea,,South Korean popular music industry/style umbrella,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:mandopop,Mandopop,genre,Greater China,,Mandarin-language popular music category; regional scenes differ,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:cantopop,Cantopop,genre,Hong Kong,,Cantonese-language popular music category,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:gamelan,Gamelan,traditional_practice,Indonesia,,Indonesian ensemble traditions; distinct regional systems must not be collapsed,candidate,label_presence_only,src:musicbrainz-genres,,,Use specific regional ensemble tradition when known
+gen:wayang-kulit,Wayang kulit music,performance_context,Indonesia,,Music within a shadow-puppet theatre tradition; context/form facet may be more accurate,candidate,label_presence_only,src:musicbrainz-genres,,,Review as performance context rather than genre
+gen:tuva-throat-singing,Tuvan throat singing,vocal_practice,Tuva,,Vocal technique/practice rather than a genre,candidate,label_presence_only,src:musicbrainz-genres,,,Keep in vocal-practice facet unless genre evidence supports otherwise
+gen:aboriginal-australian-song,Aboriginal Australian song traditions,traditional_practice,Australia,,Plural and community-specific traditions; never treat as one homogeneous genre,candidate,needs_specialist_sources,src:musicbrainz-genres,,,Do not activate without community-specific sources and terminology
+gen:maori-waiata,Waiata,traditional_practice,Aotearoa New Zealand,,Māori song traditions; waiata is a broad term requiring contextual subtypes,candidate,needs_specialist_sources,src:musicbrainz-genres,,,Community review required
+gen:hawaiian-music,Hawaiian music,traditional_practice,Hawaiʻi,,Plural musical traditions and modern styles; avoid one-size-fits-all category,candidate,label_presence_only,src:musicbrainz-genres,,,
+gen:indigenous-north-american-song,Indigenous North American song traditions,traditional_practice,North America,,Plural nation-specific traditions; never create a pan-Indigenous catch-all as an assignable genre,candidate,needs_specialist_sources,src:musicbrainz-genres,,,Discovery placeholder only; split by nation/community with sources
