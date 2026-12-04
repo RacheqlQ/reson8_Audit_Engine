@@ -7,7 +7,7 @@
   "structureType": "verse-prechorus-chorus",
   "durationSec": 254,
   "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
-  "timingConfidence": "medium",
+  "timingConfidence": "low",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
     {
@@ -76,7 +76,7 @@
     },
     {
       "role": "Outro",
-      "startRatio": 0.91,
+      "startRatio": 0.93,
       "endRatio": 1,
       "relativeEnergy": 0.44,
       "energySlope": -0.18,
