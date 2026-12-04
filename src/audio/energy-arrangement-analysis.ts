@@ -170,7 +170,7 @@ function buildVocalSummary(windows: AnalysisWindow[], duration: number): EnergyA
   }
   const registerValues = intervals.map(interval => interval.medianF0Hz).filter((value): value is number => value !== null);
   return { coverageRatio: Number(coverageRatio.toFixed(3)), intervalCount: intervals.length, medianRegisterHz: registerValues.length ? Number(median(registerValues).toFixed(1)) : null, intervals,
-    provenanceNote: "Mixed-master vocal-band activity proxy only; inferred and provisional, not isolated stems or confirmed human vocals. Register estimate is unavailable in this feature stream." };
+    provenanceNote: "Mixed-master 70–500 Hz/mid-band activity proxy only; inferred and provisional, not isolated stems or confirmed human vocals. " + (registerValues.length ? "Median register is a bounded candidate F0 estimate, not proof of vocal identity." : "Median register estimate is unavailable because no supported 70–500 Hz candidate F0 windows were found.") };
 }
 function segmentEnergy(windows: AnalysisWindow[], start: number, end: number, smoothed: number[]) {
   const group = windows.map((window, index) => ({ window, energy: smoothed[index]! }))
@@ -290,7 +290,7 @@ export function analyzeEnergyFirstArrangement(
   const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
   if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
   const counters = new Map<string, number>();
-  const sections: InferredArrangementSection[] = scored.map((section, index) => {
+  const sections: CanonicalArrangementSection[] = scored.map((section, index) => {
     const key = section.role === "Final Chorus" ? "Final Chorus" : section.role;
     const number = (counters.get(key) ?? 0) + 1; counters.set(key, number);
     const label = section.role === "Section" ? "Section " + (index + 1) :
@@ -308,7 +308,7 @@ export function analyzeEnergyFirstArrangement(
       reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
         "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
   });
-  const transitions: DetectedArrangementTransition[] = sections.slice(1).map((section, index) => {
+  const transitions: CanonicalArrangementTransition[] = sections.slice(1).map((section, index) => {
     const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;
     const nearest = windows.reduce((best, window) => Math.abs(window.startSeconds - boundary) < Math.abs(best.startSeconds - boundary) ? window : best, windows[0]!);
     const delta = right.meanDb - left.meanDb;
