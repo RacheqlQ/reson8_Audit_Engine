@@ -1737,7 +1737,6 @@ export function analyzeVocalArrangement(
    ?computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections,genreHint)
    :{score:null,boundaryAgreement:null,labelAgreement:null,method:"SKIPPED_FOR_VARIANT_EVALUATION"};
   attachPerturbationDiagnostic(arrangementAnalysis,perturbationAgreement.score);
-  const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.recurrenceCluster)).size;
   const hasRepeatedCluster=arrangement.sections.some(section=>arrangement.sections.filter(other=>other.recurrenceCluster===section.recurrenceCluster).length>=2);
   const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\\s|$)/i.test(section.label));
   const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
