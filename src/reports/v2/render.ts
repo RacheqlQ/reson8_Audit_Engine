@@ -1051,8 +1051,8 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
- const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
- const audioForCues=rec(input.sonicDna),vocalForCues=rec(input.vocalAndSectionPageData??audioForCues.vocalArrangementAnalysis??audioForCues.vocalFeatures);
+ const analysis=mergedVocalArrangementSource(input);
+ const vocalForCues=analysis;
  const cueEvidenceAvailable=hasPersistedVocalCueEvidence(vocalForCues);
  const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity was not established from the supplied signal.";
  const canonicalRegister=rec(rec(analysis.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "INFERRED - PROVISIONAL median register estimate is "+Math.round(hz)+" Hz ("+note+"); human-vocal identity remains unconfirmed."})():"";
@@ -1113,10 +1113,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const candidates=[tempo,key].filter(Boolean);if(candidates.length)answer=candidates.join("; ")+". "+answer;
   }
   if(index===1){
-   const audio=rec(input.sonicDna),persisted=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis);
-   const persistedSections=arrangementSectionsFrom(persisted);
-   const sections=normalizeArrangementSections(persistedSections.length?persistedSections:intelligence.vocalCadence.inferredSections);
-   if(sections.length)answer="INFERRED - PROVISIONAL LABELS. Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
+   const persisted=mergedVocalArrangementSource(input);
+   const sections=normalizeArrangementSections(arrangementSectionsFrom(persisted));
+   if(hasUsableArrangementSequence(sections))answer="INFERRED - PROVISIONAL LABELS. Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
+   else answer="INFERRED - PROVISIONAL LABELS. Arrangement roles are abstained or unavailable; no normalized macro sequence is claimed. "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===5?92:86;
@@ -1222,7 +1222,11 @@ export function buildDays6190Plan(input: AuditReportInput): string {
  const anchor=release.verdict==="DETERMINED"?"the determined "+release.date+" release":"the confirmed release date once reconciled";
  return "Post-release catalog momentum, anchored to "+anchor+": review the prior release window and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around human-verified hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
-export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
+export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
+ const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
+ return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+}
+function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const signal=buildArIntelligence(input).vocalCadence,parts:string[]=[],audio=rec(input.sonicDna),data=adaptReportV2(input);
  const tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data),resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
  const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)": "";
@@ -1232,8 +1236,9 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
  const vocalLine=buildVocalCadenceSummaryLine(input);
  if(vocalLine)parts.push(vocalLine);
- const sections=normalizeArrangementSections(signal.inferredSections);
- if(sections.length)parts.push("INFERRED - PROVISIONAL LABELS: normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
+ const sections=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
+ if(hasUsableArrangementSequence(sections))parts.push("INFERRED - PROVISIONAL LABELS: normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
+ else parts.push("INFERRED - PROVISIONAL LABELS: arrangement roles are abstained or unavailable; no normalized macro sequence is claimed.");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
@@ -1909,7 +1914,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    draw3DSolidSphere(page,markerX,registerBarY+2,3.2,C.teal);
    const medianLabel=Math.round(pitch)+" Hz",medianLabelWidth=fonts.bold.widthOfTextAtSize(medianLabel,3.5);
    const medianLabelX=Math.max(registerBarX,Math.min(registerBarX+registerBarW-medianLabelWidth,markerX-medianLabelWidth/2));
-   page.drawText(medianLabel,{x:medianLabelX,y:registerBarY+7,size:3.5,font:fonts.bold,color:C.tealDark});
+   page.drawText(medianLabel,{x:medianLabelX,y:registerBarY+7,size:3.5,font:fonts.bold,color:C.teal});
   }
   page.drawText("70 Hz",{x:registerBarX,y:registerBarY-7,size:3.5,font:fonts.regular,color:C.muted});
   const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
