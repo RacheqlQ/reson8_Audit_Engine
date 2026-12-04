@@ -1233,7 +1233,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const vocalLine=buildVocalCadenceSummaryLine(input);
  if(vocalLine)parts.push(vocalLine);
  const sections=normalizeArrangementSections(signal.inferredSections);
- if(sections.length)parts.push("Normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
+ if(sections.length)parts.push("INFERRED - PROVISIONAL LABELS: normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
