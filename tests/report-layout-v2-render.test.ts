@@ -76,6 +76,20 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     }
   });
 
+  it("derives provisional T1..Tn transitions from section boundaries when diagnostics are missing", () => {
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 42, ...testSectionEvidence },
+      { label: "Chorus 1", startSeconds: 42, endSeconds: 82, ...testSectionEvidence },
+    ];
+    const transitions = normalizeTransitions([], sections);
+    expect(transitions.map(item => [item.id, item.timestampSeconds, item.fromLabel, item.toLabel])).toEqual([
+      ["T1", 8, "Intro", "Verse 1"],
+      ["T2", 42, "Verse 1", "Chorus 1"],
+    ]);
+    expect(transitions.every(item => item.status === "PROVISIONAL" && item.ruleFired === "SECTION_BOUNDARY_DERIVED")).toBe(true);
+  });
+
   it("rebuilds chronological T1..Tn transitions from the canonical section boundaries", () => {
     const sections = [
       { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
