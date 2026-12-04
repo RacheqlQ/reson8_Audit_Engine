@@ -61,6 +61,11 @@ describe("audio decoder", () => {
     expect(decoded.truePeakDbfs).toBeNull();
   });
 
+  it("rejects compressed/non-WAV input instead of spawning an external decoder", async () => {
+    await expect(createAudioDecoder().decode(new Uint8Array([1, 2, 3])))
+      .rejects.toThrow("Only RIFF/WAVE audio is supported by the in-process decoder");
+  });
+
   it("extracts EBU R128 integrated loudness, loudness range and true peak", () => {
     const summary = parseEbur128Summary([
       "frame I: -70.0 LUFS", "frame I: -15.4 LUFS", "Integrated loudness:", "I: -12.3 LUFS", "Threshold: -22.4 LUFS", "",
