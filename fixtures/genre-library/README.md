@@ -14,7 +14,8 @@ The `tracks/incoming/` directory is a landing/instructions folder, not a public 
 - `manifests/track-manifest.template.json` — copy once per track and fill in metadata
 - `annotations/genre-labels.template.csv` — one row per genre label / annotator / judgement
 - `annotations/section-annotations.template.csv` — one row per section or transition
-- `taxonomy/genre-taxonomy.csv` — current broad-family vocabulary and room for controlled subgenres
+- `taxonomy/genre-taxonomy.csv` — legacy broad-family routing vocabulary only
+- `taxonomy/global-genres.csv` and companion files — open-ended global catalogue, relationships, aliases, regional traditions, language metadata, sources and review queue
 
 Keep each track's `track_id` stable across its manifest and annotation rows. Use a new `version_id` when you replace the audio master or materially change the reference edit; do not silently overwrite an older version.
 
@@ -73,4 +74,4 @@ Suggested section vocabulary: Intro, Verse, Pre-Chorus, Chorus, Post-Chorus, Bri
 
 ## Current audio-only inference scope
 
-The current implementation makes cautious broad-family hypotheses from measured acoustic descriptors and can abstain. The available broad families are Electronic/Dance, Hip-Hop/R&B, Rock, and Acoustic/Folk. The current rules are not a learned classifier and do not cover every genre reliably. New uploads should expand the annotated evaluation set first; do not assume that adding a file automatically trains or updates the inference logic.
+The current implementation makes cautious broad-family hypotheses from measured acoustic descriptors and can abstain. The available broad routing families are Electronic/Dance, Hip-Hop/R&B, Rock, and Acoustic/Folk. They are not the global genre taxonomy and are not a learned or culturally comprehensive classifier. The open-ended vocabulary in `taxonomy/global-genres.csv` is maintained separately. New uploads should expand the annotated evaluation set first; do not assume that adding a file automatically trains or updates the inference logic.

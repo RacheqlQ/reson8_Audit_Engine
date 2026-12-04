@@ -1,0 +1,2 @@
+change_id,changed_at_utc,changed_by,entity_type,entity_id,change_type,previous_value,new_value,reason,source_ids,review_status
+change:2026-12-04-001,2026-12-04T17:00:00Z,Reson8 taxonomy foundation,global_taxonomy,global-genres.csv,initial_seed,none,Initial candidate vocabulary and source register,Establish an auditable open-ended global catalogue,src:musicbrainz-genres;src:reson8-legacy-taxonomy,needs_review

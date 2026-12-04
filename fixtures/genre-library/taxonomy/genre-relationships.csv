@@ -1,0 +1,11 @@
+subject_genre_id,relationship_type,object_genre_id,evidence_source_ids,status,notes
+gen:afrobeat,related_to,gen:afrobeats,src:musicbrainz-genres,candidate,Explicitly preserve the distinction; related label names do not establish parentage
+gen:amapiano,related_to,gen:house,src:musicbrainz-genres,candidate,Do not assert direct descent without stronger specialist sourcing
+gen:kwaito,related_to,gen:house,src:musicbrainz-genres,candidate,Relationship requires historical/source review
+gen:reggae,related_to,gen:dancehall,src:musicbrainz-genres,candidate,Related Jamaican styles; not a parent-child assertion
+gen:calypso,related_to,gen:soca,src:musicbrainz-genres,candidate,Historical relationship; retain distinct concepts
+gen:salsa,related_to,gen:son-cubano,src:musicbrainz-genres,candidate,Son cubano is present in the canonical catalogue; verify the historical relationship before promotion
+gen:hip-hop,related_to,gen:rnb,src:musicbrainz-genres,candidate,Related but distinct popular music categories
+gen:metal,related_to,gen:rock,src:musicbrainz-genres,candidate,Broad historical relationship; avoid flattening into one hierarchy
+gen:techno,related_to,gen:house,src:musicbrainz-genres,candidate,Distinct origin scenes and stylistic conventions
+gen:hindustani,related_to,gen:carnatic,src:musicbrainz-genres,candidate,Distinct South Asian classical systems; relationship does not imply shared parent
