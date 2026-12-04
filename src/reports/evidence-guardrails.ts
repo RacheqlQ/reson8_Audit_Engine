@@ -376,7 +376,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       if (!genreReconciled) {
         result = result
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
-            "Check whether both providers independently assign the primary genre; Page 2 records genre as unavailable, so this remains unverified.")
+            "Page 2 records genre as unavailable; provider genre tags remain unverified.")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
             "No platform genre consensus is established while Page 2 records genre as unavailable.");
       }
