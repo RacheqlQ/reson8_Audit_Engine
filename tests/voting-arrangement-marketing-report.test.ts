@@ -4,7 +4,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
+import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildDays6190Plan, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 describe("voting-backed confirmation and report consistency", () => {
@@ -166,6 +166,9 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
     expect(result.smartActions[2].specific).toMatch(/re-pitch|post-release|hook moment/i);
     expect(result.smartActions[3].specific).toMatch(/catalog momentum|catalyst/i);
+    expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE CANDIDATE/);
+    expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
+    expect(buildDays6190Plan(input)).toMatch(/Post-release catalog momentum/i);
   });
 
   it("keeps audio-derived findings identical across PRE_RELEASE and POST_RELEASE contexts", () => {
