@@ -254,7 +254,7 @@ export function analyzeEnergyFirstArrangement(
   }
   const clusterCounts = new Map<number, number>();
   raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
-  const refs = matchingReferences(references, genreHint);
+  const refs = matchReferenceArrangements(references, genreHint);
   const scored = raw.map((segment, index) => {
     const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
