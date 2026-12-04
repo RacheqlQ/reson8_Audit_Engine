@@ -282,8 +282,12 @@ export function analyzeEnergyFirstArrangement(
       const durationSimilarity = clamp(1 - Math.abs(durationRatio - templateDuration) * 2);
       const groupSize = reference.sections.filter(item => item.recurrenceGroup === template.recurrenceGroup).length;
       const recurrenceSimilarity = (groupSize >= 2) === repeats ? 1 : .35;
-      const bonus = .12 * (.45 * positionSimilarity + .30 * energySimilarity +
-        .15 * durationSimilarity + .10 * recurrenceSimilarity);
+      // Convert the measured dB/s slope to a within-track [-1, 1] change
+      // before comparing it with the manifest's normalized qualitative prior.
+      const normalizedSlope = clamp(segment.slope * (segment.end - segment.start) / Math.max(2.2, dynamicRangeDb), -1, 1);
+      const slopeSimilarity = clamp(1 - Math.abs(normalizedSlope - template.energySlope) / 2);
+      const bonus = .12 * (.40 * positionSimilarity + .25 * energySimilarity +
+        .15 * durationSimilarity + .10 * slopeSimilarity + .10 * recurrenceSimilarity);
       referenceBonuses[template.role] = Math.max(referenceBonuses[template.role] ?? 0, bonus);
     }
     for (const [role, bonus] of Object.entries(referenceBonuses) as Array<[ReferenceSectionRole, number]>) {
