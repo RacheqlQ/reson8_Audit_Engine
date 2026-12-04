@@ -28,5 +28,5 @@ describe("audio task cancellation", () => {
 
     await expect(createRecognitionSample(new Uint8Array([1, 2, 3]), "audio/wav", controller.signal))
       .rejects.toBe(reason);
-  });;
+  });
 });
