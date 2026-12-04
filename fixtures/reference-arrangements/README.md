@@ -16,7 +16,7 @@ Each JSON file contains:
 
 ## Runtime use
 
-`src/audio/energy-arrangement-analysis.ts` loads only valid JSON manifests from this directory. When an audit has a genre hint, only matching genre references are considered; there is no silent fallback to unrelated genres. Without a genre hint, the corpus may contribute only a small broad-structure prior. The uploaded master’s measured energy and novelty always remain primary.
+`src/audio/energy-arrangement-analysis.ts` loads only valid JSON manifests from this directory. When a DSP genre is available from the provider-genre fusion, that genre is passed into the arrangement analyzer before section-role scoring; only matching genre references are considered, with no silent fallback to unrelated genres. ID3 tags are not treated as a reconciled DSP genre. Without a DSP genre, Reson8 runs a conservative audio-only broad-family heuristic over measured PCM descriptors (spectral centroid, flatness, flux, zero-crossing rate, band-energy ratios and crest factor; reliable tempo is a supporting cue only). It can propose Electronic/Dance, Hip-Hop/R&B, Rock or Acoustic/Folk as a provisional arrangement lane only when score, margin and evidence gates pass. Scores are heuristic compatibility values, not probabilities or validated accuracy; otherwise the classifier abstains and the reduced genre-neutral prior remains in force. DSP-reconciled genre always takes precedence. Uploaded-master energy, spectral novelty and recurrence determine measured boundaries in either mode. The current rule ensemble is transparent but not yet trained or human-validated, so reports must disclose that limitation and must not present its output as confirmed genre.
 
 ## Local audio
 

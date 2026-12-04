@@ -8,6 +8,7 @@ export const MIN_RELIABLE_TEMPO_CONFIDENCE = 0.5;
 import { analyzeVocalSignalDiagnostics } from "./vocal-signal-diagnostics.js";
 import { buildVocalAndSectionPageData, type VocalArrangementAnalysis } from "./vocal-arrangement-analysis.js";
 import { extractAcousticFeatureProfile, type AcousticFeatureProfile } from "./acoustic-features.js";
+import { inferAudioGenreFamily, type AudioGenreInference } from "./audio-genre-inference.js";
 import type { GenreFusionResult } from "../genre/fusion.js";
 export interface TempoEstimate {
  bpm:number|null;
@@ -28,7 +29,7 @@ export interface TempoEstimate {
  independentEstimator?:IndependentTempoEstimate;
 }
 export interface SonicDnaFeatures {
- acousticFeatureProfile:AcousticFeatureProfile;
+ acousticFeatureProfile:AcousticFeatureProfile; audioGenreInference:AudioGenreInference;
  sampleRate:number; channels:number; durationSeconds:number; rhythmFeatures:Record<string,unknown>; harmonicFeatures:Record<string,unknown>; vocalFeatures:Record<string,unknown>; vocalArrangementAnalysis?:VocalArrangementAnalysis; bpm:number|null; tempoCandidateBpm:number|null; alternateTempo:number|null; tempoConfidence:number|null;
  key:string|null; mode:"major"|"minor"|null; keyConfidence:number|null; keyTuningCents:number|null; keySegmentAgreement:number|null; keyCandidates:Array<{key:string;mode:"major"|"minor";score:number}>; tonalResolution:TonalResolution; tuningEvidenceWindows:number; keyAnalysisFftButterflyCount:number; limitations:string[];
  loudnessLufs:number|null; loudnessRangeLu?:number|null; truePeakDbfs?:number|null; energyOverTime?:Array<{timeSeconds:number;value:number}>; rmsLevelDbfs:number; rmsEnergy:number; dynamicRangeDb:number; spectralCentroidHz:number; spectralBandwidthHz:number;
@@ -294,7 +295,7 @@ export function estimateTempo(samples:Float32Array,sampleRate:number):TempoEstim
  };
 }
 
-export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):SonicDnaFeatures {
+export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1,arrangementGenreHint?:string):SonicDnaFeatures {
  const acousticFeatureProfile=extractAcousticFeatureProfile(samples,sampleRate,channels);
  const prepared=prepareAnalysisPcm(samples,sampleRate,channels),a=prepared.samples,rate=prepared.sampleRate,energy=rms(a);
  const vocalDiagnostics=analyzeVocalSignalDiagnostics(a,rate);
@@ -328,7 +329,9 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
  frames.sort((x,y)=>x-y);
  const p10=Math.max(EPSILON,percentile(frames,0.1)),p95=Math.max(p10,percentile(frames,0.95)),tempo=estimateTempo(a,rate),key=estimateKey(a,rate,tempo.downbeatCandidateTimesSeconds),independentKey:IndependentKeyEstimate=estimateGoertzelKey(a,rate),independentKeyDisagrees=key.key!==null&&independentKey.key!==null&&(key.key!==independentKey.key||key.mode!==independentKey.mode);
  const downbeatOffsetSeconds=tempo.bpm===null?0:(tempo.downbeatCandidateTimesSeconds.find(time=>Number.isFinite(time)&&time>=0)??0);
- const vocalArrangementAnalysis=buildVocalAndSectionPageData(samples,sampleRate,channels,tempo.bpm,downbeatOffsetSeconds);
+  const audioGenreInference=inferAudioGenreFamily(acousticFeatureProfile,tempo.bpm,tempo.confidence);
+  const effectiveArrangementGenreHint=arrangementGenreHint??audioGenreInference.primaryGenre??undefined;
+  const vocalArrangementAnalysis=buildVocalAndSectionPageData(samples,sampleRate,channels,tempo.bpm,downbeatOffsetSeconds,effectiveArrangementGenreHint);
  const energyOverTime:Array<{timeSeconds:number;value:number}>=[];
  const energyWindowSamples=Math.max(1,Math.round(rate));
  if(rate>0)for(let start=0;start<a.length;start+=energyWindowSamples){
@@ -363,6 +366,6 @@ export function analyzePcm(samples:Float32Array,sampleRate:number,channels=1):So
   // Legacy field name retained for storage compatibility: p95/p10 RMS envelope spread, not conventional mastering dynamic range or EBU LRA.
   dynamicRangeDb:20*Math.log10(p95/p10),spectralCentroidHz:centroid,spectralBandwidthHz:bandwidth,
   spectralRolloffHz:rolloff,zeroCrossingRate:crossings/Math.max(1,a.length-1),
-  acousticFeatureProfile,moodTags,genreContext:[]
+  acousticFeatureProfile,audioGenreInference,moodTags,genreContext:[]
  };
 }
