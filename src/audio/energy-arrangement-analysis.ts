@@ -223,7 +223,6 @@ export function analyzeEnergyFirstArrangement(
   }
   const clusterCounts = new Map<number, number>();
   raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
-  const repeated = raw.filter(segment => (clusterCounts.get(segment.cluster) ?? 0) >= 2);
   const refs = matchingReferences(references, genreHint);
   const scored = raw.map((segment, index) => {
     const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
@@ -233,11 +232,13 @@ export function analyzeEnergyFirstArrangement(
     if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
     if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
     if (repeats) scores.Verse = .45 + (segment.relativeEnergy < .72 ? .12 : 0);
+    if (!first && !last && !repeats && segment.relativeEnergy >= .25 && segment.relativeEnergy < .68 && segment.slope < .08) scores.Verse = .56;
     if (repeats && segment.relativeEnergy >= .55) scores.Chorus = .55 + segment.relativeEnergy * .22;
+    if (!first && !last && !repeats && segment.relativeEnergy >= .78 && segment.slope >= -.05) scores.Chorus = .56;
     if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 && next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .62;
     if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
-    if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .52;
-    if (!first && !last && !repeats && segment.vocal < .08 && segment.relativeEnergy >= .4) scores.Instrumental = .50;
+    if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .56;
+    if (!first && !last && !repeats && segment.relativeEnergy >= .72 && segment.flux < quantile(flux, .85)) scores.Instrumental = .57;
     const referenceBonuses: Partial<Record<ReferenceSectionRole, number>> = {};
     for (const reference of refs) for (const template of reference.sections) {
       const mid = (segment.start + segment.end) / (2 * duration), templateMid = (template.startRatio + template.endRatio) / 2;
