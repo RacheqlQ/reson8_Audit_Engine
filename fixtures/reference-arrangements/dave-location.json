@@ -4,7 +4,7 @@
   "title": "Location (feat. Burna Boy)",
   "artist": "Dave",
   "genre": "UK Rap / Afro-Fusion",
-  "structureType": "hook-verse-hook-verse-hook",
+  "structureType": "intro-hook-verse-hook-verse-hook-refrain-verse-refrain-final-hook",
   "durationSec": 240,
   "timingBasis": "Section handoffs are approximated from the cited synced LRC refrain/verse timestamps; lyrics do not establish exact instrumental boundaries.",
   "timingConfidence": "low",
@@ -13,62 +13,94 @@
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.035,
-      "relativeEnergy": 0.3,
-      "energySlope": 0.05,
+      "endRatio": 0.0375,
+      "relativeEnergy": 0.2,
+      "energySlope": 0.03,
       "recurrenceGroup": "A"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.035,
-      "endRatio": 0.26,
-      "relativeEnergy": 0.74,
-      "energySlope": 0.06,
+      "startRatio": 0.0375,
+      "endRatio": 0.10833333333333334,
+      "relativeEnergy": 0.66,
+      "energySlope": 0.02,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.26,
-      "endRatio": 0.55,
-      "relativeEnergy": 0.63,
-      "energySlope": 0.02,
+      "startRatio": 0.10833333333333334,
+      "endRatio": 0.25833333333333336,
+      "relativeEnergy": 0.58,
+      "energySlope": 0.04,
       "recurrenceGroup": "C"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.55,
-      "endRatio": 0.62,
-      "relativeEnergy": 0.78,
-      "energySlope": 0.08,
+      "startRatio": 0.25833333333333336,
+      "endRatio": 0.3333333333333333,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.01,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.62,
-      "endRatio": 0.92,
-      "relativeEnergy": 0.67,
-      "energySlope": 0.01,
+      "startRatio": 0.3333333333333333,
+      "endRatio": 0.5458333333333333,
+      "relativeEnergy": 0.63,
+      "energySlope": 0.03,
       "recurrenceGroup": "D"
     },
     {
+      "role": "Chorus",
+      "startRatio": 0.5458333333333333,
+      "endRatio": 0.625,
+      "relativeEnergy": 0.7,
+      "energySlope": 0,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.625,
+      "endRatio": 0.6875,
+      "relativeEnergy": 0.73,
+      "energySlope": 0.07,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.6875,
+      "endRatio": 0.8291666666666667,
+      "relativeEnergy": 0.78,
+      "energySlope": 0.06,
+      "recurrenceGroup": "F"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.8291666666666667,
+      "endRatio": 0.9125,
+      "relativeEnergy": 0.76,
+      "energySlope": -0.01,
+      "recurrenceGroup": "E"
+    },
+    {
       "role": "Final Chorus",
-      "startRatio": 0.92,
-      "endRatio": 0.99,
-      "relativeEnergy": 0.84,
-      "energySlope": 0.08,
+      "startRatio": 0.9125,
+      "endRatio": 0.9791666666666666,
+      "relativeEnergy": 0.75,
+      "energySlope": -0.05,
       "recurrenceGroup": "B"
     },
     {
       "role": "Outro",
-      "startRatio": 0.99,
+      "startRatio": 0.9791666666666666,
       "endRatio": 1,
-      "relativeEnergy": 0.38,
-      "energySlope": -0.2,
-      "recurrenceGroup": "E"
+      "relativeEnergy": 0.25,
+      "energySlope": -0.25,
+      "recurrenceGroup": "A"
     }
   ],
   "grooveTraits": "Mid-tempo Afro-fusion bounce with syncopated percussion, deep rounded bass, sparse melodic loop and conversational rap verses; hook is repetitive and melodic, verses carry denser rhythmic syllables.",
-  "transitionNotes": "The synced lyric timeline shows the repeated hook from 0:09, again around 1:02, a long Dave verse through about 2:11, a hook return, an extended later rap section, and a final hook beginning around 3:39. Boundaries are rounded and grouped by recurring hook vs rap passages.",
+  "transitionNotes": "The form is an opening JAE5 intro, Burna Boy's location hook, Verse 1, hook, Verse 2, hook, a distinct Burna Boy refrain ('down…top right now'), Verse 3, the refrain again, final location hook and short outro. The synced lyric timeline places the final hook at 3:39 and its end around 3:55; ratios are rounded estimates against a 4:00 reference duration. The two Burna Boy refrains are grouped separately from the main location chorus, although both map to the canonical Chorus role.",
   "sourceEvidence": [
     {
       "url": "https://www.lyricdown.com/lrc/dave-burna-boy-location-feat-burna-boy-2507728",
@@ -77,6 +109,14 @@
     {
       "url": "https://www.lyricdown.com/lrc/dave-location-feat-burna-boy-19319074",
       "description": "Independent synced lyric listing corroborates repeated hook timing and verse continuation."
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=pdyQ2quCVjI",
+      "description": "Published lyric transcription identifies intro, three verses, repeated location choruses and the distinct Burna Boy refrain."
+    },
+    {
+      "url": "https://www.lyricdown.com/lrc/song-dave-burna-boy-location-31982614",
+      "description": "Synced lyric timestamps identify the second refrain around 2:32, Verse 3 around 2:45, refrain around 3:19 and final location hook around 3:39."
     }
   ]
 }
