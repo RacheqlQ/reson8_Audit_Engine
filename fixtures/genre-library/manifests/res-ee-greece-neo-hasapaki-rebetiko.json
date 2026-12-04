@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0.0",
+  "track_id": "res:ee:greece:neo-hasapaki-rebetiko",
+  "version_id": "v1-transcoded-wav",
+  "track": {
+    "title": "Neo Hasapaki",
+    "artist": "Roza Eskenazi",
+    "featured_artists": [],
+    "release_date": null,
+    "release_year": null,
+    "isrc": null,
+    "recording_type": "reference_excerpt",
+    "language": null,
+    "notes": "Song Neo Hasapaki, artist Roza Eskenazi, 1932 (Commons description)."
+  },
+  "audio": {
+    "filename": "neo_hasapaki_rebetiko_eskenazi_1932.wav",
+    "private_storage_provider": "private_local_not_published",
+    "private_object_key": null,
+    "sha256": "b039f2851302de4c63fe57add65aa141b4187213ca5b7005f012ff5fc9811501",
+    "container": "wav",
+    "codec": "pcm_s16le",
+    "sample_rate_hz": 44100,
+    "bit_depth": 16,
+    "channels": 2,
+    "duration_seconds": 84.938,
+    "is_complete_mix": null,
+    "contains_leading_or_trailing_added_silence": null,
+    "master_version_notes": "Local PCM derivative transcoded from licence-verified original; original retained in quarantine. Original container: ogg / codec: vorbis."
+  },
+  "genre": {
+    "primary": "Rebetiko",
+    "secondary": [],
+    "subgenres": [],
+    "label_status": "provisional",
+    "label_source": "research queue RES:EE (Eastern Europe discovery)"
+  },
+  "rights": {
+    "rights_holder": "Gasybeaugosse2020, Wikimedia Commons, CC BY-SA 4.0; recording: Roza Eskenazi, 1932 (as stated on file page)",
+    "permission_status": "verified_for_download_and_local_research",
+    "permitted_uses": [
+      "local_research",
+      "local_signal_analysis",
+      "private_reference_library"
+    ],
+    "attribution": "Gasybeaugosse2020, Wikimedia Commons, CC BY-SA 4.0; recording: Roza Eskenazi, 1932 (as stated on file page)",
+    "evidence_or_agreement_reference": "https://commons.wikimedia.org/wiki/File:Neo_Hasapaki,_Rebetiko.ogg",
+    "public_redistribution_allowed": false
+  },
+  "reference": {
+    "intended_use": [
+      "genre_evaluation",
+      "arrangement_evaluation"
+    ],
+    "reference_source": "https://commons.wikimedia.org/wiki/File:Neo_Hasapaki,_Rebetiko.ogg",
+    "reference_version_description": "Wikimedia Commons original; local WAV derivative; see processing record.",
+    "annotated_by": [],
+    "annotation_date": null,
+    "known_uncertainties": [
+      "Genre label is external-source metadata / research proposal, not human-confirmed listening.",
+      "No published arrangement map was found for this exact recording.",
+      "Original OGG is outside the current Reson8 decoder allowlist; WAV derivative used locally."
+    ]
+  },
+  "reson8_local_extensions": {
+    "evidence_category": "E3_external_metadata + E1_direct_audio_measurement",
+    "annotation_state": "ANALYZED",
+    "original_file": {
+      "path": "local_quarantine_only_not_published",
+      "sha256": "d671b7f07f40e4b1fb69eefa761731af7d0586ba634cce3974a04a2cc55025fe",
+      "container": "ogg",
+      "codec": "vorbis",
+      "quarantine_reason": "unsupported_format_ogg_vorbis; original preserved"
+    },
+    "transcode": {
+      "tool": "ffmpeg 8.1.2",
+      "target": "pcm_s16le 44100 Hz stereo",
+      "configuration_sha256": null
+    },
+    "measurements_file": "03_ANALYSIS/audio_features/res-ee-greece-neo-hasapaki-rebetiko.signal.json",
+    "arrangement_reference_status": "UNAVAILABLE - no published arrangement map found for this exact recording",
+    "human_review_status": "NEEDS_REVIEW"
+  }
+}
