@@ -1326,6 +1326,13 @@ export function buildCampaignIdentityDisclosure(input: AuditReportInput): string
  return unresolved.length ? "Release details remain subject to independent source reconciliation." : "";
 }
 
+export function buildGenreReconciliationDisclosure(input: AuditReportInput): string {
+ const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
+ if(!genre||genre.status==="Unavailable")return "Page 2 records genre as unavailable; no platform genre consensus is asserted.";
+ if(genre.status!=="Cross-checked")return "Page 2 does not record a cross-checked genre classification; no platform genre consensus is asserted.";
+ return "";
+}
+
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
 }
@@ -1539,6 +1546,16 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const days90Text=str(execution.days90,"");
   const days90Plan=normalizeTempoKeyCopy(/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
   // The five full-report narrative sections follow the seven core analytical pages.
+  const genreDisclosure=buildGenreReconciliationDisclosure(input);
+  const releaseDisclosure=buildCampaignIdentityDisclosure(input);
+  const comparableBlocks:Block[]=genreDisclosure
+   ?[paragraph("Genre reconciliation",genreDisclosure),...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])]
+   :[
+    ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
+    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("References to verify (not asserted matches)",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
+    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[]),
+    ...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])
+   ];
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
     paragraph("Arrangement and vocal provenance","INFERRED - PROVISIONAL LABELS. MIXED-MASTER ONLY. Section roles and 70–500 Hz vocal-band metrics are provisional mixed-master estimates; human-vocal identity remains unconfirmed. No isolated stems or confirmed human vocals are claimed."),
@@ -1546,11 +1563,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",[...arr(a.listeningChecks).map(value=>str(value,"")).filter(Boolean),...buildDerivedListeningChecks(input)])
    ],kind:"narrative"},
-   {title:"Comparable lanes and listening references",blocks:[
-    ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
-    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("References to verify (not asserted matches)",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
-    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[]),
-   ],lines:(!hasAssessmentCopy(a.laneHypothesis)&&!arr(a.referencesToVerify).some(hasAssessmentCopy)&&!hasAssessmentCopy(a.verificationMethod)&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
+   {title:"Comparable lanes and listening references",blocks:comparableBlocks,
+    lines:(!comparableBlocks.length&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
     ?["Comparator status: NOT CALCULATED — no source-backed comparable-lane hypothesis or reference was supplied; no match is asserted."]:[]
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
