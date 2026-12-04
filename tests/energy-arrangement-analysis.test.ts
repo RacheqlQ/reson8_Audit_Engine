@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, arrangementReferencePriorWeight, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
@@ -44,6 +44,12 @@ describe("energy-first arrangement analysis", () => {
       expect(matchReferenceArrangements(corpus, manifest.genre).some(match => match.id === manifest.id)).toBe(true);
     }
     expect(matchReferenceArrangements(corpus, "unmatched experimental genre")).toEqual([]);
+  });
+
+  it("uses a restrained genre-neutral prior when no DSP genre is available", () => {
+    expect(arrangementReferencePriorWeight()).toBe(0.035);
+    expect(arrangementReferencePriorWeight("Afrobeats")).toBe(0.12);
+    expect(arrangementReferencePriorWeight("Afrobeats")).toBeGreaterThan(arrangementReferencePriorWeight());
   });
 
   it("does not split short repeated loops below the six-second minimum", () => {
