@@ -1,4 +1,5 @@
 import { isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
+import { resolveMarketingLifecycle } from "../../strategy/release-lifecycle.js";
 export type ReleaseDateStatus = {
   verdict: "DETERMINED" | "UNVERIFIED";
   context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED";
@@ -312,46 +313,7 @@ function buildSmartActions(
   ];
 }
 export function classifyMarketingContext(evidenceValue: unknown, _generatedAt?: string): MarketingContext {
-  const evidence = record(evidenceValue);
-  const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
-  const suppliedLinks = [evidence.dspLink, evidence.dspUrl, evidence.dspLinks, evidence.catalogUrl, evidence.catalogUrls]
-    .some(value => typeof value === "string" ? /^https?:\/\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\/\//i.test(item)) : false);
-  // process-audit-job derives sourceCombination from the actual submitted catalogUrl/catalogUrls.
-  // Unlike catalogSources (which can be enriched independently), this is trusted intake provenance.
-  const sourceCombination = text(evidence.sourceCombination);
-  const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
-  const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink;
-  const reconciliation = record(evidence.reconciliation);
-  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
-  const isrc = text(evidence.isrc);
-  const matchedProviders = catalogSources
-    .filter(source => source.status === "recognized" || source.status === "matched" || source.status === "cross_checked")
-    .map(source => text(source.platform) ?? text(source.provider) ?? "DSP")
-    .filter((value): value is string => Boolean(value));
-  const isrcMatched = Boolean(isrc) && reconciledFields.includes("isrc") && matchedProviders.length > 0;
-
-  // Marketing lifecycle is a strict decision tree: a supplied DSP URL (or its
-  // trusted intake-mode record) selects POST_RELEASE; its absence selects PRE_RELEASE.
-  // Release-date and catalogue-reconciliation evidence qualify claims but never override this branch.
-  if (!dspLinkSupplied) {
-    return {
-      lifecycle: "PRE_RELEASE",
-      identityConfidence: "NOT_APPLICABLE",
-      dspLinkSupplied: false,
-      matchedProviders: [],
-      nextGate: "Prepare a pre-release campaign; verify distributor delivery, rights and release metadata before scheduling. A historical release date alone does not establish public DSP availability."
-    };
-  }
-
-  return {
-    lifecycle: "POST_RELEASE",
-    identityConfidence: isrcMatched ? "MATCHED" : "UNVERIFIED",
-    dspLinkSupplied: true,
-    matchedProviders,
-    nextGate: isrcMatched
-      ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
-      : "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently."
-  };
+  return resolveMarketingLifecycle({ evidence: record(evidenceValue) });
 }
 export function buildReconciledArIntelligence(input: {
   evidence?: Record<string, unknown>;
