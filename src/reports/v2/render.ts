@@ -1975,7 +1975,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("MIXED_MASTER_ONLY · PROVISIONAL. Teal ribbon = 70–500 Hz band proxy; brighter overlay = cue-supported intervals; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText("MIXED_MASTER_ONLY · INFERRED - PROVISIONAL. Teal ribbon = 70–500 Hz band proxy; brighter overlay = cue-supported intervals; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
@@ -1994,7 +1994,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
   // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
-  page.drawText("REGISTER ESTIMATE · PROVISIONAL",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
+  page.drawText("REGISTER ESTIMATE · INFERRED - PROVISIONAL",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
   page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
   if(low!==null&&high!==null){
    const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
