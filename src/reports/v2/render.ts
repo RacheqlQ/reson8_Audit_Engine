@@ -1054,12 +1054,12 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const audio=rec(input.sonicDna),analysis=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  const audioForCues=rec(input.sonicDna),vocalForCues=rec(input.vocalAndSectionPageData??audioForCues.vocalArrangementAnalysis??audioForCues.vocalFeatures);
  const cueEvidenceAvailable=hasPersistedVocalCueEvidence(vocalForCues);
- const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"Vocal-like activity was not established from the supplied signal.";
- const canonicalRegister=rec(rec(analysis.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "Median register estimate is "+Math.round(hz)+" Hz ("+note+"); confirm vocal identity by listening."})():"";
+ const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity was not established from the supplied signal.";
+ const canonicalRegister=rec(rec(analysis.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "INFERRED - PROVISIONAL median register estimate is "+Math.round(hz)+" Hz ("+note+"); human-vocal identity remains unconfirmed."})():"";
  const sections=normalizeArrangementSections(arrangementSectionsFrom(analysis));
  const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
  const phrases=normalizeVocalPhrases(intervals,sections,0.55);
- const phraseLine=phrases.length?"Active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
+ const phraseLine=phrases.length?"INFERRED - PROVISIONAL active phrase windows: "+phrases.slice(0,2).map(item=>formatSnapshotTime(item.startSeconds)+"–"+formatSnapshotTime(item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
@@ -1116,7 +1116,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const audio=rec(input.sonicDna),persisted=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis);
    const persistedSections=arrangementSectionsFrom(persisted);
    const sections=normalizeArrangementSections(persistedSections.length?persistedSections:intelligence.vocalCadence.inferredSections);
-   if(sections.length)answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
+   if(sections.length)answer="INFERRED - PROVISIONAL LABELS. Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===5?92:86;
