@@ -82,6 +82,7 @@ describe("voting-backed confirmation and report consistency", () => {
     input.generatedAt = "2026-11-24T12:00:00.000Z";
     input.evidence.releaseDate = "2026-10-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const result = buildReconciledArIntelligence(input);
     expect(result.releaseDate.verdict).toBe("DETERMINED");
     expect(result.releaseDate.context).toBe("POST-RELEASE");
