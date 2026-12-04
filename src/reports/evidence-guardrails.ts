@@ -332,6 +332,36 @@ function stripMismatchedMeasuredNumericClaims(value: unknown, sonicDna: Record<s
   return value;
 }
 
+function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
+  value: T,
+  evidence?: Record<string, unknown> | null,
+): T {
+  const reconciliation = evidence?.reconciliation && typeof evidence.reconciliation === "object"
+    ? evidence.reconciliation as Record<string, unknown> : {};
+  const reconciled = Array.isArray(reconciliation.reconciledFields)
+    ? reconciliation.reconciledFields.filter((field): field is string => typeof field === "string") : [];
+  const conflicts = Array.isArray(reconciliation.conflicts)
+    ? reconciliation.conflicts.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
+  const required = ["album", "releaseDate", "isrc", "upc", "label"];
+  const fullyReconciled = required.every(field => reconciled.includes(field))
+    && !conflicts.some(item => required.includes(String(item.field ?? "")));
+  if (fullyReconciled) return value;
+  const rewrite = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      return item.replace(
+        /[^.!?]*\\b(?:RECONCILED|reconciled)\\s+(?:release|catalog(?:ue)?)\\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
+        "Release details remain subject to independent source reconciliation.",
+      );
+    }
+    if (Array.isArray(item)) return item.map(rewrite);
+    if (item && typeof item === "object") {
+      return Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([key, child]) => [key, rewrite(child)]));
+    }
+    return item;
+  };
+  return rewrite(value) as T;
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
@@ -353,6 +383,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const suppressBrightTimbre = typeof measuredCentroid === "number" && Number.isFinite(measuredCentroid) && measuredCentroid <= 2_000;
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
+  result = sanitizeUnreconciledIdentityClaims(result, evidence);
 
   if (hasAlbumConflict(evidence)) {
     result = sanitizeAlbumConflictClaims(result) as T;
