@@ -1878,7 +1878,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("MIXED_MASTER_ONLY · PROVISIONAL. Teal ribbon = 70–500 Hz/mid-band activity proxy; brighter overlay = cue-supported vocal-like windows; amber hatch = uncertain. None confirms human-vocal identity.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText("MIXED_MASTER_ONLY · PROVISIONAL. Teal ribbon = 70–500 Hz band proxy; brighter overlay = cue-supported intervals; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
