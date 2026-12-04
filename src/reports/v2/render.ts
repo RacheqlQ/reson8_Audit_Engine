@@ -1113,8 +1113,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const candidates=[tempo,key].filter(Boolean);if(candidates.length)answer=candidates.join("; ")+". "+answer;
   }
   if(index===1){
-   const persisted=mergedVocalArrangementSource(input);
-   const sections=normalizeArrangementSections(arrangementSectionsFrom(persisted));
+   const sections=normalizeArrangementSections(arr(intelligence.vocalCadence.inferredSections));
    if(hasUsableArrangementSequence(sections))answer="INFERRED - PROVISIONAL LABELS. Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
    else answer="INFERRED - PROVISIONAL LABELS. Arrangement roles are abstained or unavailable; no normalized macro sequence is claimed. "+answer;
   }
@@ -1236,8 +1235,8 @@ function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
  const vocalLine=buildVocalCadenceSummaryLine(input);
  if(vocalLine)parts.push(vocalLine);
- const sections=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
- if(hasUsableArrangementSequence(sections))parts.push("INFERRED - PROVISIONAL LABELS: normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
+ const sections=normalizeArrangementSections(arr(signal.inferredSections));
+ if(hasUsableArrangementSequence(sections))parts.push("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
  else parts.push("INFERRED - PROVISIONAL LABELS: arrangement roles are abstained or unavailable; no normalized macro sequence is claimed.");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
