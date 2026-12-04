@@ -336,7 +336,7 @@ function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T)
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       return item.replace(
-        /[^.!?]*\\b(?:cannot|can't|unable|requires?|needs?|without)\\b[^.!?]*\\b(?:stem separation|isolated stems?)\\b[^.!?]*[.!?]?/gi,
+        /[^.!?]*\b(?:cannot|can't|unable|requires?|needs?|without)\b[^.!?]*\b(?:stem separation|isolated stems?)\b[^.!?]*[.!?]?/gi,
         "Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.",
       );
     }
