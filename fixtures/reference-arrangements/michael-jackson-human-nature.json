@@ -4,87 +4,103 @@
   "title": "Human Nature",
   "artist": "Michael Jackson",
   "genre": "80s Pop / R&B",
-  "structureType": "verse-chorus-bridge",
+  "structureType": "verse-chorus-postchorus-bridge",
   "durationSec": 246,
-  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingBasis": "Section order reconciled across a published lyric map and production analysis; normalized ratios are editorial estimates.",
   "timingConfidence": "low",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.07,
+      "endRatio": 0.05,
       "relativeEnergy": 0.3,
-      "energySlope": 0.05,
+      "energySlope": 0.04,
       "recurrenceGroup": "A"
     },
     {
       "role": "Verse",
-      "startRatio": 0.07,
-      "endRatio": 0.22,
+      "startRatio": 0.05,
+      "endRatio": 0.17,
       "relativeEnergy": 0.48,
-      "energySlope": 0.02,
+      "energySlope": 0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.17,
+      "endRatio": 0.3,
+      "relativeEnergy": 0.49,
+      "energySlope": 0.01,
       "recurrenceGroup": "B"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.22,
-      "endRatio": 0.34,
-      "relativeEnergy": 0.68,
-      "energySlope": 0.1,
+      "startRatio": 0.3,
+      "endRatio": 0.42,
+      "relativeEnergy": 0.62,
+      "energySlope": 0.04,
       "recurrenceGroup": "C"
     },
     {
       "role": "Verse",
-      "startRatio": 0.34,
-      "endRatio": 0.47,
+      "startRatio": 0.42,
+      "endRatio": 0.53,
       "relativeEnergy": 0.5,
-      "energySlope": -0.01,
+      "energySlope": 0,
       "recurrenceGroup": "B"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.47,
-      "endRatio": 0.6,
-      "relativeEnergy": 0.7,
-      "energySlope": 0.08,
+      "startRatio": 0.53,
+      "endRatio": 0.65,
+      "relativeEnergy": 0.64,
+      "energySlope": 0.04,
       "recurrenceGroup": "C"
     },
     {
-      "role": "Bridge",
-      "startRatio": 0.6,
+      "role": "Instrumental",
+      "startRatio": 0.65,
       "endRatio": 0.72,
-      "relativeEnergy": 0.62,
-      "energySlope": 0.02,
+      "relativeEnergy": 0.54,
+      "energySlope": -0.02,
       "recurrenceGroup": "D"
     },
     {
-      "role": "Verse",
+      "role": "Bridge",
       "startRatio": 0.72,
-      "endRatio": 0.81,
+      "endRatio": 0.8,
+      "relativeEnergy": 0.58,
+      "energySlope": 0.02,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.8,
+      "endRatio": 0.88,
       "relativeEnergy": 0.52,
       "energySlope": 0,
       "recurrenceGroup": "B"
     },
     {
       "role": "Final Chorus",
-      "startRatio": 0.81,
+      "startRatio": 0.88,
       "endRatio": 0.96,
-      "relativeEnergy": 0.82,
-      "energySlope": 0.12,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.03,
       "recurrenceGroup": "C"
     },
     {
       "role": "Outro",
       "startRatio": 0.96,
       "endRatio": 1,
-      "relativeEnergy": 0.36,
-      "energySlope": -0.25,
-      "recurrenceGroup": "E"
+      "relativeEnergy": 0.35,
+      "energySlope": -0.18,
+      "recurrenceGroup": "A"
     }
   ],
   "grooveTraits": "Mid-tempo 4/4 pop-R&B with flowing syncopated synth/bass pulse, bright arpeggiated keyboard/guitar figures and spacious gated drums; smooth, restrained dynamics.",
-  "transitionNotes": "Published lyric-section analysis identifies intro, three verses, three choruses, bridge and outro. Chorus returns are more sustained than the verses; bridge supplies contrast before the extended final refrain.",
+  "transitionNotes": "The lyric section map gives Intro, three verse blocks, three choruses, Bridge and Outro; the production analysis clarifies that the opening verse is effectively doubled, a synth post-chorus tag follows the second chorus, the bridge replays the intro motif, and a fourth verse precedes the final chorus. Ratios are editorial estimates, not measured master timestamps.",
   "sourceEvidence": [
     {
       "url": "https://lyricsweb.com/song/michael-jackson/michael-jackson-human-nature",
@@ -93,6 +109,10 @@
     {
       "url": "https://www.discogs.com/master/61014-Michael-Jackson-Thriller",
       "description": "Album context only; not used to infer identifiers or timing."
+    },
+    {
+      "url": "https://www.puremix.com/blog/human-nature-michael-jackson",
+      "description": "Production analysis describes two opening verses, chorus, another verse/chorus, post-chorus synth tag, intro-like bridge, fourth verse, third chorus and intro-like ending."
     }
   ]
 }
