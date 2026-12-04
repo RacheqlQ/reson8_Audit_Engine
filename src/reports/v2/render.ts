@@ -1895,7 +1895,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(label,{x:lx+7,y:legendY+1,size:4.2,font:fonts.regular,color:C.ink});
  });
  const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertain=uncertainPresence===null?"Not analysed":uncertainPresence.toFixed(1)+"%",bandCoverage=finite(canonicalVocalSummary.coverageRatio)?(Number(canonicalVocalSummary.coverageRatio)*100).toFixed(1)+"%":"Not analysed",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
-  page.drawText("Cue-supported "+coverage+" · Band proxy "+bandCoverage+" · Uncertain "+uncertain+" · "+register+" · "+bandProxyIntervals.length+" band interval(s)",{x:left,y:metricsY,size:4.1,font:fonts.bold,color:C.ink});
+  page.drawText("Cue-supported "+coverage+" · Band proxy "+bandCoverage+" · Uncertain "+uncertain+" · "+register+" · "+intervals.length+" activity interval(s) · "+bandProxyIntervals.length+" band interval(s)",{x:left,y:metricsY,size:4.1,font:fonts.bold,color:C.ink});
   if(low!==null&&high!==null){
    const medianHz=pitch===null?(low+high)/2:pitch;
    page.drawText("Register estimate range 70 Hz–500 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz · MIXED-MASTER ONLY",
