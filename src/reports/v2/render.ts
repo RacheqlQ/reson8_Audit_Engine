@@ -1638,6 +1638,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterText=dspOnly?"Not measured - no uploaded master signal supplied.":"Not analysed - no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arrangementSectionsFrom(analysis)):[],transitions=hasMasterAudio?normalizeTransitions(arrangementTransitionsFrom(analysis),sections):[];
+ const canonicalVocalSummary=rec(rec(analysis.arrangementAnalysis).vocalSummary);
+ const bandProxyIntervals=hasMasterAudio?normalizeVocalIntervals(arr(canonicalVocalSummary.intervals),.25):[];
  const cueFrames=arr(analysis.frameCueContributions);
  const hasCueEvidence=hasPersistedVocalCueEvidence(analysis);
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,.55):[];
@@ -1645,7 +1647,6 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const uncertainPresence=hasMasterAudio&&hasCueEvidence&&finite(analysis.uncertainPresencePct)?Math.max(0,Math.min(100,analysis.uncertainPresencePct)):null;
  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(s=>Number(s.endSeconds)));
  const presence=hasMasterAudio&&hasCueEvidence&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
- const canonicalVocalSummary=rec(rec(analysis.arrangementAnalysis).vocalSummary);
  const canonicalRegister=finite(canonicalVocalSummary.medianRegisterHz)&&canonicalVocalSummary.medianRegisterHz>=70&&canonicalVocalSummary.medianRegisterHz<=500?canonicalVocalSummary.medianRegisterHz:null;
  const legacyRegister=finite(analysis.vocalMedianF0Hz)&&analysis.vocalMedianF0Hz>=70&&analysis.vocalMedianF0Hz<=500?analysis.vocalMedianF0Hz:null;
  const pitch=hasMasterAudio&&hasCueEvidence?(canonicalRegister??legacyRegister):null,range=rec(analysis.vocalF0RangeHz);
@@ -1801,7 +1802,11 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("VOCAL ACTIVITY · TRI-STATE",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
- if(intervals.length||uncertainIntervals.length){
+ if(bandProxyIntervals.length||intervals.length||uncertainIntervals.length){
+  bandProxyIntervals.forEach(interval=>{
+   const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
+   if(end>start){const ix=laneX+start/duration*laneW,iw=Math.max(1,(end-start)/duration*laneW);page.drawRectangle({x:ix,y:laneY+1,width:iw,height:laneHeight-2,color:C.vocal,opacity:.12});}
+  });
   intervals.forEach(interval=>{
    const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
    if(end>start){
@@ -1825,7 +1830,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   // activity is active; it is never presented as a separated vocal stem.
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
-   intervals.forEach(interval=>{
+   const ribbonIntervals=bandProxyIntervals.length?bandProxyIntervals:intervals;
+   ribbonIntervals.forEach(interval=>{
     const start=Math.max(0,Number(interval.startSeconds)),end=Math.min(duration,Number(interval.endSeconds));
     const samples=energyPoints.filter(point=>point.time>=start&&point.time<=end);
     if(samples.length<2)return;
@@ -1851,11 +1857,12 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   }
   // Label a small, evenly distributed subset of phrases. Collision checks use
   // measured font widths so mm:ss labels cannot run into adjacent labels.
-  const labelIndexes=intervals.length<=4?intervals.map((_item,index)=>index):
-   Array.from({length:4},(_,index)=>Math.round(index*(intervals.length-1)/3));
+  const ribbonIntervals=bandProxyIntervals.length?bandProxyIntervals:intervals;
+  const labelIndexes=ribbonIntervals.length<=4?ribbonIntervals.map((_item,index)=>index):
+   Array.from({length:4},(_,index)=>Math.round(index*(ribbonIntervals.length-1)/3));
   const occupied:[Array<{left:number;right:number}>,Array<{left:number;right:number}>]=[[],[]];
   labelIndexes.forEach(intervalIndex=>{
-   const interval=intervals[intervalIndex]!;
+   const interval=ribbonIntervals[intervalIndex]!;
    const label=formatVocalActivityInterval(Number(interval.startSeconds),Number(interval.endSeconds));
    const tw=fonts.regular.widthOfTextAtSize(label,3.5),tx=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
    const desired=Math.max(laneX,Math.min(laneX+laneW-tw,tx));
@@ -1866,7 +1873,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No confirmed or uncertain vocal windows detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText(hasCueEvidence?"MIXED_MASTER_ONLY · PROVISIONAL. Frame cue contributions and interval evidence are persisted; voice identity is not asserted. Solid = vocal-like; hatched = uncertain; blank = non-vocal.":"Vocal analysis not calculated: persisted frame cue contributions are unavailable.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText("MIXED_MASTER_ONLY · PROVISIONAL. Teal ribbon = 70–500 Hz/mid-band activity proxy; brighter overlay = cue-supported vocal-like windows; amber hatch = uncertain. None confirms human-vocal identity.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
@@ -1882,8 +1889,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});
   page.drawText(label,{x:lx+7,y:legendY+1,size:4.2,font:fonts.regular,color:C.ink});
  });
- const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertain=uncertainPresence===null?"Not analysed":uncertainPresence.toFixed(1)+"%",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
-  page.drawText("Vocal "+coverage+" · Uncertain "+uncertain+" · Non-vocal "+(finite(analysis.nonVocalPresencePct)?Number(analysis.nonVocalPresencePct).toFixed(1)+"%":"Not analysed")+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.1,font:fonts.bold,color:C.ink});
+ const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertain=uncertainPresence===null?"Not analysed":uncertainPresence.toFixed(1)+"%",bandCoverage=finite(canonicalVocalSummary.coverageRatio)?(Number(canonicalVocalSummary.coverageRatio)*100).toFixed(1)+"%":"Not analysed",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
+  page.drawText("Cue-supported "+coverage+" · Band proxy "+bandCoverage+" · Uncertain "+uncertain+" · "+register+" · "+bandProxyIntervals.length+" band interval(s)",{x:left,y:metricsY,size:4.1,font:fonts.bold,color:C.ink});
   if(low!==null&&high!==null){
    const medianHz=pitch===null?(low+high)/2:pitch;
    page.drawText("Register estimate range 70 Hz–500 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz · MIXED-MASTER ONLY",
