@@ -4,7 +4,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildDays6190Plan, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
+import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 describe("voting-backed confirmation and report consistency", () => {
@@ -154,6 +154,11 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.smartActions[2].specific).not.toMatch(/re-pitch|catalog momentum/i);
     expect(result.answers[4].answer).toMatch(/PRE-RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).toMatch(/Marketing lifecycle PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).not.toMatch(/post-release catalogue and reactivation opportunity/i);
+    input.assessment = { ...(input.assessment ?? {}), releaseStrategy: { recommendation: "" }, evidenceGaps: [] };
+    expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
+    expect(buildNextActionLine(input)).not.toMatch(/post-release curator and creator reactivation/i);
   });
 
   it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
