@@ -245,6 +245,26 @@ describe("Phase 5 market placement strategy", () => {
     expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Audit the original distributor delivery/i);
   });
 
+  it("keeps master-derived strategy evidence identical when DSP context changes", () => {
+    const pre = buildMarketPlacementPlan({
+      executionMode: "master",
+      evidence: {},
+      sonicDna: master,
+    });
+    const post = buildMarketPlacementPlan({
+      executionMode: "combined",
+      evidence: { dspLink: "https://open.spotify.com/track/audio-invariance-fixture" },
+      sonicDna: master,
+    });
+
+    expect(pre.commercialStrategy.releaseLifecycle).toBe("PRE_RELEASE");
+    expect(post.commercialStrategy.releaseLifecycle).toBe("POST_RELEASE");
+    expect(post.shortFormHooks).toEqual(pre.shortFormHooks);
+    expect(post.positioning).toEqual(pre.positioning);
+    expect(post.commercialStrategy.primaryLane).toEqual(pre.commercialStrategy.primaryLane);
+    expect(post.commercialStrategy.adjacentLanes).toEqual(pre.commercialStrategy.adjacentLanes);
+  });
+
   it("selects POST_RELEASE for a supplied DSP link even when the release date is upcoming", () => {
     const plan = buildMarketPlacementPlan({
       executionMode: "combined",
