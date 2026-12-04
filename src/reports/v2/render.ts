@@ -1912,6 +1912,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   if(pitch!==null){
    const markerX=registerBarX+Math.max(0,Math.min(1,(pitch-70)/430))*registerBarW;
    draw3DSolidSphere(page,markerX,registerBarY+2,3.2,C.teal);
+   const medianLabel=Math.round(pitch)+" Hz",medianLabelWidth=fonts.bold.widthOfTextAtSize(medianLabel,3.5);
+   const medianLabelX=Math.max(registerBarX,Math.min(registerBarX+registerBarW-medianLabelWidth,markerX-medianLabelWidth/2));
+   page.drawText(medianLabel,{x:medianLabelX,y:registerBarY+7,size:3.5,font:fonts.bold,color:C.tealDark});
   }
   page.drawText("70 Hz",{x:registerBarX,y:registerBarY-7,size:3.5,font:fonts.regular,color:C.muted});
   const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
