@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "dave-location",
+  "title": "Location (feat. Burna Boy)",
+  "artist": "Dave",
+  "genre": "UK Rap / Afro-Fusion",
+  "structureType": "hook-verse-hook-verse-hook",
+  "durationSec": 240,
+  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingConfidence": "low",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.035,
+      "relativeEnergy": 0.3,
+      "energySlope": 0.05,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.035,
+      "endRatio": 0.26,
+      "relativeEnergy": 0.74,
+      "energySlope": 0.06,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.26,
+      "endRatio": 0.52,
+      "relativeEnergy": 0.63,
+      "energySlope": 0.02,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.52,
+      "endRatio": 0.7,
+      "relativeEnergy": 0.78,
+      "energySlope": 0.08,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.7,
+      "endRatio": 0.88,
+      "relativeEnergy": 0.67,
+      "energySlope": 0.01,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.88,
+      "endRatio": 0.97,
+      "relativeEnergy": 0.84,
+      "energySlope": 0.08,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.97,
+      "endRatio": 1,
+      "relativeEnergy": 0.38,
+      "energySlope": -0.2,
+      "recurrenceGroup": "E"
+    }
+  ],
+  "grooveTraits": "Mid-tempo Afro-fusion bounce with syncopated percussion, deep rounded bass, sparse melodic loop and conversational rap verses; hook is repetitive and melodic, verses carry denser rhythmic syllables.",
+  "transitionNotes": "Synced lyric timestamps establish the repeated 'location' hook and extended rap passages; ratios are coarse because the available LRC sources do not consistently identify performer handoffs or instrumental-only boundaries.",
+  "sourceEvidence": [
+    {
+      "url": "https://www.lyricdown.com/lrc/dave-burna-boy-location-feat-burna-boy-2507728",
+      "description": "Synced lyric timeline shows recurring refrain at opening and later returns, with long intervening rap passages."
+    },
+    {
+      "url": "https://www.lyricdown.com/lrc/dave-location-feat-burna-boy-19319074",
+      "description": "Independent synced lyric listing corroborates repeated hook timing and verse continuation."
+    }
+  ]
+}
