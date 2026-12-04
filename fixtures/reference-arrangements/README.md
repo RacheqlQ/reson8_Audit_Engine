@@ -16,7 +16,7 @@ Each JSON file contains:
 
 ## Runtime use
 
-`src/audio/energy-arrangement-analysis.ts` loads only valid JSON manifests from this directory. When an audit has a genre hint, only matching genre references are considered; there is no silent fallback to unrelated genres. Without a genre hint, the corpus may contribute only a small broad-structure prior. The uploaded master’s measured energy and novelty always remain primary.
+`src/audio/energy-arrangement-analysis.ts` loads only valid JSON manifests from this directory. When a DSP genre is available from the provider-genre fusion, that genre is passed into the arrangement analyzer before section-role scoring; only matching genre references are considered, with no silent fallback to unrelated genres. ID3 tags are not treated as a reconciled DSP genre. Without a DSP genre, all references contribute only a deliberately reduced, genre-neutral structural prior; the system does not pretend to have inferred a genre from the current acoustic feature model. Uploaded-master energy, spectral novelty and recurrence determine the measured boundaries in either mode. A future audio-only genre lane must be backed by a validated classifier trained/evaluated on acoustic descriptors, not inferred from tempo or key alone.
 
 ## Local audio
 
