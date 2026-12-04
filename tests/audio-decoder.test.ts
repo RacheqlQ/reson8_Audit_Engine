@@ -62,9 +62,9 @@ describe("audio decoder", () => {
     expect(decoded.truePeakDbfs).toBeNull();
   });
 
-  it("rejects compressed/non-WAV input instead of spawning an external decoder", async () => {
+  it("rejects unknown input with a typed format-detection error", async () => {
     await expect(createAudioDecoder().decode(new Uint8Array([1, 2, 3])))
-      .rejects.toThrow("Only RIFF/WAVE audio is supported by the in-process decoder");
+      .rejects.toThrow("Could not identify this audio format from its contents");
   });
 
   const sourceAudio = () => {
