@@ -1294,7 +1294,7 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
 }
 export function computeArrangementPerturbationAgreement(
  windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null,downbeatOffsetSeconds:number,
- baseline:InferredArrangementSection[]
+ baseline:InferredArrangementSection[],genreHint?:string
 ):{score:number|null;boundaryAgreement:number|null;labelAgreement:number|null;method:string}{
  if(durationSeconds<24||windows.length<300||baseline.length<2)
   return {score:null,boundaryAgreement:null,labelAgreement:null,method:"INSUFFICIENT_DURATION"};
@@ -1530,7 +1530,7 @@ export function evaluatePage3Subconditions(analysis:{
 export function analyzeVocalArrangement(
  samples:Float32Array,sampleRate:number,channels=1,tempoBpm:number|null=null,
  downbeatOffsetSeconds=0,computePerturbation=true,
- onWindowDiagnostic?:(diagnostic:VocalWindowDiagnostic)=>void
+ onWindowDiagnostic?:(diagnostic:VocalWindowDiagnostic)=>void,genreHint?:string
 ):VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
