@@ -296,7 +296,7 @@ function rollout(targetCount: number, hooksAvailable: boolean, territoryStatus: 
         targetCount ? "Verify each provider-returned playlist lead against the supplied DSP catalogue link; distinguish confirmed ISRC presence from playlist placement." : "Review verified catalogue and playlist evidence before selecting re-pitch targets; do not infer placement.",
         "Reconcile artist, title, ISRC, ownership, splits and sample-clearance evidence before catalogue-specific outreach.",
       ],
-      gates: ["Rights and recording identity verified", "Final master and release metadata checked", "No unsupported audience or placement claims"],
+      gates: ["Rights and identity verified", "Final master and release metadata checked", "No unsupported audience or placement claims"],
     },
     {
       phase: "release_window",
