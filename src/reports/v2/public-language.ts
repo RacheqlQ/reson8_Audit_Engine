@@ -35,7 +35,11 @@ export function sanitizePublicReportLine(value: string): string {
     return "Song key not confirmed. The recording did not provide a consistent tonal centre.";
   }
 
-  let result = line
+  // These exact data-provenance labels are contractual report disclosures, not
+  // stylistic adjectives. Protect them from the generic "provisional" wording
+  // normalization below, then restore their canonical uppercase spelling.
+  const provisionalDisclosure = "__RESON8_INFERRED_PROVISIONAL__";
+  let result = line.replace(/INFERRED\\s*-\\s*PROVISIONAL/gi, provisionalDisclosure)
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
     .replace(/\bNOT ESTABLISHED\b/gi, "PROPOSED")
     .replace(/Market evidence:\s*Insufficient[^.]*\.?/gi, "Market proposition: PROPOSED; no historical commercial performance is asserted.")
@@ -77,7 +81,7 @@ export function sanitizePublicReportLine(value: string): string {
     .trim();
 
   if (!result || /^[·,;:-]+$/.test(result)) return "";
-  return result;
+  return result.replaceAll(provisionalDisclosure, "INFERRED - PROVISIONAL");
 }
 
 export function sanitizePublicReportLines(lines: string[]): string[] {
