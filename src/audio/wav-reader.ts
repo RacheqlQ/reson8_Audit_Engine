@@ -9,7 +9,7 @@ export interface DecodedWav {
 }
 
 /** Decode interleaved RIFF/WAVE PCM or IEEE-float samples without spawning a process. */
-export function decodeWav(buffer: Buffer): DecodedWav {
+export function decodeWav(buffer: Buffer, maxDecodedPcmBytes = 256 * 1024 * 1024): DecodedWav {
   if (buffer.length < 44 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") {
     throw new Error("Invalid WAV: expected RIFF/WAVE header.");
   }
@@ -40,6 +40,10 @@ export function decodeWav(buffer: Buffer): DecodedWav {
   const bytesPerSample = bitsPerSample / 8, frameBytes = channels * bytesPerSample;
   const frameCount = Math.floor(dataLength / frameBytes);
   if (!frameCount) throw new Error("Invalid WAV: no complete audio frames.");
+  const decodedPcmBytes = frameCount * channels * Float32Array.BYTES_PER_ELEMENT;
+  if (!Number.isSafeInteger(decodedPcmBytes) || decodedPcmBytes > maxDecodedPcmBytes) {
+    throw new Error("Decoded audio exceeds the 256 MiB PCM limit");
+  }
   const samples = new Float32Array(frameCount * channels);
   for (let index = 0; index < samples.length; index++) {
     const at = dataOffset + index * bytesPerSample;
