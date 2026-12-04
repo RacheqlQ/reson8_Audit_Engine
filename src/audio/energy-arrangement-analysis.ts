@@ -243,7 +243,13 @@ export function analyzeEnergyFirstArrangement(
       const mid = (segment.start + segment.end) / (2 * duration), templateMid = (template.startRatio + template.endRatio) / 2;
       const positionSimilarity = clamp(1 - Math.abs(mid - templateMid) * 2);
       const energySimilarity = clamp(1 - Math.abs(segment.relativeEnergy - template.relativeEnergy));
-      const bonus = .12 * (.6 * positionSimilarity + .4 * energySimilarity);
+      const durationRatio = (segment.end - segment.start) / duration;
+      const templateDuration = template.endRatio - template.startRatio;
+      const durationSimilarity = clamp(1 - Math.abs(durationRatio - templateDuration) * 2);
+      const groupSize = reference.sections.filter(item => item.recurrenceGroup === template.recurrenceGroup).length;
+      const recurrenceSimilarity = (groupSize >= 2) === repeats ? 1 : .35;
+      const bonus = .12 * (.45 * positionSimilarity + .30 * energySimilarity +
+        .15 * durationSimilarity + .10 * recurrenceSimilarity);
       referenceBonuses[template.role] = Math.max(referenceBonuses[template.role] ?? 0, bonus);
     }
     for (const [role, bonus] of Object.entries(referenceBonuses) as Array<[ReferenceSectionRole, number]>) {
