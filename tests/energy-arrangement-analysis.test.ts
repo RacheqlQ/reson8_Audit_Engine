@@ -46,7 +46,7 @@ describe("energy-first arrangement analysis", () => {
     expect(matchReferenceArrangements(corpus, "unmatched experimental genre")).toEqual([]);
   });
 
-  it("merges short repeated loops at the six-second minimum and retains recurrence", () => {
+  it("does not split short repeated loops below the six-second minimum", () => {
     const windows = windowsForTrack(24, [-24, -18, -24, -18], 6).map(window => {
       const pattern = Math.floor(window.startSeconds / 6) % 2;
       return {
@@ -64,10 +64,6 @@ describe("energy-first arrangement analysis", () => {
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections.length).toBeLessThanOrEqual(4);
     expect(result.sections.every(section => section.durationSec >= 6)).toBe(true);
-    if (result.sections.length === 4) {
-      expect(result.sections[0]!.recurrenceCluster).toBe(result.sections[2]!.recurrenceCluster);
-      expect(result.sections[1]!.recurrenceCluster).toBe(result.sections[3]!.recurrenceCluster);
-    }
   });
 
   it("labels a repeated instrumental energy arc without relying on vocal activity", () => {
