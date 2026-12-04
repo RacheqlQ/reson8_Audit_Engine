@@ -57,6 +57,7 @@ describe("cover and identity reconciliation consistency", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     expect(buildCoverReleaseDateLabel(input)).toMatch(/1982-11-30.*DETERMINED/);
   });
 });
@@ -1202,6 +1203,7 @@ describe("v2 report structure and release framing regressions", () => {
   it("always supplies a post-release Days 61-90 plan when the assessment omits it", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
     const plan = reportV2Render.buildDays6190Plan(input);
@@ -1218,6 +1220,7 @@ describe("v2 report structure and release framing regressions", () => {
     input.evidence.releaseDate = "2025-08-24";
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const status = reportV2Render.buildReleaseDateStatus(input);
     expect(status.verdict).toBe("DETERMINED");
     expect(status.context).toBe("POST-RELEASE");
@@ -1231,6 +1234,7 @@ describe("v2 final-page and executive report contracts", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executiveSummary = "Executive summary not supplied.";
     const summary = reportV2Render.buildExecutiveSummary(input);
@@ -1244,6 +1248,7 @@ describe("v2 final-page and executive report contracts", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const release = buildIdentityReconciliationRows(input).find((row: any) => row.field === "Release date");
     expect(release).toMatchObject({ value: "2025-08-24", status: "DETERMINED", source: "Apple Music" });
   });
