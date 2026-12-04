@@ -6,96 +6,96 @@
   "genre": "Synth-Pop",
   "structureType": "verse-prechorus-chorus-postchorus",
   "durationSec": 195,
-  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingBasis": "Rounded original-track timestamps transcribed from the cited production/arrangement breakdown; section boundaries are normalized to the 3:15 recording.",
   "timingConfidence": "medium",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.138,
+      "endRatio": 0.144,
       "relativeEnergy": 0.32,
-      "energySlope": 0.1,
+      "energySlope": 0.12,
       "recurrenceGroup": "A"
     },
     {
       "role": "Verse",
-      "startRatio": 0.138,
-      "endRatio": 0.251,
+      "startRatio": 0.144,
+      "endRatio": 0.256,
       "relativeEnergy": 0.48,
-      "energySlope": 0.06,
+      "energySlope": 0.05,
       "recurrenceGroup": "B"
     },
     {
       "role": "Pre-Chorus",
-      "startRatio": 0.251,
-      "endRatio": 0.308,
+      "startRatio": 0.256,
+      "endRatio": 0.313,
       "relativeEnergy": 0.62,
-      "energySlope": 0.22,
+      "energySlope": 0.18,
       "recurrenceGroup": "C"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.308,
-      "endRatio": 0.425,
+      "startRatio": 0.313,
+      "endRatio": 0.462,
       "relativeEnergy": 0.86,
       "energySlope": 0.18,
       "recurrenceGroup": "D"
     },
     {
-      "role": "Bridge",
-      "startRatio": 0.425,
-      "endRatio": 0.482,
-      "relativeEnergy": 0.57,
-      "energySlope": -0.04,
+      "role": "Instrumental",
+      "startRatio": 0.462,
+      "endRatio": 0.487,
+      "relativeEnergy": 0.7,
+      "energySlope": 0,
       "recurrenceGroup": "E"
     },
     {
       "role": "Verse",
-      "startRatio": 0.482,
-      "endRatio": 0.538,
+      "startRatio": 0.487,
+      "endRatio": 0.549,
       "relativeEnergy": 0.5,
-      "energySlope": 0.08,
+      "energySlope": 0.06,
       "recurrenceGroup": "B"
     },
     {
       "role": "Pre-Chorus",
-      "startRatio": 0.538,
-      "endRatio": 0.595,
+      "startRatio": 0.549,
+      "endRatio": 0.6,
       "relativeEnergy": 0.66,
       "energySlope": 0.2,
       "recurrenceGroup": "C"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.595,
-      "endRatio": 0.712,
+      "startRatio": 0.6,
+      "endRatio": 0.718,
       "relativeEnergy": 0.88,
       "energySlope": 0.12,
       "recurrenceGroup": "D"
     },
     {
-      "role": "Instrumental",
-      "startRatio": 0.712,
-      "endRatio": 0.769,
-      "relativeEnergy": 0.73,
+      "role": "Bridge",
+      "startRatio": 0.718,
+      "endRatio": 0.774,
+      "relativeEnergy": 0.58,
       "energySlope": -0.02,
       "recurrenceGroup": "F"
     },
     {
-      "role": "Chorus",
-      "startRatio": 0.769,
-      "endRatio": 0.82,
-      "relativeEnergy": 0.87,
-      "energySlope": 0.04,
+      "role": "Final Chorus",
+      "startRatio": 0.774,
+      "endRatio": 0.836,
+      "relativeEnergy": 0.9,
+      "energySlope": 0.1,
       "recurrenceGroup": "D"
     },
     {
-      "role": "Bridge",
-      "startRatio": 0.82,
+      "role": "Instrumental",
+      "startRatio": 0.836,
       "endRatio": 0.949,
-      "relativeEnergy": 0.6,
-      "energySlope": -0.06,
+      "relativeEnergy": 0.74,
+      "energySlope": -0.02,
       "recurrenceGroup": "E"
     },
     {
@@ -103,17 +103,13 @@
       "startRatio": 0.949,
       "endRatio": 1,
       "relativeEnergy": 0.38,
-      "energySlope": -0.22,
+      "energySlope": -0.24,
       "recurrenceGroup": "G"
     }
   ],
   "grooveTraits": "Driving straight 4/4 synthwave pulse, rapid eighth-note bass/synth ostinato, gated snare and bright arpeggiated lead; verses thin the arrangement, pre-choruses brighten/build, choruses widen.",
-  "transitionNotes": "Rounded timestamps follow the cited 3:15 song map. The opening pre-verse (0:15–0:27) is grouped with Intro; the final bridge runs to the Outro at 3:04.",
+  "transitionNotes": "The cited production breakdown identifies intro, verse 1, pre-chorus, chorus/post-chorus synth hook, verse 2, second pre-chorus/chorus, bridge, third chorus, post-chorus and outro. The repeated synth hook is represented as Instrumental, not a vocal chorus.",
   "sourceEvidence": [
-    {
-      "url": "https://songparts.com/songs/the-weeknd/blinding-lights",
-      "description": "Published structure map gives pre-verse, verse, pre-chorus, chorus, bridge, interlude and outro timestamps."
-    },
     {
       "url": "https://www.notetracks.com/blog/behind-the-track-the-weeknds-blinding-lights-production-and-arrangement-breakdown",
       "description": "Production breakdown documents filter opening, dropouts, riser, chorus layer returns and post-chorus synth-hook role."
