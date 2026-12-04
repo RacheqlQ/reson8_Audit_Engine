@@ -1523,8 +1523,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  if(tier==="full"){
   const rawAssessment=rec(input.assessment),promotion=rec(rawAssessment.promotionPlan??a.promotionPlan),execution=rec(rawAssessment.executionPlan??a.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
-  const marketingContext=buildArIntelligence(input).marketingContext;
-  const isPostRelease=marketingContext.lifecycle==="POST_RELEASE";
+  const isPostRelease=releaseStatus.verdict==="DETERMINED"&&releaseStatus.context==="POST-RELEASE";
   const paragraph=(label:string,value:unknown,fallback=""):Block=>{
    const rendered=str(value,fallback);
    const guarded=sanitizeCampaignIdentityClaims(rendered,input);
