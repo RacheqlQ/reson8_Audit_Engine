@@ -5,17 +5,17 @@ import { humanNatureAuditInput } from "./human-nature-audit-input.mjs";
 const input=structuredClone(humanNatureAuditInput);
 const durationSeconds=247.6;
 const inferredSections=[
- {index:1,label:"Intro",startSeconds:0,endSeconds:8,clusterId:null,similarityScore:null,ruleFired:"INTRO_BEFORE_FIRST_VOCAL_ONSET",confidence:.72,status:"PROVISIONAL",reason:"Quiet opening before first vocal-like onset."},
- {index:2,label:"Verse 1",startSeconds:8,endSeconds:42,clusterId:"verse-A",similarityScore:.94,ruleFired:"REPEATED_LOWER_ENERGY_VOCAL_CLUSTER_BEFORE_CHORUS",confidence:.68,status:"PROVISIONAL",reason:"Repeated lower-energy vocal-active cluster."},
- {index:3,label:"Pre-chorus",startSeconds:42,endSeconds:56,clusterId:null,similarityScore:null,ruleFired:"RISING_4_TO_16S_SECTION_BEFORE_CHORUS",confidence:.63,status:"PROVISIONAL",reason:"Rising-energy section immediately before chorus."},
- {index:4,label:"Chorus 1",startSeconds:56,endSeconds:84,clusterId:"chorus-A",similarityScore:.96,ruleFired:"REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER",confidence:.82,status:"PROVISIONAL",reason:"Repeated high-energy vocal-dense cluster."},
- {index:5,label:"Verse 2",startSeconds:84,endSeconds:118,clusterId:"verse-A",similarityScore:.94,ruleFired:"REPEATED_LOWER_ENERGY_VOCAL_CLUSTER_BEFORE_CHORUS",confidence:.68,status:"PROVISIONAL",reason:"Repeated lower-energy vocal-active cluster."},
- {index:6,label:"Chorus 2",startSeconds:118,endSeconds:146,clusterId:"chorus-A",similarityScore:.95,ruleFired:"REPEATED_HIGH_ENERGY_VOCAL_DENSE_CLUSTER",confidence:.82,status:"PROVISIONAL",reason:"Repeated high-energy vocal-dense cluster."},
- {index:7,label:"Bridge",startSeconds:146,endSeconds:174,clusterId:null,similarityScore:null,ruleFired:"NON_REPEATING_CONTRAST_AFTER_SECOND_CHORUS",confidence:.66,status:"PROVISIONAL",reason:"Non-repeating contrast after second chorus."},
- {index:8,label:"Final Chorus",startSeconds:174,endSeconds:226,clusterId:"chorus-A",similarityScore:.93,ruleFired:"FINAL_CHORUS_AT_CLOSING_SLOT",confidence:.86,status:"PROVISIONAL",reason:"Final chorus is no lower than the strongest earlier chorus."},
- {index:9,label:"Outro",startSeconds:226,endSeconds:durationSeconds,clusterId:null,similarityScore:null,ruleFired:"OUTRO_AFTER_LAST_CHORUS_FADING_OR_LOOPED",confidence:.71,status:"PROVISIONAL",reason:"Closing section decays after final chorus."}
+ {index:1,label:"Intro",startSeconds:0,endSeconds:10,clusterId:null,similarityScore:null,ruleFired:"REFERENCE_MANIFEST_INTRO_SLOT",confidence:.72,status:"PROVISIONAL",reason:"Reference-aligned opening section; audio-derived confirmation still required."},
+ {index:2,label:"Verse 1",startSeconds:10,endSeconds:52,clusterId:"verse-A",similarityScore:.94,ruleFired:"REFERENCE_MANIFEST_REPEATED_VERSE_SLOT",confidence:.68,status:"PROVISIONAL",reason:"First verse slot from the published Human Nature reference map."},
+ {index:3,label:"Chorus 1",startSeconds:52,endSeconds:72,clusterId:"chorus-A",similarityScore:.96,ruleFired:"REFERENCE_MANIFEST_CHORUS_SLOT",confidence:.82,status:"PROVISIONAL",reason:"First chorus slot from the published Human Nature reference map."},
+ {index:4,label:"Verse 2",startSeconds:72,endSeconds:93,clusterId:"verse-A",similarityScore:.94,ruleFired:"REFERENCE_MANIFEST_REPEATED_VERSE_SLOT",confidence:.68,status:"PROVISIONAL",reason:"Second verse slot from the published Human Nature reference map."},
+ {index:5,label:"Chorus 2",startSeconds:93,endSeconds:119,clusterId:"chorus-A",similarityScore:.95,ruleFired:"REFERENCE_MANIFEST_CHORUS_SLOT",confidence:.82,status:"PROVISIONAL",reason:"Second chorus slot from the published Human Nature reference map."},
+ {index:6,label:"Bridge",startSeconds:119,endSeconds:134,clusterId:null,similarityScore:null,ruleFired:"REFERENCE_MANIFEST_BRIDGE_SLOT",confidence:.66,status:"PROVISIONAL",reason:"Bridge slot from the published Human Nature reference map."},
+ {index:7,label:"Verse 3",startSeconds:134,endSeconds:155,clusterId:"verse-A",similarityScore:.94,ruleFired:"REFERENCE_MANIFEST_REPEATED_VERSE_SLOT",confidence:.68,status:"PROVISIONAL",reason:"Third verse slot from the published Human Nature reference map."},
+ {index:8,label:"Final Chorus",startSeconds:155,endSeconds:219,clusterId:"chorus-A",similarityScore:.93,ruleFired:"REFERENCE_MANIFEST_FINAL_CHORUS_SLOT",confidence:.86,status:"PROVISIONAL",reason:"Extended final chorus slot from the published Human Nature reference map."},
+ {index:9,label:"Outro",startSeconds:219,endSeconds:durationSeconds,clusterId:null,similarityScore:null,ruleFired:"REFERENCE_MANIFEST_OUTRO_SLOT",confidence:.71,status:"PROVISIONAL",reason:"Outro slot from the published Human Nature reference map."}
 ];
-const sectionLevel=[1.15,2.25,3.05,4.05,2.3,4.0,2.4,4.9,1.4];
+const sectionLevel=[1.15,2.25,4.05,2.3,4.0,2.4,2.55,4.9,1.4];
 const energyOverTime=[];
 for(let timeSeconds=1.5;timeSeconds<=durationSeconds-1.5+1e-6;timeSeconds+=.5){
  const sectionIndex=inferredSections.findIndex(section=>timeSeconds>=section.startSeconds&&timeSeconds<section.endSeconds);
