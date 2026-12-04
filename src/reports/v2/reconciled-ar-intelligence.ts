@@ -375,7 +375,7 @@ export function buildReconciledArIntelligence(input: {
 }): ReconciledArIntelligence {
   const evidence = record(input.evidence), audio = record(input.sonicDna), assessment = record(input.assessment);
   const release = releaseDateStatus(evidence, input.generatedAt);
-  const marketingContext = classifyMarketingContext(evidence);
+  const marketingContext = classifyMarketingContext(evidence, input.generatedAt);
   const commercial = verifiedCommercialEvidence(evidence);
   const signal = signalHeuristics(audio);
   const conflicts = Array.isArray(record(evidence.reconciliation).conflicts) ? record(evidence.reconciliation).conflicts as unknown[] : [];
