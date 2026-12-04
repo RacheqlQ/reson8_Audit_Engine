@@ -256,7 +256,7 @@ export function classifyMarketingContext(evidenceValue: unknown): MarketingConte
   const combination = String(evidence.sourceCombination ?? "").toLowerCase();
   const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
   const suppliedLinks = [evidence.dspLink, evidence.dspUrl, evidence.dspLinks, evidence.catalogUrl, evidence.catalogUrls]
-    .some(value => typeof value === "string" ? /^https?:\\/\\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\\/\\//i.test(item)) : false);
+    .some(value => typeof value === "string" ? /^https?:\/\//i.test(value) : Array.isArray(value) ? value.some(item => typeof item === "string" && /^https?:\/\//i.test(item)) : false);
   const dspLinkSupplied = suppliedLinks || catalogSources.length > 0 ||
     combination === "master_and_dsp" || combination === "dsp_only" || combination === "combined";
   if (!dspLinkSupplied) {
