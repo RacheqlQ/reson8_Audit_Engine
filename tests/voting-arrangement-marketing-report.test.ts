@@ -266,5 +266,8 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(preResult.marketingContext.lifecycle).toBe("PRE_RELEASE");
     expect(postResult.marketingContext.lifecycle).toBe("POST_RELEASE");
     expect(postResult.vocalCadence).toEqual(preResult.vocalCadence);
+    // The first four report answers are audio/sonic assessment; only later marketing
+    // answers are allowed to change when DSP lifecycle context changes.
+    expect(postResult.answers.slice(0, 4)).toEqual(preResult.answers.slice(0, 4));
   });
 });
