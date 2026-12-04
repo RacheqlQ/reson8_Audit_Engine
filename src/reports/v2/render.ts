@@ -1314,11 +1314,11 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
  );
  if(!unresolved.length)return value;
  const unsafe=/(?:\b(?:reconciled|cross-checked|confirmed|verified)\b[^.!?]{0,100}\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b|\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b[^.!?]{0,100}\b(?:reconciled|cross-checked|confirmed|verified)\b)/i;
- return value.split(/(?<=[.!?])\s+/).filter(sentence=>
+ return value.split(/(?<=[.!?])\s+/).filter(sentence=>{
   const normalized=sentence.trim();
   const explicitAbsence=/\bno\b[^.!?]{0,100}\b(?:reconciled|cross-checked|confirmed|verified)\b/i.test(normalized);
   return normalized==="Release details remain subject to independent source reconciliation."||explicitAbsence||!unsafe.test(sentence);
- });
+ }).join(" ").trim();
 }
 
 export function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
