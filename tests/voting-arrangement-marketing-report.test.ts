@@ -80,6 +80,8 @@ describe("voting-backed confirmation and report consistency", () => {
   it("continues post-release marketing as PROPOSED while preserving a determined release date", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-11-24T12:00:00.000Z";
+    input.evidence.dspLink = "https://open.spotify.com/track/fixture";
+    input.evidence.sourceCombination = "master_and_dsp";
     input.evidence.releaseDate = "2026-10-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
@@ -150,6 +152,8 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
     expect(result.smartActions[2].specific).toMatch(/pre-release|distributor|pitch/i);
     expect(result.smartActions[2].specific).not.toMatch(/re-pitch|catalog momentum/i);
+    expect(result.answers[4].answer).toMatch(/PRE-RELEASE/);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/PRE-RELEASE/);
   });
 
   it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
@@ -166,6 +170,8 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
     expect(result.smartActions[2].specific).toMatch(/re-pitch|post-release|hook moment/i);
     expect(result.smartActions[3].specific).toMatch(/catalog momentum|catalyst/i);
+    expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE CANDIDATE/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
     expect(buildDays6190Plan(input)).toMatch(/Post-release catalog momentum/i);
