@@ -1526,3 +1526,26 @@ describe("proposed arrangement contour visual hierarchy", () => {
     expect(style.surfaceDepth).toBeGreaterThanOrEqual(3);
   });
 });
+
+
+describe("Page 3 canonical vocal and transition metric line", () => {
+  it("prints transition count, coverage, median register and active interval count together", () => {
+    expect(reportV2Render.buildVocalActivityMetricLine({
+      transitionsCount: 8,
+      coveragePct: 78.4,
+      medianRegisterHz: 214.6,
+      activeIntervalsCount: 5,
+      canonical: true,
+    })).toBe("Transitions 8 detected · Coverage 78.4% · Median register 214.6 Hz · 5 active intervals");
+  });
+
+  it("does not invent unavailable coverage or register metrics", () => {
+    expect(reportV2Render.buildVocalActivityMetricLine({
+      transitionsCount: 0,
+      coveragePct: null,
+      medianRegisterHz: null,
+      activeIntervalsCount: 0,
+      canonical: true,
+    })).toBe("Transitions 0 detected · Coverage not available · Median register not available · 0 active intervals");
+  });
+});
