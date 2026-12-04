@@ -4,87 +4,95 @@
   "title": "Stan (feat. Dido)",
   "artist": "Eminem",
   "genre": "Hip-Hop / Narrative Rap",
-  "structureType": "verse-hook-narrative",
+  "structureType": "verse-hook-narrative-letter-cycle-final-reply",
   "durationSec": 404,
-  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingBasis": "The One Song A Week structural listening analysis marks the stripped intro through 0:25, main rhythm at 0:25, first Eminem verse at 0:50, Dido return at 1:37, second verse at 2:01, next Dido return at 3:15, third letter at 3:37, Dido return at 5:00, final reply at 5:25 and fade after the thunderclap at 6:38. Ratios are normalized to the 6:44 version; energy values are editorial narrative-intensity priors.",
   "timingConfidence": "low",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.12128712871287128,
-      "relativeEnergy": 0.28,
-      "energySlope": 0.05,
+      "endRatio": 0.061881,
+      "relativeEnergy": 0.25,
+      "energySlope": 0.03,
       "recurrenceGroup": "A"
     },
     {
-      "role": "Verse",
-      "startRatio": 0.12128712871287128,
-      "endRatio": 0.2376237623762376,
-      "relativeEnergy": 0.64,
-      "energySlope": 0.02,
+      "role": "Instrumental",
+      "startRatio": 0.061881,
+      "endRatio": 0.123762,
+      "relativeEnergy": 0.35,
+      "energySlope": 0.12,
       "recurrenceGroup": "B"
     },
     {
-      "role": "Chorus",
-      "startRatio": 0.2376237623762376,
-      "endRatio": 0.2995049504950495,
-      "relativeEnergy": 0.6,
-      "energySlope": -0.02,
+      "role": "Verse",
+      "startRatio": 0.123762,
+      "endRatio": 0.240099,
+      "relativeEnergy": 0.52,
+      "energySlope": 0.03,
       "recurrenceGroup": "C"
     },
     {
-      "role": "Verse",
-      "startRatio": 0.2995049504950495,
-      "endRatio": 0.4777227722772277,
-      "relativeEnergy": 0.7,
-      "energySlope": 0.06,
+      "role": "Chorus",
+      "startRatio": 0.240099,
+      "endRatio": 0.299505,
+      "relativeEnergy": 0.6,
+      "energySlope": 0.02,
       "recurrenceGroup": "D"
     },
     {
-      "role": "Chorus",
-      "startRatio": 0.4777227722772277,
-      "endRatio": 0.5346534653465347,
-      "relativeEnergy": 0.62,
-      "energySlope": -0.01,
-      "recurrenceGroup": "C"
-    },
-    {
       "role": "Verse",
-      "startRatio": 0.5346534653465347,
-      "endRatio": 0.7425742574257426,
-      "relativeEnergy": 0.82,
-      "energySlope": 0.1,
+      "startRatio": 0.299505,
+      "endRatio": 0.482673,
+      "relativeEnergy": 0.66,
+      "energySlope": 0.02,
       "recurrenceGroup": "E"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.7425742574257426,
-      "endRatio": 0.801980198019802,
-      "relativeEnergy": 0.66,
-      "energySlope": 0,
-      "recurrenceGroup": "C"
+      "startRatio": 0.482673,
+      "endRatio": 0.537129,
+      "relativeEnergy": 0.63,
+      "energySlope": 0.01,
+      "recurrenceGroup": "D"
     },
     {
       "role": "Verse",
-      "startRatio": 0.801980198019802,
-      "endRatio": 0.9801980198019802,
-      "relativeEnergy": 0.78,
-      "energySlope": -0.02,
+      "startRatio": 0.537129,
+      "endRatio": 0.742574,
+      "relativeEnergy": 0.76,
+      "energySlope": 0.07,
       "recurrenceGroup": "F"
     },
     {
-      "role": "Outro",
-      "startRatio": 0.9801980198019802,
-      "endRatio": 1,
-      "relativeEnergy": 0.34,
-      "energySlope": -0.32,
+      "role": "Chorus",
+      "startRatio": 0.742574,
+      "endRatio": 0.804455,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.02,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.804455,
+      "endRatio": 0.985149,
+      "relativeEnergy": 0.88,
+      "energySlope": 0.05,
       "recurrenceGroup": "G"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.985149,
+      "endRatio": 1,
+      "relativeEnergy": 0.2,
+      "energySlope": -0.18,
+      "recurrenceGroup": "H"
     }
   ],
   "grooveTraits": "Slow, sample-led hip-hop pulse with recurring Dido hook, looped piano/soul texture and dense narrative verses; each verse escalates tension and vocal intensity, while hook returns reset the texture.",
-  "transitionNotes": "The album-length narrative has an opening Dido hook embedded in the intro, then four Eminem verse blocks separated by three returning Dido choruses. Listening-guide timestamps place Verse 1 at 0:49, Chorus 1 at 1:36, Verse 2 at 2:01, Chorus 2 at 3:13, Verse 3 at 3:36, Chorus 3 at 5:00 and the final reply Verse 4 at 5:24. The crash/splash narrative interlude occurs within Verse 3 around 4:32–5:00; the final verse changes narrator from Stan to Eminem. Ratios are normalized from these secondary listening-guide timestamps and the 6:44 album version, not measured master boundaries.",
+  "transitionNotes": "A narrative letter-cycle form: Dido's recurring hook separates three increasingly agitated letters from Stan, then the final reply is delivered in Eminem's own voice. The backing loop remains deliberately repetitive while rain, thunder, pencil sounds and vocal delivery create the escalation; the final reply is a verse, not a final chorus.",
   "sourceEvidence": [
     {
       "url": "https://www.youtube.com/watch?v=S-smUALTlFM",
