@@ -247,8 +247,9 @@ export function analyzeEnergyFirstArrangement(
     for (let other = index + 1; other < raw.length; other++) {
       const left = raw[index]!, right = raw[other]!;
       const ratio = Math.max(left.end - left.start, right.end - right.start) / Math.max(1, Math.min(left.end - left.start, right.end - right.start));
-      if (ratio <= 1.45 && similarity(left.vector, right.vector) >= .91 &&
-        Math.abs(left.relativeEnergy - right.relativeEnergy) <= .25) right.cluster = nextCluster;
+      if (right.cluster >= 0) continue;
+      if (ratio <= 1.6 && similarity(left.vector, right.vector) >= .85 &&
+        Math.abs(left.relativeEnergy - right.relativeEnergy) <= .4) right.cluster = nextCluster;
     }
     nextCluster++;
   }
