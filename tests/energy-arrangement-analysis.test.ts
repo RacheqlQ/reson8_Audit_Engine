@@ -98,6 +98,7 @@ describe("energy-first arrangement analysis", () => {
     expect(result.status).toBe("ABSTAINED");
     expect(result.sections).toHaveLength(1);
     expect(result.sections[0]).toMatchObject({ label: "Section 1", confidence: 0.25, status: "ABSTAINED" });
+    expect(result.sections[0]?.vocalLikeCoverage).toBe(result.vocalSummary.coverageRatio);
     expect(result.transitions).toEqual([]);
   });
 
