@@ -1796,7 +1796,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   page.drawText(String(section.label??"Section "+(index+1))+" · "+confidence,{x:gx+9,y:gy,size:6.6,font:fonts.bold,color:C.ink});
-  page.drawText(str(section.ruleFired,"NO_RULE_MET").replace(/_/g," ")+" · "+str(section.status,"ABSTAINED"),{x:gx+9,y:gy-6,size:5.1,font:fonts.regular,color:C.muted});
+
   page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.8,font:fonts.regular,color:C.muted});
   page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
  });
