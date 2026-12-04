@@ -126,3 +126,60 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(full.getPageCount()).toBe(11);
   });
 });
+
+
+describe("DSP-driven release lifecycle decision tree", () => {
+  it("selects PRE_RELEASE without a supplied DSP link even when a release date is reconciled", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-04T12:00:00.000Z";
+    input.evidence.releaseDate = "2026-10-01";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"]
+    };
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    delete input.evidence.catalogSources;
+    delete input.evidence.sourceCombination;
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.verdict).toBe("DETERMINED");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.smartActions[2].specific).toMatch(/pre-release|distributor|pitch/i);
+    expect(result.smartActions[2].specific).not.toMatch(/re-pitch|catalog momentum/i);
+  });
+
+  it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/example";
+    input.evidence.isrc = null;
+    input.evidence.releaseDate = null;
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_and_dsp";
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
+    expect(result.smartActions[2].specific).toMatch(/re-pitch|post-release|hook moment/i);
+    expect(result.smartActions[3].specific).toMatch(/catalog momentum|catalyst/i);
+  });
+
+  it("keeps audio-derived findings identical across PRE_RELEASE and POST_RELEASE contexts", () => {
+    const pre = structuredClone(fullAudioFixture) as any;
+    const post = structuredClone(fullAudioFixture) as any;
+    post.evidence.dspLink = "https://open.spotify.com/track/example";
+    post.evidence.isrc = null;
+    post.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    post.evidence.sourceCombination = "master_and_dsp";
+
+    const preResult = buildReconciledArIntelligence(pre);
+    const postResult = buildReconciledArIntelligence(post);
+    expect(preResult.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(postResult.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(postResult.vocalCadence).toEqual(preResult.vocalCadence);
+  });
+});
