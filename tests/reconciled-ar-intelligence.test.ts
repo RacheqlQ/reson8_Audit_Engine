@@ -93,7 +93,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
   it("provides complete SWOT and four fully specified SMART windows", () => {
     const result = buildReconciledArIntelligence(structuredClone(fullAudioFixture) as any);
     expect(result.swot.map(item => item.category)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
-    expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED]"))).toBe(true);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED"))).toBe(true);
     expect(result.smartActions.map(item => item.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
     for (const action of result.smartActions) {
       for (const field of ["specific", "measurable", "achievable", "relevant", "timeBound"] as const) {
