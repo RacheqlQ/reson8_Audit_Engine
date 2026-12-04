@@ -240,15 +240,73 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
     { category: "Threats", items: [gaps.length ? "Release identity and delivery diligence remains open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Unverified audience demand or commercial performance must not be used to justify spend, partner claims or forecast outcomes."] }
   ];
 }
-function buildSmartActions(release: ReleaseDateStatus, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"]): SmartAction[] {
-  const releaseAnchor = release.verdict === "DETERMINED" ? "the reconciled " + release.date + " release" : "the release date once independently reconciled";
+function buildSmartActions(
+  release: ReleaseDateStatus,
+  evidence: UnknownRecord,
+  signal: ReconciledArIntelligence["vocalCadence"],
+  marketing: MarketingContext
+): SmartAction[] {
+  const releaseAnchor = release.verdict === "DETERMINED"
+    ? "the reconciled " + release.date + " release"
+    : "the release date once independently reconciled";
   const gaps = releaseGaps(evidence);
-  const postRelease = release.verdict === "DETERMINED" && release.context === "POST-RELEASE";
+  const postRelease = marketing.lifecycle === "POST_RELEASE";
+  const identityGate = marketing.identityConfidence === "MATCHED"
+    ? "Use the matched DSP/ISRC record as the catalogue anchor; independently verify remaining fields."
+    : "Keep catalogue identity, ISRC mapping, version and release details visibly UNVERIFIED until reconciled.";
   return [
-    { window: "Days 1–14", specific: "Reconcile artist, track, version, album/EP, ISRC, UPC, label and release-date records against distributor and DSP source records.", measurable: "Record a source and outcome for 100% of the listed identity fields; leave unresolved fields explicitly open.", achievable: "Use the provider records already returned and request only missing distributor documentation.", relevant: "A stable recording/release identity is required before pitching, rights review or campaign attribution.", timeBound: "Complete the reconciliation log by day 14; current open fields: " + (gaps.join(", ") || "none recorded") + "." },
-    { window: "Days 15–30", specific: "Complete rights, ownership, approved-master, artwork and delivery checks for " + releaseAnchor + ".", measurable: "Attach dated evidence for each required gate and mark each gate verified or pending; do not use estimated completion.", achievable: "Assign one owner per missing document and escalate only unresolved items.", relevant: "Prevents external pitching or spend against an uncleared or incorrectly mapped release.", timeBound: "Close or formally hold each gate by day 30." },
-    { window: "Days 31–60", specific: postRelease ? "Re-frame the strongest human-confirmed hook moment, produce rights-approved short-form and visual cutdowns, and re-pitch the best-fit curator/lane targets using refreshed metadata, ISRC/UPC mapping and human-reviewed vocal/section windows." : "Human-review the inferred vocal-activity windows and provisional section changes; approve one excerpt for testing.", measurable: postRelease ? "Prepare 3 distinct hook-led cutdowns, verify 100% of available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 lane-matched targets; record responses and attributable results only." : "Record a human-review decision for the inferred vocal-activity windows and provisional section changes; confirm, revise or reject each section label.", achievable: "Use the submitted master and existing analysis; no stem-separation service or paid tooling is required.", relevant: "Turns provisional signal observations into verified arrangement guidance before pitching.", timeBound: "Complete the listening review and test log by day 60." },
-    { window: "Days 61–90", specific: postRelease ? "Compound catalog momentum with one approved catalyst drop (alternate visual, live/acoustic excerpt, remix/feature or creator activation), then re-pitch only the lanes showing documented response." : "Review the test, refresh only responsive curator/creator follow-ups and decide whether to continue, revise or pause the proposition.", measurable: postRelease ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable." : "Compare like-for-like source reports and document available saves, listeners, streams or conversions only when provider-sourced; list unavailable metrics separately.", achievable: "Use platform-native exports and the day-30 baseline; do not estimate missing results.", relevant: "Creates a defensible next-step decision for " + releaseAnchor + " without fabricating commercial performance.", timeBound: "Document the decision, owner and evidence still required by day 90." }
+    {
+      window: "Days 1–14",
+      specific: postRelease
+        ? "Audit the supplied DSP destination, catalogue availability, recording/version mapping and source-backed metadata. " + identityGate
+        : "Prepare the release record for distribution: confirm artist, track/version, ISRC, UPC, label, rights, approved master and target release date before delivery.",
+      measurable: postRelease
+        ? "Log the supplied DSP URL, lookup outcome and source for every identity field; record catalogue availability and any missing or conflicting fields without inferring performance."
+        : "Create a delivery checklist with a named source and owner for every required metadata and rights field; leave unknown values pending rather than inventing them.",
+      achievable: "Use the submitted master, supplied links and available provider/distributor records; do not require paid tooling or external audio workers.",
+      relevant: postRelease
+        ? "Establishes what is actually live and which catalogue facts can safely support post-release decisions."
+        : "Makes the recording release-ready without treating an absent DSP link as proof of online non-existence.",
+      timeBound: "Complete the relevant identity and readiness register by day 14; open fields: " + (gaps.join(", ") || "none recorded") + "."
+    },
+    {
+      window: "Days 15–30",
+      specific: postRelease
+        ? "Review live DSP presentation, metadata accuracy, approved artwork, credits, links and available source-attributed performance baselines; correct documented catalogue gaps."
+        : "Complete rights, ownership, approved-master, artwork, distributor delivery and metadata checks for " + releaseAnchor + "; prepare the EPK and platform-specific pitch materials.",
+      measurable: postRelease
+        ? "Record verified platform destinations and metadata corrections; capture dated baseline metrics only where provider reports are available and mark unavailable telemetry explicitly."
+        : "Attach dated evidence for each required gate, prepare platform-specific pitch copy and record submission deadlines; do not claim delivery or pitching is complete without evidence.",
+      achievable: "Assign one owner per missing document or correction and escalate only unresolved items.",
+      relevant: postRelease
+        ? "Improves the accuracy and discoverability of an existing catalogue entry without inventing placement or engagement."
+        : "Prevents premature pitching or spend against an uncleared or incorrectly mapped release.",
+      timeBound: "Close or formally hold each gate by day 30."
+    },
+    {
+      window: "Days 31–60",
+      specific: postRelease
+        ? "Re-frame the strongest human-confirmed hook moment, produce rights-approved short-form and visual cutdowns, and re-pitch best-fit curator/lane targets using verified metadata and human-reviewed vocal/section windows."
+        : "Complete the pre-release pitch and creator-seeding plan, confirm eligible submission routes and deadlines, and human-review inferred vocal-activity windows and provisional section changes before approving campaign excerpts.",
+      measurable: postRelease
+        ? "Prepare 3 distinct hook-led cutdowns, verify available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 lane-matched targets; record responses and attributable results only."
+        : "Document eligible submissions and deadlines for 5 lane-matched targets where available; record a human-listening decision for each proposed excerpt and track pitch/asset readiness.",
+      achievable: "Use the submitted master and existing analysis; no stem-separation service or paid tooling is required.",
+      relevant: "Turns provisional signal observations into human-approved creative and evidence-led campaign actions.",
+      timeBound: "Complete the campaign-readiness or post-release test log by day 60."
+    },
+    {
+      window: "Days 61–90",
+      specific: postRelease
+        ? "Compound documented catalogue momentum with one approved catalyst drop (alternate visual, live/acoustic excerpt, remix/feature or creator activation), then re-pitch only lanes showing documented response."
+        : "Execute the release-window campaign when delivery and rights gates are cleared: coordinate launch assets, creator activation and follow-up pitching; otherwise hold the release plan and close remaining blockers.",
+      measurable: postRelease
+        ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable."
+        : "Record delivery confirmation, pitch outcomes and campaign execution evidence; establish a dated post-release baseline only after provider data becomes available.",
+      achievable: "Use platform-native exports and approved campaign assets; do not estimate missing results.",
+      relevant: "Keeps pre-release work focused on a controlled launch and post-release work focused on verified catalogue growth.",
+      timeBound: "Document the decision, owner and evidence still required by day 90."
+    }
   ];
 }
 export function classifyMarketingContext(evidenceValue: unknown): MarketingContext {
@@ -289,6 +347,7 @@ export function buildReconciledArIntelligence(input: {
 }): ReconciledArIntelligence {
   const evidence = record(input.evidence), audio = record(input.sonicDna), assessment = record(input.assessment);
   const release = releaseDateStatus(evidence, input.generatedAt);
+  const marketingContext = classifyMarketingContext(evidence);
   const commercial = verifiedCommercialEvidence(evidence);
   const signal = signalHeuristics(audio);
   const conflicts = Array.isArray(record(evidence.reconciliation).conflicts) ? record(evidence.reconciliation).conflicts as unknown[] : [];
@@ -315,8 +374,12 @@ export function buildReconciledArIntelligence(input: {
     { question: "4. Which primary and adjacent genre lanes should be tested?", answer: "PROPOSED primary lane: " + genre + ". Treat this as a positioning hypothesis unless a provider-backed genre classification is present; test adjacent lanes against verified references rather than inventing taxonomy labels." },
     { question: "5. Which audience and territories should be targeted?", answer: "No audience or territory demand is established by audio descriptors alone. PROPOSED: select a small territory/curator test only after reviewing source-attributed listener geography or artist-owned audience data; record unknown territories as unverified." },
     { question: "6. What is the catalogue and release status?", answer: "Release date: " + release.verdict + " — " + release.date + " (" + release.context + "). " + (gaps.length ? "Open catalogue fields: " + gaps.join(", ") + "." : "No missing core catalogue fields were identified in the supplied record; verify all values against distributor records.") + (conflictText.length ? " Conflicts: " + conflictText.join("; ") + "." : "") },
-    { question: "7. What is the marketing and rollout proposition?", answer: "PROPOSED: prepare an approved, track-specific pitch pack and human-verified short-form excerpt, then test a limited curator/creator shortlist. Anchor timing to " + (release.verdict === "DETERMINED" ? release.date : "a release date that must first be reconciled") + "; report only attributable outcomes." },
-    { question: "8. What is the next decision trigger?", answer: "Proceed to external pitching only when recording identity, rights, delivery and approved-master checks are evidenced; then review source-attributed response data at day 30/60/90. Hold if a material identity conflict or rights gate remains open." }
+    { question: "7. What is the marketing and rollout proposition?", answer: marketingContext.lifecycle === "PRE_RELEASE"
+      ? "PRE-RELEASE · PROPOSED: prepare the distributor delivery plan, EPK, platform-specific pitch pack, eligible playlist submissions and launch creative. Anchor scheduling to a release date only when independently reconciled; no live catalogue or performance is assumed from audio alone."
+      : "POST-RELEASE · PROPOSED: audit the supplied DSP destination, correct verified catalogue metadata, strengthen live release presentation and test evidence-led playlist, creator and short-form growth opportunities. " + marketingContext.nextGate + " Report only attributable outcomes." },
+    { question: "8. What is the next decision trigger?", answer: marketingContext.lifecycle === "PRE_RELEASE"
+      ? "Proceed to distribution and pre-release pitching when recording identity, rights, delivery and approved-master checks are evidenced; then establish a provider-backed baseline after release."
+      : "Proceed with catalogue-specific promotion only to the extent supported by verified DSP identity and source evidence; keep unresolved identity, playlist placement and commercial metrics explicitly unverified." }
   ];
-  return { answers, releaseDate: release, marketingContext: classifyMarketingContext(evidence), marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal), smartActions: buildSmartActions(release, evidence, signal) };
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal), smartActions: buildSmartActions(release, evidence, signal, marketingContext) };
 }
