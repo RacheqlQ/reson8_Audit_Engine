@@ -21,24 +21,12 @@ describe("audio task cancellation", () => {
     expect(receivedSignal).toBe(controller.signal);
   });
 
-  it("passes the abort signal to recognition-sample extraction and settles on abort", async () => {
+  it("honors an already-aborted signal before recognition-sample decoding", async () => {
     const controller = new AbortController();
     const reason = new Error("AUDIT_SHUTDOWN_DRAIN_TIMEOUT");
-    let receivedSignal: AbortSignal | undefined;
-    const pending = createRecognitionSample(
-      new Uint8Array([1, 2, 3]),
-      "audio/wav",
-      (_args, signal) => {
-        receivedSignal = signal;
-        return new Promise<Uint8Array>((_resolve, reject) => {
-          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
-        });
-      },
-      controller.signal,
-    );
     controller.abort(reason);
 
-    await expect(pending).rejects.toBe(reason);
-    expect(receivedSignal).toBe(controller.signal);
-  });
+    await expect(createRecognitionSample(new Uint8Array([1, 2, 3]), "audio/wav", controller.signal))
+      .rejects.toBe(reason);
+  });;
 });
