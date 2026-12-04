@@ -20,7 +20,7 @@ export async function createRecognitionSample(
     .cut({ to: Math.min(30, decoded.duration) })
     .toMono()
     .resample(16_000);
-  const wav = await encodeAudio(sample, "wav", { bitDepth: 16, signal });
+  const wav = await encodeAudio(sample, "wav", { bitDepth: 16 });
   signal?.throwIfAborted();
   return wav;
 }
