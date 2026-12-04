@@ -86,22 +86,6 @@ function prepareAnalysisPcm(samples:Float32Array,sampleRate:number,channels:numb
  return {samples:mono,sampleRate:sampleRate/stride,durationSeconds};
 }
 
-/** Build a detached, bounded mono copy for the Sonic DNA worker while preserving the full-resolution source for vocal analysis. */
-export function preparePcmForWorker(
- samples:Float32Array,
- sampleRate:number,
- channels:number,
-):{samples:Float32Array;sampleRate:number;channels:1;durationSeconds:number} {
- const prepared=prepareAnalysisPcm(samples,sampleRate,channels);
- return {
-  samples:new Float32Array(prepared.samples),
-  sampleRate:prepared.sampleRate,
-  channels:1,
-  durationSeconds:prepared.durationSeconds,
- };
-}
-
-
 function emptyTempoEstimate(reason:string):TempoEstimate {
  return {
   bpm:null,topCandidateBpm:null,alternateTempo:null,confidence:null,method:"high_frequency_transient_autocorrelation",
