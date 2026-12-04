@@ -32,10 +32,12 @@ const frameCueContributions=Array.from({length:Math.floor(durationSeconds/.5)},(
  activeFamilies:["f0","formant","syllabic"],cues:cueContributions
 }));
 const vocalActivityIntervals=[
- {startSeconds:8.5,endSeconds:41.2,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
- {startSeconds:43,endSeconds:83.5,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
- {startSeconds:85,endSeconds:145.6,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
- {startSeconds:175,endSeconds:225.5,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"}
+ {startSeconds:10.5,endSeconds:51.2,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
+ {startSeconds:52.5,endSeconds:71.5,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
+ {startSeconds:72.5,endSeconds:92.5,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
+ {startSeconds:93.5,endSeconds:118.5,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
+ {startSeconds:134.5,endSeconds:154.5,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"},
+ {startSeconds:155.5,endSeconds:218.5,cueContributions,ruleFired:"VITERBI_VOICE_STATE_WITH_TWO_OR_MORE_CUE_FAMILIES"}
 ];
 const transitions=inferredSections.slice(1).map((section,index)=>({
  id:"T"+(index+1),timestampSeconds:section.startSeconds,fromLabel:inferredSections[index].label,toLabel:section.label,
