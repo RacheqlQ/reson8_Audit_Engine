@@ -192,7 +192,9 @@ if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))
 if(!page4.includes("INFERRED - PROVISIONAL LABELS")||!page4.includes("MIXED-MASTER ONLY")||!page4.includes("human-vocal identity remains unconfirmed"))throw new Error("Page 4 must explicitly qualify arrangement and mixed-master vocal estimates as inferred and provisional.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
 const vocalProvenanceCaption="MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.";
-const vocalProvenanceCount=philloFullText.split(vocalProvenanceCaption).length-1;
+const normalizedVocalProvenanceText=philloFullText.replace(/\\s+/g," ");
+const normalizedVocalProvenanceCaption=vocalProvenanceCaption.replace(/\\s+/g," ");
+const vocalProvenanceCount=normalizedVocalProvenanceText.split(normalizedVocalProvenanceCaption).length-1;
 if(vocalProvenanceCount<1)throw new Error("The report must state the mixed-master-only provisional analysis mode.");
 if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
