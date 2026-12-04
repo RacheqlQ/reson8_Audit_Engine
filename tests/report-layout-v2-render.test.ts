@@ -1549,3 +1549,47 @@ describe("Page 3 canonical vocal and transition metric line", () => {
     })).toBe("Transitions 0 detected · Coverage not available · Median register not available · 0 active intervals");
   });
 });
+
+
+describe("campaign identity reconciliation guard", () => {
+  it("removes unsupported reconciled release-detail claims and retains campaign actions", () => {
+    const input = {
+      evidence: {
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        album: "Thriller",
+        releaseDate: "1982-11-30",
+        isrc: "USSM19902992",
+      },
+      sonicDna: {},
+    } as any;
+    const copy = reportV2Render.sanitizeCampaignIdentityClaims(
+      "RECONCILED release details confirm the Thriller release date 1982-11-30. Continue with rights-approved visual assets and a human-reviewed curator shortlist.",
+      input,
+    );
+    expect(copy).not.toMatch(/RECONCILED release details|confirm the Thriller release date|1982-11-30/i);
+    expect(copy).toContain("rights-approved visual assets");
+    expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe(
+      "Release details remain subject to independent source reconciliation.",
+    );
+  });
+
+  it("does not add an unresolved-identity caveat when the critical identity fields are cross-checked", () => {
+    const input = {
+      evidence: {
+        artist: "Artist",
+        title: "Track",
+        album: "Album",
+        releaseDate: "2025-01-01",
+        isrc: "USAAA2500001",
+        upc: "123456789012",
+        label: "Label",
+        reconciliation: {
+          reconciledFields: ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe("");
+  });
+});
