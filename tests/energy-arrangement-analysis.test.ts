@@ -112,6 +112,16 @@ describe("energy-first arrangement analysis", () => {
     expect(result.sections.some(section => section.label === "Verse 1")).toBe(false);
   });
 
+  it("reports a bounded provisional median register when candidate F0 windows exist", () => {
+    const windows = windowsForTrack(72, [-27, -19, -10, -19, -10, -26])
+      .map(window => ({ ...window, f0Hz: 220 }));
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    expect(result.vocalSummary.medianRegisterHz).toBe(220);
+    expect(result.vocalSummary.provenanceNote).not.toMatch(/register estimate is unavailable/i);
+    expect(result.vocalSummary.provenanceNote).toMatch(/70.?500 Hz/i);
+    expect(result.vocalSummary.provenanceNote).toMatch(/provisional/i);
+  });
+
   it("keeps vocal-band coverage explicitly provisional and independent of arrangement role scoring", () => {
     const result = analyzeEnergyFirstArrangement(
       windowsForTrack(72, [-27, -19, -10, -19, -10, -26]), 72, []
