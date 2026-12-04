@@ -6,7 +6,7 @@
   "genre": "Afrobeats / Afro-Soul / R&B",
   "structureType": "verse-chorus-bridge",
   "durationSec": 248,
-  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingBasis": "Section order from the cited lyric-section map; normalized timing is approximated from the synced LRC refrain/verse handoffs.",
   "timingConfidence": "medium",
   "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
   "sections": [
@@ -21,46 +21,46 @@
     {
       "role": "Verse",
       "startRatio": 0.073,
-      "endRatio": 0.286,
+      "endRatio": 0.298,
       "relativeEnergy": 0.53,
       "energySlope": 0.03,
       "recurrenceGroup": "B"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.286,
-      "endRatio": 0.371,
+      "startRatio": 0.298,
+      "endRatio": 0.386,
       "relativeEnergy": 0.76,
       "energySlope": 0.12,
       "recurrenceGroup": "C"
     },
     {
       "role": "Verse",
-      "startRatio": 0.371,
-      "endRatio": 0.516,
+      "startRatio": 0.386,
+      "endRatio": 0.538,
       "relativeEnergy": 0.58,
       "energySlope": 0.02,
       "recurrenceGroup": "D"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.516,
-      "endRatio": 0.605,
+      "startRatio": 0.538,
+      "endRatio": 0.63,
       "relativeEnergy": 0.77,
       "energySlope": 0.08,
       "recurrenceGroup": "C"
     },
     {
       "role": "Bridge",
-      "startRatio": 0.605,
-      "endRatio": 0.79,
+      "startRatio": 0.63,
+      "endRatio": 0.769,
       "relativeEnergy": 0.66,
       "energySlope": 0.02,
       "recurrenceGroup": "E"
     },
     {
       "role": "Final Chorus",
-      "startRatio": 0.79,
+      "startRatio": 0.769,
       "endRatio": 0.89,
       "relativeEnergy": 0.84,
       "energySlope": 0.12,
@@ -76,7 +76,7 @@
     }
   ],
   "grooveTraits": "Laid-back Afrobeats sway with syncopated percussion, rounded bass, offbeat guitar/keyboard figures and spacious vocal phrasing; energy remains warm and steady with a stronger repeated hook.",
-  "transitionNotes": "Lyric section map identifies intro, Tems verse, chorus, Wizkid verse, chorus, shared bridge, shared final chorus and outro. LRC timestamps support intro/verse/chorus handoffs; ratio boundaries are approximate.",
+  "transitionNotes": "The LRC places the opening verse before the hook at about 1:11, the second verse after the first hook, the next hook around 2:08, a shared bridge around 2:30 and the final hook around 3:03. The tail includes a final vocal refrain/ad-lib section; remaining ratios are rounded estimates.",
   "sourceEvidence": [
     {
       "url": "https://lyricsweb.com/song/wizkid/wizkid-essence",
@@ -84,7 +84,7 @@
     },
     {
       "url": "https://www.lyricdown.com/lrc/wizkid-tems-essence-feat-tems-1005384",
-      "description": "Synced lyric timestamps corroborate intro through verse/chorus/verse/chorus transitions."
+      "description": "Synced LRC provides timestamped refrain and verse handoffs for the original Wizkid/Tems version."
     }
   ]
 }
