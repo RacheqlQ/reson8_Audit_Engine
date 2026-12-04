@@ -1,0 +1,8 @@
+alias_id,genre_id,alias,language_code,script,alias_type,scope_or_context,source_ids,status,notes
+alias:afrobeat-spelling,gen:afrobeat,Afro-beat,en,Latn,orthographic_variant,general,src:musicbrainz-genres,candidate,Do not merge with Afrobeats
+alias:juju-diacritic,gen:juju,Jùjú,yo,Latn,endonym_or_local_form,Nigeria,src:musicbrainz-genres,candidate,Confirm orthography with specialist sources
+alias:apala-diacritic,gen:apala,Àpàlà,yo,Latn,endonym_or_local_form,Nigeria,src:musicbrainz-genres,candidate,Confirm tone marking and orthography
+alias:kompa-spelling,gen:kompa,Compas,ht,Latn,orthographic_variant,Haiti,src:musicbrainz-genres,candidate,Confirm usage and historical context
+alias:forro-spelling,gen:forro,Forró,pt,Latn,diacritic_variant,Brazil,src:musicbrainz-genres,candidate,
+alias:waiata-maori,gen:maori-waiata,Waiata,mi,Latn,preferred_local_term,Aotearoa New Zealand,src:musicbrainz-genres,candidate,Very broad term; contextual subtype needed
+alias:rai-french,gen:rai,Raï,fr,Latn,transliteration_variant,Algeria,src:musicbrainz-genres,candidate,Use alongside locally preferred terminology after review
