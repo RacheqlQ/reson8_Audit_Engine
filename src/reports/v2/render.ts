@@ -1127,8 +1127,8 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   if(index===1){
    const arrangementSource=mergedVocalArrangementSource(input);
    const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
-   if(hasUsableArrangementSequence(sections))answer="INFERRED - PROVISIONAL LABELS. Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
-   else answer="INFERRED - PROVISIONAL LABELS. Arrangement roles are abstained or unavailable; no normalized macro sequence is claimed. "+answer;
+   if(hasUsableArrangementSequence(sections))answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
+   else answer="INFERRED - PROVISIONAL LABELS: Arrangement roles are abstained or unavailable; no normalized macro sequence is claimed. "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===5?92:86;
