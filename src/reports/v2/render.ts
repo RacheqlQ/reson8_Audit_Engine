@@ -1919,7 +1919,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
- page.drawText("VOCAL-BAND ACTIVITY · INFERRED - PROVISIONAL LABELS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
+ page.drawText("VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
  const vocalMetrics=hasCanonicalBandProxy?"Coverage "+coverageText+" · Median register "+registerText+" · "+bandProxyIntervals.length+" active intervals":"Legacy cue coverage "+coverageText+" · Register "+registerText+" · "+intervals.length+" cue intervals";
  const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,3.45);
