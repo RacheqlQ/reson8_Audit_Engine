@@ -3,14 +3,14 @@ import { Audio as AudioBox, encode as encodeAudio } from "audiobox";
 import { createAudioDecoder, MAX_DECODED_PCM_BYTES, parseEbur128Summary, parseFloatPcmWav, validateDecodedPcmSize } from "../src/audio/decoder.js";
 
 describe("audio decoder", () => {
-  it("accepts the exact 256 MiB decoded PCM boundary", () => {
+  it("accepts the exact 192 MiB decoded PCM boundary", () => {
     expect(() => validateDecodedPcmSize(MAX_DECODED_PCM_BYTES)).not.toThrow();
   });
 
-  it("rejects decoded PCM above 256 MiB and invalid byte counts", () => {
-    expect(() => validateDecodedPcmSize(MAX_DECODED_PCM_BYTES + 4)).toThrow("Decoded audio exceeds the 256 MiB PCM limit");
-    expect(() => validateDecodedPcmSize(-1)).toThrow("Decoded audio exceeds the 256 MiB PCM limit");
-    expect(() => validateDecodedPcmSize(Number.POSITIVE_INFINITY)).toThrow("Decoded audio exceeds the 256 MiB PCM limit");
+  it("rejects decoded PCM above 192 MiB and invalid byte counts", () => {
+    expect(() => validateDecodedPcmSize(MAX_DECODED_PCM_BYTES + 4)).toThrow("Decoded audio exceeds the 192 MiB PCM limit");
+    expect(() => validateDecodedPcmSize(-1)).toThrow("Decoded audio exceeds the 192 MiB PCM limit");
+    expect(() => validateDecodedPcmSize(Number.POSITIVE_INFINITY)).toThrow("Decoded audio exceeds the 192 MiB PCM limit");
   });
   it("decodes audio into mono 44.1kHz float PCM and reports duration", async () => {
     const decoder = createAudioDecoder(async () => {
