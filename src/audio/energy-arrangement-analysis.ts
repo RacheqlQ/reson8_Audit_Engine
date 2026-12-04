@@ -139,16 +139,17 @@ function similarity(left: number[], right: number[]): number {
 }
 function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWindow[]): EnergyArrangementResult {
   const meanRmsDb = mean(windows.map(window => window.rmsDbfs));
+  const vocalSummary = buildVocalSummary(windows, duration);
   const section: CanonicalArrangementSection = {
     id: "S1", role: "Section", displayLabel: "Section 1", index: 1, label: "Section 1",
     startSeconds: 0, endSeconds: duration, durationSec: duration, meanRmsDb, meanRmsDbfs: meanRmsDb,
-    relativeEnergy: 0.5, energySlope: 0, recurrenceCluster: 0, vocalLikeCoverage: 0,
+    relativeEnergy: 0.5, energySlope: 0, recurrenceCluster: 0, vocalLikeCoverage: vocalSummary.coverageRatio,
     provisional: true, abstained: true, ruleFired: "ENERGY_CONTRAST_BELOW_MINIMUM", confidence: 0.25, status: "ABSTAINED",
     reason: "Flat/degenerate energy profile or duration below 12 seconds; musical role deliberately withheld."
   };
   return {
     status: "ABSTAINED", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: duration, dynamicRangeDb,
-    sections: [section], transitions: [], vocalSummary: buildVocalSummary(windows, duration), contourPoints: [],
+    sections: [section], transitions: [], vocalSummary, contourPoints: [],
   };
 }
 function buildVocalSummary(windows: AnalysisWindow[], duration: number): EnergyArrangementResult["vocalSummary"] {
