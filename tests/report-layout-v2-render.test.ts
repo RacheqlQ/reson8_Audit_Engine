@@ -1573,6 +1573,12 @@ describe("campaign identity reconciliation guard", () => {
       "Release details remain subject to independent source reconciliation.",
       input,
     )).toBe("Release details remain subject to independent source reconciliation.");
+    const absence = reportV2Render.sanitizeCampaignIdentityClaims(
+      "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching. A cross-checked ISRC is present and verified.",
+      input,
+    );
+    expect(absence).toContain("No cross-checked ISRC is present in the supplied records");
+    expect(absence).not.toContain("A cross-checked ISRC is present and verified");
     expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe(
       "Release details remain subject to independent source reconciliation.",
     );
