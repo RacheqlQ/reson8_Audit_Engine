@@ -1219,7 +1219,7 @@ function buildArIntelligence(input: AuditReportInput) {
   });
  }
  if(finite(vocalSummary.coverageRatio)&&!finite(vocalArrangementAnalysis.vocalPresencePct)){
-  vocalArrangementAnalysis.vocalPresencePct=clamp(vocalSummary.coverageRatio*100,0,100);
+  vocalArrangementAnalysis.vocalPresencePct=Math.max(0,Math.min(100,vocalSummary.coverageRatio*100));
  }
  if(finite(vocalSummary.medianRegisterHz)&&!finite(vocalArrangementAnalysis.vocalMedianF0Hz)){
   vocalArrangementAnalysis.vocalMedianF0Hz=vocalSummary.medianRegisterHz;
