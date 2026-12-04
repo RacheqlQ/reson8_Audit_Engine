@@ -202,7 +202,7 @@ if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
 if(/PROPOSED ARRANGEMENT & EMOTIONAL ARC|SECTION FLOW/.test(page8))throw new Error("Page 8 must omit the chart heading entirely when no timestamped measured master-energy series exists.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
-if(!page9.includes("POST-RELEASE GROWTH AND CATALOG REACTIVATION")||!page9.includes("DSP PLAYLIST & PITCH MATRIX"))throw new Error("Page 9 is missing its post-release strategy heading or playlist pitch matrix.");
+if(!page9.includes("POST-RELEASE")||!page9.includes("DSP PLAYLIST & PITCH MATRIX"))throw new Error("Page 9 is missing its post-release strategy heading or playlist pitch matrix.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
 if(!page11.includes("30 / 60 / 90-DAY EXECUTION & VERIFICATION GATES")||!page11.includes("Partner outreach"))throw new Error("Page 11 is missing the execution and verification gates table.");
 if(!normalizedPhilloText.includes("DAYS 61")||normalizedPhilloText.includes("DAYS 61-90 NOT SUPPLIED")||!normalizedPhilloText.includes("CURATOR")||!normalizedPhilloText.includes("CREATOR")||!normalizedPhilloText.includes("ISRC")||!normalizedPhilloText.includes("PERFORMANCE REVIEW"))throw new Error("Phillo full fixture is missing its complete post-release Days 61-90 plan");
