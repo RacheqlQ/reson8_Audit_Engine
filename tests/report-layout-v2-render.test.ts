@@ -25,9 +25,9 @@ describe("cover and identity reconciliation consistency", () => {
   });
 
   it("prints a release date on the cover only when the reconciled verdict is determined", () => {
-    const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30",
-      fieldStatus: { releaseDate: "Cross-checked by independent sources" },
-      fieldProvenance: { releaseDate: "MusicBrainz + Discogs" } }, sonicDna: {} } as any;
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     expect(buildCoverReleaseDateLabel(input)).toMatch(/1982-11-30.*DETERMINED/);
   });
 });
