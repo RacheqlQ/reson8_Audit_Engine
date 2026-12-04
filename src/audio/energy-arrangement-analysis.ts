@@ -87,7 +87,7 @@ export function loadReferenceArrangementCorpus(directory = resolve(process.cwd()
   return manifests;
 }
 function matchingReferences(references: ReferenceArrangementManifest[], genreHint?: string): ReferenceArrangementManifest[] {
-  if (!genreHint?.trim()) return [];
+  if (!genreHint?.trim()) return references; // Broad, low-weight corpus prior when the audit has no genre hint.
   const tokens = genreHint.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   return references.filter(reference => {
     const genre = reference.genre.toLowerCase();
@@ -111,7 +111,6 @@ function similarity(left: number[], right: number[]): number {
   return clamp(left.reduce((sum, value, index) => sum + value * right[index]!, 0));
 }
 function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWindow[]): EnergyArrangementResult {
-  const meanRms = mean(windows.map(window => window.rmsDbfs));
   return {
     status: "ABSTAINED", dynamicRangeDb,
     sections: [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: duration, provisional: true,
@@ -167,12 +166,13 @@ export function analyzeEnergyFirstArrangement(
   const radius = Math.max(2, Math.round(3 / step)), low = windows.map(window => window.lowBandRatio ?? window.spectralBandEnergy?.[0] ?? 0);
   const flux = movingAverage(windows.map(window => Math.max(0, window.spectralFlux)), Math.max(1, Math.round(.25 / step)));
   const candidates: Array<{ index: number; score: number }> = [];
+  const fluxP95 = Math.max(1e-6, quantile(flux, .95));
   const novelty: number[] = new Array(windows.length).fill(0);
   for (let index = radius; index < windows.length - radius; index++) {
     const beforeEnergy = mean(smooth.slice(index - radius, index)), afterEnergy = mean(smooth.slice(index, index + radius));
     const beforeLow = mean(low.slice(index - radius, index)), afterLow = mean(low.slice(index, index + radius));
     const localFlux = flux[index]!;
-    const fluxScale = Math.max(1e-6, quantile(flux, .95));
+    const fluxScale = Math.max(1e-6, fluxP95);
     novelty[index] = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
       .24 * clamp(Math.abs(afterLow - beforeLow) / .25) + .28 * clamp(localFlux / fluxScale);
   }
@@ -189,7 +189,10 @@ export function analyzeEnergyFirstArrangement(
   const merged = [boundaries[0]!];
   for (let index = 1; index < boundaries.length; index++) {
     const previous = merged[merged.length - 1]!;
-    if (boundaries[index]! - previous < MIN_SECTION_SECONDS && index < boundaries.length - 1) continue;
+    if (boundaries[index]! - previous < MIN_SECTION_SECONDS) {
+      if (index === boundaries.length - 1 && merged.length > 1) merged[merged.length - 1] = duration;
+      continue;
+    }
     merged.push(boundaries[index]!);
   }
   if (merged.length < 3) return abstained(duration, dynamicRangeDb, windows);
@@ -199,8 +202,7 @@ export function analyzeEnergyFirstArrangement(
     const segmentWindows = windows.filter(window => window.startSeconds < end && window.endSeconds > start);
     return { start, end, ...profile, vector: frameVector(segmentWindows), relativeEnergy: 0, cluster: -1 };
   });
-  const energies = raw.map(segment => segment.meanDb);
-  raw.forEach(segment => { segment.relativeEnergy = raw.length <= 1 ? .5 : raw.filter(other => other.meanDb <= segment.meanDb).length / (raw.length - 1); });
+  raw.forEach(segment => { segment.relativeEnergy = raw.length <= 1 ? .5 : (raw.filter(other => other.meanDb <= segment.meanDb).length - 1) / (raw.length - 1); });
   let nextCluster = 0;
   for (let index = 0; index < raw.length; index++) {
     if (raw[index]!.cluster >= 0) continue;
