@@ -12,7 +12,6 @@ export async function createRecognitionSample(
       maxDecodedBytes: MAX_DECODED_PCM_BYTES,
       maxDurationSeconds: 8 * 60,
     },
-    signal,
   });
   if (decoded.frames <= 0) throw new Error("Audio stream contains no samples");
 
