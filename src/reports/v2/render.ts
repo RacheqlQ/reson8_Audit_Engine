@@ -2405,6 +2405,13 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      arrangementContourRendered=true;
     }
    }
+   if(spec.title==="Measurement provenance and confidence"&&spec.lines?.length){
+    const body=spec.lines.filter(line=>line.trim());
+    if(body.length){
+     const h=card(page,M,y,W-2*M,"Measurement status and source limits",body,fonts,{accent:C.gold,compact:true});
+     y-=h+6;
+    }
+   }
    if(spec.title==="Comparable lanes and listening references"&&!arrangementContourRendered){
     const barHeight=drawProposedArrangementBar(page,y,fonts,input);
     y-=barHeight+5;
