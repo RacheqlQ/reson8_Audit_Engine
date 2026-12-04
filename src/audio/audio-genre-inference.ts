@@ -54,7 +54,7 @@ export function inferAudioGenreFamily(
   const tempo = tempoReliable ? bpm! : null;
   const tempoSupport = (low: number, high: number) => tempo === null ? 0.35 : inRange(tempo, low, high) ? 1 : 0.15;
 
-  const candidates: AudioGenreCandidate[] = [
+  const candidates = ([
     {
       label: "Electronic/Dance",
       score: score(
@@ -123,7 +123,7 @@ export function inferAudioGenreFamily(
         ...(centroid <= 2500 ? ["Moderate spectral brightness"] : []),
       ],
     },
-  ].sort((a, b) => b.score - a.score);
+  ] satisfies AudioGenreCandidate[]).sort((a, b) => b.score - a.score);
 
   const first = candidates[0]!;
   const second = candidates[1]!;
