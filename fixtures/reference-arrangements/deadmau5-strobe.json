@@ -4,7 +4,7 @@
   "title": "Strobe",
   "artist": "deadmau5",
   "genre": "Progressive House / Instrumental",
-  "structureType": "progressive-build-breakdown-drop",
+  "structureType": "progressive-arch-form-build-central-module-return",
   "durationSec": 637,
   "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
   "timingConfidence": "medium",
@@ -13,54 +13,62 @@
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.322,
-      "relativeEnergy": 0.22,
-      "energySlope": 0.05,
+      "endRatio": 0.3218210361067504,
+      "relativeEnergy": 0.18,
+      "energySlope": 0.12,
       "recurrenceGroup": "A"
     },
     {
       "role": "Instrumental",
-      "startRatio": 0.322,
-      "endRatio": 0.357,
-      "relativeEnergy": 0.34,
-      "energySlope": 0.12,
+      "startRatio": 0.3218210361067504,
+      "endRatio": 0.3563579277864992,
+      "relativeEnergy": 0.28,
+      "energySlope": 0.18,
       "recurrenceGroup": "B"
     },
     {
       "role": "Pre-Chorus",
-      "startRatio": 0.357,
-      "endRatio": 0.53,
-      "relativeEnergy": 0.47,
-      "energySlope": 0.1,
+      "startRatio": 0.3563579277864992,
+      "endRatio": 0.5290423861852434,
+      "relativeEnergy": 0.48,
+      "energySlope": 0.22,
       "recurrenceGroup": "C"
     },
     {
       "role": "Instrumental",
-      "startRatio": 0.53,
-      "endRatio": 0.871,
+      "startRatio": 0.5290423861852434,
+      "endRatio": 0.8744113029827315,
       "relativeEnergy": 0.82,
-      "energySlope": 0.04,
+      "energySlope": 0.02,
       "recurrenceGroup": "D"
     },
     {
-      "role": "Breakdown",
-      "startRatio": 0.871,
-      "endRatio": 0.947,
-      "relativeEnergy": 0.38,
-      "energySlope": -0.14,
+      "role": "Pre-Chorus",
+      "startRatio": 0.8744113029827315,
+      "endRatio": 0.9262166405023547,
+      "relativeEnergy": 0.54,
+      "energySlope": 0.2,
       "recurrenceGroup": "E"
     },
     {
-      "role": "Outro",
-      "startRatio": 0.947,
-      "endRatio": 1,
-      "relativeEnergy": 0.26,
-      "energySlope": -0.42,
+      "role": "Instrumental",
+      "startRatio": 0.9262166405023547,
+      "endRatio": 0.9497645211930926,
+      "relativeEnergy": 0.3,
+      "energySlope": -0.1,
       "recurrenceGroup": "F"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.9497645211930926,
+      "endRatio": 1,
+      "relativeEnergy": 0.2,
+      "energySlope": -0.28,
+      "recurrenceGroup": "G"
     }
   ],
   "grooveTraits": "Long-form progressive-house development; arpeggiated harmonic layers and gradual timbral density precede full kick/bass arrival; large breakdown removes low-end before the climactic return.",
-  "transitionNotes": "Academic formal outline identifies ambient opening, transition at 3:25, preparatory build at 3:47, central module/drop at 5:37, second preparatory/breakdown module at 9:17, transition at 9:50 and ambient outro at 10:05. The drop is represented as an Instrumental climax because the canonical role vocabulary has no dedicated Drop role.",
+  "transitionNotes": "Richard Cohn's formal outline gives an arch form: ambient opening to transition at 3:25, preparatory module at 3:47, central module at 5:37, second preparatory module at 9:17, transition at 9:50, then ambient ending at 10:05. The 10:37 duration is the album-length reference version. The central module is an instrumental climax; the return preparatory module is retained rather than being collapsed into the breakdown. Ratios are normalized from the cited timestamps and duration.",
   "sourceEvidence": [
     {
       "url": "https://mtosmt.org/issues/mto.16.22.2/cohn_examples.pdf",
