@@ -1733,8 +1733,12 @@ export function analyzeVocalArrangement(
     section.perturbationAgreementScore=perturbationAgreement.score;
     section.confidence=Number(((section.confidence??.25)*perturbationAgreement.score).toFixed(2));
     if(perturbationAgreement.score<.75||section.confidence<.55){
-     section.label="Section "+section.index;section.ruleFired="PERTURBATION_AGREEMENT_BELOW_THRESHOLD";
-     section.status="ABSTAINED";section.reason="Feature perturbation agreement "+Math.round(perturbationAgreement.score*100)+"% is below the provisional label threshold.";
+     section.label="Section "+section.index;
+     section.ruleFired=perturbationAgreement.score<.75?"PERTURBATION_AGREEMENT_BELOW_THRESHOLD":"ROLE_CONFIDENCE_BELOW_THRESHOLD";
+     section.status="ABSTAINED";
+     section.reason=perturbationAgreement.score<.75
+      ?"Feature perturbation agreement "+Math.round(perturbationAgreement.score*100)+"% is below the 75% stability threshold."
+      :"Role evidence confidence "+Math.round(section.confidence*100)+"% is below the 55% provisional-label threshold.";
     }
    }
   }
