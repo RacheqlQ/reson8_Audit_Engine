@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -17,6 +17,21 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+describe("cover and identity reconciliation consistency", () => {
+  it("does not print an unconfirmed release date on Page 1 when Page 2 marks it unconfirmed", () => {
+    const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30" }, sonicDna: {} } as any;
+    expect(buildIdentityReconciliationRows(input).find(row => row.field === "Release date")?.status).toBe("Unconfirmed");
+    expect(buildCoverReleaseDateLabel(input)).toBe("Unconfirmed / unavailable");
+  });
+
+  it("prints a release date on the cover only when the reconciled verdict is determined", () => {
+    const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30",
+      fieldStatus: { releaseDate: "Cross-checked by independent sources" },
+      fieldProvenance: { releaseDate: "MusicBrainz + Discogs" } }, sonicDna: {} } as any;
+    expect(buildCoverReleaseDateLabel(input)).toMatch(/1982-11-30.*DETERMINED/);
+  });
+});
+
 describe("Page 3 timestamp and transition ledger formatting", () => {
   it("formats every timeline timestamp as mm:ss", () => {
     expect(formatSnapshotTime(2)).toBe("0:02");
