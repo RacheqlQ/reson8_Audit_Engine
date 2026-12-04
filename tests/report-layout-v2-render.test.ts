@@ -528,7 +528,7 @@ describe("Phillo report prose normalization", () => {
     const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect([...positioning, ...swot].join(" ")).not.toContain("...");
     expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
-    expect(vocal).toMatch(/Vocal-like activity spans 41\.4%/i);
+    expect(vocal).toMatch(/Vocal-band activity coverage is 41\.4%/i);
     expect(vocal).toMatch(/median register estimate is 175 Hz \(F3\)/i);
     expect(vocal).not.toMatch(/stereo master|inferred from uploaded master/i);
     const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
@@ -1084,7 +1084,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
     expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
-    expect(vocalLine).toContain("Vocal-like activity spans 34.0%");
+    expect(vocalLine).toContain("Vocal-band activity coverage is 34.0%");
     expect(vocalLine).toContain("218.5 Hz");
     expect(vocalLine).toContain("00:12–00:50");
     expect(vocalLine).not.toContain("95.0%");
