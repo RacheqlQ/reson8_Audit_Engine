@@ -1134,10 +1134,10 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const hasCanonicalModel=typeof canonicalModel.status==="string";
  const cueEvidenceAvailable=hasCanonicalModel?canonicalModel.status!=="UNAVAILABLE"&&finite(canonicalSummary.coverageRatio)&&canonicalSummary.coverageRatio>=0&&canonicalSummary.coverageRatio<=1:hasPersistedVocalCueEvidence(vocalForCues);
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))&&!cueEvidenceAvailable)return "MASTER AUDIO NOT SUPPLIED: Vocal-band activity, register and arrangement metrics are unavailable."; 
- const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-band activity coverage is "+signal.vocalPresencePct.toFixed(1)+"%; human-vocal identity remains unconfirmed.":"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-band activity was not established from the supplied signal; human-vocal identity remains unconfirmed."; 
- const canonicalRegister=canonicalSummary.medianRegisterHz; const registerHz=hasCanonicalModel?finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:null:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=hasCanonicalModel?(Number.isInteger(hz)?String(hz):hz.toFixed(1)):String(Math.round(hz));return "INFERRED - PROVISIONAL candidate median register estimate is "+formattedHz+" Hz ("+note+"); mixed-master pitch may be instrumental and human-vocal identity remains unconfirmed."})():"";
+ const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS: Vocal-band activity coverage is "+signal.vocalPresencePct.toFixed(1)+"%; human-vocal identity remains unconfirmed.":"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS: Vocal-band activity was not established from the supplied signal; human-vocal identity remains unconfirmed."; 
+ const canonicalRegister=canonicalSummary.medianRegisterHz; const registerHz=hasCanonicalModel?finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:null:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=hasCanonicalModel?(Number.isInteger(hz)?String(hz):hz.toFixed(1)):String(Math.round(hz));return "INFERRED - PROVISIONAL LABELS: candidate median register estimate is "+formattedHz+" Hz ("+note+"); mixed-master pitch may be instrumental and human-vocal identity remains unconfirmed."})():"";
  const activeIntervals=signal.vocalActivityIntervals;
- const phraseLine=activeIntervals.length?"INFERRED - PROVISIONAL active mixed-master intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
+ const phraseLine=activeIntervals.length?"INFERRED - PROVISIONAL LABELS: active mixed-master intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
@@ -1773,7 +1773,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
- const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":(hasCueEvidence||hasCanonicalBandProxy)?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL":"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
+ const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":(hasCueEvidence||hasCanonicalBandProxy)?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS":"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
  page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,4.8)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:4.8,font:fonts.bold,color:C.white});
  const headingY=top-44;
@@ -1919,7 +1919,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
- page.drawText("VOCAL-BAND ACTIVITY · PROVISIONAL",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
+ page.drawText("VOCAL-BAND ACTIVITY · INFERRED - PROVISIONAL LABELS",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
  const vocalMetrics=hasCanonicalBandProxy?"Coverage "+coverageText+" · Median register "+registerText+" · "+bandProxyIntervals.length+" active intervals":"Legacy cue coverage "+coverageText+" · Register "+registerText+" · "+intervals.length+" cue intervals";
  const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,3.45);
@@ -2002,7 +2002,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("MIXED-MASTER ONLY · INFERRED - PROVISIONAL. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText("MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
@@ -2021,7 +2021,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
   // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
-  page.drawText("REGISTER ESTIMATE · INFERRED - PROVISIONAL",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
+  page.drawText("REGISTER ESTIMATE · INFERRED - PROVISIONAL LABELS",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
   page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
   if(low!==null&&high!==null){
    const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
