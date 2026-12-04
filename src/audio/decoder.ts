@@ -13,7 +13,7 @@ export interface AudioDecoder {
   decode(bytes: Uint8Array, signal?: AbortSignal): Promise<DecodedAudio>;
 }
 
-export const MAX_DECODED_PCM_BYTES = 256 * 1024 * 1024;
+export const MAX_DECODED_PCM_BYTES = 192 * 1024 * 1024;
 
 export function validateDecodedPcmSize(pcmBytes: number): void {
   if (!Number.isSafeInteger(pcmBytes) || pcmBytes < 0 || pcmBytes > MAX_DECODED_PCM_BYTES) {
