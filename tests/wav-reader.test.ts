@@ -27,6 +27,11 @@ describe("in-process WAV decoder", () => {
     expect(decoded.samples[2]).toBeCloseTo(-.5, 3);
   });
 
+  it("checks decoded PCM memory against the fixed budget before allocating samples", () => {
+    expect(() => decodeWav(wav16([0, .5, -.5, .99]), 4))
+      .toThrow("Decoded audio exceeds the 256 MiB PCM limit");
+  });
+
   it("reads an ignored local reference WAV by path", () => {
     const directory = mkdtempSync(join(tmpdir(), "reson8-wav-"));
     try {
