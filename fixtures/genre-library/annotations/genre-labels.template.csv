@@ -1,0 +1,2 @@
+track_id,version_id,label_level,label,role,label_status,confidence_0_to_1,annotator_or_source,source_type,evidence_note,created_at_utc
+replace-track-id,v1,primary,Electronic/Dance,primary,provisional,0.8,replace-annotator,human_listening,Describe audible evidence,2026-12-04T00:00:00Z
