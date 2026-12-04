@@ -407,6 +407,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         message === "Audio duration exceeds the 8-minute limit" ||
         message === "Audio stream contains no samples" ||
         message === "Audio stream could not be decoded to validate its duration" ||
+        message === "Audio decoded size exceeds the in-process memory limit" ||
         message === "Audio duration could not be determined" ||
         message === "DSP URL must use HTTPS" ||
         message === "DSP URL must not contain credentials" ||
