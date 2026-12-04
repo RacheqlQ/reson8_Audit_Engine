@@ -161,7 +161,7 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
         }))
       : [];
   if (canonicalAvailable && finite(canonicalSummary.coverageRatio)) {
-    findings.push("Mixed-master vocal-band activity coverage: " + vocalPresencePct!.toFixed(1) + "% (INFERRED - PROVISIONAL; not confirmed human vocals).");
+    findings.push("INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is " + vocalPresencePct!.toFixed(1) + "%; human-vocal identity is not confirmed.");
     const note = text(canonicalSummary.provenanceNote);
     if (note) findings.push(note);
   }
@@ -207,7 +207,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const risks = list(assessment.risks).filter(cleanPlaceholder).slice(0, 3);
   const gaps = releaseGaps(evidence);
   const vocalActivitySummary = signal.vocalPresencePct !== null
-    ? "Vocal-like activity spans " + signal.vocalPresencePct.toFixed(1) + "% of the arrangement; this mixed-master signal proxy is not proof of human vocals."
+    ? "INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is " + signal.vocalPresencePct.toFixed(1) + "%; this signal proxy is not proof of human vocals."
     : null;
   const measuredSignal = [vocalActivitySummary, ...signal.findings.filter(line =>
     !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|F0 candidates:|Signal-active intervals:|Provisional arrangement:|Detected transition markers:/i.test(line)
