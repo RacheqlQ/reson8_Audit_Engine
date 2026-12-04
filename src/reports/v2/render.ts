@@ -1424,7 +1424,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ?["Comparator status: NOT CALCULATED — no source-backed comparable-lane hypothesis or reference was supplied; no match is asserted."]:[]
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
-    paragraph("ISRC-anchored catalogue coverage",(()=>{
+    paragraph("Catalogue identity coverage",(()=>{
       const identity=rec(input.evidence),isrc=str(identity.isrc,"").trim(),status=metadataFieldStatus(identity,"isrc");
       return isrc&&status.startsWith("Cross-checked")
        ?"A cross-checked ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
