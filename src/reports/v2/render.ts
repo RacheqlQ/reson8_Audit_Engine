@@ -590,7 +590,10 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
 }{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const vocalPage=rec(input.vocalAndSectionPageData),nested=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
+ const canonicalModel=rec(vocalPage.arrangementAnalysis??nested.arrangementAnalysis);
+ const canonicalContour=arr(canonicalModel.contourPoints).map(value=>{const point=rec(value);return {timeSeconds:point.timeSeconds,value:point.normalizedEnergy};});
  const sourceCandidates=[
+  {field:"canonicalArrangement.contourPoints",value:canonicalContour,method:"CANONICAL_1S_NORMALIZED_RMS_CONTOUR"},
   {field:"vocalAndSectionPageData.energyOverTime",value:vocalPage.energyOverTime,method:vocalPage.energyOverTimeMethod},
   {field:"sonicDna.vocalArrangementAnalysis.energyOverTime",value:nested.energyOverTime,method:nested.energyOverTimeMethod},
   {field:"sonicDna.vocalFeatures.energyOverTime",value:legacy.energyOverTime,method:legacy.energyOverTimeMethod},
