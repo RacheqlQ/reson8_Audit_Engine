@@ -199,7 +199,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.marketingContext.dspLinkSupplied).toBe(true);
   });
 
-  it("does not infer a supplied DSP link from catalog metadata or source-combination labels", () => {
+  it("does not infer a supplied DSP link from catalogue metadata alone", () => {
     const input = structuredClone(fullAudioFixture) as any;
     delete input.evidence.dspLink;
     delete input.evidence.dspUrl;
@@ -207,7 +207,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     delete input.evidence.catalogUrl;
     delete input.evidence.catalogUrls;
     input.evidence.catalogSources = [{ platform: "Spotify", status: "recognized" }];
-    input.evidence.sourceCombination = "master_and_dsp";
+    input.evidence.sourceCombination = "master_only";
     input.evidence.releaseDate = "2026-10-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
     input.evidence.reconciliation = { reconciledFields: ["releaseDate"], conflicts: [] };
@@ -216,6 +216,22 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.releaseDate.context).toBe("POST-RELEASE");
     expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
     expect(result.marketingContext.dspLinkSupplied).toBe(false);
+  });
+
+  it("uses trusted intake provenance when a submitted DSP URL is not copied into report evidence", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.dspLinks;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_and_dsp";
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(true);
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
   });
 
   it("rejects post-release model copy from pre-release executive and next-step recommendations", () => {
