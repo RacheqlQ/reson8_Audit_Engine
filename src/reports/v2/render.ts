@@ -1351,8 +1351,13 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
 }
 export function buildDays6190Plan(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
- const anchor=release.verdict==="DETERMINED"?"the determined "+release.date+" release":"the confirmed release date once reconciled";
- return "Post-release catalog momentum, anchored to "+anchor+": review the prior release window and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around human-verified hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
+ const marketing=buildArIntelligence(input).marketingContext;
+ if(marketing.lifecycle==="PRE_RELEASE"){
+  const anchor=release.verdict==="DETERMINED"?"the reconciled "+release.date+" release":"a release date once independently reconciled";
+  return "Pre-release launch readiness, anchored to "+anchor+": finalize distributor delivery and metadata; confirm rights, ownership, approved master, artwork, credits and platform delivery specifications; complete eligible DSP/editorial pitch submissions within verified deadlines; coordinate approved EPK, creator and short-form assets for release week; document delivery receipts and pitch outcomes; schedule the post-release baseline only after the release is live, and do not invent catalogue availability or performance.";
+ }
+ const anchor=release.verdict==="DETERMINED"?"the determined "+release.date+" release":"the release date and identity once independently reconciled";
+ return "Post-release catalog momentum, anchored to "+anchor+": review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around human-verified hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
@@ -1524,7 +1529,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  if(tier==="full"){
   const rawAssessment=rec(input.assessment),promotion=rec(rawAssessment.promotionPlan??a.promotionPlan),execution=rec(rawAssessment.executionPlan??a.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
-  const isPostRelease=releaseStatus.verdict==="DETERMINED"&&releaseStatus.context==="POST-RELEASE";
+  const isPostRelease=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE";
   const paragraph=(label:string,value:unknown,fallback=""):Block=>{
    const rendered=str(value,fallback);
    const guarded=sanitizeCampaignIdentityClaims(rendered,input);
