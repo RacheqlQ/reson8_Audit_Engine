@@ -17,7 +17,7 @@ export const MAX_DECODED_PCM_BYTES = 192 * 1024 * 1024;
 
 export function validateDecodedPcmSize(pcmBytes: number): void {
   if (!Number.isSafeInteger(pcmBytes) || pcmBytes < 0 || pcmBytes > MAX_DECODED_PCM_BYTES) {
-    throw new Error("Decoded audio exceeds the 256 MiB PCM limit");
+    throw new Error("Decoded audio exceeds the 192 MiB PCM limit");
   }
 }
 
