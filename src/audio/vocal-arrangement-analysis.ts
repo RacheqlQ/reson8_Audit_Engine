@@ -1,4 +1,4 @@
-import { analyzeEnergyFirstArrangement } from "./energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, type EnergyArrangementResult } from "./energy-arrangement-analysis.js";
 export type VocalActivityInterval = {
   startSeconds: number; endSeconds: number;
   classification?: "VOICE" | "VOICE_LIKE";
@@ -93,6 +93,8 @@ export type VocalArrangementAnalysis = {
   normalizationGainDb: number | null;
   inferredSections: InferredArrangementSection[];
   detectedTransitions: DetectedArrangementTransition[];
+  /** Canonical energy-first sections, transitions and provisional mixed-master vocal summary. */
+  arrangementAnalysis?: EnergyArrangementResult;
   analysisWindowCount: number;
   activeWindowCount: number;
   analysisReason: string;
@@ -1547,7 +1549,10 @@ export function analyzeVocalArrangement(
     identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
     energyOverTime: [],energyOverTimeMethod:"NOT_CALCULATED",normalizationGainDb:null,
     inferredSections: reason.includes("ENABLE_VOCAL_ANALYSIS")?[]:durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
-    detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
+    detectedTransitions: [],
+    arrangementAnalysis: { status: "UNAVAILABLE", dynamicRangeDb: 0, sections: [], transitions: [],
+      vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Arrangement and vocal-band metrics unavailable because audio analysis was not run." } },
+    analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
     limitations: ["Signal-derived vocal-band activity is not proof of human vocals or a separated vocal stem; confidence is not a calibrated probability of human vocals."],
     diagnostics: emptyVocalDiagnostics(reason),
@@ -1718,7 +1723,8 @@ export function analyzeVocalArrangement(
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
-  const arrangement = analyzeSongArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds, genreHint);
+  const arrangementAnalysis = analyzeEnergyFirstArrangement(windows, durationSeconds, undefined, genreHint);
+  const arrangement = { sections: arrangementAnalysis.sections, transitions: arrangementAnalysis.transitions };
   const perturbationAgreement=computePerturbation
    ?computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections,genreHint)
    :{score:null,boundaryAgreement:null,labelAgreement:null,method:"SKIPPED_FOR_VARIANT_EVALUATION"};
@@ -1813,6 +1819,7 @@ export function analyzeVocalArrangement(
     normalizationGainDb:Number(normalizedStereo.normalizationGainDb.toFixed(2)),
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
+    arrangementAnalysis,
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: (voiceWindowCount>0
        ? "MIXED_MASTER_ONLY / PROVISIONAL. VOICE intervals met the two-independent-cue gate; frame-level cue contributions are persisted, but no vocal stem was available."
