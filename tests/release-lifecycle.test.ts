@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { resolveMarketingLifecycle } from "../src/strategy/release-lifecycle.js";
+
+describe("shared marketing lifecycle resolver", () => {
+  it("selects PRE_RELEASE for a master-only intake even when catalogue metadata exists", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        sourceCombination: "master_only",
+        catalogSources: [{ platform: "Spotify", status: "recognized" }],
+        releaseDate: "2026-10-01",
+      },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
+    expect(result.identityConfidence).toBe("NOT_APPLICABLE");
+  });
+
+  it("selects POST_RELEASE from an explicit DSP URL even when identity is unresolved", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: { dspLink: "https://open.spotify.com/track/example", catalogSources: [] },
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.identityConfidence).toBe("UNVERIFIED");
+  });
+
+  it("uses trusted intake provenance when the submitted DSP URL is absent from report evidence", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: { sourceCombination: "master_and_dsp" },
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.dspLinkSupplied).toBe(true);
+    expect(result.identityConfidence).toBe("UNVERIFIED");
+  });
+
+  it("marks identity MATCHED only when ISRC is reconciled to a recognized provider", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        sourceCombination: "master_and_dsp",
+        isrc: "USAAA2600001",
+        reconciliation: { reconciledFields: ["isrc"] },
+        catalogSources: [{ platform: "Spotify", status: "matched" }],
+      },
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.identityConfidence).toBe("MATCHED");
+    expect(result.matchedProviders).toEqual(["Spotify"]);
+  });
+
+  it("does not treat catalogue recognition without ISRC reconciliation as a matched identity", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        sourceCombination: "master_and_dsp",
+        isrc: "USAAA2600001",
+        reconciliation: { reconciledFields: [] },
+        catalogSources: [{ platform: "Spotify", status: "recognized" }],
+      },
+    });
+    expect(result.identityConfidence).toBe("UNVERIFIED");
+  });
+
+  it("treats combined and DSP-only execution modes as supplied DSP context", () => {
+    for (const executionMode of ["combined", "dsp_link"] as const) {
+      expect(resolveMarketingLifecycle({ evidence: {}, executionMode }).lifecycle).toBe("POST_RELEASE");
+    }
+  });
+});
