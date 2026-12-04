@@ -346,7 +346,15 @@ describe("Sonic DNA diagnostic event persistence", () => {
       },
     } as import("../src/audio/sonic-dna.js").SonicDnaFeatures;
 
+    const persistenceLog = vi.spyOn(console, "info").mockImplementation(() => undefined);
     await store.saveSonicDna("job-diagnostics", "claim-token", dna);
+    const persistenceEvents = persistenceLog.mock.calls.map(([line]) => JSON.parse(String(line)));
+    expect(persistenceEvents).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event: "sonic_dna_persist_started", jobId: "job-diagnostics", operation: "sonic_dna", payloadBytes: expect.any(Number) }),
+      expect.objectContaining({ event: "sonic_dna_persist_completed", jobId: "job-diagnostics", operation: "sonic_dna", durationMs: expect.any(Number) }),
+    ]));
+    expect(persistenceEvents.find((event) => event.event === "sonic_dna_persist_started")?.payloadBytes).toBeGreaterThan(0);
+    persistenceLog.mockRestore();
 
     const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     expect(requestBody.p_operation).toBe("sonic_dna");
