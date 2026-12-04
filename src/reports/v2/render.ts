@@ -1722,7 +1722,14 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    if(end<=start)return;
    const bx=left+start/duration*barWidth,bw=Math.max(1,(end-start)/duration*barWidth);
    const color=C[getArrangementIdentityColor(String(section.label??"Section"),index)];
-   page.drawRectangle({x:bx,y:sectionY,width:bw,height:sectionH,color,opacity:.82,borderColor:C.white,borderWidth:.45});
+   const segmentWidth=Math.max(1,bw-1),segmentHeight=sectionH-3,depth=2;
+   const topColor=rgb(Math.min(1,color.red+.20),Math.min(1,color.green+.20),Math.min(1,color.blue+.20));
+   const sideColor=rgb(color.red*.48,color.green*.48,color.blue*.48);
+   page.drawRectangle({x:bx+1,y:sectionY-1,width:segmentWidth,height:segmentHeight,color:C.charcoal,opacity:.13});
+   page.drawRectangle({x:bx,y:sectionY,width:segmentWidth,height:segmentHeight,color,opacity:.88,borderColor:C.white,borderWidth:.35});
+   page.drawSvgPath("M "+bx+" "+(sectionY+segmentHeight)+" L "+(bx+depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" Z",{color:topColor,opacity:.92});
+   page.drawSvgPath("M "+(bx+segmentWidth-depth)+" "+sectionY+" L "+(bx+segmentWidth)+" "+(sectionY-depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" Z",{color:sideColor,opacity:.88});
+   page.drawLine({start:{x:bx+2,y:sectionY+segmentHeight-1},end:{x:bx+segmentWidth-2,y:sectionY+segmentHeight-1},color:C.white,thickness:.45,opacity:.65});
   });
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
@@ -1846,6 +1853,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
  page.drawText("VOCAL ACTIVITY · TRI-STATE",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
+ const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertainText=uncertainPresence===null?"—":uncertainPresence.toFixed(1)+"%",bandText=finite(canonicalVocalSummary.coverageRatio)?(Number(canonicalVocalSummary.coverageRatio)*100).toFixed(1)+"%":"Not analysed";
+ const vocalMetrics="Cue "+coverageText+" · Band "+bandText+" · Uncertain "+uncertainText+" · "+intervals.length+" cue / "+bandProxyIntervals.length+" band intervals";
+ const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,3.45);
+ page.drawText(vocalMetrics,{x:Math.max(left+108,right-vocalMetricsWidth),y:vocalY+8,size:3.45,font:fonts.regular,color:C.muted});
  const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
  if(bandProxyIntervals.length||intervals.length||uncertainIntervals.length){
@@ -1936,9 +1947,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});
   page.drawText(label,{x:lx+7,y:legendY+1,size:4.2,font:fonts.regular,color:C.ink});
  });
- const metricsY=legendY-30,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertain=uncertainPresence===null?"Not analysed":uncertainPresence.toFixed(1)+"%",bandCoverage=finite(canonicalVocalSummary.coverageRatio)?(Number(canonicalVocalSummary.coverageRatio)*100).toFixed(1)+"%":"Not analysed";
-  page.drawText("Cue-supported "+coverage+" · Band proxy "+bandCoverage+" · Uncertain "+uncertain+" · "+intervals.length+" activity interval(s) · "+bandProxyIntervals.length+" band interval(s)",
-   {x:left,y:metricsY,size:3.8,font:fonts.bold,color:C.ink});
+
   // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
   page.drawText("REGISTER ESTIMATE · PROVISIONAL",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
