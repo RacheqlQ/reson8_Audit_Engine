@@ -1628,6 +1628,7 @@ export function analyzeVocalArrangement(
       pitchByIndex.set(index,440*Math.pow(2,(leftMidi+(rightMidi-leftMidi)*fraction-69)/12));
     }
   }
+  for(let index=0;index<windows.length;index++)windows[index]!.f0Hz=pitchByIndex.get(index)??null;
   const hopSeconds=hopSize/rate;
   const vibratoByIndex=new Map<number,number>();
   for(let index=0;index<windows.length;index++){
