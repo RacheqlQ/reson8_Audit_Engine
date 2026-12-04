@@ -69,7 +69,18 @@ describe("energy-first arrangement analysis", () => {
       windowsForTrack(72, [-27, -19, -10, -19, -10, -26]), 72, []
     );
     expect(result.status).toBe("INFERRED_PROVISIONAL");
+    expect(result.provenanceLabel).toBe("INFERRED - PROVISIONAL LABELS");
+    expect(result.durationSec).toBe(72);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
+    expect(result.sections[0]).toMatchObject({ id: "S1", displayLabel: result.sections[0]?.label, role: expect.any(String) });
+    expect(result.sections.every(section =>
+      Number.isFinite(section.meanRmsDb) && Number.isFinite(section.meanRmsDbfs) &&
+      section.relativeEnergy >= 0 && section.relativeEnergy <= 1 &&
+      Number.isFinite(section.energySlope) && Number.isFinite(section.recurrenceCluster) &&
+      section.vocalLikeCoverage >= 0 && section.vocalLikeCoverage <= 1
+    )).toBe(true);
+    expect(result.contourPoints.length).toBeGreaterThan(0);
+    expect(result.contourPoints.every(point => point.normalizedEnergy >= 0 && point.normalizedEnergy <= 1 && point.sectionId.startsWith("S"))).toBe(true);
     expect(result.sections[0]?.startSeconds).toBe(0);
     expect(result.sections.at(-1)?.endSeconds).toBe(72);
     expect(result.sections.every((section, index) => index === 0 ||
@@ -77,6 +88,9 @@ describe("energy-first arrangement analysis", () => {
     expect(result.transitions.map(item => item.id)).toEqual(
       result.sections.slice(1).map((_, index) => "T" + (index + 1))
     );
+    expect(result.transitions.every(item => item.fromSectionId.startsWith("S") &&
+      item.toSectionId.startsWith("S") && Number.isFinite(item.energyDeltaDb) &&
+      item.noveltyScore >= 0 && item.noveltyScore <= 1)).toBe(true);
     expect(result.sections.every(section => section.confidence >= 0.25 && section.confidence <= 0.82)).toBe(true);
     expect(result.sections.every(section =>
       Number.isFinite(section.meanRmsDbfs) &&
