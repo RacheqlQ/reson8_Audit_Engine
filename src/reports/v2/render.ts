@@ -1826,8 +1826,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     page.drawLine({start:{x:ix+x1,y:laneY+1+x1-offset},end:{x:ix+x2,y:laneY+1+x2-offset},color:C.amber,thickness:.45,opacity:.8});
    }
   });
-  // The ribbon is driven by measured whole-mix RMS only where confirmed vocal
-  // activity is active; it is never presented as a separated vocal stem.
+  // The ribbon follows the provisional 70–500 Hz/mid-band activity proxy over
+  // measured whole-mix RMS; cue-supported intervals remain a separate overlay.
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
    const ribbonIntervals=bandProxyIntervals.length?bandProxyIntervals:intervals;
@@ -1873,7 +1873,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     page.drawText(label,{x:desired,y:laneY-5-row*4,size:3.5,font:fonts.regular,color:C.muted});
    }
   });
- }else page.drawText(hasMasterAudio?"No confirmed or uncertain vocal windows detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
+ }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText("MIXED_MASTER_ONLY · PROVISIONAL. Teal ribbon = 70–500 Hz/mid-band activity proxy; brighter overlay = cue-supported vocal-like windows; amber hatch = uncertain. None confirms human-vocal identity.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
