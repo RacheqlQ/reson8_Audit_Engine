@@ -138,3 +138,46 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.releaseDate.date).toBe("Date not reconciled");
   });
 });
+
+
+describe("DSP-aware marketing lifecycle decision tree", () => {
+  it("defaults master-only submissions to pre-release without changing audio analysis", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.executionMode = "master";
+    input.evidence.sourceCombination = "master_only";
+    input.evidence.catalogSources = [];
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("NOT_APPLICABLE");
+    expect(result.vocalCadence).toEqual(buildReconciledArIntelligence({
+      ...input,
+      executionMode: "combined",
+      evidence: { ...input.evidence, sourceCombination: "master_only", catalogSources: [] }
+    }).vocalCadence);
+  });
+
+  it("uses post-release context when a DSP catalog source is supplied and identity is matched", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.executionMode = "combined";
+    input.evidence.sourceCombination = "master_and_dsp";
+    input.evidence.catalogSources = [{ platform: "spotify", status: "recognized", canonicalUrl: "https://open.spotify.com/track/example" }];
+    input.evidence.isrc = "USAAA2500001";
+    input.evidence.reconciliation = { reconciledFields: ["artist", "title", "isrc"] };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("MATCHED");
+  });
+
+  it("keeps DSP-supplied but unresolved identity in a post-release verification branch", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.executionMode = "combined";
+    input.evidence.sourceCombination = "master_and_dsp";
+    input.evidence.catalogSources = [{ platform: "spotify", status: "recognized" }];
+    input.evidence.isrc = "";
+    input.evidence.reconciliation = { reconciledFields: [] };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
+    expect(result.marketingContext.nextGate).toMatch(/identity|ISRC/i);
+  });
+});
