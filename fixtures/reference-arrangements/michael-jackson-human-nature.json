@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "michael-jackson-human-nature",
+  "title": "Human Nature",
+  "artist": "Michael Jackson",
+  "genre": "80s Pop / R&B",
+  "structureType": "verse-chorus-bridge",
+  "durationSec": 246,
+  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingConfidence": "low",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.07,
+      "relativeEnergy": 0.3,
+      "energySlope": 0.05,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.07,
+      "endRatio": 0.22,
+      "relativeEnergy": 0.48,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.22,
+      "endRatio": 0.34,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.1,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.34,
+      "endRatio": 0.47,
+      "relativeEnergy": 0.5,
+      "energySlope": -0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.47,
+      "endRatio": 0.6,
+      "relativeEnergy": 0.7,
+      "energySlope": 0.08,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Bridge",
+      "startRatio": 0.6,
+      "endRatio": 0.72,
+      "relativeEnergy": 0.62,
+      "energySlope": 0.02,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.72,
+      "endRatio": 0.81,
+      "relativeEnergy": 0.52,
+      "energySlope": 0,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.81,
+      "endRatio": 0.96,
+      "relativeEnergy": 0.82,
+      "energySlope": 0.12,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.96,
+      "endRatio": 1,
+      "relativeEnergy": 0.36,
+      "energySlope": -0.25,
+      "recurrenceGroup": "E"
+    }
+  ],
+  "grooveTraits": "Mid-tempo 4/4 pop-R&B with flowing syncopated synth/bass pulse, bright arpeggiated keyboard/guitar figures and spacious gated drums; smooth, restrained dynamics.",
+  "transitionNotes": "Published lyric-section analysis identifies intro, three verses, three choruses, bridge and outro. Chorus returns are more sustained than the verses; bridge supplies contrast before the extended final refrain.",
+  "sourceEvidence": [
+    {
+      "url": "https://lyricsweb.com/song/michael-jackson/michael-jackson-human-nature",
+      "description": "Published section map identifies Intro, Verse 1–3, Chorus 1–3, Bridge and Outro; no audio timestamps supplied."
+    },
+    {
+      "url": "https://www.discogs.com/master/61014-Michael-Jackson-Thriller",
+      "description": "Album context only; not used to infer identifiers or timing."
+    }
+  ]
+}
