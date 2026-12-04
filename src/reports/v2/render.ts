@@ -1105,13 +1105,18 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
  const supplied=str(assessment.executiveSummary,"");
  const release=buildReleaseDateStatus(input);
+ const marketing=buildArIntelligence(input).marketingContext;
  const identityRows=buildIdentityReconciliationRows(input);
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
  const albumConfirmed=albumRow?.status==="Cross-checked";
- const releaseClause=release.verdict==="DETERMINED"
-  ?"Release date DETERMINED: "+release.date+" ("+release.source+"); this is a post-release catalogue and reactivation opportunity."
-  :"";
+ const releaseClause=marketing.lifecycle==="POST_RELEASE"
+  ?release.verdict==="DETERMINED"
+   ?"Marketing lifecycle POST-RELEASE · PROPOSED: DSP link supplied. Release date DETERMINED: "+release.date+" ("+release.source+"); catalogue-specific claims remain subject to identity reconciliation."
+   :"Marketing lifecycle POST-RELEASE · PROPOSED: DSP link supplied; release date or recording identity remains unreconciled."
+  :release.verdict==="DETERMINED"
+   ?"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied. Release date DETERMINED: "+release.date+" ("+release.source+"); public DSP availability is not assumed."
+   :"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied; prepare distribution and launch readiness without assuming public catalogue availability.";
  const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
   return normalizeTempoKeyCopy(releaseClause+" "+sanitizeExecutiveSummaryIdentityClaims(supplied,input)+" "+signalClause,input,data);
@@ -1257,7 +1262,11 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const safeRecommendation=guardedRecommendation&&!/^Recording identity remains unconfirmed:/i.test(guardedRecommendation)?guardedRecommendation:"";
  const safeGap=firstGap?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
  const safeFirstGap=safeGap&&!/^Recording identity remains unconfirmed:/i.test(safeGap)?safeGap:"";
- return "Recommended next step: "+(safeRecommendation||safeFirstGap||"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
+ const marketing=buildArIntelligence(input).marketingContext;
+ const fallback=marketing.lifecycle==="POST_RELEASE"
+  ?"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation."
+  :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
+ return "Recommended next step: "+(safeRecommendation||safeFirstGap||fallback);
 }
 
 function buildArIntelligence(input: AuditReportInput) {
