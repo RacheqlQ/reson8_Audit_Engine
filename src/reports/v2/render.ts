@@ -1207,6 +1207,10 @@ function buildArIntelligence(input: AuditReportInput) {
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
 }
+export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
+ const release=buildReleaseDateStatus(input);
+ return release.verdict==="DETERMINED" ? release.date+" · DETERMINED" : "Unconfirmed / unavailable";
+}
 export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input);
  return status.verdict==="DETERMINED"
@@ -1346,7 +1350,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
  const pages:PageSpec[]=[
   {title:"Cover and verdict",kind:"cover",blocks:metricBlock(data,input),lines:[
    "Artist: "+str(e.artist)+"   Track: "+str(e.title),
-   "Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+dateText(e.releaseDate),
+   "Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+buildCoverReleaseDateLabel(input),
    "Executive summary: "+buildExecutiveSummary(input,data),
    buildNextActionLine(input)
   ]},
