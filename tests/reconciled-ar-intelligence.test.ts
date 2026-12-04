@@ -69,11 +69,11 @@ describe("zero-cost reconciled A&R intelligence", () => {
         detectedTransitions: [{ id: "L1", timestampSeconds: 50, fromLabel: "Legacy Verse", toLabel: "Legacy Chorus", reason: "legacy" }],
         arrangementAnalysis: {
           status: "INFERRED_PROVISIONAL",
-          sections: [{ id: "S1", displayLabel: "Verse 1", startSec: 0, endSec: 120, role: "Verse" }],
-          transitions: [{ id: "T1", timeSec: 12, fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 3, noveltyScore: .8 }],
+          sections: [{ id: "S1", displayLabel: "Verse 1", startSeconds: 0, endSeconds: 120, role: "Verse" }],
+          transitions: [{ id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 3, noveltyScore: .8 }],
           vocalSummary: {
             coverageRatio: .25, intervalCount: 1, medianRegisterHz: 220,
-            intervals: [{ startSec: 12, endSec: 18, meanScore: .4, medianF0Hz: 220 }],
+            intervals: [{ startSeconds: 12, endSeconds: 18, meanScore: .4, medianF0Hz: 220 }],
             provenanceNote: "Mixed-master 70–500 Hz/mid-band proxy only.",
           },
         },
