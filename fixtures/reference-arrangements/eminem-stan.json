@@ -21,62 +21,78 @@
     {
       "role": "Chorus",
       "startRatio": 0.035,
-      "endRatio": 0.145,
+      "endRatio": 0.13,
       "relativeEnergy": 0.6,
       "energySlope": 0.04,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.145,
-      "endRatio": 0.34,
+      "startRatio": 0.13,
+      "endRatio": 0.29,
       "relativeEnergy": 0.66,
       "energySlope": 0.02,
       "recurrenceGroup": "C"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.34,
-      "endRatio": 0.445,
+      "startRatio": 0.29,
+      "endRatio": 0.36,
       "relativeEnergy": 0.62,
       "energySlope": 0,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.445,
-      "endRatio": 0.64,
+      "startRatio": 0.36,
+      "endRatio": 0.53,
       "relativeEnergy": 0.72,
       "energySlope": 0.04,
       "recurrenceGroup": "D"
     },
     {
       "role": "Chorus",
-      "startRatio": 0.64,
-      "endRatio": 0.75,
+      "startRatio": 0.53,
+      "endRatio": 0.6,
       "relativeEnergy": 0.65,
       "energySlope": 0.02,
       "recurrenceGroup": "B"
     },
     {
       "role": "Verse",
-      "startRatio": 0.75,
-      "endRatio": 0.94,
-      "relativeEnergy": 0.86,
-      "energySlope": 0.1,
+      "startRatio": 0.6,
+      "endRatio": 0.78,
+      "relativeEnergy": 0.78,
+      "energySlope": 0.08,
       "recurrenceGroup": "E"
     },
     {
+      "role": "Chorus",
+      "startRatio": 0.78,
+      "endRatio": 0.85,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.85,
+      "endRatio": 0.97,
+      "relativeEnergy": 0.86,
+      "energySlope": 0.1,
+      "recurrenceGroup": "F"
+    },
+    {
       "role": "Outro",
-      "startRatio": 0.94,
+      "startRatio": 0.97,
       "endRatio": 1,
       "relativeEnergy": 0.34,
       "energySlope": -0.3,
-      "recurrenceGroup": "F"
+      "recurrenceGroup": "G"
     }
   ],
   "grooveTraits": "Slow, sample-led hip-hop pulse with recurring Dido hook, looped piano/soul texture and dense narrative verses; each verse escalates tension and vocal intensity, while hook returns reset the texture.",
-  "transitionNotes": "Section order is supported by lyric transcription and scholarly analysis of the narrative's three escalating letters and final reply. Exact time boundaries are approximate; refrain and verse are treated as separate recurring structural families.",
+  "transitionNotes": "The narrative form contains Dido's recurring hook between four Eminem verse blocks: three escalating letters followed by the final reply. The cited lyric transcription supports the intro/hook/verse cycle and final response; normalized timing ratios are editorial estimates, not measured master boundaries.",
   "sourceEvidence": [
     {
       "url": "https://www.youtube.com/watch?v=S-smUALTlFM",
