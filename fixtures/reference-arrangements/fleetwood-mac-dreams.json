@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "fleetwood-mac-dreams",
+  "title": "Dreams",
+  "artist": "Fleetwood Mac",
+  "genre": "Soft Rock / Pop",
+  "structureType": "verse-prechorus-chorus",
+  "durationSec": 254,
+  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingConfidence": "medium",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.063,
+      "relativeEnergy": 0.35,
+      "energySlope": 0.02,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.063,
+      "endRatio": 0.193,
+      "relativeEnergy": 0.5,
+      "energySlope": 0,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.193,
+      "endRatio": 0.287,
+      "relativeEnergy": 0.57,
+      "energySlope": 0.05,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.287,
+      "endRatio": 0.413,
+      "relativeEnergy": 0.69,
+      "energySlope": 0.08,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.413,
+      "endRatio": 0.472,
+      "relativeEnergy": 0.62,
+      "energySlope": -0.02,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.472,
+      "endRatio": 0.6,
+      "relativeEnergy": 0.51,
+      "energySlope": 0,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.6,
+      "endRatio": 0.72,
+      "relativeEnergy": 0.58,
+      "energySlope": 0.05,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.72,
+      "endRatio": 0.91,
+      "relativeEnergy": 0.75,
+      "energySlope": 0.06,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.91,
+      "endRatio": 1,
+      "relativeEnergy": 0.44,
+      "energySlope": -0.18,
+      "recurrenceGroup": "F"
+    }
+  ],
+  "grooveTraits": "Relaxed 4/4 soft-rock groove with rolling bass, restrained kick/snare, shakers, layered electric piano/guitar and floating vocal harmonies; low-to-moderate energy with subtle chorus lift.",
+  "transitionNotes": "Published maps agree on intro, verse, pre-chorus and chorus; a guitar/instrumental solo or break appears between early chorus and second verse. Outro is inferred as the closing tail where the map omits a distinct timestamp.",
+  "sourceEvidence": [
+    {
+      "url": "https://songparts.com/songs/fleetwood-mac/dreams",
+      "description": "Published structure map provides intro, verse, pre-chorus, chorus and solo timestamps for a 4:14 arrangement."
+    },
+    {
+      "url": "https://lyricsweb.com/song/fleetwood-mac/fleetwood-mac-dreams",
+      "description": "Lyric section analysis lists intro, two verses, two pre-choruses, two choruses, outro and an instrumental break."
+    }
+  ]
+}
