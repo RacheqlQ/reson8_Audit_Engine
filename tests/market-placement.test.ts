@@ -241,6 +241,8 @@ describe("Phase 5 market placement strategy", () => {
       releaseLifecycle: "PRE_RELEASE",
     });
     expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/distributor|launch|pitch/i);
+    expect(plan.rollout[0].actions.join(" ")).toMatch(/Complete distributor delivery/i);
+    expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Audit the original distributor delivery/i);
   });
 
   it("selects POST_RELEASE for a supplied DSP link even when the release date is upcoming", () => {
@@ -260,6 +262,8 @@ describe("Phase 5 market placement strategy", () => {
       releaseLifecycle: "POST_RELEASE",
     });
     expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
+    expect(plan.rollout[0].actions.join(" ")).toMatch(/Audit the original distributor delivery/i);
+    expect(plan.rollout[2].actions.join(" ")).toMatch(/Re-pitch only to qualified curators/i);
   });
 
   it("marks unresolved ISRC and preserves pre-release framing with a determined date", () => {
