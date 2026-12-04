@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import ffmpegPath from "ffmpeg-static";
+import { decodeWav } from "./wav-reader.js";
 
 export interface DecodedAudio {
   samples: Float32Array;
@@ -41,10 +42,24 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
   }
 
   const binary = ffmpegPath as unknown as string | null;
-  if (!binary) throw new Error("FFmpeg binary is unavailable");
-
   return {
-    decode(bytes, signal) {
+    async decode(bytes, signal) {
+      signal?.throwIfAborted();
+      // Uploaded PCM/IEEE-float WAVs are decoded in-process. The arrangement
+      // and section-energy path therefore needs no child process or model for
+      // the most common lossless master format.
+      if (bytes.byteLength >= 12) {
+        const header = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, Math.min(12, bytes.byteLength));
+        if (header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WAVE") {
+          const wavBuffer = Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
+          const decoded = decodeWav(wavBuffer);
+          validateDecodedPcmSize(decoded.samples.byteLength);
+          signal?.throwIfAborted();
+          return { samples: decoded.samples, sampleRate: decoded.sampleRate, channels: decoded.channels,
+            loudnessLufs: null, loudnessRangeLu: null, truePeakDbfs: null };
+        }
+      }
+      if (!binary) throw new Error("FFmpeg binary is unavailable for non-WAV audio");
       return decodeWithFfmpeg(bytes, binary, signal);
     },
   };
