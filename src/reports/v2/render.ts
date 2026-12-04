@@ -612,7 +612,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  // Keep provenance and smoothing tied to the selected series. A stale method
  // flag on a higher-priority but empty container must never double-smooth a
  // later already-windowed 3 s / 0.5 s series.
- const raw=sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"?source:buildThreeSecondRmsSeries(source);
+ const raw=sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"||sourceMethod==="CANONICAL_1S_NORMALIZED_RMS_CONTOUR"?source:buildThreeSecondRmsSeries(source);
  const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,raw.at(-1)?.timeSeconds??0);
  const normalized=normalizeMeasuredEnergySeries(raw,duration);
  const originalAvailable=normalized.length>=2;
