@@ -1738,7 +1738,7 @@ export function analyzeVocalArrangement(
    :{score:null,boundaryAgreement:null,labelAgreement:null,method:"SKIPPED_FOR_VARIANT_EVALUATION"};
   attachPerturbationDiagnostic(arrangementAnalysis,perturbationAgreement.score);
   const hasRepeatedCluster=arrangement.sections.some(section=>arrangement.sections.filter(other=>other.recurrenceCluster===section.recurrenceCluster).length>=2);
-  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\\s|$)/i.test(section.label));
+  const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\s|$)/i.test(section.label));
   const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
    reason:(hasVerseChorus?"Repeated section recurrence and energy hierarchy support a provisional verse/chorus form.":hasRepeatedCluster?"Repeated acoustic section families exist, but canonical verse/chorus role evidence did not meet threshold.":"No repeated section family met the recurrence threshold; form is not asserted.")+
     (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated; energy-first labels are retained.":" Feature perturbation agreement is retained as a diagnostic only: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
