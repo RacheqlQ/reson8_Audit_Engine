@@ -466,7 +466,7 @@ function commercialStrategy(
   if (loudness !== null || lra !== null) kpis.push({metric:"Master loudness / dynamics reference",target:"Compare against the intended platform, format and creative brief; no universal loudness target asserted",verification:"Uploaded master: "+(loudness===null?"LUFS unavailable":loudness.toFixed(1)+" LUFS")+(lra===null?"":"; LRA "+lra.toFixed(1)+" LU"),status:"verify_source"});
   const syncBlocked = fit.sync.status === "blocked";
   return {
-    marketVerdict:"PROPOSED",releaseDateVerdict,releaseLifecycle,
+    marketVerdict:"PROPOSED",releaseDateVerdict,releaseLifecycle:lifecycle,
     primaryLane:{label:primary,rationale:"Proposed from reconciled genre metadata"+(tempo!==null?", measured "+tempo+" BPM":"")+(moodTags.length?", provisional mood cues "+moodTags.join(", "):"")+(cadence?", heuristic cadence cue "+cadence:"")+". Validate with human listening and response data.",verdict:"PROPOSED"},
     adjacentLanes:adjacent.map(label=>({label,rationale:"Adjacent discovery test only; validate against the full recording, release identity and curator feedback.",verdict:"PROPOSED" as const})),
     audienceContexts:contexts,shortFormAngles,playlistPitchHooks:pitchHooks,
