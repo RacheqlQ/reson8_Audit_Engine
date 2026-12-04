@@ -1676,24 +1676,27 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   });
   if(energyPoints.length>=2){
    const values=energyPoints.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
-   const count=Math.min(220,energyPoints.length),upper:Array<{x:number;y:number}>=[],lower:Array<{x:number;y:number}>=[];
+   const count=Math.min(220,energyPoints.length),samplesBySection=sections.map(()=>[] as Array<{x:number;energy:number}>);
    for(let index=0;index<count;index++){
     const point=energyPoints[Math.floor(index*(energyPoints.length-1)/Math.max(1,count-1))]!;
     if(point.time<0||point.time>duration)continue;
     const sectionIndex=sections.findIndex(section=>point.time>=Number(section.startSeconds)&&point.time<Number(section.endSeconds));
     if(sectionIndex<0)continue;
     const px=left+point.time/duration*barWidth,normalized=(point.value-min)/span;
-    const amplitude=2.2+normalized*(sectionH/2-3),centerY=sectionY+sectionH/2;
-    upper.push({x:px,y:centerY+amplitude});lower.push({x:px,y:centerY-amplitude});
+    samplesBySection[sectionIndex]!.push({x:px,energy:normalized});
    }
-   if(upper.length>=2){
-    const pathPoints=[...upper,...lower.reverse()];
-    const polygon="M "+pathPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
-    const shadowPoints=pathPoints.map(point=>({x:point.x,y:point.y-1.15}));
+   samplesBySection.forEach((samples,sectionIndex)=>{
+    if(samples.length<2)return;
+    const centerY=sectionY+sectionH/2,upper=samples.map(point=>({x:point.x,y:centerY+2.2+point.energy*(sectionH/2-3)}));
+    const lower=samples.slice().reverse().map(point=>({x:point.x,y:centerY-2.2-point.energy*(sectionH/2-3)}));
+    const pathPoints=[...upper,...lower],polygon="M "+pathPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
+    const shadowPoints=pathPoints.map(point=>({x:point.x+1.15,y:point.y-1.35}));
     const shadow="M "+shadowPoints.map((point,index)=>(index?"L ":"")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ")+" Z";
-    page.drawSvgPath(shadow,{color:C.charcoal,opacity:.24});
-    page.drawSvgPath(polygon,{color:C.charcoal,opacity:.62,borderColor:C.charcoal,borderOpacity:.78,borderWidth:.45});
-   }
+    const color=C[getArrangementIdentityColor(String(sections[sectionIndex]?.label??"Section"),sectionIndex)];
+    page.drawSvgPath(shadow,{color:C.charcoal,opacity:.28});
+    page.drawSvgPath(polygon,{color,opacity:.78,borderColor:C.charcoal,borderOpacity:.42,borderWidth:.5});
+    for(let point=1;point<upper.length;point++)page.drawLine({start:upper[point-1]!,end:upper[point]!,color:C.white,thickness:.35,opacity:.52});
+   });
   }
   // Draw labels after the waveform so the measured envelope never obscures role names.
   sections.forEach((section,index)=>{
@@ -1880,7 +1883,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText("Vocal "+coverage+" · Uncertain "+uncertain+" · Non-vocal "+(finite(analysis.nonVocalPresencePct)?Number(analysis.nonVocalPresencePct).toFixed(1)+"%":"Not analysed")+" · "+register+" · "+intervals.length+" activity interval(s)",{x:left,y:metricsY,size:4.1,font:fonts.bold,color:C.ink});
   if(low!==null&&high!==null){
    const medianHz=pitch===null?(low+high)/2:pitch;
-   page.drawText("F0 search range 70 Hz–1100 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz · MIXED-MASTER ONLY",
+   page.drawText("Register estimate range 70 Hz–500 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz · MIXED-MASTER ONLY",
     {x:left,y:metricsY-12,size:3.9,font:fonts.regular,color:C.muted});
   }
   return height;
