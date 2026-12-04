@@ -79,35 +79,89 @@ function descriptor(profile: UnknownRecord, key: string): number | null {
   const item = record(record(profile.descriptors)[key]);
   return finite(item.median) ? item.median : null;
 }
+function quantile(values: number[], fraction: number): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const position = (sorted.length - 1) * Math.min(1, Math.max(0, fraction));
+  const lower = Math.floor(position), upper = Math.ceil(position);
+  return sorted[lower]! + (sorted[upper]! - sorted[lower]!) * (position - lower);
+}
 function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vocalCadence"] {
   const profile = record(sonicDna.acousticFeatureProfile);
   const arrangement = record(sonicDna.vocalArrangementAnalysis);
+  const canonical = record(arrangement.arrangementAnalysis);
+  const canonicalSummary = record(canonical.vocalSummary);
+  const hasCanonicalModel = typeof canonical.status === "string";
+  const canonicalAvailable = hasCanonicalModel && canonical.status !== "UNAVAILABLE";
   const findings: string[] = [];
-  const vocalPresencePct = finite(arrangement.vocalPresencePct) ? arrangement.vocalPresencePct : null;
-  const vocalMedianF0Hz = finite(arrangement.vocalMedianF0Hz) ? arrangement.vocalMedianF0Hz : null;
-  const rawRange = record(arrangement.vocalF0RangeHz);
-  const vocalF0RangeHz = finite(rawRange.p10) && finite(rawRange.p90)
-    ? { p10: rawRange.p10, p90: rawRange.p90 } : null;
-  const intervalSource = arrangement.vocalActivityIntervals ?? arrangement.vocalIntervals;
-  const vocalActivityIntervals = Array.isArray(intervalSource)
-    ? intervalSource.map(value => record(value))
-      .filter(item => finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
-      .map(item => ({ startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
+  const canonicalIntervals = Array.isArray(canonicalSummary.intervals)
+    ? canonicalSummary.intervals.map(value => record(value))
+      .filter(item => finite(item.startSec) && finite(item.endSec) && item.endSec > item.startSec)
     : [];
-  const inferredSections = Array.isArray(arrangement.inferredSections)
-    ? arrangement.inferredSections.map(value => record(value))
-      .filter(item => text(item.label) && finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
-      .map(item => ({ label: text(item.label)!, startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
-    : [];
-  const detectedTransitions = Array.isArray(arrangement.detectedTransitions)
-    ? arrangement.detectedTransitions.map(value => record(value))
-      .filter(item => text(item.id) && finite(item.timestampSeconds) && text(item.reason))
-      .map(item => ({
-        id: text(item.id)!, timestampSeconds: item.timestampSeconds as number,
-        fromLabel: text(item.fromLabel) ?? "Section", toLabel: text(item.toLabel) ?? "Section",
-        reason: text(item.reason)!
-      }))
-    : [];
+  const registerCandidates = canonicalIntervals.map(item => item.medianF0Hz)
+    .filter((value): value is number => finite(value) && value >= 70 && value <= 500);
+  const vocalPresencePct = hasCanonicalModel
+    ? canonicalAvailable && finite(canonicalSummary.coverageRatio)
+      ? Math.round(Math.min(1, Math.max(0, canonicalSummary.coverageRatio)) * 1000) / 10 : null
+    : finite(arrangement.vocalPresencePct) ? arrangement.vocalPresencePct : null;
+  const vocalMedianF0Hz = hasCanonicalModel
+    ? canonicalAvailable && finite(canonicalSummary.medianRegisterHz) ? canonicalSummary.medianRegisterHz : null
+    : finite(arrangement.vocalMedianF0Hz) ? arrangement.vocalMedianF0Hz : null;
+  const vocalF0RangeHz = hasCanonicalModel
+    ? registerCandidates.length
+      ? { p10: Number(quantile(registerCandidates, .1)!.toFixed(1)), p90: Number(quantile(registerCandidates, .9)!.toFixed(1)) }
+      : null
+    : (() => {
+        const rawRange = record(arrangement.vocalF0RangeHz);
+        return finite(rawRange.p10) && finite(rawRange.p90) ? { p10: rawRange.p10, p90: rawRange.p90 } : null;
+      })();
+  const vocalActivityIntervals = hasCanonicalModel
+    ? canonicalAvailable ? canonicalIntervals.map(item => ({
+        startSeconds: item.startSec as number, endSeconds: item.endSec as number,
+      })) : []
+    : (() => {
+        const intervalSource = arrangement.vocalActivityIntervals ?? arrangement.vocalIntervals;
+        return Array.isArray(intervalSource)
+          ? intervalSource.map(value => record(value))
+            .filter(item => finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
+            .map(item => ({ startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
+          : [];
+      })();
+  const inferredSections = hasCanonicalModel
+    ? canonicalAvailable && Array.isArray(canonical.sections)
+      ? canonical.sections.map(value => record(value))
+        .filter(item => text(item.displayLabel ?? item.label) && finite(item.startSec) && finite(item.endSec) && item.endSec > item.startSec)
+        .map(item => ({ label: text(item.displayLabel ?? item.label)!, startSeconds: item.startSec as number, endSeconds: item.endSec as number }))
+      : []
+    : Array.isArray(arrangement.inferredSections)
+      ? arrangement.inferredSections.map(value => record(value))
+        .filter(item => text(item.label) && finite(item.startSeconds) && finite(item.endSeconds) && item.endSeconds > item.startSeconds)
+        .map(item => ({ label: text(item.label)!, startSeconds: item.startSeconds as number, endSeconds: item.endSeconds as number }))
+      : [];
+  const detectedTransitions = hasCanonicalModel
+    ? canonicalAvailable && Array.isArray(canonical.transitions)
+      ? canonical.transitions.map(value => record(value))
+        .filter(item => text(item.id) && finite(item.timeSec) && text(item.fromLabel) && text(item.toLabel))
+        .map(item => ({
+          id: text(item.id)!, timestampSeconds: item.timeSec as number,
+          fromLabel: text(item.fromLabel)!, toLabel: text(item.toLabel)!,
+          reason: "Energy/novelty boundary",
+        }))
+      : []
+    : Array.isArray(arrangement.detectedTransitions)
+      ? arrangement.detectedTransitions.map(value => record(value))
+        .filter(item => text(item.id) && finite(item.timestampSeconds) && text(item.reason))
+        .map(item => ({
+          id: text(item.id)!, timestampSeconds: item.timestampSeconds as number,
+          fromLabel: text(item.fromLabel) ?? "Section", toLabel: text(item.toLabel) ?? "Section",
+          reason: text(item.reason)!,
+        }))
+      : [];
+  if (canonicalAvailable && finite(canonicalSummary.coverageRatio)) {
+    findings.push("Mixed-master vocal-band activity coverage: " + vocalPresencePct!.toFixed(1) + "% (INFERRED - PROVISIONAL; not confirmed human vocals).");
+    const note = text(canonicalSummary.provenanceNote);
+    if (note) findings.push(note);
+  }
   if (profile.status === "measured") {
     const mid = descriptor(profile, "midBandEnergyRatio");
     const high = descriptor(profile, "highBandEnergyRatio");
@@ -116,24 +170,22 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
     const centroid = descriptor(profile, "spectralCentroidHz");
     const crest = descriptor(profile, "crestFactorDb");
     if (mid !== null) findings.push("Mid-band energy proxy: " + (mid >= 0.3 ? "relatively prominent" : mid <= 0.12 ? "relatively restrained" : "moderate") + " in the supplied windowed profile.");
-    if (high !== null) findings.push("High-band detail proxy: " + (high >= 0.16 ? "relatively prominent" : high <= 0.05 ? "relatively restrained" : "moderate") + " in the supplied windowed profile.");
-    if (flux !== null || zcr !== null) {
-      const activity = (flux !== null && flux >= 0.1) || (zcr !== null && zcr >= 0.08);
-      findings.push("Transient/cadence activity proxy: " + (activity ? "elevated" : "lower") + " relative to the heuristic thresholds; this is not a beat-grid or syllable analysis.");
-    }
-    if (centroid !== null) findings.push("Spectral centroid: " + Math.round(centroid) + " Hz; a whole-signal brightness descriptor, not a vocal-tone measurement.");
-    if (crest !== null) findings.push("Crest factor: " + crest.toFixed(1) + " dB; a signal-dynamics descriptor, not a mix-readiness verdict.");
+    if (high !== null) findings.push("High-band energy proxy: " + (high >= 0.3 ? "relatively prominent" : high <= 0.12 ? "relatively restrained" : "moderate") + " in the supplied windowed profile.");
+    if (flux !== null) findings.push("Spectral flux proxy: " + (flux >= 0.2 ? "high" : flux <= 0.06 ? "low" : "moderate") + " frame-to-frame change.");
+    if (zcr !== null) findings.push("Zero-crossing proxy: " + (zcr >= 0.12 ? "bright/noisy" : zcr <= 0.04 ? "smooth" : "moderate") + " texture.");
+    if (centroid !== null) findings.push("Spectral centroid proxy: " + Math.round(centroid) + " Hz.");
+    if (crest !== null) findings.push("Crest factor proxy: " + crest.toFixed(1) + " dB.");
   }
-  if (vocalPresencePct !== null) findings.push("Vocal-band activity proxy: " + vocalPresencePct.toFixed(1) + "% of analyzed windows; inferred from 250–3500 Hz salience and spectral harmonicity, not proof of human vocals.");
-  if (vocalMedianF0Hz !== null && vocalF0RangeHz) findings.push("F0 candidates: median " + vocalMedianF0Hz.toFixed(1) + " Hz; 10th–90th percentile " + vocalF0RangeHz.p10.toFixed(1) + "–" + vocalF0RangeHz.p90.toFixed(1) + " Hz across signal-active frames.");
-  if (vocalActivityIntervals.length) findings.push("Signal-active intervals: " + vocalActivityIntervals.map(item => formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds)).join(", ") + ".");
-  if (inferredSections.length) findings.push("Provisional arrangement: " + inferredSections.map(item => item.label + " " + formatSeconds(item.startSeconds) + "–" + formatSeconds(item.endSeconds)).join("; ") + ".");
-  if (detectedTransitions.length) findings.push("Detected transition markers: " + detectedTransitions.map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " (" + item.reason + ")").join("; ") + ".");
-  if (!findings.length) findings.push("Insufficient measured descriptors; vocal/cadence signal characteristics are not determined.");
-  findings.push("HEURISTIC_SIGNAL_DERIVED: descriptors are whole-signal proxies only; instruments can produce similar mid-band energy and periodicity. No stem separation or human-voice classification was performed.");
+  if (!findings.length) findings.push("Vocal and cadence characteristics are not determined from the available signal evidence; no human-vocal identity is asserted.");
   return {
-    provenance: "HEURISTIC_SIGNAL_DERIVED", findings, vocalPresencePct, vocalMedianF0Hz, vocalF0RangeHz,
-    vocalActivityIntervals, inferredSections, detectedTransitions
+    provenance: "HEURISTIC_SIGNAL_DERIVED",
+    findings,
+    vocalPresencePct,
+    vocalMedianF0Hz,
+    vocalF0RangeHz,
+    vocalActivityIntervals,
+    inferredSections,
+    detectedTransitions,
   };
 }
 function formatSeconds(value: number): string {
