@@ -1892,10 +1892,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});
   page.drawText(label,{x:lx+7,y:legendY+1,size:4.2,font:fonts.regular,color:C.ink});
  });
- const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertain=uncertainPresence===null?"Not analysed":uncertainPresence.toFixed(1)+"%",bandCoverage=finite(canonicalVocalSummary.coverageRatio)?(Number(canonicalVocalSummary.coverageRatio)*100).toFixed(1)+"%":"Not analysed",register=pitch===null?"Register not analysed":Math.round(pitch)+" Hz estimate";
+ const metricsY=legendY-20,coverage=presence===null?"Not analysed":presence.toFixed(1)+"%",uncertain=uncertainPresence===null?"Not analysed":uncertainPresence.toFixed(1)+"%",bandCoverage=finite(canonicalVocalSummary.coverageRatio)?(Number(canonicalVocalSummary.coverageRatio)*100).toFixed(1)+"%":"Not analysed";
   page.drawText("Cue-supported "+coverage+" · Band proxy "+bandCoverage+" · Uncertain "+uncertain,
    {x:left,y:metricsY,size:4.0,font:fonts.bold,color:C.ink});
-  page.drawText(register+" · "+intervals.length+" activity interval(s) · "+bandProxyIntervals.length+" band interval(s)",
+  page.drawText(intervals.length+" activity interval(s) · "+bandProxyIntervals.length+" band interval(s)",
    {x:left,y:metricsY-7,size:3.8,font:fonts.bold,color:C.ink});
   if(low!==null&&high!==null){
    const medianHz=pitch===null?(low+high)/2:pitch;
