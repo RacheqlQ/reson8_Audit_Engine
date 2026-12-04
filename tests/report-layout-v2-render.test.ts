@@ -1597,3 +1597,29 @@ describe("campaign identity reconciliation guard", () => {
     expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe("");
   });
 });
+
+
+describe("comparable-lane genre evidence guard", () => {
+  it("discloses an unavailable Page 2 genre and does not imply platform consensus", () => {
+    const input = {
+      evidence: { artist: "Michael Jackson", title: "Human Nature" },
+      sonicDna: {},
+    } as any;
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input)).toBe(
+      "Page 2 records genre as unavailable; no platform genre consensus is asserted.",
+    );
+  });
+
+  it("does not add the unavailable-genre disclosure when Page 2 has a cross-checked genre", () => {
+    const input = {
+      evidence: {
+        artist: "Artist",
+        title: "Track",
+        genre: "Soul",
+        reconciliation: { reconciledFields: ["genre"] },
+      },
+      sonicDna: {},
+    } as any;
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input)).toBe("");
+  });
+});
