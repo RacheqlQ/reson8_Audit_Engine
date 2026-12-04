@@ -1,3 +1,5 @@
+import { resolveMarketingLifecycle } from "./release-lifecycle.js";
+
 export type StrategyStatus = "available" | "unavailable" | "review_required" | "blocked";
 
 export interface MarketPlacementInput {
@@ -385,13 +387,9 @@ function commercialStrategy(
   executionMode: MarketPlacementInput["executionMode"],
   coverage: IsrcCoverageSummary, hooks: ShortFormHooks, fit: MarketPlacementPlan["positioning"],
 ): CommercialStrategy {
-  const dspUrlFields = [evidence.dspLink, evidence.dspUrl, evidence.dspLinks, evidence.catalogUrl, evidence.catalogUrls];
-  const explicitDspLink = dspUrlFields.some(value => typeof value === "string"
-    ? /^https?:\/\//i.test(value)
-    : Array.isArray(value) && value.some(item => typeof item === "string" && /^https?:\/\//i.test(item)));
-  // Intake mode is a source-of-truth signal: combined/dsp_link jobs require a submitted DSP URL.
-  const dspLinkSupplied = executionMode !== "master" || explicitDspLink;
-  const lifecycle: CommercialStrategy["releaseLifecycle"] = dspLinkSupplied ? "POST_RELEASE" : "PRE_RELEASE";
+  const marketingContext = resolveMarketingLifecycle({ evidence, executionMode });
+  const dspLinkSupplied = marketingContext.dspLinkSupplied;
+  const lifecycle: CommercialStrategy["releaseLifecycle"] = marketingContext.lifecycle;
   const releaseDateConflict = Boolean([...arrayValue(record(evidence.reconciliation).conflicts), ...arrayValue(record(evidence.reconciliation).releaseContextDifferences)].some(item => clean(record(item).field) === "releaseDate"));
   const releaseDate = releaseDateConflict ? "" : clean(evidence.releaseDate) || clean(record(evidence.identity).releaseDate);
   const releaseDateSource = clean(record(evidence.fieldProvenance).releaseDate)
