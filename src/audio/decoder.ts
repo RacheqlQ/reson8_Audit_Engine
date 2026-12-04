@@ -39,7 +39,7 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
     async decode(bytes, signal) {
       signal?.throwIfAborted();
       const decoded = await decodeAudio(bytes, {
-        limits: { maxDecodedBytes: MAX_DECODED_PCM_BYTES },
+        limits: { maxDecodedBytes: MAX_DECODED_PCM_BYTES, maxDurationSeconds: 8 * 60 },
         signal,
       });
       const samples = decoded.toInterleaved();
