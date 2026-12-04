@@ -20,4 +20,4 @@ Each JSON file contains:
 
 ## Local audio
 
-Place locally licensed reference WAVs under `fixtures/reference-wavs/` for local feature extraction. WAV files in that directory are ignored by Git. Never commit unlicensed commercial audio.
+Place locally licensed reference WAVs under `fixtures/reference-wavs/` for local feature extraction. Run `npm run evaluate:reference-wavs` to decode PCM/IEEE-float WAV data in-process and emit provisional section/transition diagnostics. The WAV reader supports PCM 8/16/24/32-bit and IEEE-float 32/64-bit without spawning FFmpeg or another worker. WAV files in that directory are ignored by Git. Never commit unlicensed commercial audio.
