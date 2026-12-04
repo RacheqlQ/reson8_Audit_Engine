@@ -599,6 +599,11 @@ function sections(i:AuditReportInput):Section[]{
  });
  const playlistMoodTags=Array.isArray(playlistDiscovery.moodTagsUsed)?playlistDiscovery.moodTagsUsed.map(text).filter(Boolean):[];
  const acousticProfile=s?.acousticFeatureProfile&&typeof s.acousticFeatureProfile==="object"?s.acousticFeatureProfile as Record<string,unknown>:{};
+ const audioGenre=s?.audioGenreInference&&typeof s.audioGenreInference==="object"?s.audioGenreInference as Record<string,unknown>:{};
+ const audioGenreCandidates=Array.isArray(audioGenre.candidates)?audioGenre.candidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
+ const audioGenrePrimary=text(audioGenre.primaryGenre);
+ const audioGenreEvidence=Array.isArray(audioGenre.evidence)?audioGenre.evidence.map(text).filter(Boolean):[];
+ const audioGenreLimitations=Array.isArray(audioGenre.limitations)?audioGenre.limitations.map(text).filter(Boolean):[];
  const acousticPredictions=acousticProfile.predictions&&typeof acousticProfile.predictions==="object"?acousticProfile.predictions as Record<string,unknown>:{};
  const provisionalMood=acousticPredictions.mood&&typeof acousticPredictions.mood==="object"?acousticPredictions.mood as Record<string,unknown>:{};
  const provisionalEnergy=acousticPredictions.energy&&typeof acousticPredictions.energy==="object"?acousticPredictions.energy as Record<string,unknown>:{};
@@ -622,6 +627,12 @@ function sections(i:AuditReportInput):Section[]{
  const sonicDnaBody: string[] = [];
  if (hasAudio) {
   sonicDnaBody.push(e.fixture ? "FIXTURE VALUES — synthetic audio-profile test data" : "The Sonic DNA dashboard separates confirmed measurements from provisional findings and unavailable results. Only supported measurements are presented as confirmed.");
+  sonicDnaBody.push(audioGenre.status==="PROVISIONAL"&&audioGenrePrimary
+   ? "Audio-only genre hypothesis: "+audioGenrePrimary+" (provisional broad-family inference; heuristic compatibility score "+text(audioGenre.confidence)+"/100, not a calibrated probability). Supporting acoustic evidence: "+(audioGenreEvidence.join("; ")||"not recorded")+". DSP-reconciled genre evidence, when available, remains the primary metadata source."
+   : audioGenre.status==="ABSTAINED"
+    ? "Audio-only genre inference: abstained. No genre family is asserted because the measured acoustic evidence did not meet the confidence and separation gates."
+    : "Audio-only genre inference: unavailable; there were not enough usable measured acoustic windows to make a defensible family-level hypothesis.");
+  if(audioGenreLimitations.length)sonicDnaBody.push("Genre inference limitations: "+audioGenreLimitations.slice(0,3).join(" "));
   sonicDnaBody.push(
    masterMoodTags.length || masterEnergyLabel
     ? "Mood and energy: these are provisional listening directions from the uploaded recording, not confirmed descriptions."
