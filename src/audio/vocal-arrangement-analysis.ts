@@ -22,6 +22,11 @@ export type InferredArrangementSection = {
   perturbationAgreementScore?: number | null;
   status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
   reason?: string;
+  meanRmsDbfs?: number;
+  relativeEnergy?: number;
+  energySlope?: number;
+  recurrenceCluster?: number;
+  vocalLikeCoverage?: number;
 };
 export type DetectedArrangementTransition = {
   id: string;
@@ -33,6 +38,8 @@ export type DetectedArrangementTransition = {
   confidence?: number;
   evidenceRef?: string;
   status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
+  energyDeltaDb?: number;
+  noveltyScore?: number;
 };
 export type AnalysisWindow = {
   startSeconds: number;
