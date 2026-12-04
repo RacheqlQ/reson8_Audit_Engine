@@ -561,6 +561,7 @@ function dnaEvidence(dna: SonicDnaFeatures): Record<string, unknown> {
     vocalFeatures: dna.vocalFeatures,
     vocalArrangementAnalysis: dna.vocalArrangementAnalysis ?? null,
     acousticFeatureProfile: dna.acousticFeatureProfile,
+    audioGenreInference: dna.audioGenreInference,
     moodTags: dna.moodTags,
     genreContext: dna.genreContext,
     ...(dna.genreClassification ? { genreClassification: dna.genreClassification } : {}),
