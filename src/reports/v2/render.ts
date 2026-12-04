@@ -180,16 +180,18 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
  );
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
- const sorted=values.map(value=>rec(value)).filter(item=>{
+ const sorted:Array<Record<string,unknown>>=values.map(value=>rec(value)).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
   const rawLabel=String(item.label??"");
-  const recognized=isRecognizedArrangementLabel(rawLabel)||/^\\d+$/.test(rawLabel.trim())||/^section\\s+\\d+$/i.test(rawLabel.trim());
+  const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section\s+\d+$/i.test(rawLabel.trim());
+  const recognized=isRecognizedArrangementLabel(rawLabel)||neutralSection;
   const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
   // Older persisted signal payloads contain explicit provisional labels and
   // boundaries but predate the richer rule/status evidence fields. Retain
-  // only recognized musical roles and add conservative provisional defaults.
+  // recognized musical roles and neutral Section N labels, adding conservative
+  // provisional defaults without treating neutral labels as a usable song form.
   return validInterval&&recognized&&(evidenceComplete||item.provisional===true);
- }).map(item=>({
+ }).map((item):Record<string,unknown>=>({
   ...item,
   ruleFired:str(item.ruleFired,"LEGACY_PROVISIONAL_ARRANGEMENT"),
   reason:str(item.reason,"Legacy signal-derived section estimate retained as provisional."),
