@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, arrangementReferencePriorWeight, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, arrangementReferencePriorWeight, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
@@ -50,6 +50,14 @@ describe("energy-first arrangement analysis", () => {
     expect(arrangementReferencePriorWeight()).toBe(0.035);
     expect(arrangementReferencePriorWeight("Afrobeats")).toBe(0.12);
     expect(arrangementReferencePriorWeight("Afrobeats")).toBeGreaterThan(arrangementReferencePriorWeight());
+  });
+
+  it("lets a genre-matched reference reinforce nearby measured boundaries without forcing exact timing", () => {
+    const reference = loadReferenceArrangementCorpus().find(item => item.genre.toLowerCase().includes("pop"))!;
+    const boundary = reference.sections.find(section => section.endRatio < 1)?.endRatio ?? 0.5;
+    expect(referenceBoundaryAffinity(boundary, [reference])).toBe(1);
+    expect(referenceBoundaryAffinity(boundary + 0.0175, [reference])).toBeCloseTo(0.5, 5);
+    expect(referenceBoundaryAffinity(0.5, [])).toBe(0);
   });
 
   it("does not split short repeated loops below the six-second minimum", () => {
