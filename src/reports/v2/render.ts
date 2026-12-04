@@ -180,10 +180,21 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
  );
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
- const sorted=values.map(value=>rec(value)).filter(item=>
-  finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds&&
-  !!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"")
- ).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
+ const sorted=values.map(value=>rec(value)).filter(item=>{
+  const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
+  const recognized=isRecognizedArrangementLabel(String(item.label??""));
+  const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
+  // Older persisted signal payloads contain explicit provisional labels and
+  // boundaries but predate the richer rule/status evidence fields. Retain
+  // only recognized musical roles and add conservative provisional defaults.
+  return validInterval&&recognized&&(evidenceComplete||item.provisional===true);
+ }).map(item=>({
+  ...item,
+  ruleFired:str(item.ruleFired,"LEGACY_PROVISIONAL_ARRANGEMENT"),
+  reason:str(item.reason,"Legacy signal-derived section estimate retained as provisional."),
+  confidence:finite(item.confidence)?Number(item.confidence):0.35,
+  status:str(item.status,"PROVISIONAL"),
+ })).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
   const label=normalizeArrangementLabel(str(item.label,""),merged.length),previous=merged[merged.length-1];
@@ -1054,7 +1065,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const analysis=mergedVocalArrangementSource(input);
  const vocalForCues=analysis;
  const cueEvidenceAvailable=hasPersistedVocalCueEvidence(vocalForCues);
- const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement.":"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity was not established from the supplied signal.";
+ const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement; human-vocal identity remains unconfirmed.":"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity was not established from the supplied signal; human-vocal identity remains unconfirmed.";
  const canonicalRegister=rec(rec(analysis.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);return "INFERRED - PROVISIONAL median register estimate is "+Math.round(hz)+" Hz ("+note+"); human-vocal identity remains unconfirmed."})():"";
  const sections=normalizeArrangementSections(arrangementSectionsFrom(analysis));
  const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
@@ -1187,18 +1198,42 @@ function buildArIntelligence(input: AuditReportInput) {
  const source=metadataFieldSource(evidence,"releaseDate").replace("Field source: ","");
  const attributed=source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")||Boolean(rec(evidence.fieldProvenance).releaseDate));
  const enrichedEvidence={...evidence,fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?source:""}};
- const pageSignal=rec(input.vocalAndSectionPageData),nestedSignal=rec(audio.vocalArrangementAnalysis);
- // Prefer populated canonical sonic-DNA values, but do not let empty nested arrays
- // erase the richer page-level signal payload persisted by the audio pipeline.
- const vocalArrangementAnalysis:Record<string,unknown>={...pageSignal};
- for(const [key,value] of Object.entries(nestedSignal)){
-  const emptyArray=Array.isArray(value)&&value.length===0;
-  const emptyObject=value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value as Record<string,unknown>).length===0;
-  if(value!==null&&value!==undefined&&value!==""&&!emptyArray&&!emptyObject)vocalArrangementAnalysis[key]=value;
+ // Merge legacy feature payloads first, then nested and page-level persisted
+ // values. Empty nested arrays never erase a populated higher-level source.
+ const vocalArrangementAnalysis:Record<string,unknown>=mergedVocalArrangementSource(input);
+ const canonical=rec(vocalArrangementAnalysis.arrangementAnalysis);
+ const canonicalSections=arr(canonical.sections);
+ const canonicalTransitions=arr(canonical.transitions);
+ const vocalSummary=rec(canonical.vocalSummary);
+ if(canonicalSections.length&&!arr(vocalArrangementAnalysis.inferredSections).length){
+  vocalArrangementAnalysis.inferredSections=canonicalSections.map(value=>{
+   const section=rec(value);
+   return {...section,label:str(section.displayLabel, str(section.label,"Section"))};
+  });
+ }
+ if(canonicalTransitions.length&&!arr(vocalArrangementAnalysis.detectedTransitions).length){
+  vocalArrangementAnalysis.detectedTransitions=canonicalTransitions.map(value=>{
+   const transition=rec(value);
+   return {...transition,timestampSeconds:transition.timestampSeconds??transition.timeSeconds,
+    reason:transition.reason??"Spectral change"};
+  });
+ }
+ if(finite(vocalSummary.coverageRatio)&&!finite(vocalArrangementAnalysis.vocalPresencePct)){
+  vocalArrangementAnalysis.vocalPresencePct=clamp(vocalSummary.coverageRatio*100,0,100);
+ }
+ if(finite(vocalSummary.medianRegisterHz)&&!finite(vocalArrangementAnalysis.vocalMedianF0Hz)){
+  vocalArrangementAnalysis.vocalMedianF0Hz=vocalSummary.medianRegisterHz;
+ }
+ if(arr(vocalSummary.intervals).length&&!arr(vocalArrangementAnalysis.vocalActivityIntervals).length){
+  vocalArrangementAnalysis.vocalActivityIntervals=arr(vocalSummary.intervals).map(value=>{
+   const interval=rec(value);
+   return {...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec};
+  });
  }
  const sonicDna={...audio,vocalArrangementAnalysis};
  const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),generatedAt:input.generatedAt});
- if(!hasPersistedVocalCueEvidence(vocalArrangementAnalysis)){
+ const hasCanonicalBandProxy=finite(vocalSummary.coverageRatio)&&vocalSummary.coverageRatio>=0&&vocalSummary.coverageRatio<=1;
+ if(!hasPersistedVocalCueEvidence(vocalArrangementAnalysis)&&!hasCanonicalBandProxy){
   return {...result,vocalCadence:{...result.vocalCadence,vocalPresencePct:null,vocalMedianF0Hz:null}};
  }
  return result;
