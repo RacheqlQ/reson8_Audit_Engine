@@ -22,6 +22,9 @@ describe("cover and identity reconciliation consistency", () => {
     const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30" }, sonicDna: {} } as any;
     expect(buildIdentityReconciliationRows(input).find(row => row.field === "Release date")?.status).toBe("Unconfirmed");
     expect(buildCoverReleaseDateLabel(input)).toBe("Unconfirmed / unavailable");
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Album and release date remain unconfirmed pending independent source reconciliation.");
+    expect(summary).not.toContain("release-date release details");
   });
 
   it("prints a release date on the cover only when the reconciled verdict is determined", () => {
