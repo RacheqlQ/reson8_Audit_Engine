@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "eminem-stan",
+  "title": "Stan (feat. Dido)",
+  "artist": "Eminem",
+  "genre": "Hip-Hop / Narrative Rap",
+  "structureType": "verse-hook-narrative",
+  "durationSec": 404,
+  "timingBasis": "Normalized section boundaries transcribed from the cited published song-structure map or formal outline; where a source provides only section order, ratios are editorial estimates and must not be treated as measured audio boundaries.",
+  "timingConfidence": "low",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.035,
+      "relativeEnergy": 0.28,
+      "energySlope": 0,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.035,
+      "endRatio": 0.145,
+      "relativeEnergy": 0.6,
+      "energySlope": 0.04,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.145,
+      "endRatio": 0.34,
+      "relativeEnergy": 0.66,
+      "energySlope": 0.02,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.34,
+      "endRatio": 0.445,
+      "relativeEnergy": 0.62,
+      "energySlope": 0,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.445,
+      "endRatio": 0.64,
+      "relativeEnergy": 0.72,
+      "energySlope": 0.04,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.64,
+      "endRatio": 0.75,
+      "relativeEnergy": 0.65,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.75,
+      "endRatio": 0.94,
+      "relativeEnergy": 0.86,
+      "energySlope": 0.1,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.94,
+      "endRatio": 1,
+      "relativeEnergy": 0.34,
+      "energySlope": -0.3,
+      "recurrenceGroup": "F"
+    }
+  ],
+  "grooveTraits": "Slow, sample-led hip-hop pulse with recurring Dido hook, looped piano/soul texture and dense narrative verses; each verse escalates tension and vocal intensity, while hook returns reset the texture.",
+  "transitionNotes": "Section order is supported by lyric transcription and scholarly analysis of the narrative's three escalating letters and final reply. Exact time boundaries are approximate; refrain and verse are treated as separate recurring structural families.",
+  "sourceEvidence": [
+    {
+      "url": "https://www.youtube.com/watch?v=S-smUALTlFM",
+      "description": "Published lyric transcription labels Dido intro/chorus and Eminem narrative verses with recurring chorus."
+    },
+    {
+      "url": "https://static1.squarespace.com/static/587b44e1d1758e3ceffe18c6/t/59e0fc8b9f8dce0708c0a585/1507916942303/Eminem-Stan.pdf",
+      "description": "Scholarly article discusses the narrative progression across verses and the Dido chorus perspective."
+    }
+  ]
+}
