@@ -4,7 +4,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
+import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 describe("voting-backed confirmation and report consistency", () => {
@@ -80,8 +80,11 @@ describe("voting-backed confirmation and report consistency", () => {
   it("continues post-release marketing as PROPOSED while preserving a determined release date", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-11-24T12:00:00.000Z";
+    input.evidence.dspLink = "https://open.spotify.com/track/fixture";
+    input.evidence.sourceCombination = "master_and_dsp";
     input.evidence.releaseDate = "2026-10-01";
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const result = buildReconciledArIntelligence(input);
     expect(result.releaseDate.verdict).toBe("DETERMINED");
     expect(result.releaseDate.context).toBe("POST-RELEASE");
@@ -123,5 +126,148 @@ describe("voting-backed confirmation and report consistency", () => {
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
     expect(sample.getPageCount()).toBe(6);
     expect(full.getPageCount()).toBe(11);
+  });
+});
+
+
+describe("DSP-driven release lifecycle decision tree", () => {
+  it("selects PRE_RELEASE without a supplied DSP link even when a release date is reconciled", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-04T12:00:00.000Z";
+    input.evidence.releaseDate = "2026-10-01";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"]
+    };
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    delete input.evidence.catalogSources;
+    delete input.evidence.sourceCombination;
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.verdict).toBe("DETERMINED");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.smartActions[2].specific).toMatch(/pre-release|distributor|pitch/i);
+    expect(result.smartActions[2].specific).not.toMatch(/re-pitch|catalog momentum/i);
+    expect(result.answers[4].answer).toMatch(/PRE-RELEASE/);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).toMatch(/Marketing lifecycle PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).not.toMatch(/post-release catalogue and reactivation opportunity/i);
+    input.assessment = { ...(input.assessment ?? {}), releaseStrategy: { recommendation: "" }, evidenceGaps: [] };
+    expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
+    expect(buildNextActionLine(input)).not.toMatch(/post-release curator and creator reactivation/i);
+  });
+
+  it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/example";
+    input.evidence.isrc = null;
+    input.evidence.dspLink = "https://open.spotify.com/track/example";
+    input.evidence.releaseDate = null;
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_and_dsp";
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
+    expect(result.smartActions[2].specific).toMatch(/re-pitch|post-release|hook moment/i);
+    expect(result.smartActions[3].specific).toMatch(/catalog momentum|catalyst/i);
+    expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
+    expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE CANDIDATE/);
+    expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
+    expect(buildDays6190Plan(input)).toMatch(/Post-release catalog momentum/i);
+  });
+
+  it("uses an explicit DSP link as the sole lifecycle selector even when the release date is upcoming", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/upcoming-fixture";
+    input.evidence.releaseDate = "2027-06-01";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
+    input.evidence.reconciliation = { reconciledFields: ["releaseDate"], conflicts: [] };
+    input.evidence.isrc = null;
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_and_dsp";
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.context).toBe("UPCOMING");
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(true);
+  });
+
+  it("does not infer a supplied DSP link from catalogue metadata alone", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.dspLinks;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    input.evidence.catalogSources = [{ platform: "Spotify", status: "recognized" }];
+    input.evidence.sourceCombination = "master_only";
+    input.evidence.releaseDate = "2026-10-01";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "distributor_record" };
+    input.evidence.reconciliation = { reconciledFields: ["releaseDate"], conflicts: [] };
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.releaseDate.context).toBe("POST-RELEASE");
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(false);
+  });
+
+  it("uses trusted intake provenance when a submitted DSP URL is not copied into report evidence", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.dspLinks;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_and_dsp";
+
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.dspLinkSupplied).toBe(true);
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
+  });
+
+  it("rejects post-release model copy from pre-release executive and next-step recommendations", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    delete input.evidence.dspLink;
+    delete input.evidence.dspUrl;
+    delete input.evidence.dspLinks;
+    delete input.evidence.catalogUrl;
+    delete input.evidence.catalogUrls;
+    input.evidence.catalogSources = [];
+    input.evidence.sourceCombination = "master_only";
+    input.assessment.executiveSummary = "The post-release campaign should reactivate the catalogue and re-pitch curators.";
+    input.assessment.releaseStrategy.recommendation = "Run a post-release catalogue reactivation and re-pitch creators.";
+    input.assessment.evidenceGaps = [];
+
+    expect(buildExecutiveSummary(input)).toMatch(/Marketing lifecycle PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).not.toMatch(/post-release campaign|reactivate the catalogue/i);
+    expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
+    expect(buildNextActionLine(input)).not.toMatch(/post-release catalogue reactivation/i);
+  });
+
+  it("keeps audio-derived findings identical across PRE_RELEASE and POST_RELEASE contexts", () => {
+    const pre = structuredClone(fullAudioFixture) as any;
+    const post = structuredClone(fullAudioFixture) as any;
+    post.evidence.dspLink = "https://open.spotify.com/track/example";
+    post.evidence.isrc = null;
+    post.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    post.evidence.sourceCombination = "master_and_dsp";
+
+    const preResult = buildReconciledArIntelligence(pre);
+    const postResult = buildReconciledArIntelligence(post);
+    expect(preResult.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(postResult.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(postResult.vocalCadence).toEqual(preResult.vocalCadence);
+    // The first four report answers are audio/sonic assessment; only later marketing
+    // answers are allowed to change when DSP lifecycle context changes.
+    expect(postResult.answers.slice(0, 4)).toEqual(preResult.answers.slice(0, 4));
   });
 });

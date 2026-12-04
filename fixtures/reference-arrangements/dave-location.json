@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "dave-location",
+  "title": "Location (feat. Burna Boy)",
+  "artist": "Dave",
+  "genre": "UK Rap / Afro-Fusion",
+  "structureType": "hook-verse-recurring-dual-refrain",
+  "durationSec": 246,
+  "timingBasis": "Normalized section handoffs are rounded from the synced LRC refrain/verse timestamps for the 4:06 version; lyrics do not establish exact instrumental boundaries. Energy values are editorial priors, not measured RMS.",
+  "timingConfidence": "low",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.036585,
+      "relativeEnergy": 0.3,
+      "energySlope": 0.05,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.036585,
+      "endRatio": 0.105691,
+      "relativeEnergy": 0.74,
+      "energySlope": 0.06,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.105691,
+      "endRatio": 0.252033,
+      "relativeEnergy": 0.63,
+      "energySlope": 0.02,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.252033,
+      "endRatio": 0.325203,
+      "relativeEnergy": 0.78,
+      "energySlope": 0.08,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.325203,
+      "endRatio": 0.53252,
+      "relativeEnergy": 0.67,
+      "energySlope": 0.01,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.53252,
+      "endRatio": 0.597561,
+      "relativeEnergy": 0.78,
+      "energySlope": 0.06,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.597561,
+      "endRatio": 0.808943,
+      "relativeEnergy": 0.7,
+      "energySlope": 0.02,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.808943,
+      "endRatio": 0.930894,
+      "relativeEnergy": 0.82,
+      "energySlope": 0.08,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.930894,
+      "endRatio": 1,
+      "relativeEnergy": 0.86,
+      "energySlope": 0.04,
+      "recurrenceGroup": "B"
+    }
+  ],
+  "grooveTraits": "Mid-tempo Afro-fusion bounce with syncopated percussion, deep rounded bass, sparse melodic loop and conversational rap verses; hook is repetitive and melodic, verses carry denser rhythmic syllables.",
+  "transitionNotes": "A short intro leads into the repeated 'location' hook, followed by Dave's long rap verse; the hook returns, then a second extended rap passage develops into a Burna Boy section. The refrain returns around 3:19 and the final hook around 3:49. The manifest uses the recurring hook as the chorus group and does not invent a separate outro.",
+  "sourceEvidence": [
+    {
+      "url": "https://www.lyricdown.com/lrc/dave-burna-boy-location-feat-burna-boy-2507728",
+      "description": "Synced lyric timeline shows recurring refrain at opening and later returns, with long intervening rap passages."
+    },
+    {
+      "url": "https://www.lyricdown.com/lrc/dave-location-feat-burna-boy-19319074",
+      "description": "Independent synced lyric listing corroborates repeated hook timing and verse continuation."
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=pdyQ2quCVjI",
+      "description": "Published lyric transcription identifies intro, three verses, repeated location choruses and the distinct Burna Boy refrain."
+    },
+    {
+      "url": "https://www.lyricdown.com/lrc/song-dave-burna-boy-location-31982614",
+      "description": "Synced lyric timestamps identify the second refrain around 2:32, Verse 3 around 2:45, refrain around 3:19 and final location hook around 3:39."
+    },
+    {
+      "url": "https://www.last.fm/music/Dave/_/Location%2B%28feat.%2BBurna%2BBoy%29",
+      "description": "Catalog listing gives the 4:01 track duration used to bound the LRC-based section estimates; the synced lyric timeline runs slightly long."
+    }
+  ]
+}

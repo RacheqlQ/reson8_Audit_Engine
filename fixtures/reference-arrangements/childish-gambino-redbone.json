@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "childish-gambino-redbone",
+  "title": "Redbone",
+  "artist": "Childish Gambino",
+  "genre": "Psychedelic Soul / Funk-R&B",
+  "structureType": "verse-prechorus-chorus-bridge-outro",
+  "durationSec": 321,
+  "timingBasis": "Section starts follow the Songparts recommended 5:21 version: Intro 0:00, Verse 1 0:30, Pre-chorus 1:18, Chorus 1:36, Verse 2 2:00, Pre-chorus 2:24, Chorus 2:45, Bridge 3:33 and Outro 4:45. Energy values are editorial priors, not measured RMS.",
+  "timingConfidence": "medium",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.093458,
+      "relativeEnergy": 0.3,
+      "energySlope": 0.04,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.093458,
+      "endRatio": 0.242991,
+      "relativeEnergy": 0.55,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.242991,
+      "endRatio": 0.299065,
+      "relativeEnergy": 0.63,
+      "energySlope": 0.12,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.299065,
+      "endRatio": 0.373832,
+      "relativeEnergy": 0.8,
+      "energySlope": 0.06,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.373832,
+      "endRatio": 0.448598,
+      "relativeEnergy": 0.56,
+      "energySlope": 0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.448598,
+      "endRatio": 0.514019,
+      "relativeEnergy": 0.66,
+      "energySlope": 0.1,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.514019,
+      "endRatio": 0.663551,
+      "relativeEnergy": 0.84,
+      "energySlope": 0.03,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Bridge",
+      "startRatio": 0.663551,
+      "endRatio": 0.88785,
+      "relativeEnergy": 0.7,
+      "energySlope": -0.03,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.88785,
+      "endRatio": 1,
+      "relativeEnergy": 0.35,
+      "energySlope": -0.2,
+      "recurrenceGroup": "F"
+    }
+  ],
+  "grooveTraits": "Laid-back half-time funk pocket, warm saturated bass, wah/filtered guitar and keys, dry syncopated drums, high-register falsetto; groove remains stable while harmonic sections and timbral layers shift.",
+  "transitionNotes": "The source map supports a clear intro, verse/pre-chorus/chorus cycles, a long contrasting bridge and an outro. The groove is a slow, syncopated psychedelic-soul pocket with warm bass, laid-back drums, electric keys and layered guitar/synth textures; the bridge sustains contrast before the outro.",
+  "sourceEvidence": [
+    {
+      "url": "https://songparts.com/songs/childish-gambino/redbone",
+      "description": "Published structure map gives intro, verse, pre-chorus, chorus, second verse/pre-chorus/chorus, bridge and outro timestamps."
+    },
+    {
+      "url": "https://static1.squarespace.com/static/571364fe40261dc8bae51c16/t/59ddb05b32601ef35adaca1a/1507700827700/Redbone_Childish%2BGambino.mus.pdf",
+      "description": "Bass score marks Intro, Verse, Pre 1, Chorus, Verse, Pre 2, Chorus and Outro/Guitar Riff."
+    }
+  ]
+}

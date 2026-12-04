@@ -57,10 +57,43 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(joined).not.toMatch(/vocal present|lead vocal detected|singer identified/i);
   });
 
+  it("uses canonical energy-first sections, transitions and vocalSummary ahead of legacy vocal cues", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      vocalArrangementAnalysis: {
+        vocalPresencePct: 95,
+        vocalMedianF0Hz: 440,
+        vocalF0RangeHz: { p10: 400, p90: 480 },
+        vocalActivityIntervals: [{ startSeconds: 50, endSeconds: 60 }],
+        inferredSections: [{ label: "Legacy Verse", startSeconds: 0, endSeconds: 120 }],
+        detectedTransitions: [{ id: "L1", timestampSeconds: 50, fromLabel: "Legacy Verse", toLabel: "Legacy Chorus", reason: "legacy" }],
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          sections: [{ id: "S1", displayLabel: "Verse 1", startSeconds: 0, endSeconds: 120, role: "Verse" }],
+          transitions: [{ id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 3, noveltyScore: .8 }],
+          vocalSummary: {
+            coverageRatio: .25, intervalCount: 1, medianRegisterHz: 220,
+            intervals: [{ startSeconds: 12, endSeconds: 18, meanScore: .4, medianF0Hz: 220 }],
+            provenanceNote: "Mixed-master 70–500 Hz/mid-band proxy only.",
+          },
+        },
+      },
+    };
+    const result = buildReconciledArIntelligence(input).vocalCadence;
+    expect(result.vocalPresencePct).toBe(25);
+    expect(result.vocalMedianF0Hz).toBe(220);
+    expect(result.vocalF0RangeHz).toEqual({ p10: 220, p90: 220 });
+    expect(result.vocalActivityIntervals).toEqual([{ startSeconds: 12, endSeconds: 18 }]);
+    expect(result.inferredSections).toEqual([{ label: "Verse 1", startSeconds: 0, endSeconds: 120 }]);
+    expect(result.detectedTransitions).toEqual([
+      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Energy/novelty boundary" },
+    ]);
+  });
+
   it("provides complete SWOT and four fully specified SMART windows", () => {
     const result = buildReconciledArIntelligence(structuredClone(fullAudioFixture) as any);
     expect(result.swot.map(item => item.category)).toEqual(["Strengths", "Weaknesses", "Opportunities", "Threats"]);
-    expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED]"))).toBe(true);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.every(item => item.startsWith("[PROPOSED"))).toBe(true);
     expect(result.smartActions.map(item => item.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
     for (const action of result.smartActions) {
       for (const field of ["specific", "measurable", "achievable", "relevant", "timeBound"] as const) {
@@ -85,6 +118,17 @@ describe("zero-cost reconciled A&R intelligence", () => {
     }
   });
 
+  it("does not treat source provenance alone as independent release-date reconciliation", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-12-04T00:00:00.000Z";
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.fieldProvenance = { releaseDate: "reconciled_tracks" };
+    input.evidence.reconciliation = { reconciledFields: [] };
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("UNVERIFIED");
+    input.evidence.reconciliation.reconciledFields = ["releaseDate"];
+    expect(buildReconciledArIntelligence(input).releaseDate.verdict).toBe("DETERMINED");
+  });
+
   it("rejects impossible calendar dates and does not infer release dates from unverified values", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-02-30";
@@ -92,5 +136,50 @@ describe("zero-cost reconciled A&R intelligence", () => {
     const result = buildReconciledArIntelligence(input);
     expect(result.releaseDate.verdict).toBe("UNVERIFIED");
     expect(result.releaseDate.date).toBe("Date not reconciled");
+  });
+});
+
+
+describe("DSP-aware marketing lifecycle decision tree", () => {
+  it("defaults master-only submissions to pre-release without changing audio analysis", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.executionMode = "master";
+    input.evidence.sourceCombination = "master_only";
+    input.evidence.catalogSources = [];
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("NOT_APPLICABLE");
+    expect(result.vocalCadence).toEqual(buildReconciledArIntelligence({
+      ...input,
+      executionMode: "combined",
+      evidence: { ...input.evidence, sourceCombination: "master_only", catalogSources: [] }
+    }).vocalCadence);
+  });
+
+  it("uses post-release context when a DSP catalog source is supplied and identity is matched", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.executionMode = "combined";
+    input.evidence.dspLink = "https://open.spotify.com/track/example";
+    input.evidence.sourceCombination = "master_and_dsp";
+    input.evidence.catalogSources = [{ platform: "spotify", status: "recognized", canonicalUrl: "https://open.spotify.com/track/example" }];
+    input.evidence.isrc = "USAAA2500001";
+    input.evidence.reconciliation = { reconciledFields: ["artist", "title", "isrc"] };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("MATCHED");
+  });
+
+  it("keeps DSP-supplied but unresolved identity in a post-release verification branch", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.executionMode = "combined";
+    input.evidence.dspLink = "https://open.spotify.com/track/unresolved-example";
+    input.evidence.sourceCombination = "master_and_dsp";
+    input.evidence.catalogSources = [{ platform: "spotify", status: "recognized" }];
+    input.evidence.isrc = "";
+    input.evidence.reconciliation = { reconciledFields: [] };
+    const result = buildReconciledArIntelligence(input);
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
+    expect(result.marketingContext.nextGate).toMatch(/identity|ISRC/i);
   });
 });

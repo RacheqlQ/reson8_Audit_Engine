@@ -4,9 +4,8 @@ import type { ExternalResearchResult } from "../providers/research/web-research.
 import type { ArAssessment } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
 import { isPdf } from "../reports/pdf-output.js";
-import type { SonicDnaFeatures } from "../audio/sonic-dna.js";
+import { analyzePcm, type SonicDnaFeatures } from "../audio/sonic-dna.js";
 import { parseRealMasterAuditContract, buildUnavailableMetric, requireRealMasterInput, type RealMasterAuditContract } from "../audio/real-master-contract.js";
-import { analyzePcmWithTimeout } from "../audio/sonic-dna-worker-client.js";
 import { fuseGenreEvidence, type ProviderGenreTags } from "../genre/fusion.js";
 import { DEFAULT_GENRE_MODEL } from "../genre/model.js";
 import type { TrackIdentity } from "../metadata/MetadataEngine.js";
@@ -669,9 +668,12 @@ export async function processAuditJob(
         masterRecognition = { matched: false };
       }
       const decoded = await awaitWithStage(deps, "audio_decode", 90_000, (signal) => deps.decode(master, job.mimeType!, signal));
-      const dna = await awaitWithStage(deps, "sonic_dna", 90_000, (signal) =>
-        analyzePcmWithTimeout(decoded.samples, decoded.sampleRate, decoded.channels, 90_000, signal),
-      );
+      const dna = await awaitWithStage(deps, "sonic_dna", 90_000, async (signal) => {
+        signal?.throwIfAborted();
+        const result = analyzePcm(decoded.samples, decoded.sampleRate, decoded.channels);
+        signal?.throwIfAborted();
+        return result;
+      });
       masterMeasuredAt = new Date().toISOString();
       masterDna = {
         ...dna,
@@ -683,8 +685,8 @@ export async function processAuditJob(
         channels: decoded.channels,
         durationSeconds: Math.floor(decoded.samples.length / Math.max(1, decoded.channels)) / decoded.sampleRate,
       };
-      // Persist the completed measurement before optional, memory-intensive vocal
-      // separation. A worker OOM during vocal analysis must not erase Sonic DNA.
+      // Persist the completed in-process measurement before optional downstream
+      // providers/reporting; later failures must not erase the measured Sonic DNA.
       await awaitWithStage(deps, "sonic_dna_persist", 15_000, (signal) =>
         deps.saveSonicDna(jobId, job.claimToken, masterDna!, signal),
       );

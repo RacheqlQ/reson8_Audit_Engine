@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "deadmau5-strobe",
+  "title": "Strobe",
+  "artist": "deadmau5",
+  "genre": "Progressive House / Instrumental",
+  "structureType": "progressive-build-breakdown-drop",
+  "durationSec": 637,
+  "timingBasis": "A secondary compositional timeline divides the 10:37 original mix into extended intro 0:00–4:00, snare-roll build 4:00–4:26, active loop 4:26–6:48, breakdown 6:48–9:12, drop 9:12–10:18 and outro 10:18–10:37. The Music Theory Online formal outline independently identifies a broader ambient → transition → preparatory → central → preparatory → transition → ambient hierarchy at 3:25, 3:47, 5:37, 9:17, 9:50 and 10:05. These are different structural levels; timing confidence is low and all energy values are editorial priors.",
+  "timingConfidence": "low",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.376766,
+      "relativeEnergy": 0.18,
+      "energySlope": 0.08,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.376766,
+      "endRatio": 0.417582,
+      "relativeEnergy": 0.36,
+      "energySlope": 0.18,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.417582,
+      "endRatio": 0.640502,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.02,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Breakdown",
+      "startRatio": 0.640502,
+      "endRatio": 0.866562,
+      "relativeEnergy": 0.42,
+      "energySlope": -0.15,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.866562,
+      "endRatio": 0.970173,
+      "relativeEnergy": 0.95,
+      "energySlope": 0.12,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.970173,
+      "endRatio": 1,
+      "relativeEnergy": 0.16,
+      "energySlope": -0.2,
+      "recurrenceGroup": "F"
+    }
+  ],
+  "grooveTraits": "Long-form progressive-house development; arpeggiated harmonic layers and gradual timbral density precede full kick/bass arrival; large breakdown removes low-end before the climactic return.",
+  "transitionNotes": "Progressive-house instrumental arc with a long ambient/arpeggiated intro, a snare-roll build, a stable active loop, an extended breakdown with reduced low-frequency drive, a drop-like return of sub-bass and lead synth, and an ambient outro. The finer-grained breakdown/drop map is provisional and should be checked against the exact master version; no vocal section is inferred.",
+  "sourceEvidence": [
+    {
+      "url": "https://mtosmt.org/issues/mto.16.22.2/cohn_examples.pdf",
+      "description": "Academic formal outline documents ambient, transition, preparatory and central modules with timestamps at 3:25, 3:47, 5:37, 9:17, 9:50 and 10:05."
+    },
+    {
+      "url": "https://www.researchgate.net/publication/405231416_Neuro-cultural_rhythmic_entrainment_as_a_predictor_of_electronic_dance_music_subgenre_preference_a_Kuramoto-model_framework_drawing_on_the_multi-_traditional_musical_landscape_of_Sri_Lanka_Neuro-cultu",
+      "description": "Secondary compositional timeline gives the finer-grained snare-roll, active-loop, breakdown, drop and outro segmentation; timing is cross-checked against the MTO formal outline and retained at low confidence."
+    }
+  ]
+}

@@ -487,6 +487,51 @@ describe("Phillo evidence guardrails", () => {
     expect(result.strengths).toEqual([]);
   });
 
+  it("removes claims that release details are reconciled while Page 2 identity fields remain unconfirmed", () => {
+    const assessment = {
+      ...baseAssessment,
+      verificationMethod: "This multi-source triangulation satisfies the requirement for RECONCILED release details and OBSERVED audio evidence, establishing the Pop lane.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      bpm: null,
+      tempoConfidence: 0,
+      genreClassification: { primaryGenre: "Pop", abstained: false },
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-30",
+      isrc: "USSM19902992",
+      reconciliation: { reconciledFields: ["artist", "title"] },
+    });
+    expect(result.verificationMethod).not.toMatch(/RECONCILED release details/i);
+    expect(result.verificationMethod).toContain("Release details remain subject to independent source reconciliation.");
+  });
+
+  it("does not claim a reconciled platform genre consensus when Page 2 has no genre source", () => {
+    const assessment = {
+      ...baseAssessment,
+      verificationMethod: "First, confirm that both providers independently assign the primary genre Pop (RECONCILED evidence). Key uncertainty does not override the strong platform consensus.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      reconciliation: { reconciledFields: ["artist", "title"] },
+    });
+    expect(result.verificationMethod).toContain("Page 2 records genre as unavailable; provider genre tags remain unverified.");
+    expect(result.verificationMethod).not.toMatch(/RECONCILED evidence|strong platform consensus/i);
+  });
+
+  it("does not imply stem separation is required to verify human vocals", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "Vocal presence cannot be verified without stem separation, introducing uncertainty for downstream processing.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, {});
+    expect(result.executiveSummary).toContain("Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.");
+    expect(result.executiveSummary).not.toMatch(/stem separation|isolated stems?/i);
+  });
+
 });
  
 describe("deterministic evidence scorecard",()=>{

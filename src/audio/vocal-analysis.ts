@@ -12,11 +12,8 @@ export interface VocalPitchPoint {
 
 export interface VocalAnalysisResult {
   status: "analyzed" | "insufficient_evidence" | "unavailable";
-  method: "open_unmix_umxhq_vocal_stem" | "not_run";
-  model: {
-    name: "Open-Unmix UMX-HQ vocals";
-    artifactSha256: string;
-  };
+  method: "provided_vocal_stem_signal_analysis" | "not_run";
+  model: { name: "none"; artifactSha256: null };
   voicePresence: "likely_present" | "not_detected" | "uncertain";
   vocalStemRmsDbfs: number | null;
   vocalEnergyShare: number | null;
@@ -38,7 +35,6 @@ export interface VocalAnalysisResult {
   reason?: string;
 }
 
-export const VOCAL_MODEL_SHA256 = "f27742bb52b24cb039614dc76d0764e279df3eb2a9d6daa82c6daee3369ec747";
 const EPSILON = 1e-12;
 const FRAME_SECONDS = 0.1;
 const PITCH_FRAME_SECONDS = 0.04;
@@ -156,11 +152,11 @@ function estimatePitchFromChannels(channels: Float32Array[], sampleCount: number
   };
 }
 
-export function unavailableVocalAnalysis(reason: string, status: "unavailable" | "insufficient_evidence" = "unavailable", method: "not_run" | "open_unmix_umxhq_vocal_stem" = "not_run"): VocalAnalysisResult {
+export function unavailableVocalAnalysis(reason: string, status: "unavailable" | "insufficient_evidence" = "unavailable"): VocalAnalysisResult {
   return {
     status,
-    method,
-    model: { name: "Open-Unmix UMX-HQ vocals", artifactSha256: VOCAL_MODEL_SHA256 },
+    method: "not_run",
+    model: { name: "none", artifactSha256: null },
     voicePresence: "uncertain",
     vocalStemRmsDbfs: null,
     vocalEnergyShare: null,
@@ -172,7 +168,7 @@ export function unavailableVocalAnalysis(reason: string, status: "unavailable" |
     layering: "not_classified",
     lyrics: "not_requested",
     reviewStatus: "not_human_reviewed",
-    limitations: ["No vocal conclusion is available because the separation model did not complete."],
+    limitations: ["No vocal conclusion is available; no separation model is loaded or run."],
     reason,
   };
 }
@@ -184,7 +180,7 @@ export function analyzeVocalStem(
 ): VocalAnalysisResult {
   const length = Math.min(channelLength(vocalChannels), channelLength(mixChannels));
   if (!Number.isFinite(sampleRate) || sampleRate < 4000 || length < sampleRate * 0.5) {
-    return unavailableVocalAnalysis("At least half a second of decoded master and vocal-stem PCM at 4 kHz or higher is required.", "insufficient_evidence", "open_unmix_umxhq_vocal_stem");
+    return unavailableVocalAnalysis("At least half a second of decoded master and vocal-stem PCM at 4 kHz or higher is required.", "insufficient_evidence");
   }
 
   let vocalEnergy = 0;
@@ -256,8 +252,8 @@ export function analyzeVocalStem(
 
   return {
     status: "analyzed",
-    method: "open_unmix_umxhq_vocal_stem",
-    model: { name: "Open-Unmix UMX-HQ vocals", artifactSha256: VOCAL_MODEL_SHA256 },
+    method: "provided_vocal_stem_signal_analysis",
+    model: { name: "none", artifactSha256: null },
     voicePresence,
     vocalStemRmsDbfs: Number((20 * Math.log10(Math.max(EPSILON, vocalRms))).toFixed(1)),
     vocalEnergyShare: Number(energyShare.toFixed(4)),
@@ -270,8 +266,8 @@ export function analyzeVocalStem(
     lyrics: "not_requested",
     reviewStatus: "not_human_reviewed",
     limitations: [
-      "Vocal presence is a conservative interpretation of a separated stem and energy/pitch evidence, not a calibrated probability.",
-      "Source separation can leak harmonic instruments into the vocal stem or suppress difficult vocal material.",
+      "This analysis applies only to a caller-supplied stem; this application does not create or isolate that stem.",
+      "An externally supplied stem may contain harmonic-instrument leakage or omit difficult vocal material.",
       "Singing versus speech/rap, lead versus backing vocals, choir count and vocal effects are not independently classified.",
       "No lyrics or transcription were requested or generated.",
     ],

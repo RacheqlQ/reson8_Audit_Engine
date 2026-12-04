@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "michael-jackson-billie-jean",
+  "title": "Billie Jean",
+  "artist": "Michael Jackson",
+  "genre": "Pop / Funk",
+  "structureType": "verse-prechorus-chorus",
+  "durationSec": 294,
+  "timingBasis": "Section onsets are transcribed from the university listening guide and rounded to the nearest second; final coda is the remainder of the 4:54 recording. Energy values are editorial structural priors, not measured RMS.",
+  "timingConfidence": "medium",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.095238,
+      "relativeEnergy": 0.38,
+      "energySlope": 0.12,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.095238,
+      "endRatio": 0.180272,
+      "relativeEnergy": 0.53,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.180272,
+      "endRatio": 0.238095,
+      "relativeEnergy": 0.55,
+      "energySlope": -0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.238095,
+      "endRatio": 0.292517,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.18,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.292517,
+      "endRatio": 0.37415,
+      "relativeEnergy": 0.82,
+      "energySlope": 0.05,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.37415,
+      "endRatio": 0.459184,
+      "relativeEnergy": 0.61,
+      "energySlope": 0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.459184,
+      "endRatio": 0.517007,
+      "relativeEnergy": 0.62,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.517007,
+      "endRatio": 0.571429,
+      "relativeEnergy": 0.72,
+      "energySlope": 0.16,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.571429,
+      "endRatio": 0.629252,
+      "relativeEnergy": 0.84,
+      "energySlope": 0.04,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.629252,
+      "endRatio": 0.707483,
+      "relativeEnergy": 0.88,
+      "energySlope": 0.03,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.707483,
+      "endRatio": 0.795918,
+      "relativeEnergy": 0.72,
+      "energySlope": -0.04,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.795918,
+      "endRatio": 0.877551,
+      "relativeEnergy": 0.86,
+      "energySlope": 0.02,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.877551,
+      "endRatio": 1,
+      "relativeEnergy": 0.34,
+      "energySlope": -0.28,
+      "recurrenceGroup": "F"
+    }
+  ],
+  "grooveTraits": "Steady four-square pulse with syncopated, ostinato bass; tight drum pattern and repeating guitar/keyboard motifs; energy lift comes from added layers and vocal refrain, not a radical groove change.",
+  "transitionNotes": "The groove is established by bass and drums with a repeating synth figure; the arrangement thickens through added synth trumpet, electric piano, splash cymbal, strings, funk guitar and vocal interjections. The repeated pre-chorus and chorus return with added layers. The final chorus is followed by an interlude/solo passage and a coda/fade.",
+  "sourceEvidence": [
+    {
+      "url": "https://storage.googleapis.com/msgsndr/umOtRvgllpJKtBqYDUxm/media/68bfbba2db3e006c13594074.pdf",
+      "description": "Teaching chapter lists intro, four verse blocks, two pre-choruses, three choruses, bridge and outro; documents stable bass-part pattern."
+    },
+    {
+      "url": "https://theartofrockmusic.voices.wooster.edu/wp-content/uploads/sites/180/2015/01/Billie-Jean-Michael-Jackson-1983-1.pdf",
+      "description": "University listening guide specifies section onset times from the intro through coda, describes the bass/drum/synth groove and documents gradual arrangement thickening; timings used as rounded section handoffs."
+    }
+  ]
+}

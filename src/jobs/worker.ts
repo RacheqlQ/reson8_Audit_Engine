@@ -101,7 +101,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     markProcessing: async (jobId, claimToken, signal) => store.markProcessing(jobId, claimToken, signal),
     downloadMaster: async (path, signal) => store.downloadMaster(path, signal),
     createRecognitionSample: audd
-      ? (master, mimeType, signal) => createRecognitionSample(master, mimeType, undefined, signal)
+      ? (master, mimeType, signal) => createRecognitionSample(master, mimeType, signal)
       : async () => new Uint8Array(),
     recognize: (sample, signal) => audd ? audd.recognize(sample, signal) : Promise.resolve({ matched: false }),
     recognizeUrl: (url, signal) => audd ? audd.recognizeUrl(url, signal) : Promise.resolve({ matched: false }),

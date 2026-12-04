@@ -198,6 +198,7 @@ describe("Phase 5 market placement strategy", () => {
         upc: "123456789012",
         label: "Test Label",
         releaseDate: "2025-08-27",
+        dspLink: "https://open.spotify.com/track/market-placement-fixture",
         generatedAt: "2026-11-23T12:00:00.000Z",
         metadataSources: [
           { platform: "musicbrainz", catalogId: "mb-rec-1", isrc: "NGABC2600001", album: "Night Drive", releaseDate: "2025-08-27", upc: null, label: "Test Label", retrievedAt: "2026-11-23T12:00:00.000Z", externalIds: { musicbrainz: "mb-rec-1" }, raw: { recordings: [{ releases: [{ releaseId: "rel-1" }, { releaseId: "rel-2" }] }] } },
@@ -222,6 +223,67 @@ describe("Phase 5 market placement strategy", () => {
     expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(true);
     expect(plan.commercialStrategy.kpis.some((kpi) => /streams|listeners/i.test(kpi.metric) && kpi.status === "awaiting_telemetry")).toBe(true);
     expect(JSON.stringify(plan.commercialStrategy)).not.toMatch(/streamCount|monthlyListeners|conversionRate/i);
+  });
+
+  it("keeps a master-only audit in PRE_RELEASE despite a reconciled historical release date", () => {
+    const plan = buildMarketPlacementPlan({
+      executionMode: "master",
+      evidence: {
+        releaseDate: "2025-08-27",
+        fieldProvenance: { releaseDate: "musicbrainz" },
+        reconciliation: { reconciledFields: ["releaseDate"], conflicts: [] },
+        generatedAt: "2026-11-23T12:00:00.000Z",
+      },
+      sonicDna: master,
+    });
+    expect(plan.commercialStrategy).toMatchObject({
+      releaseDateVerdict: "DETERMINED",
+      releaseLifecycle: "PRE_RELEASE",
+    });
+    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/distributor|launch|pitch/i);
+    expect(plan.rollout[0].actions.join(" ")).toMatch(/Complete distributor delivery/i);
+    expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Audit the original distributor delivery/i);
+  });
+
+  it("keeps master-derived strategy evidence identical when DSP context changes", () => {
+    const pre = buildMarketPlacementPlan({
+      executionMode: "master",
+      evidence: {},
+      sonicDna: master,
+    });
+    const post = buildMarketPlacementPlan({
+      executionMode: "combined",
+      evidence: { dspLink: "https://open.spotify.com/track/audio-invariance-fixture" },
+      sonicDna: master,
+    });
+
+    expect(pre.commercialStrategy.releaseLifecycle).toBe("PRE_RELEASE");
+    expect(post.commercialStrategy.releaseLifecycle).toBe("POST_RELEASE");
+    expect(post.shortFormHooks).toEqual(pre.shortFormHooks);
+    expect(post.positioning).toEqual(pre.positioning);
+    expect(post.commercialStrategy.primaryLane).toEqual(pre.commercialStrategy.primaryLane);
+    expect(post.commercialStrategy.adjacentLanes).toEqual(pre.commercialStrategy.adjacentLanes);
+  });
+
+  it("selects POST_RELEASE for a supplied DSP link even when the release date is upcoming", () => {
+    const plan = buildMarketPlacementPlan({
+      executionMode: "combined",
+      evidence: {
+        dspLink: "https://open.spotify.com/track/upcoming-market-fixture",
+        releaseDate: "2027-06-01",
+        fieldProvenance: { releaseDate: "musicbrainz" },
+        reconciliation: { reconciledFields: ["releaseDate"], conflicts: [] },
+        generatedAt: "2026-11-23T12:00:00.000Z",
+      },
+      sonicDna: master,
+    });
+    expect(plan.commercialStrategy).toMatchObject({
+      releaseDateVerdict: "DETERMINED",
+      releaseLifecycle: "POST_RELEASE",
+    });
+    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
+    expect(plan.rollout[0].actions.join(" ")).toMatch(/Audit the original distributor delivery/i);
+    expect(plan.rollout[2].actions.join(" ")).toMatch(/Re-pitch only to qualified curators/i);
   });
 
   it("marks unresolved ISRC and preserves pre-release framing with a determined date", () => {

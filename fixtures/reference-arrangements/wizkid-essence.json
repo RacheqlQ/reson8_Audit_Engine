@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "wizkid-essence",
+  "title": "Essence (feat. Tems)",
+  "artist": "Wizkid",
+  "genre": "Afrobeats / Afro-Soul / R&B",
+  "structureType": "verse-chorus-bridge-outro",
+  "durationSec": 248,
+  "timingBasis": "Section handoffs use the synced LRC timeline (intro to Tems verse at 0:18.22; chorus at 1:11.73; Wizkid verse at 1:32.74; chorus at 2:08.45; bridge at 2:28.77; final chorus at 3:03.22; outro at 3:23.59) normalized to the catalog 4:08 duration. The LRC marks the lyric outro but not the remaining instrumental tail; exact instrumental boundaries are provisional. Energy values are editorial priors.",
+  "timingConfidence": "low",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.073468,
+      "relativeEnergy": 0.3,
+      "energySlope": 0.05,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.073468,
+      "endRatio": 0.289234,
+      "relativeEnergy": 0.55,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.289234,
+      "endRatio": 0.373952,
+      "relativeEnergy": 0.78,
+      "energySlope": 0.06,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.373952,
+      "endRatio": 0.517944,
+      "relativeEnergy": 0.63,
+      "energySlope": 0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.517944,
+      "endRatio": 0.599879,
+      "relativeEnergy": 0.8,
+      "energySlope": 0.04,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Bridge",
+      "startRatio": 0.599879,
+      "endRatio": 0.73879,
+      "relativeEnergy": 0.7,
+      "energySlope": 0.03,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.73879,
+      "endRatio": 0.820927,
+      "relativeEnergy": 0.87,
+      "energySlope": 0.04,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.820927,
+      "endRatio": 1,
+      "relativeEnergy": 0.35,
+      "energySlope": -0.18,
+      "recurrenceGroup": "E"
+    }
+  ],
+  "grooveTraits": "Laid-back Afrobeats sway with syncopated percussion, rounded bass, offbeat guitar/keyboard figures and spacious vocal phrasing; energy remains warm and steady with a stronger repeated hook.",
+  "transitionNotes": "The arrangement alternates Wizkid's intro and verse with Tems-led choruses, then moves into a shared bridge, final chorus and Wizkid outro. The groove is relaxed Afrobeats/Afro-soul with syncopated percussion, a warm bass foundation and spacious vocal handoffs; the chorus recurs as the principal hook.",
+  "sourceEvidence": [
+    {
+      "url": "https://lyricsweb.com/song/wizkid/wizkid-essence",
+      "description": "Published section analysis lists Intro, Verse 1, Chorus, Verse 2, Chorus, Bridge, Chorus and Outro."
+    },
+    {
+      "url": "https://www.lyricdown.com/lrc/wizkid-tems-essence-feat-tems-1005384",
+      "description": "Synced LRC provides timestamped refrain and verse handoffs for the original Wizkid/Tems version."
+    }
+  ]
+}

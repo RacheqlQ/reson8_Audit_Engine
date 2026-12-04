@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "the-weeknd-blinding-lights",
+  "title": "Blinding Lights",
+  "artist": "The Weeknd",
+  "genre": "Synth-Pop",
+  "structureType": "verse-prechorus-chorus-postchorus",
+  "durationSec": 195,
+  "timingBasis": "Section boundaries are transcribed to the nearest second from the Notetracks production/arrangement breakdown and normalized to the 3:15 recording. The opening synth motif begins at 0:17 but remains part of the intro until the first verse at 0:28; post-chorus synth hooks are mapped to Instrumental. Energy values are editorial priors, not measured RMS.",
+  "timingConfidence": "medium",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.14359,
+      "relativeEnergy": 0.32,
+      "energySlope": 0.08,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.14359,
+      "endRatio": 0.25641,
+      "relativeEnergy": 0.48,
+      "energySlope": 0.01,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.25641,
+      "endRatio": 0.312821,
+      "relativeEnergy": 0.64,
+      "energySlope": 0.14,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.312821,
+      "endRatio": 0.461538,
+      "relativeEnergy": 0.84,
+      "energySlope": 0.07,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.461538,
+      "endRatio": 0.487179,
+      "relativeEnergy": 0.74,
+      "energySlope": -0.04,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.487179,
+      "endRatio": 0.548718,
+      "relativeEnergy": 0.5,
+      "energySlope": 0.02,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Pre-Chorus",
+      "startRatio": 0.548718,
+      "endRatio": 0.6,
+      "relativeEnergy": 0.67,
+      "energySlope": 0.16,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.6,
+      "endRatio": 0.717949,
+      "relativeEnergy": 0.87,
+      "energySlope": 0.04,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Bridge",
+      "startRatio": 0.717949,
+      "endRatio": 0.774359,
+      "relativeEnergy": 0.7,
+      "energySlope": 0.02,
+      "recurrenceGroup": "F"
+    },
+    {
+      "role": "Final Chorus",
+      "startRatio": 0.774359,
+      "endRatio": 0.835897,
+      "relativeEnergy": 0.91,
+      "energySlope": 0.06,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.835897,
+      "endRatio": 0.948718,
+      "relativeEnergy": 0.78,
+      "energySlope": -0.02,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.948718,
+      "endRatio": 1,
+      "relativeEnergy": 0.34,
+      "energySlope": -0.2,
+      "recurrenceGroup": "G"
+    }
+  ],
+  "grooveTraits": "Driving straight 4/4 synthwave pulse, rapid eighth-note bass/synth ostinato, gated snare and bright arpeggiated lead; verses thin the arrangement, pre-choruses brighten/build, choruses widen.",
+  "transitionNotes": "The production analysis identifies an intro, two verses, two pre-choruses, three choruses, two instrumental post-chorus synth-hook sections, a bridge and a calm outro. The kick/snare and harmonic bed remain consistent; contrast is created by filter opening, bass fullness, vocal layering, percussion changes and the removal of drums in the outro.",
+  "sourceEvidence": [
+    {
+      "url": "https://www.notetracks.com/blog/behind-the-track-the-weeknds-blinding-lights-production-and-arrangement-breakdown",
+      "description": "Production breakdown documents filter opening, dropouts, riser, chorus layer returns and post-chorus synth-hook role."
+    },
+    {
+      "url": "https://songparts.com/songs/the-weeknd/blinding-lights",
+      "description": "Published 3:15 song map provides timestamped pre-verse, verse, pre-chorus, chorus, bridge, interlude and outro handoffs; used as a cross-check against the production breakdown."
+    }
+  ]
+}

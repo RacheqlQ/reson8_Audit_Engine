@@ -38,4 +38,13 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("High confidence · Confidence: 0.91 · confidence-qualified key"))
       .not.toMatch(/confidence/i);
   });
+  it("preserves mandatory inferred-provisional provenance labels while normalizing ordinary prose", () => {
+    expect(sanitizePublicReportLine("MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans 78.4%; human-vocal identity remains unconfirmed."))
+      .toBe("MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans 78.4%; human-vocal identity remains unconfirmed.");
+    expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro."))
+      .toBe("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro.");
+    expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
+      .toBe("The section label is possible and should be reviewed.");
+  });
+
 });

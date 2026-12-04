@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "eminem-stan",
+  "title": "Stan (feat. Dido)",
+  "artist": "Eminem",
+  "genre": "Hip-Hop / Narrative Rap",
+  "structureType": "verse-hook-narrative-letter-cycle-final-reply",
+  "durationSec": 404,
+  "timingBasis": "The One Song A Week structural listening analysis marks the stripped intro through 0:25, main rhythm at 0:25, first Eminem verse at 0:50, Dido return at 1:37, second verse at 2:01, next Dido return at 3:15, third letter at 3:37, Dido return at 5:00, final reply at 5:25 and fade after the thunderclap at 6:38. Ratios are normalized to the 6:44 version; energy values are editorial narrative-intensity priors.",
+  "timingConfidence": "low",
+  "energyBasis": "relativeEnergy and energySlope are qualitative structural priors (0..1 / -1..1), not measured loudness. They are training priors only; the audited master always supplies measured energy.",
+  "sections": [
+    {
+      "role": "Intro",
+      "startRatio": 0,
+      "endRatio": 0.061881,
+      "relativeEnergy": 0.25,
+      "energySlope": 0.03,
+      "recurrenceGroup": "A"
+    },
+    {
+      "role": "Instrumental",
+      "startRatio": 0.061881,
+      "endRatio": 0.123762,
+      "relativeEnergy": 0.35,
+      "energySlope": 0.12,
+      "recurrenceGroup": "B"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.123762,
+      "endRatio": 0.240099,
+      "relativeEnergy": 0.52,
+      "energySlope": 0.03,
+      "recurrenceGroup": "C"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.240099,
+      "endRatio": 0.299505,
+      "relativeEnergy": 0.6,
+      "energySlope": 0.02,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.299505,
+      "endRatio": 0.482673,
+      "relativeEnergy": 0.66,
+      "energySlope": 0.02,
+      "recurrenceGroup": "E"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.482673,
+      "endRatio": 0.537129,
+      "relativeEnergy": 0.63,
+      "energySlope": 0.01,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.537129,
+      "endRatio": 0.742574,
+      "relativeEnergy": 0.76,
+      "energySlope": 0.07,
+      "recurrenceGroup": "F"
+    },
+    {
+      "role": "Chorus",
+      "startRatio": 0.742574,
+      "endRatio": 0.804455,
+      "relativeEnergy": 0.68,
+      "energySlope": 0.02,
+      "recurrenceGroup": "D"
+    },
+    {
+      "role": "Verse",
+      "startRatio": 0.804455,
+      "endRatio": 0.985149,
+      "relativeEnergy": 0.88,
+      "energySlope": 0.05,
+      "recurrenceGroup": "G"
+    },
+    {
+      "role": "Outro",
+      "startRatio": 0.985149,
+      "endRatio": 1,
+      "relativeEnergy": 0.2,
+      "energySlope": -0.18,
+      "recurrenceGroup": "H"
+    }
+  ],
+  "grooveTraits": "Slow, sample-led hip-hop pulse with recurring Dido hook, looped piano/soul texture and dense narrative verses; each verse escalates tension and vocal intensity, while hook returns reset the texture.",
+  "transitionNotes": "A narrative letter-cycle form: Dido's recurring hook separates three increasingly agitated letters from Stan, then the final reply is delivered in Eminem's own voice. The backing loop remains deliberately repetitive while rain, thunder, pencil sounds and vocal delivery create the escalation; the final reply is a verse, not a final chorus.",
+  "sourceEvidence": [
+    {
+      "url": "https://www.youtube.com/watch?v=S-smUALTlFM",
+      "description": "Published lyric transcription labels Dido intro/chorus and Eminem narrative verses with recurring chorus."
+    },
+    {
+      "url": "https://static1.squarespace.com/static/587b44e1d1758e3ceffe18c6/t/59e0fc8b9f8dce0708c0a585/1507916942303/Eminem-Stan.pdf",
+      "description": "Scholarly article discusses the narrative progression across verses and the Dido chorus perspective."
+    },
+    {
+      "url": "https://onesongaweekdotcom.wordpress.com/2015/02/18/musical-breakdown-of-stan/",
+      "description": "Independent listening guide timestamps the four verse blocks, recurring Dido choruses and final Eminem reply."
+    }
+  ]
+}

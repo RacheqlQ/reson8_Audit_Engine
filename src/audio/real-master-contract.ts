@@ -11,7 +11,7 @@ const RealMasterSourceSchema = z.object({
   sourceKind: z.literal("uploaded_master"),
   sourceAudioPath: z.string().min(1),
   sha256: z.string().regex(/^[a-f0-9]{64}$/i),
-  mimeType: z.enum(["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/flac", "audio/x-flac", "audio/aac", "audio/ogg", "audio/mp4"]),
+  mimeType: z.enum(["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/flac", "audio/x-flac", "audio/aiff", "audio/x-aiff", "audio/caf", "audio/x-caf", "audio/basic", "audio/au", "audio/x-au"]),
   byteLength: z.number().int().positive(),
 }).strict();
 

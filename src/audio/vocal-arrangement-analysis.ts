@@ -1,3 +1,4 @@
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, type EnergyArrangementResult } from "./energy-arrangement-analysis.js";
 export type VocalActivityInterval = {
   startSeconds: number; endSeconds: number;
   classification?: "VOICE" | "VOICE_LIKE";
@@ -21,6 +22,11 @@ export type InferredArrangementSection = {
   perturbationAgreementScore?: number | null;
   status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
   reason?: string;
+  meanRmsDbfs?: number;
+  relativeEnergy?: number;
+  energySlope?: number;
+  recurrenceCluster?: number;
+  vocalLikeCoverage?: number;
 };
 export type DetectedArrangementTransition = {
   id: string;
@@ -32,6 +38,8 @@ export type DetectedArrangementTransition = {
   confidence?: number;
   evidenceRef?: string;
   status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
+  energyDeltaDb?: number;
+  noveltyScore?: number;
 };
 export type AnalysisWindow = {
   startSeconds: number;
@@ -48,6 +56,10 @@ export type AnalysisWindow = {
   mfcc?: number[];
   spectralContrast?: number[];
   spectralBandEnergy?: number[];
+  /** Measured sub-250 Hz power share for energy-first structural novelty. */
+  lowBandRatio?: number;
+  /** Optional candidate register supplied by a local feature extractor; never a voice identity claim. */
+  f0Hz?: number | null;
   hnrDb?: number;
   transientRatio?: number;
   syllabicModulationHz?: number;
@@ -88,6 +100,8 @@ export type VocalArrangementAnalysis = {
   normalizationGainDb: number | null;
   inferredSections: InferredArrangementSection[];
   detectedTransitions: DetectedArrangementTransition[];
+  /** Canonical energy-first sections, transitions and provisional mixed-master vocal summary. */
+  arrangementAnalysis?: EnergyArrangementResult;
   analysisWindowCount: number;
   activeWindowCount: number;
   analysisReason: string;
@@ -1289,7 +1303,7 @@ export function segmentArrangement(windows:AnalysisWindow[],durationSeconds:numb
 }
 export function computeArrangementPerturbationAgreement(
  windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null,downbeatOffsetSeconds:number,
- baseline:InferredArrangementSection[]
+ baseline:InferredArrangementSection[],genreHint?:string
 ):{score:number|null;boundaryAgreement:number|null;labelAgreement:number|null;method:string}{
  if(durationSeconds<24||windows.length<300||baseline.length<2)
   return {score:null,boundaryAgreement:null,labelAgreement:null,method:"INSUFFICIENT_DURATION"};
@@ -1313,7 +1327,7 @@ export function computeArrangementPerturbationAgreement(
  const labelFamily=(label:string)=>/^(?:Final )?Chorus/i.test(label)?"Chorus":/^(?:Verse)/i.test(label)?"Verse":label;
  const boundaryScores:number[]=[],labelScores:number[]=[];
  for(const variant of variants){
-  const sections=segmentArrangement(variant.windows,durationSeconds,tempoBpm,variant.offset).sections;
+  const sections=analyzeSongArrangement(variant.windows,durationSeconds,tempoBpm,variant.offset,genreHint).sections;
   const predictedBoundaries=sections.slice(1).map(section=>section.startSeconds),baseBoundaries=baseline.slice(1).map(section=>section.startSeconds);
   const boundaryAgreement=baseBoundaries.length?baseBoundaries.filter(boundary=>predictedBoundaries.some(candidate=>Math.abs(candidate-boundary)<=1.5)).length/baseBoundaries.length:1;
   let matching=0;
@@ -1333,9 +1347,11 @@ export function computeArrangementPerturbationAgreement(
 }
 /** Genre-agnostic arrangement entry point; roles remain provisional and require listening confirmation. */
 export function analyzeSongArrangement(
-  windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0
+  windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0,genreHint?:string
 ):{sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[]}{
-  return segmentArrangement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds);
+  void tempoBpm; void downbeatOffsetSeconds;
+  const result=analyzeEnergyFirstArrangement(windows,durationSeconds,undefined,genreHint);
+  return {sections:result.sections,transitions:result.transitions};
 }
 
 function melFrequency(hz:number):number{return 2595*Math.log10(1+hz/700);}
@@ -1372,14 +1388,14 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  fft(real,imag);
  const magnitudes:number[]=[];for(let bin=1;bin<=N/2;bin++)magnitudes.push(Math.hypot(real[bin]!,imag[bin]!));
  const median3=(a:number,b:number,c:number)=>a>b?(b>c?b:Math.min(a,c)):(a>c?a:Math.min(b,c));
- let totalPower=0,percussivePower=0,midPower=0,flatnessLog=0,flatnessArithmetic=0,bandMagnitude=0,bandWeighted=0,bandPower=0,bandCumulative=0,rolloffHz=3500;
+ let totalPower=0,percussivePower=0,midPower=0,lowBandPower=0,flatnessLog=0,flatnessArithmetic=0,bandMagnitude=0,bandWeighted=0,bandPower=0,bandCumulative=0,rolloffHz=3500;
  const chroma=new Array<number>(12).fill(0),harmonicMagnitudes=new Array<number>(magnitudes.length).fill(0);
  for(let index=0;index<magnitudes.length;index++){
   const magnitude=magnitudes[index]!,temporal=median3(magnitude,previousMagnitudes?.[index]??magnitude,previousPreviousMagnitudes?.[index]??magnitude);
   const percussive=median3(magnitudes[Math.max(0,index-1)]??magnitude,magnitude,magnitudes[Math.min(magnitudes.length-1,index+1)]??magnitude);
   const hMask=temporal*temporal/(temporal*temporal+percussive*percussive+EPSILON),harmonic=magnitude*Math.sqrt(Math.max(0,Math.min(1,hMask)));
   harmonicMagnitudes[index]=harmonic;const hz=(index+1)*sampleRate/N,power=harmonic*harmonic,rawPower=magnitude*magnitude;
-  totalPower+=power;percussivePower+=Math.max(0,rawPower-power);
+  totalPower+=power;if(hz<250)lowBandPower+=power;percussivePower+=Math.max(0,rawPower-power);
   if(hz>=250&&hz<=3500){midPower+=power;flatnessLog+=Math.log(Math.max(EPSILON,harmonic));flatnessArithmetic+=harmonic;const midi=69+12*Math.log2(hz/440),pitchClass=((Math.round(midi)%12)+12)%12;chroma[pitchClass]=(chroma[pitchClass]??0)+power;bandMagnitude+=harmonic;bandWeighted+=hz*harmonic;bandPower+=power;}
  }
  const binsInBand=Math.max(1,Math.floor(3500/(sampleRate/N))-Math.ceil(250/(sampleRate/N)));
@@ -1413,7 +1429,7 @@ function analyzeWindow(samples:Float32Array,start:number,sampleRate:number,previ
  const highBandRatio=highBandPower/Math.max(EPSILON,totalPower+percussivePower);
  const previousHighBandRatio=previousHighBandPower/Math.max(EPSILON,(previousMagnitudes??[]).reduce((sum,value)=>sum+value*value,0));
  const consonantBurstScore=clamp(Math.max(0,highBandRatio-previousHighBandRatio)*8,0,1);
- return {window:{startSeconds:start/sampleRate,endSeconds:(start+N)/sampleRate,rmsDbfs,midBandRatio,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
+ return {window:{startSeconds:start/sampleRate,endSeconds:(start+N)/sampleRate,rmsDbfs,midBandRatio,lowBandRatio:totalPower>EPSILON?lowBandPower/totalPower:0,harmonicity,spectralFlux,chroma:normalizedChroma,vocalActivity,midBandRmsDbfs:midRmsDbfs,spectralCentroidHz,spectralRolloffHz:rolloffHz,mfcc,spectralContrast,spectralBandEnergy,hnrDb,consonantBurstScore,transientRatio:totalPower+percussivePower>EPSILON?percussivePower/(totalPower+percussivePower):0},midRmsDbfs,magnitudes};
 }
 /** Estimate 2–8 Hz syllabic modulation from the measured 300–3400 Hz amplitude envelope. */
 function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hopSize=HOP_SIZE):void {
@@ -1444,8 +1460,8 @@ function attachSyllabicModulation(windows:AnalysisWindow[],sampleRate:number,hop
 }
 
 /** Stable pipeline entry point for vocal/section report data; no stem or render worker is invoked. */
-export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0): VocalArrangementAnalysis {
-  return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds);
+export function buildVocalAndSectionPageData(samples: Float32Array, sampleRate: number, channels = 1, tempoBpm: number | null = null, downbeatOffsetSeconds = 0, genreHint?: string): VocalArrangementAnalysis {
+  return analyzeVocalArrangement(samples, sampleRate, channels, tempoBpm, downbeatOffsetSeconds, true, undefined, genreHint);
 }
 
 /**
@@ -1523,7 +1539,7 @@ export function evaluatePage3Subconditions(analysis:{
 export function analyzeVocalArrangement(
  samples:Float32Array,sampleRate:number,channels=1,tempoBpm:number|null=null,
  downbeatOffsetSeconds=0,computePerturbation=true,
- onWindowDiagnostic?:(diagnostic:VocalWindowDiagnostic)=>void
+ onWindowDiagnostic?:(diagnostic:VocalWindowDiagnostic)=>void,genreHint?:string
 ):VocalArrangementAnalysis {
   const empty = (durationSeconds: number, reason: string): VocalArrangementAnalysis => ({
     schemaVersion: "1.0.0", provenance: "SIGNAL_DERIVED_NO_STEM_WORKER",
@@ -1540,7 +1556,11 @@ export function analyzeVocalArrangement(
     identityAssessment:{leadBacking:"NOT_ASSESSED",singerCount:"NOT_ASSESSED",delivery:"NOT_ASSESSED"},
     energyOverTime: [],energyOverTimeMethod:"NOT_CALCULATED",normalizationGainDb:null,
     inferredSections: reason.includes("ENABLE_VOCAL_ANALYSIS")?[]:durationSeconds > 0 ? [{ index: 1, label: "Section 1", startSeconds: 0, endSeconds: durationSeconds, provisional: true }] : [],
-    detectedTransitions: [], analysisWindowCount: 0, activeWindowCount: 0,
+    detectedTransitions: [],
+    arrangementAnalysis: { status: "UNAVAILABLE", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: 0,
+      dynamicRangeDb: 0, sections: [], transitions: [], contourPoints: [],
+      vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Arrangement and vocal-band metrics unavailable because audio analysis was not run." } },
+    analysisWindowCount: 0, activeWindowCount: 0,
     analysisReason: reason, labelBasis: "No reliable windowed signal was available; no section names are asserted.",
     limitations: ["Signal-derived vocal-band activity is not proof of human vocals or a separated vocal stem; confidence is not a calibrated probability of human vocals."],
     diagnostics: emptyVocalDiagnostics(reason),
@@ -1621,6 +1641,7 @@ export function analyzeVocalArrangement(
       pitchByIndex.set(index,440*Math.pow(2,(leftMidi+(rightMidi-leftMidi)*fraction-69)/12));
     }
   }
+  for(let index=0;index<windows.length;index++)windows[index]!.f0Hz=pitchByIndex.get(index)??null;
   const hopSeconds=hopSize/rate;
   const vibratoByIndex=new Map<number,number>();
   for(let index=0;index<windows.length;index++){
@@ -1710,26 +1731,17 @@ export function analyzeVocalArrangement(
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
-  const arrangement = analyzeSongArrangement(windows, durationSeconds, tempoBpm, downbeatOffsetSeconds);
+  const arrangementAnalysis = analyzeEnergyFirstArrangement(windows, durationSeconds, undefined, genreHint);
+  const arrangement = { sections: arrangementAnalysis.sections, transitions: arrangementAnalysis.transitions };
   const perturbationAgreement=computePerturbation
-   ?computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections)
+   ?computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections,genreHint)
    :{score:null,boundaryAgreement:null,labelAgreement:null,method:"SKIPPED_FOR_VARIANT_EVALUATION"};
-  if(perturbationAgreement.score!==null){
-   for(const section of arrangement.sections){
-    section.perturbationAgreementScore=perturbationAgreement.score;
-    section.confidence=Number(((section.confidence??.25)*perturbationAgreement.score).toFixed(2));
-    if(perturbationAgreement.score<.75||section.confidence<.55){
-     section.label="Section "+section.index;section.ruleFired="PERTURBATION_AGREEMENT_BELOW_THRESHOLD";
-     section.status="ABSTAINED";section.reason="Feature perturbation agreement "+Math.round(perturbationAgreement.score*100)+"% is below the provisional label threshold.";
-    }
-   }
-  }
-  const repeatedClusterCount=new Set(arrangement.sections.map(section=>section.clusterId).filter(Boolean)).size;
-  const hasRepeatedCluster=arrangement.sections.some(section=>section.clusterId&&arrangement.sections.filter(other=>other.clusterId===section.clusterId).length>=2);
+  attachPerturbationDiagnostic(arrangementAnalysis,perturbationAgreement.score);
+  const hasRepeatedCluster=arrangement.sections.some(section=>arrangement.sections.filter(other=>other.recurrenceCluster===section.recurrenceCluster).length>=2);
   const hasVerseChorus=arrangement.sections.some(section=>/^Chorus(?:\s|$)|^Final Chorus$/i.test(section.label))&&arrangement.sections.some(section=>/^Verse(?:\s|$)/i.test(section.label));
   const arrangementForm={status:hasVerseChorus?"VERSE_CHORUS" as const:hasRepeatedCluster?"NOT_VERSE_CHORUS" as const:"UNDETERMINED" as const,
-   reason:(hasVerseChorus?"Repeated vocal-dense chorus and lower-energy verse rules both fired.":hasRepeatedCluster?"Repeated section families exist, but verse/chorus rules did not meet threshold; letter labels are used.":"No repeated section family met the recurrence threshold; form is not asserted.")+
-    (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated.":" Feature perturbation agreement: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
+   reason:(hasVerseChorus?"Repeated section recurrence and energy hierarchy support a provisional verse/chorus form.":hasRepeatedCluster?"Repeated acoustic section families exist, but canonical verse/chorus role evidence did not meet threshold.":"No repeated section family met the recurrence threshold; form is not asserted.")+
+    (perturbationAgreement.score===null?" Feature perturbation agreement was not calculated; energy-first labels are retained.":" Feature perturbation agreement is retained as a diagnostic only: "+Math.round(perturbationAgreement.score*100)+"% ("+perturbationAgreement.method+").")};
   const activityDetected = signalActivityWindowCount > 0;
   const silenceOrInsufficientEnergy = windows.length > 0 && windows.every(window => window.rmsDbfs <= -80);
 
@@ -1805,6 +1817,7 @@ export function analyzeVocalArrangement(
     normalizationGainDb:Number(normalizedStereo.normalizationGainDb.toFixed(2)),
     inferredSections: arrangement.sections,
     detectedTransitions: arrangement.transitions,
+    arrangementAnalysis,
     analysisWindowCount: windows.length, activeWindowCount,
     analysisReason: (voiceWindowCount>0
        ? "MIXED_MASTER_ONLY / PROVISIONAL. VOICE intervals met the two-independent-cue gate; frame-level cue contributions are persisted, but no vocal stem was available."

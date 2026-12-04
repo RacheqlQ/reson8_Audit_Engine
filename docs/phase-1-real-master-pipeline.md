@@ -2,7 +2,7 @@
 
 ## Runtime decision
 
-The audit engine currently runs as a Node.js/TypeScript service. Phase 1 stays in that runtime and uses the existing worker, FFmpeg decoder, Sonic DNA worker client, metadata reconciliation and report generator. This avoids a second service, duplicated audio decoding and an additional deployment boundary. Python is reserved for offline model training/evaluation unless a separately approved inference service is justified later.
+The audit engine runs as a Node.js/TypeScript service with its embedded queue processor. Audio decoding, recognition-sample preparation and Sonic DNA analysis execute in-process using deterministic TypeScript; no FFmpeg subprocess, worker thread, external audio worker, WASM runtime or paid decoding API is required. Metadata reconciliation and report generation remain in the same service. Python is reserved for offline model training/evaluation unless a separately approved inference service is justified later.
 
 ## Execution modes
 
