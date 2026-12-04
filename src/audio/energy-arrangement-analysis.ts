@@ -223,6 +223,8 @@ export function analyzeEnergyFirstArrangement(
   const vocalSummary = buildVocalSummary(windows, duration);
   if (duration < 12 || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
 
+  const refs = matchReferenceArrangements(references, genreHint);
+  const referenceBoundaryBoost = refs.length ? arrangementReferencePriorWeight(genreHint) : 0;
   const radius = Math.max(2, Math.round(3 / step)), low = windows.map(window => window.lowBandRatio ?? window.spectralBandEnergy?.[0] ?? 0);
   const flux = movingAverage(windows.map(window => Math.max(0, window.spectralFlux)), Math.max(1, Math.round(.25 / step)));
   const candidates: Array<{ index: number; score: number }> = [];
@@ -233,8 +235,19 @@ export function analyzeEnergyFirstArrangement(
     const beforeLow = mean(low.slice(index - radius, index)), afterLow = mean(low.slice(index, index + radius));
     const localFlux = flux[index]!;
     const fluxScale = Math.max(1e-6, fluxP95);
-    novelty[index] = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
+    const measuredNovelty = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
       .24 * clamp(Math.abs(afterLow - beforeLow) / .25) + .28 * clamp(localFlux / fluxScale);
+    // Reference section boundaries can reinforce a real acoustic transition, but
+    // cannot create one: the measured novelty score remains the candidate gate.
+    const normalizedTime = windows[index]!.startSeconds / duration;
+    let boundaryAffinity = 0;
+    for (const reference of refs) for (const section of reference.sections) {
+      for (const boundary of [section.startRatio, section.endRatio]) {
+        if (boundary <= 0 || boundary >= 1) continue;
+        boundaryAffinity = Math.max(boundaryAffinity, clamp(1 - Math.abs(normalizedTime - boundary) / .035));
+      }
+    }
+    novelty[index] = measuredNovelty * (1 + referenceBoundaryBoost * boundaryAffinity);
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
   const threshold = Math.max(novMedian + 1.8 * novMad, quantile(novelty, .82));
@@ -278,7 +291,6 @@ export function analyzeEnergyFirstArrangement(
   }
   const clusterCounts = new Map<number, number>();
   raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
-  const refs = matchReferenceArrangements(references, genreHint);
   const scored = raw.map((segment, index) => {
     const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
