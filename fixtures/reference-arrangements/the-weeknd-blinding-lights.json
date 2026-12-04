@@ -13,7 +13,7 @@
     {
       "role": "Intro",
       "startRatio": 0,
-      "endRatio": 0.077,
+      "endRatio": 0.138,
       "relativeEnergy": 0.32,
       "energySlope": 0.1,
       "recurrenceGroup": "A"
@@ -93,14 +93,14 @@
     {
       "role": "Bridge",
       "startRatio": 0.82,
-      "endRatio": 0.867,
+      "endRatio": 0.949,
       "relativeEnergy": 0.6,
       "energySlope": -0.06,
       "recurrenceGroup": "E"
     },
     {
       "role": "Outro",
-      "startRatio": 0.867,
+      "startRatio": 0.949,
       "endRatio": 1,
       "relativeEnergy": 0.38,
       "energySlope": -0.22,
@@ -108,7 +108,7 @@
     }
   ],
   "grooveTraits": "Driving straight 4/4 synthwave pulse, rapid eighth-note bass/synth ostinato, gated snare and bright arpeggiated lead; verses thin the arrangement, pre-choruses brighten/build, choruses widen.",
-  "transitionNotes": "Section timestamps from published map are rounded and normalized to a 3:15 arrangement. Post-chorus synth hook and instrumental bridge material are kept distinct from vocal chorus.",
+  "transitionNotes": "Rounded timestamps follow the cited 3:15 song map. The opening pre-verse (0:15–0:27) is grouped with Intro; the final bridge runs to the Outro at 3:04.",
   "sourceEvidence": [
     {
       "url": "https://songparts.com/songs/the-weeknd/blinding-lights",
