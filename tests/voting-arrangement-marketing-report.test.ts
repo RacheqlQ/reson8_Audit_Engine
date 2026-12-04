@@ -165,6 +165,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.dspLink = "https://open.spotify.com/track/example";
     input.evidence.isrc = null;
+    input.evidence.dspLink = "https://open.spotify.com/track/example";
     input.evidence.releaseDate = null;
     input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
     input.evidence.catalogSources = [];
