@@ -125,6 +125,19 @@ export function matchReferenceArrangements(
 export function arrangementReferencePriorWeight(genreHint?: string): number {
   return genreHint?.trim() ? 0.12 : 0.035;
 }
+
+/** Maximum proximity of a normalized audio time to any internal reference section boundary. */
+export function referenceBoundaryAffinity(normalizedTime: number, references: ReferenceArrangementManifest[]): number {
+  if (!Number.isFinite(normalizedTime)) return 0;
+  let affinity = 0;
+  for (const reference of references) for (const section of reference.sections) {
+    for (const boundary of [section.startRatio, section.endRatio]) {
+      if (boundary <= 0 || boundary >= 1) continue;
+      affinity = Math.max(affinity, clamp(1 - Math.abs(normalizedTime - boundary) / 0.035));
+    }
+  }
+  return affinity;
+}
 }
 function frameVector(windows: AnalysisWindow[]): number[] {
   if (!windows.length) return [];
@@ -240,13 +253,7 @@ export function analyzeEnergyFirstArrangement(
     // Reference section boundaries can reinforce a real acoustic transition, but
     // cannot create one: the measured novelty score remains the candidate gate.
     const normalizedTime = windows[index]!.startSeconds / duration;
-    let boundaryAffinity = 0;
-    for (const reference of refs) for (const section of reference.sections) {
-      for (const boundary of [section.startRatio, section.endRatio]) {
-        if (boundary <= 0 || boundary >= 1) continue;
-        boundaryAffinity = Math.max(boundaryAffinity, clamp(1 - Math.abs(normalizedTime - boundary) / .035));
-      }
-    }
+    const boundaryAffinity = referenceBoundaryAffinity(normalizedTime, refs);
     novelty[index] = measuredNovelty * (1 + referenceBoundaryBoost * boundaryAffinity);
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
