@@ -1886,6 +1886,22 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    page.drawText("Register estimate range 70 Hz–500 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz · MIXED-MASTER ONLY",
     {x:left,y:metricsY-12,size:3.9,font:fonts.regular,color:C.muted});
   }
+  // Collision-free, explicitly provisional 70–500 Hz register scale.
+  const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
+  page.drawText("REGISTER ESTIMATE · PROVISIONAL",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
+  page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
+  if(low!==null&&high!==null){
+   const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
+   const rangeEnd=registerBarX+Math.max(0,Math.min(1,(high-70)/430))*registerBarW;
+   draw3DSolidBar(page,rangeStart,registerBarY,Math.max(2,rangeEnd-rangeStart),4,C.teal);
+  }
+  if(pitch!==null){
+   const markerX=registerBarX+Math.max(0,Math.min(1,(pitch-70)/430))*registerBarW;
+   draw3DSolidSphere(page,markerX,registerBarY+2,3.2,C.teal);
+  }
+  page.drawText("70 Hz",{x:registerBarX,y:registerBarY-7,size:3.5,font:fonts.regular,color:C.muted});
+  const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
+  page.drawText(registerMaxLabel,{x:registerBarX+registerBarW-registerMaxWidth,y:registerBarY-7,size:3.5,font:fonts.regular,color:C.muted});
   return height;
 }
 export function snapshotPage3LayoutContract():{
