@@ -632,7 +632,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const vocalPage=rec(input.vocalAndSectionPageData),nested=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
  const canonicalModel=rec(vocalPage.arrangementAnalysis??nested.arrangementAnalysis);
- const canonicalContour=arr(canonicalModel.contourPoints).map(value=>{const point=rec(value);return {timeSeconds:point.timeSeconds,value:point.normalizedEnergy};});
+ const canonicalContour=arr(canonicalModel.contourPoints).map(value=>{const point=rec(value);return {timeSeconds:point.timeSeconds??point.timeSec,value:point.normalizedEnergy};});
  const sourceCandidates=[
   {field:"canonicalArrangement.contourPoints",value:canonicalContour,method:"CANONICAL_1S_NORMALIZED_RMS_CONTOUR"},
   {field:"vocalAndSectionPageData.energyOverTime",value:vocalPage.energyOverTime,method:vocalPage.energyOverTimeMethod},
@@ -1093,6 +1093,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
  const analysis=mergedVocalArrangementSource(input);
+ if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))return "MASTER AUDIO NOT SUPPLIED: Vocal-band activity, register and arrangement metrics are unavailable.";
  const vocalForCues=analysis;
  const canonicalModel=rec(vocalForCues.arrangementAnalysis),canonicalSummary=rec(canonicalModel.vocalSummary);
  const cueEvidenceAvailable=hasPersistedVocalCueEvidence(vocalForCues)||(canonicalModel.status!=="UNAVAILABLE"&&finite(canonicalSummary.coverageRatio)&&canonicalSummary.coverageRatio>=0&&canonicalSummary.coverageRatio<=1);
@@ -1719,7 +1720,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const sections=hasMasterAudio?normalizeArrangementSections(arrangementSectionsFrom(analysis)):[],transitions=hasMasterAudio?normalizeTransitions(arrangementTransitionsFrom(analysis),sections):[];
  const canonicalModel=rec(analysis.arrangementAnalysis),canonicalVocalSummary=rec(canonicalModel.vocalSummary);
  const hasCanonicalBandProxy=canonicalModel.status!=="UNAVAILABLE"&&finite(canonicalVocalSummary.coverageRatio)&&canonicalVocalSummary.coverageRatio>=0&&canonicalVocalSummary.coverageRatio<=1;
- const bandProxyIntervals=hasMasterAudio&&hasCanonicalBandProxy?normalizeVocalIntervals(arr(canonicalVocalSummary.intervals),.25):[];
+ const bandProxyIntervals=hasMasterAudio&&hasCanonicalBandProxy?normalizeVocalIntervals(arr(canonicalVocalSummary.intervals).map(value=>{const interval=rec(value);return {...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec};}),.25):[];
  const cueFrames=arr(analysis.frameCueContributions);
  const hasCueEvidence=hasPersistedVocalCueEvidence(analysis);
  const intervals=hasMasterAudio?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,.55):[];
