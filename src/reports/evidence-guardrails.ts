@@ -349,7 +349,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       return item.replace(
-        /[^.!?]*\\b(?:RECONCILED|reconciled)\\s+(?:release|catalog(?:ue)?)\\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
+        /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
         "Release details remain subject to independent source reconciliation.",
       );
     }
