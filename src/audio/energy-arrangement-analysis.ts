@@ -109,12 +109,16 @@ export function loadReferenceArrangementCorpus(directory = resolve(process.cwd()
   if (directory === resolve(process.cwd(), "fixtures/reference-arrangements")) corpusCache = manifests;
   return manifests;
 }
-function matchingReferences(references: ReferenceArrangementManifest[], genreHint?: string): ReferenceArrangementManifest[] {
-  if (!genreHint?.trim()) return references; // Broad, low-weight corpus prior when the audit has no genre hint.
-  const tokens = genreHint.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+export function matchReferenceArrangements(
+  references: ReferenceArrangementManifest[],
+  genreHint?: string,
+): ReferenceArrangementManifest[] {
+  if (!genreHint?.trim()) return references;
+  const tokens = genreHint.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
+  const meaningfulTokens = tokens.filter(token => token.length >= 3 || token === "r&b");
   return references.filter(reference => {
-    const genre = reference.genre.toLowerCase();
-    return genre === genreHint.toLowerCase() || tokens.some(token => token.length > 2 && genre.includes(token));
+    const genreTokens = reference.genre.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
+    return meaningfulTokens.some(token => genreTokens.includes(token));
   });
 }
 function frameVector(windows: AnalysisWindow[]): number[] {
@@ -258,9 +262,9 @@ export function analyzeEnergyFirstArrangement(
     const previous = raw[index - 1], next = raw[index + 1];
     if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
     if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
-    if (repeats) scores.Verse = .45 + (segment.relativeEnergy < .72 ? .12 : 0);
+    if (repeats && segment.relativeEnergy < .72) scores.Verse = .57;
     if (!first && !last && !repeats && segment.relativeEnergy >= .25 && segment.relativeEnergy < .68 && segment.slope < .08) scores.Verse = .56;
-    if (repeats && segment.relativeEnergy >= .55) scores.Chorus = .55 + segment.relativeEnergy * .22;
+    if (repeats && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
     if (!first && !last && !repeats && segment.relativeEnergy >= .78 && segment.slope >= -.05) scores.Chorus = .56;
     if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 && next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .62;
     if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
