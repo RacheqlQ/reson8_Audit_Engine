@@ -689,7 +689,7 @@ export async function processAuditJob(
       };
       // Persist the completed in-process measurement before optional downstream
       // providers/reporting; later failures must not erase the measured Sonic DNA.
-      await awaitWithStage(deps, "sonic_dna_persist", 15_000, (signal) =>
+      await awaitWithStage(deps, "sonic_dna_persist", 60_000, (signal) =>
         deps.saveSonicDna(jobId, job.claimToken, masterDna!, signal),
       );
     }
