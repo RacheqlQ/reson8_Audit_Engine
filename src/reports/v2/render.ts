@@ -1771,7 +1771,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   {type:"breakdown",label:"Breakdown/drop"},{type:"outro",label:"Outro"},{type:"vocalActivity",label:"Vocal activity"}
  ] as const;
  const presentTypes=new Set(sections.map(section=>sectionPaletteKey(String(section.label??"Section"))));
- if(intervals.length)presentTypes.add(SECTION_PALETTE.vocalActivity);
+ if(intervals.length||bandProxyIntervals.length)presentTypes.add(SECTION_PALETTE.vocalActivity);
  let legendX=left;
  for(const item of legendTypes){
   if(!presentTypes.has(SECTION_PALETTE[item.type]))continue;
@@ -1849,7 +1849,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     page.drawSvgPath(polygon,{color:C.vocal,opacity:.9,borderColor:C.vocal,borderOpacity:.95,borderWidth:.4});
    });
   }else{
-   intervals.forEach(interval=>{
+   const fallbackRibbon=bandProxyIntervals.length?bandProxyIntervals:intervals;
+   fallbackRibbon.forEach(interval=>{
     const ix=laneX+Math.max(0,Number(interval.startSeconds))/duration*laneW;
     const iw=Math.max(1,(Math.min(duration,Number(interval.endSeconds))-Math.max(0,Number(interval.startSeconds)))/duration*laneW);
     page.drawRectangle({x:ix,y:laneY+4,width:iw,height:laneHeight-8,color:C.vocal,opacity:.8});
@@ -1881,7 +1882,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   ["Breakdown/drop",SECTION_PALETTE.breakdown],["Outro",SECTION_PALETTE.outro],["Vocal activity",SECTION_PALETTE.vocalActivity]
  ];
  const presentKeys=new Set(sections.map(section=>getArrangementIdentityColor(String(section.label??"Section"))));
- if(intervals.length)presentKeys.add(SECTION_PALETTE.vocalActivity);
+ if(intervals.length||bandProxyIntervals.length)presentKeys.add(SECTION_PALETTE.vocalActivity);
  const legend=canonicalLegend.filter(([,color])=>presentKeys.has(color));
  const cellW=barWidth/Math.max(1,legend.length);
  legend.forEach(([label,color],index)=>{
