@@ -1665,15 +1665,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const headingY=top-44;
  page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
  page.drawText(hasMasterAudio?"INFERRED LABELS · PROVISIONAL":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
- const perturbation=rec(analysis.perturbationAgreement);
- const perturbationLine=finite(perturbation.score)
-  ?"Feature perturbation agreement: "+Math.round(Number(perturbation.score)*100)+"% · boundaries "+Math.round(Number(perturbation.boundaryAgreement??0)*100)+"% · labels "+Math.round(Number(perturbation.labelAgreement??0)*100)+"% (feature proxy; not codec validation)."
-  :"Feature perturbation agreement: NOT CALCULATED.";
- page.drawText(perturbationLine,{x:left,y:headingY-10,size:4.8,font:fonts.italic,color:C.muted});
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
- const sectionY=top-91,sectionH=32;
+ const sectionY=top-82,sectionH=32;
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
