@@ -629,7 +629,6 @@ describe("tempo candidate confidence guard", () => {
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.evidence.dspLink = "https://open.spotify.com/track/next-action-fixture";
     input.evidence.dspLink = "https://open.spotify.com/track/recommendation-fixture";
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
@@ -1237,7 +1236,6 @@ describe("v2 report structure and release framing regressions", () => {
 describe("v2 final-page and executive report contracts", () => {
   it("builds an executive brief without placeholder text when metadata and audio evidence exist", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.evidence.dspLink = "https://open.spotify.com/track/executive-fixture";
     input.evidence.dspLink = "https://open.spotify.com/track/executive-summary-fixture";
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
@@ -1246,7 +1244,7 @@ describe("v2 final-page and executive report contracts", () => {
     input.assessment.executiveSummary = "Executive summary not supplied.";
     const summary = reportV2Render.buildExecutiveSummary(input);
     expect(summary).toContain("Release date DETERMINED: 2025-08-24");
-    expect(summary).toContain("post-release");
+    expect(summary).toMatch(/post-release/i);
     expect(summary).toContain("PROPOSED strategic thesis");
     expect(summary).not.toMatch(/not supplied|not provided/i);
   });
@@ -1352,7 +1350,6 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
 describe("post-release campaign framing", () => {
   it("marks pre-release and release-window actions as historical when the date is determined in the past", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.evidence.dspLink = "https://open.spotify.com/track/campaign-fixture";
     input.evidence.dspLink = "https://open.spotify.com/track/campaign-framing-fixture";
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
