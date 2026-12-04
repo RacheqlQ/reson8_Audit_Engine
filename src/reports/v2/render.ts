@@ -1077,27 +1077,46 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const unsafe=/(?:fully identified|core release details?.{0,32}reconcil|reconciled across|(?:confirmed|reconciled|determined).{0,50}(?:album|release date|recording code|release code|ISRC|UPC|identifier|label)|(?:album|release date|recording code|release code|ISRC|UPC|identifier|label).{0,50}(?:confirmed|reconciled|determined)|from the [^.;]{1,70} album|release date\s*[:=]?\s*\d{4}-\d{2}-\d{2})/i;
  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe.test(sentence)).join(" ").trim();
  const fields=unresolved.map(row=>row.field.toLowerCase()).join(", ");
- const disclosure="Recording identity remains unconfirmed: "+fields+" are unavailable, source-returned but not cross-checked, or conflicting. Album and release date remain unconfirmed pending independent source reconciliation.";
- return [disclosure,retained].filter(Boolean).join(" ");
+ const albumUnresolved=unresolved.some(row=>row.field==="Album");
+ const releaseUnresolved=unresolved.some(row=>row.field==="Release date");
+ const recordingCodeUnresolved=unresolved.some(row=>row.field==="Recording code");
+ const releaseCodeUnresolved=unresolved.some(row=>row.field==="Release code");
+ const labelUnresolved=unresolved.some(row=>row.field==="Label");
+ const artistTrackUnresolved=unresolved.some(row=>row.field==="Artist"||row.field==="Track");
+ const details:string[]=[];
+ if(albumUnresolved&&releaseUnresolved)details.push("Album and release date remain unconfirmed pending independent source reconciliation.");
+ else if(albumUnresolved)details.push("Album attribution remains unconfirmed pending independent source reconciliation.");
+ else if(releaseUnresolved)details.push("Release date remains unconfirmed pending independent source reconciliation.");
+ if(recordingCodeUnresolved||releaseCodeUnresolved)details.push("Recording and release identifiers remain unconfirmed pending independent source reconciliation.");
+ if(labelUnresolved)details.push("Label attribution remains unconfirmed pending independent source reconciliation.");
+ if(artistTrackUnresolved)details.push("Artist and track attribution remain unconfirmed pending independent source reconciliation.");
+ const disclosure="Recording identity remains unconfirmed: "+fields+" are unavailable, source-returned but not cross-checked, or conflicting.";
+ return [disclosure,...details,retained].filter(Boolean).join(" ");
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
  const supplied=str(assessment.executiveSummary,"");
  const release=buildReleaseDateStatus(input);
+ const identityRows=buildIdentityReconciliationRows(input);
+ const albumRow=identityRows.find(row=>row.field==="Album");
+ const album=str(evidence.album,"");
+ const albumConfirmed=albumRow?.status==="Cross-checked";
  const releaseClause=release.verdict==="DETERMINED"
   ?"Release date DETERMINED: "+release.date+" ("+release.source+"); this is a post-release catalogue and reactivation opportunity."
-  :"Release-date reconciliation remains a diligence item; timing is not assumed.";
+  :"";
  const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied))
   return normalizeTempoKeyCopy(releaseClause+" "+sanitizeExecutiveSummaryIdentityClaims(supplied,input)+" "+signalClause,input,data);
- const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording"),album=str(evidence.album,"");
+ const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording");
+ const albumClause=album&&albumConfirmed?" from "+album:"";
  const genre=str(evidence.genre,"");
  const audioDetails=[
   data.tempo.value!==null?"measured tempo "+data.tempo.value+" BPM":null,
   data.key.value!==null?"audio-derived key "+data.key.value:null,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
- return normalizeTempoKeyCopy("This A&R review of "+artist+"'s "+title+(album?" from "+album:"")+" combines the supplied recording analysis with source-returned catalogue identity. "+releaseClause+" "+(genre?"The provider-returned genre context is "+genre+". ":"")+"Available audio observations include "+(audioDetails.join(", ")||"the recording descriptors available in this audit")+". "+signalClause+" The market position is a PROPOSED strategic thesis, not a claim of verified audience demand or commercial performance.",input,data);
+ const defaultSummary="This A&R review of the supplied "+artist+" / "+title+" recording"+albumClause+" combines the supplied audio analysis with metadata returned for this audit. "+releaseClause+" "+(genre?"The provider-returned genre context is "+genre+". ":"")+"Available audio observations include "+(audioDetails.join(", ")||"the recording descriptors available in this audit")+". "+signalClause+" The market position is a PROPOSED strategic thesis, not a claim of verified audience demand or commercial performance.";
+ return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
@@ -1107,7 +1126,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const canonicalModel=rec(vocalForCues.arrangementAnalysis),canonicalSummary=rec(canonicalModel.vocalSummary);
  const cueEvidenceAvailable=hasPersistedVocalCueEvidence(vocalForCues)||(canonicalModel.status!=="UNAVAILABLE"&&finite(canonicalSummary.coverageRatio)&&canonicalSummary.coverageRatio>=0&&canonicalSummary.coverageRatio<=1);
  const activity=cueEvidenceAvailable&&signal.vocalPresencePct!==null?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans "+signal.vocalPresencePct.toFixed(1)+"% of the arrangement; human-vocal identity remains unconfirmed.":"MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity was not established from the supplied signal; human-vocal identity remains unconfirmed.";
- const canonicalRegister=rec(rec(analysis.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "INFERRED - PROVISIONAL median register estimate is "+formattedHz+" Hz ("+note+"); human-vocal identity remains unconfirmed."})():"";
+ const canonicalRegister=rec(rec(analysis.arrangementAnalysis).vocalSummary).medianRegisterHz; const registerHz=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=cueEvidenceAvailable&&registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=String(Math.round(hz));return "INFERRED - PROVISIONAL median register estimate is "+formattedHz+" Hz ("+note+"); human-vocal identity remains unconfirmed."})():"";
  const sections=normalizeArrangementSections(arrangementSectionsFrom(analysis));
  const intervals=arr(analysis.vocalActivityIntervals??analysis.vocalIntervals);
  const phrases=normalizeVocalPhrases(intervals,sections,0.55);
