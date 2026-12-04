@@ -1897,7 +1897,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   if(low!==null&&high!==null){
    const medianHz=pitch===null?(low+high)/2:pitch;
    page.drawText("Register estimate range 70 Hz–500 Hz · inferred p10–p90 "+Math.round(low)+"–"+Math.round(high)+" Hz · Median "+Math.round(medianHz)+" Hz · MIXED-MASTER ONLY",
-    {x:left,y:metricsY-14,size:3.6,font:fonts.regular,color:C.muted});
+    {x:left,y:metricsY-18,size:3.6,font:fonts.regular,color:C.muted});
   }
   // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
