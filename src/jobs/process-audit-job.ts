@@ -670,7 +670,8 @@ export async function processAuditJob(
       const decoded = await awaitWithStage(deps, "audio_decode", 90_000, (signal) => deps.decode(master, job.mimeType!, signal));
       const dna = await awaitWithStage(deps, "sonic_dna", 90_000, async (signal) => {
         signal?.throwIfAborted();
-        const result = analyzePcm(decoded.samples, decoded.sampleRate, decoded.channels);
+        const dspArrangementGenre = fuseGenreEvidence({ providerTags: genreProviderTags(metadataSources, null) }).primaryGenre ?? undefined;
+        const result = analyzePcm(decoded.samples, decoded.sampleRate, decoded.channels, dspArrangementGenre);
         signal?.throwIfAborted();
         return result;
       });
