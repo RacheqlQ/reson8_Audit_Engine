@@ -808,8 +808,6 @@ describe("v2 tonal listening-check reconciliation", () => {
     expect(diagnostics).toContain("Secondary harmonic-window reading: A major (37.5% across 16 windows).");
     expect(diagnostics).toContain("Independent pitch-frequency reading: A major (score 0.698).");
     expect(diagnostics).toContain("The secondary readings differ from the leading tonal candidates; no single key is assigned.");
-    expect(diagnostics).toContain("Legacy harmonic-window consensus: A major (37.5% agreement across 16 windows).");
-    expect(diagnostics).toContain("Independent pitch-frequency estimator: A major (score 0.698).");
     expect(diagnostics).toContain("Action: compare melodic resolution and bass-root movement");
   });
 });
