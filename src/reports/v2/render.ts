@@ -1507,21 +1507,21 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   return [tonic,mode].filter(Boolean).join(" ");
  }).filter(Boolean).slice(0,4);
  const confirmed=tonal.status==="CONFIRMED"&&str(tonal.tonic,"")&&["major","minor"].includes(str(tonal.mode,""));
- const canonicalCheck=confirmed
-  ?"Verify the confirmed tonal centre "+str(tonal.tonic,"")+" "+str(tonal.mode,"")+" against melodic resolution and bass-root movement; do not carry forward stale key names."
+ const keyAction=confirmed
+  ?"Use "+str(tonal.tonic,"")+" "+str(tonal.mode,"")+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
   :candidates.length
-   ?"Compare only the canonical tonal candidates: "+candidates.join(", ")+". Listen for melodic resolution and bass-root movement; keep the key provisional until the evidence supports one stable tonic."
-   :"No stable tonal centre is confirmed. Listen for consistent melodic resolution and bass-root movement before assigning a key.";
+   ?"Compare the key readings "+candidates.join(", ")+". Listen for melodic resolution and bass-root movement before locking the key in release metadata."
+   :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
- const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\b(?:key|tonal(?:ity| centre| center)?)\b/i;
+ const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
  let inserted=false;
  const reconciled=supplied.map(check=>{
   if(!keySpecific.test(check))return check;
   if(inserted)return "";
   inserted=true;
-  return canonicalCheck;
+  return keyAction;
  }).filter(Boolean);
- if(!inserted&&candidates.length)reconciled.push(canonicalCheck);
+ if(!inserted&&candidates.length)reconciled.push(keyAction);
  return [...reconciled,...buildDerivedListeningChecks(input)];
 }
 
