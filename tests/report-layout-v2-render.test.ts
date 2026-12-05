@@ -807,7 +807,7 @@ describe("v2 tonal listening-check reconciliation", () => {
     expect(diagnostics).toContain("Candidate stability:");
     expect(diagnostics).toContain("Legacy harmonic-window consensus: A major (37.5% agreement across 16 windows).");
     expect(diagnostics).toContain("Independent pitch-frequency estimator: A major (score 0.698).");
-    expect(diagnostics).toContain("Resolver disagreement: provisional B minor vs legacy/independent A major");
+    expect(diagnostics).toContain("Candidate disagreement: B minor lead vs legacy/independent A major");
   });
 });
 
