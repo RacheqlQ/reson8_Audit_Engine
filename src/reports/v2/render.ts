@@ -1539,7 +1539,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    buildNextActionLine(input)
   ]},
   {title:"Identity and source reconciliation",kind:"identity",blocks:[]},
-  {title:"Track snapshot",kind:"snapshot",blocks:metricBlock(data,input),lines:[
+  {title:"Track snapshot",kind:"snapshot",blocks:[],lines:[
    ...(data.structure?["STRUCTURE — "+data.structure.map(s=>s.index+". "+s.label+" ("+s.startSeconds+"–"+s.endSeconds+"s)").join(" | ")]:[]),
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
@@ -2164,19 +2164,20 @@ export function snapshotPage3LayoutContract():{
  pageNumber:number;metricHeight:number;keyMapHeight:number;vocalModuleHeight:number;overviewHeight:number;
  vocalTop:number;vocalBottom:number;overviewTop:number;overviewBottom:number;bottomMargin:number;
 }{
- const pageTop=H-92,metricHeight=SNAPSHOT_METRIC_CARD_HEIGHT,keyMapHeight=SNAPSHOT_KEY_MAP_HEIGHT;
+ const pageTop=H-92,metricHeight=0,keyMapHeight=0;
  const vocalModuleHeight=SNAPSHOT_VOCAL_MODULE_HEIGHT,overviewHeight=SNAPSHOT_OVERVIEW_HEIGHT;
- const keyMapTop=pageTop-metricHeight-12;
- const vocalTop=keyMapTop-keyMapHeight-12,vocalBottom=vocalTop-vocalModuleHeight;
+ const vocalTop=pageTop,vocalBottom=vocalTop-vocalModuleHeight;
  const overviewTop=vocalBottom-10-8,overviewBottom=overviewTop-overviewHeight;
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
+export function reportChartStartTop(pageNumber:number):number{
+ return H-(pageNumber===5?398:380);
+}
 function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditReportInput){
- const blocks=metricBlock(data,input),gap=10,width=(W-2*M-gap*2)/3,top=H-92;
- const metricHeight=Math.max(...blocks.map((b)=>drawMetricCard(page,M+blocks.indexOf(b)*(width+gap),top,width,b,fonts)));
- let y=top-metricHeight-12;
- const keyMapHeight=drawCircleOfFifths(page,input,data,fonts,y);
- y-=keyMapHeight+12;
+ // Page 3 prioritises arrangement and vocal evidence. Tempo, key and loudness
+ // remain available in their dedicated technical sections, not in this summary.
+ const top=H-92;
+ let y=top;
  const vocalHeight=drawVocalArrangementCard(page,y,fonts,input);
  y-=vocalHeight+10;
  const sonic=rec(input.sonicDna),vocal=rec(input.vocalAndSectionPageData??sonic.vocalArrangementAnalysis??sonic.vocalFeatures);
@@ -2416,7 +2417,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  if((tier==="sample"&&pages.length!==6)||(tier==="full"&&pages.length<11))throw new Error("Report section configuration does not match the approved "+tier+" page allocation.");
  for(let index=0;index<pages.length;index++){
   const spec=pages[index],page=pageBase(pdf,tier==="full"&&index===0?"Full A&R report":spec.title,fonts);
-  let chartCursor=H-380;
+  let chartCursor=reportChartStartTop(index+1);
   if(spec.kind==="identity"){
    chartCursor=drawIdentityReconciliation(page,input,fonts);
   }else if(spec.kind==="snapshot"){
