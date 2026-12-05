@@ -1369,17 +1369,17 @@ describe("v2 cover key and playback presentation", () => {
   });
   it("keeps provisional and unavailable tonal states consistent in the recording overview", () => {
     const provisional = structuredClone(ambiguousAudioFixture) as any;
-    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("C major · candidate");
+    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("Key pending");
     const confirmed = structuredClone(fullAudioFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(confirmed))).toBe("A minor");
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(unavailable))).toBe("Unavailable");
   });
-  it("shows the strongest reportable tonal centre on the cover without calling it confirmed", () => {
+  it("keeps a close key contest pending on the cover", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
     input.sonicDna.keyConfidence = 0.12;
     const label = buildCoverKeyLabel(input, adaptReportV2(input));
-    expect(label).toBe("C major · candidate");
+    expect(label).toBe("Key pending");
   });
 });
 
@@ -1392,7 +1392,7 @@ describe("v2 cover key and playback presentation", () => {
       sonicDna: { ...ambiguous.sonicDna, tonalResolution: undefined, harmonicFeatures: undefined },
     };
     expect(adapted.key.value).toBeNull();
-    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("C major · candidate");
+    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("Key pending");
 
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);
