@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,7 +52,8 @@ describe("automated arrangement reference pipeline", () => {
   it("keeps a single-detector result provisional and never upgrades it to consensus", () => {
     const result = reconcileArrangementPredictions(160, [candidateA]);
     expect(result.status).toBe("SINGLE_MODEL_PROVISIONAL");
-    expect(result.sections.every(section => section.reviewStatus === "machine_provisional")).toBe(true);
+    expect(result.sections.every(section => section.reviewStatus === "needs_review")).toBe(true);
+    expect(result.sections.every(section => section.reviewReasons.includes("single_detector_support"))).toBe(true);
   });
 
   it("flags meaningful detector disagreement instead of silently choosing a label", () => {
