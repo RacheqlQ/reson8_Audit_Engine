@@ -754,6 +754,11 @@ describe("v2 tonal listening-check reconciliation", () => {
     const checks = reportV2Render.buildHumanListeningChecks(input);
     expect(checks.join(" ")).toContain("E minor, B minor");
     expect(checks.join(" ")).not.toContain("D major");
+    const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
+    expect(diagnostics).toContain("Window agreement: 31% (required ≥70%).");
+    expect(diagnostics).toContain("Bootstrap rank share (not a calibrated probability): 39% (required ≥80%).");
+    expect(diagnostics).toContain("Runner-up margin: 0.000178 (required ≥0.025).");
+    expect(diagnostics).toContain("Candidate stability:");
   });
 });
 
