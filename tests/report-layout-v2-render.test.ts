@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -17,6 +17,29 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+describe("human-vocal report confirmation provenance", () => {
+  it("only labels human vocals confirmed when the persisted analysis explicitly confirms a stem-assisted result", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "STEM_ASSISTED",
+      vocalConfidenceStatus: "CONFIRMED",
+    }, true)).toBe("HUMAN VOCAL DETECTED · CONFIRMED");
+  });
+
+  it("does not promote mixed-master cue activity to confirmed human vocals", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "MIXED_MASTER_ONLY",
+      vocalConfidenceStatus: "PROVISIONAL",
+    }, true)).toBe("MIXED-MASTER ONLY · PROVISIONAL");
+  });
+
+  it("does not report vocal confirmation when no master audio was supplied", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "STEM_ASSISTED",
+      vocalConfidenceStatus: "CONFIRMED",
+    }, false)).toBe("NOT MEASURED · NO UPLOADED MASTER");
+  });
+});
+
 describe("cover and identity reconciliation consistency", () => {
   it("does not print an unconfirmed release date on Page 1 when Page 2 marks it unconfirmed", () => {
     const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30" }, sonicDna: {} } as any;
