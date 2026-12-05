@@ -1887,6 +1887,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
  const sectionY=top-82,sectionH=32;
+ // The neutral base spans the entire decoded track; colored blocks cover only detected sections.
+ page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH-3,color:rgb(231/255,233/255,235/255),borderColor:C.line,borderWidth:.35});
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
@@ -2014,7 +2016,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  }
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
-  const start=Number(section.startSeconds),end=Number(section.endSeconds),durationLabel=formatSnapshotTime(Math.max(0,end-start));
+  const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatSnapshotTime(Math.max(0,end-start));
   const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence;
