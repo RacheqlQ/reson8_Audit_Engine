@@ -342,7 +342,11 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  const resolution=rec(data.tonalResolution);
  if(resolution.status==="CONFIRMED"&&resolution.tonic&&resolution.mode)
   return String(resolution.tonic)+" "+String(resolution.mode);
- const candidates=arr(resolution.candidates).map(value=>rec(value))
+ const thresholds=rec(resolution.thresholds),candidateValues=arr(resolution.candidates);
+ const closeReadings=resolution.status==="PROVISIONAL"&&candidateValues.length>1&&finite(resolution.runnerUpMargin)
+  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
+ if(closeReadings)return "Key pending";
+ const candidates=candidateValues.map(value=>rec(value))
   .map(item=>[str(item.tonic??item.key,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
  if(candidates.length)return candidates[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode)+" · candidate";
@@ -361,7 +365,10 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
  const tonalAudio={...audio,tonalResolution:resolution};
- const explicitCandidates=arr(resolution.candidates);
+ const explicitCandidates=arr(resolution.candidates),thresholds=rec(resolution.thresholds);
+ const closeReadings=resolution.status==="PROVISIONAL"&&explicitCandidates.length>1&&finite(resolution.runnerUpMargin)
+  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
+ if(closeReadings)return "Key pending";
  const raw=hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates.slice(0,1):arr(harmonic.topCandidates).slice(0,1)):[];
  const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
