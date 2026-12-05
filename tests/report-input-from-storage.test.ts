@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { buildStoredAuditReportInput } from "../src/reports/report-input-from-storage.js";
+
+describe("stored audit report input recovery", () => {
+  it("rebuilds a report input from persisted audio, identity, catalog and assessment records", () => {
+    const review = { status: "CONFIRMED", scope: "human_vocal_presence", source: "USER_REVIEW" };
+    const tonalResolution = { status: "PROVISIONAL", tonic: "B", mode: "minor", candidates: [{ tonic: "B", mode: "minor" }] };
+    const input = buildStoredAuditReportInput({
+      job: {
+        id: "job-replay",
+        source_type: "master_audio",
+        original_filename: "Human Nature.mp3",
+        mime_type: "audio/mpeg",
+        size_bytes: 123456,
+        duration_seconds: 242,
+        sha256: "a".repeat(64),
+        completed_at: "2026-12-05T20:00:00.000Z",
+        catalog_metadata: { artist: "Michael Jackson", title: "Human Nature" },
+      },
+      sonicDna: {
+        analysis_version: "audit-engine-0.2.0",
+        raw_features: { bpm: 102, decoderVersion: null, vocalArrangementAnalysis: { sections: [] } },
+        harmonic_features: { tonalResolution, windowConsensus: { winner: "A:major" } },
+        vocal_features: { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" },
+        rhythm_features: { tempo: 102 },
+      },
+      assessment: { assessment: { executiveSummary: "Stored assessment.", humanVocalReview: review } },
+      events: [
+        { event_type: "catalog_links_submitted", status: "submitted", payload: { submittedLinks: ["https://tidal.com/browse/track/1781812"] } },
+        { event_type: "evidence_reconciliation", status: "reconciled", payload: {
+          evidenceStatus: "verified",
+          evidenceClass: "RECONCILED",
+          identity: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", isrc: "USSM19902992", genres: ["Pop"], fieldProvenance: { releaseDate: "tidal" } },
+          sources: [{ provider: "tidal", evidenceClass: "RECOGNIZED" }],
+          conflicts: [],
+          reconciledFields: ["artist", "title", "album"],
+        } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812" } },
+        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify" } },
+        { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
+        { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:00:00.000Z", payload: { tier: "sample" } },
+      ],
+    });
+
+    expect(input).not.toBeNull();
+    expect(input?.auditId).toBe("job-replay");
+    expect(input?.executionMode).toBe("combined");
+    expect(input?.evidence).toMatchObject({
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      releaseDate: "1982-11-30",
+      releaseDateStatus: "DETERMINED",
+      releaseContext: "POST_RELEASE",
+      evidenceStatus: "verified",
+      metadataSourcesUnavailable: ["spotify"],
+      reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
+    });
+    expect(input?.sonicDna).toMatchObject({
+      provenance: "uploaded_audio_master",
+      analysisVersion: "audit-engine-0.2.0",
+      decoderVersion: null,
+      harmonicFeatures: { tonalResolution },
+    });
+    expect(input?.tonalResolution).toEqual(tonalResolution);
+    expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
+    expect(input?.assessment.humanVocalReview).toEqual(review);
+  });
+
+  it("does not fabricate a report when the persisted A&R assessment is missing", () => {
+    const result = buildStoredAuditReportInput({
+      job: { id: "job-no-assessment", source_type: "master_audio" },
+      sonicDna: { raw_features: {} },
+      assessment: null,
+      events: [],
+    });
+    expect(result).toBeNull();
+  });
+});
