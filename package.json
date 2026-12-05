@@ -17,7 +17,8 @@
     "benchmark:key": "npm run build && node scripts/benchmark-key-estimation.mjs",
     "sample-report:v2": "node scripts/sample-report-v2.mjs",
     "evaluate:audio": "node scripts/audio-detector-evaluation.mjs",
-    "evaluate:reference-wavs": "npm run build && node scripts/evaluate-reference-wavs.mjs"
+    "evaluate:reference-wavs": "npm run build && node scripts/evaluate-reference-wavs.mjs",
+    "arrangement:reference:import": "npm run build && node scripts/arrangement-reference-batch.mjs"
   },
   "dependencies": {
     "fastify": "^5.12.5",
