@@ -1467,7 +1467,7 @@ export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
 export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE"){
-  if(status.verdict==="DETERMINED"&&status.context==="UPCOMING")return "PRE-RELEASE PLAN — Target release date: "+status.date+". "+marketing.nextGate;
+  if(status.verdict==="DETERMINED")return "PRE-RELEASE PLAN — Release date on record: "+status.date+". Confirm current distributor status before scheduling the campaign.";
   return "PRE-RELEASE PLAN — Prepare distributor delivery, metadata, rights documentation, artwork, credits and eligible DSP/editorial pitches. Confirm the release date with the distributor before scheduling the campaign.";
  }
  return status.verdict==="DETERMINED"
