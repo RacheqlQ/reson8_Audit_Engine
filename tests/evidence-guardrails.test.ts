@@ -46,6 +46,28 @@ describe("Phillo evidence guardrails", () => {
     expect(sanitized.humanListeningChecklist).toEqual(prompts);
   });
 
+
+  it("keeps user-reviewed human-vocal presence separate from mixed-master stem limitations", () => {
+    const review = {
+      status: "CONFIRMED",
+      scope: "human_vocal_presence",
+      source: "USER_REVIEW",
+      note: "The report owner confirmed human-vocal presence in the submitted master.",
+    };
+    const result = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      executiveSummary: "Human vocal presence cannot be verified without stem separation.",
+      productionArrangementGuidance: "The vocal identity requires isolated stems before it can be confirmed.",
+      humanVocalReview: review,
+    }, {
+      vocalFeatures: { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" },
+    }, {});
+    const serialized = JSON.stringify(result);
+    expect(result.humanVocalReview).toEqual(review);
+    expect(serialized).toContain("Human-vocal presence is confirmed by user review");
+    expect(serialized).not.toContain("human-vocal identity is not confirmed");
+  });
+
   it("preserves proposed playlist archetype labels while sanitizing unsupported genre claims", () => {
     const categories = [
       "Contemporary Afro Soul Vibes",
