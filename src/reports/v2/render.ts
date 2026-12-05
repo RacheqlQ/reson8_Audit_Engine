@@ -1029,6 +1029,9 @@ function readerFacingCopy(value:string):string{
   .replace(/\bverified matches\b/gi,"matched records")
   .replace(/\s*·\s*CONFIRMED\b/gi,"")
   .replace(/\bverified\b/gi,"source-attributed")
+  .replace(/\bverification\b/gi,"review")
+  .replace(/\bverify\b/gi,"check")
+  .replace(/\breconcile\b/gi,"review")
   .replace(/\bunverified\b/gi,"pending")
   .replace(/\bunconfirmed\b/gi,"pending")
   .replace(/\bPROPOSED\b/g,"RECOMMENDED")
@@ -1717,11 +1720,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
   const comparableBlocks:Block[]=genreDisclosure
-   ?[paragraph("Genre reconciliation",genreDisclosure),...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])]
+   ?[paragraph("Genre direction",genreDisclosure),...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])]
    :[
     ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
-    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("References to verify (not asserted matches)",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
-    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Verification method",a.verificationMethod)]:[]),
+    ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("Listening and reference checks",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
+    ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Review approach",a.verificationMethod)]:[]),
     ...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])
    ];
   pages.push(
