@@ -1867,9 +1867,9 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
     :candidates.length
      ?"The leading key readings are too close to assign one key. Review the stability figures and listening action below."
      :"No stable key reading could be established from the master.";
- drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
+ const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
  const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- if(names.length)drawWrapped(page,"Competing readings: "+names.join(" · "),x+174,top-91,width-190,fonts.bold,7,C.muted,9);
+ const namesUsed=names.length?drawWrapped(page,"Competing readings: "+names.join(" · "),x+174,top-52-statusUsed-6,width-190,fonts.bold,7,C.muted,9):0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
   allKeyDiagnostics.find(line=>line.startsWith("Key stability:")),
@@ -1877,18 +1877,8 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   allKeyDiagnostics.find(line=>line.startsWith("Independent pitch-frequency reading:")),
   allKeyDiagnostics.find(line=>line.startsWith("Action:")),
  ].filter((line):line is string=>Boolean(line)):[];
- const tuningWindows=Number(audio.tuningEvidenceWindows);
- if(hasMasterAudio&&Number.isFinite(tuningWindows)&&tuningWindows>1){
-  diagnosticLines.unshift("Multiple tuning windows were detected; review a single tuning reference before locking key metadata.");
- }
- const audioHarmonic=rec(audio.harmonicFeatures);
- const segmentAgreement=Number(audio.keySegmentAgreement??audioHarmonic.segmentAgreement);
- if(hasMasterAudio&&((Number.isFinite(segmentAgreement)&&segmentAgreement>0&&segmentAgreement<0.5)
-   ||/disagree across audio segments/i.test(String(audioHarmonic.limitation??"")))){
-  diagnosticLines.unshift("Tonal windows do not consistently support one key.");
- }
- let diagnosticY=top-108;
- for(const line of diagnosticLines.slice(0,5)){
+ let diagnosticY=top-52-statusUsed-6-namesUsed-8;
+ for(const line of diagnosticLines.slice(0,4)){
   const used=drawWrapped(page,line,x+174,diagnosticY,width-190,fonts.regular,5.8,C.muted,6.8);
   diagnosticY-=used;
  }
