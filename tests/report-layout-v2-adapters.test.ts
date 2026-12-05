@@ -11,6 +11,7 @@ describe("v2 read-only evidence adapters", () => {
     input.sonicDna.mode = "minor";
     input.sonicDna.keyConfidence = 0.99;
     input.sonicDna.keySegmentAgreement = 0.99;
+    input.sonicDna.harmonicFeatures = { ...(input.sonicDna.harmonicFeatures ?? {}), tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor" } };
     input.tonalResolution = {
       status: "CONFIRMED", tonic: "B", mode: "minor", reasonCodes: [],
       candidates: [], bootstrapShare: 0.94, windowAgreement: 0.92,
