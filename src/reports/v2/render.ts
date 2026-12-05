@@ -2559,18 +2559,10 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.kind==="full-axes"){
    if(data.sonicAxes)drawSonicAxes(page,data,fonts);
    else card(page,M,H-105,W-2*M,"Sonic DNA dashboard",data.notYetMeasured.filter(value=>/Sonic DNA/i.test(value)).length?data.notYetMeasured.filter(value=>/Sonic DNA/i.test(value)):["NOT MEASURED: all five source-backed Sonic DNA axes are not present."],fonts,{accent:C.amber});  }else if(spec.kind==="tempo-energy"){
-   const tempoLines=[data.tempo.value===null
-    ?"Tempo not confirmed from the recording."
-    :"Measured tempo: "+data.tempo.value+" BPM."];
-   card(page,M,H-105,W-2*M,data.tempo.value===null?"Tempo":"Tempo · CONFIRMED",tempoLines,fonts,{accent:data.tempo.value===null?C.amber:C.teal});
-   const harmonic=rec(rec(input.sonicDna).harmonicFeatures);
-   const candidates=(hasReportableKeyCandidates(rec(input.sonicDna))?arr(harmonic.topCandidates):[]).map(value=>rec(value))
-    .map(item=>[str(item.key,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,4);
-   const keyLines=[data.key.value!==null
-    ?"Confirmed song key: "+String(data.key.value)+"."
-    :candidates.length?"Song key not confirmed. Provisional tonal centres: "+candidates.join(", ")+"."
-    :"Song key not determined from the recording."];
-   card(page,M,H-245,W-2*M,data.key.value===null?"Song key":"Song key · CONFIRMED",keyLines,fonts,{accent:data.key.value===null?C.amber:C.teal});
+   const tempoLines=buildTempoDiagnosticLines(input);
+   card(page,M,H-105,W-2*M,"Tempo",tempoLines,fonts,{accent:data.tempo.value===null?C.amber:C.teal});
+   const keyLines=buildKeyDiagnosticLines(input);
+   card(page,M,H-245,W-2*M,"Key analysis",keyLines,fonts,{accent:data.key.value===null?C.amber:C.teal});
    const energy=data.energy.value===null?"Playback level was not measured.":"Playback level measurements are available from the uploaded recording.";
    card(page,M,H-385,W-2*M,"Playback level", [energy],fonts,{accent:data.energy.value===null?C.amber:C.teal});
    if(data.energySeries){
@@ -2632,7 +2624,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(tier==="sample")page.drawText("TRACK AUDIT",{x:M,y:H-112,size:8,font:fonts.bold,color:C.gold});
    drawWrapped(page,str(e.artist,"Artist not supplied"),M,H-155,W-2*M,fonts.bold,22,C.ink,27);   drawWrapped(page,str(e.title,"Track not supplied"),M,H-186,W-2*M,fonts.regular,14,C.muted,18);
    const releaseDateStatus=buildReleaseDateStatus(input);
-   const releaseDateLabel=releaseDateStatus.verdict==="DETERMINED"?dateText(releaseDateStatus.date):"Not source-reconciled";
+   const releaseDateLabel=releaseDateStatus.verdict==="DETERMINED"?dateText(releaseDateStatus.date):"Release date pending";
    page.drawText("AUDIT "+input.auditId+"  ·  Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+releaseDateLabel,{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
    const chipY=H-260,chipGap=8,chipWidth=(W-2*M-chipGap*3)/4;
    const chipColors=[C.teal,C.amber,C.coral,C.gold] as const;
