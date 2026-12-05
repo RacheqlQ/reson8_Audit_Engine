@@ -237,6 +237,7 @@ for(const pageNumber of [3,8]){
 const page8ContractText=humanNatureFullPage8;
 const requiredLabels=humanNaturePage8ExpectedSections.map(section=>section.label);
 if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8ContractText.includes(label)))throw new Error("The Human Nature page 3/page 8 report text is missing a persisted section label.");
+if(!humanNatureFullPage3.includes("4:08"))throw new Error("Page 3 arrangement timeline does not end at the full decoded master duration.");
 if(!page8ContractText.includes("TRANSITION RETENTION")||!page8ContractText.includes("Best energy-carrying transitions")&&!page8ContractText.includes("No transition met both provisional retention"))throw new Error("Page 8 is missing the measured transition-retention summary.");
 if(/Confirm this item against source records before external outreach|\bCREATIVE ENERGY\b|S1…S9/i.test(page8ContractText)||/^\s*DEPTH\s*$/im.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
 if(!["PROPOSED","MEASURED","Measured energy","Track time","Surface depth"].every(label=>page8ContractText.includes(label)))throw new Error("Page 8 must label both energy surfaces and the measured-energy/time/depth axes.");
