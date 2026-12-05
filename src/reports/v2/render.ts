@@ -1057,13 +1057,13 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
 }
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
- page.drawText("Reson8 A&R Audit",{x:M,y:27,size:6.5,font:fonts.bold,color:C.ink});
+ page.drawText("BLACKBEARD ENTERTAINMENT  |  RESON8 A&R AUDIT",{x:M,y:27,size:6.5,font:fonts.bold,color:C.ink});
  page.drawText("AUDIT "+auditId.slice(0,22),{x:W-M-170,y:27,size:6.5,font:fonts.regular,color:C.muted});
  page.drawText("PAGE "+n+" OF "+total,{x:W-M-52,y:27,size:6.5,font:fonts.bold,color:C.ink});
 }
 function header(page:PDFPage,title:string,fonts:Fonts){
  page.drawRectangle({x:0,y:H-66,width:W,height:66,color:C.charcoal});
- page.drawText("RESON8  /  A&R INTELLIGENCE",{x:M,y:H-26,size:7,font:fonts.bold,color:C.white});
+ page.drawText("BLACKBEARD ENTERTAINMENT  /  RESON8 A&R INTELLIGENCE",{x:M,y:H-26,size:7,font:fonts.bold,color:C.white});
  page.drawText(title.toUpperCase(),{x:M,y:H-48,size:13,font:fonts.bold,color:C.white});
  page.drawRectangle({x:M,y:H-70,width:W-2*M,height:3,color:C.gold});
 }
