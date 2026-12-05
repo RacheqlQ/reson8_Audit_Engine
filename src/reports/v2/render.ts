@@ -334,11 +334,13 @@ function isResolvedKeyLabel(value:unknown):boolean{
  return !/^(?:n\s*\/\s*d|not determined|unavailable|unknown|possible|provisional|candidate)\b/i.test(value.trim());
 }
 export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
- if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
  const resolution=rec(data.tonalResolution);
+ if(resolution.status==="CONFIRMED"&&resolution.tonic&&resolution.mode)
+  return String(resolution.tonic)+" "+String(resolution.mode);
  if(["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())&&resolution.tonic&&resolution.mode)
   return "Provisional: "+resolution.tonic+" "+resolution.mode;
  if(resolution.status==="UNAVAILABLE")return "Unavailable";
+ if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
  return "Not determined";
 }
 export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):string{
@@ -1743,7 +1745,9 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const rawCandidates=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
  const candidates=hasMasterAudio&&hasReportableKeyCandidates(tonalAudio)?rawCandidates.map(value=>rec(value)):[];
  const candidateNotes=new Set(candidates.map(item=>normalizeCircleNote(str(item.key??item.tonic,""))).filter(Boolean));
- const confirmed=hasMasterAudio&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
+ const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"&&resolution.tonic
+  ?normalizeCircleNote(String(resolution.tonic))
+  :hasMasterAudio&&!resolution.status&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
  order.forEach((note,index)=>{
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
   const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&candidateNotes.has(note);
