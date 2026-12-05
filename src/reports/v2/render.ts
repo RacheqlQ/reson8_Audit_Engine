@@ -1861,18 +1861,23 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  });
  const status = !hasMasterAudio ? (dspOnly?"Not measured — no uploaded master audio; tonal analysis was not performed.":"Not analysed — no uploaded master audio was supplied.")
   :["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())
-   ?"Provisional tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". Highlighted notes are candidates, not a confirmed key."
+   ?"Candidate tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". Highlighted notes are candidate readings, not a confirmed key."
    :resolution.status==="UNAVAILABLE"
     ?"Tonal centre unavailable: stable harmonic evidence was insufficient."
     :data.key.value===null
-     ?"No single root key is confirmed. Highlighted notes are provisional tonal centres, not a final answer."
+     ?"No single root key is confirmed. Highlighted notes are candidate tonal readings, not a final answer."
      :"Confirmed song key: "+String(data.key.value)+".";
  drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
  const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
  if(names.length)drawWrapped(page,"Candidates: "+names.join(" · "),x+174,top-91,width-190,fonts.bold,7,C.muted,9);
- const diagnosticLines=hasMasterAudio?buildKeyDiagnosticLines(input).filter(line=>
-  /^(Candidate stability:|Resolver disagreement:|Window agreement:|Bootstrap rank share|Runner-up margin:|Bass-root\/downbeat anchors:|Legacy harmonic-window consensus:|Independent pitch-frequency estimator:|Provisional status reasons:|Outro weighting:|Relative major\/minor ambiguity remains\.|Tonal windows do not consistently support one candidate\.|Bootstrap candidate ranking is unstable\.|The top candidate is too close to its runner-up\.|Adjacent Circle of Fifths candidates remain close\.)/.test(line)
- ):[];
+ const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
+ const diagnosticLines=hasMasterAudio?[
+  allKeyDiagnostics.find(line=>line.startsWith("Candidate stability:")),
+  allKeyDiagnostics.find(line=>line.startsWith("Candidate disagreement:")),
+  allKeyDiagnostics.find(line=>line.startsWith("Window agreement:")),
+  allKeyDiagnostics.find(line=>line.startsWith("Bootstrap rank share")),
+  allKeyDiagnostics.find(line=>line.startsWith("Runner-up margin:")),
+ ].filter((line):line is string=>Boolean(line)):[];
  const tuningWindows=Number(audio.tuningEvidenceWindows);
  if(hasMasterAudio&&Number.isFinite(tuningWindows)&&tuningWindows>1){
   diagnosticLines.unshift("More than one tuning window was detected; a single tuning reference is not confirmed.");
