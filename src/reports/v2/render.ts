@@ -2006,13 +2006,14 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(13,Math.max(8.5,100/Math.max(1,guideRows))),guideColWidth=barWidth/guideCols;
+ const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(13,112/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
-  page.drawText("SECTION",{x:gx+9,y:hy,size:5.2,font:fonts.bold,color:C.muted});
-  page.drawText("START–END",{x:gx+112,y:hy,size:5.2,font:fonts.bold,color:C.muted});
-  page.drawText("DURATION",{x:gx+194,y:hy,size:5.2,font:fonts.bold,color:C.muted});
+  const headerSize=Math.max(2.8,Math.min(5.2,guideRowHeight*.62));
+  page.drawText("SECTION",{x:gx+9,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+  page.drawText("START–END",{x:gx+112,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+  page.drawText("DURATION",{x:gx+194,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
  }
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
@@ -2023,8 +2024,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const guideLabelSize=Math.max(3.5,Math.min(6.6,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,6.6))*6.6));
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
-  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.8,font:fonts.regular,color:C.muted});
-  page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
+  const timeSize=Math.max(2.8,Math.min(5.8,guideRowHeight*.68));
+  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
+  page.drawText(durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
  page.drawText("VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
