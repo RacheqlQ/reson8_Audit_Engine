@@ -676,6 +676,19 @@ describe("v2 decision and date framing", () => {
 
 
 
+
+describe("v2 analysis provenance", () => {
+  it("prints persisted analysis and decoder versions without guessing historical values", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.analysisVersion = "audit-engine-0.3.0";
+    input.sonicDna.decoderVersion = "audiobox-1.1.0";
+    expect(reportV2Render.buildAnalysisProvenanceLine(input))
+      .toBe("Sonic DNA analysis version: audit-engine-0.3.0; audio decoder version: audiobox-1.1.0. Historical records are not assigned a decoder version that was not persisted.");
+    input.sonicDna.decoderVersion = null;
+    expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("audio decoder version: not recorded for this historical record");
+  });
+});
+
 describe("v2 human-reviewed vocal confirmation", () => {
   it("separates user-reviewed human-vocal confirmation from provisional mixed-master detector status", () => {
     const analysis = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
