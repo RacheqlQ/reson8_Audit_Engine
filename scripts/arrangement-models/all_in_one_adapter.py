@@ -18,7 +18,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--audio", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda", "cuda:0", "cuda:1"))
+    parser.add_argument("--device", default="auto", help="All-In-One-Infer device selector: auto, cpu, cuda, or cuda:N")
     parser.add_argument("--model", default="harmonix-all")
     args = parser.parse_args()
 
