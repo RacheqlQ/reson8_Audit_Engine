@@ -1021,7 +1021,7 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
 function readerFacingCopy(value:string):string{
  return value
   .replace(/\bnot source-reconciled\b/gi,"pending")
-  .replace(/\bsource reconciliation\b/gi,"source review")
+  .replace(/\breconciliation\b/gi,"source review")
   .replace(/\bindependent source reconciliation\b/gi,"independent source review")
   .replace(/\bnot reconciled\b/gi,"pending")
   .replace(/\bunreconciled\b/gi,"pending")
@@ -1030,6 +1030,7 @@ function readerFacingCopy(value:string):string{
   .replace(/\s*·\s*CONFIRMED\b/gi,"")
   .replace(/\bverified\b/gi,"source-attributed")
   .replace(/\bunverified\b/gi,"pending")
+  .replace(/\bunconfirmed\b/gi,"pending")
   .replace(/\bPROPOSED\b/g,"RECOMMENDED")
   .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
   .replace(/\bPROVISIONAL\b/g,"FOR LISTENING REVIEW")
@@ -1092,7 +1093,7 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
   finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(audio.bpm)?audio.bpm:null;
  const candidate=zeroProminence||rawCandidate===null||rawCandidate<40||rawCandidate>220?null:rawCandidate;
  const lines:string[]=[];
- if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; not confirmed.");
+ if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
  else lines.push("A stable tempo reading could not be established from the recording.");
  const candidatePool=[
   ...arr(rhythm.candidateBpms),
@@ -1130,7 +1131,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
  if(resolution.status==="CONFIRMED"&&confirmedLabel)
-  return ["Confirmed audio-derived tonal centre: "+confirmedLabel+".","Use this key when reviewing melodic resolution and arrangement changes."];
+  return ["Confirmed song key: "+confirmedLabel+".","Use this key when reviewing melodic resolution and arrangement changes."];
  const candidates=arr(resolution.candidates).map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
  const thresholds=rec(resolution.thresholds);
@@ -1731,7 +1732,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
-    paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
+    paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
@@ -1753,7 +1754,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Industry practice",compact(promotion.industryPractice,260))
    ],kind:"narrative"},
-   {title:"Measurement provenance and confidence",blocks:[],lines:[
+   {title:"Audio findings and listening notes",blocks:[],lines:[
     "Measurement provenance status: "+(hasSubmittedMasterAudio(e,sonic)
       ?(data.sonicAxes?"Submitted master with persisted signal-derived measurements; only available measurements are reported.":"Submitted master present; unavailable measurement fields remain NOT CALCULATED.")
       :"NOT MEASURED — no uploaded master audio was supplied."),
@@ -2727,10 +2728,10 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      arrangementContourRendered=true;
     }
    }
-   if(spec.title==="Measurement provenance and confidence"&&spec.lines?.length){
+   if(spec.title==="Audio findings and listening notes"&&spec.lines?.length){
     const body=spec.lines.filter(line=>line.trim());
     if(body.length){
-     const h=card(page,M,y,W-2*M,"Measurement status and source limits",body,fonts,{accent:C.gold,compact:true});
+     const h=card(page,M,y,W-2*M,"Audio findings and listening notes",body,fonts,{accent:C.gold,compact:true});
      y-=h+6;
     }
    }
