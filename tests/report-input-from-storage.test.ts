@@ -63,7 +63,7 @@ describe("stored audit report input recovery", () => {
     });
     expect(input?.tonalResolution).toEqual(tonalResolution);
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
-    expect(input?.assessment.humanVocalReview).toEqual(review);
+    expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
   it("does not fabricate a report when the persisted A&R assessment is missing", () => {
