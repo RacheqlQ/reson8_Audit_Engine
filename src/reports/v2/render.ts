@@ -1450,6 +1450,31 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else checks.push("Confirm the proposed Intro, Verse, Chorus, Bridge and Outro structure by listening to the full master.");
  return checks;
 }
+export function buildHumanListeningChecks(input:AuditReportInput):string[]{
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
+ const tonal=rec(input.tonalResolution)??rec(harmonic.tonalResolution)??rec(audio.tonalResolution);
+ const candidates=arr(tonal.candidates).map(value=>{
+  const candidate=rec(value),tonic=str(candidate.tonic??candidate.key,""),mode=str(candidate.mode,"");
+  return [tonic,mode].filter(Boolean).join(" ");
+ }).filter(Boolean).slice(0,4);
+ const confirmed=tonal.status==="CONFIRMED"&&str(tonal.tonic,"")&&["major","minor"].includes(str(tonal.mode,""));
+ const canonicalCheck=confirmed
+  ?"Verify the confirmed tonal centre "+str(tonal.tonic,"")+" "+str(tonal.mode,"")+" against melodic resolution and bass-root movement; do not carry forward stale key names."
+  :candidates.length
+   ?"Compare only the canonical tonal candidates: "+candidates.join(", ")+". Listen for melodic resolution and bass-root movement; keep the key provisional until the evidence supports one stable tonic."
+   :"No stable tonal centre is confirmed. Listen for consistent melodic resolution and bass-root movement before assigning a key.";
+ const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
+ const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\b(?:key|tonal(?:ity| centre| center)?)\b/i;
+ let inserted=false;
+ const reconciled=supplied.map(check=>{
+  if(!keySpecific.test(check))return check;
+  if(inserted)return "";
+  inserted=true;
+  return canonicalCheck;
+ }).filter(Boolean);
+ if(!inserted&&candidates.length)reconciled.push(canonicalCheck);
+ return [...reconciled,...buildDerivedListeningChecks(input)];
+}
 
 function identityStatusLabel(status:string):string{
  if(status.startsWith("Unavailable"))return "Unavailable";
@@ -1635,7 +1660,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Arrangement and vocal provenance",buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))==="HUMAN VOCAL DETECTED · CONFIRMED"?"HUMAN VOCAL DETECTED · CONFIRMED. Stem-assisted vocal evidence is confirmed. Section labels and transition timings remain tied to their recorded evidence and should not be inferred from vocal identity alone.":"INFERRED - PROVISIONAL LABELS. MIXED-MASTER ONLY. Section roles and 70–500 Hz vocal-band metrics are provisional mixed-master estimates; human-vocal identity remains unconfirmed. No isolated stems or confirmed human vocals are claimed."),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
-    list("Human listening checks",[...arr(a.listeningChecks).map(value=>str(value,"")).filter(Boolean),...buildDerivedListeningChecks(input)])
+    list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
     lines:(!comparableBlocks.length&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
