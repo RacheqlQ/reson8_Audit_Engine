@@ -1444,8 +1444,8 @@ export function buildCampaignIdentityDisclosure(input: AuditReportInput): string
 
 export function buildGenreReconciliationDisclosure(input: AuditReportInput): string {
  const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
- if(!genre||genre.status==="Unavailable")return "Page 2 records genre as unavailable; no platform genre consensus is asserted.";
- if(genre.status!=="Cross-checked")return "Page 2 does not record a cross-checked genre classification; no platform genre consensus is asserted.";
+ if(!genre||genre.status==="Unavailable")return "Page 2 records genre as unavailable; no platform genre consensus is claimed.";
+ if(genre.status!=="Cross-checked")return "Page 2 does not show matching platform genre records; no platform genre consensus is claimed.";
  return "";
 }
 
@@ -2241,7 +2241,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   ?"HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED. Teal ribbon, register and interval boundaries remain mixed-master signal estimates."
   :stemAssistedConfirmed
    ?"HUMAN VOCAL DETECTED · CONFIRMED. Teal ribbon = stem-assisted human-vocal intervals; mixed-master overlays are not used as identity proof."
-   :"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",
+   :"Vocal-range activity is measured from the full mix and may include instruments; confirm human-vocal identity by listening before assigning a vocal role.",
   {x:left,y:laneY-16,size:4.0,font:fonts.italic,color:C.muted});
  const legendY=laneY-30;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
@@ -2723,7 +2723,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      arrangementContourRendered=true;
     }
    }
-   if(spec.title==="Technical measurement summary"&&spec.lines?.length){
+   if(spec.title==="Measurement provenance and confidence"&&spec.lines?.length){
     const body=spec.lines.filter(line=>line.trim());
     if(body.length){
      const h=card(page,M,y,W-2*M,"Measurement status and source limits",body,fonts,{accent:C.gold,compact:true});
@@ -2753,8 +2753,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    }
   }
   const legacyChartSection: Record<string,string> = {
-   "Recording identity and release details":"Identity and source reconciliation",
-   "Identity and source reconciliation":"Identity and source reconciliation",
+   "Recording identity and release details":"Recording identity and release details",
+   "Identity and source reconciliation":"Recording identity and release details",
    "A&R positioning":"Creative identity and A&R positioning",
    "Strengths, risks and actions":"Strengths and creative leverage",
    "Release and promotion plan":"Promotion plan",
