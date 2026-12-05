@@ -121,7 +121,8 @@ export function buildStoredAuditReportInput(input: {
     reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
   };
 
-  const playlistDiscovery = eventPayload("playlist_discovery");
+  const playlistDiscoveryPayload = eventPayload("playlist_discovery");
+  const playlistDiscovery = Object.keys(playlistDiscoveryPayload).length ? playlistDiscoveryPayload : null;
   const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
   const vocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
