@@ -153,6 +153,17 @@ function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=0.55):Array<{s
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
  return merged;
 }
+export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio:boolean):string{
+ const analysis=rec(analysisValue);
+ if(!hasMasterAudio)return "NOT MEASURED · NO UPLOADED MASTER";
+ if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
+  return "HUMAN VOCAL DETECTED · CONFIRMED";
+ if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
+  return "MIXED-MASTER ONLY · PROVISIONAL";
+ if(analysis.vocalConfidenceStatus==="NOT_CALCULATED"||analysis.analysisMode==="NOT_RUN")
+  return "VOCAL ANALYSIS NOT CALCULATED";
+ return "HUMAN VOCAL IDENTITY NOT CONFIRMED";
+}
 export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=0.4):Array<{startSeconds:number;endSeconds:number;cueContributions?:Record<string,number>;ruleFired?:string}>{
  const source=values.map(value=>rec(value))
   .filter(item=>finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds&&!!str(item.ruleFired,"")&&Object.keys(rec(item.cueContributions)).length>0)
@@ -1887,7 +1898,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
- const status=!hasMasterAudio?(dspOnly?"NOT MEASURED":"NOT ANALYSED")+" · NO UPLOADED MASTER":(hasCueEvidence||hasCanonicalBandProxy)?"MIXED-MASTER ONLY · PROVISIONAL":"VOCAL ANALYSIS NOT CALCULATED · "+str(analysis.analysisReason,"NO PERSISTED CUE EVIDENCE");
+ const status=buildVocalConfirmationLabel(analysis,hasMasterAudio);
  page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,4.8)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:4.8,font:fonts.bold,color:C.white});
  const headingY=top-38;
@@ -2194,7 +2205,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const duration=hasMasterAudio&&finite(sonic.durationSeconds)?sonic.durationSeconds:null;
  const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const sections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),transitions=normalizeTransitions(arrangementTransitionsFrom(vocal),sections);
- const vocalStatus=!hasMasterAudio?noMasterLabel:vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
+ const vocalStatus=!hasMasterAudio?noMasterLabel:buildVocalConfirmationLabel(vocal,hasMasterAudio)==="HUMAN VOCAL DETECTED · CONFIRMED"?"Human vocal detected · confirmed":vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
  const rows:Array<[string,string,string,string]>=[
   ["Track length",duration===null?noMasterLabel:Math.floor(duration/60)+" min "+Math.round(duration%60)+" sec","Format",hasMasterAudio&&typeof sonic.channels==="number"?(sonic.channels===2?"Stereo":sonic.channels===1?"Mono":sonic.channels+" channels"):noMasterLabel],
   ["Vocals",vocalStatus,"Vocal-like activity",presence===null?noMasterLabel:presence.toFixed(1)+"%"],
