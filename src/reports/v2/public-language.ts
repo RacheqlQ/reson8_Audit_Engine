@@ -95,7 +95,7 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
   return sanitized.filter(line => {
     if (hasExplicitIsrcAbsence && /cross-checked ISRC is present and verified|ISRC (?:is )?confirmed/i.test(line)) return false;
     if (hasUnconfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
-    if (hasNoMasterAudio && /\\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\\d+\\s*BPM)\\b/i.test(line)) return false;
+    if (hasNoMasterAudio && /\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\d+\\s*BPM)\b/i.test(line)) return false;
     return true;
   });
 }
