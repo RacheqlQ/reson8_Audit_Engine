@@ -740,25 +740,40 @@ describe("v2 tonal listening-check reconciliation", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
       status: "PROVISIONAL",
-      tonic: "E",
+      tonic: "B",
       mode: "minor",
       candidates: [
-        { tonic: "E", mode: "minor", score: 0.52 },
-        { tonic: "B", mode: "minor", score: 0.48 },
+        { tonic: "B", mode: "minor", score: 1.178903, bootstrapShare: 0.386719, windowAgreement: 0.3125 },
+        { tonic: "E", mode: "minor", score: 1.178693, bootstrapShare: 0.375, windowAgreement: 0.125 },
       ],
-      reasonCodes: ["LOW_WINDOW_CONSENSUS"],
+      bootstrapShare: 0.386719,
+      windowAgreement: 0.3125,
+      runnerUpMargin: 0.000178,
+      thresholds: { minBootstrapShare: 0.8, minWindowAgreement: 0.7, minRunnerUpMargin: 0.025 },
+      reasonCodes: ["LOW_WINDOW_CONSENSUS","LOW_BOOTSTRAP_CONSENSUS","LOW_RUNNER_UP_MARGIN"],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      harmonicFeatures: {
+        ...input.sonicDna.harmonicFeatures,
+        windowConsensus: { winner: "A:major", windowCount: 16, observedAgreement: 0.375 },
+        independentEstimator: { key: "A", mode: "major", score: 0.69825, method: "goertzel_pitch_frequency_bank" },
+      },
     };
     input.assessment.listeningChecks = [
       "Compare the mix in both E-minor and D-major tonalities to determine which key best supports the melodic content."
     ];
     const checks = reportV2Render.buildHumanListeningChecks(input);
-    expect(checks.join(" ")).toContain("E minor, B minor");
+    expect(checks.join(" ")).toContain("B minor, E minor");
     expect(checks.join(" ")).not.toContain("D major");
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
     expect(diagnostics).toContain("Window agreement: 31% (required ≥70%).");
     expect(diagnostics).toContain("Bootstrap rank share (not a calibrated probability): 39% (required ≥80%).");
     expect(diagnostics).toContain("Runner-up margin: 0.000178 (required ≥0.025).");
     expect(diagnostics).toContain("Candidate stability:");
+    expect(diagnostics).toContain("Legacy harmonic-window consensus: A major (37.5% agreement across 16 windows).");
+    expect(diagnostics).toContain("Independent pitch-frequency estimator: A major (score 0.698).");
+    expect(diagnostics).toContain("Resolver disagreement: provisional B minor vs legacy/independent A major");
   });
 });
 
