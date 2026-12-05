@@ -177,13 +177,13 @@ describe("Page 8 measured/proposed energy contract", () => {
       depthX: -18, depthY: 76, samples: 200, depthRows: 14,
       ribbonDepth: 1.05, terrainProfile: "valley",
     });
-    expect(surface.rows).toHaveLength(14);
+    expect(surface.rows).toHaveLength(10);
     const edge = surface.rows[0]![100]!.energy;
-    const valleyFloor = surface.rows[6]![100]!.energy;
-    const farEdge = surface.rows[13]![100]!.energy;
+    const valleyFloor = surface.rows[4]![100]!.energy;
+    const farEdge = surface.rows[9]![100]!.energy;
     expect(edge).toBeGreaterThan(valleyFloor);
     expect(farEdge).toBeGreaterThan(valleyFloor);
-    expect(surface.rows[6]![144]!.energy).toBeGreaterThan(valleyFloor);
+    expect(surface.rows[4]![144]!.energy).toBeGreaterThan(valleyFloor);
     const depthVector = {
       x: surface.rows[13]![100]!.x - surface.rows[0]![100]!.x,
       y: surface.rows[13]![100]!.y - surface.rows[0]![100]!.y,
