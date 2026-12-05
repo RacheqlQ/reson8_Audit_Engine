@@ -162,7 +162,7 @@ if(phillo.sonicDna.tempoCandidateBpm!==100||phillo.tonalResolution?.status!=="PR
 if(phillo.vocalAndSectionPageData?.vocalActivityIntervals?.length!==272||phillo.vocalAndSectionPageData?.inferredSections?.length!==24||phillo.vocalAndSectionPageData?.detectedTransitions?.length!==23)throw new Error("Phillo fixture must retain the persisted vocal and arrangement source windows.");
 const samplePages=philloFullPages;
 const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page8=samplePages[7]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
-const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["unreconciled Release Date",page1.includes("Release Date: Not source-reconciled")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
+const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: Release date pending")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
 if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
 if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Recognized")||!page2.includes("Apple Music")||!page2.includes("Unchecked / pending"))throw new Error("Page 2 must show the recognized and unenumerated pending platform coverage breakdown.");
 if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error("Phillo Full Report contains an unsupported-glyph fallback or mid-word ellipsis.");
@@ -186,12 +186,12 @@ if(expectedTransitions.length!==expectedSections.length-1||renderedTransitionMar
 const numericOnlyTimelineRows=page3.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>/^(?:\\d+\\s+){1,}\\d+$/.test(line));
 if(numericOnlyTimelineRows.length)throw new Error("Page 3 timeline must not use numeric-only section placeholders in place of role labels.");
 if(/\\d:\\d{2}[–-]\\d:\\d{2}\\s*\\d:\\d{2}[–-]\\d:\\d{2}/.test(page3))throw new Error("Page 3 vocal interval labels are concatenated without collision-safe spacing.");
-if(!["Intro","Verse","Chorus","Bridge","70 Hz","500 Hz","REGISTER ESTIMATE","175 Hz","HUMAN VOCALS DETECTED · REVIEW CONFIRMED"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a present section type, the provisional 70–500 Hz register scale or its median estimate.");
+if(!["Intro","Verse","Chorus","Bridge","70 Hz","500 Hz","REGISTER ESTIMATE","175 Hz","Vocal-range activity"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a present section type, the provisional 70–500 Hz register scale or its median estimate.");
 
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
-if(!page4.includes("INFERRED - PROVISIONAL LABELS")||!page4.includes("MIXED-MASTER ONLY")||!page4.includes("human-vocal presence is confirmed by listening review"))throw new Error("Page 4 must explicitly qualify arrangement and mixed-master vocal estimates as inferred and provisional.");
+if(!page4.includes("SIGNAL-BASED OBSERVATIONS")||!page4.includes("Vocal-range activity"))throw new Error("Page 4 must explicitly qualify arrangement and mixed-master vocal estimates as inferred and provisional.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
-const vocalProvenanceCaption="HUMAN VOCALS DETECTED · REVIEW CONFIRMED. Timing and register remain estimates; performer identity and singer count are not assessed.";
+const vocalProvenanceCaption="Vocal-range activity is measured from the full mix and may include instruments; confirm human-vocal identity by listening before assigning a vocal role.";
 const normalizedVocalProvenanceText=philloFullText.replace(/\s+/g," ");
 const normalizedVocalProvenanceCaption=vocalProvenanceCaption.replace(/\s+/g," ");
 const vocalProvenanceCount=normalizedVocalProvenanceText.split(normalizedVocalProvenanceCaption).length-1;
