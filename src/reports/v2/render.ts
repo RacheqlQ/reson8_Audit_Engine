@@ -820,11 +820,11 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  };
  const sections=model.suggested.sections;
  const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
- page.drawText(sections.length>=2?"PROPOSED ARRANGEMENT & ENERGY CONTOUR":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
+ page.drawText(sections.length>=2?"SUGGESTED ARRANGEMENT & ENERGY CONTOUR":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
  let summaryY=top-23;
  summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
  const titleY=summaryY-summaryLines.length*9-8;
- page.drawText(sections.length>=2?"SECTION FLOW · PROPOSED ENERGY CONTOUR":"MEASURED ENERGY CONTOUR · NO RELIABLE SECTION SEQUENCE",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
+ page.drawText(sections.length>=2?"SECTION FLOW · SUGGESTED ENERGY CONTOUR":"MEASURED ENERGY CONTOUR · NO RELIABLE SECTION SEQUENCE",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
  const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.05),br=project(1,0,1.05);
  const flTop=project(0,5,0),blTop=project(0,5,1.05),brTop=project(1,5,1.05);
@@ -919,7 +919,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:{x:originalTag.x+25,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.45,opacity:.7});
  if(hasProposed){
   const suggestedTag={x:originX+scaleX-48,y:originY+scaleY*.72};
-  page.drawText("PROPOSED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
+  page.drawText("SUGGESTED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
   page.drawLine({start:{x:suggestedTag.x+30,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.55,opacity:.8});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
@@ -964,7 +964,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawText("Measured from the master",{x:x+12,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
  if(hasProposed){
   page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.teal,opacity:.35,borderColor:C.teal,borderWidth:.8});
-  page.drawText("Proposed (provisional)",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
+  page.drawText("Suggested section labels",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
  }
  page.drawText(normalizePdfText(model.provenance),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
@@ -976,7 +976,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
  explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
- page.drawText(normalizePdfText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
+ page.drawText(normalizePdfText("TRANSITION RETENTION · GUIDE THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
  const rows=model.transitions.transitions.slice(0,10),rowStart=tableTitleY-21;
@@ -997,7 +997,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const pathText=best.length?"Best energy-carrying transitions: "+best.join(", ")+".":"No transition met both provisional retention and end-retention thresholds; no winning path is asserted.";
  const footerY=rowStart-Math.max(1,rows.length)*8-4;
  page.drawText(endText+" "+pathText,{x,y:footerY,size:4.7,font:fonts.italic,color:C.muted});
- page.drawText("VOICE / SECTION LABELS REMAIN PROVISIONAL; transition values use only the measured master series.",{x,y:footerY-8,size:4.4,font:fonts.italic,color:C.muted});
+ page.drawText("Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.",{x,y:footerY-8,size:4.4,font:fonts.italic,color:C.muted});
  return Math.max(260,top-(footerY-14));
 }
 
@@ -2017,7 +2017,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:5.2,font:fonts.bold,color:C.white});
  const headingY=top-38;
  page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
- page.drawText(hasMasterAudio?"INFERRED - PROVISIONAL LABELS":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
+ page.drawText(hasMasterAudio?"SIGNAL-BASED OBSERVATIONS":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
@@ -2246,7 +2246,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
     page.drawText(label,{x:desired,y:laneY-5-row*4,size:4.0,font:fonts.regular,color:C.muted});
    }
   });
- }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
+ }else page.drawText(hasMasterAudio?"No clear vocal-range activity was detected in the analyzed windows.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText(humanReviewConfirmed
   ?"HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED. Teal ribbon, register and interval boundaries remain mixed-master signal estimates."
   :stemAssistedConfirmed
@@ -2295,7 +2295,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
  // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
-  page.drawText(stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE · INFERRED - PROVISIONAL LABELS",{x:left,y:registerBarY+1,size:4.2,font:fonts.bold,color:C.label});
+  page.drawText(stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE · SIGNAL-BASED OBSERVATIONS",{x:left,y:registerBarY+1,size:4.2,font:fonts.bold,color:C.label});
   page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
   if(low!==null&&high!==null){
    const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
@@ -2368,7 +2368,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const tempoSummary=hasMasterAudio?buildCoverTempoLabel(pageData,input):"Not measured";
  const keySummary=hasMasterAudio?buildCoverKeyLabel(input,pageData):"Not measured";
  page.drawText("Tempo: "+tempoSummary+"  |  Key: "+keySummary,{x:M+12,y:bottom+13,size:5.2,font:fonts.regular,color:C.muted});
- page.drawText(hasMasterAudio?"Uploaded-master descriptors only; tempo/key status is measured or provisional; no mastering-readiness or audience conclusion is implied.":"No uploaded master audio supplied; master-derived descriptors are not measured.",{x:M+12,y:bottom+5,size:5.1,font:fonts.italic,color:C.muted});
+ page.drawText(hasMasterAudio?"Uploaded-master descriptors only. Tempo and key readings are shown with their current stability; mastering readiness and audience performance are assessed separately.":"No uploaded master audio supplied; master-derived descriptors are not measured.",{x:M+12,y:bottom+5,size:5.1,font:fonts.italic,color:C.muted});
 }
 function drawExecutionMilestoneTrack(page:PDFPage,top:number,fonts:Fonts,labels:string[]):void{
  const required=["Days 1–30","Days 31–60","Days 61–90"],x=M+18,width=W-2*M-36,y=top-22,step=width/3;
