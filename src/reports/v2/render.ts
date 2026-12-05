@@ -1610,7 +1610,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=str(e.platformCoverage,"");
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
- const summaryHeight=card(page,M,summaryTop,width,"Provider lookup and reconciliation context",[
+ const summaryHeight=card(page,M,summaryTop,width,"Catalogue source review",[
   "Sources checked: "+checked,
   "Provider responses: "+providers,  "Platform coverage: "+coverage,
   "Recording identity conflicts remain blocking; album, UPC, label and date differences are shown as release variants."
