@@ -227,7 +227,7 @@ export function buildDecisionDimensions(input: AuditReportInput): DecisionDimens
       ? "CROSS-CHECKED"
       : identityFields.length >= 2
         ? "SOURCE-RETURNED"
-        : "UNVERIFIED";
+        : "PENDING SOURCE MATCH";
   const identityBasis = conflicts.length
     ? conflicts.length + " identity field conflict(s) remain unresolved."
     : reconciledFields.length >= 2
