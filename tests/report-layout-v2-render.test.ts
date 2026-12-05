@@ -673,6 +673,23 @@ describe("v2 decision and date framing", () => {
   });
 });
 
+
+describe("v2 zero-confidence cover decision context", () => {
+  it("keeps the withheld-conclusions statement inside the cover summary's 48-word limit", () => {
+    const input = structuredClone(ambiguousAudioFixture) as any;
+    input.assessment.confidence = 0;
+    input.assessment.executiveSummary = [
+      "The recording is a 128 BPM high-energy Afrobeats release.",
+      "The track has 24000 streams, strong market demand and high commercial potential.",
+      "Verified 24000 monthly listeners prove the campaign is commercially successful.",
+    ].join(" ");
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    const coverCopy = summary.split(/\\s+/).slice(0, 48).join(" ");
+    expect(coverCopy).toContain("The supplied evidence is insufficient; track-specific conclusions are withheld");
+    expect(coverCopy).not.toMatch(/128\\s*BPM|Afrobeats|24000 streams|market demand|commercial potential/i);
+  });
+});
+
 describe("v2 identity chart layout under long provider provenance", () => {
   it("keeps all eight identity rows and the evidence chart inside the approved sample page allocation", async () => {
     const input = structuredClone(fullAudioFixture) as any;
