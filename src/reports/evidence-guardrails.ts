@@ -334,12 +334,12 @@ function stripMismatchedMeasuredNumericClaims(value: unknown, sonicDna: Record<s
 
 function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T, humanVocalReviewConfirmed=false): T {
   const replacement=humanVocalReviewConfirmed
-    ?"Human-vocal presence is confirmed by user review; performer identity, singer count and lyrics are not assessed."
-    :"Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.";
+    ?"Human-vocal presence is confirmed by the report owner's listening review; performer identity, singer count, lyrics and exact register are not assessed."
+    :"Vocal-range activity is a mixed-master observation; confirm human-vocal identity by listening.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       return item.replace(
-        /[^.!?]*\b(?:cannot|can't|unable|requires?|needs?|without)\b[^.!?]*\b(?:stem separation|isolated stems?)\b[^.!?]*[.!?]?/gi,
+        /[^.!?]*\b(?:cannot|can't|unable|requires?|needs?|without|lack(?:s|ing)?|no)\b[^.!?]*\b(?:stem separation|isolated stems?|stem analysis)\b[^.!?]*[.!?]?/gi,
         replacement,
       );
     }
