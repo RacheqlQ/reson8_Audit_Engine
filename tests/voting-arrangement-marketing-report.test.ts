@@ -71,7 +71,7 @@ describe("voting-backed confirmation and report consistency", () => {
     input.evidence.genre = "Afro-R&B";
     input.evidence.genreSource = null;
     const lines = buildPositioningLines(input).join(" ");
-    expect(lines).toContain("Primary A&R lane: Afro-R&B");
+    expect(lines).toContain("Recommended A&R lane: Afro-R&B");
     expect(lines).not.toContain("[working direction · platform source not supplied]");
     expect(sanitizePublicReportLine("Genre direction: Afro-R&B [working direction · platform source not supplied]"))
       .not.toContain("[working direction · platform source not supplied]");
