@@ -45,8 +45,24 @@ describe("automated arrangement reference pipeline", () => {
       "Intro", "Verse", "Chorus", "Verse", "Chorus", "Outro",
     ]);
     expect(result.sections.every(section => section.reviewStatus === "machine_provisional")).toBe(true);
-    expect(result.sections[2]?.repetitionGroup).toBe(result.sections[4]?.repetitionGroup);
-    expect(result.sections[2]?.repetitionGroup).toBeTruthy();
+    expect(result.sections[2]?.repetitionGroup).toBeNull();
+    expect(result.sections[4]?.repetitionGroup).toBeNull();
+  });
+
+  it("only assigns a repetition group when independent detectors explicitly agree on repeated instances", () => {
+    const withRepeatEvidence = (candidate: typeof candidateA | typeof candidateB) => ({
+      ...candidate,
+      sections: candidate.sections.map((section, index) =>
+        index === 2 || index === 4 ? { ...section, repetitionGroup: "chorus-return" } : section
+      ),
+    });
+    const result = reconcileArrangementPredictions(160, [
+      withRepeatEvidence(candidateA),
+      withRepeatEvidence(candidateB),
+    ]);
+    expect(result.sections[2]?.repetitionGroup).toBe("chorus-return");
+    expect(result.sections[4]?.repetitionGroup).toBe("chorus-return");
+    expect(result.sections[1]?.repetitionGroup).toBeNull();
   });
 
   it("keeps a single-detector result provisional and never upgrades it to consensus", () => {
