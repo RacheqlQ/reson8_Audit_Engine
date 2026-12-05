@@ -98,7 +98,7 @@ function quantile(values: number[], fraction: number): number | null {
   const lower = Math.floor(position), upper = Math.ceil(position);
   return sorted[lower]! + (sorted[upper]! - sorted[lower]!) * (position - lower);
 }
-function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vocalCadence"] {
+function signalHeuristics(sonicDna: UnknownRecord, assessment: UnknownRecord = {}): ReconciledArIntelligence["vocalCadence"] {
   const profile = record(sonicDna.acousticFeatureProfile);
   const arrangement = record(sonicDna.vocalArrangementAnalysis);
   const canonical = record(arrangement.arrangementAnalysis);
@@ -329,7 +329,7 @@ export function buildReconciledArIntelligence(input: {
   const release = releaseDateStatus(evidence, input.generatedAt);
   const marketingContext = classifyMarketingContext(evidence, input.generatedAt);
   const commercial = verifiedCommercialEvidence(evidence);
-  const signal = signalHeuristics(audio);
+  const signal = signalHeuristics(audio, assessment);
   const conflicts = Array.isArray(record(evidence.reconciliation).conflicts) ? record(evidence.reconciliation).conflicts as unknown[] : [];
   const conflictText = conflicts.map(value => record(value)).map(item => {
     const field = text(item.field) ?? "metadata";
