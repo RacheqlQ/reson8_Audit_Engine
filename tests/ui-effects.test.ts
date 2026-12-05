@@ -57,7 +57,7 @@ describe("UI effect delivery", () => {
     expect(historyPage).toContain('id="auditHistoryList"');
     expect(html).not.toContain("Evidence protocol");
     expect(html).toContain("aria-current=\"location\"");
-    expect(html).toMatch(/aria-expanded=\"false\" aria-controls=\"historyFilterMenu\"/);
+    expect(historyPage).toMatch(/aria-expanded=\"false\" aria-controls=\"historyFilterMenu\"/);
     expect(historyPage).toContain("role=\"menu\"");
     expect(css).toContain(":focus-visible");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
