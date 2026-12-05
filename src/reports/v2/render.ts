@@ -1143,7 +1143,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   ].filter(Boolean);
   return name+(detail.length?" ("+detail.join(", ")+")":"");
  });
- const thresholds=rec(resolution.thresholds),legacy=rec(harmonic.windowConsensus),independent=rec(harmonic.independentEstimator);
+ const legacy=rec(harmonic.windowConsensus),independent=rec(harmonic.independentEstimator);
  const resolvedLabel=[str(resolution.tonic,""),str(resolution.mode,"")].filter(Boolean).join(" ");
  const legacyLabel=str(legacy.winner,"").replace(/:/g," ").trim();
  const independentLabel=[str(independent.key,""),str(independent.mode,"")].filter(Boolean).join(" ");
