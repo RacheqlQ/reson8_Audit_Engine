@@ -699,6 +699,42 @@ describe("v2 human-reviewed vocal confirmation", () => {
   });
 });
 
+
+describe("reader-facing A&R report editorial standard", () => {
+  it("uses concise release-date and lifecycle language without workflow status terminology", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    const cover = buildCoverReleaseDateLabel(input);
+    const framing = buildReleaseFramingLine(input);
+    expect(cover).toBe("1982-11-30");
+    expect(framing).toContain("1982-11-30");
+    expect(framing).not.toMatch(/verified|unverified|reconcil|determined/i);
+  });
+
+  it("describes vocal-band activity and the practical listening action without diagnostic labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {
+      analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL",
+      vocalPresencePct: 84.2, vocalMedianF0Hz: 174.7,
+      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 8, ...testCueEvidence }],
+    };
+    const summary = buildVocalCadenceSummaryLine(input);
+    expect(summary).toContain("Vocal-range activity detected across 84.2% of the recording");
+    expect(summary).toContain("Confirm human-vocal identity by listening");
+    expect(summary).not.toMatch(/PROVISIONAL|UNVERIFIED|unconfirmed|MIXED-MASTER ONLY|INFERRED/i);
+  });
+
+  it("keeps A&R positioning and marketing lifecycle copy direct and action-led", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const positioning = buildPositioningLines(input).join(" ");
+    const lifecycle = buildReleaseFramingLine(input);
+    expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
+    expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
+  });
+});
+
 describe("v2 tonal listening-check reconciliation", () => {
   it("replaces stale key names in human listening checks with the canonical resolver candidates", () => {
     const input = structuredClone(fullAudioFixture) as any;
