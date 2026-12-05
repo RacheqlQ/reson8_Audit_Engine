@@ -8,7 +8,8 @@ import type { IsrcProviderOutcome } from "../providers/dsp/isrc-catalog.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { getAuditProgress, getAuditProgressStep, type AuditProgressSnapshot } from "../jobs/audit-progress.js";
 import type { MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
-import type { SonicDnaFeatures } from "../audio/sonic-dna.js";
+import { SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
+import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
@@ -491,6 +492,8 @@ export function createSupabaseAuditStore(
           }
         : undefined;
       await fencedStep(jobId, claimToken, "sonic_dna", {
+        analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
+        decoderVersion: AUDIO_DECODER_VERSION,
         durationSeconds: dna.durationSeconds, sampleRate: dna.sampleRate, channels: dna.channels,
         bpm: dna.bpm, key: dna.key, mode: dna.mode, loudnessLufs: dna.loudnessLufs,
         rmsEnergy: dna.rmsEnergy, dynamicRangeDb: dna.dynamicRangeDb,
@@ -498,9 +501,10 @@ export function createSupabaseAuditStore(
         spectralRolloffHz: dna.spectralRolloffHz, zeroCrossingRate: dna.zeroCrossingRate,
         rhythmFeatures: dna.rhythmFeatures, harmonicFeatures: dna.harmonicFeatures, vocalFeatures: dna.vocalFeatures,
         moodTags: dna.moodTags, genreContext: dna.genreContext,
-        rawFeatures: { ...dna, provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
+        rawFeatures: { ...dna, analysisVersion: SONIC_DNA_ANALYSIS_VERSION, decoderVersion: AUDIO_DECODER_VERSION, provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" },
         eventPayload: {
-          analysisVersion: "audit-engine-0.2.0",
+          analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
+          decoderVersion: AUDIO_DECODER_VERSION,
           evidenceClass: "OBSERVED",
           diagnostics: {
             version: 1,
