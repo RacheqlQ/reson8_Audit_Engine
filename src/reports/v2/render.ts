@@ -1486,24 +1486,15 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
 }
 function buildArrangementGuidanceSummary(input:AuditReportInput):string{
- const signal=buildArIntelligence(input).vocalCadence,parts:string[]=[],audio=rec(input.sonicDna),data=adaptReportV2(input);
- const tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data),resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
- const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)": "";
- const candidateParts:string[]=[];
- if(/CANDIDATE/i.test(tempo))candidateParts.push(tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo"));
- if(/^(?:Possible|Provisional):/i.test(key))candidateParts.push("provisional "+key.replace(/^(?:Possible|Provisional):\s*/i,"")+" tonal centre"+agreement);
- if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
- let vocalLine=buildVocalCadenceSummaryLine(input);
- if(hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)){
-  vocalLine=vocalLine.replace(/human-vocal identity (?:is )?not confirmed/gi,"human-vocal presence is confirmed by user review; performer identity, singer count and lyrics remain unassessed");
-  if(!/human-vocal presence is confirmed by user review/i.test(vocalLine))
-   vocalLine+=" Human-vocal presence is confirmed by user review; performer identity, singer count and lyrics remain unassessed.";
- }
+ const parts:string[]=[];
+ const vocalLine=buildVocalCadenceSummaryLine(input);
  if(vocalLine)parts.push(vocalLine);
  const arrangementSource=mergedVocalArrangementSource(input);
  const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
- if(hasUsableArrangementSequence(sections))parts.push("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
- else parts.push("INFERRED - PROVISIONAL LABELS: arrangement roles are abstained or unavailable; no normalized macro sequence is claimed.");
+ if(hasUsableArrangementSequence(sections))
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
+ else
+  parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
