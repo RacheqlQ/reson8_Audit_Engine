@@ -24,7 +24,7 @@
 
       <nav class="nav" id="primaryNav" aria-label="Primary">
         <a class="nav-item active" href="#intake" aria-label="Intake" aria-current="location" title="Intake"><span>01</span><span class="nav-label">Intake</span></a>
-        <a class="nav-item" href="#history" aria-label="Audit history" title="Audit history"><span>02</span><span class="nav-label">Audit history</span></a>
+        <a class="nav-item" href="/audit-history" aria-label="Audit history" title="Audit history"><span>02</span><span class="nav-label">Audit history</span></a>
       </nav>
 
       <div class="rail-footer">
@@ -178,29 +178,6 @@
             <div class="trust-row" data-reveal><span class="badge inferred">INFERRED</span><p>Interpretation, never presented as measurement.</p></div>
           </div>
         </aside>
-      </section>
-
-      <section class="audit-history" id="history" aria-labelledby="historyHeading">
-        <div class="history-heading">
-          <div>
-            <p class="kicker">LOCAL AUDIT LOG</p>
-            <h2 id="historyHeading">Audit history</h2>
-            <p class="history-note" id="historyStorageNote">This list is saved in this browser and shows the latest status seen here. Private report keys are never stored.</p>
-          </div>
-          <div class="history-filter" data-dropdown>
-            <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">
-              <span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b>
-            </button>
-            <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="all">All audits</button></li>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="in-progress">In progress</button></li>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="completed">Completed</button></li>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="failed">Failed</button></li>
-            </ul>
-          </div>
-        </div>
-        <p class="history-empty" id="auditHistoryEmpty">Submitted audits will appear here.</p>
-        <ol class="audit-history-list" id="auditHistoryList" aria-live="polite" aria-relevant="additions text"></ol>
       </section>
 
       <footer class="footer" data-reveal>
