@@ -44,7 +44,7 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro."))
       .toBe("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro.");
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
-      .toBe("The section label is possible and should be reviewed.");
+      .toBe("The section label is inferred and requires review.");
   });
 
   it("uses precise technical English for inferred findings and standard terminology", () => {
