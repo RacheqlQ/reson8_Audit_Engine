@@ -63,6 +63,19 @@ describe("public report language", () => {
     ])).toEqual(["Confirmed song key: A minor."]);
   });
 
+  it("rewrites dense assessment phrases into clear technical English", () => {
+    expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: review section boundaries."))
+      .toBe("PROVISIONAL SECTION LABELS: review section boundaries.");
+    expect(sanitizePublicReportLine("The tonal centre: Provisional: F# major, which may impact downstream tonal compatibility mapping."))
+      .toBe("The tonal centre is provisional (F# major); downstream tonal-compatibility matching should be treated as tentative.");
+    expect(sanitizePublicReportLine("Measured tempo signal: 100 BPM CANDIDATE."))
+      .toBe("Tempo estimate: 100 BPM (candidate).");
+    expect(sanitizePublicReportLine("Low-band energy ratio measurements demonstrate a solid foundational weight with a median of 0.63 across the analyzed duration."))
+      .toBe("The measured low-band energy ratio has a median of 0.63 across the analysed duration.");
+    expect(sanitizePublicReportLine("Release identity and delivery diligence remains open for: isrc, upc, label, album."))
+      .toBe("Release identity and delivery checks remain open for the ISRC, UPC, label and album metadata.");
+  });
+
   it("removes claims that directly contradict an explicit evidence limitation", () => {
     const lines = sanitizePublicReportLines([
       "No cross-checked ISRC is present in the supplied records.",
