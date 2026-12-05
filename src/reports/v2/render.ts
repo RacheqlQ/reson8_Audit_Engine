@@ -1103,7 +1103,9 @@ export function buildAnalysisProvenanceLine(input:AuditReportInput):string{
  const sonic=rec(input.sonicDna),raw=rec(sonic.rawFeatures);
  const analysisVersion=str(sonic.analysisVersion??raw.analysisVersion,"not recorded");
  const decoderVersion=str(sonic.decoderVersion??raw.decoderVersion,"not recorded for this historical record");
- return "Sonic DNA analysis version: "+analysisVersion+"; audio decoder version: "+decoderVersion+". Historical records are not assigned a decoder version that was not persisted.";
+ const recovery=string(rec(input.evidence).reportInputRecovery,"");
+ const recoveryNote=recovery==="PERSISTED_AUDIT_REPLAY"?" Report regenerated from persisted audit records; no new audio analysis or A&R assessment was performed.":"";
+ return "Sonic DNA analysis version: "+analysisVersion+"; audio decoder version: "+decoderVersion+". Historical records are not assigned a decoder version that was not persisted."+recoveryNote;
 }
 
 export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
