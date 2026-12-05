@@ -1325,15 +1325,15 @@ export function buildCommercialStrategyLines(_input: AuditReportInput): string[]
 
 export function buildPositioningLines(input: AuditReportInput): string[] {
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
- const positioning=rec(assessment.aAndRPositioning);
+ const positioning=rec(assessment.aAndRPositioning),suppliedPositioning=rec(rec(input.assessment).aAndRPositioning);
  const lines:string[]=[];
- const positioningGenre=str(positioning.primaryLane,"");
+ const positioningGenre=str(positioning.primaryLane??suppliedPositioning.primaryLane,"");
  const rawGenre=positioningGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(positioningGenre)?positioningGenre:str(evidence.genre,"");
  const genre=rawGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(rawGenre)?rawGenre:"";
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
  if(!genre&&!hypotheses.length&&!adjacent.length)return [];
- if(genre)lines.push("Primary A&R lane: "+genre);
+ if(genre)lines.push("Recommended A&R lane: "+genre);
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
  if(adjacent.length)lines.push("Adjacent audience lanes: "+adjacent.join("; "));
  const title=str(evidence.title,"");
