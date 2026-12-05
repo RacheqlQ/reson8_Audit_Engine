@@ -1137,30 +1137,16 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   return lines;
  }
  if(candidates.length){
-  lines.push("Candidate key readings: "+candidates.map(item=>item.replace(/ \(score /," (score ")).join("; ")+".");
-  lines.push("Key reading: "+(resolvedLabel||candidates[0].split(" (")[0])+" · candidate.");
-  const candidateDiagnostics=records.map(item=>{
-   const name=[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ");
-   const details=[
-    finite(item.score)?"score "+Number(item.score).toFixed(3):"",
-    finite(item.bootstrapShare)?"bootstrap "+(Number(item.bootstrapShare)*100).toFixed(1)+"%":"",
-    finite(item.windowAgreement)?"windows "+(Number(item.windowAgreement)*100).toFixed(1)+"%":"",
-   ].filter(Boolean);
-   return name+(details.length?" ("+details.join(", ")+")":"");
-  });
-  lines.push("Candidate stability: "+candidateDiagnostics.join("; ")+".");
-  if(finite(resolution.windowAgreement))lines.push("Window agreement: "+(Number(resolution.windowAgreement)*100).toFixed(0)+"% (required ≥"+(finite(thresholds.minWindowAgreement)?(Number(thresholds.minWindowAgreement)*100).toFixed(0)+"%":"configured threshold")+").");
-  if(finite(resolution.bootstrapShare))lines.push("Bootstrap rank share (not a calibrated probability): "+(Number(resolution.bootstrapShare)*100).toFixed(0)+"% (required ≥"+(finite(thresholds.minBootstrapShare)?(Number(thresholds.minBootstrapShare)*100).toFixed(0)+"%":"configured threshold")+").");
-  if(finite(resolution.runnerUpMargin))lines.push("Runner-up margin: "+Number(resolution.runnerUpMargin).toFixed(6)+" (required ≥"+(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin).toFixed(3):"configured threshold")+").");
-  if(finite(resolution.downbeatAnchorWindowCount)&&finite(resolution.validWindowCount))lines.push("Bass-root/downbeat anchors: "+Number(resolution.downbeatAnchorWindowCount)+"/"+Number(resolution.validWindowCount)+" windows.");
-  if(legacyLabel)lines.push("Legacy harmonic-window consensus: "+legacyLabel+(finite(legacy.observedAgreement)?" ("+(Number(legacy.observedAgreement)*100).toFixed(1)+"% agreement across "+(finite(legacy.windowCount)?Number(legacy.windowCount):"unknown")+" windows).":"."));
-  if(independentLabel)lines.push("Independent pitch-frequency estimator: "+independentLabel+" (score "+(finite(independent.score)?Number(independent.score).toFixed(3):"not available")+").");
-  if((legacyLabel&&legacyLabel!==resolvedLabel)||(independentLabel&&independentLabel!==resolvedLabel)){
-   lines.push("Candidate disagreement: "+(resolvedLabel||candidates[0].split(" (")[0])+" lead vs legacy/independent "+[legacyLabel,independentLabel].filter(Boolean).join(" / ")+". No key is confirmed.");
-  }
-  const reasons=arr(resolution.reasonCodes).map(value=>str(value,"").toLowerCase().replace(/_/g," ")).filter(Boolean);
-  if(reasons.length)lines.push("Candidate status reasons: "+reasons.join("; ")+".");
-  lines.push("The leading readings are too close to assign one confirmed key. Review melodic resolution and bass-root movement against the original master before locking metadata or changing the arrangement.");
+  const bootstrap=finite(resolution.bootstrapShare)?(Number(resolution.bootstrapShare)*100).toFixed(1)+"%":"not available";
+  const agreement=finite(resolution.windowAgreement)?(Number(resolution.windowAgreement)*100).toFixed(1)+"%":"not available";
+  const margin=finite(resolution.runnerUpMargin)?Number(resolution.runnerUpMargin).toFixed(6):"not available";
+  lines.push("Competing key readings: "+candidates.join("; ")+".");
+  lines.push("Key stability: bootstrap "+bootstrap+", window agreement "+agreement+", runner-up margin "+margin+".");
+  if(legacyLabel)lines.push("Secondary harmonic-window reading: "+legacyLabel+(finite(legacy.observedAgreement)?" ("+(Number(legacy.observedAgreement)*100).toFixed(1)+"% across "+(finite(legacy.windowCount)?Number(legacy.windowCount):"available")+" windows).":"."));
+  if(independentLabel)lines.push("Independent pitch-frequency reading: "+independentLabel+" (score "+(finite(independent.score)?Number(independent.score).toFixed(3):"not available")+").");
+  if((legacyLabel&&legacyLabel!==resolvedLabel)||(independentLabel&&independentLabel!==resolvedLabel))
+   lines.push("The secondary readings differ from the leading tonal candidates; no single key is assigned.");
+  lines.push("Action: compare melodic resolution and bass-root movement against the original master before locking key metadata or changing the arrangement.");
   return lines;
  }
  return ["A stable key could not be established from the recording. Review the melodic centre and bass-root movement by listening before assigning key metadata."];
