@@ -403,45 +403,27 @@ function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefin
   return candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
     ?candidate as Record<string,unknown>:null;
 }
-function provisionalTonalSummary(resolution:Record<string,unknown>,sonicDna:Record<string,unknown>|null|undefined):string{
+function provisionalTonalSummary(resolution:Record<string,unknown>):string{
   const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
   const describe=(value:unknown):string=>{
     if(!value||typeof value!=="object"||Array.isArray(value))return "";
     const item=value as Record<string,unknown>,tonic=typeof item.tonic==="string"?item.tonic:"",mode=typeof item.mode==="string"?item.mode:"";
     if(!tonic||!mode)return "";
-    const score=typeof item.score==="number"&&Number.isFinite(item.score)?"; score "+item.score.toFixed(3):"";
     const bootstrap=typeof item.bootstrapShare==="number"&&Number.isFinite(item.bootstrapShare)?"; bootstrap "+(item.bootstrapShare*100).toFixed(1)+"%":"";
     const agreement=typeof item.windowAgreement==="number"&&Number.isFinite(item.windowAgreement)?"; window agreement "+(item.windowAgreement*100).toFixed(1)+"%":"";
-    return tonic+" "+mode+score+bootstrap+agreement;
+    return tonic+" "+mode+bootstrap+agreement;
   };
   const labels=candidates.map(describe).filter(Boolean).slice(0,5);
   if(!labels.length&&typeof resolution.tonic==="string"&&typeof resolution.mode==="string")labels.push(resolution.tonic+" "+resolution.mode);
-  const metric=(value:unknown,digits=3)=>typeof value==="number"&&Number.isFinite(value)?value.toFixed(digits):"not available";
-  const thresholds=resolution.thresholds&&typeof resolution.thresholds==="object"&&!Array.isArray(resolution.thresholds)
-    ?resolution.thresholds as Record<string,unknown>:{};
-  const windowThreshold=typeof thresholds.minWindowAgreement==="number"?(thresholds.minWindowAgreement*100).toFixed(0)+"%":"the configured threshold";
-  const bootstrapThreshold=typeof thresholds.minBootstrapShare==="number"?(thresholds.minBootstrapShare*100).toFixed(0)+"%":"the configured threshold";
-  const marginThreshold=metric(thresholds.minRunnerUpMargin,3);
-  const harmonic=sonicDna?.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
-    ?sonicDna.harmonicFeatures as Record<string,unknown>:{};
-  const legacy=harmonic.windowConsensus&&typeof harmonic.windowConsensus==="object"&&!Array.isArray(harmonic.windowConsensus)
-    ?harmonic.windowConsensus as Record<string,unknown>:{};
-  const independent=harmonic.independentEstimator&&typeof harmonic.independentEstimator==="object"&&!Array.isArray(harmonic.independentEstimator)
-    ?harmonic.independentEstimator as Record<string,unknown>:{};
-  const legacyLabel=typeof legacy.winner==="string"?legacy.winner.replace(/:/g," "):"";
-  const independentLabel=[typeof independent.key==="string"?independent.key:"",typeof independent.mode==="string"?independent.mode:""].filter(Boolean).join(" ");
-  const lead=labels[0]?.split(" (")[0]??"";
-  const disagreements:string[]=[];
-  if(legacyLabel&&legacyLabel!==lead)disagreements.push("legacy harmonic-window consensus "+legacyLabel+(typeof legacy.observedAgreement==="number"?" ("+(legacy.observedAgreement*100).toFixed(1)+"% across "+(typeof legacy.windowCount==="number"?legacy.windowCount:"unknown")+" windows)":""));
-  if(independentLabel&&independentLabel!==lead)disagreements.push("independent pitch-frequency estimator "+independentLabel+(typeof independent.score==="number"?" (score "+independent.score.toFixed(3)+")":""));
-  const disagreementText=disagreements.length?" Conflicting diagnostics: "+disagreements.join("; ")+".":"";
-  return "The tonal resolver remains provisional. Current candidates: "+(labels.join("; ")||"no stable candidate")+
-    ". Overall bootstrap share "+(typeof resolution.bootstrapShare==="number"?(resolution.bootstrapShare*100).toFixed(1)+"%":"not available")+
-    ", window agreement "+(typeof resolution.windowAgreement==="number"?(resolution.windowAgreement*100).toFixed(1)+"%":"not available")+
-    ", runner-up margin "+metric(resolution.runnerUpMargin,6)+
-    "; required thresholds are bootstrap "+bootstrapThreshold+", window agreement "+windowThreshold+
-    " and runner-up margin "+marginThreshold+"."+disagreementText+" no key is confirmed. Validate melodic resolution and bass-root movement against the original master before changing the arrangement.";
+  const percent=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?(value*100).toFixed(1)+"%":"not available";
+  const margin=typeof resolution.runnerUpMargin==="number"&&Number.isFinite(resolution.runnerUpMargin)?resolution.runnerUpMargin.toFixed(6):"not available";
+  return "Competing key readings: "+(labels.join("; ")||"no stable reading")+
+    ". Overall stability: bootstrap "+percent(resolution.bootstrapShare)+
+    ", window agreement "+percent(resolution.windowAgreement)+
+    ", runner-up margin "+margin+
+    ". The readings do not support assigning a single key. Listen for melodic resolution and bass-root movement before locking key metadata or changing the arrangement.";
 }
+
 function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   const keyRelated=/(?:\b[A-G](?:#|b)?[\s\u2011-]+(?:major|minor)\b|\bkey\b|\btonal\b|\btonality\b)/i;
   if(typeof value==="string"){
