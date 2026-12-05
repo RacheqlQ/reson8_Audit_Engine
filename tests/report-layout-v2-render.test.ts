@@ -1397,7 +1397,7 @@ describe("v2 cover key and playback presentation", () => {
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);
     const metadataOnlyInput = { ...unavailable, tonalResolution: undefined };
-    expect(buildCoverKeyLabel(metadataOnlyInput, unavailableData)).toBe("Key pending");
+    expect(buildCoverKeyLabel(metadataOnlyInput, unavailableData)).toBe("Unavailable");
   });
 
 
