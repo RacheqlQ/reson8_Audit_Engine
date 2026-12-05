@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0c0f" />
+  <title>Reson8 A&R Audit Engine — Audit history</title>
+  <link rel="stylesheet" href="/styles.css?v=20261129-1" />
+  <link rel="stylesheet" href="/ui-effects.css?v=20261205-2" />
+</head>
+<body class="history-page">
+  <div class="app-shell">
+    <aside class="rail" data-sticky-nav>
+      <div class="brand">
+        <div class="brand-mark" data-tilt aria-hidden="true">R8</div>
+        <div class="brand-copy">
+          <strong>RESON8</strong>
+          <span>A&R AUDIT ENGINE</span>
+        </div>
+        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-controls="primaryNav" aria-expanded="true" title="Collapse sidebar">
+          <span aria-hidden="true">‹</span>
+        </button>
+      </div>
+
+      <nav class="nav" id="primaryNav" aria-label="Primary">
+        <a class="nav-item" href="/" aria-label="Intake" title="Intake"><span>01</span><span class="nav-label">Intake</span></a>
+        <a class="nav-item active" href="/audit-history" aria-label="Audit history" aria-current="page" title="Audit history"><span>02</span><span class="nav-label">Audit history</span></a>
+      </nav>
+
+      <div class="rail-footer">
+        <div class="secure-dot"></div>
+        <div>
+          <strong>Private workspace</strong>
+          <span>Evidence-first processing</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main" tabindex="-1">
+      <header class="topbar" data-spotlight>
+        <div>
+          <p class="eyebrow">AUDIT / HISTORY</p>
+          <h1>Audit history</h1>
+          <p class="history-page-intro">Review audits submitted from this browser and the latest status observed here.</p>
+        </div>
+      </header>
+
+      <section class="audit-history" aria-labelledby="historyHeading">
+        <div class="history-heading">
+          <div>
+            <p class="kicker">LOCAL AUDIT LOG</p>
+            <h2 id="historyHeading">Your audits</h2>
+            <p class="history-note" id="historyStorageNote">This list is saved in this browser and shows the latest status seen here. Private report keys are never stored.</p>
+          </div>
+          <div class="history-filter" data-dropdown>
+            <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">
+              <span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b>
+            </button>
+            <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="all">All audits</button></li>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="in-progress">In progress</button></li>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="completed">Completed</button></li>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="failed">Failed</button></li>
+            </ul>
+          </div>
+        </div>
+        <p class="history-empty" id="auditHistoryEmpty">Submitted audits will appear here.</p>
+        <ol class="audit-history-list" id="auditHistoryList" aria-live="polite" aria-relevant="additions text"></ol>
+      </section>
+
+      <footer class="footer" data-reveal>
+        <span>Reson8 A&R Audit Engine</span>
+        <span>Evidence before opinion.</span>
+      </footer>
+    </main>
+    <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
+  </div>
+  <script src="/ui-effects.js?v=20261205-2" type="module" defer></script>
+  <script src="/audit-history.js?v=20261205-2" type="module" defer></script>
+</body>
+</html>
