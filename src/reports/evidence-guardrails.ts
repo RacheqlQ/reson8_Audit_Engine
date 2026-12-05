@@ -420,7 +420,7 @@ function provisionalTonalSummary(resolution:Record<string,unknown>):string{
   const bootstrapThreshold=typeof thresholds.minBootstrapShare==="number"?(thresholds.minBootstrapShare*100).toFixed(0)+"%":"the configured threshold";
   const marginThreshold=metric(thresholds.minRunnerUpMargin,3);
   return "The tonal resolver remains provisional. Current candidates: "+(labels.join("; ")||"no stable candidate")+
-    ". Overall bootstrap share "+metric(resolution.bootstrapShare,3)+
+    ". Overall bootstrap share "+(typeof resolution.bootstrapShare==="number"?(resolution.bootstrapShare*100).toFixed(1)+"%":"not available")+
     ", window agreement "+(typeof resolution.windowAgreement==="number"?(resolution.windowAgreement*100).toFixed(1)+"%":"not available")+
     ", runner-up margin "+metric(resolution.runnerUpMargin,6)+
     "; required thresholds are bootstrap "+bootstrapThreshold+", window agreement "+windowThreshold+
