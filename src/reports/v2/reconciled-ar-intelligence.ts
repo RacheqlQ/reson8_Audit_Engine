@@ -176,7 +176,11 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
         }))
       : [];
   if (canonicalAvailable && finite(canonicalSummary.coverageRatio)) {
-    findings.push("INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is " + vocalPresencePct!.toFixed(1) + "%; human-vocal identity is not confirmed.");
+    const humanReview=record(assessment.humanVocalReview);
+    const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
+    findings.push(humanReviewConfirmed
+      ?"MIXED-MASTER ONLY · PROVISIONAL SIGNAL ESTIMATE: vocal-band activity coverage is "+vocalPresencePct!.toFixed(1)+"%; human-vocal presence is confirmed by user review, while singer identity, singer count and lyrics remain unassessed."
+      :"INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is " + vocalPresencePct!.toFixed(1) + "%; human-vocal identity is not confirmed.");
     const note = text(canonicalSummary.provenanceNote);
     if (note) findings.push(note);
   }
