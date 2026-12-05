@@ -358,6 +358,18 @@ describe("Sonic DNA diagnostic event persistence", () => {
 
     const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     expect(requestBody.p_operation).toBe("sonic_dna");
+    expect(requestBody.p_payload).toMatchObject({
+      analysisVersion: "audit-engine-0.3.0",
+      decoderVersion: "audiobox-1.1.0",
+      rawFeatures: {
+        analysisVersion: "audit-engine-0.3.0",
+        decoderVersion: "audiobox-1.1.0",
+      },
+      eventPayload: {
+        analysisVersion: "audit-engine-0.3.0",
+        decoderVersion: "audiobox-1.1.0",
+      },
+    });
     expect(requestBody.p_payload.rawFeatures.acousticFeatureProfile).toMatchObject({
       provenance: { featureVersion: "acoustic-profile-v1", windowCount: 128 },
       predictions: { mood: { labels: ["driving", "tense"] }, energy: { label: "high", score: 81 } },
