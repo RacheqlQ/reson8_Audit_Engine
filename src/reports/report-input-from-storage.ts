@@ -1,4 +1,5 @@
 import type { AuditReportInput } from "./generate-audit-report.js";
+import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
 
 type JsonRecord = Record<string, unknown>;
 type StoredEvent = JsonRecord & { event_type?: unknown; status?: unknown; payload?: unknown; created_at?: unknown };
@@ -44,7 +45,7 @@ export function buildStoredAuditReportInput(input: {
 
   const hasMaster = Boolean(dna);
   const hasDspLinks = submittedLinks.length > 0 || Boolean(job.catalog_url);
-  const executionMode: AuditReportInput["executionMode"] =
+  const executionMode: "master" | "combined" | "dsp_link" =
     hasMaster ? (hasDspLinks ? "combined" : "master") : "dsp_link";
   const generatedAt = string(job.completed_at) || string(job.updated_at) ||
     string(latest("report_generated")?.created_at) || new Date().toISOString();
@@ -120,6 +121,8 @@ export function buildStoredAuditReportInput(input: {
     reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
   };
 
+  const playlistDiscovery = eventPayload("playlist_discovery");
+  const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
   const vocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
     vocalFeatures.vocalArrangementAnalysis ?? null;
@@ -130,6 +133,7 @@ export function buildStoredAuditReportInput(input: {
     sonicDna,
     assessment: assessment as unknown as AuditReportInput["assessment"],
     executionMode,
+    marketPlacement,
     tonalResolution: Object.keys(tonalResolution).length ? tonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
     vocalAndSectionPageData: vocalAndSectionPageData as unknown as AuditReportInput["vocalAndSectionPageData"],
   };
