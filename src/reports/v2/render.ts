@@ -11,7 +11,7 @@ import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-la
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 
 const W=595.28,H=841.89,M=42;
-const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=282,SNAPSHOT_OVERVIEW_HEIGHT=105;
+const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=360,SNAPSHOT_OVERVIEW_HEIGHT=105;
 const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
@@ -2547,25 +2547,35 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    // never prints a "not supplied" placeholder next to an actual recommendation.
    const next=spec.lines?.[3]??buildNextActionLine(input);
    const summaryTop=metricTop-Math.max(130,metricHeight+20);
-   card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
+   const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
     summary.replace(/^Executive summary:\s*/,""),
     next.replace(/^Recommended next step:\s*/,"")
-   ],fonts,{accent:C.gold});
-   page.drawText("IN THIS REPORT",{x:M,y:160,size:7,font:fonts.bold,color:C.gold});
+   ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
    const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
+   const tocTop=Math.min(160,summaryTop-summaryCardHeight-18);
+   const tocRowGap=12;
+   const tocBottom=tocTop-Math.max(0,rowsPerColumn-1)*tocRowGap;
+   if(tocBottom<58)throw new Error("Cover contents cannot fit below the executive summary without entering the footer.");
+   page.drawText("IN THIS REPORT",{x:M,y:tocTop+13,size:7,font:fonts.bold,color:C.gold});
    toc.forEach((p,i)=>{
     const col=i<rowsPerColumn?0:1,row=i<rowsPerColumn?i:i-rowsPerColumn;
-    const x=M+col*250,y=142-row*14;
-    page.drawText(String(i+2).padStart(2,"0"),{x,y,size:7,font:fonts.bold,color:C.gold});
-    drawWrapped(page,p.title,x+28,y,205,fonts.regular,6.6,C.ink,7.4);
+    const x=M+col*250,y=tocTop-row*tocRowGap;
+    page.drawText(String(i+2).padStart(2,"0"),{x,y,size:6.4,font:fonts.bold,color:C.gold});
+    drawWrapped(page,p.title,x+28,y,205,fonts.regular,6.0,C.ink,6.8);
    });
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
+   const compactProduction=spec.title==="Production and arrangement guidance";
    const narrativeBlocks=compactNarrative?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)})):spec.blocks;
    let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
-    const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance,compact:compactNarrative});
+    const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{
+     accent:C.gold,provenance:b.provenance,compact:compactNarrative||compactProduction,
+     bodyFontSize:compactProduction?6.2:undefined,
+     bodyLineHeight:compactProduction?7.4:undefined,
+     bodyGap:compactProduction?1.5:undefined
+    });
     y-=h+(compactNarrative?3:6);
     if(b.arrangementBar?.length){
      const barHeight=drawProposedArrangementBar(page,y,fonts,input);
