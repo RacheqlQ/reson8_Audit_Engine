@@ -2036,7 +2036,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(13,112/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
+ const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(16,160/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
