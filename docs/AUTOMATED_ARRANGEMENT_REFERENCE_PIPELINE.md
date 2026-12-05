@@ -37,7 +37,7 @@ python scripts/arrangement-models/all_in_one_adapter.py \
   --device auto
 ```
 
-Use `--device cpu` when GPU memory or power stability is a concern. The first run downloads model weights to the local model cache; retain that cache between batches. The model performs source separation internally, so it may be resource-intensive on a laptop. Process one track at a time and keep the computer connected to power when available.
+Use `--device cpu` when GPU memory or power stability is a concern, or `--device cuda:N` for a specific CUDA device. WAV and FLAC are accepted directly; MP3 and other non-WAV/FLAC formats require `ffmpeg` and `ffprobe` on PATH. The first run downloads model weights to the local model cache; retain that cache between batches. The model performs source separation internally, so it may be resource-intensive on a laptop. Process one track at a time and keep the computer connected to power when available. If power fails during inference, rerun that track; the hash-keyed importer checkpoint prevents completed outputs from being repeated.
 
 ### Independent MSAF boundary evidence
 
