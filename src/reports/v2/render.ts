@@ -1064,34 +1064,25 @@ function detectorNumber(value: unknown, digits = 3): string | null {
  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : null;
 }
 export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
- const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures);
- const lines:string[]=[];
- const verdict=rec(rhythm.tempoVerdict);
- const verdictConfirmed=verdict.confirmation_status==="CONFIRMED";
- const zeroProminence=!verdictConfirmed&&((finite(audio.tempoConfidence)&&audio.tempoConfidence<=0)||(finite(verdict.prominence_score)&&verdict.prominence_score<=0));
+ const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
+ const confirmed=verdict.confirmation_status==="CONFIRMED"||isReliableTempo(audio);
+ const zeroProminence=!confirmed&&((finite(audio.tempoConfidence)&&audio.tempoConfidence<=0)||(finite(verdict.prominence_score)&&verdict.prominence_score<=0));
  const candidate=zeroProminence?null:
-  verdictConfirmed&&finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:
-  finite(rhythm.tempoCandidateBpm)?rhythm.tempoCandidateBpm:  finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:  finite(audio.bpm)?audio.bpm:null; const confirmed=candidate!==null&&(verdictConfirmed||isReliableTempo(audio));
- const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- const candidates=zeroProminence?[]:arr(rhythm.candidateScores??audio.candidateScores).map(value=>rec(value))  .filter(item=>finite(item.bpm)&&item.bpm>=40&&item.bpm<=220)
-  .slice(0,4).map(item=>String(item.bpm)+" BPM");
- if(confirmed)lines.push("Confirmed tempo: "+candidate+" BPM.");
- else if(candidate!==null)lines.push("Tempo candidate: "+candidate+" BPM; not confirmed.");
- if(!confirmed&&candidates.length)lines.push("Candidate tempo readings: "+candidates.join("; ")+". Treat these as provisional until confirmed by listening.");
- else if(!confirmed&&candidate!==null)lines.push("Candidate tempo readings: "+candidate+" BPM. Treat this as provisional until confirmed by listening.");
- if(alternatives.length)lines.push("Supported half/double-time alternatives: "+alternatives.join(" / ")+" BPM.");
- const alternate= rhythm.alternateTempo??audio.alternateTempo;
- if(!zeroProminence&&alternatives.length===0&&finite(alternate)&&alternate>=40&&alternate<=220)
-  lines.push("Alternative pulse reading: "+alternate.toFixed(1)+" BPM.");
- if(!confirmed&&typeof verdict.explanation==="string"&&verdict.explanation.trim())lines.push("Tempo confirmation reason: "+verdict.explanation);
+  finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:
+  finite(rhythm.tempoCandidateBpm)?rhythm.tempoCandidateBpm:
+  finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(audio.bpm)?audio.bpm:null;
+ const lines:string[]=[];
+ if(candidate!==null)lines.push("Tempo reading: "+candidate+" BPM.");
+ else lines.push("A stable tempo reading could not be established from the recording.");
+ const alternatives=arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
+ if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
  if(finite(consensus.observedAgreement))lines.push(consensus.observedAgreement>=0.7
-  ?"Tempo readings are broadly consistent across the analyzed sections."
-  :"Tempo readings vary across the analyzed sections; no single tempo is confirmed.");
- if(arr(rhythm.beatTimesSeconds??audio.beatTimesSeconds).length)lines.push("A tentative beat guide is available; confirm the beat placement by listening.");
- const abstention=str(rhythm.abstentionReason??audio.abstentionReason,"");
- if(!confirmed&&abstention&&abstention!=="Not supplied")lines.push("Tempo not confirmed: "+abstention);
- return lines.length?lines:["No tempo result is available from the supplied recording."];
+  ?"The pulse is consistent across the analyzed sections."
+  :"The pulse varies across sections; check the half-time and double-time feel against the kick, snare and phrase grid.");
+ if(arr(rhythm.beatTimesSeconds??audio.beatTimesSeconds).length)lines.push("A beat guide is available for listening review.");
+ if(!confirmed&&candidate!==null)lines.push("Action: tap the pulse against the main drum pattern and confirm the phrase grid before final tempo metadata.");
+ return lines;
 }
 export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))
@@ -2708,7 +2699,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      arrangementContourRendered=true;
     }
    }
-   if(spec.title==="Measurement provenance and confidence"&&spec.lines?.length){
+   if(spec.title==="Technical measurement summary"&&spec.lines?.length){
     const body=spec.lines.filter(line=>line.trim());
     if(body.length){
      const h=card(page,M,y,W-2*M,"Measurement status and source limits",body,fonts,{accent:C.gold,compact:true});
@@ -2738,6 +2729,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    }
   }
   const legacyChartSection: Record<string,string> = {
+   "Recording identity and release details":"Identity and source reconciliation",
    "Identity and source reconciliation":"Identity and source reconciliation",
    "A&R positioning":"Creative identity and A&R positioning",
    "Strengths, risks and actions":"Strengths and creative leverage",
