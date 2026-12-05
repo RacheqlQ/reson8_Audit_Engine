@@ -58,14 +58,16 @@ describe("Phillo evidence guardrails", () => {
       ...baseAssessment,
       executiveSummary: "Human vocal presence cannot be verified without stem separation.",
       productionArrangementGuidance: "The vocal identity requires isolated stems before it can be confirmed.",
+      risks: ["Vocal presence is undetermined, as the vocal diagnostics are signal-only and lack stem analysis, creating uncertainty around vocal clarity and lyrical intelligibility."],
       humanVocalReview: review,
     }, {
       vocalFeatures: { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" },
     }, {});
     const serialized = JSON.stringify(result);
     expect(result.humanVocalReview).toEqual(review);
-    expect(serialized).toContain("Human-vocal presence is confirmed by user review");
+    expect(serialized).toContain("Human-vocal presence is confirmed by report-owner listening review");
     expect(serialized).not.toContain("human-vocal identity is not confirmed");
+    expect(serialized).not.toContain("Vocal presence is undetermined");
   });
 
   it("preserves proposed playlist archetype labels while sanitizing unsupported genre claims", () => {
