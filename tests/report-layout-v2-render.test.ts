@@ -1546,7 +1546,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     expect(summary.risks).toHaveLength(1);
     expect(summary.risks[0]).toContain("vocal-like activity in 90.1% of windows");
     expect(summary.risks[0]).not.toMatch(/undetermined/i);
-    expect(summary.risks[0]).toContain("voice identity is not confirmed");
+    expect(summary.risks[0]).toContain("Vocal-range activity is a full-mix audio estimate");
 
     // Without persisted cue evidence the provider's undetermined wording stays.
     const noCue = structuredClone(input) as any;
