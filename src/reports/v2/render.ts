@@ -481,7 +481,7 @@ export type NormalizedMeasuredEnergyPoint={timeSeconds:number;progress:number;en
 export type EnergySurfaceVertex={x:number;y:number;progress:number;energy:number;depth:number};
 export type EnergySurfaceProjectionOptions={
  originX:number;originY:number;scaleX:number;scaleY:number;depthX:number;depthY:number;
- samples?:number;depthRows?:number;depthOffset?:number;ribbonDepth?:number;
+ samples?:number;depthRows?:number;depthOffset?:number;ribbonDepth?:number;terrainProfile?:"ribbon"|"valley";
 };
 function energyQuantile(values:number[],fraction:number):number{
  const sorted=[...values].sort((a,b)=>a-b);
@@ -545,7 +545,7 @@ export function projectEnergySurface(points:Array<{progress:number;energy:number
  };
  const rows:EnergySurfaceVertex[][]=[];
  for(let row=0;row<depthRows;row++){
-  const across=row/(depthRows-1),taper=.5-.5*Math.cos(2*Math.PI*across);
+  const across=row/(depthRows-1),taper=options.terrainProfile==="valley"?(.34+.66*Math.pow(Math.abs(2*across-1),2)):(.5-.5*Math.cos(2*Math.PI*across));
   const z=(options.depthOffset??0)+(options.ribbonDepth??.2)*across;
   const vertices:EnergySurfaceVertex[]=[];
   for(let column=0;column<=samples;column++){
@@ -777,8 +777,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const model=buildPage8EnergyContourModel(input);
  // The chart and its heading are both omitted when measured master energy is absent.
  if(!model.original.available||model.original.points.length<2)return 0;
- const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=128;
- const depthX=-68,depthY=40;
+ const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=54;
+ // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
+ const depthX=-18,depthY=76;
  const project=(progress:number,energy:number,depth:number)=>({
   x:originX+progress*scaleX+depth*depthX,
   y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
@@ -795,8 +796,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const titleY=summaryY-summaryLines.length*9-8;
  page.drawText(sections.length>=2?"SECTION FLOW · PROPOSED ENERGY CONTOUR":"MEASURED ENERGY CONTOUR · NO RELIABLE SECTION SEQUENCE",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
- const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.4),br=project(1,0,.4);
- const flTop=project(0,5,0),blTop=project(0,5,.4),brTop=project(1,5,.4);
+ const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.05),br=project(1,0,1.05);
+ const flTop=project(0,5,0),blTop=project(0,5,1.05),brTop=project(1,5,1.05);
  // pdf-lib SVG paths use a local coordinate system with a downward Y axis.
  const drawPath=(points:Array<{x:number;y:number}>,style:Parameters<PDFPage["drawSvgPath"]>[1],close=true)=>{
   if(points.length<2)return;
@@ -809,18 +810,18 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  drawPath([bl,br,brTop,blTop],{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
  // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
  for(let tick=0;tick<=5;tick++){
-  const left=project(0,tick,.2),right=project(1,tick,.2);
+  const left=project(0,tick,.525),right=project(1,tick,.525);
   page.drawLine({start:left,end:right,color:C.line,thickness:.38,opacity:.9});
   const axis=project(0,tick,0);
   page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
   page.drawText(String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
  }
  for(let tick=0;tick<=10;tick++){
-  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,.4);
+  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.05);
   page.drawLine({start:a,end:b,color:C.line,thickness:.32,opacity:.75});
  }
  for(let tick=0;tick<=4;tick++){
-  const depth=tick/4*.4,a=project(0,0,depth),b=project(1,0,depth);
+  const depth=tick/4*1.05,a=project(0,0,depth),b=project(1,0,depth);
   page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.7:.32,opacity:tick===0?.9:.65});
  }
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
@@ -837,7 +838,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:8,depthOffset,ribbonDepth});
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:14,depthOffset,ribbonDepth,terrainProfile:"valley"});
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
    const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
@@ -877,9 +878,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // The measured master surface is the primary evidence: draw it first at full
  // clarity. A proposed contour is only drawn when a reliable section sequence
  // exists, and is layered on top darker so it cannot be mistaken for measured.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,.4,rgb(150/255,163/255,160/255),.82,false);
+ if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,rgb(150/255,163/255,160/255),.82,false);
  const hasProposed=sections.length>=2&&model.suggested.points.length>=2;
- if(hasProposed)drawSurface(model.suggested.points,.22,.18,C.charcoal,.34,true);
+ if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.charcoal,.34,true);
  // Direct layer labels distinguish the measured envelope from the proposed contour.
  const originalTag={x:originX+scaleX-46,y:originY+scaleY*.32};
  page.drawText("MEASURED",{x:originalTag.x,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
@@ -909,7 +910,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const center=(section.startSeconds+section.endSeconds)/(2*duration);
   const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
   const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
-  const anchor=project(center,Math.min(5,peak+.1),.2);
+  const anchor=project(center,Math.min(5,peak+.1),.55);
   const label=section.label;
   return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,6.1),anchor};
  });
