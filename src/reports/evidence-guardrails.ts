@@ -391,6 +391,57 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   return rewrite(value) as T;
 }
 
+
+function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
+  if(!sonicDna)return null;
+  const harmonic=sonicDna.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
+    ?sonicDna.harmonicFeatures as Record<string,unknown>:{};
+  const candidate=sonicDna.tonalResolution??harmonic.tonalResolution;
+  return candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
+    ?candidate as Record<string,unknown>:null;
+}
+function provisionalTonalSummary(resolution:Record<string,unknown>):string{
+  const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
+  const describe=(value:unknown):string=>{
+    if(!value||typeof value!=="object"||Array.isArray(value))return "";
+    const item=value as Record<string,unknown>,tonic=typeof item.tonic==="string"?item.tonic:"",mode=typeof item.mode==="string"?item.mode:"";
+    if(!tonic||!mode)return "";
+    const score=typeof item.score==="number"&&Number.isFinite(item.score)?"; score "+item.score.toFixed(3):"";
+    const bootstrap=typeof item.bootstrapShare==="number"&&Number.isFinite(item.bootstrapShare)?"; bootstrap "+(item.bootstrapShare*100).toFixed(1)+"%":"";
+    const agreement=typeof item.windowAgreement==="number"&&Number.isFinite(item.windowAgreement)?"; window agreement "+(item.windowAgreement*100).toFixed(1)+"%":"";
+    return tonic+" "+mode+score+bootstrap+agreement;
+  };
+  const labels=candidates.map(describe).filter(Boolean).slice(0,5);
+  if(!labels.length&&typeof resolution.tonic==="string"&&typeof resolution.mode==="string")labels.push(resolution.tonic+" "+resolution.mode);
+  const metric=(value:unknown,digits=3)=>typeof value==="number"&&Number.isFinite(value)?value.toFixed(digits):"not available";
+  const thresholds=resolution.thresholds&&typeof resolution.thresholds==="object"&&!Array.isArray(resolution.thresholds)
+    ?resolution.thresholds as Record<string,unknown>:{};
+  const windowThreshold=typeof thresholds.minWindowAgreement==="number"?(thresholds.minWindowAgreement*100).toFixed(0)+"%":"the configured threshold";
+  const bootstrapThreshold=typeof thresholds.minBootstrapShare==="number"?(thresholds.minBootstrapShare*100).toFixed(0)+"%":"the configured threshold";
+  const marginThreshold=metric(thresholds.minRunnerUpMargin,3);
+  return "The tonal resolver remains provisional. Current candidates: "+(labels.join("; ")||"no stable candidate")+
+    ". Overall bootstrap share "+metric(resolution.bootstrapShare*1,3)+
+    ", window agreement "+(typeof resolution.windowAgreement==="number"?(resolution.windowAgreement*100).toFixed(1)+"%":"not available")+
+    ", runner-up margin "+metric(resolution.runnerUpMargin,6)+
+    "; required thresholds are bootstrap "+bootstrapThreshold+", window agreement "+windowThreshold+
+    " and runner-up margin "+marginThreshold+". no key is confirmed. Validate melodic resolution and bass-root movement against the original master before changing the arrangement.";
+}
+function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
+  const keyRelated=/(?:\\b[A-G](?:#|b)?[\\s\\u2011-]+(?:major|minor)\\b|\\bkey\\b|\\btonal\\b|\\btonality\\b)/i;
+  if(typeof value==="string"){
+    const sentences=value.split(/(?<=[.!?])\\s+/);
+    if(!sentences.some(sentence=>keyRelated.test(sentence)))return value;
+    return [statement,...sentences.filter(sentence=>!keyRelated.test(sentence))].filter(Boolean).join(" ") as T;
+  }
+  if(Array.isArray(value))return value.map(item=>reconcileProvisionalTonalCopy(item,statement)) as T;
+  if(value&&typeof value==="object"){
+    const result:Record<string,unknown>={};
+    for(const [key,item] of Object.entries(value as Record<string,unknown>))result[key]=reconcileProvisionalTonalCopy(item,statement);
+    return result as T;
+  }
+  return value;
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
@@ -721,6 +772,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.commercialRead.rationale = hasVerifiedCommercialMetrics(evidence)
       ? "The available source-attributed commercial measurements should be interpreted only within their stated source, reporting period and method. They do not by themselves establish broader listener demand, revenue, playlist conversion or campaign effectiveness; no marketability claim should extend beyond the verified observations without independent corroboration."
       : "No verified commercial-performance source was included in this assessment. The supplied metadata and Sonic DNA do not establish listener demand, streams, sales, revenue, playlist conversion, demographic reach or campaign outcomes. Marketability remains undetermined until source-attributed audience or campaign measurements with a defined reporting period and method are provided.";
+  }
+  const tonalResolution=provisionalTonalResolution(sonicDna);
+  if(tonalResolution?.status==="PROVISIONAL"){
+    result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
   }
   return result;
 }
