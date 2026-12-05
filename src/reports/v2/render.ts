@@ -1451,8 +1451,9 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  return checks;
 }
 export function buildHumanListeningChecks(input:AuditReportInput):string[]{
- const evidence=rec(input.evidence),audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
- const tonal=rec(input.tonalResolution)??rec(harmonic.tonalResolution)??rec(audio.tonalResolution);
+ const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
+ const tonal=input.tonalResolution?rec(input.tonalResolution)
+  :Object.keys(rec(harmonic.tonalResolution)).length?rec(harmonic.tonalResolution):rec(audio.tonalResolution);
  const candidates=arr(tonal.candidates).map(value=>{
   const candidate=rec(value),tonic=str(candidate.tonic??candidate.key,""),mode=str(candidate.mode,"");
   return [tonic,mode].filter(Boolean).join(" ");
