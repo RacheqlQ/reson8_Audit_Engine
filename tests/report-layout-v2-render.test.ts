@@ -690,6 +690,21 @@ describe("v2 zero-confidence cover decision context", () => {
   });
 });
 
+
+describe("v2 production page chart clearance", () => {
+  it("keeps the complete evidence chart visible when production guidance and listening checks are verbose", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.productionArrangementGuidance = Array.from({ length: 24 }, (_, index) =>
+      "Production note " + index + ". Review the measured arrangement transition, preserve the vocal pocket, check low-frequency translation, and confirm the ending against the approved master."
+    ).join(" ");
+    input.assessment.listeningChecks = Array.from({ length: 18 }, (_, index) =>
+      "Listening check " + index + ". Confirm the observation by timestamp on the approved master and record the evidence before external use."
+    );
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
+
 describe("v2 identity chart layout under long provider provenance", () => {
   it("keeps all eight identity rows and the evidence chart inside the approved sample page allocation", async () => {
     const input = structuredClone(fullAudioFixture) as any;
