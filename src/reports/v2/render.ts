@@ -1941,7 +1941,9 @@ export function buildVocalActivityMetricLine(input:{
 }
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=mergedVocalArrangementSource(input),evidence=rec(input.evidence);
- const confirmedHumanVocal=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
+ const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
+ const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
+ const confirmedHumanVocal=stemAssistedConfirmed||humanReviewConfirmed;
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterText=dspOnly?"Not measured - no uploaded master signal supplied.":"Not analysed - no uploaded master signal supplied.";
  const sections=hasMasterAudio?normalizeArrangementSections(arrangementSectionsFrom(analysis)):[],transitions=hasMasterAudio?normalizeTransitions(arrangementTransitionsFrom(analysis),sections):[];
@@ -2200,9 +2202,11 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText(confirmedHumanVocal
-  ?"HUMAN VOCAL DETECTED · CONFIRMED. Teal ribbon = stem-assisted human-vocal intervals; mixed-master overlays are not used as identity proof."
-  :"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",
+ page.drawText(humanReviewConfirmed
+  ?"HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED. Teal ribbon, register and interval boundaries remain mixed-master signal estimates."
+  :stemAssistedConfirmed
+   ?"HUMAN VOCAL DETECTED · CONFIRMED. Teal ribbon = stem-assisted human-vocal intervals; mixed-master overlays are not used as identity proof."
+   :"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",
   {x:left,y:laneY-16,size:4.0,font:fonts.italic,color:C.muted});
  const legendY=laneY-30;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
