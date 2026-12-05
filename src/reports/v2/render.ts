@@ -363,7 +363,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const raw=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
  const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
- if(labels.length)return labels[0]+" · candidate";
+ if(labels.length>1)return labels.slice(0,2).join(" / ")+" · competing readings";\n if(labels.length)return labels[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return tonic+" "+mode+" · candidate";
  if(resolution.status==="PROVISIONAL")return "Key pending";
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
@@ -1240,7 +1240,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const activity=humanReviewConfirmed||stemAssistedConfirmed
-  ?humanReviewConfirmed?"Human vocals detected and confirmed by listening review."+(signal.vocalPresencePct!==null?" Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":""):"Human vocals detected and confirmed by stem-assisted analysis."+(signal.vocalPresencePct!==null?" Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":"")
+  ?humanReviewConfirmed?"Human vocals detected · review confirmed."+(signal.vocalPresencePct!==null?" Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":""):"Human vocals detected and confirmed by stem-assisted analysis."+(signal.vocalPresencePct!==null?" Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":"")
   :cueEvidenceAvailable&&signal.vocalPresencePct!==null
    ?"Vocal-range activity detected across "+signal.vocalPresencePct.toFixed(1)+"% of the recording. Confirm human-vocal identity by listening."
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
@@ -1513,7 +1513,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  if(humanReviewConfirmed)
-  checks.push("Human-vocal presence is confirmed by user review. Review the detected phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
+  checks.push("human-vocal presence is confirmed by user review. Review the detected phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
  else if(signal.vocalActivityIntervals.length)
   checks.push("Review the merged vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
