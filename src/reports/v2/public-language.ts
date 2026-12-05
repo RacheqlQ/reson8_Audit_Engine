@@ -91,14 +91,18 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
   const sanitized = lines.map(sanitizePublicReportLine).filter(Boolean);
   const hasExplicitIsrcAbsence = sanitized.some(line => /no cross-checked ISRC is present|ISRC is unavailable|no ISRC was supplied/i.test(line));
   const hasUnconfirmedKey = sanitized.some(line => /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line));
+  const hasConfirmedKey = sanitized.some(line => /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line));
   const hasNoMasterAudio = sanitized.some(line => /no uploaded master audio (?:was )?supplied|master audio (?:was )?not supplied/i.test(line));
   const hasUnconfirmedReleaseDate = sanitized.some(line => /release date (?:remains )?unconfirmed|release date (?:is )?not source-reconciled/i.test(line));
   const hasUnavailableGenre = sanitized.some(line => /genre (?:is )?unavailable|no platform genre consensus is asserted/i.test(line));
   const hasUnconfirmedVocalIdentity = sanitized.some(line => /human-vocal identity remains unconfirmed|vocal identity is unconfirmed|human vocals are not confirmed/i.test(line));
   return sanitized.filter(line => {
     if (hasExplicitIsrcAbsence && /cross-checked ISRC is present and verified|ISRC (?:is )?confirmed/i.test(line)) return false;
-    if (hasUnconfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
-    if (hasNoMasterAudio && /\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\d+\s*BPM|song key|tonal centre|vocal-like activity|vocal-band activity|section boundary|arrangement analysis)\b/i.test(line)) return false;
+    if (hasNoMasterAudio && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
+    if (!hasNoMasterAudio && hasConfirmedKey && /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line)) return false;
+    if (!hasNoMasterAudio && hasUnconfirmedKey && !hasConfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
+    if (hasNoMasterAudio && /\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\d+\s*BPM)\b/i.test(line)) return false;
+    if (hasNoMasterAudio && /vocal-like activity spans|vocal-band activity coverage is|section boundary was detected|arrangement analysis identified/i.test(line)) return false;
     if (hasUnconfirmedReleaseDate && /release date (?:is )?determined|confirmed release date|verified release date/i.test(line)) return false;
     if (hasUnavailableGenre && /platform genre consensus (?:is )?(?:confirmed|verified)|genre consensus across platforms/i.test(line)) return false;
     if (hasUnconfirmedVocalIdentity && /human vocals (?:are )?confirmed|human-vocal presence confirmed|verified singer/i.test(line)) return false;
