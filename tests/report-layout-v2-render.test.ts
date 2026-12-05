@@ -1543,6 +1543,15 @@ describe("full-song arrangement timeline duration",()=>{
    transitions:[{timestampSeconds:230}]
   })).toBe(238.4);
  });
+ it("treats decoded master duration as authoritative when stray evidence extends beyond it",()=>{
+  expect(reportV2Render.resolveArrangementTimelineDuration({
+   declaredDuration:238.4,
+   energyPoints:[{timeSeconds:242}],
+   sections:[{endSeconds:241}],
+   intervals:[{endSeconds:244}],
+   transitions:[{timestampSeconds:245}]
+  })).toBe(238.4);
+ });
  it("falls back to the furthest timestamped evidence when decoded duration is absent",()=>{
   expect(reportV2Render.resolveArrangementTimelineDuration({
    energyPoints:[{timeSeconds:180}],
