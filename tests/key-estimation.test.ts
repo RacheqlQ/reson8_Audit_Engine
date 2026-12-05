@@ -49,6 +49,13 @@ describe("DSP key estimator", () => {
     expect(result.tonalResolution.status).toBe("PROVISIONAL");
   });
 
+  it("returns identical tonal consensus and ranked candidates for identical PCM on repeated runs", () => {
+    const samples = chord([220, 261.6256, 329.6276], 12);
+    const first = estimateKey(samples, 8000);
+    const second = estimateKey(samples.slice(), 8000);
+    expect(second).toEqual(first);
+  });
+
   it("returns an explicit limitation for silence", () => {
     const result = estimateKey(new Float32Array(48000), 8000);
     expect(result.key).toBeNull();
