@@ -42,8 +42,9 @@ describe("UI effect logic", () => {
 
 describe("UI effect delivery", () => {
   it("keeps focus, reduced-motion, history, and private-key rules in the page source", async () => {
-    const [html, css, effects, appScript, history, server] = await Promise.all([
+    const [html, historyPage, css, effects, appScript, history, server] = await Promise.all([
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
       readFile(new URL("../public/ui-effects.css", import.meta.url), "utf8"),
       readFile(new URL("../public/ui-effects.js", import.meta.url), "utf8"),
       readFile(new URL("../public/app.js", import.meta.url), "utf8"),
@@ -51,11 +52,13 @@ describe("UI effect delivery", () => {
       readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
     ]);
 
-    expect(html).toContain("href=\"#history\"");
+    expect(html).toContain("href=\"/audit-history\"");
+    expect(html).not.toContain('id="auditHistoryList"');
+    expect(historyPage).toContain('id="auditHistoryList"');
     expect(html).not.toContain("Evidence protocol");
     expect(html).toContain("aria-current=\"location\"");
-    expect(html).toMatch(/aria-expanded=\"false\" aria-controls=\"historyFilterMenu\"/);
-    expect(html).toContain("role=\"menu\"");
+    expect(historyPage).toMatch(/aria-expanded=\"false\" aria-controls=\"historyFilterMenu\"/);
+    expect(historyPage).toContain("role=\"menu\"");
     expect(css).toContain(":focus-visible");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("scroll-behavior: auto !important");
@@ -67,10 +70,11 @@ describe("UI effect delivery", () => {
     expect(history).toContain('document.addEventListener("reson8:audit-submitted"');
     expect(history).toContain('document.addEventListener("reson8:audit-status"');
     expect(history).not.toContain("reportAccessToken");
-    expect(html).toContain("latest status seen here");
+    expect(historyPage).toContain("latest status seen here");
     expect(history).toContain("localStorage.setItem(STORAGE_KEY");
     expect(server).toContain('app.get("/ui-effects.css"');
     expect(server).toContain('app.get("/ui-effects.js"');
     expect(server).toContain('app.get("/audit-history.js"');
+    expect(server).toContain('app.get("/audit-history"');
   });
 });
