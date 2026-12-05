@@ -1138,12 +1138,12 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
 });
 
 describe("Page 3 snapshot hierarchy", () => {
-  it("removes the tempo, key and loudness metric row and key map to prioritise report content", () => {
+  it("removes the tempo, key and loudness metric cards while retaining the Circle of Fifths visual", () => {
     const geometry = reportV2Render.snapshotPage3LayoutContract();
     expect(geometry.metricHeight).toBe(0);
-    expect(geometry.keyMapHeight).toBe(0);
+    expect(geometry.keyMapHeight).toBeGreaterThan(0);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
-    expect(geometry.overviewBottom).toBeGreaterThan(300);
+    expect(geometry.overviewBottom).toBeGreaterThan(150);
   });
 });
 
