@@ -1433,7 +1433,7 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
  return value.split(/(?<=[.!?])\s+/).filter(sentence=>{
   const normalized=sentence.trim();
   const explicitAbsence=/\bno\b[^.!?]{0,100}\b(?:reconciled|cross-checked|confirmed|verified)\b/i.test(normalized);
-  return normalized==="Release details remain subject to independent source reconciliation."||explicitAbsence||!unsafe.test(sentence);
+  return normalized==="Release details remain subject to independent source review."||explicitAbsence||!unsafe.test(sentence);
  }).join(" ").trim();
 }
 
