@@ -1917,7 +1917,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
- const sectionY=top-82,sectionH=32;
+ const sectionY=top-90,sectionH=40;
  // The neutral base spans the entire decoded track; colored blocks cover only detected sections.
  page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH-3,color:rgb(231/255,233/255,235/255),borderColor:C.line,borderWidth:.35});
  if(sections.length){
@@ -1963,7 +1963,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds)),bw=(end-start)/duration*barWidth;
    if(bw<=0)return;
-   const bx=left+start/duration*barWidth,label=String(section.label??"Section "+(index+1)),size=bw<48?3.8:4.5,tw=fonts.bold.widthOfTextAtSize(label,size);
+   const bx=left+start/duration*barWidth,label=String(section.label??"Section "+(index+1)),size=bw<48?4.2:5.0,tw=fonts.bold.widthOfTextAtSize(label,size);
    if(bw>=tw+5)page.drawText(label,{x:bx+(bw-tw)/2,y:sectionY+sectionH/2-1.5,size,font:fonts.bold,color:C.white});
   });
  }else{
@@ -2037,7 +2037,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(16,160/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
+ const guideY=top-132,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(18,180/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
@@ -2060,12 +2060,12 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
- page.drawText("VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});
+ page.drawText("VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:5.2,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
  const vocalMetrics=buildVocalActivityMetricLine({transitionsCount:transitions.length,coveragePct:presence,medianRegisterHz:pitch,activeIntervalsCount:hasCanonicalBandProxy?bandProxyIntervals.length:intervals.length,canonical:hasCanonicalBandProxy});
- const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,3.45);
- page.drawText(vocalMetrics,{x:Math.max(left+108,right-vocalMetricsWidth),y:vocalY+8,size:3.45,font:fonts.regular,color:C.muted});
- const laneX=left+116,laneW=right-laneX,laneY=vocalY-5,laneHeight=16;
+ const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,4.2);
+ page.drawText(vocalMetrics,{x:Math.max(left+108,right-vocalMetricsWidth),y:vocalY+8,size:4.2,font:fonts.regular,color:C.muted});
+ const laneX=left+116,laneW=right-laneX,laneY=vocalY-7,laneHeight=24;
  page.drawRectangle({x:laneX,y:laneY,width:laneW,height:laneHeight,color:C.white,borderColor:C.line,borderWidth:.35});
  if(bandProxyIntervals.length||intervals.length||uncertainIntervals.length){
   bandProxyIntervals.forEach(interval=>{
@@ -2146,8 +2146,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText(confirmedHumanVocal
   ?"HUMAN VOCAL DETECTED · CONFIRMED. Teal ribbon = stem-assisted human-vocal intervals; mixed-master overlays are not used as identity proof."
   :"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",
-  {x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
- const legendY=laneY-21;
+  {x:left,y:laneY-16,size:4.0,font:fonts.italic,color:C.muted});
+ const legendY=laneY-30;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
   ["Chorus",SECTION_PALETTE.chorus],["Bridge",SECTION_PALETTE.bridge],["Instrumental/solo",SECTION_PALETTE.instrumental],
@@ -2159,11 +2159,35 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const cellW=barWidth/Math.max(1,legend.length);
  legend.forEach(([label,color],index)=>{
   const lx=left+index*cellW;
-  page.drawRectangle({x:lx,y:legendY,width:5,height:5,color:C[color]});
-  page.drawText(label,{x:lx+7,y:legendY+1,size:4.2,font:fonts.regular,color:C.ink});
+  page.drawRectangle({x:lx,y:legendY,width:6,height:6,color:C[color]});
+  page.drawText(label,{x:lx+8,y:legendY+1,size:4.8,font:fonts.regular,color:C.ink});
  });
 
-  // Collision-free, explicitly provisional 70–500 Hz register scale.
+ // Reclaimed space is used for concise, chart-specific explanations so the
+ // reader can interpret the measured and inferred layers without guessing.
+ let explanationY=legendY-12;
+ page.drawText("CHART NOTES",{x:left,y:explanationY,size:5.0,font:fonts.bold,color:C.label});
+ explanationY-=9;
+ const chartNotes=[
+  sections.length
+   ? "Section strip: "+sections.length+" inferred sections; T1–T"+transitions.length+" mark detected transition boundaries."
+   : "Section strip: no reliable section boundaries were inferred; no fixed structure was substituted.",
+  energyPoints.length>=2
+   ? "Energy trace: measured whole-master RMS is relative to this recording; it is not LUFS, emotion or a quality score."
+   : "Energy trace: no timestamped whole-master RMS series was available for this chart.",
+  presence!==null
+   ? "Vocal band: "+presence.toFixed(1)+"% of windows show 70–500 Hz activity; mixed-master harmonics may be instrumental, not proof of human voice."
+   : "Vocal band: no reportable 70–500 Hz activity coverage was available.",
+  pitch!==null
+   ? "Register: "+pitch.toFixed(1)+" Hz is a candidate median pitch estimate; it does not establish singer identity."
+   : "Register: no reportable median pitch estimate was available."
+ ];
+ for(const note of chartNotes){
+  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,4.6,C.muted,5.2);
+  explanationY-=used+1;
+ }
+
+ // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
   page.drawText(confirmedHumanVocal?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE · INFERRED - PROVISIONAL LABELS",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
   page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
@@ -2565,7 +2589,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    }
    const metricTop=H-(data.headlineScore!==null?420:320),width=(W-2*M-16)/3;
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
-   const summary=spec.lines?.[2]??("Executive summary: "+buildExecutiveSummary(input,data));
+   const summary="Executive summary: "+buildExecutiveSummary(input,data);
    // Keep the cover concise: the complete evidence and detailed assessment
    // remain on their dedicated pages. A provider's oversized summary must not
    // push the contents list into the footer or create a false PDF failure.
