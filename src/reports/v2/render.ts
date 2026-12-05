@@ -160,7 +160,7 @@ export function hasHumanVocalReviewConfirmation(value:unknown):boolean{
 export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio:boolean,humanReviewValue?:unknown):string{
  const analysis=rec(analysisValue);
  if(!hasMasterAudio)return "NO MASTER AUDIO";
- if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED";
+ if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCALS DETECTED · REVIEW CONFIRMED";
  if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
   return "HUMAN VOCALS DETECTED · SIGNAL CONFIRMED";
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
@@ -1502,12 +1502,12 @@ function buildArrangementGuidanceSummary(input:AuditReportInput):string{
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
- if(signal.vocalActivityIntervals.length){
-  if(hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview))
-   checks.push("Human-vocal presence is confirmed by user review. Review the merged phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
-  else checks.push("Review the merged vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
- }
- else checks.push("No vocal-like activity was measured; listen across the full master before assigning a vocal or hook label.");
+ const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
+ if(humanReviewConfirmed)
+  checks.push("Human-vocal presence is confirmed by user review. Review the detected phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
+ else if(signal.vocalActivityIntervals.length)
+  checks.push("Review the merged vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
+ else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
  if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject the Intro, Verse, Chorus, Bridge and Outro labels against the recording.");
  else checks.push("Confirm the proposed Intro, Verse, Chorus, Bridge and Outro structure by listening to the full master.");
  return checks;
