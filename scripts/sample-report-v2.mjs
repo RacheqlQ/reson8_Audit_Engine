@@ -235,6 +235,8 @@ for(const pageNumber of [3,8]){
  execFileSync("pdftoppm",["-f",String(pageNumber),"-l",String(pageNumber),"-png","-r","130","-singlefile",humanNatureFullFile.pathname,new URL("page-"+pageNumber,renderedDir).pathname]);
 }
 const page8ContractText=humanNatureFullPage8;
+const page8ExplainerExtract=page8ContractText.replace(/\\s+/g," ");
+process.stdout.write("PAGE8_EXPLAINER_EXTRACT="+page8ExplainerExtract.slice(Math.max(0,page8ExplainerExtract.indexOf("PROPOSED.")),Math.max(0,page8ExplainerExtract.indexOf("PROPOSED."))+850)+"\\n");
 const requiredLabels=humanNaturePage8ExpectedSections.map(section=>section.label);
 if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8ContractText.includes(label)))throw new Error("The Human Nature page 3/page 8 report text is missing a persisted section label.");
 if(!page8ContractText.includes("TRANSITION RETENTION")||!page8ContractText.includes("Best energy-carrying transitions")&&!page8ContractText.includes("No transition met both provisional retention"))throw new Error("Page 8 is missing the measured transition-retention summary.");
