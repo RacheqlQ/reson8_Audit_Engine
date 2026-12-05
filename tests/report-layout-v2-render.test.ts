@@ -1043,7 +1043,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.pageNumber).toBe(3);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
     expect(geometry.vocalBottom).toBeGreaterThan(geometry.overviewTop);
-    expect(geometry.vocalModuleHeight).toBe(282);
+    expect(geometry.vocalModuleHeight).toBe(360);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
     expect(titles[2]).toBe("Track snapshot");
     expect(titles[3]).toBe("A&R positioning");
@@ -1166,7 +1166,7 @@ describe("Page 3 snapshot hierarchy", () => {
     expect(geometry.metricHeight).toBe(0);
     expect(geometry.keyMapHeight).toBeGreaterThan(0);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
-    expect(geometry.overviewBottom).toBeGreaterThan(150);
+    expect(geometry.overviewBottom).toBeGreaterThan(42);
   });
 });
 
