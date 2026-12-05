@@ -11,7 +11,7 @@ import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-la
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 
 const W=595.28,H=841.89,M=42;
-const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=154,SNAPSHOT_VOCAL_MODULE_HEIGHT=390,SNAPSHOT_OVERVIEW_HEIGHT=105;
+const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=166,SNAPSHOT_VOCAL_MODULE_HEIGHT=405,SNAPSHOT_OVERVIEW_HEIGHT=70;
 const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
@@ -2315,7 +2315,7 @@ export function snapshotPage3LayoutContract():{
 }{
  const pageTop=H-92,metricHeight=0,keyMapHeight=SNAPSHOT_KEY_MAP_HEIGHT;
  const vocalModuleHeight=SNAPSHOT_VOCAL_MODULE_HEIGHT,overviewHeight=SNAPSHOT_OVERVIEW_HEIGHT;
- const keyMapTop=pageTop-12;
+ const keyMapTop=pageTop;
  const vocalTop=keyMapTop-keyMapHeight-12,vocalBottom=vocalTop-vocalModuleHeight;
  const overviewTop=vocalBottom-10-8,overviewBottom=overviewTop-overviewHeight;
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
@@ -2354,7 +2354,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  page.drawRectangle({x:M,y:bottom,width:W-2*M,height:panelHeight,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawText("RECORDING OVERVIEW",{x:M+12,y:panelTop-14,size:7,font:fonts.bold,color:C.gold});
  rows.forEach((row,index)=>{
-  const yy=panelTop-30-index*16;  page.drawText(row[0],{x:M+12,y:yy,size:5.7,font:fonts.regular,color:C.muted});
+  const yy=panelTop-28-index*14;  page.drawText(row[0],{x:M+12,y:yy,size:5.7,font:fonts.regular,color:C.muted});
   drawWrapped(page,row[1],M+82,yy,142,fonts.bold,5.8,C.ink,6.5);
   page.drawText(row[2],{x:M+260,y:yy,size:5.7,font:fonts.regular,color:C.muted});
   drawWrapped(page,row[3],M+334,yy,155,fonts.bold,5.8,C.ink,6.5);
@@ -2362,8 +2362,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const pageData=adaptReportV2(input);
  const tempoSummary=hasMasterAudio?buildCoverTempoLabel(pageData,input):"Not measured";
  const keySummary=hasMasterAudio?buildCoverKeyLabel(input,pageData):"Not measured";
- page.drawText("Tempo: "+tempoSummary+"  |  Key: "+keySummary,{x:M+12,y:bottom+13,size:5.2,font:fonts.regular,color:C.muted});
- page.drawText(hasMasterAudio?"Uploaded-master descriptors only. Tempo and key readings are shown with their current stability; mastering readiness and audience performance are assessed separately.":"No uploaded master audio supplied; master-derived descriptors are not measured.",{x:M+12,y:bottom+5,size:5.1,font:fonts.italic,color:C.muted});
+ page.drawText("Tempo: "+tempoSummary+"  |  Key: "+keySummary,{x:M+12,y:bottom+4,size:5.2,font:fonts.regular,color:C.muted});
 }
 function drawExecutionMilestoneTrack(page:PDFPage,top:number,fonts:Fonts,labels:string[]):void{
  const required=["Days 1–30","Days 31–60","Days 61–90"],x=M+18,width=W-2*M-36,y=top-22,step=width/3;
