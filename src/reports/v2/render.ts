@@ -2632,14 +2632,18 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
    const compactProduction=spec.title==="Production and arrangement guidance";
-   const narrativeBlocks=compactNarrative?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)})):spec.blocks;
+   const narrativeBlocks=compactNarrative
+    ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)}))
+    :compactProduction
+     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,360)}))
+     :spec.blocks;
    let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{
      accent:C.gold,provenance:b.provenance,compact:compactNarrative||compactProduction,
-     bodyFontSize:compactProduction?6.2:undefined,
-     bodyLineHeight:compactProduction?7.4:undefined,
-     bodyGap:compactProduction?1.5:undefined
+     bodyFontSize:compactProduction?5.8:undefined,
+     bodyLineHeight:compactProduction?6.8:undefined,
+     bodyGap:compactProduction?1.0:undefined
     });
     y-=h+(compactNarrative?3:6);
     if(b.arrangementBar?.length){
