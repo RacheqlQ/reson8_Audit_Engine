@@ -167,6 +167,30 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(projectedRibbonDepth).toBeGreaterThan(6);
   });
 
+  it("projects the page 8 energy contour as a top-down valley with raised shoulders", () => {
+    const series = Array.from({ length: 201 }, (_, index) => ({
+      progress: index / 200,
+      energy: 1.2 + 2.8 * Math.exp(-1 * (((index / 200 - 0.72) / 0.12) ** 2)),
+    }));
+    const surface = projectEnergySurface(series, {
+      originX: 100, originY: 80, scaleX: 400, scaleY: 54,
+      depthX: -18, depthY: 76, samples: 200, depthRows: 14,
+      ribbonDepth: 1.05, terrainProfile: "valley",
+    });
+    expect(surface.rows).toHaveLength(14);
+    const edge = surface.rows[0]![100]!.energy;
+    const valleyFloor = surface.rows[6]![100]!.energy;
+    const farEdge = surface.rows[13]![100]!.energy;
+    expect(edge).toBeGreaterThan(valleyFloor);
+    expect(farEdge).toBeGreaterThan(valleyFloor);
+    expect(surface.rows[6]![144]!.energy).toBeGreaterThan(valleyFloor);
+    const depthVector = {
+      x: surface.rows[13]![100]!.x - surface.rows[0]![100]!.x,
+      y: surface.rows[13]![100]!.y - surface.rows[0]![100]!.y,
+    };
+    expect(Math.abs(depthVector.y)).toBeGreaterThan(Math.abs(depthVector.x) * 2);
+  });
+
   it("computes adjacent-section transition retention and end retention from measured energy only", () => {
     const series = Array.from({ length: 241 }, (_, index) => ({
       timeSeconds: index * 0.5,
