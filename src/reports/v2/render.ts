@@ -1755,7 +1755,6 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :"NOT MEASURED — no uploaded master audio was supplied."),
     ...buildTempoDiagnosticLines(input),
     ...buildKeyDiagnosticLines(input),
-    buildAnalysisProvenanceLine(input),
     ...buildConfirmedAudioEvidenceLines(data),
     ...(hasSubmittedMasterAudio(e,sonic)&&hasAssessmentCopy(buildArrangementGuidanceSummary(input))
       ?["Signal-derived vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
