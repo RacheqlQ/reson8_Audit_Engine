@@ -58,7 +58,10 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bhypothesis\b/gi, "working direction")
     .replace(/\bnot cleared\b/gi, "pending rights checks")
     .replace(/\bharmonic\b/gi, "tonal")
-    .replace(/\bprovisional\b/gi, "possible")
+    .replace(/\bThe section label is provisional and should be reviewed\.?/gi, "The section label is inferred and requires review.")
+    .replace(/\bThe recording has\s+(\d+(?:\.\d+)?)\s*BPMs?\.?/gi, "The recording has a tempo of $1 BPM.")
+    .replace(/\btonal center\b/gi, "tonal centre")
+    .replace(/\bBPMs\b/gi, "BPM")
     .replace(/\bsegments?\b/gi, "sections")
     .replace(/\btechnical measurements\b/gi, "audio review")
     .replace(/\bintegrated loudness\b/gi, "Integrated loudness")
@@ -85,5 +88,14 @@ export function sanitizePublicReportLine(value: string): string {
 }
 
 export function sanitizePublicReportLines(lines: string[]): string[] {
-  return lines.map(sanitizePublicReportLine).filter(Boolean);
+  const sanitized = lines.map(sanitizePublicReportLine).filter(Boolean);
+  const hasExplicitIsrcAbsence = sanitized.some(line => /no cross-checked ISRC is present|ISRC is unavailable|no ISRC was supplied/i.test(line));
+  const hasUnconfirmedKey = sanitized.some(line => /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line));
+  const hasNoMasterAudio = sanitized.some(line => /no uploaded master audio (?:was )?supplied|master audio (?:was )?not supplied/i.test(line));
+  return sanitized.filter(line => {
+    if (hasExplicitIsrcAbsence && /cross-checked ISRC is present and verified|ISRC (?:is )?confirmed/i.test(line)) return false;
+    if (hasUnconfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
+    if (hasNoMasterAudio && /\\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\\d+\\s*BPM)\\b/i.test(line)) return false;
+    return true;
+  });
 }
