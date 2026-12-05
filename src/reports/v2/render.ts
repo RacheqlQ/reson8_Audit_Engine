@@ -1084,10 +1084,10 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
  const confirmed=verdict.confirmation_status==="CONFIRMED"||isReliableTempo(audio);
  const zeroProminence=!confirmed&&((finite(audio.tempoConfidence)&&audio.tempoConfidence<=0)||(finite(verdict.prominence_score)&&verdict.prominence_score<=0));
- const candidate=zeroProminence?null:
-  finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:
+ const rawCandidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:
   finite(rhythm.tempoCandidateBpm)?rhythm.tempoCandidateBpm:
   finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(audio.bpm)?audio.bpm:null;
+ const candidate=zeroProminence||rawCandidate===null||rawCandidate<40||rawCandidate>220?null:rawCandidate;
  const lines:string[]=[];
  if(candidate!==null)lines.push("Tempo reading: "+candidate+" BPM.");
  else lines.push("A stable tempo reading could not be established from the recording.");
