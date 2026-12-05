@@ -171,7 +171,7 @@ if(!page4.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISK
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
 if(/Feature perturbation agreement|NOT CALCULATED/i.test(page3))throw new Error("Page 3 must not expose internal perturbation diagnostics.");
 if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Error("Page 3 must not expose internal section-rule diagnostics.");
-if(!page3.includes("SIGNAL-BASED OBSERVATIONS"))throw new Error("Page 3 must explicitly mark arrangement labels as INFERRED - PROVISIONAL LABELS.");
+if(!page3.includes("Vocal-range activity is measured from the full mix"))throw new Error("Page 3 must explain that full-mix vocal-range activity can include instruments.");
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
 const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,0.55);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
