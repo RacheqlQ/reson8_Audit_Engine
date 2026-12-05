@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { sanitizePublicReportLine, sanitizePublicReportLines } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
+  it("replaces stale unverified wording with a clear confirmation state", () => {
+    expect(sanitizePublicReportLine("Rights clearance remains unverified; release identity is unverified."))
+      .toBe("Rights clearance remains not confirmed; release identity is not confirmed.");
+  });
+
+
   it("removes confidence labels without changing the underlying measurement", () => {
     expect(sanitizePublicReportLine("100 BPM · Medium confidence · Uploaded-master tempo evidence"))
       .toBe("100 BPM · Measured from the uploaded recording");
