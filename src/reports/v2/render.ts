@@ -1755,14 +1755,14 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Industry practice",compact(promotion.industryPractice,260))
    ],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[],lines:[
-    "Measurement provenance status: "+(hasSubmittedMasterAudio(e,sonic)
-      ?(data.sonicAxes?"Submitted master with persisted signal-derived measurements; only available measurements are reported.":"Submitted master present; unavailable measurement fields remain NOT CALCULATED.")
-      :"NOT MEASURED — no uploaded master audio was supplied."),
+    "Audio source: "+(hasSubmittedMasterAudio(e,sonic)
+      ?(data.sonicAxes?"Uploaded master recording; available measurements are summarized below.":"Uploaded master recording; some audio measurements are unavailable.")
+      :"No uploaded master recording was supplied; audio measurements are unavailable."),
     ...buildTempoDiagnosticLines(input),
     ...buildKeyDiagnosticLines(input),
     ...buildConfirmedAudioEvidenceLines(data),
     ...(hasSubmittedMasterAudio(e,sonic)&&hasAssessmentCopy(buildArrangementGuidanceSummary(input))
-      ?["Signal-derived vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
+      ?["Audio-based vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
     postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
