@@ -1137,6 +1137,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
  const supplied=str(assessment.executiveSummary,"");
+ const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  const release=buildReleaseDateStatus(input);
  const marketing=buildArIntelligence(input).marketingContext;
  const identityRows=buildIdentityReconciliationRows(input);
@@ -1151,6 +1152,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
    ?"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied. Release date DETERMINED: "+release.date+" ("+release.source+"); public DSP availability is not assumed."
    :"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied; prepare distribution and launch readiness without assuming public catalogue availability.";
  const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
+ if(zeroConfidence){
+  const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
+  return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
+ }
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied)&&!hasMarketingLifecycleConflict(supplied,marketing.lifecycle))
   return normalizeTempoKeyCopy(releaseClause+" "+sanitizeExecutiveSummaryIdentityClaims(supplied,input)+" "+signalClause,input,data);
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording");
