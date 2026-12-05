@@ -1329,10 +1329,12 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const positioning=rec(assessment.aAndRPositioning);
  const lines:string[]=[];
- const genre=str(positioning.primaryLane,str(evidence.genre,""));
- if(genre)lines.push("Primary A&R lane: "+genre);
- const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(Boolean),str(assessment.laneHypothesis,"")].filter(Boolean);
+ const rawGenre=str(positioning.primaryLane,str(evidence.genre,""));
+ const genre=rawGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(rawGenre)?rawGenre:"";
+ const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
+ if(!genre&&!hypotheses.length&&!adjacent.length)return [];
+ if(genre)lines.push("Primary A&R lane: "+genre);
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
  if(adjacent.length)lines.push("Adjacent audience lanes: "+adjacent.join("; "));
  const title=str(evidence.title,"");
@@ -1342,7 +1344,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
   lines.push("Campaign platform: "+title+" — The Timeless "+laneName+" Story.");
  }
  const basis=str(positioning.rationale??assessment.positioningBasis??assessment.positioningRationale,"");
- if(basis)lines.push("A&R rationale: "+basis);
+ if(basis&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
  return lines;
 }
 
