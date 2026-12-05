@@ -17,7 +17,7 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("Key method: fft_harmonic_chroma_ensemble · Uploaded-master harmonic evidence"))
       .toBe("");
     expect(sanitizePublicReportLine("Not yet measured: A minor (provisional harmonic candidate; alternatives: F major, D minor; no single key asserted)."))
-      .toBe("Song key not confirmed. Possible tonal centres: A minor, F major, D minor.");
+      .toBe("Song key pending. Candidate tonal centres: A minor, F major, D minor.");
   });
 
   it("removes model, prompt, raw detector and signal-processing diagnostics", () => {
@@ -64,7 +64,7 @@ describe("public report language", () => {
 
   it("keeps a confirmed tonal finding and removes a stale unconfirmed-key caveat", () => {
     expect(sanitizePublicReportLines([
-      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "Song key pending. The recording did not provide a consistent tonal centre.",
       "Confirmed song key: A minor."
     ])).toEqual(["Confirmed song key: A minor."]);
   });
