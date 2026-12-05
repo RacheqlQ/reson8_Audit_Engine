@@ -705,7 +705,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary="PROPOSED. "+lane+" arrangement hypothesis. Context: "+tempo+"; "+key+". The suggested contour interpolates measured section means only: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". No fixed verse/chorus energy template is imposed. Emotional intent, tension and release are not inferred from RMS; section labels remain provisional.";
+ const summary="PROPOSED. "+lane+" arrangement hypothesis. Context: "+tempo+"; "+key+". The pale terrain is the uploaded master's measured RMS energy across the full track; its height is relative energy, not loudness in LUFS. The darker proposed surface connects the measured mean energy inside each detected section: it is a provisional reading of this song's own arrangement, not an independent target or genre template. Compare ridges and dips against the section strip to see where this recording builds, settles or changes level. A higher ridge means greater measured energy; it does not prove emotion, quality or audience response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
   diagnostics:{
@@ -912,13 +912,14 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
   const anchor=project(center,Math.min(5,peak+.1),.55);
   const label=section.label;
-  return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,6.1),anchor};
+  const fontSize=6.1;
+  return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,fontSize),fontSize,anchor};
  });
  const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,4,4);
  labelItems.forEach((item,index)=>{
   const placed=placements[index]!,labelY=flTop.y+10-placed.row*9;
   page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:C.teal,thickness:.42,opacity:.75});
-  page.drawText(item.label,{x:placed.x,y:labelY,size:6.1,font:fonts.bold,color:C.ink});
+  page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:C.ink});
  });
  const legendY=originY-27;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
@@ -1975,7 +1976,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=13,guideColWidth=barWidth/guideCols;
+ const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(13,Math.max(8.5,100/Math.max(1,guideRows))),guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
@@ -1988,7 +1989,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const start=Number(section.startSeconds),end=Number(section.endSeconds),durationLabel=formatSnapshotTime(Math.max(0,end-start));
   const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  page.drawText(String(section.label??"Section "+(index+1))+" · "+confidence,{x:gx+9,y:gy,size:6.6,font:fonts.bold,color:C.ink});
+  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence;
+  const guideLabelSize=Math.max(3.5,Math.min(6.6,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,6.6))*6.6));
+  page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
   page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.8,font:fonts.regular,color:C.muted});
   page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
