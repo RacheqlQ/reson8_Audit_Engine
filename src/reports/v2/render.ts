@@ -1241,7 +1241,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const activity=humanReviewConfirmed||stemAssistedConfirmed
-  ?"Human vocals detected"+(signal.vocalPresencePct!==null?" across "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":".")
+  ?humanReviewConfirmed?"Human vocals detected and confirmed by listening review"+(signal.vocalPresencePct!==null?" across "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":"."):"Human vocals detected and confirmed by stem-assisted analysis"+(signal.vocalPresencePct!==null?" across "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":".")
   :cueEvidenceAvailable&&signal.vocalPresencePct!==null
    ?"Vocal-range activity detected across "+signal.vocalPresencePct.toFixed(1)+"% of the recording. Confirm human-vocal identity by listening."
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
