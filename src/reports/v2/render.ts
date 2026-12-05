@@ -1821,6 +1821,22 @@ export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12
   return row;
  });
 }
+export function resolveArrangementTimelineDuration(input:{
+ declaredDuration?:number|null;
+ energyPoints?:Array<{timeSeconds?:number;time?:number}>;
+ sections?:Array<{endSeconds?:number}>;
+ intervals?:Array<{endSeconds?:number}>;
+ transitions?:Array<{timestampSeconds?:number}>;
+}):number{
+ const candidates=[
+  input.declaredDuration,
+  ...(input.energyPoints??[]).map(point=>point.timeSeconds??point.time),
+  ...(input.sections??[]).map(section=>section.endSeconds),
+  ...(input.intervals??[]).map(interval=>interval.endSeconds),
+  ...(input.transitions??[]).map(transition=>transition.timestampSeconds)
+ ].filter((value):value is number=>finite(value)&&value>0);
+ return candidates.length?Math.max(...candidates):1;
+}
 export function buildVocalActivityMetricLine(input:{
  transitionsCount:number;coveragePct:number|null;medianRegisterHz:number|null;activeIntervalsCount:number;canonical:boolean;
 }):string{
