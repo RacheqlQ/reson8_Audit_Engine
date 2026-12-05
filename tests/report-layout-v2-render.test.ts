@@ -802,13 +802,13 @@ describe("v2 tonal listening-check reconciliation", () => {
     expect(checks.join(" ")).toContain("B minor, E minor");
     expect(checks.join(" ")).not.toContain("D major");
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(diagnostics).toContain("Window agreement: 31% (required ≥70%).");
-    expect(diagnostics).toContain("Bootstrap rank share (not a calibrated probability): 39% (required ≥80%).");
-    expect(diagnostics).toContain("Runner-up margin: 0.000178 (required ≥0.025).");
-    expect(diagnostics).toContain("Candidate stability:");
+    expect(diagnostics).toContain("Key stability: bootstrap 38.7%, window agreement 31.3%, runner-up margin 0.000178.");
+    expect(diagnostics).toContain("Secondary harmonic-window reading: A major (37.5% across 16 windows).");
+    expect(diagnostics).toContain("Independent pitch-frequency reading: A major (score 0.698).");
+    expect(diagnostics).toContain("The secondary readings differ from the leading tonal candidates; no single key is assigned.");
     expect(diagnostics).toContain("Legacy harmonic-window consensus: A major (37.5% agreement across 16 windows).");
     expect(diagnostics).toContain("Independent pitch-frequency estimator: A major (score 0.698).");
-    expect(diagnostics).toContain("Candidate disagreement: B minor lead vs legacy/independent A major");
+    expect(diagnostics).toContain("Action: compare melodic resolution and bass-root movement");
   });
 });
 
@@ -823,7 +823,7 @@ describe("v2 zero-confidence cover decision context", () => {
     ].join(" ");
     const summary = reportV2Render.buildExecutiveSummary(input);
     const coverCopy = summary.split(/\\s+/).slice(0, 48).join(" ");
-    expect(coverCopy).toContain("The supplied evidence is insufficient; track-specific conclusions are withheld");
+    expect(coverCopy).toContain("A&R decision: The available material does not support a track-specific recommendation.");
     expect(coverCopy).not.toMatch(/128\\s*BPM|Afrobeats|24000 streams|market demand|commercial potential/i);
   });
 });
