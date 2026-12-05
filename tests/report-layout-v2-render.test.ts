@@ -694,7 +694,7 @@ describe("v2 human-reviewed vocal confirmation", () => {
     const analysis = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
     const review = { status: "CONFIRMED", scope: "human_vocal_presence", source: "USER_REVIEW" };
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true, review))
-      .toBe("HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED");
+      .toBe("HUMAN VOCALS DETECTED · REVIEW CONFIRMED");
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true))
       .toBe("VOCAL-RANGE ACTIVITY DETECTED");
   });
