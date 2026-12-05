@@ -38,8 +38,8 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(buildCoverKeyLabel(input, data)).toBe("A minor");
     expect(metricBlock(data, input).find(item => item.label === "TEMPO")?.confidence).toBe("CONFIRMED");
     expect(metricBlock(data, input).find(item => item.label === "SONG KEY")?.confidence).toBe("CONFIRMED");
-    expect(buildConfirmedAudioEvidenceLines(data).join(" ")).toMatch(/TEMPO INFERENCE · CONFIRMED/);
-    expect(buildConfirmedAudioEvidenceLines(data).join(" ")).toMatch(/TONAL INFERENCE · CONFIRMED/);
+    expect(buildConfirmedAudioEvidenceLines(data).join(" ")).toContain("Confirmed tempo: 96 BPM.");
+    expect(buildConfirmedAudioEvidenceLines(data).join(" ")).toContain("Confirmed song key: A minor.");
     expect(buildTempoDiagnosticLines(input).join(" ")).toContain("Confirmed tempo: 120 BPM");
     expect(buildKeyDiagnosticLines(input).join(" ")).toMatch(/confirmed.*A minor|A minor.*confirmed/i);
 
@@ -247,7 +247,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     input.assessment.releaseStrategy.recommendation = "Run a post-release catalogue reactivation and re-pitch creators.";
     input.assessment.evidenceGaps = [];
 
-    expect(buildExecutiveSummary(input)).toMatch(/Marketing lifecycle PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).toMatch(/Release context: pre-release/);
     expect(buildExecutiveSummary(input)).not.toMatch(/post-release campaign|reactivate the catalogue/i);
     expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
     expect(buildNextActionLine(input)).not.toMatch(/post-release catalogue reactivation/i);
