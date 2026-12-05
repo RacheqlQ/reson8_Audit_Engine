@@ -79,6 +79,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/keep lane positioning unconfirmed/gi, "Treat the lane as a proposed search direction")
     .replace(/NOT CLEARED/gi, "PENDING RIGHTS CHECKS")
     .replace(/not cleared/gi, "pending rights checks")
+    .replace(/\bunverified\b/gi, "not confirmed")
     .replace(/\bconfidence\b/gi, "")
     .replace(/\buploaded-master\b/gi, "uploaded recording")
     .replace(/\s*[·•]\s*/g, " · ")
