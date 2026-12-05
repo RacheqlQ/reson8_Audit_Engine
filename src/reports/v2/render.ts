@@ -361,7 +361,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
  const tonalAudio={...audio,tonalResolution:resolution};
  const raw=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
- const labels=(hasReportableKeyCandidates(tonalAudio)?raw:[]).map(value=>rec(value))
+ const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
  if(labels.length)return labels[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return tonic+" "+mode+" · candidate";
@@ -1091,8 +1091,16 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const lines:string[]=[];
  if(candidate!==null)lines.push("Tempo reading: "+candidate+" BPM.");
  else lines.push("A stable tempo reading could not be established from the recording.");
+ const candidatePool=[
+  ...arr(rhythm.candidateBpms),
+  ...arr(rhythm.candidateScores).map(value=>rec(value).bpm),
+  ...arr(verdict.candidates).map(value=>rec(value).bpm),
+  ...arr(verdict.octave_alternatives),
+ ].filter(finite).map(Number).filter(value=>value>=40&&value<=220);
+ const uniqueCandidates=[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
  const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
+ if(candidate===null&&uniqueCandidates.length)lines.push("Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
+ else if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
  else if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
  if(finite(consensus.observedAgreement))lines.push(consensus.observedAgreement>=0.7
