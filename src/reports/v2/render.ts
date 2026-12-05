@@ -1216,7 +1216,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
  const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
- const identityClause=identityNeedsReview?" Recording identity remains unconfirmed; confirm the release version and identifiers before approving metadata or campaign copy.":"";
+ const identityClause=identityNeedsReview?" Recording identity is pending; confirm the release version and identifiers before approving metadata or campaign copy.":"";
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+identityClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
@@ -1365,9 +1365,9 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // The cover's second paragraph is separate assessment prose; apply the same
  // identity truth guard used by the executive summary before it reaches the PDF.
  const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
- const safeRecommendation=guardedRecommendation&&!/^Recording identity remains unconfirmed:/i.test(guardedRecommendation)?guardedRecommendation:"";
+ const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)?guardedRecommendation:"";
  const safeGap=firstGap?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
- const safeFirstGap=safeGap&&!/^Recording identity remains unconfirmed:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(safeGap)?safeGap:"";
+ const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,marketing.lifecycle)?safeRecommendation:"";
  const fallback=marketing.lifecycle==="POST_RELEASE"
