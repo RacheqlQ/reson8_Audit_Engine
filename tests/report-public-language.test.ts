@@ -47,4 +47,29 @@ describe("public report language", () => {
       .toBe("The section label is possible and should be reviewed.");
   });
 
+  it("uses precise technical English for inferred findings and standard terminology", () => {
+    expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
+      .toBe("The section label is inferred and requires review.");
+    expect(sanitizePublicReportLine("The tonal center is not confirmed."))
+      .toBe("The tonal centre is not confirmed.");
+    expect(sanitizePublicReportLine("The recording has 100 BPMs."))
+      .toBe("The recording has a tempo of 100 BPM.");
+  });
+
+  it("removes claims that directly contradict an explicit evidence limitation", () => {
+    const lines = sanitizePublicReportLines([
+      "No cross-checked ISRC is present in the supplied records.",
+      "A cross-checked ISRC is present and verified.",
+      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "Confirmed song key: A minor.",
+      "No uploaded master audio was supplied; master-derived measurements are unavailable.",
+      "Integrated loudness measures -12.4 LUFS."
+    ]);
+    expect(lines).toEqual([
+      "No cross-checked ISRC is present in the supplied records.",
+      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "No uploaded master audio was supplied; master-derived measurements are unavailable."
+    ]);
+  });
+
 });
