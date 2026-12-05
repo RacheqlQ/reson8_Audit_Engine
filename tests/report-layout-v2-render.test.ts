@@ -744,6 +744,7 @@ describe("reader-facing A&R report editorial standard", () => {
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
+    expect(positioning).toContain("Campaign platform: Human Nature — The Timeless Pop & R&B Story.");
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
 });
