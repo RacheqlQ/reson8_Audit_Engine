@@ -742,7 +742,7 @@ describe("reader-facing A&R report editorial standard", () => {
   });
 
   it("keeps A&R positioning and marketing lifecycle copy direct and action-led", () => {
-    const input = structuredClone(fullAudioFixture) as any;
+    const input = structuredClone(humanNatureAuditInput) as any;
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
