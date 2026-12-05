@@ -360,10 +360,13 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
  const tonalAudio={...audio,tonalResolution:resolution};
- const raw=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
+ const explicitCandidates=arr(resolution.candidates);
+ const thresholds=rec(resolution.thresholds);
+ const closeReadings=resolution.status==="PROVISIONAL"&&explicitCandidates.length>1&&finite(resolution.runnerUpMargin)&&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
+ const raw=closeReadings?explicitCandidates:(hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates:arr(harmonic.topCandidates)):[]);
  const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
- if(labels.length>1)return labels.slice(0,2).join(" / ")+" · competing readings";
+ if(closeReadings&&labels.length>1)return labels.join(" / ")+" · competing readings";
  if(labels.length)return labels[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return tonic+" "+mode+" · candidate";
  if(resolution.status==="PROVISIONAL")return "Key pending";
@@ -1098,9 +1101,9 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
   ...arr(verdict.candidates).map(value=>rec(value).bpm),
   ...arr(verdict.octave_alternatives),
  ].filter(finite).map(Number).filter(value=>value>=40&&value<=220);
- const uniqueCandidates=[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
+ const uniqueCandidates=zeroProminence?[]:[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
  const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- if(candidate===null&&uniqueCandidates.length)lines.push("Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
+ if(!confirmed&&uniqueCandidates.length)lines.push("Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
  else if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
  else if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
@@ -1126,8 +1129,10 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonalAudio={...audio,tonalResolution:resolution};
- const raw=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
- const records=(hasReportableKeyCandidates(tonalAudio)?raw:[]).map(value=>rec(value))
+ const explicitCandidates=arr(resolution.candidates),thresholds=rec(resolution.thresholds);
+ const closeReadings=resolution.status==="PROVISIONAL"&&explicitCandidates.length>1&&finite(resolution.runnerUpMargin)&&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
+ const raw=closeReadings?explicitCandidates:(hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates:arr(harmonic.topCandidates)):[]);
+ const records=raw.map(value=>rec(value))
   .filter(item=>typeof (item.key??item.tonic)==="string").slice(0,3);
  const candidates=records.map(item=>{
   const name=[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ");
@@ -1227,7 +1232,9 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   keyLabel!=="Key pending"&&keyLabel!=="Not measured"?"key reading "+keyLabel:null,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
- const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
+ const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+ const identityClause=identityNeedsReview?" Recording identity remains unconfirmed; confirm the release version and identifiers before approving metadata or campaign copy.":"";
+ const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+identityClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
