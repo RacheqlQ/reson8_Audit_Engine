@@ -2731,14 +2731,14 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const narrativeBlocks=compactNarrative
     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)}))
     :compactProduction
-     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,360)}))
+     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,180)}))
      :spec.blocks;
    let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
     const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{
      accent:C.gold,provenance:b.provenance,compact:compactNarrative||compactProduction,
-     bodyFontSize:compactProduction?5.8:undefined,
-     bodyLineHeight:compactProduction?6.8:undefined,
+     bodyFontSize:compactProduction?6.0:undefined,
+     bodyLineHeight:compactProduction?7.0:undefined,
      bodyGap:compactProduction?1.0:undefined
     });
     y-=h+(compactNarrative?3:6);
