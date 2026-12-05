@@ -912,12 +912,16 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
   const anchor=project(center,Math.min(5,peak+.1),.55);
   const label=section.label;
-  const fontSize=6.1;
+  const sectionWidth=Math.max(8,(section.endSeconds-section.startSeconds)/duration*scaleX);
+  const naturalWidth=fonts.bold.widthOfTextAtSize(label,6.1);
+  const fontSize=Math.max(3.25,Math.min(6.1,6.1*sectionWidth/Math.max(1,naturalWidth)));
   return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,fontSize),fontSize,anchor};
  });
- const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,4,4);
+ const labelRows=Math.min(10,Math.max(4,Math.ceil(labelItems.length/4)));
+ const labelRowGap=Math.min(9,Math.max(5.8,58/Math.max(1,labelRows-1)));
+ const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,2,labelRows);
  labelItems.forEach((item,index)=>{
-  const placed=placements[index]!,labelY=flTop.y+10-placed.row*9;
+  const placed=placements[index]!,labelY=flTop.y+10-placed.row*labelRowGap;
   page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:C.teal,thickness:.42,opacity:.75});
   page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:C.ink});
  });
