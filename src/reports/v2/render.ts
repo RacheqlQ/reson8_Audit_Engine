@@ -342,11 +342,12 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  const resolution=rec(data.tonalResolution);
  if(resolution.status==="CONFIRMED"&&resolution.tonic&&resolution.mode)
   return String(resolution.tonic)+" "+String(resolution.mode);
- if(["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())&&resolution.tonic&&resolution.mode)
-  return "Provisional: "+resolution.tonic+" "+resolution.mode;
- if(resolution.status==="UNAVAILABLE")return "Unavailable";
+ const candidates=arr(resolution.candidates).map(value=>rec(value))
+  .map(item=>[str(item.tonic??item.key,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
+ if(candidates.length)return candidates.join(" / ");
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
- return "Not determined";
+ if(resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode);
+ return "Key pending";
 }
 export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):string{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
