@@ -577,7 +577,7 @@ async function generateAndSaveReport(
 ): Promise<void> {
   const pdf = await awaitWithStage(deps, tier + "_pdf_generation", 90_000, (signal) => deps.generateReport(reportInput, tier, signal));
   if (!isPdf(pdf)) throw new Error(`${tier} report generator did not return a PDF`);
-  await awaitWithStage(deps, tier + "_pdf_persistence", 45_000, (signal) => deps.saveReport(jobId, claimToken, tier, pdf, tier === "full" ? reportInput : undefined, signal));
+  await awaitWithStage(deps, tier + "_pdf_persistence", 45_000, (signal) => deps.saveReport(jobId, claimToken, tier, pdf, reportInput, signal));
 }
 
 export async function processAuditJob(
