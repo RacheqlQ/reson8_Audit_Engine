@@ -2649,7 +2649,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
       draw3DSolidBar(page,M+155,yy,280*ratio,7,index%2?C.violet:C.teal);
       page.drawText(value.toFixed(1)+" "+meta[2],{x:M+445,y:yy-1,size:6.5,font:fonts.bold,color:C.ink});
      });
-     page.drawText(reconciled.provenance,{x:M+14,y:boxBottom+12,size:5.5,font:fonts.bold,color:C.muted});
+     page.drawText(readerFacingCopy(reconciled.provenance),{x:M+14,y:boxBottom+12,size:5.5,font:fonts.bold,color:C.muted});
      page.drawText("Dedicated timestamped energy endpoint absent — no temporal shape is inferred.",{x:M+14,y:boxBottom+3,size:5.2,font:fonts.regular,color:C.muted});
     }else card(page,M,H-540,W-2*M,"Energy spectrum · Endpoint pending",["ENDPOINT PENDING — no timestamped series or decoded loudness/headroom metric is available. No chart values are fabricated."],fonts,{accent:C.amber});
    }
