@@ -1347,7 +1347,7 @@ export function buildEvidenceLedgerSummary(labels: Array<{ label: string }>): st
  const counts = countEvidenceLayers(labels);
  return "Measured: " + counts.OBSERVED
   + " · Music platform records: " + counts.RECOGNIZED
-  + " · Verified matches: " + counts.RECONCILED
+  + " · Matched records: " + counts.RECONCILED
   + " · Suggested directions: " + counts.INFERRED;
 }
 
