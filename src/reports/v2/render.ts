@@ -838,7 +838,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:14,depthOffset,ribbonDepth,terrainProfile:"valley"});
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:10,depthOffset,ribbonDepth,terrainProfile:"valley"});
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
    const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
