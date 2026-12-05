@@ -2,8 +2,56 @@ import { describe, expect, it } from "vitest";
 import { adaptReportV2, buildDecisionDimensions } from "../src/reports/v2/adapters.js";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { metadataOnlyFixture, fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { buildCoverKeyLabel, buildRecordingOverviewKeyLabel } from "../src/reports/v2/render.js";
 
 describe("v2 read-only evidence adapters", () => {
+  it("uses the canonical confirmed tonal resolver over a stale legacy key string", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.key = "E";
+    input.sonicDna.mode = "minor";
+    input.sonicDna.keyConfidence = 0.99;
+    input.sonicDna.keySegmentAgreement = 0.99;
+    input.tonalResolution = {
+      status: "CONFIRMED", tonic: "B", mode: "minor", reasonCodes: [],
+      candidates: [], bootstrapShare: 0.94, windowAgreement: 0.92,
+      runnerUpMargin: 0.08, validWindowCount: 12, downbeatAnchorWindowCount: 8,
+      cadenceWeightedWindowCount: 2, meanSalience: 0.7,
+      method: "circle_of_fifths_audio_first_v1",
+      thresholds: { minWindows: 3, minMeanSalience: 0.12, minBootstrapShare: 0.8,
+        minWindowAgreement: 0.7, minRunnerUpMargin: 0.025,
+        relativePairAmbiguityMargin: 0.04, adjacentFifthsAmbiguityMargin: 0.04,
+        bootstrapIterations: 256 },
+    };
+    const data = adaptReportV2(input);
+    expect(data.key.value).toBe("B minor");
+    expect(buildCoverKeyLabel(input, data)).toBe("B minor");
+    expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor");
+  });
+
+  it("does not let a stale legacy key override a provisional tonal candidate", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.key = "E";
+    input.sonicDna.mode = "minor";
+    input.sonicDna.keyConfidence = 0.99;
+    input.sonicDna.keySegmentAgreement = 0.99;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor", reasonCodes: ["LOW_WINDOW_CONSENSUS"],
+      candidates: [], bootstrapShare: 0.52, windowAgreement: 0.42,
+      runnerUpMargin: 0.01, validWindowCount: 12, downbeatAnchorWindowCount: 2,
+      cadenceWeightedWindowCount: 0, meanSalience: 0.6,
+      method: "circle_of_fifths_audio_first_v1",
+      thresholds: { minWindows: 3, minMeanSalience: 0.12, minBootstrapShare: 0.8,
+        minWindowAgreement: 0.7, minRunnerUpMargin: 0.025,
+        relativePairAmbiguityMargin: 0.04, adjacentFifthsAmbiguityMargin: 0.04,
+        bootstrapIterations: 256 },
+    };
+    const data = adaptReportV2(input);
+    expect(data.key.value).toBeNull();
+    expect(buildCoverKeyLabel(input, data)).toBe("Provisional: B minor");
+    expect(buildRecordingOverviewKeyLabel(data)).toBe("Provisional: B minor");
+  });
+
+
   it("retains provisional tonal candidates without promoting them to a confirmed key", () => {
     const data = adaptReportV2(ambiguousAudioFixture as any);
     expect(data.tempo.value).toBeNull();
