@@ -430,9 +430,9 @@ function provisionalTonalSummary(resolution:Record<string,unknown>):string{
     " and runner-up margin "+marginThreshold+". no key is confirmed. Validate melodic resolution and bass-root movement against the original master before changing the arrangement.";
 }
 function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
-  const keyRelated=/(?:\\b[A-G](?:#|b)?[\\s\\u2011-]+(?:major|minor)\\b|\\bkey\\b|\\btonal\\b|\\btonality\\b)/i;
+  const keyRelated=/(?:\b[A-G](?:#|b)?[\s\u2011-]+(?:major|minor)\b|\bkey\b|\btonal\b|\btonality\b)/i;
   if(typeof value==="string"){
-    const sentences=value.split(/(?<=[.!?])\\s+/);
+    const sentences=value.split(/(?<=[.!?])\s+/);
     if(!sentences.some(sentence=>keyRelated.test(sentence)))return value;
     return [statement,...sentences.filter(sentence=>!keyRelated.test(sentence))].filter(Boolean).join(" ") as T;
   }
