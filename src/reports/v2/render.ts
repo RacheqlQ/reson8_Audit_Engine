@@ -1875,7 +1875,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
  if(names.length)drawWrapped(page,"Candidates: "+names.join(" · "),x+174,top-91,width-190,fonts.bold,7,C.muted,9);
  const diagnosticLines=hasMasterAudio?buildKeyDiagnosticLines(input).filter(line=>
-  /^(Window agreement:|Bootstrap rank share|Runner-up margin:|Bass-root anchors:|Outro weighting:|Relative major\/minor ambiguity remains\.|Tonal windows do not consistently support one candidate\.|Bootstrap candidate ranking is unstable\.|The top candidate is too close to its runner-up\.|Adjacent Circle of Fifths candidates remain close\.)/.test(line)
+  /^(Candidate stability:|Resolver disagreement:|Window agreement:|Bootstrap rank share|Runner-up margin:|Bass-root\/downbeat anchors:|Legacy harmonic-window consensus:|Independent pitch-frequency estimator:|Provisional status reasons:|Outro weighting:|Relative major\/minor ambiguity remains\.|Tonal windows do not consistently support one candidate\.|Bootstrap candidate ranking is unstable\.|The top candidate is too close to its runner-up\.|Adjacent Circle of Fifths candidates remain close\.)/.test(line)
  ):[];
  const tuningWindows=Number(audio.tuningEvidenceWindows);
  if(hasMasterAudio&&Number.isFinite(tuningWindows)&&tuningWindows>1){
