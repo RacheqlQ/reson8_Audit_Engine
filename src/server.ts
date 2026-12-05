@@ -118,6 +118,18 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("wave-mesh.js"));
   });
 
+  app.get("/ui-effects.css", async (_request, reply) => {
+    return reply.type("text/css; charset=utf-8").send(await servePublicFile("ui-effects.css"));
+  });
+
+  app.get("/ui-effects.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("ui-effects.js"));
+  });
+
+  app.get("/audit-history.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
+  });
+
   app.post<{
     Body: { url?: string; urls?: string[] };
   }>("/v1/audits/catalog", async (request, reply) => {
