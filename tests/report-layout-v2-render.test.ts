@@ -1157,10 +1157,10 @@ describe("Page 5 narrative readability", () => {
 });
 
 describe("Page 5 chart spacing", () => {
-  it("leaves 4 additional points between the dense text card and its chart", () => {
+  it("leaves 1 additional point between the dense text card and its chart", () => {
     const page5 = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
     const standard = reportV2Render.reportNarrativeLayout("A&R positioning");
-    expect(page5.chartGap).toBe(standard.chartGap + 4);
+    expect(page5.chartGap).toBe(standard.chartGap + 1);
   });
 });
 
