@@ -160,9 +160,9 @@ export function hasHumanVocalReviewConfirmation(value:unknown):boolean{
 export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio:boolean,humanReviewValue?:unknown):string{
  const analysis=rec(analysisValue);
  if(!hasMasterAudio)return "NO MASTER AUDIO";
- if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCALS DETECTED";
+ if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED";
  if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
-  return "HUMAN VOCALS DETECTED";
+  return "HUMAN VOCAL DETECTED · STEM-ASSISTED CONFIRMED";
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
   return "VOCAL-RANGE ACTIVITY DETECTED";
  if(analysis.vocalConfidenceStatus==="NOT_CALCULATED"||analysis.analysisMode==="NOT_RUN")
@@ -1727,7 +1727,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Arrangement and vocal provenance",
      buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED"
       ?"MIXED-MASTER ONLY · PROVISIONAL SIGNAL ESTIMATE. HUMAN VOCAL PRESENCE CONFIRMED BY USER REVIEW. Singer identity, singer count, lyric content and exact vocal register remain unassessed; section labels and transition timings remain inferred."
-      :buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCAL DETECTED · CONFIRMED"
+      :buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCAL DETECTED · STEM-ASSISTED CONFIRMED"
        ?"HUMAN VOCAL DETECTED · CONFIRMED. Stem-assisted vocal evidence is confirmed. Section labels and transition timings remain tied to their recorded evidence and should not be inferred from vocal identity alone."
        :"INFERRED - PROVISIONAL LABELS. MIXED-MASTER ONLY. Section roles and 70–500 Hz vocal-band metrics are provisional mixed-master estimates; human-vocal identity remains unconfirmed. No isolated stems or confirmed human vocals are claimed."),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
@@ -2349,7 +2349,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const sections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),transitions=normalizeTransitions(arrangementTransitionsFrom(vocal),sections);
  const vocalLabel=buildVocalConfirmationLabel(vocal,hasMasterAudio,rec(input.assessment).humanVocalReview);
- const vocalStatus=!hasMasterAudio?noMasterLabel:vocalLabel==="HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED"?"Human vocal detected · user review confirmed":vocalLabel==="HUMAN VOCAL DETECTED · CONFIRMED"?"Human vocal detected · confirmed":vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
+ const vocalStatus=!hasMasterAudio?noMasterLabel:vocalLabel==="HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED"?"Human vocal detected · user review confirmed":vocalLabel==="HUMAN VOCAL DETECTED · STEM-ASSISTED CONFIRMED"?"Human vocal detected · confirmed":vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
  const rows:Array<[string,string,string,string]>=[
   ["Track length",duration===null?noMasterLabel:Math.floor(duration/60)+" min "+Math.round(duration%60)+" sec","Format",hasMasterAudio&&typeof sonic.channels==="number"?(sonic.channels===2?"Stereo":sonic.channels===1?"Mono":sonic.channels+" channels"):noMasterLabel],
   ["Vocals",vocalStatus,"Vocal-like activity",presence===null?noMasterLabel:presence.toFixed(1)+"%"],
