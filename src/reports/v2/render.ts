@@ -1162,17 +1162,17 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const albumConfirmed=albumRow?.status==="Cross-checked";
  const releaseClause=marketing.lifecycle==="POST_RELEASE"
   ?release.verdict==="DETERMINED"
-   ?"Marketing lifecycle POST-RELEASE · PROPOSED: DSP link supplied. Release date DETERMINED: "+release.date+" ("+release.source+"); catalogue-specific claims remain subject to identity reconciliation."
-   :"Marketing lifecycle POST-RELEASE · PROPOSED: DSP link supplied; release date or recording identity remains unreconciled."
+   ?"Release context: post-release. Release date: "+release.date+"."
+   :"Release context: post-release. Confirm the recording version and release date against the distributor and DSP catalogue before setting campaign targets."
   :release.verdict==="DETERMINED"
-   ?"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied. Release date DETERMINED: "+release.date+" ("+release.source+"); public DSP availability is not assumed."
-   :"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied; prepare distribution and launch readiness without assuming public catalogue availability.";
+   ?"Release context: pre-release. Target release date: "+release.date+"."
+   :"Release context: pre-release. Prepare distribution, rights, artwork, credits and DSP pitching; confirm the release date with the distributor.";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
- const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+(humanReviewConfirmed
-  ?" Human-vocal presence is confirmed by user review; mixed-master register and section labels remain provisional."
-  :" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.");
+ const signalClause="Audio and arrangement observations: "+buildArrangementGuidanceSummary(input)+(humanReviewConfirmed
+  ?" Human-vocal presence has been confirmed by listening review."
+  :" Vocal-range activity is present in the mixed master; confirm human-vocal identity by listening before assigning a vocal role.");
  if(zeroConfidence){
-  const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
+  const withheld="A&R decision: The available material does not support a track-specific recommendation. Complete the source metadata and listening review before approving positioning, release strategy or campaign investment.";
   return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
  }
  if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied)&&!hasMarketingLifecycleConflict(supplied,marketing.lifecycle))
@@ -1185,7 +1185,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   data.key.value!==null?"audio-derived key "+data.key.value:null,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
- const defaultSummary="This A&R review of the supplied "+artist+" / "+title+" recording"+albumClause+" combines the supplied audio analysis with metadata returned for this audit. "+releaseClause+" "+(genre?"The provider-returned genre context is "+genre+". ":"")+"Available audio observations include "+(audioDetails.join(", ")||"the recording descriptors available in this audit")+". "+signalClause+" The market position is a PROPOSED strategic thesis, not a claim of verified audience demand or commercial performance.";
+ const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
