@@ -2399,7 +2399,18 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  assertRenderActive(signal);
  const input:AuditReportInput={...source,assessment:sanitizeAssessmentForEvidence(rec(source.assessment),rec(source.sonicDna),rec(source.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
- const pages=buildReportSections(input,data,tier).map(spec=>({...spec,lines:sanitizePublicReportLines(spec.lines??[]),blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence})).filter(block=>!!block.value.trim()||!!block.arrangementBar?.length)})).filter(spec=>spec.kind==="cover"||spec.kind==="identity"||spec.kind==="snapshot"||spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||
+ const reportSections=buildReportSections(input,data,tier);
+ // Resolve explicit contradictions across the entire report before rendering any page.
+ // This lets a source-confirmed finding supersede a stale caveat on a different page.
+ const reportCopyCandidates=reportSections.flatMap(spec=>[
+  ...(spec.lines??[]),...spec.blocks.flatMap(block=>[block.value,block.provenance??""])
+ ]);
+ const reportCopySet=new Set(sanitizePublicReportLines(reportCopyCandidates));
+ const pages=reportSections.map(spec=>({...spec,
+  lines:(spec.lines??[]).map(sanitizePublicReportLine).filter(line=>!!line&&reportCopySet.has(line)),
+  blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence}))
+   .filter(block=>reportCopySet.has(block.value)&&(!!block.value.trim()||!!block.arrangementBar?.length))
+ })).filter(spec=>spec.kind==="cover"||spec.kind==="identity"||spec.kind==="snapshot"||spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||
   (spec.title==="Comparable lanes and listening references"&&(!!data.sonicAxes||buildPage8EnergyContourModel(input).original.available))),total=pages.length;
  // input.assessment is already the canonical evidence-sanitized assessment at this boundary.
  // Reuse that exact object for source counts and chart rows; re-sanitizing a sanitized
