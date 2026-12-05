@@ -68,6 +68,35 @@ describe("Supabase capability-token verification adapter", () => {
 });
 
 
+
+describe("sample report recovery payload", () => {
+  it("persists the report input with a sample PDF so a failed full tier can be regenerated", async () => {
+    const { store, fetchMock } = makeStore({});
+    const reportInput = {
+      auditId: "job-sample-recovery",
+      generatedAt: "2026-12-05T20:00:00.000Z",
+      evidence: {},
+      sonicDna: null,
+      assessment: {},
+    } as unknown as import("../src/reports/generate-audit-report.js").AuditReportInput;
+    const dependencies = store.createJobDependencies();
+    await dependencies.saveReport(
+      "job-sample-recovery",
+      "claim-token",
+      "sample",
+      new Uint8Array([37, 80, 68, 70, 45]),
+      reportInput,
+    );
+    const persistCall = fetchMock.mock.calls.find(([url]) => String(url).includes("persist_fenced_audit_step"));
+    const requestBody = JSON.parse(String(persistCall?.[1]?.body));
+    expect(requestBody.p_payload.eventPayload).toMatchObject({
+      tier: "sample",
+      reportInput: { auditId: "job-sample-recovery", generatedAt: "2026-12-05T20:00:00.000Z" },
+    });
+  });
+});
+
+
 describe("audit status query efficiency", () => {
   it("keeps progress at reconciliation when a later Sonic DNA event is persisted", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
