@@ -1742,8 +1742,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Catalogue identity coverage",(()=>{
       const identity=rec(input.evidence),isrc=str(identity.isrc,"").trim(),status=metadataFieldStatus(identity,"isrc");
       const coverage=isrc&&status.startsWith("Cross-checked")
-       ?"A cross-checked ISRC is present in the supplied records; match it against provider catalogue entries before reactivation."
-       :"No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching.";
+       ?"A matched recording identifier is present in the supplied records; confirm its catalogue mapping before reactivation."
+       :"No matched recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching.";
       return [coverage,buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" ");
      })(),
       "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
