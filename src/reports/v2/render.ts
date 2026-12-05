@@ -999,12 +999,42 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  page.drawText(label.toUpperCase(),{x:x+24,y:y+28,size:6.5,font:fonts.bold,color:C.label});
  drawWrapped(page,value,x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
+function readerFacingCopy(value:string):string{
+ return value
+  .replace(/\bnot source-reconciled\b/gi,"pending")
+  .replace(/\bsource reconciliation\b/gi,"source review")
+  .replace(/\bindependent source reconciliation\b/gi,"independent source review")
+  .replace(/\bnot reconciled\b/gi,"pending")
+  .replace(/\bunreconciled\b/gi,"pending")
+  .replace(/\breconciled\b/gi,"matched")
+  .replace(/\bverified matches\b/gi,"matched records")
+  .replace(/\bverified\b/gi,"source-attributed")
+  .replace(/\bunverified\b/gi,"pending")
+  .replace(/\bPROPOSED\b/g,"RECOMMENDED")
+  .replace(/\bPROVISIONAL\b/g,"CANDIDATE")
+  .replace(/\bDETERMINED\b/g,"ESTABLISHED")
+  .replace(/INFERRED\s*-\s*CANDIDATE LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
+  .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
+  .replace(/MIXED-MASTER ONLY/gi,"MIXED-MASTER ANALYSIS");
+}
+function publicIdentityStatusLabel(status:string):string{
+ if(status==="Cross-checked")return "Matched";
+ if(status==="Source-returned")return "Available";
+ if(status==="Unconfirmed")return "Pending";
+ if(status==="DETERMINED")return "Established";
+ if(status==="Release variant")return "Version difference";
+ if(status==="Hypothesis")return "Style hypothesis";
+ if(status==="Synthetic")return "Test data";
+ if(status==="Unavailable")return "Not supplied";
+ if(status==="Conflict")return "Conflict";
+ return readerFacingCopy(status);
+}
 function card(page:PDFPage,x:number,top:number,width:number,title:string,body:string[],fonts:Fonts,opts:{accent?:typeof C.teal;height?:number;provenance?:string;compact?:boolean;bodyFontSize?:number;bodyLineHeight?:number;bodyGap?:number}={}):number{
  const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=opts.bodyFontSize??(compact?5.8:8.4),bodyLine=opts.bodyLineHeight??(compact?6.8:11),bodyGap=opts.bodyGap??(compact?1.2:5),provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?5.8:7;
  const bodyW=width-pad*2;
- const chunks=body.map(t=>wrap(t,fonts.regular,bodyFont,bodyW));
+ const chunks=body.map(t=>wrap(readerFacingCopy(t),fonts.regular,bodyFont,bodyW));
  const bodyHeight=chunks.reduce((n,lines)=>n+lines.length*bodyLine+bodyGap,0);
- const provenance=opts.provenance?wrap(opts.provenance,fonts.italic,provenanceFont,bodyW):[];
+ const provenance=opts.provenance?wrap(readerFacingCopy(opts.provenance),fonts.italic,provenanceFont,bodyW):[];
  const height=Math.max(opts.height??0,pad+titleH+bodyHeight+(provenance.length?provenance.length*provenanceLine+4:0)+pad);
  const y=top-height;
  page.drawRectangle({x,y,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
@@ -1522,7 +1552,8 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  rows.forEach((row,index)=>{
   const rowTop=top-headerH-index*rowH,rowBottom=rowTop-rowH;
   page.drawRectangle({x,y:rowBottom,width,height:rowH,color:index%2===0?C.white:C.paper,borderColor:C.line,borderWidth:.45});
-  const values=[row.field,row.value,row.status,row.source],colors=[C.ink,C.ink,row.status==="Conflict"?C.coral:row.status==="Release variant"||row.status==="Hypothesis"?C.amber:row.status==="Cross-checked"||row.status==="DETERMINED"?C.teal:row.status==="Unavailable"?C.muted:C.ink,C.muted];
+  const displayStatus=publicIdentityStatusLabel(row.status);
+  const values=[row.field,row.value,displayStatus,row.source],colors=[C.ink,C.ink,row.status==="Conflict"?C.coral:row.status==="Release variant"||row.status==="Hypothesis"?C.amber:row.status==="Cross-checked"||row.status==="DETERMINED"?C.teal:row.status==="Unavailable"?C.muted:C.ink,C.muted];
   let cellX=x;
   values.forEach((value,col)=>{
    const font=col===0||col===2?fonts.bold:fonts.regular,size=col===0?6.2:col===1?6.3:6,maxLines=3,lines=wrap(value||"Not supplied",font,size,columns[col]-14);
@@ -1598,7 +1629,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    "Executive summary: "+buildExecutiveSummary(input,data),
    buildNextActionLine(input)
   ]},
-  {title:"Identity and source reconciliation",kind:"identity",blocks:[]},
+  {title:"Recording identity and release details",kind:"identity",blocks:[]},
   {title:"Track snapshot",kind:"snapshot",blocks:[],lines:[
    ...(data.structure?["STRUCTURE — "+data.structure.map(s=>s.index+". "+s.label+" ("+s.startSeconds+"–"+s.endSeconds+"s)").join(" | ")]:[]),
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
@@ -1698,7 +1729,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Industry practice",compact(promotion.industryPractice,260))
    ],kind:"narrative"},
-   {title:"Measurement provenance and confidence",blocks:[],lines:[
+   {title:"Technical measurement summary",blocks:[],lines:[
     "Measurement provenance status: "+(hasSubmittedMasterAudio(e,sonic)
       ?(data.sonicAxes?"Submitted master with persisted signal-derived measurements; only available measurements are reported.":"Submitted master present; unavailable measurement fields remain NOT CALCULATED.")
       :"NOT MEASURED — no uploaded master audio was supplied."),
