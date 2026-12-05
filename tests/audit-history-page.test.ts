@@ -50,6 +50,6 @@ describe("separate audit history page", () => {
     }
     expect(historyScript).toContain('"reson8.audit-history.v1"');
     expect(policies[2]).toContain("operator verification");
-    expect(policies[3]).toContain("fixed server-side retention period");
+    expect(policies[3]).toContain("A fixed deletion deadline has not yet been established");
   });
 });
