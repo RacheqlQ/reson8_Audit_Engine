@@ -1213,7 +1213,9 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.pageNumber).toBe(3);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
     expect(geometry.vocalBottom).toBeGreaterThan(geometry.overviewTop);
-    expect(geometry.vocalModuleHeight).toBe(390);
+    expect(geometry.keyMapHeight).toBe(164);
+    expect(geometry.vocalModuleHeight).toBe(403);
+    expect(geometry.overviewHeight).toBe(58);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
     expect(titles[2]).toBe("Track snapshot");
     expect(titles[3]).toBe("A&R positioning");
