@@ -43,7 +43,7 @@ describe("A&R Notes report page", () => {
       },
     };
     const diagnostics = buildTempoDiagnosticLines(input).join(" ");
-    expect(diagnostics).toContain("Tempo candidate: 92 BPM; not confirmed.");
+    expect(diagnostics).toContain("Tempo candidate: 92 BPM; review the pulse before setting release metadata.");
     expect(diagnostics).toContain("46 / 184 BPM");
     expect(diagnostics).toContain("Half-time and double-time interpretations remain materially supported.");
     expect(adaptReportV2(input).notYetMeasured.join(" ")).toContain("92 BPM");

@@ -46,6 +46,30 @@ describe("Phillo evidence guardrails", () => {
     expect(sanitized.humanListeningChecklist).toEqual(prompts);
   });
 
+
+  it("keeps user-reviewed human-vocal presence separate from mixed-master stem limitations", () => {
+    const review = {
+      status: "CONFIRMED",
+      scope: "human_vocal_presence",
+      source: "USER_REVIEW",
+      note: "The report owner confirmed human-vocal presence in the submitted master.",
+    };
+    const result = sanitizeAssessmentForEvidence({
+      ...baseAssessment,
+      executiveSummary: "Human vocal presence cannot be verified without stem separation.",
+      productionArrangementGuidance: "The vocal identity requires isolated stems before it can be confirmed.",
+      risks: ["Vocal presence is undetermined, as the vocal diagnostics are signal-only and lack stem analysis, creating uncertainty around vocal clarity and lyrical intelligibility."],
+      humanVocalReview: review,
+    }, {
+      vocalFeatures: { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" },
+    }, {});
+    const serialized = JSON.stringify(result);
+    expect(result.humanVocalReview).toEqual(review);
+    expect(serialized).toContain("Human-vocal presence is confirmed by report-owner listening review");
+    expect(serialized).not.toContain("human-vocal identity is not confirmed");
+    expect(serialized).not.toContain("Vocal presence is undetermined");
+  });
+
   it("preserves proposed playlist archetype labels while sanitizing unsupported genre claims", () => {
     const categories = [
       "Contemporary Afro Soul Vibes",
@@ -143,6 +167,51 @@ describe("Phillo evidence guardrails", () => {
     expect(isReliableKey({ key: "C", mode: "major", keyConfidence: 0.95, keySegmentAgreement: 0.799 })).toBe(false);
     expect(isReliableKey({ key: "C", mode: "major", keyConfidence: 0.95, keySegmentAgreement: 0.95, harmonicFeatures: { status: "insufficient_evidence" } })).toBe(false);
     expect(isReliableKey({ key: null, mode: null, keyConfidence: 0.99, keySegmentAgreement: 1 })).toBe(false);
+  });
+
+
+  it("reconciles key-related assessment copy to the persisted provisional tonal candidates", () => {
+    const assessment = {
+      ...baseAssessment,
+      productionArrangementGuidance: "The tonal centre is provisional; B-minor scores 1.179 and D-major 1.062 but both fall short of required consensus, so reinforce a single key with a pedal tone. Keep the vocal range neutral to accommodate B-minor or D-major tonalities.",
+      releaseStrategy: {
+        recommendation: "The provisional key is B-minor and should be finalized for metadata.",
+        priorities: ["Finalize key metadata after checking the key candidates.", "Verify rights and delivery."],
+      },
+      scorecard: {
+        ...baseAssessment.scorecard,
+        tonalConsensus: { score: null, rationale: "Key detection yielded two candidates (B-minor and D-major) with low consensus." },
+      },
+      evidenceGaps: ["Key candidates B-minor and D-major remain provisional."],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      harmonicFeatures: {
+        windowConsensus: { winner: "A:major", windowCount: 16, observedAgreement: 0.375 },
+        independentEstimator: { key: "A", mode: "major", score: 0.69825 },
+        tonalResolution: {
+          status: "PROVISIONAL",
+          tonic: "B",
+          mode: "minor",
+          candidates: [
+            { tonic: "B", mode: "minor", score: 1.178903, bootstrapShare: 0.386719, windowAgreement: 0.3125 },
+            { tonic: "E", mode: "minor", score: 1.178693, bootstrapShare: 0.375, windowAgreement: 0.125 },
+          ],
+          bootstrapShare: 0.386719,
+          windowAgreement: 0.3125,
+          runnerUpMargin: 0.000178,
+          thresholds: { minBootstrapShare: 0.8, minWindowAgreement: 0.7, minRunnerUpMargin: 0.025 },
+        },
+      },
+    });
+    const serialized = JSON.stringify(result);
+    expect(serialized).toContain("B minor");
+    expect(serialized).toContain("E minor");
+    expect(serialized).toContain("These readings are too close to assign one key.");
+    expect(serialized).not.toContain("do not support assigning a single key");
+    expect(serialized).not.toMatch(/legacy harmonic-window|pitch-frequency estimator|bootstrap|runner-up margin/i);
+    expect(serialized).not.toContain("independent pitch-frequency estimator A major");
+    expect(serialized).not.toContain("D major");
+    expect(serialized).not.toContain("reinforce a single key");
   });
 
   it("removes taxonomy genre claims from free text when provider classification abstains", () => {
@@ -518,7 +587,7 @@ describe("Phillo evidence guardrails", () => {
       title: "Human Nature",
       reconciliation: { reconciledFields: ["artist", "title"] },
     });
-    expect(result.verificationMethod).toContain("Page 2 records genre as unavailable; provider genre tags remain unverified.");
+    expect(result.verificationMethod).toContain("Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.");
     expect(result.verificationMethod).not.toMatch(/RECONCILED evidence|strong platform consensus/i);
   });
 
@@ -528,7 +597,7 @@ describe("Phillo evidence guardrails", () => {
       executiveSummary: "Vocal presence cannot be verified without stem separation, introducing uncertainty for downstream processing.",
     };
     const result = sanitizeAssessmentForEvidence(assessment, {}, {});
-    expect(result.executiveSummary).toContain("Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.");
+    expect(result.executiveSummary).toMatch(/vocal-like activity|vocal-range activity/i);
     expect(result.executiveSummary).not.toMatch(/stem separation|isolated stems?/i);
   });
 

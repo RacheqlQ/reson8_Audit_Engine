@@ -98,7 +98,7 @@ function quantile(values: number[], fraction: number): number | null {
   const lower = Math.floor(position), upper = Math.ceil(position);
   return sorted[lower]! + (sorted[upper]! - sorted[lower]!) * (position - lower);
 }
-function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vocalCadence"] {
+function signalHeuristics(sonicDna: UnknownRecord, assessment: UnknownRecord = {}): ReconciledArIntelligence["vocalCadence"] {
   const profile = record(sonicDna.acousticFeatureProfile);
   const arrangement = record(sonicDna.vocalArrangementAnalysis);
   const canonical = record(arrangement.arrangementAnalysis);
@@ -176,7 +176,11 @@ function signalHeuristics(sonicDna: UnknownRecord): ReconciledArIntelligence["vo
         }))
       : [];
   if (canonicalAvailable && finite(canonicalSummary.coverageRatio)) {
-    findings.push("INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is " + vocalPresencePct!.toFixed(1) + "%; human-vocal identity is not confirmed.");
+    const humanReview=record(assessment.humanVocalReview);
+    const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
+    findings.push(humanReviewConfirmed
+      ?"Human-vocal presence is confirmed by listening review; vocal timing and register remain estimates, while performer identity and singer count are not assessed."
+      :"Vocal-range activity covers "+vocalPresencePct!.toFixed(1)+"% of the recording; confirm by listening whether the activity is human voice or instrumentation.");
     const note = text(canonicalSummary.provenanceNote);
     if (note) findings.push(note);
   }
@@ -221,15 +225,21 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
   const risks = list(assessment.risks).filter(cleanPlaceholder).slice(0, 3);
   const gaps = releaseGaps(evidence);
+  const humanReview=record(assessment.humanVocalReview);
+  const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
   const vocalActivitySummary = signal.vocalPresencePct !== null
-    ? "INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is " + signal.vocalPresencePct.toFixed(1) + "%; this signal proxy is not proof of human vocals."
+    ? humanReviewConfirmed
+      ? "Human-vocal presence is confirmed by listening review; measured activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording, while performer identity and singer count remain unassessed."
+      : "Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording; confirm by listening whether the activity is human voice or instrumentation."
     : null;
   const measuredSignal = [vocalActivitySummary, ...signal.findings.filter(line =>
     !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|F0 candidates:|Signal-active intervals:|Provisional arrangement:|Detected transition markers:/i.test(line)
   )].filter((line): line is string => Boolean(line));
   const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
   const signalRisks = hasSignalCues
-    ? ["Review the inferred vocal-activity windows and provisional section changes by listening; these cues are not confirmed vocal or section labels."]
+    ? [humanReviewConfirmed
+      ? "Review phrase timing and section changes by listening; performer identity and singer count remain unassessed."
+      : "Review the vocal-range activity and section changes by listening before assigning vocal or section roles."]
     : [];
   const fixture = evidence.fixture === true;
   const safeStrengths = fixture ? [] : strengths;
@@ -325,7 +335,7 @@ export function buildReconciledArIntelligence(input: {
   const release = releaseDateStatus(evidence, input.generatedAt);
   const marketingContext = classifyMarketingContext(evidence, input.generatedAt);
   const commercial = verifiedCommercialEvidence(evidence);
-  const signal = signalHeuristics(audio);
+  const signal = signalHeuristics(audio, assessment);
   const conflicts = Array.isArray(record(evidence.reconciliation).conflicts) ? record(evidence.reconciliation).conflicts as unknown[] : [];
   const conflictText = conflicts.map(value => record(value)).map(item => {
     const field = text(item.field) ?? "metadata";

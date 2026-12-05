@@ -26,7 +26,7 @@ describe("Phase 5 report integration", () => {
     const text = pages.flatMap((page) => [page.title, ...page.text]).join(" ");
     expect(text).toContain("Executive market placement and DSP targeting");
     expect(text).toContain("EXISTING ISRC PRESENCE — not an outreach prospect");
-    expect(text).toContain("TARGET SHORTLIST — membership absent or unverified");
+    expect(text).toContain("TARGET SHORTLIST — membership not confirmed");
     expect(text).toContain("candidate-track BPM, key, energy and acoustic feature vectors");
     expect(text).toContain("Uploaded-master mood tags are provisional listening directions, not confirmed descriptions.");
     expect(text).toContain("Territory prioritization");

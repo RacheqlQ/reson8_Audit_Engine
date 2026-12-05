@@ -149,6 +149,7 @@ describe("processAuditJob", () => {
         expect(_input.sonicDna?.acousticFeatureProfile).toEqual(persistedDna?.acousticFeatureProfile);
         expect(_input.sonicDna?.rhythmFeatures).toEqual(persistedDna?.rhythmFeatures);
         expect(_input.sonicDna?.harmonicFeatures).toEqual(persistedDna?.harmonicFeatures);
+        expect(_input.sonicDna).toMatchObject({ analysisVersion: "audit-engine-0.3.0", decoderVersion: "audiobox-1.1.0" });
         signalMeasurementTimestamp = (_input.realMasterContract as { directSignalMeasurements: Array<{ name: string; measuredAt?: string }> }).directSignalMeasurements.find((metric) => metric.name === "sample_rate_hz")?.measuredAt;
         expect(_input.realMasterContract).toMatchObject({ schemaVersion: "1.0.0", auditId: "job-123", source: { sourceKind: "uploaded_master", sourceAudioPath: "owner-123/job-123/master.wav", mimeType: "audio/mpeg", byteLength: id3Fixture().byteLength } });
         expect((_input.realMasterContract as { externalRecords: Array<{ provider: string; status: string }> }).externalRecords).toEqual(expect.arrayContaining([
