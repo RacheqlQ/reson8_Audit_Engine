@@ -1679,7 +1679,12 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ];
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
-    paragraph("Arrangement and vocal provenance",buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))==="HUMAN VOCAL DETECTED · CONFIRMED"?"HUMAN VOCAL DETECTED · CONFIRMED. Stem-assisted vocal evidence is confirmed. Section labels and transition timings remain tied to their recorded evidence and should not be inferred from vocal identity alone.":"INFERRED - PROVISIONAL LABELS. MIXED-MASTER ONLY. Section roles and 70–500 Hz vocal-band metrics are provisional mixed-master estimates; human-vocal identity remains unconfirmed. No isolated stems or confirmed human vocals are claimed."),
+    paragraph("Arrangement and vocal provenance",
+     buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED"
+      ?"MIXED-MASTER ONLY · PROVISIONAL SIGNAL ESTIMATE. HUMAN VOCAL PRESENCE CONFIRMED BY USER REVIEW. Singer identity, singer count, lyric content and exact vocal register remain unassessed; section labels and transition timings remain inferred."
+      :buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCAL DETECTED · CONFIRMED"
+       ?"HUMAN VOCAL DETECTED · CONFIRMED. Stem-assisted vocal evidence is confirmed. Section labels and transition timings remain tied to their recorded evidence and should not be inferred from vocal identity alone."
+       :"INFERRED - PROVISIONAL LABELS. MIXED-MASTER ONLY. Section roles and 70–500 Hz vocal-band metrics are provisional mixed-master estimates; human-vocal identity remains unconfirmed. No isolated stems or confirmed human vocals are claimed."),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",buildHumanListeningChecks(input))
@@ -2294,7 +2299,8 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const duration=hasMasterAudio&&finite(sonic.durationSeconds)?sonic.durationSeconds:null;
  const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const sections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),transitions=normalizeTransitions(arrangementTransitionsFrom(vocal),sections);
- const vocalStatus=!hasMasterAudio?noMasterLabel:buildVocalConfirmationLabel(vocal,hasMasterAudio)==="HUMAN VOCAL DETECTED · CONFIRMED"?"Human vocal detected · confirmed":vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
+ const vocalLabel=buildVocalConfirmationLabel(vocal,hasMasterAudio,rec(input.assessment).humanVocalReview);
+ const vocalStatus=!hasMasterAudio?noMasterLabel:vocalLabel==="HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED"?"Human vocal detected · user review confirmed":vocalLabel==="HUMAN VOCAL DETECTED · CONFIRMED"?"Human vocal detected · confirmed":vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
  const rows:Array<[string,string,string,string]>=[
   ["Track length",duration===null?noMasterLabel:Math.floor(duration/60)+" min "+Math.round(duration%60)+" sec","Format",hasMasterAudio&&typeof sonic.channels==="number"?(sonic.channels===2?"Stereo":sonic.channels===1?"Mono":sonic.channels+" channels"):noMasterLabel],
   ["Vocals",vocalStatus,"Vocal-like activity",presence===null?noMasterLabel:presence.toFixed(1)+"%"],
