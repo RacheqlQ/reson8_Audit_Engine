@@ -1533,6 +1533,12 @@ describe("proposed arrangement contour visual hierarchy", () => {
 });
 
 
+describe("full-track arrangement time labels",()=>{
+ it("rounds a fractional final second to the decoded track endpoint",()=>{
+  expect(reportV2Render.formatArrangementTimelineTime(247.6)).toBe("4:08");
+  expect(reportV2Render.formatArrangementTimelineTime(240)).toBe("4:00");
+ });
+});
 describe("full-song arrangement timeline duration",()=>{
  it("uses the decoded master duration when the last RMS sample ends before the song",()=>{
   expect(reportV2Render.resolveArrangementTimelineDuration({
