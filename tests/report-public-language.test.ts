@@ -96,4 +96,19 @@ describe("public report language", () => {
     ]);
   });
 
+
+  it("removes credentials, database details, and implementation dependencies from public report lines", () => {
+    const unsafe = [
+      "Database host: db.internal.example; schema: public.",
+      "Supabase request failed: https://project.supabase.co/rest/v1/audits",
+      "Authorization: Bearer abcdef0123456789abcdef0123456789",
+      "GROQ_API_KEY is missing from the environment.",
+      "Gemini model request failed in Fastify.",
+      "PostgreSQL connection string: postgres://user:password@db.example/app"
+    ];
+    for (const line of unsafe) {
+      expect(sanitizePublicReportLine(line)).toBe("");
+    }
+  });
+
 });
