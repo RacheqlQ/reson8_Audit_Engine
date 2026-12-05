@@ -1021,10 +1021,10 @@ function readerFacingCopy(value:string):string{
   .replace(/\bverified\b/gi,"source-attributed")
   .replace(/\bunverified\b/gi,"pending")
   .replace(/\bPROPOSED\b/g,"RECOMMENDED")
-  .replace(/\bPROVISIONAL\b/g,"CANDIDATE")
+  .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
+  .replace(/\bPROVISIONAL\b/g,"FOR LISTENING REVIEW")
   .replace(/\bDETERMINED\b/g,"ESTABLISHED")
   .replace(/INFERRED\s*-\s*CANDIDATE LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
-  .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
   .replace(/MIXED-MASTER ONLY/gi,"MIXED-MASTER ANALYSIS");
 }
 function publicIdentityStatusLabel(status:string):string{
@@ -1302,7 +1302,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===5?92:86;
-  const compact=completeCardCopy(answer,limit);
+  const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
  });
 }
@@ -1310,7 +1310,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 export function buildSwotSmartLines(input: AuditReportInput): string[] { const intelligence = buildArIntelligence(input); // SWOT and SMART cards are action summaries, not signal timelines. Keep all // timestamped listening cues on the dedicated vocal/arrangement page.
  const withoutSignalTimes = (value: string) => value
   .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
-  .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => completeCardCopy(normalizeTempoKeyCopy(withoutSignalTimes(value),input),max);
+  .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(normalizeTempoKeyCopy(withoutSignalTimes(value),input),max));
  const swot = intelligence.swot.map(group =>
   group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
  );
