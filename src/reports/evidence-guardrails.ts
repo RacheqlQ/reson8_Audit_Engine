@@ -403,7 +403,7 @@ function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefin
   return candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
     ?candidate as Record<string,unknown>:null;
 }
-function provisionalTonalSummary(resolution:Record<string,unknown>):string{
+function provisionalTonalSummary(resolution:Record<string,unknown>,sonicDna:Record<string,unknown>|null|undefined):string{
   const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
   const describe=(value:unknown):string=>{
     if(!value||typeof value!=="object"||Array.isArray(value))return "";
@@ -422,12 +422,25 @@ function provisionalTonalSummary(resolution:Record<string,unknown>):string{
   const windowThreshold=typeof thresholds.minWindowAgreement==="number"?(thresholds.minWindowAgreement*100).toFixed(0)+"%":"the configured threshold";
   const bootstrapThreshold=typeof thresholds.minBootstrapShare==="number"?(thresholds.minBootstrapShare*100).toFixed(0)+"%":"the configured threshold";
   const marginThreshold=metric(thresholds.minRunnerUpMargin,3);
+  const harmonic=sonicDna?.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
+    ?sonicDna.harmonicFeatures as Record<string,unknown>:{};
+  const legacy=harmonic.windowConsensus&&typeof harmonic.windowConsensus==="object"&&!Array.isArray(harmonic.windowConsensus)
+    ?harmonic.windowConsensus as Record<string,unknown>:{};
+  const independent=harmonic.independentEstimator&&typeof harmonic.independentEstimator==="object"&&!Array.isArray(harmonic.independentEstimator)
+    ?harmonic.independentEstimator as Record<string,unknown>:{};
+  const legacyLabel=typeof legacy.winner==="string"?legacy.winner.replace(/:/g," "):"";
+  const independentLabel=[typeof independent.key==="string"?independent.key:"",typeof independent.mode==="string"?independent.mode:""].filter(Boolean).join(" ");
+  const lead=labels[0]?.split(" (")[0]??"";
+  const disagreements:string[]=[];
+  if(legacyLabel&&legacyLabel!==lead)disagreements.push("legacy harmonic-window consensus "+legacyLabel+(typeof legacy.observedAgreement==="number"?" ("+(legacy.observedAgreement*100).toFixed(1)+"% across "+(typeof legacy.windowCount==="number"?legacy.windowCount:"unknown")+" windows)":""));
+  if(independentLabel&&independentLabel!==lead)disagreements.push("independent pitch-frequency estimator "+independentLabel+(typeof independent.score==="number"?" (score "+independent.score.toFixed(3)+")":""));
+  const disagreementText=disagreements.length?" Conflicting diagnostics: "+disagreements.join("; ")+".":"";
   return "The tonal resolver remains provisional. Current candidates: "+(labels.join("; ")||"no stable candidate")+
     ". Overall bootstrap share "+(typeof resolution.bootstrapShare==="number"?(resolution.bootstrapShare*100).toFixed(1)+"%":"not available")+
     ", window agreement "+(typeof resolution.windowAgreement==="number"?(resolution.windowAgreement*100).toFixed(1)+"%":"not available")+
     ", runner-up margin "+metric(resolution.runnerUpMargin,6)+
     "; required thresholds are bootstrap "+bootstrapThreshold+", window agreement "+windowThreshold+
-    " and runner-up margin "+marginThreshold+". no key is confirmed. Validate melodic resolution and bass-root movement against the original master before changing the arrangement.";
+    " and runner-up margin "+marginThreshold+"."+disagreementText+" no key is confirmed. Validate melodic resolution and bass-root movement against the original master before changing the arrangement.";
 }
 function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   const keyRelated=/(?:\b[A-G](?:#|b)?[\s\u2011-]+(?:major|minor)\b|\bkey\b|\btonal\b|\btonality\b)/i;
@@ -781,7 +794,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }
   const tonalResolution=provisionalTonalResolution(sonicDna);
   if(tonalResolution?.status==="PROVISIONAL"){
-    result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
+    result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution,sonicDna)) as T;
   }
   return result;
 }
