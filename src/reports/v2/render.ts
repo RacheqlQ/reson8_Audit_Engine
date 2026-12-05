@@ -994,10 +994,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  });
  const best=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
  const endText=model.transitions.endRetention===null?"End retention not calculated":("End retention "+model.transitions.endRetention.toFixed(2)+" (last 20% / highest section mean).");
- const pathText=best.length?"Best energy-carrying transitions: "+best.join(", ")+".":"No transition met both provisional retention and end-retention thresholds; no winning path is asserted.";
+ const pathText=best.length?"Best energy-carrying transitions: "+best.join(", ")+".":"No transition met the retention and end-of-track guide thresholds; no winning path is shown.";
  const footerY=rowStart-Math.max(1,rows.length)*8-4;
  page.drawText(endText+" "+pathText,{x,y:footerY,size:4.7,font:fonts.italic,color:C.muted});
- page.drawText("Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.",{x,y:footerY-8,size:4.4,font:fonts.italic,color:C.muted});
+ const vocalReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
+  const vocalFootnote=vocalReviewConfirmed?"Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.":"Vocal-range activity is signal-based; confirm human-vocal identity by listening. Transition values use the measured master series.";
+  page.drawText(vocalFootnote,{x,y:footerY-8,size:4.4,font:fonts.italic,color:C.muted});
  return Math.max(260,top-(footerY-14));
 }
 
@@ -2019,7 +2021,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:5.2,font:fonts.bold,color:C.white});
  const headingY=top-38;
  page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
- page.drawText(hasMasterAudio?"SIGNAL-BASED OBSERVATIONS":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
+ page.drawText(hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)?"HUMAN VOCALS DETECTED · REVIEW CONFIRMED":hasMasterAudio?"SIGNAL-BASED OBSERVATIONS":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
