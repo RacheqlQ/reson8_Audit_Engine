@@ -15,6 +15,11 @@ export function sanitizePublicReportLine(value: string): string {
 
   if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
   if (/^required environment variables?:/i.test(line)) return "";
+  // Never expose credentials, private access material, internal database details,
+  // or implementation/dependency diagnostics in reader-facing report copy.
+  if (/\b(?:api[_ -]?keys?|access[_ -]?tokens?|refresh[_ -]?tokens?|bearer\s+[a-z0-9._~+/-]+|passwords?|client[_ -]?secrets?|private[_ -]?keys?|connection strings?|authorization headers?|service[_ -]?role|process\.env|\.env(?:\b|$)|database schema|database host|database table|row.level security|storage bucket|internal endpoint)\b/i.test(line)) return "";
+  if (/\b(?:supabase|groq|gemini(?:[- ]\w+)?|ffmpeg|audiobox|fastify|postgres(?:ql)?|redis|vitest|typescript|npm|node\.js|openai\/gpt[-\w./]+)\b/i.test(line)) return "";
+  if (/\b(?:postgres(?:ql)?:\/\/|redis:\/\/|mysql:\/\/|mongodb(?:\+srv)?:\/\/|Bearer\s+[A-Za-z0-9._~+/-]{12,})/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
   // Provider exceptions can contain endpoint URLs, account diagnostics and raw
   // response bodies. Keep the public report useful without exposing internals.
