@@ -2209,7 +2209,11 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
   page.drawText(row[2],{x:M+260,y:yy,size:5.7,font:fonts.regular,color:C.muted});
   drawWrapped(page,row[3],M+334,yy,155,fonts.bold,5.8,C.ink,6.5);
  });
- page.drawText(hasMasterAudio?"Uploaded-master descriptors only; no mastering-readiness or audience conclusion is implied.":"No uploaded master audio supplied; master-derived descriptors are not measured.",{x:M+12,y:bottom+5,size:5.4,font:fonts.italic,color:C.muted});
+ const pageData=adaptReportV2(input);
+ const tempoSummary=hasMasterAudio?buildCoverTempoLabel(pageData,input):"Not measured";
+ const keySummary=hasMasterAudio?buildCoverKeyLabel(input,pageData):"Not measured";
+ page.drawText("Tempo: "+tempoSummary+"  |  Key: "+keySummary,{x:M+12,y:bottom+13,size:5.2,font:fonts.regular,color:C.muted});
+ page.drawText(hasMasterAudio?"Uploaded-master descriptors only; tempo/key status is measured or provisional; no mastering-readiness or audience conclusion is implied.":"No uploaded master audio supplied; master-derived descriptors are not measured.",{x:M+12,y:bottom+5,size:5.1,font:fonts.italic,color:C.muted});
 }
 function drawExecutionMilestoneTrack(page:PDFPage,top:number,fonts:Fonts,labels:string[]):void{
  const required=["Days 1–30","Days 31–60","Days 61–90"],x=M+18,width=W-2*M-36,y=top-22,step=width/3;
