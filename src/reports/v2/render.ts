@@ -363,7 +363,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const explicitCandidates=arr(resolution.candidates);
  const thresholds=rec(resolution.thresholds);
  const closeReadings=resolution.status==="PROVISIONAL"&&explicitCandidates.length>1&&finite(resolution.runnerUpMargin)&&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
- const raw=closeReadings?explicitCandidates:(hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates:arr(harmonic.topCandidates)):[]);
+ const raw=closeReadings?explicitCandidates:(hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates.slice(0,1):arr(harmonic.topCandidates).slice(0,1)):[]);
  const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
  if(closeReadings&&labels.length>1)return labels.join(" / ")+" · competing readings";
@@ -1131,7 +1131,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const tonalAudio={...audio,tonalResolution:resolution};
  const explicitCandidates=arr(resolution.candidates),thresholds=rec(resolution.thresholds);
  const closeReadings=resolution.status==="PROVISIONAL"&&explicitCandidates.length>1&&finite(resolution.runnerUpMargin)&&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
- const raw=closeReadings?explicitCandidates:(hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates:arr(harmonic.topCandidates)):[]);
+ const raw=closeReadings?explicitCandidates:(hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates.slice(0,1):arr(harmonic.topCandidates).slice(0,1)):[]);
  const records=raw.map(value=>rec(value))
   .filter(item=>typeof (item.key??item.tonic)==="string").slice(0,3);
  const candidates=records.map(item=>{
