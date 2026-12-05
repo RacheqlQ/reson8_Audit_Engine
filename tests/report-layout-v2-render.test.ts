@@ -505,7 +505,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
-    expect(swot).toContain("INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is 41.4%");
+    expect(swot).toContain("Vocal-range activity detected across 41.4%");
   });
 });
 
