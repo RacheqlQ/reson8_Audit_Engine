@@ -128,9 +128,9 @@ export function buildStoredAuditReportInput(input: {
     generatedAt,
     evidence,
     sonicDna,
-    assessment: assessment as AuditReportInput["assessment"],
+    assessment: assessment as unknown as AuditReportInput["assessment"],
     executionMode,
-    tonalResolution: Object.keys(tonalResolution).length ? tonalResolution as AuditReportInput["tonalResolution"] : null,
-    vocalAndSectionPageData: vocalAndSectionPageData as AuditReportInput["vocalAndSectionPageData"],
+    tonalResolution: Object.keys(tonalResolution).length ? tonalResolution as unknown as AuditReportInput["tonalResolution"] : null,
+    vocalAndSectionPageData: vocalAndSectionPageData as unknown as AuditReportInput["vocalAndSectionPageData"],
   };
 }
