@@ -499,7 +499,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(loudness).toMatch(/^-11\.4 LUFS/);
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "SONG KEY")?.value ?? "";
-    expect(keyValue).toBe("F# major");
+    expect(keyValue).toBe("F# major · candidate");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -1344,7 +1344,7 @@ describe("v2 cover key and playback presentation", () => {
   });
   it("keeps provisional and unavailable tonal states consistent in the recording overview", () => {
     const provisional = structuredClone(ambiguousAudioFixture) as any;
-    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("C major");
+    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("C major · candidate");
     const confirmed = structuredClone(fullAudioFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(confirmed))).toBe("A minor");
     const unavailable = structuredClone(metadataOnlyFixture) as any;
@@ -1354,7 +1354,7 @@ describe("v2 cover key and playback presentation", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
     input.sonicDna.keyConfidence = 0.12;
     const label = buildCoverKeyLabel(input, adaptReportV2(input));
-    expect(label).toBe("C major");
+    expect(label).toBe("C major · candidate");
   });
 });
 
