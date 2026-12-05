@@ -1286,14 +1286,14 @@ export function buildCommercialStrategyLines(_input: AuditReportInput): string[]
 export function buildPositioningLines(input: AuditReportInput): string[] {
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const lines:string[]=[];
- const genre=str(evidence.genre,""),genreSource=str(evidence.genreSource??evidence.genreProvider??evidence.genreProvenance,"");
- if(genre)lines.push(genreSource?"Primary lane: "+genre+" · Provider-backed ("+genreSource+")":"Genre direction: "+genre+" · PROPOSED");
+ const genre=str(evidence.genre,"");
+ if(genre)lines.push("Primary A&R lane: "+genre);
  const hypotheses=arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(Boolean);
  const adjacent=arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
- if(hypotheses.length)lines.push("Related styles to review: "+hypotheses.join("; "));
- if(adjacent.length)lines.push("Other styles to consider: "+adjacent.join("; "));
+ if(hypotheses.length)lines.push("Positioning directions: "+hypotheses.join("; "));
+ if(adjacent.length)lines.push("Adjacent audience lanes: "+adjacent.join("; "));
  const basis=str(assessment.positioningBasis??assessment.positioningRationale,"");
- if(basis)lines.push("Positioning basis: "+basis);
+ if(basis)lines.push("A&R rationale: "+basis);
  return lines;
 }
 
@@ -1411,17 +1411,17 @@ export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DET
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
- return release.verdict==="DETERMINED" ? release.date+" · DETERMINED" : "Unconfirmed / unavailable";
+ return release.verdict==="DETERMINED" ? release.date : "Release date pending";
 }
 export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE"){
-  if(status.verdict==="DETERMINED"&&status.context==="UPCOMING")return "Marketing lifecycle: PRE-RELEASE — verified release date UPCOMING: "+status.date+" · "+status.source+". Prepare distributor delivery, DSP pitching and release assets. Audio measurements remain unchanged.";
-  return "Marketing lifecycle: PRE-RELEASE — no verified public DSP release was established. Treat this as pre-release planning; prepare distributor delivery, DSP pitching and release assets. Audio measurements remain unchanged.";
+  if(status.verdict==="DETERMINED"&&status.context==="UPCOMING")return "PRE-RELEASE PLAN — Target release date: "+status.date+". "+marketing.nextGate;
+  return "PRE-RELEASE PLAN — Prepare distributor delivery, metadata, rights documentation, artwork, credits and eligible DSP/editorial pitches. Confirm the release date with the distributor before scheduling the campaign.";
  }
  return status.verdict==="DETERMINED"
-  ? "Marketing lifecycle: POST-RELEASE — a DSP link was supplied. Release date independently DETERMINED: "+status.date+" · "+status.source+" ("+status.context+"). "+marketing.nextGate
-  : "Marketing lifecycle: POST-RELEASE CANDIDATE — a DSP link was supplied, but release-date or identity reconciliation remains incomplete. "+marketing.nextGate;
+  ? "POST-RELEASE PLAN — Release date: "+status.date+". "+marketing.nextGate
+  : "POST-RELEASE REVIEW — Confirm the recording version and release date against the distributor and DSP catalogue, then set the campaign baseline and curator follow-up schedule.";
 }
 export function buildDays6190Plan(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
