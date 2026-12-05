@@ -2172,7 +2172,7 @@ export function snapshotPage3LayoutContract():{
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
 export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
- if(title==="Strengths, risks and actions")return {bodyFontSize:6.3,bodyLineHeight:7.4,bodyGap:1.5,chartGap:32};
+ if(title==="Strengths, risks and actions")return {bodyFontSize:6.0,bodyLineHeight:7.0,bodyGap:1.3,chartGap:18};
  return {bodyFontSize:5.8,bodyLineHeight:6.8,bodyGap:1.2,chartGap:14};
 }
 export function reportChartStartTop(pageNumber:number):number{
