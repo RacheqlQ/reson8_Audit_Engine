@@ -363,7 +363,8 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const raw=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
  const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
- if(labels.length>1)return labels.slice(0,2).join(" / ")+" · competing readings";\n if(labels.length)return labels[0]+" · candidate";
+ if(labels.length>1)return labels.slice(0,2).join(" / ")+" · competing readings";
+ if(labels.length)return labels[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return tonic+" "+mode+" · candidate";
  if(resolution.status==="PROVISIONAL")return "Key pending";
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
