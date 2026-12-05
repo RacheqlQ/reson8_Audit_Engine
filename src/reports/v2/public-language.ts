@@ -34,8 +34,8 @@ export function sanitizePublicReportLine(value: string): string {
   if (keyFinding) {
     const candidates = candidateNames([keyFinding[1]!, keyFinding[2]!].join(", ")).slice(0, 4);
     return candidates.length
-      ? "Song key not confirmed. Possible tonal centres: " + candidates.join(", ") + "."
-      : "Song key not confirmed. The recording did not provide a consistent tonal centre.";
+      ? "Song key pending. Candidate tonal centres: " + candidates.join(", ") + "."
+      : "Song key pending. The recording did not provide a consistent tonal centre.";
   }
 
   if (/^(?:not yet measured:|not measured:).*?(?:key|tonal|harmonic)/i.test(line)) {
@@ -83,7 +83,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bpeak level level\b/gi, "True peak")
     .replace(/\bprimary genre classification of ([A-Za-z0-9 -]+?)\s+with\s+0?\.\d{1,3}\b/gi, "Primary genre classification of $1")
     .replace(/source from ([^.;]+) and ID3 sources/gi, "Sources: $1 and embedded ID3 tags")
-    .replace(/No definitive platform-backed primary genre is available because the supplied genre classification abstained or lacks a supported primary genre\.?/gi, "PROPOSED lane-search direction: use the reconciled sonic descriptors to identify and verify a concise comparable-recording shortlist; platform-backed genre attribution remains to be checked.")
+    .replace(/No definitive platform-backed primary genre is available because the supplied genre classification abstained or lacks a supported primary genre\.?/gi, "RECOMMENDED lane-search direction: use the audio descriptors to identify a concise comparable-recording shortlist; platform genre attribution remains to be reviewed.")
     .replace(/keep lane positioning unconfirmed/gi, "Treat the lane as a proposed search direction")
     .replace(/NOT CLEARED/gi, "PENDING RIGHTS CHECKS")
     .replace(/not cleared/gi, "pending rights checks")
@@ -113,7 +113,7 @@ export function sanitizePublicReportLine(value: string): string {
 export function sanitizePublicReportLines(lines: string[]): string[] {
   const sanitized = lines.map(sanitizePublicReportLine).filter(Boolean);
   const hasExplicitIsrcAbsence = sanitized.some(line => /no (?:matched )?(?:recording identifier|cross-checked ISRC|ISRC) is present|ISRC is unavailable|no ISRC was supplied/i.test(line));
-  const hasUnconfirmedKey = sanitized.some(line => /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line));
+  const hasUnconfirmedKey = sanitized.some(line => /song key (?:not confirmed|pending)|tonal centre (?:not confirmed|pending)|no consistent tonal centre/i.test(line));
   const hasConfirmedKey = sanitized.some(line => /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line));
   const hasNoMasterAudio = sanitized.some(line => /no uploaded master audio (?:was )?supplied|master audio (?:was )?not supplied/i.test(line));
   const hasUnconfirmedReleaseDate = sanitized.some(line => /release date (?:remains )?unconfirmed|release date (?:is )?not source-reconciled|release date pending/i.test(line));
