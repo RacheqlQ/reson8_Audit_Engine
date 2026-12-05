@@ -1011,7 +1011,7 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  page.drawRectangle({x,y,width,height:48,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawCircle({x:x+13,y:y+31,size:3.5,color});
  page.drawText(label.toUpperCase(),{x:x+24,y:y+28,size:6.5,font:fonts.bold,color:C.label});
- drawWrapped(page,value,x+12,y+15,width-24,fonts.bold,8.2,color,10);
+ drawWrapped(page,readerFacingCopy(value),x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
 function readerFacingCopy(value:string):string{
  return value
@@ -1022,6 +1022,7 @@ function readerFacingCopy(value:string):string{
   .replace(/\bunreconciled\b/gi,"pending")
   .replace(/\breconciled\b/gi,"matched")
   .replace(/\bverified matches\b/gi,"matched records")
+  .replace(/\s*·\s*CONFIRMED\b/gi,"")
   .replace(/\bverified\b/gi,"source-attributed")
   .replace(/\bunverified\b/gi,"pending")
   .replace(/\bPROPOSED\b/g,"RECOMMENDED")
@@ -1803,7 +1804,8 @@ export function metricCardValueLayout(label:string):{fontSize:number;lineHeight:
 }
 function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Block,fonts:Fonts):number{
  const pad=12,layout=metricCardValueLayout(block.label),bodyWidth=width-pad*2,height=layout.cardHeight,y=top-height;
- const isLoudness=block.label.toUpperCase()==="LOUDNESS / SIGNAL",parts=block.value.split(" · ");
+ const displayValue=readerFacingCopy(block.value);
+ const isLoudness=block.label.toUpperCase()==="LOUDNESS / SIGNAL",parts=displayValue.split(" · ");
  page.drawRectangle({x,y,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:y+height-3,width,height:3,color:C.gold});
  page.drawText(block.label,{x:x+pad,y:top-17,size:7,font:fonts.bold,color:C.muted});
