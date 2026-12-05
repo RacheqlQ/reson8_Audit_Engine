@@ -145,6 +145,47 @@ describe("Phillo evidence guardrails", () => {
     expect(isReliableKey({ key: null, mode: null, keyConfidence: 0.99, keySegmentAgreement: 1 })).toBe(false);
   });
 
+
+  it("reconciles key-related assessment copy to the persisted provisional tonal candidates", () => {
+    const assessment = {
+      ...baseAssessment,
+      productionArrangementGuidance: "The tonal centre is provisional; B-minor scores 1.179 and D-major 1.062 but both fall short of required consensus, so reinforce a single key with a pedal tone. Keep the vocal range neutral to accommodate B-minor or D-major tonalities.",
+      releaseStrategy: {
+        recommendation: "The provisional key is B-minor and should be finalized for metadata.",
+        priorities: ["Finalize key metadata after checking the key candidates.", "Verify rights and delivery."],
+      },
+      scorecard: {
+        ...baseAssessment.scorecard,
+        tonalConsensus: { score: null, rationale: "Key detection yielded two candidates (B-minor and D-major) with low consensus." },
+      },
+      evidenceGaps: ["Key candidates B-minor and D-major remain provisional."],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      harmonicFeatures: {
+        tonalResolution: {
+          status: "PROVISIONAL",
+          tonic: "B",
+          mode: "minor",
+          candidates: [
+            { tonic: "B", mode: "minor", score: 1.178903, bootstrapShare: 0.386719, windowAgreement: 0.3125 },
+            { tonic: "E", mode: "minor", score: 1.178693, bootstrapShare: 0.375, windowAgreement: 0.125 },
+          ],
+          bootstrapShare: 0.386719,
+          windowAgreement: 0.3125,
+          runnerUpMargin: 0.000178,
+          thresholds: { minBootstrapShare: 0.8, minWindowAgreement: 0.7, minRunnerUpMargin: 0.025 },
+        },
+      },
+    });
+    const serialized = JSON.stringify(result);
+    expect(serialized).toContain("B minor");
+    expect(serialized).toContain("E minor");
+    expect(serialized).toContain("runner-up margin 0.000178");
+    expect(serialized).toContain("no key is confirmed");
+    expect(serialized).not.toContain("D major");
+    expect(serialized).not.toContain("reinforce a single key");
+  });
+
   it("removes taxonomy genre claims from free text when provider classification abstains", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
       bpm: 120,
