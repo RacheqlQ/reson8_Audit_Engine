@@ -62,6 +62,12 @@ describe("stored audit report input recovery", () => {
       harmonicFeatures: { tonalResolution },
     });
     expect(input?.tonalResolution).toEqual(tonalResolution);
+    expect(input?.marketPlacement).toMatchObject({
+      version: "market-placement-v1",
+      globalLimitations: expect.arrayContaining([
+        "This plan reconciles supplied track evidence and provider-returned catalogue metadata; it does not create audience, sales, revenue or campaign telemetry.",
+      ]),
+    });
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
