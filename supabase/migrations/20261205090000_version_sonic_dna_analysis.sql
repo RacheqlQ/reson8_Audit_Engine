@@ -5,8 +5,8 @@
 do $$
 declare
   v_definition text;
-  v_old text := 'p_job_id, ''audit-engine-0.2.0'',';
-  v_new text := 'p_job_id, coalesce(nullif(p_payload->>''analysisVersion'', ''''), ''audit-engine-0.3.0''),';
+  v_old text := '''audit-engine-0.2.0''';
+  v_new text := 'coalesce(nullif(p_payload->>''analysisVersion'', ''''), ''audit-engine-0.3.0'')';
 begin
   select pg_get_functiondef(
     'public.persist_fenced_audit_step(uuid, uuid, text, jsonb)'::regprocedure
