@@ -94,6 +94,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/html; charset=utf-8").send(await servePublicFile("index.html"));
   });
 
+  app.get("/audit-history", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(await servePublicFile("audit-history.html"));
+  });
+
   app.get("/styles.css", async (_request, reply) => {
     return reply.type("text/css; charset=utf-8").send(await servePublicFile("styles.css"));
   });
