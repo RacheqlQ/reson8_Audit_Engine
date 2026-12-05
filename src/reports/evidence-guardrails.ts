@@ -776,7 +776,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }
   const tonalResolution=provisionalTonalResolution(sonicDna);
   if(tonalResolution?.status==="PROVISIONAL"){
-    result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution,sonicDna)) as T;
+    result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
   }
   return result;
 }
