@@ -34,7 +34,7 @@ describe("voting-backed confirmation and report consistency", () => {
     const data = adaptReportV2(input);
     expect(data.tempo.value).toBe(120);
     expect(data.key.value).toBe("A minor");
-    expect(buildCoverTempoLabel(data, input)).toBe("120 BPM · CONFIRMED");
+    expect(buildCoverTempoLabel(data, input)).toBe("120 BPM");
     expect(buildCoverKeyLabel(input, data)).toBe("A minor");
     expect(metricBlock(data, input).find(item => item.label === "TEMPO")?.confidence).toBe("CONFIRMED");
     expect(metricBlock(data, input).find(item => item.label === "SONG KEY")?.confidence).toBe("CONFIRMED");
@@ -71,7 +71,7 @@ describe("voting-backed confirmation and report consistency", () => {
     input.evidence.genre = "Afro-R&B";
     input.evidence.genreSource = null;
     const lines = buildPositioningLines(input).join(" ");
-    expect(lines).toContain("Genre direction: Afro-R&B · PROPOSED");
+    expect(lines).toContain("Primary A&R lane: Afro-R&B");
     expect(lines).not.toContain("[working direction · platform source not supplied]");
     expect(sanitizePublicReportLine("Genre direction: Afro-R&B [working direction · platform source not supplied]"))
       .not.toContain("[working direction · platform source not supplied]");
