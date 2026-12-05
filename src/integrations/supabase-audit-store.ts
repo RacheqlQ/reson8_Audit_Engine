@@ -178,7 +178,7 @@ export function createSupabaseAuditStore(
     const { data: events, error: eventsError } = await admin.from("audit_events")
       .select("event_type,status,payload,created_at")
       .eq("audit_job_id", jobId)
-      .in("event_type", ["report_generated", "evidence_reconciliation", "recognition", "catalog_links_submitted", "catalog_ingestion"])
+      .in("event_type", ["report_generated", "evidence_reconciliation", "recognition", "catalog_links_submitted", "catalog_ingestion", "playlist_discovery"])
       .order("created_at", { ascending: true });
     if (eventsError) throw new Error(`Unable to read audit report payload: ${eventsError.message}`);
     for (const event of [...(events ?? [])].reverse()) {
