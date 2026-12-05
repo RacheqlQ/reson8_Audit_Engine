@@ -153,9 +153,14 @@ function normalizeVocalIntervals(values:unknown[],mergeGapSeconds=0.55):Array<{s
  for(const item of sorted){const previous=merged[merged.length-1];if(previous&&item.startSeconds<=previous.endSeconds+mergeGapSeconds)previous.endSeconds=Math.max(previous.endSeconds,item.endSeconds);else merged.push({...item});}
  return merged;
 }
-export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio:boolean):string{
+export function hasHumanVocalReviewConfirmation(value:unknown):boolean{
+ const review=rec(value);
+ return review.status==="CONFIRMED"&&review.scope==="human_vocal_presence"&&review.source==="USER_REVIEW";
+}
+export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio:boolean,humanReviewValue?:unknown):string{
  const analysis=rec(analysisValue);
  if(!hasMasterAudio)return "NOT MEASURED · NO UPLOADED MASTER";
+ if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED";
  if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
   return "HUMAN VOCAL DETECTED · CONFIRMED";
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
@@ -1151,7 +1156,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   :release.verdict==="DETERMINED"
    ?"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied. Release date DETERMINED: "+release.date+" ("+release.source+"); public DSP availability is not assumed."
    :"Marketing lifecycle PRE-RELEASE · PROPOSED: no DSP link supplied; prepare distribution and launch readiness without assuming public catalogue availability.";
- const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.";
+ const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
+ const signalClause="Signal-derived vocal/arrangement observations: "+buildArrangementGuidanceSummary(input)+(humanReviewConfirmed
+  ?" Human-vocal presence is confirmed by user review; mixed-master register and section labels remain provisional."
+  :" These are inferred from the mixed uploaded master and are not confirmation of human vocals or exact section labels.");
  if(zeroConfidence){
   const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
   return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
@@ -1434,7 +1442,12 @@ function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(/CANDIDATE/i.test(tempo))candidateParts.push(tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo"));
  if(/^(?:Possible|Provisional):/i.test(key))candidateParts.push("provisional "+key.replace(/^(?:Possible|Provisional):\s*/i,"")+" tonal centre"+agreement);
  if(candidateParts.length)parts.push("Measured audio candidates: "+candidateParts.join(" and ")+".");
- const vocalLine=buildVocalCadenceSummaryLine(input);
+ let vocalLine=buildVocalCadenceSummaryLine(input);
+ if(hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)){
+  vocalLine=vocalLine.replace(/human-vocal identity (?:is )?not confirmed/gi,"human-vocal presence is confirmed by user review; performer identity, singer count and lyrics remain unassessed");
+  if(!/human-vocal presence is confirmed by user review/i.test(vocalLine))
+   vocalLine+=" Human-vocal presence is confirmed by user review; performer identity, singer count and lyrics remain unassessed.";
+ }
  if(vocalLine)parts.push(vocalLine);
  const arrangementSource=mergedVocalArrangementSource(input);
  const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
@@ -1444,7 +1457,11 @@ function buildArrangementGuidanceSummary(input:AuditReportInput):string{
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
- if(signal.vocalActivityIntervals.length)checks.push("Review the merged vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
+ if(signal.vocalActivityIntervals.length){
+  if(hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview))
+   checks.push("Human-vocal presence is confirmed by user review. Review the merged phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
+  else checks.push("Review the merged vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
+ }
  else checks.push("No vocal-like activity was measured; listen across the full master before assigning a vocal or hook label.");
  if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject the Intro, Verse, Chorus, Bridge and Outro labels against the recording.");
  else checks.push("Confirm the proposed Intro, Verse, Chorus, Bridge and Outro structure by listening to the full master.");
