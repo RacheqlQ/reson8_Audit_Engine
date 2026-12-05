@@ -347,7 +347,7 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  if(candidates.length)return candidates[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode)+" · candidate";
  if(resolution.status==="PROVISIONAL")return "Key pending";
- if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
+ if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
  if(resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode);
  return "Key pending";
 }
@@ -366,7 +366,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  if(labels.length)return labels[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return tonic+" "+mode+" · candidate";
  if(resolution.status==="PROVISIONAL")return "Key pending";
- if(isResolvedKeyLabel(data.key.value))return String(data.key.value);
+ if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
  if(tonic&&mode)return tonic+" "+mode;
  return "Key pending";
 }
@@ -1091,8 +1091,9 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const lines:string[]=[];
  if(candidate!==null)lines.push("Tempo reading: "+candidate+" BPM.");
  else lines.push("A stable tempo reading could not be established from the recording.");
- const alternatives=arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
+ const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
+ if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
+ else if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
  if(finite(consensus.observedAgreement))lines.push(consensus.observedAgreement>=0.7
   ?"The pulse is consistent across the analyzed sections."
