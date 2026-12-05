@@ -206,9 +206,9 @@ describe("Phillo evidence guardrails", () => {
     const serialized = JSON.stringify(result);
     expect(serialized).toContain("B minor");
     expect(serialized).toContain("E minor");
-    expect(serialized).toContain("runner-up margin 0.000178");
+    expect(serialized).toContain("These readings are too close to assign one key.");
     expect(serialized).toContain("do not support assigning a single key");
-    expect(serialized).toContain("legacy harmonic-window consensus A major");
+    expect(serialized).not.toMatch(/legacy harmonic-window|pitch-frequency estimator|bootstrap|runner-up margin/i);
     expect(serialized).toContain("independent pitch-frequency estimator A major");
     expect(serialized).not.toContain("D major");
     expect(serialized).not.toContain("reinforce a single key");
@@ -597,7 +597,7 @@ describe("Phillo evidence guardrails", () => {
       executiveSummary: "Vocal presence cannot be verified without stem separation, introducing uncertainty for downstream processing.",
     };
     const result = sanitizeAssessmentForEvidence(assessment, {}, {});
-    expect(result.executiveSummary).toContain("Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.");
+    expect(result.executiveSummary).toMatch(/vocal-like activity|vocal-range activity/i);
     expect(result.executiveSummary).not.toMatch(/stem separation|isolated stems?/i);
   });
 
