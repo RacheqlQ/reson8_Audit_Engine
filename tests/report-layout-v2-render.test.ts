@@ -805,11 +805,11 @@ describe("v2 tonal listening-check reconciliation", () => {
     expect(checks.join(" ")).toContain("B minor, E minor");
     expect(checks.join(" ")).not.toContain("D major");
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(diagnostics).toContain("Key stability: bootstrap 38.7%, window agreement 31.3%, runner-up margin 0.000178.");
-    expect(diagnostics).toContain("Secondary harmonic-window reading: A major (37.5% across 16 windows).");
-    expect(diagnostics).toContain("Independent pitch-frequency reading: A major (score 0.698).");
-    expect(diagnostics).toContain("The secondary readings differ from the leading tonal candidates; no single key is assigned.");
-    expect(diagnostics).toContain("Action: compare melodic resolution and bass-root movement");
+    expect(diagnostics).toContain("These readings are too close to assign one key.");
+    expect(diagnostics).not.toContain("Secondary harmonic-window reading");
+    expect(diagnostics).not.toContain("Independent pitch-frequency reading");
+    expect(diagnostics).not.toContain("no single key is assigned");
+    expect(diagnostics).toContain("Action: listen for melodic resolution and bass-root movement");
   });
 });
 
@@ -1021,8 +1021,8 @@ describe("v2 detector diagnostics", () => {
     expect(lines).not.toMatch(/confidence|score|probability|detector/i);
     expect(lines).toContain("The pulse is consistent across the analysed sections.");
     expect(lines).not.toContain("observed agreement");
-    expect(lines).toContain("not confirmed");
-    expect(lines).toContain("Window stability did not meet the reporting gate");
+    expect(lines).toContain("The pulse is not stable enough to set release metadata.");
+    expect(lines).not.toContain("Window stability did not meet the reporting gate");
     expect(lines).not.toMatch(/calibrated|Goertzel|harmonic|FFT/i);
   });
 
