@@ -49,7 +49,7 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(data.tonalResolution?.status).toBe("CONFIRMED");
     expect(data.key.value).toBe("C major");
     expect(buildCoverKeyLabel(reportInput, data)).toBe("C major");
-    expect(buildKeyDiagnosticLines(reportInput).join(" ")).toContain("Confirmed audio-derived tonal centre: C major.");
+    expect(buildKeyDiagnosticLines(reportInput).join(" ")).toContain("Confirmed song key: C major.");
     expect(data.tonalResolution?.candidates[0]?.score).toBe(0.52);
     expect(data.tonalResolution?.runnerUpMargin).toBe(0.08);
   });
@@ -62,7 +62,7 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(buildCoverKeyLabel(reportInput, data)).toBe("C major · candidate");
     // Legacy adapter values may contain a literal placeholder; it must not mask audio-derived candidates.
     data.key.value = "Not determined";
-    expect(buildCoverKeyLabel(reportInput, data)).toBe("Provisional: C major");
+    expect(buildCoverKeyLabel(reportInput, data)).toBe("C major · candidate");
     expect(buildRecordingOverviewKeyLabel(data)).toBe("Provisional: C major");
     const diagnostics = buildKeyDiagnosticLines(reportInput).join(" ");
     expect(diagnostics).toContain("Candidate song key: C major.");
@@ -77,6 +77,6 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(data.tonalResolution?.status).toBe("UNAVAILABLE");
     expect(buildCoverKeyLabel(reportInput, data)).toBe("Unavailable");
     expect(buildRecordingOverviewKeyLabel(data)).toBe("Unavailable");
-    expect(buildKeyDiagnosticLines(reportInput).join(" ")).toContain("Tonal centre unavailable");
+    expect(buildKeyDiagnosticLines(reportInput).join(" ")).toContain("A song key could not be established");
   });
 });
