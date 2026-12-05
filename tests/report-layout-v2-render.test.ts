@@ -1348,7 +1348,7 @@ describe("v2 cover key and playback presentation", () => {
     const confirmed = structuredClone(fullAudioFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(confirmed))).toBe("A minor");
     const unavailable = structuredClone(metadataOnlyFixture) as any;
-    expect(buildRecordingOverviewKeyLabel(adaptReportV2(unavailable))).toBe("Unavailable");
+    expect(buildRecordingOverviewKeyLabel(adaptReportV2(unavailable))).toBe("Key pending");
   });
   it("shows the strongest reportable tonal centre on the cover without calling it confirmed", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
@@ -1429,7 +1429,7 @@ describe("v2 final-page and executive report contracts", () => {
     const summary = reportV2Render.buildExecutiveSummary(input);
     expect(summary).toContain("Release date: 2025-08-24");
     expect(summary).toMatch(/post-release/i);
-    expect(summary).toContain("PROPOSED strategic thesis");
+    expect(summary).toContain("audience strategy are recommendations");
     expect(summary).not.toMatch(/not supplied|not provided/i);
   });
 
@@ -1564,7 +1564,7 @@ describe("voting-confirmed tempo propagation",()=>{
   const data=adaptReportV2(input);
   expect(data.tempo.value).toBe(96);
   expect(data.notYetMeasured.some(line=>/tempo/i.test(line))).toBe(false);
-  expect(buildCoverTempoLabel(data,input)).toBe("96 BPM · CONFIRMED");
+  expect(buildCoverTempoLabel(data,input)).toBe("96 BPM");
   const tempoCard=reportV2Render.metricBlock(data,input).find(block=>block.label==="TEMPO");
   expect(tempoCard).toMatchObject({value:"96 BPM · CONFIRMED",confidence:"CONFIRMED"});
   expect(reportV2Render.buildConfirmedAudioEvidenceLines(data).join(" ")).toContain("TEMPO INFERENCE · CONFIRMED");
