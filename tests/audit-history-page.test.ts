@@ -30,9 +30,10 @@ describe("separate audit history page", () => {
   });
 
   it("publishes individually addressable policy pages linked from both primary pages", async () => {
-    const [intake, history, server, ...policies] = await Promise.all([
+    const [intake, history, historyScript, server, ...policies] = await Promise.all([
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
       readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
       ...["privacy", "terms", "security", "data-retention", "cookies", "acceptable-use"].map((slug) =>
         readFile(new URL(`../public/${slug}.html`, import.meta.url), "utf8")),
@@ -47,7 +48,7 @@ describe("separate audit history page", () => {
       expect(policy).toContain('aria-label="Policies"');
       expect(policy).toContain("policy-disclaimer");
     }
-    expect(policies[0]).toContain("reson8.audit-history.v1");
+    expect(historyScript).toContain('"reson8.audit-history.v1"');
     expect(policies[2]).toContain("operator verification");
     expect(policies[3]).toContain("fixed server-side retention period");
   });
