@@ -369,11 +369,11 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict),evidence=rec(input.evidence);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
- if(data.tempo.value!==null)return data.tempo.value+" BPM · CONFIRMED";
+ if(data.tempo.value!==null)return data.tempo.value+" BPM";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM CANDIDATE";
- return "Not determined";
+ if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · review pulse";
+ return "Tempo pending";
 }
 export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna),hasAudio=hasSubmittedMasterAudio(evidence,audio);
@@ -389,6 +389,15 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   .replace(/\b\d+(?:\.\d+)?\s*BPM(?:\s+candidate tempo)?\b/gi,"tempo not measured (DSP link only; no uploaded master audio)")
   .replace(/\b(?:possible|provisional)\s+[A-G](?:#|b)?\s+(?:major|minor)(?:\s+tonal cent(?:er|re))?(?:\s*\(\d+% window agreement\))?/gi,"key not measured (DSP link only; no uploaded master audio)");
  let result=value;
+ if(/review pulse/i.test(tempo)){
+  const bpm=tempo.replace(/\\s*·\\s*review pulse/i,"");
+  result=result.replace(/\\btempo(?: and confidence)? (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)[^.]*\\.?/gi,"Tempo reading: "+bpm+".");
+  result=result.replace(/\\b\\d+(?:\\.\\d+)?\\s*BPM\\s+(?:candidate tempo|candidate)\\b/gi,bpm);
+ }
+ if(key!=="Not measured"&&key!=="Key pending"&&!/CANDIDATE|PROVISIONAL/i.test(key)){
+  const keyPattern=/\\b(?:possible|provisional)\\s+([A-G](?:#|b)?\\s+(?:major|minor))(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?/gi;
+  result=result.replace(keyPattern,"Key reading: "+key);
+ }
  // Assessment prose can carry a candidate key even when the normalized key label is unavailable.
  // Normalize that wording independently so the executive summary cannot contradict the snapshot.
  result=result.replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2");
