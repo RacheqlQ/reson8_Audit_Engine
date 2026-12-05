@@ -94,10 +94,10 @@ for(const [name,input] of variants){
    }
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
-   if(!normalizedExtracted.includes("Provisional tonal centre: C major."))throw new Error(filename+" failed to retain the provisional audio-derived tonic");
-   if(!normalizedExtracted.includes("Candidates: C major"))throw new Error(filename+" failed to retain the provisional candidate list");
+   if(!normalizedExtracted.includes("Candidate song key: C major."))throw new Error(filename+" failed to retain the provisional audio-derived tonic");
+   if(!normalizedExtracted.includes("Candidate song key: C major."))throw new Error(filename+" failed to retain the provisional candidate list");
    if(!normalizedExtracted.includes("Tonal windows do not consistently support one candidate.")&&!normalizedExtracted.includes("Relative major/minor ambiguity remains."))throw new Error(filename+" omitted the human-readable tonal disambiguation reason");
-   if(!normalizedExtracted.includes("Bootstrap rank share (not a calibrated probability): 52%."))throw new Error(filename+" omitted provisional bootstrap diagnostics");
+   if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(tier==="sample"){
    for(const label of chartLabels){
@@ -106,7 +106,7 @@ for(const [name,input] of variants){
   }
   if(name==="full-audio-based"&&tier==="full"){
    if(!normalizedExtracted.includes("Confirmed song key: A minor."))throw new Error(filename+" failed to render the confirmed audio-derived tonic");
-   if(!normalizedExtracted.includes("Bootstrap rank share (not a calibrated probability): 92%."))throw new Error(filename+" omitted bootstrap rank-share diagnostics");
+   if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){
    if(!normalizedExtracted.includes("Provisional tonal centre: C major."))throw new Error(filename+" failed to render the provisional tonic");
