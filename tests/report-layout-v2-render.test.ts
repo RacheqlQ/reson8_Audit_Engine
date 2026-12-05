@@ -889,7 +889,7 @@ describe("v2 unsupported commercial positioning suppression", () => {
     };
     expect(buildCommercialStrategyLines(input)).toEqual([]);
     expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
-    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Measurement provenance and confidence");
+    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Audio findings and listening notes");
     const sample = await generateAuditReportV2(input, "sample");
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
@@ -1037,7 +1037,7 @@ describe("v2 detector diagnostics", () => {
       limitation: "Independent estimators disagree; no single key is asserted."
     }};
     const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Confirmed audio-derived tonal centre: A minor.");
+    expect(lines).toContain("Confirmed song key: A minor.");
     expect(lines).toContain("Use this key when reviewing melodic resolution and arrangement changes.");
     expect(lines).not.toContain("Tuning offset");
     expect(lines).not.toMatch(/Goertzel|score|margin|confidence|harmonic|FFT/i);
@@ -1373,7 +1373,7 @@ describe("v2 cover key and playback presentation", () => {
     const confirmed = structuredClone(fullAudioFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(confirmed))).toBe("A minor");
     const unavailable = structuredClone(metadataOnlyFixture) as any;
-    expect(buildRecordingOverviewKeyLabel(adaptReportV2(unavailable))).toBe("Key pending");
+    expect(buildRecordingOverviewKeyLabel(adaptReportV2(unavailable))).toBe("Unavailable");
   });
   it("shows the strongest reportable tonal centre on the cover without calling it confirmed", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
