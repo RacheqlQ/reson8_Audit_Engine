@@ -104,7 +104,9 @@ describe("public report language", () => {
       "Authorization: Bearer abcdef0123456789abcdef0123456789",
       "GROQ_API_KEY is missing from the environment.",
       "Gemini model request failed in Fastify.",
-      "PostgreSQL connection string: postgres://user:password@db.example/app"
+      "PostgreSQL connection string: postgres://user:password@db.example/app",
+      "See package.json dependencies for the audit implementation.",
+      "Internal service URL: https://reson8-audit-engine.onrender.com/health"
     ];
     for (const line of unsafe) {
       expect(sanitizePublicReportLine(line)).toBe("");
