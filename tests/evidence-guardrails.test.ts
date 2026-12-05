@@ -518,7 +518,7 @@ describe("Phillo evidence guardrails", () => {
       title: "Human Nature",
       reconciliation: { reconciledFields: ["artist", "title"] },
     });
-    expect(result.verificationMethod).toContain("Page 2 records genre as unavailable; provider genre tags remain unverified.");
+    expect(result.verificationMethod).toContain("Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.");
     expect(result.verificationMethod).not.toMatch(/RECONCILED evidence|strong platform consensus/i);
   });
 
