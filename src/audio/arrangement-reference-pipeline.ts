@@ -139,7 +139,7 @@ export function reconcileArrangementPredictions(
     boundaryVotes.push({ time: section.endSeconds, detectorId: prediction.detectorId });
   }
   const boundaries = clusterBoundaries(boundaryVotes, durationSeconds, boundaryToleranceSeconds);
-  const draft: Array<Omit<ReconciledArrangementSection, "id" | "repetitionGroup">> = [];
+  const draft: Array<Omit<ReconciledArrangementSection, "id">> = [];
   let disagreement = false;
   for (let index = 0; index < boundaries.length - 1; index++) {
     const start = boundaries[index]!.time;
@@ -174,6 +174,16 @@ export function reconcileArrangementPredictions(
     const supportingDetectors = [...new Set(winningVotes.map(vote => vote.detectorId))];
     const label = tied || unknownOnly ? "Section" : ranked[0]![0];
     const confidence = winningVotes.reduce((sum, vote) => sum + vote.confidence, 0) / winningVotes.length;
+    const repetitionVotes = new Map<string, Set<string>>();
+    for (const vote of winningVotes) {
+      if (!vote.repetitionGroup) continue;
+      const supporters = repetitionVotes.get(vote.repetitionGroup) ?? new Set<string>();
+      supporters.add(vote.detectorId);
+      repetitionVotes.set(vote.repetitionGroup, supporters);
+    }
+    const agreedRepetitionGroup = [...repetitionVotes.entries()]
+      .filter(([, supporters]) => supporters.size >= 2)
+      .sort((a, b) => b[1].size - a[1].size)[0]?.[0] ?? null;
     draft.push({
       startSeconds: Number(start.toFixed(3)),
       endSeconds: Number(end.toFixed(3)),
@@ -181,25 +191,25 @@ export function reconcileArrangementPredictions(
       label,
       confidence: Number(confidence.toFixed(3)),
       supportingDetectors,
+      repetitionGroup: agreedRepetitionGroup,
       reviewStatus: reasons.length || supportingDetectors.length < 2 ? "needs_review" : "machine_provisional",
       reviewReasons: reasons.length ? reasons : supportingDetectors.length < 2 ? ["single_detector_support"] : [],
     });
   }
 
-  const counts = new Map<ArrangementSectionLabel, number>();
-  for (const section of draft) counts.set(section.label, (counts.get(section.label) ?? 0) + 1);
-  const seen = new Map<ArrangementSectionLabel, number>();
-  const sections = draft.map((section, index) => {
-    const occurrence = (seen.get(section.label) ?? 0) + 1;
-    seen.set(section.label, occurrence);
-    return {
-      ...section,
-      id: `S${index + 1}`,
-      repetitionGroup: counts.get(section.label)! > 1 && section.label !== "Section"
-        ? `${section.label.toLowerCase().replace(/[^a-z]+/g, "-")}-repeat`
-        : null,
-    };
-  });
+  const repetitionGroupCounts = new Map<string, number>();
+  for (const section of draft) {
+    if (section.repetitionGroup) {
+      repetitionGroupCounts.set(section.repetitionGroup, (repetitionGroupCounts.get(section.repetitionGroup) ?? 0) + 1);
+    }
+  }
+  const sections = draft.map((section, index) => ({
+    ...section,
+    id: `S${index + 1}`,
+    repetitionGroup: section.repetitionGroup && repetitionGroupCounts.get(section.repetitionGroup)! >= 2
+      ? section.repetitionGroup
+      : null,
+  }));
   const hasConsensus = detectorIds.length >= 2 &&
     sections.length > 0 && sections.every(section =>
       section.supportingDetectors.length >= 2 && section.reviewReasons.length === 0
