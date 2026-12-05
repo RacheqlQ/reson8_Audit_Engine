@@ -593,3 +593,26 @@ html.ui-cursor-pressed .ui-cursor-ring {
     background: none !important;
   }
 }
+
+
+.history-page .topbar {
+  margin-bottom: 28px;
+}
+
+.history-page-intro {
+  max-width: 620px;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.history-page .audit-history {
+  margin-top: 0;
+}
+
+@media (max-width: 620px) {
+  .history-page .history-heading {
+    align-items: stretch;
+  }
+}
