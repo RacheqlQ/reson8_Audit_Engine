@@ -98,6 +98,14 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/html; charset=utf-8").send(await servePublicFile("audit-history.html"));
   });
 
+
+  const policyPages = ["privacy", "terms", "security", "data-retention", "cookies", "acceptable-use"] as const;
+  for (const page of policyPages) {
+    app.get(`/${page}`, async (_request, reply) => {
+      return reply.type("text/html; charset=utf-8").send(await servePublicFile(`${page}.html`));
+    });
+  }
+
   app.get("/styles.css", async (_request, reply) => {
     return reply.type("text/css; charset=utf-8").send(await servePublicFile("styles.css"));
   });
