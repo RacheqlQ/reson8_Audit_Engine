@@ -17,7 +17,7 @@ export function sanitizePublicReportLine(value: string): string {
   if (/^required environment variables?:/i.test(line)) return "";
   // Never expose credentials, private access material, internal database details,
   // or implementation/dependency diagnostics in reader-facing report copy.
-  if (/\\b[A-Z0-9]+_(?:API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|SECRET|PASSWORD)\\b/i.test(line)) return "";
+  if (/\b[A-Z0-9]+_(?:API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|SECRET|PASSWORD)\b/i.test(line)) return "";
   if (/\b(?:api[_ -]?keys?|access[_ -]?tokens?|refresh[_ -]?tokens?|bearer\s+[a-z0-9._~+/-]+|passwords?|client[_ -]?secrets?|private[_ -]?keys?|connection strings?|authorization headers?|service[_ -]?role|process\.env|\.env(?:\b|$)|database schema|database host|database table|row.level security|storage bucket|internal endpoint)\b/i.test(line)) return "";
   if (/\b(?:supabase|groq|gemini(?:[- ]\w+)?|ffmpeg|audiobox|fastify|postgres(?:ql)?|redis|vitest|typescript|npm|node\.js|openai\/gpt[-\w./]+|dependency|dependencies|package\.json|package-lock\.json|node_modules|installed packages?|sql|database schema|table name|column name|query plan|bucket name)\b/i.test(line)) return "";
   if (/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[^\s/]+\.(?:internal|onrender\.com|render\.com|supabase\.co))(?:[/:?#\s]|$)/i.test(line)) return "";
