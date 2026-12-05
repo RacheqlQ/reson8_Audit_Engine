@@ -1147,6 +1147,15 @@ describe("Page 3 snapshot hierarchy", () => {
   });
 });
 
+describe("Page 5 narrative readability", () => {
+  it("uses larger body type and a wider chart gap for the dense strengths and risks copy", () => {
+    const layout = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
+    expect(layout.bodyFontSize).toBeGreaterThan(5.8);
+    expect(layout.bodyLineHeight).toBeGreaterThan(6.8);
+    expect(layout.chartGap).toBeGreaterThan(14);
+  });
+});
+
 describe("Page 5 chart spacing", () => {
   it("starts the chart lower to preserve the full text block above it", () => {
     expect(reportV2Render.reportChartStartTop(5)).toBeLessThan(reportV2Render.reportChartStartTop(4));
