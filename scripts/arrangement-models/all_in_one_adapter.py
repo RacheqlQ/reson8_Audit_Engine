@@ -71,7 +71,7 @@ def main() -> None:
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
-    temporary.write_text(json.dumps(document, indent=2) + "\\n", encoding="utf-8")
+    temporary.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     temporary.replace(output)
     print(json.dumps({"status": "completed", "segments": len(sections), "output": str(output)}))
 
