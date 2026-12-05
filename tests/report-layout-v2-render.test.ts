@@ -675,6 +675,30 @@ describe("v2 decision and date framing", () => {
 
 
 
+
+describe("v2 human-reviewed vocal confirmation", () => {
+  it("separates user-reviewed human-vocal confirmation from provisional mixed-master detector status", () => {
+    const analysis = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
+    const review = { status: "CONFIRMED", scope: "human_vocal_presence", source: "USER_REVIEW" };
+    expect(reportV2Render.buildVocalConfirmationLabel(analysis, true, review))
+      .toBe("HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED");
+    expect(reportV2Render.buildVocalConfirmationLabel(analysis, true))
+      .toBe("MIXED-MASTER ONLY · PROVISIONAL");
+  });
+
+  it("does not ask for identity confirmation again after explicit user review", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.humanVocalReview = {
+      status: "CONFIRMED",
+      scope: "human_vocal_presence",
+      source: "USER_REVIEW",
+    };
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("human-vocal presence is confirmed by user review");
+    expect(checks).not.toContain("Confirm by listening whether the activity is human voice or instrumentation");
+  });
+});
+
 describe("v2 tonal listening-check reconciliation", () => {
   it("replaces stale key names in human listening checks with the canonical resolver candidates", () => {
     const input = structuredClone(fullAudioFixture) as any;
