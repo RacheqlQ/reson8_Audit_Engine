@@ -44,6 +44,8 @@ export function sanitizePublicReportLine(value: string): string {
 
   // Translate internal confidence/provenance labels into direct reader language.
   let result = line
+    .replace(/The section label is provisional and should be reviewed\.?/gi, "The section label is a listening guide and requires review.")
+    .replace(/The tonal centre:\s*Provisional:\s*([^,.;]+), which may impact downstream tonal compatibility mapping\.?/gi, "The tonal centre is a candidate ($1); treat downstream tonal-compatibility matching as tentative.")
     .replace(/INFERRED\s*-\s*PROVISIONAL(?:\s+LABELS)?/gi, "Listening guide")
     .replace(/\bMIXED-MASTER ONLY\b/gi, "Full-mix audio estimate")
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
