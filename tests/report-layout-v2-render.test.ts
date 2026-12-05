@@ -674,6 +674,29 @@ describe("v2 decision and date framing", () => {
 });
 
 
+
+describe("v2 tonal listening-check reconciliation", () => {
+  it("replaces stale key names in human listening checks with the canonical resolver candidates", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "E",
+      mode: "minor",
+      candidates: [
+        { tonic: "E", mode: "minor", score: 0.52 },
+        { tonic: "B", mode: "minor", score: 0.48 },
+      ],
+      reasonCodes: ["LOW_WINDOW_CONSENSUS"],
+    };
+    input.assessment.listeningChecks = [
+      "Compare the mix in both E-minor and D-major tonalities to determine which key best supports the melodic content."
+    ];
+    const checks = reportV2Render.buildHumanListeningChecks(input);
+    expect(checks.join(" ")).toContain("E minor, B minor");
+    expect(checks.join(" ")).not.toContain("D major");
+  });
+});
+
 describe("v2 zero-confidence cover decision context", () => {
   it("keeps the withheld-conclusions statement inside the cover summary's 48-word limit", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
