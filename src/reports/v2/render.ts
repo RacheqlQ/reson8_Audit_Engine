@@ -481,7 +481,7 @@ export type NormalizedMeasuredEnergyPoint={timeSeconds:number;progress:number;en
 export type EnergySurfaceVertex={x:number;y:number;progress:number;energy:number;depth:number};
 export type EnergySurfaceProjectionOptions={
  originX:number;originY:number;scaleX:number;scaleY:number;depthX:number;depthY:number;
- samples?:number;depthRows?:number;depthOffset?:number;ribbonDepth?:number;
+ samples?:number;depthRows?:number;depthOffset?:number;ribbonDepth?:number;terrainProfile?:"ribbon"|"valley";
 };
 function energyQuantile(values:number[],fraction:number):number{
  const sorted=[...values].sort((a,b)=>a-b);
@@ -545,7 +545,7 @@ export function projectEnergySurface(points:Array<{progress:number;energy:number
  };
  const rows:EnergySurfaceVertex[][]=[];
  for(let row=0;row<depthRows;row++){
-  const across=row/(depthRows-1),taper=.5-.5*Math.cos(2*Math.PI*across);
+  const across=row/(depthRows-1),taper=options.terrainProfile==="valley"?(.34+.66*Math.pow(Math.abs(2*across-1),2)):(.5-.5*Math.cos(2*Math.PI*across));
   const z=(options.depthOffset??0)+(options.ribbonDepth??.2)*across;
   const vertices:EnergySurfaceVertex[]=[];
   for(let column=0;column<=samples;column++){
@@ -632,6 +632,7 @@ export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value
  return output;
 }
 export function buildPage8EnergyContourModel(input:AuditReportInput):{
+ durationSeconds:number;
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
  diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null;projectedYRange:[number,number]|null};
  suggested:{sections:Array<{label:string;progress:number;energy:number;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
@@ -705,8 +706,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary="PROPOSED. "+lane+" arrangement hypothesis. Context: "+tempo+"; "+key+". The suggested contour interpolates measured section means only: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". No fixed verse/chorus energy template is imposed. Emotional intent, tension and release are not inferred from RMS; section labels remain provisional.";
+ const summary="PROPOSED. "+lane+" arrangement hypothesis. Context: "+tempo+"; "+key+". The pale terrain is the uploaded master's measured RMS energy across the full track; its height is relative energy, not loudness in LUFS. The darker proposed surface connects the measured mean energy inside each detected section: it is a provisional reading of this song's own arrangement, not an independent target or genre template. Compare ridges and dips against the section strip to see where this recording builds, settles or changes level. A higher ridge means greater measured energy; it does not prove emotion, quality or audience response. Emotional intent is not inferred from RMS. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
+  durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
   diagnostics:{
    sourceField:selectedSource?.field??null,sourceMethod:sourceMethod||"LEGACY_TIMESTAMPED_RMS",
@@ -777,8 +779,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const model=buildPage8EnergyContourModel(input);
  // The chart and its heading are both omitted when measured master energy is absent.
  if(!model.original.available||model.original.points.length<2)return 0;
- const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=128;
- const depthX=-68,depthY=40;
+ const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=54;
+ // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
+ const depthX=-18,depthY=76;
  const project=(progress:number,energy:number,depth:number)=>({
   x:originX+progress*scaleX+depth*depthX,
   y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
@@ -789,14 +792,14 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  };
  const sections=model.suggested.sections;
  const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
- page.drawText(sections.length>=2?"PROPOSED ARRANGEMENT & EMOTIONAL ARC":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
+ page.drawText(sections.length>=2?"PROPOSED ARRANGEMENT & ENERGY CONTOUR":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
  let summaryY=top-23;
  summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
  const titleY=summaryY-summaryLines.length*9-8;
  page.drawText(sections.length>=2?"SECTION FLOW · PROPOSED ENERGY CONTOUR":"MEASURED ENERGY CONTOUR · NO RELIABLE SECTION SEQUENCE",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
  // Open axonometric box: cream floor, left back wall and rear wall.
- const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,.4),br=project(1,0,.4);
- const flTop=project(0,5,0),blTop=project(0,5,.4),brTop=project(1,5,.4);
+ const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.05),br=project(1,0,1.05);
+ const flTop=project(0,5,0),blTop=project(0,5,1.05),brTop=project(1,5,1.05);
  // pdf-lib SVG paths use a local coordinate system with a downward Y axis.
  const drawPath=(points:Array<{x:number;y:number}>,style:Parameters<PDFPage["drawSvgPath"]>[1],close=true)=>{
   if(points.length<2)return;
@@ -809,27 +812,27 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  drawPath([bl,br,brTop,blTop],{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
  // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
  for(let tick=0;tick<=5;tick++){
-  const left=project(0,tick,.2),right=project(1,tick,.2);
+  const left=project(0,tick,.525),right=project(1,tick,.525);
   page.drawLine({start:left,end:right,color:C.line,thickness:.38,opacity:.9});
   const axis=project(0,tick,0);
   page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
   page.drawText(String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
  }
  for(let tick=0;tick<=10;tick++){
-  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,.4);
+  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.05);
   page.drawLine({start:a,end:b,color:C.line,thickness:.32,opacity:.75});
  }
  for(let tick=0;tick<=4;tick++){
-  const depth=tick/4*.4,a=project(0,0,depth),b=project(1,0,depth);
+  const depth=tick/4*1.05,a=project(0,0,depth),b=project(1,0,depth);
   page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.7:.32,opacity:tick===0?.9:.65});
  }
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("Measured energy (0-5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("RMS (0-5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-18,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Surface depth",{x:bl.x-30,y:bl.y+18,size:5.3,font:fonts.bold,color:C.muted});
- const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
+ const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
   page.drawLine({start:{x:point.x,y:point.y-2},end:{x:point.x,y:point.y+2},color:C.muted,thickness:.45});
@@ -837,7 +840,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:8,depthOffset,ribbonDepth});
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:10,depthOffset,ribbonDepth,terrainProfile:"valley"});
+  const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
+  for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
    const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
@@ -877,9 +882,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // The measured master surface is the primary evidence: draw it first at full
  // clarity. A proposed contour is only drawn when a reliable section sequence
  // exists, and is layered on top darker so it cannot be mistaken for measured.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,.4,rgb(150/255,163/255,160/255),.82,false);
+ if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,rgb(150/255,163/255,160/255),.82,false);
  const hasProposed=sections.length>=2&&model.suggested.points.length>=2;
- if(hasProposed)drawSurface(model.suggested.points,.22,.18,C.charcoal,.34,true);
+ if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.charcoal,.34,true);
  // Direct layer labels distinguish the measured envelope from the proposed contour.
  const originalTag={x:originX+scaleX-46,y:originY+scaleY*.32};
  page.drawText("MEASURED",{x:originalTag.x,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
@@ -909,15 +914,22 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const center=(section.startSeconds+section.endSeconds)/(2*duration);
   const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
   const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
-  const anchor=project(center,Math.min(5,peak+.1),.2);
+  const anchor=project(center,Math.min(5,peak+.1),.55);
   const label=section.label;
-  return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,6.1),anchor};
+  const sectionWidth=Math.max(8,(section.endSeconds-section.startSeconds)/duration*scaleX);
+  const naturalWidth=fonts.bold.widthOfTextAtSize(label,6.1);
+  const fontSize=Math.max(3.25,Math.min(6.1,6.1*sectionWidth/Math.max(1,naturalWidth)));
+  return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,fontSize),fontSize,anchor};
  });
- const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,4,4);
+ const labelRows=Math.min(10,Math.max(4,Math.ceil(labelItems.length/4)));
+ const labelRowGap=Math.min(9,Math.max(5.8,58/Math.max(1,labelRows-1)));
+ const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,2,labelRows);
  labelItems.forEach((item,index)=>{
-  const placed=placements[index]!,labelY=flTop.y+10-placed.row*9;
-  page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:C.teal,thickness:.42,opacity:.75});
-  page.drawText(item.label,{x:placed.x,y:labelY,size:6.1,font:fonts.bold,color:C.ink});
+  const placed=placements[index]!,labelY=flTop.y+10-placed.row*labelRowGap;
+  const labelColor=C[getArrangementIdentityColor(item.label,index)];
+  page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:labelColor,thickness:.5,opacity:.9});
+  page.drawRectangle({x:placed.x-2,y:labelY-2,width:item.width+4,height:8,color:C.white,opacity:.94,borderColor:labelColor,borderWidth:.45});
+  page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:labelColor});
  });
  const legendY=originY-27;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
@@ -927,7 +939,15 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText("Proposed (provisional)",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
  }
  page.drawText(normalizePdfText(model.provenance),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
- const tableTitleY=legendY-23;
+ const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
+ const sectionSummary=sections.length?sections.map(section=>section.label).join(" → "):"no reliable section labels were established";
+ const explainer="FOR THIS TRACK ("+timeLabel(duration)+"): measured energy peaks near "+timeLabel(measuredPeak.timeSeconds??0)+". The pale terrain follows the uploaded master across the complete duration; ridge height is relative RMS energy. The darker contour, when present, connects the mean measured energy of the labelled sections ("+sectionSummary+"). Unlabelled spans remain unclassified; the proposed contour is not a genre template or an emotional judgement.";
+ const explainerLines=wrap(explainer,fonts.regular,5.8,width);
+ const explainerY=legendY-23,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
+ page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width,height:explainerHeight,color:rgb(239/255,244/255,242/255),borderColor:C.line,borderWidth:.35});
+ page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
+ explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
+ const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
  page.drawText(normalizePdfText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
@@ -1777,6 +1797,10 @@ export function formatSnapshotTime(seconds:number):string{
  const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
 }
+export function formatArrangementTimelineTime(seconds:number):string{
+ const safe=Math.max(0,Math.round(Number.isFinite(seconds)?seconds:0));
+ return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
+}
 export function formatVocalActivityInterval(startSeconds:number,endSeconds:number):string{
  const start=Math.max(0,Number.isFinite(startSeconds)?startSeconds:0);
  const end=Math.max(start,Number.isFinite(endSeconds)?endSeconds:start);
@@ -1815,6 +1839,22 @@ export function staggerTransitionMarkerRows(positions:number[],minimumSpacing=12
   return row;
  });
 }
+export function resolveArrangementTimelineDuration(input:{
+ declaredDuration?:number|null;
+ energyPoints?:Array<{timeSeconds?:number;time?:number}>;
+ sections?:Array<{endSeconds?:number}>;
+ intervals?:Array<{endSeconds?:number}>;
+ transitions?:Array<{timestampSeconds?:number}>;
+}):number{
+ if(finite(input.declaredDuration)&&input.declaredDuration>0)return input.declaredDuration;
+ const candidates=[
+  ...(input.energyPoints??[]).map(point=>point.timeSeconds??point.time),
+  ...(input.sections??[]).map(section=>section.endSeconds),
+  ...(input.intervals??[]).map(interval=>interval.endSeconds),
+  ...(input.transitions??[]).map(transition=>transition.timestampSeconds)
+ ].filter((value):value is number=>finite(value)&&value>0);
+ return candidates.length?Math.max(...candidates):1;
+}
 export function buildVocalActivityMetricLine(input:{
  transitionsCount:number;coveragePct:number|null;medianRegisterHz:number|null;activeIntervalsCount:number;canonical:boolean;
 }):string{
@@ -1835,7 +1875,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const hasCueEvidence=!hasCanonicalModel&&hasMasterAudio&&hasPersistedVocalCueEvidence(analysis);
   const intervals=hasCueEvidence?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,.55):[];
   const uncertainIntervals=hasCueEvidence?normalizeVocalPhrases(arr(analysis.uncertainActivityIntervals),sections,.55):[];
-  const duration=finite(audio.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:Math.max(1,...sections.map(s=>Number(s.endSeconds)));
+  const duration=resolveArrangementTimelineDuration({declaredDuration:finite(audio.durationSeconds)?Number(audio.durationSeconds):null,energyPoints:buildVocalTimelineEnergyPoints(input),sections,intervals:[...bandProxyIntervals,...intervals,...uncertainIntervals],transitions});
   const presence=hasCanonicalBandProxy?Math.max(0,Math.min(100,Number(canonicalVocalSummary.coverageRatio)*100)):hasCueEvidence&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
   const canonicalRegister=finite(canonicalVocalSummary.medianRegisterHz)&&canonicalVocalSummary.medianRegisterHz>=70&&canonicalVocalSummary.medianRegisterHz<=500?canonicalVocalSummary.medianRegisterHz:null;
   const legacyRegister=finite(analysis.vocalMedianF0Hz)&&analysis.vocalMedianF0Hz>=70&&analysis.vocalMedianF0Hz<=500?analysis.vocalMedianF0Hz:null;
@@ -1857,6 +1897,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
  const sectionY=top-82,sectionH=32;
+ // The neutral base spans the entire decoded track; colored blocks cover only detected sections.
+ page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH-3,color:rgb(231/255,233/255,235/255),borderColor:C.line,borderWidth:.35});
  if(sections.length){
   sections.forEach((section,index)=>{
    const start=Math.max(0,Number(section.startSeconds)),end=Math.min(duration,Number(section.endSeconds));
@@ -1955,7 +1997,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(label,{x:labelCenter-tw/2,y:sectionY-7,size:3.4,font:fonts.regular,color:C.muted});
  });
  page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
- const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
+ const endLabel=formatArrangementTimelineTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
  page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  // No timestamped series: omit the waveform and its redundant note; no placeholder is rendered.
  // One compact, fixed-order legend row; only section types present in this track are shown.
@@ -1974,23 +2016,27 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:4.5,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=13,guideColWidth=barWidth/guideCols;
+ const guideY=top-122,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(13,112/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
-  page.drawText("SECTION",{x:gx+9,y:hy,size:5.2,font:fonts.bold,color:C.muted});
-  page.drawText("START–END",{x:gx+112,y:hy,size:5.2,font:fonts.bold,color:C.muted});
-  page.drawText("DURATION",{x:gx+194,y:hy,size:5.2,font:fonts.bold,color:C.muted});
+  const headerSize=Math.max(2.8,Math.min(5.2,guideRowHeight*.62));
+  page.drawText("SECTION",{x:gx+9,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+  page.drawText("START–END",{x:gx+112,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
+  page.drawText("DURATION",{x:gx+194,y:hy,size:headerSize,font:fonts.bold,color:C.muted});
  }
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
-  const start=Number(section.startSeconds),end=Number(section.endSeconds),durationLabel=formatSnapshotTime(Math.max(0,end-start));
+  const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
   const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  page.drawText(String(section.label??"Section "+(index+1))+" · "+confidence,{x:gx+9,y:gy,size:6.6,font:fonts.bold,color:C.ink});
+  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence;
+  const guideLabelSize=Math.max(3.5,Math.min(6.6,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,6.6))*6.6));
+  page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
-  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:5.8,font:fonts.regular,color:C.muted});
-  page.drawText(durationLabel,{x:gx+194,y:gy,size:5.8,font:fonts.regular,color:C.muted});
+  const timeSize=Math.max(2.8,Math.min(5.8,guideRowHeight*.68));
+  page.drawText(formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
+  page.drawText(durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
  page.drawText("VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:4.6,font:fonts.bold,color:C.label});

@@ -23,6 +23,16 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(fallback.diagnostics.projectedHeightVariance).toBeGreaterThan(100);
   });
 
+  it("keeps the Page 8 time axis at the full decoded master duration after the last RMS sample", () => {
+    const input=structuredClone(humanNaturePage8ContractInput);
+    const lastSample=Math.max(...(input.sonicDna.vocalArrangementAnalysis.energyOverTime??[]).map(point=>point.timeSeconds));
+    input.sonicDna.durationSeconds=lastSample+12.5;
+    const model=buildPage8EnergyContourModel(input);
+    expect(model.durationSeconds).toBe(lastSample+12.5);
+    expect(model.original.points.at(-1)!.progress).toBeLessThan(1);
+    expect(model.original.points.at(-1)!.timeSeconds).toBeLessThan(model.durationSeconds);
+  });
+
   it("uses p5/p95 percentile scaling so digital-silence outliers cannot flatten the master contour", () => {
     const values = Array.from({ length: 101 }, (_, index) => ({
       timeSeconds: index * 0.5,
@@ -165,6 +175,30 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(surface.rows[3]![100]!.y).not.toBe(80 + surface.rows[3]![100]!.energy * 14);
     const projectedRibbonDepth=Math.hypot(surface.rows[7]![100]!.x-surface.rows[0]![100]!.x,surface.rows[7]![100]!.y-surface.rows[0]![100]!.y);
     expect(projectedRibbonDepth).toBeGreaterThan(6);
+  });
+
+  it("projects the page 8 energy contour as a top-down valley with raised shoulders", () => {
+    const series = Array.from({ length: 201 }, (_, index) => ({
+      progress: index / 200,
+      energy: 1.2 + 2.8 * Math.exp(-1 * (((index / 200 - 0.72) / 0.12) ** 2)),
+    }));
+    const surface = projectEnergySurface(series, {
+      originX: 100, originY: 80, scaleX: 400, scaleY: 54,
+      depthX: -18, depthY: 76, samples: 200, depthRows: 10,
+      ribbonDepth: 1.05, terrainProfile: "valley",
+    });
+    expect(surface.rows).toHaveLength(10);
+    const edge = surface.rows[0]![100]!.energy;
+    const valleyFloor = surface.rows[4]![100]!.energy;
+    const farEdge = surface.rows[9]![100]!.energy;
+    expect(edge).toBeGreaterThan(valleyFloor);
+    expect(farEdge).toBeGreaterThan(valleyFloor);
+    expect(surface.rows[4]![144]!.energy).toBeGreaterThan(valleyFloor);
+    const depthVector = {
+      x: surface.rows[9]![100]!.x - surface.rows[0]![100]!.x,
+      y: surface.rows[9]![100]!.y - surface.rows[0]![100]!.y,
+    };
+    expect(Math.abs(depthVector.y)).toBeGreaterThan(Math.abs(depthVector.x) * 2);
   });
 
   it("computes adjacent-section transition retention and end retention from measured energy only", () => {

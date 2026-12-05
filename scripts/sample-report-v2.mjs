@@ -150,7 +150,7 @@ if(humanNatureFullPage8.includes("strong platform consensus")||humanNatureFullPa
 const normalizedHumanNatureFullPage10=humanNatureFullPage10.toLowerCase();
 if(!normalizedHumanNatureFullPage10.includes("measurement status and source limits")||!normalizedHumanNatureFullPage10.includes("measurement source status"))throw new Error("Page 10 must render measurement provenance and source-limit content rather than a blank narrative page.");
 if(!humanNatureFullPage2.includes("Recording code")||!humanNatureFullPage2.includes("Unconfirmed")||!humanNatureFullPage9.includes("CATALOGUE IDENTITY COVERAGE")||!humanNatureFullPage9.includes("No cross-checked ISRC is present")||humanNatureFullPage9.includes("A cross-checked ISRC is present")||humanNatureFullPage9.includes("ISRC-ANCHORED"))throw new Error("Page 9 must not claim a verified ISRC when Page 2 marks the recording code unconfirmed.");
-if(!humanNatureFullPage8.includes("PROPOSED ARRANGEMENT & EMOTIONAL ARC")||!humanNatureFullPage8.includes("SECTION FLOW · PROPOSED ENERGY CONTOUR")||!humanNatureFullPage8.includes("Track time (m:ss)")||!humanNatureFullPage8.includes("Measured energy (0-5)")||!humanNatureFullPage8.includes("Surface depth")||!humanNatureFullPage8.includes("Measured from the master")||!humanNatureFullPage8.includes("Proposed (provisional)"))throw new Error("Human Nature Full page 8 is missing the data-driven dual-surface chart, axes or legend.");
+if(!humanNatureFullPage8.includes("PROPOSED ARRANGEMENT & ENERGY CONTOUR")||!humanNatureFullPage8.includes("SECTION FLOW · PROPOSED ENERGY CONTOUR")||!humanNatureFullPage8.includes("Track time (m:ss)")||!humanNatureFullPage8.includes("RMS (0-5)")||!humanNatureFullPage8.includes("Surface depth")||!humanNatureFullPage8.includes("Measured from the master")||!humanNatureFullPage8.includes("Proposed (provisional)"))throw new Error("Human Nature Full page 8 is missing the data-driven dual-surface chart, axes or legend.");
 const philloFullText=execFileSync("pdftotext",["-layout",philloFullFile.pathname,"-"],{encoding:"utf8"});
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
 if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
@@ -192,8 +192,8 @@ if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))
 if(!page4.includes("INFERRED - PROVISIONAL LABELS")||!page4.includes("MIXED-MASTER ONLY")||!page4.includes("human-vocal identity remains unconfirmed"))throw new Error("Page 4 must explicitly qualify arrangement and mixed-master vocal estimates as inferred and provisional.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
 const vocalProvenanceCaption="MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.";
-const normalizedVocalProvenanceText=philloFullText.replace(/\\s+/g," ");
-const normalizedVocalProvenanceCaption=vocalProvenanceCaption.replace(/\\s+/g," ");
+const normalizedVocalProvenanceText=philloFullText.replace(/\s+/g," ");
+const normalizedVocalProvenanceCaption=vocalProvenanceCaption.replace(/\s+/g," ");
 const vocalProvenanceCount=normalizedVocalProvenanceText.split(normalizedVocalProvenanceCaption).length-1;
 if(vocalProvenanceCount<1)throw new Error("The report must state the mixed-master-only provisional analysis mode.");
 if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
@@ -202,7 +202,7 @@ if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unh
 if(/Not supplied/i.test(page9)||/Not supplied|NOT AVAILABLE/i.test(page11))throw new Error("Page 9 or Page 11 contains a placeholder or unavailable status despite populated proposal content.");
 if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
-if(/PROPOSED ARRANGEMENT & EMOTIONAL ARC|SECTION FLOW/.test(page8))throw new Error("Page 8 must omit the chart heading entirely when no timestamped measured master-energy series exists.");
+if(/PROPOSED ARRANGEMENT & ENERGY CONTOUR|SECTION FLOW/.test(page8))throw new Error("Page 8 must omit the chart heading entirely when no timestamped measured master-energy series exists.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE")||!page9.includes("DSP PLAYLIST & PITCH MATRIX"))throw new Error("Page 9 is missing its post-release strategy heading or playlist pitch matrix.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
@@ -237,7 +237,11 @@ for(const pageNumber of [3,8]){
 const page8ContractText=humanNatureFullPage8;
 const requiredLabels=humanNaturePage8ExpectedSections.map(section=>section.label);
 if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8ContractText.includes(label)))throw new Error("The Human Nature page 3/page 8 report text is missing a persisted section label.");
+if(!humanNatureFullPage3.includes("4:08"))throw new Error("Page 3 arrangement timeline does not end at the full decoded master duration.");
 if(!page8ContractText.includes("TRANSITION RETENTION")||!page8ContractText.includes("Best energy-carrying transitions")&&!page8ContractText.includes("No transition met both provisional retention"))throw new Error("Page 8 is missing the measured transition-retention summary.");
 if(/Confirm this item against source records before external outreach|\bCREATIVE ENERGY\b|S1…S9/i.test(page8ContractText)||/^\s*DEPTH\s*$/im.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
-if(!["PROPOSED","MEASURED","Measured energy","Track time","Surface depth"].every(label=>page8ContractText.includes(label)))throw new Error("Page 8 must label both energy surfaces and the measured-energy/time/depth axes.");
+if(!["PROPOSED","MEASURED","RMS (0-5)","Track time","Surface depth"].every(label=>page8ContractText.includes(label)))throw new Error("Page 8 must label both energy surfaces and the measured-energy/time/depth axes.");
+const page8ExplainerText=page8ContractText.replace(/\s+/g," ");
+if(!page8ExplainerText.includes("The pale terrain is the uploaded master's measured RMS energy")||!page8ExplainerText.includes("The darker proposed surface connects the measured mean energy inside each detected section")||!page8ExplainerText.includes("not an independent target or genre template"))throw new Error("Page 8 is missing the explanation connecting measured energy, proposed section means and the observed song.");
+if(!page8ExplainerText.includes("FOR THIS TRACK")||!page8ExplainerText.includes("Unlabelled spans remain unclassified")||!page8ContractText.includes("4:08"))throw new Error("Page 8 must explain this recording below the graphic and label the full decoded duration.");
 process.stdout.write("Human Nature page 3 and page 8: rasterised at 130 dpi; text-box overlap and section-label checks passed.\\n");

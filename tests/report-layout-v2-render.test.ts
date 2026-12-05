@@ -1533,6 +1533,44 @@ describe("proposed arrangement contour visual hierarchy", () => {
 });
 
 
+describe("full-track arrangement time labels",()=>{
+ it("rounds a fractional final second to the decoded track endpoint",()=>{
+  expect(reportV2Render.formatArrangementTimelineTime(247.6)).toBe("4:08");
+  expect(reportV2Render.formatArrangementTimelineTime(240)).toBe("4:00");
+ });
+});
+describe("full-song arrangement timeline duration",()=>{
+ it("uses the decoded master duration when the last RMS sample ends before the song",()=>{
+  expect(reportV2Render.resolveArrangementTimelineDuration({
+   declaredDuration:238.4,
+   energyPoints:[{timeSeconds:237.5}],
+   sections:[{endSeconds:232}],
+   intervals:[{endSeconds:221}],
+   transitions:[{timestampSeconds:230}]
+  })).toBe(238.4);
+ });
+ it("treats decoded master duration as authoritative when stray evidence extends beyond it",()=>{
+  expect(reportV2Render.resolveArrangementTimelineDuration({
+   declaredDuration:238.4,
+   energyPoints:[{timeSeconds:242}],
+   sections:[{endSeconds:241}],
+   intervals:[{endSeconds:244}],
+   transitions:[{timestampSeconds:245}]
+  })).toBe(238.4);
+ });
+ it("falls back to the furthest timestamped evidence when decoded duration is absent",()=>{
+  expect(reportV2Render.resolveArrangementTimelineDuration({
+   energyPoints:[{timeSeconds:180}],
+   sections:[{endSeconds:196}],
+   intervals:[{endSeconds:201}],
+   transitions:[{timestampSeconds:198}]
+  })).toBe(201);
+ });
+ it("uses a safe one-second baseline when no positive duration evidence exists",()=>{
+  expect(reportV2Render.resolveArrangementTimelineDuration({declaredDuration:0,energyPoints:[]})).toBe(1);
+ });
+});
+
 describe("Page 3 canonical vocal and transition metric line", () => {
   it("prints transition count, coverage, median register and active interval count together", () => {
     expect(reportV2Render.buildVocalActivityMetricLine({
