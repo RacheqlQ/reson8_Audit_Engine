@@ -2569,14 +2569,18 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    // Keep the cover concise: the complete evidence and detailed assessment
    // remain on their dedicated pages. A provider's oversized summary must not
    // push the contents list into the footer or create a false PDF failure.
-   const coverSummary=completeCardCopy(summary.replace(/^Executive summary:\s*/,""),65);
+   const identityDisclosure="Album and release date remain unconfirmed pending independent source reconciliation.";
+   const summaryWithoutIdentity=summary.replace(identityDisclosure,"").replace(/^Executive summary:\s*/,"");
+   const coverSummary=completeCardCopy(summaryWithoutIdentity,48);
    // Derive the fallback from the same builder that produced the cover.
    const next=spec.lines?.[3]??buildNextActionLine(input);
-   const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),35);
+   const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),24);
+   const includeIdentityDisclosure=summary.includes(identityDisclosure);
    const summaryTop=metricTop-Math.max(130,metricHeight+20);
    const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
     coverSummary,
-    coverNext
+    coverNext,
+    ...(includeIdentityDisclosure?[identityDisclosure]:[])
    ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
    const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
    const tocTop=Math.min(160,summaryTop-summaryCardHeight-18);
