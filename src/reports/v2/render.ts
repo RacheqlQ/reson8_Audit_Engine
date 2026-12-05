@@ -159,15 +159,15 @@ export function hasHumanVocalReviewConfirmation(value:unknown):boolean{
 }
 export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio:boolean,humanReviewValue?:unknown):string{
  const analysis=rec(analysisValue);
- if(!hasMasterAudio)return "NOT MEASURED · NO UPLOADED MASTER";
- if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED";
+ if(!hasMasterAudio)return "NO MASTER AUDIO";
+ if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCALS DETECTED";
  if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
-  return "HUMAN VOCAL DETECTED · CONFIRMED";
+  return "HUMAN VOCALS DETECTED";
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
-  return "MIXED-MASTER ONLY · PROVISIONAL";
+  return "VOCAL-RANGE ACTIVITY DETECTED";
  if(analysis.vocalConfidenceStatus==="NOT_CALCULATED"||analysis.analysisMode==="NOT_RUN")
-  return "VOCAL ANALYSIS NOT CALCULATED";
- return "HUMAN VOCAL IDENTITY NOT CONFIRMED";
+  return "VOCAL READING UNAVAILABLE";
+ return "LISTENING REVIEW REQUIRED";
 }
 export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=0.4):Array<{startSeconds:number;endSeconds:number;cueContributions?:Record<string,number>;ruleFired?:string}>{
  const source=values.map(value=>rec(value))
@@ -1198,16 +1198,14 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))&&!cueEvidenceAvailable)return "MASTER AUDIO NOT SUPPLIED: Vocal-band activity, register and arrangement metrics are unavailable."; 
  const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
- const activity=humanReviewConfirmed
-  ?"HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED: user review confirms human-vocal presence; mixed-master interval boundaries and register remain provisional."
-  :stemAssistedConfirmed
-   ?"HUMAN VOCAL DETECTED · CONFIRMED: stem-assisted vocal evidence confirms human vocal activity"+(signal.vocalPresencePct!==null?" across "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":".")
-   :cueEvidenceAvailable&&signal.vocalPresencePct!==null
-    ?"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS: Vocal-band activity coverage is "+signal.vocalPresencePct.toFixed(1)+"%; human-vocal identity remains unconfirmed."
-    :"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS: Vocal-band activity was not established from the supplied signal; human-vocal identity remains unconfirmed.";
- const canonicalRegister=canonicalSummary.medianRegisterHz; const registerHz=hasCanonicalModel?finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:null:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=hasCanonicalModel?(Number.isInteger(hz)?String(hz):hz.toFixed(1)):String(Math.round(hz));return stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER: "+formattedHz+" Hz ("+note+").":"INFERRED - PROVISIONAL LABELS: candidate median register estimate is "+formattedHz+" Hz ("+note+"); "+(humanReviewConfirmed?"human-vocal presence is confirmed by user review, but this mixed-master pitch estimate remains provisional.":"mixed-master pitch may be instrumental and human-vocal identity remains unconfirmed.")})():"";
+ const activity=humanReviewConfirmed||stemAssistedConfirmed
+  ?"Human vocals detected"+(signal.vocalPresencePct!==null?" across "+signal.vocalPresencePct.toFixed(1)+"% of analyzed windows.":".")
+  :cueEvidenceAvailable&&signal.vocalPresencePct!==null
+   ?"Vocal-range activity detected across "+signal.vocalPresencePct.toFixed(1)+"% of the recording. Confirm human-vocal identity by listening."
+   :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
+ const canonicalRegister=canonicalSummary.medianRegisterHz; const registerHz=hasCanonicalModel?finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500?canonicalRegister:null:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=hasCanonicalModel?(Number.isInteger(hz)?String(hz):hz.toFixed(1)):String(Math.round(hz));return "Estimated register: "+formattedHz+" Hz ("+note+"). "+(stemAssistedConfirmed||humanReviewConfirmed?"":"This mixed-master pitch estimate may include instrumental energy; confirm by listening.")})():"";
  const activeIntervals=signal.vocalActivityIntervals;
- const phraseLine=activeIntervals.length?"INFERRED - PROVISIONAL LABELS: active mixed-master intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
+ const phraseLine=activeIntervals.length?"Detected activity intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
