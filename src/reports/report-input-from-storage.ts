@@ -31,7 +31,7 @@ export function buildStoredAuditReportInput(input: {
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
     .filter((value): value is string => typeof value === "string");
   const catalogEvents = events.filter((event) => event.event_type === "catalog_ingestion");
-  const metadataSources = catalogEvents.map((event) => ({
+  const metadataSources: JsonRecord[] = catalogEvents.map((event) => ({
     ...record(event.payload),
     status: string(event.status) || "recorded",
   }));
