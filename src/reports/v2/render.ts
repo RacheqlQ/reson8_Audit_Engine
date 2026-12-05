@@ -1217,14 +1217,15 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   const withheld="A&R decision: The available material does not support a track-specific recommendation. Complete the source metadata and listening review before approving positioning, release strategy or campaign investment.";
   return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
  }
- if(supplied&&!/not supplied|not provided|not available|insufficient evidence/i.test(supplied)&&!hasMarketingLifecycleConflict(supplied,marketing.lifecycle))
-  return normalizeTempoKeyCopy(releaseClause+" "+sanitizeExecutiveSummaryIdentityClaims(supplied,input)+" "+signalClause,input,data);
+ // Build the cover summary from canonical report inputs. Provider narrative is
+ // intentionally not reused here because it can carry stale key, vocal or release claims.
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording");
  const albumClause=album&&albumConfirmed?" from "+album:"";
  const genre=str(evidence.genre,"");
+ const tempoLabel=buildCoverTempoLabel(data,input),keyLabel=buildCoverKeyLabel(input,data);
  const audioDetails=[
-  data.tempo.value!==null?"measured tempo "+data.tempo.value+" BPM":null,
-  data.key.value!==null?"audio-derived key "+data.key.value:null,
+  tempoLabel!=="Tempo pending"&&tempoLabel!=="Not measured"?"tempo reading "+tempoLabel:null,
+  keyLabel!=="Key pending"&&keyLabel!=="Not measured"?"key reading "+keyLabel:null,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
