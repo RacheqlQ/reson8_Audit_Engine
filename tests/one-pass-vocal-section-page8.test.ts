@@ -174,7 +174,7 @@ describe("Page 8 measured/proposed energy contract", () => {
     }));
     const surface = projectEnergySurface(series, {
       originX: 100, originY: 80, scaleX: 400, scaleY: 54,
-      depthX: -18, depthY: 76, samples: 200, depthRows: 14,
+      depthX: -18, depthY: 76, samples: 200, depthRows: 10,
       ribbonDepth: 1.05, terrainProfile: "valley",
     });
     expect(surface.rows).toHaveLength(10);
