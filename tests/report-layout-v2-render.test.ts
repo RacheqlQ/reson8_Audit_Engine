@@ -22,7 +22,7 @@ describe("human-vocal report confirmation provenance", () => {
     expect(buildVocalConfirmationLabel({
       analysisMode: "STEM_ASSISTED",
       vocalConfidenceStatus: "CONFIRMED",
-    }, true)).toBe("HUMAN VOCALS DETECTED");
+    }, true)).toBe("HUMAN VOCALS DETECTED · SIGNAL CONFIRMED");
   });
 
   it("does not promote mixed-master cue activity to confirmed human vocals", () => {
