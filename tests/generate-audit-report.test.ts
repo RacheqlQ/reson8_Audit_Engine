@@ -232,6 +232,19 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(context.prompts[1]).toContain("identity, rights or source gaps");
   expect(context.prompts[2]).toContain("before any external pitch");
  });
+
+ it("retains the explicit withheld-conclusions decision when assessment confidence is zero",()=>{
+  const input=structuredClone(ambiguousAudioFixture) as AuditReportInput;
+  input.assessment={...input.assessment,confidence:0,executiveSummary:[
+   "The recording is a 128 BPM high-energy Afrobeats release.",
+   "The track has 24000 streams, strong market demand and high commercial potential.",
+   "Verified 24000 monthly listeners prove the campaign is commercially successful."
+  ].join(" ")};
+  const context=buildArNotesDecisionContext(input);
+  expect(context.summary).toContain("The supplied evidence is insufficient; track-specific conclusions are withheld");
+  expect(context.summary).not.toMatch(/128\\s*BPM|Afrobeats|24000 streams|market demand|commercial potential/i);
+ });
+
  it("splits long A&R Notes summaries into ordered, lossless continuation chunks",()=>{
   const source=Array.from({length:100},(_,index)=>"summary-segment-"+(index+1));
   const chunks=paginateArNotesSummary(source);
