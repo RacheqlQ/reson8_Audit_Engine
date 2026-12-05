@@ -1151,16 +1151,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  if(artistTrackUnresolved)unsafeFieldClaims.push(/\b(?:artist|track)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:artist|track)\b/i);
  const unsafe=(sentence:string)=>/\bfully identified\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
- const fields=unresolved.map(row=>row.field.toLowerCase()).join(", ");
- const details:string[]=[];
- if(albumUnresolved&&releaseUnresolved)details.push("Album and release date remain unconfirmed pending independent source reconciliation.");
- else if(albumUnresolved)details.push("Album attribution remains unconfirmed pending independent source reconciliation.");
- else if(releaseUnresolved)details.push("Release date remains unconfirmed pending independent source reconciliation.");
- if(recordingCodeUnresolved||releaseCodeUnresolved)details.push("Recording and release identifiers remain unconfirmed pending independent source reconciliation.");
- if(labelUnresolved)details.push("Label attribution remains unconfirmed pending independent source reconciliation.");
- if(artistTrackUnresolved)details.push("Artist and track attribution remain unconfirmed pending independent source reconciliation.");
- const disclosure="Recording identity remains unconfirmed: "+fields+" are unavailable, source-returned but not cross-checked, or conflicting.";
- return [disclosure,...details,retained].filter(Boolean).join(" ");
+ return retained;
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
@@ -2672,28 +2663,16 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const metricTop=H-(data.headlineScore!==null?420:320),width=(W-2*M-16)/3;
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
    const summary="Executive summary: "+buildExecutiveSummary(input,data);
-   // Keep the cover concise: the complete evidence and detailed assessment
-   // remain on their dedicated pages. A provider's oversized summary must not
-   // push the contents list into the footer or create a false PDF failure.
-   const identityDisclosure="Album and release date remain unconfirmed pending independent source reconciliation.";
-   const decisionDisclosure="The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
-   const zeroConfidence=finite(rec(input.assessment).confidence)&&Number(rec(input.assessment).confidence)<=0;
-   const summaryWithoutDisclosures=summary.replace(identityDisclosure,"").replace(decisionDisclosure,"").replace(/^Executive summary:\s*/,"");
-   const coverSummary=completeCardCopy(summaryWithoutDisclosures,35);
-   // Keep evidence gates explicit on the cover instead of letting concise-copy
-   // trimming remove a required decision caveat or identity disclosure.
-   const next=spec.lines?.[3]??buildNextActionLine(input);
-   const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),24);
-   const includeIdentityDisclosure=summary.includes(identityDisclosure);
-   const includeDecisionDisclosure=zeroConfidence;
-   const summaryTop=metricTop-Math.max(130,metricHeight+20);
-   const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
-    coverSummary,
-    coverNext,
-    ...(includeDecisionDisclosure?[decisionDisclosure]:[]),
-    ...(includeIdentityDisclosure?[identityDisclosure]:[])
-   ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
-   const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
+    const summaryWithoutLabel=summary.replace(/^Executive summary:\\s*/,"");
+    const coverSummary=completeCardCopy(summaryWithoutLabel,48);
+    const next=spec.lines?.[3]??buildNextActionLine(input);
+    const coverNext=completeCardCopy(next.replace(/^Recommended next step:\\s*/,""),30);
+    const summaryTop=metricTop-Math.max(130,metricHeight+20);
+    const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
+     coverSummary,
+     coverNext
+    ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
+    const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
    const tocTop=Math.min(240,summaryTop-summaryCardHeight-22);
    const tocRowGap=14;
    const tocBottom=tocTop-Math.max(0,rowsPerColumn-1)*tocRowGap;
