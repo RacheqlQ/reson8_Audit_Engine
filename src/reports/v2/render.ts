@@ -792,7 +792,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  };
  const sections=model.suggested.sections;
  const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
- page.drawText(sections.length>=2?"PROPOSED ARRANGEMENT & EMOTIONAL ARC":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
+ page.drawText(sections.length>=2?"PROPOSED ARRANGEMENT & ENERGY CONTOUR":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
  let summaryY=top-23;
  summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
  const titleY=summaryY-summaryLines.length*9-8;
@@ -841,6 +841,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
   const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:10,depthOffset,ribbonDepth,terrainProfile:"valley"});
+  const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
+  for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
    const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
