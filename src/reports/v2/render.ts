@@ -1103,7 +1103,7 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  ].filter(finite).map(Number).filter(value=>value>=40&&value<=220);
  const uniqueCandidates=zeroProminence?[]:[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
  const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- if(!confirmed&&uniqueCandidates.length)lines.push("Alternative tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
+ if(!confirmed&&uniqueCandidates.length)lines.push("Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
  else if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
  else if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
@@ -1111,7 +1111,8 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
   ?"The pulse is consistent across the analysed sections."
   :"The pulse varies across sections; check the half-time and double-time feel against the kick, snare and phrase grid.");
  if(arr(rhythm.beatTimesSeconds??audio.beatTimesSeconds).length)lines.push("A beat guide is available for listening review.");
- if(!confirmed&&candidate!==null)lines.push("Action: tap the pulse against the main drum pattern and confirm the phrase grid before final tempo metadata.");
+ if(!confirmed&&str(rhythm.abstentionReason??verdict.abstention_reason,""))lines.push("The pulse is not stable enough to set release metadata.");
+ if(!confirmed&&candidate!==null)lines.push("Action: tap the pulse against the main drum pattern and review the phrase grid before final tempo metadata.");
  return lines;
 }
 export function buildAnalysisProvenanceLine(input:AuditReportInput):string{
