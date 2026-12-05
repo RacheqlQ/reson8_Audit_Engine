@@ -1822,9 +1822,9 @@ describe("campaign identity reconciliation guard", () => {
     expect(copy).not.toMatch(/RECONCILED release details|confirm the Thriller release date|1982-11-30/i);
     expect(copy).toContain("rights-approved visual assets");
     expect(reportV2Render.sanitizeCampaignIdentityClaims(
-      "Release details remain subject to independent source reconciliation.",
+      "Release details remain subject to independent source review.",
       input,
-    )).toBe("Release details remain subject to independent source reconciliation.");
+    )).toBe("Release details remain subject to independent source review.");
     const absence = reportV2Render.sanitizeCampaignIdentityClaims(
       "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching. A cross-checked ISRC is present and verified.",
       input,
