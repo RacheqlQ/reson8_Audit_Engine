@@ -207,9 +207,9 @@ describe("Phillo evidence guardrails", () => {
     expect(serialized).toContain("B minor");
     expect(serialized).toContain("E minor");
     expect(serialized).toContain("These readings are too close to assign one key.");
-    expect(serialized).toContain("do not support assigning a single key");
+    expect(serialized).not.toContain("do not support assigning a single key");
     expect(serialized).not.toMatch(/legacy harmonic-window|pitch-frequency estimator|bootstrap|runner-up margin/i);
-    expect(serialized).toContain("independent pitch-frequency estimator A major");
+    expect(serialized).not.toContain("independent pitch-frequency estimator A major");
     expect(serialized).not.toContain("D major");
     expect(serialized).not.toContain("reinforce a single key");
   });
