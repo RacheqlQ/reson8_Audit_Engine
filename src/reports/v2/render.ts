@@ -985,8 +985,8 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  page.drawText(label.toUpperCase(),{x:x+24,y:y+28,size:6.5,font:fonts.bold,color:C.label});
  drawWrapped(page,value,x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
-function card(page:PDFPage,x:number,top:number,width:number,title:string,body:string[],fonts:Fonts,opts:{accent?:typeof C.teal;height?:number;provenance?:string;compact?:boolean}={}):number{
- const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=compact?5.8:8.4,bodyLine=compact?6.8:11,bodyGap=compact?1.2:5,provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?5.8:7;
+function card(page:PDFPage,x:number,top:number,width:number,title:string,body:string[],fonts:Fonts,opts:{accent?:typeof C.teal;height?:number;provenance?:string;compact?:boolean;bodyFontSize?:number;bodyLineHeight?:number;bodyGap?:number}={}):number{
+ const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=opts.bodyFontSize??(compact?5.8:8.4),bodyLine=opts.bodyLineHeight??(compact?6.8:11),bodyGap=opts.bodyGap??(compact?1.2:5),provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?5.8:7;
  const bodyW=width-pad*2;
  const chunks=body.map(t=>wrap(t,fonts.regular,bodyFont,bodyW));
  const bodyHeight=chunks.reduce((n,lines)=>n+lines.length*bodyLine+bodyGap,0);
@@ -2171,6 +2171,10 @@ export function snapshotPage3LayoutContract():{
  const overviewTop=vocalBottom-10-8,overviewBottom=overviewTop-overviewHeight;
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
+export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
+ if(title==="Strengths, risks and actions")return {bodyFontSize:6.3,bodyLineHeight:7.4,bodyGap:1.5,chartGap:32};
+ return {bodyFontSize:5.8,bodyLineHeight:6.8,bodyGap:1.2,chartGap:14};
+}
 export function reportChartStartTop(pageNumber:number):number{
  return H-(pageNumber===5?398:380);
 }
@@ -2577,9 +2581,10 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    if(spec.blocks.length){for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance});y-=h+8;}}
    if(spec.lines?.length){
-    const body=spec.lines.filter(Boolean),h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold,compact:spec.title==="Strengths, risks and actions"});
+    const body=spec.lines.filter(Boolean),narrativeLayout=reportNarrativeLayout(spec.title),isDenseStrengthsPage=spec.title==="Strengths, risks and actions";
+    const h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold,compact:isDenseStrengthsPage,bodyFontSize:isDenseStrengthsPage?narrativeLayout.bodyFontSize:undefined,bodyLineHeight:isDenseStrengthsPage?narrativeLayout.bodyLineHeight:undefined,bodyGap:isDenseStrengthsPage?narrativeLayout.bodyGap:undefined});
     if(h>y-95)throw new Error("Report v2 page content exceeds available A4 space: "+spec.title);
-    chartCursor=y-h-14;
+    chartCursor=y-h-narrativeLayout.chartGap;
    }
   }
   const legacyChartSection: Record<string,string> = {
