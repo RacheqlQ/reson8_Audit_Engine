@@ -2617,16 +2617,16 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     ...(includeIdentityDisclosure?[identityDisclosure]:[])
    ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
    const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
-   const tocTop=Math.min(160,summaryTop-summaryCardHeight-18);
-   const tocRowGap=12;
+   const tocTop=Math.min(240,summaryTop-summaryCardHeight-22);
+   const tocRowGap=14;
    const tocBottom=tocTop-Math.max(0,rowsPerColumn-1)*tocRowGap;
    if(tocBottom<58)throw new Error("Cover contents cannot fit below the executive summary without entering the footer.");
-   page.drawText("IN THIS REPORT",{x:M,y:tocTop+13,size:7,font:fonts.bold,color:C.gold});
+   page.drawText("IN THIS REPORT",{x:M,y:tocTop+14,size:7.4,font:fonts.bold,color:C.gold});
    toc.forEach((p,i)=>{
     const col=i<rowsPerColumn?0:1,row=i<rowsPerColumn?i:i-rowsPerColumn;
     const x=M+col*250,y=tocTop-row*tocRowGap;
-    page.drawText(String(i+2).padStart(2,"0"),{x,y,size:6.4,font:fonts.bold,color:C.gold});
-    drawWrapped(page,p.title,x+28,y,205,fonts.regular,6.0,C.ink,6.8);
+    page.drawText(String(i+2).padStart(2,"0"),{x,y,size:6.8,font:fonts.bold,color:C.gold});
+    drawWrapped(page,p.title,x+28,y,205,fonts.regular,6.6,C.ink,7.4);
    });
   }else if(spec.kind==="narrative"){
    let y=H-92;
