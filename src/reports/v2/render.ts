@@ -926,8 +926,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,2,labelRows);
  labelItems.forEach((item,index)=>{
   const placed=placements[index]!,labelY=flTop.y+10-placed.row*labelRowGap;
-  page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:C.teal,thickness:.42,opacity:.75});
-  page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:C.ink});
+  const labelColor=C[getArrangementIdentityColor(item.label,index)];
+  page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:labelColor,thickness:.5,opacity:.9});
+  page.drawRectangle({x:placed.x-2,y:labelY-2,width:item.width+4,height:8,color:C.white,opacity:.94,borderColor:labelColor,borderWidth:.45});
+  page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:labelColor});
  });
  const legendY=originY-27;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
@@ -940,10 +942,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
  const sectionSummary=sections.length?sections.map(section=>section.label).join(" → "):"no reliable section labels were established";
  const explainer="FOR THIS TRACK ("+timeLabel(duration)+"): measured energy peaks near "+timeLabel(measuredPeak.timeSeconds??0)+". The pale terrain follows the uploaded master across the complete duration; ridge height is relative RMS energy. The darker contour, when present, connects the mean measured energy of the labelled sections ("+sectionSummary+"). Unlabelled spans remain unclassified; the proposed contour is not a genre template or an emotional judgement.";
- const explainerLines=wrap(explainer,fonts.regular,5.0,width);
- const explainerY=legendY-21;
- explainerLines.forEach((line,index)=>page.drawText(line,{x,y:explainerY-index*6.2,size:5,font:fonts.regular,color:C.muted}));
- const tableTitleY=explainerY-explainerLines.length*6.2-8;
+ const explainerLines=wrap(explainer,fonts.regular,5.8,width);
+ const explainerY=legendY-23,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
+ page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width,height:explainerHeight,color:rgb(239/255,244/255,242/255),borderColor:C.line,borderWidth:.35});
+ page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
+ explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
+ const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
  page.drawText(normalizePdfText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
@@ -1793,6 +1797,10 @@ export function formatSnapshotTime(seconds:number):string{
  const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
 }
+export function formatArrangementTimelineTime(seconds:number):string{
+ const safe=Math.max(0,Math.round(Number.isFinite(seconds)?seconds:0));
+ return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
+}
 export function formatVocalActivityInterval(startSeconds:number,endSeconds:number):string{
  const start=Math.max(0,Number.isFinite(startSeconds)?startSeconds:0);
  const end=Math.max(start,Number.isFinite(endSeconds)?endSeconds:start);
@@ -1989,7 +1997,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(label,{x:labelCenter-tw/2,y:sectionY-7,size:3.4,font:fonts.regular,color:C.muted});
  });
  page.drawText("0:00",{x:left,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
- const endLabel=formatSnapshotTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
+ const endLabel=formatArrangementTimelineTime(duration),endWidth=fonts.regular.widthOfTextAtSize(endLabel,3.6);
  page.drawText(endLabel,{x:right-endWidth,y:sectionY-7,size:3.6,font:fonts.regular,color:C.muted});
  // No timestamped series: omit the waveform and its redundant note; no placeholder is rendered.
  // One compact, fixed-order legend row; only section types present in this track are shown.
@@ -2019,7 +2027,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  }
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
-  const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatSnapshotTime(Math.max(0,end-start));
+  const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
   const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence;
@@ -2027,7 +2035,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
   const timeSize=Math.max(2.8,Math.min(5.8,guideRowHeight*.68));
-  page.drawText(formatSnapshotTime(start)+"–"+formatSnapshotTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
+  page.drawText(formatArrangementTimelineTime(start)+"–"+formatArrangementTimelineTime(end),{x:gx+112,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
   page.drawText(durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
