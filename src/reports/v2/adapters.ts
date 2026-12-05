@@ -65,6 +65,18 @@ const firstFinite = (source: UnknownRecord | null, keys: string[]): number | nul
 const sourceLine = (source: UnknownRecord | null, fallback: string): string =>
   nonEmpty(source?.evidence) ?? nonEmpty(source?.provenance) ?? fallback;
 
+function withCanonicalTonalKey(audio: UnknownRecord | null, resolution: UnknownRecord | null): UnknownRecord | null {
+  if (!audio) return null;
+  const confirmed = resolution?.status === "CONFIRMED"
+    && nonEmpty(resolution.tonic) !== null
+    && (resolution.mode === "major" || resolution.mode === "minor");
+  return {
+    ...audio,
+    ...(confirmed ? { key: resolution!.tonic, mode: resolution!.mode } : {}),
+    tonalResolution: resolution,
+  };
+}
+
 const MAX_REPORT_SECTIONS = 64;
 const MAX_REPORT_COMPARABLES = 12;
 const MAX_REPORT_MOMENTS = 32;
@@ -189,7 +201,7 @@ export function buildDecisionDimensions(input: AuditReportInput): DecisionDimens
   const audio = record(input.sonicDna);
   const audioHarmonic = record(audio?.harmonicFeatures);
   const audioResolution = record(input.tonalResolution) ?? record(audioHarmonic?.tonalResolution) ?? record(audio?.tonalResolution);
-  const audioWithResolution = audio ? { ...audio, tonalResolution: audioResolution } : null;
+  const audioWithResolution = withCanonicalTonalKey(audio, audioResolution);
   const reconciliation = record(evidence?.reconciliation);
   const conflicts = Array.isArray(reconciliation?.conflicts) ? reconciliation.conflicts : [];
   const reconciledFields = Array.isArray(reconciliation?.reconciledRecordingFields)
@@ -297,12 +309,15 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const tempoConfidence = confidence(tempoConfidenceValue);
   const tempoEvidence = audio ? { ...audio, bpm: tempoBpm, tempoConfidence: tempoConfidenceValue } : null;
   const tempoReliable = isReliableTempo(tempoEvidence as Parameters<typeof isReliableTempo>[0]);
-  const keyConfidence = confidence(audio?.keyConfidence);
+  const rawKeyConfidence = confidence(audio?.keyConfidence);
   const harmonic = record(audio?.harmonicFeatures);
   // AuditReportInput is the persisted report boundary; prefer its explicit
   // resolver payload, then fall back to the Sonic DNA compatibility fields.
   const resolutionValue = record(input.tonalResolution) ?? record(harmonic?.tonalResolution) ?? record(audio?.tonalResolution);
-  const audioWithResolution = audio ? { ...audio, tonalResolution: resolutionValue } : null;
+  const audioWithResolution = withCanonicalTonalKey(audio, resolutionValue);
+  const legacyKeyMatchesResolution = !resolutionValue || resolutionValue.status !== "CONFIRMED"
+    || (audio?.key === resolutionValue.tonic && audio?.mode === resolutionValue.mode);
+  const keyConfidence = legacyKeyMatchesResolution ? rawKeyConfidence : null;
   const keyReliable = isReliableKey(audioWithResolution);
   const tonalResolution = resolutionValue && (resolutionValue.status === "CONFIRMED" || resolutionValue.status === "PROVISIONAL" || resolutionValue.status === "UNAVAILABLE")
     ? resolutionValue as unknown as TonalResolution : null;
@@ -383,7 +398,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
       evidence: (tempoReliable ? "CONFIRMED · voting consensus" : "Unconfirmed · candidate evidence") + " · " + sourceLine(record(audio?.rhythmFeatures), "Uploaded-master tempo evidence"),
     },
     key: {
-      value: keyReliable ? [audio?.key, audio?.mode].filter((part) => typeof part === "string" && part.trim()).join(" ") : null,
+      value: keyReliable ? [audioWithResolution?.key, audioWithResolution?.mode].filter((part) => typeof part === "string" && part.trim()).join(" ") : null,
       confidence: keyConfidence,
       method: methodOf(record(audio?.harmonicFeatures), ["method"]) ?? methodOf(audio, ["keyMethod", "method"]),
       evidence: (keyReliable ? "CONFIRMED · tonal resolver consensus" : "Unconfirmed · tonal candidate evidence") + " · " + sourceLine(record(audio?.harmonicFeatures), "Uploaded-master harmonic evidence"),
