@@ -2170,26 +2170,26 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
  // Reclaimed space is used for concise, chart-specific explanations so the
  // reader can interpret the measured and inferred layers without guessing.
- let explanationY=legendY-12;
- page.drawText("CHART NOTES",{x:left,y:explanationY,size:5.6,font:fonts.bold,color:C.label});
- explanationY-=9;
+ let explanationY=legendY-10;
+ page.drawText("CHART NOTES",{x:left,y:explanationY,size:5.2,font:fonts.bold,color:C.label});
+ explanationY-=7.5;
  const chartNotes=[
   sections.length
-   ? "Section strip: "+sections.length+" inferred sections; transition markers label each detected boundary in chronological order."
-   : "Section strip: no reliable section boundaries were inferred; no fixed structure was substituted.",
+   ? "Sections: "+sections.length+" inferred blocks; markers denote detected boundaries."
+   : "Sections: no reliable boundaries were inferred; no fixed structure was substituted.",
   energyPoints.length>=2
-   ? "Energy trace: measured whole-master RMS is relative to this recording; it is not LUFS, emotion or a quality score."
-   : "Energy trace: no timestamped whole-master RMS series was available for this chart.",
+   ? "Energy: whole-master RMS is relative to this recording, not LUFS, perceived emotion or quality."
+   : "Energy: no timestamped whole-master RMS series was available for this chart.",
   presence!==null
-   ? "Vocal band: "+presence.toFixed(1)+"% of windows show 70–500 Hz activity; mixed-master harmonics may be instrumental, not proof of human voice."
+   ? "Vocal band: "+presence.toFixed(1)+"% activity in 70–500 Hz; mixed-master harmonics may be instrumental."
    : "Vocal band: no reportable 70–500 Hz activity coverage was available.",
   pitch!==null
-   ? "Register: "+pitch.toFixed(1)+" Hz is a candidate median pitch estimate; it does not establish singer identity."
+   ? "Register: "+pitch.toFixed(1)+" Hz is a candidate pitch estimate, not proof of singer identity."
    : "Register: no reportable median pitch estimate was available."
  ];
  for(const note of chartNotes){
-  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,5.2,C.muted,6.2);
-  explanationY-=used+1;
+  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,4.8,C.muted,5.4);
+  explanationY-=used+.5;
  }
 
  // Collision-free, explicitly provisional 70–500 Hz register scale.
