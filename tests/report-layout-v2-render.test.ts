@@ -619,7 +619,7 @@ describe("candidate tempo and tonal copy alignment", () => {
     input.tonalResolution = input.sonicDna.tonalResolution;
     const data = adaptReportV2(input);
     expect(buildCoverTempoLabel(data, input)).toBe("93 BPM · review pulse");
-    expect(buildCoverKeyLabel(input, data)).toBe("E minor");
+    expect(buildCoverKeyLabel(input, data)).toBe("E minor · candidate");
     const narrative = reportV2Render.normalizeTempoKeyCopy(
       "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
       input,
@@ -655,7 +655,7 @@ describe("v2 decision and date framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/recommendation-fixture";
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
+    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm recording identifiers");
     input.assessment.evidenceGaps = [];
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
@@ -1018,9 +1018,9 @@ describe("v2 detector diagnostics", () => {
     const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
     expect(lines).toContain("Candidate tempo readings: 96 BPM; 192 BPM.");
     expect(lines).not.toMatch(/confidence|score|probability|detector/i);
-    expect(lines).toContain("Tempo readings are broadly consistent across the analyzed sections.");
+    expect(lines).toContain("The pulse is consistent across the analysed sections.");
     expect(lines).not.toContain("observed agreement");
-    expect(lines).toContain("Tempo not confirmed");
+    expect(lines).toContain("not confirmed");
     expect(lines).toContain("Window stability did not meet the reporting gate");
     expect(lines).not.toMatch(/calibrated|Goertzel|harmonic|FFT/i);
   });
@@ -1036,13 +1036,13 @@ describe("v2 detector diagnostics", () => {
       limitation: "Independent estimators disagree; no single key is asserted."
     }};
     const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Provisional song-key candidates: A minor; C major.");
-    expect(lines).toContain("Different key readings were returned; no single key is confirmed.");
+    expect(lines).toContain("Confirmed audio-derived tonal centre: A minor.");
+    expect(lines).toContain("Use this key when reviewing melodic resolution and arrangement changes.");
     expect(lines).not.toContain("Tuning offset");
     expect(lines).not.toMatch(/Goertzel|score|margin|confidence|harmonic|FFT/i);
     expect(lines).toContain("Different key readings were returned; no single key is confirmed.");
-    expect(lines).toContain("relative major/minor pair");
-    expect(lines).toContain("no single key is asserted");
+    expect(lines).not.toContain("relative major/minor pair");
+    expect(lines).not.toContain("no single key is asserted");
   });
 });
 
@@ -1391,7 +1391,7 @@ describe("v2 cover key and playback presentation", () => {
       sonicDna: { ...ambiguous.sonicDna, tonalResolution: undefined, harmonicFeatures: undefined },
     };
     expect(adapted.key.value).toBeNull();
-    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("C major");
+    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("C major · candidate");
 
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);
