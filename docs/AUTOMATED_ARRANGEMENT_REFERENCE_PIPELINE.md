@@ -16,19 +16,43 @@ Detector agreement is not human ground truth. Generated arrangement plans, provi
 
 ## Current implementation
 
-- `src/audio/arrangement-reference-pipeline.ts` validates detector output, canonicalizes common section-label variants, reconciles timestamp intervals, records supporting detector IDs/model versions, groups repeated labels, flags disagreements and creates hash-keyed checkpoints.
+- `src/audio/arrangement-reference-pipeline.ts` validates detector output, canonicalizes common section-label variants, reconciles timestamp intervals, records supporting detector IDs/model versions, flags disagreements and creates hash-keyed checkpoints. A repeat group is emitted only when at least two detectors explicitly agree on the same repeat-group ID for at least two section instances; equal labels alone never prove repetition.
 - `scripts/arrangement-reference-batch.mjs` checks the track manifest, explicit internal-evaluation rights, and the exact audio SHA-256 before producing a RAAJ v1 machine-candidate record.
 - Checkpoints are written through a temporary file followed by an atomic rename. A completed track with the same audio hash and pipeline version is skipped on the next run.
 - The existing production arrangement analyzer is not replaced or silently trained from these predictions.
 
 ## Detector adapters
 
-Use two independently implemented local models where practical:
+### All-In-One semantic section adapter
 
-- Primary candidate: All-In-One music structure analysis.
-- Independent comparison: MusicSectionDetection.
+The repository now includes `scripts/arrangement-models/all_in_one_adapter.py`, which calls the documented `allin1_infer.analyze()` API and emits Reson8's detector-prediction JSON. It records the installed package version and selected Harmonix model. The upstream API exposes segment start/end/label but not calibrated per-segment confidence, so the adapter deliberately omits confidence rather than inventing it. All-In-One is trained around the Harmonix structure taxonomy; its labels are useful candidates, not a universal taxonomy for every global musical tradition.
 
-Run both against the exact same audio version. Keep model weights, Python environments, generated intermediate files and audio outside Git. Do not install either model in the Render service or add a paid API.
+Install in a dedicated local Python environment (not Render):
+
+```bash
+python -m pip install "all-in-one-infer @ git+https://github.com/openmirlab/all-in-one-infer.git"
+python scripts/arrangement-models/all_in_one_adapter.py \
+  --audio ./private-reference/audio/TRACK_ID.wav \
+  --output ./private-reference/predictions/TRACK_ID__all-in-one.json \
+  --device auto
+```
+
+Use `--device cpu` when GPU memory or power stability is a concern. The first run downloads model weights to the local model cache; retain that cache between batches. The model performs source separation internally, so it may be resource-intensive on a laptop. Process one track at a time and keep the computer connected to power when available.
+
+### Independent MSAF boundary evidence
+
+The repository also includes `scripts/arrangement-models/msaf_boundary_adapter.py`. It runs MSAF's Foote boundary algorithm with `labels_id=None` and exports only boundary timestamps:
+
+```bash
+python -m pip install msaf
+python scripts/arrangement-models/msaf_boundary_adapter.py \
+  --audio ./private-reference/audio/TRACK_ID.wav \
+  --output ./private-reference/boundaries/TRACK_ID__msaf-foote.json
+```
+
+MSAF output is boundary-only evidence. Its cluster/silence labels must not be mapped to Verse, Chorus, Bridge or other semantic labels. The MSAF artifact is intentionally separate from `predictions.json`; it is not a second semantic detector vote. Do not use MusicSectionDetection as a default commercial pipeline dependency until its model and embedding licenses are confirmed.
+
+Keep model weights, Python environments, generated intermediate files and audio outside Git. Do not install either model in the Render service or add a paid API.
 
 Each adapter must write JSON with this contract:
 
@@ -57,7 +81,7 @@ Each adapter must write JSON with this contract:
 
 A detector adapter must document how its native labels and timestamps are mapped into this contract. If a model does not expose calibrated confidence, omit `confidence`; Reson8 uses a neutral provisional value and does not call it a probability. Unknown native labels must be preserved in adapter logs and mapped to `Section` for review, not guessed into Verse or Chorus.
 
-Combine both detector documents into an array in `predictions.json`. Do not run the same model twice under different detector IDs; detector independence matters.
+The All-In-One adapter writes a single-prediction document that can be passed directly to the batch importer. For multi-detector semantic experiments, combine independent prediction entries into the `predictions` array. Do not run the same model twice under different detector IDs; detector independence matters. MSAF boundary output remains a separate artifact and does not count as a semantic detector vote.
 
 ## One-track command
 
@@ -99,4 +123,4 @@ Do not set a fixed daily schedule. Run whenever power is available. Prefer lossl
 
 ## Current limitations
 
-The TypeScript reconciliation/import/checkpoint layer is implemented. The model-specific Python adapters, pinned model-weight acquisition, dataset-license review, and measured benchmark comparison are not yet wired into this repository. Do not claim automatic model inference or benchmark accuracy until those steps have been executed and recorded. No Render, worker, deployment, or environment changes are part of this workflow.
+The TypeScript reconciliation/import/checkpoint layer and two local Python adapters are present. The adapters have not yet been executed against real audio in this workflow; model installation, model-weight acquisition, hardware/runtime suitability, dataset-license review, and measured benchmark comparison remain unverified. No accuracy claim is made. The MSAF boundary output is not yet automatically compared against All-In-One boundaries by a benchmark runner. No Render, worker, deployment, or environment changes are part of this workflow.
