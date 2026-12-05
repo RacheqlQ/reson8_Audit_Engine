@@ -184,6 +184,8 @@ describe("Phillo evidence guardrails", () => {
     };
     const result = sanitizeAssessmentForEvidence(assessment, {
       harmonicFeatures: {
+        windowConsensus: { winner: "A:major", windowCount: 16, observedAgreement: 0.375 },
+        independentEstimator: { key: "A", mode: "major", score: 0.69825 },
         tonalResolution: {
           status: "PROVISIONAL",
           tonic: "B",
@@ -204,6 +206,8 @@ describe("Phillo evidence guardrails", () => {
     expect(serialized).toContain("E minor");
     expect(serialized).toContain("runner-up margin 0.000178");
     expect(serialized).toContain("no key is confirmed");
+    expect(serialized).toContain("legacy harmonic-window consensus A major");
+    expect(serialized).toContain("independent pitch-frequency estimator A major");
     expect(serialized).not.toContain("D major");
     expect(serialized).not.toContain("reinforce a single key");
   });
