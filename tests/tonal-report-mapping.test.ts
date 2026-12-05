@@ -63,7 +63,7 @@ describe("tonal resolution payload-to-report mapping", () => {
     // Legacy adapter values may contain a literal placeholder; it must not mask audio-derived candidates.
     data.key.value = "Not determined";
     expect(buildCoverKeyLabel(reportInput, data)).toBe("C major · candidate");
-    expect(buildRecordingOverviewKeyLabel(data)).toBe("Provisional: C major");
+    expect(buildRecordingOverviewKeyLabel(data)).toBe("C major · candidate");
     const diagnostics = buildKeyDiagnosticLines(reportInput).join(" ");
     expect(diagnostics).toContain("Candidate song key: C major.");
     expect(diagnostics).toContain("Action: compare the melody and bass movement");
