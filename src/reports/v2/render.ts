@@ -2142,7 +2142,10 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
   });
  }else page.drawText(hasMasterAudio?"No vocal-band proxy or cue-supported intervals detected; presence remains undetermined.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
- page.drawText("MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",{x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
+ page.drawText(confirmedHumanVocal
+  ?"HUMAN VOCAL DETECTED · CONFIRMED. Teal ribbon = stem-assisted human-vocal intervals; mixed-master overlays are not used as identity proof."
+  :"MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.",
+  {x:left,y:laneY-14,size:3.6,font:fonts.italic,color:C.muted});
  const legendY=laneY-21;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
   ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
@@ -2161,7 +2164,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
   // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
-  page.drawText("REGISTER ESTIMATE · INFERRED - PROVISIONAL LABELS",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
+  page.drawText(confirmedHumanVocal?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE · INFERRED - PROVISIONAL LABELS",{x:left,y:registerBarY+1,size:3.8,font:fonts.bold,color:C.label});
   page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
   if(low!==null&&high!==null){
    const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
@@ -2562,14 +2565,17 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const metricTop=H-(data.headlineScore!==null?420:320),width=(W-2*M-16)/3;
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
    const summary=spec.lines?.[2]??("Executive summary: "+buildExecutiveSummary(input,data));
-   // A provider can leave the persisted next-action line out entirely. Derive
-   // the fallback from the same builder that produced the cover so the PDF
-   // never prints a "not supplied" placeholder next to an actual recommendation.
+   // Keep the cover concise: the complete evidence and detailed assessment
+   // remain on their dedicated pages. A provider's oversized summary must not
+   // push the contents list into the footer or create a false PDF failure.
+   const coverSummary=completeCardCopy(summary.replace(/^Executive summary:\s*/,""),65);
+   // Derive the fallback from the same builder that produced the cover.
    const next=spec.lines?.[3]??buildNextActionLine(input);
+   const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),35);
    const summaryTop=metricTop-Math.max(130,metricHeight+20);
    const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
-    summary.replace(/^Executive summary:\s*/,""),
-    next.replace(/^Recommended next step:\s*/,"")
+    coverSummary,
+    coverNext
    ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
    const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
    const tocTop=Math.min(160,summaryTop-summaryCardHeight-18);
