@@ -56,6 +56,13 @@ describe("public report language", () => {
       .toBe("The recording has a tempo of 100 BPM.");
   });
 
+  it("keeps a confirmed tonal finding and removes a stale unconfirmed-key caveat", () => {
+    expect(sanitizePublicReportLines([
+      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "Confirmed song key: A minor."
+    ])).toEqual(["Confirmed song key: A minor."]);
+  });
+
   it("removes claims that directly contradict an explicit evidence limitation", () => {
     const lines = sanitizePublicReportLines([
       "No cross-checked ISRC is present in the supplied records.",
