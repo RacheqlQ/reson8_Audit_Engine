@@ -6,22 +6,25 @@
   <meta name="theme-color" content="#0a0c0f" />
   <title>Reson8 A&R Audit Engine — Intake</title>
   <link rel="stylesheet" href="/styles.css?v=20261129-1" />
+  <link rel="stylesheet" href="/ui-effects.css?v=20261205-1" />
 </head>
 <body>
   <div class="app-shell">
-    <aside class="rail">
+    <aside class="rail" data-sticky-nav>
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">R8</div>
-        <div>
+        <div class="brand-mark" data-tilt aria-hidden="true">R8</div>
+        <div class="brand-copy">
           <strong>RESON8</strong>
           <span>A&R AUDIT ENGINE</span>
         </div>
+        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-controls="primaryNav" aria-expanded="true" title="Collapse sidebar">
+          <span aria-hidden="true">‹</span>
+        </button>
       </div>
 
-      <nav class="nav" aria-label="Primary">
-        <a class="nav-item active" href="#intake"><span>01</span> Intake</a>
-        <a class="nav-item" href="#protocol"><span>02</span> Evidence protocol</a>
-        <a class="nav-item" href="#history"><span>03</span> Audit history</a>
+      <nav class="nav" id="primaryNav" aria-label="Primary">
+        <a class="nav-item active" href="#intake" aria-label="Intake" aria-current="location" title="Intake"><span>01</span><span class="nav-label">Intake</span></a>
+        <a class="nav-item" href="#history" aria-label="Audit history" title="Audit history"><span>02</span><span class="nav-label">Audit history</span></a>
       </nav>
 
       <div class="rail-footer">
@@ -33,8 +36,8 @@
       </div>
     </aside>
 
-    <main class="main">
-      <header class="topbar">
+    <main class="main" tabindex="-1">
+      <header class="topbar" data-spotlight>
         <div>
           <p class="eyebrow">AUDIT / NEW INTAKE</p>
           <h1>Submit a recording for evidence-grade A&R analysis.</h1>
@@ -83,7 +86,7 @@
                 <span id="fileDetails">—</span>
               </div>
             </div>
-            <button class="ghost-btn" id="removeFile" type="button">Remove</button>
+            <button class="ghost-btn" id="removeFile" type="button" data-magnetic>Remove</button>
           </div>
 
           <div class="preflight" id="preflight">
@@ -104,7 +107,7 @@
             <div class="section-heading compact"><div><p class="kicker">DSP / CATALOG</p><h3>Ingest an existing release link</h3></div><span class="limit">Spotify · Apple Music · YouTube · Deezer · Tidal · Audiomack</span></div>
             <div class="catalog-form">
               <label for="catalogUrl">DSP track URLs — one per line, up to 8</label>
-              <div class="catalog-input-row"><textarea id="catalogUrl" rows="4" placeholder="Paste up to 8 track links, one per line&#10;https://open.spotify.com/track/…&#10;https://music.apple.com/…" autocomplete="off" spellcheck="false"></textarea><button id="detectCatalog" type="button" class="ghost-btn">Detect</button></div>
+              <div class="catalog-input-row"><textarea id="catalogUrl" rows="4" placeholder="Paste up to 8 track links, one per line&#10;https://open.spotify.com/track/…&#10;https://music.apple.com/…" autocomplete="off" spellcheck="false"></textarea><button id="detectCatalog" type="button" class="ghost-btn" data-magnetic>Detect</button></div>
               <div class="catalog-platform" id="catalogPlatform">Platform not detected</div>
               <div class="catalog-preview hidden" id="catalogPreview"></div>
               <div class="catalog-source-status hidden" id="catalogSourceStatuses" aria-live="polite"></div>
@@ -133,8 +136,8 @@
               <p>Your private audit key is shown masked. Reveal it only when needed, or copy it securely. It is held in this page's memory only; closing or reloading the page loses it.</p>
               <div class="access-key-display">
                 <code id="accessTokenDisplay" aria-label="Masked private audit key">••••••••••••••••••••••••••••••••</code>
-                <button class="ghost-btn" id="revealAccessTokenButton" type="button" disabled>Reveal</button>
-                <button class="ghost-btn" id="copyAccessTokenButton" type="button" disabled>Copy key</button>
+                <button class="ghost-btn" id="revealAccessTokenButton" type="button" data-magnetic disabled>Reveal</button>
+                <button class="ghost-btn" id="copyAccessTokenButton" type="button" data-magnetic disabled>Copy key</button>
               </div>
               <label for="fullReportAccessKey">Full-report access key · Audit <code id="unlockAuditId">—</code></label>
               <input id="fullReportAccessKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste this audit's private key" />
@@ -167,23 +170,49 @@
             <ol class="pipeline" id="evidenceChain" aria-label="Audit evidence processing pipeline"></ol>
           </div>
 
-          <div class="panel trust-panel">
+          <div class="panel trust-panel" id="trust-rules" data-reveal-group>
             <p class="kicker">TRUST RULES</p>
-            <div class="trust-row"><span class="badge observed">OBSERVED</span><p>Measured directly from the uploaded recording.</p></div>
-            <div class="trust-row"><span class="badge recognized">RECOGNIZED</span><p>Returned by an external identification source.</p></div>
-            <div class="trust-row"><span class="badge reconciled">RECONCILED</span><p>Matched across independent metadata sources.</p></div>
-            <div class="trust-row"><span class="badge inferred">INFERRED</span><p>Interpretation, never presented as measurement.</p></div>
+            <div class="trust-row" data-reveal><span class="badge observed">OBSERVED</span><p>Measured directly from the uploaded recording.</p></div>
+            <div class="trust-row" data-reveal><span class="badge recognized">RECOGNIZED</span><p>Returned by an external identification source.</p></div>
+            <div class="trust-row" data-reveal><span class="badge reconciled">RECONCILED</span><p>Matched across independent metadata sources.</p></div>
+            <div class="trust-row" data-reveal><span class="badge inferred">INFERRED</span><p>Interpretation, never presented as measurement.</p></div>
           </div>
         </aside>
       </section>
 
-      <footer class="footer">
+      <section class="audit-history" id="history" aria-labelledby="historyHeading">
+        <div class="history-heading">
+          <div>
+            <p class="kicker">LOCAL AUDIT LOG</p>
+            <h2 id="historyHeading">Audit history</h2>
+            <p class="history-note" id="historyStorageNote">This list is saved in this browser and shows the latest status seen here. Private report keys are never stored.</p>
+          </div>
+          <div class="history-filter" data-dropdown>
+            <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">
+              <span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b>
+            </button>
+            <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="all">All audits</button></li>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="in-progress">In progress</button></li>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="completed">Completed</button></li>
+              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="failed">Failed</button></li>
+            </ul>
+          </div>
+        </div>
+        <p class="history-empty" id="auditHistoryEmpty">Submitted audits will appear here.</p>
+        <ol class="audit-history-list" id="auditHistoryList" aria-live="polite" aria-relevant="additions text"></ol>
+      </section>
+
+      <footer class="footer" data-reveal>
         <span>Reson8 A&R Audit Engine</span>
         <span>Evidence before opinion.</span>
       </footer>
     </main>
+    <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
   <script src="/app.js?v=20261129-2" type="module"></script>
   <script src="/wave-mesh.js?v=20261202-2" defer></script>
+  <script src="/ui-effects.js?v=20261205-1" type="module" defer></script>
+  <script src="/audit-history.js?v=20261205-1" type="module" defer></script>
 </body>
 </html>
