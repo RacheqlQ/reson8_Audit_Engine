@@ -2170,7 +2170,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  explanationY-=9;
  const chartNotes=[
   sections.length
-   ? "Section strip: "+sections.length+" inferred sections; T1–T"+transitions.length+" mark detected transition boundaries."
+   ? "Section strip: "+sections.length+" inferred sections; transition markers label each detected boundary in chronological order."
    : "Section strip: no reliable section boundaries were inferred; no fixed structure was substituted.",
   energyPoints.length>=2
    ? "Energy trace: measured whole-master RMS is relative to this recording; it is not LUFS, emotion or a quality score."
@@ -2594,16 +2594,21 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    // remain on their dedicated pages. A provider's oversized summary must not
    // push the contents list into the footer or create a false PDF failure.
    const identityDisclosure="Album and release date remain unconfirmed pending independent source reconciliation.";
-   const summaryWithoutIdentity=summary.replace(identityDisclosure,"").replace(/^Executive summary:\s*/,"");
-   const coverSummary=completeCardCopy(summaryWithoutIdentity,48);
-   // Derive the fallback from the same builder that produced the cover.
+   const decisionDisclosure="The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
+   const zeroConfidence=finite(rec(input.assessment).confidence)&&Number(rec(input.assessment).confidence)<=0;
+   const summaryWithoutDisclosures=summary.replace(identityDisclosure,"").replace(decisionDisclosure,"").replace(/^Executive summary:\s*/,"");
+   const coverSummary=completeCardCopy(summaryWithoutDisclosures,35);
+   // Keep evidence gates explicit on the cover instead of letting concise-copy
+   // trimming remove a required decision caveat or identity disclosure.
    const next=spec.lines?.[3]??buildNextActionLine(input);
    const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),24);
    const includeIdentityDisclosure=summary.includes(identityDisclosure);
+   const includeDecisionDisclosure=zeroConfidence;
    const summaryTop=metricTop-Math.max(130,metricHeight+20);
    const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
     coverSummary,
     coverNext,
+    ...(includeDecisionDisclosure?[decisionDisclosure]:[]),
     ...(includeIdentityDisclosure?[identityDisclosure]:[])
    ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
    const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
