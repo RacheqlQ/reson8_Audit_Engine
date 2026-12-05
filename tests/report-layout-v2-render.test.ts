@@ -1137,17 +1137,20 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
   });
 });
 
-describe("v2 loudness metric card sizing", () => {
-  it("keeps multi-reading loudness text compact enough to match the tempo and key cards", () => {
-    const loudness = reportV2Render.metricCardValueLayout("LOUDNESS / SIGNAL");
-    const tempo = reportV2Render.metricCardValueLayout("TEMPO");
-    const key = reportV2Render.metricCardValueLayout("SONG KEY");
-    expect(loudness.fontSize).toBe(7.2);
-    expect(loudness.fontSize).toBeLessThan(tempo.fontSize);
-    expect(loudness.lineHeight).toBe(8.5);
-    expect(loudness.maxLines).toBe(4);
-    expect(loudness.cardHeight).toBe(tempo.cardHeight);
-    expect(loudness.cardHeight).toBe(key.cardHeight);
+describe("Page 3 snapshot hierarchy", () => {
+  it("removes the tempo, key and loudness metric row and key map to prioritise report content", () => {
+    const geometry = reportV2Render.snapshotPage3LayoutContract();
+    expect(geometry.metricHeight).toBe(0);
+    expect(geometry.keyMapHeight).toBe(0);
+    expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
+    expect(geometry.overviewBottom).toBeGreaterThan(300);
+  });
+});
+
+describe("Page 5 chart spacing", () => {
+  it("starts the chart lower to preserve the full text block above it", () => {
+    expect(reportV2Render.reportChartStartTop(5)).toBeLessThan(reportV2Render.reportChartStartTop(4));
+    expect(reportV2Render.reportChartStartTop(5)).toBe(reportV2Render.reportChartStartTop(4) - 18);
   });
 });
 
