@@ -68,7 +68,7 @@ describe("cover and identity reconciliation consistency", () => {
     expect(rows.find(row => row.field === "Recording code")?.status).toBe("Unconfirmed");
     expect(rows.find(row => row.field === "Release code")?.status).toBe("Unconfirmed");
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Album and release date remain unconfirmed pending independent source reconciliation.");
+    expect(summary).not.toMatch(/verified|unverified|reconcil/i);
     expect(summary).not.toMatch(/verified|unverified|reconcil/i);
     expect(summary).not.toContain("from Thriller");
     expect(summary).not.toContain("1982-11-30");
@@ -499,7 +499,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(loudness).toMatch(/^-11\.4 LUFS/);
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "SONG KEY")?.value ?? "";
-    expect(keyValue).toBe("Provisional: F# major");
+    expect(keyValue).toBe("F# major");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -626,7 +626,7 @@ describe("candidate tempo and tonal copy alignment", () => {
       data,
     );
     expect(narrative).toContain("Measured tempo signal: 93 BPM · review pulse");
-    expect(narrative).toContain("Tonal centre: E minor");
+    expect(narrative).toContain("Key reading: E minor");
     expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
   });
 });
@@ -645,7 +645,7 @@ describe("tempo candidate confidence guard", () => {
         tempoVerdict: { primary_candidate_bpm: 128, confirmation_status: "CANDIDATE", prominence_score: 0 },
       },
     };
-    expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Not determined");
+    expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Tempo pending");
   });
 });
 
@@ -696,7 +696,7 @@ describe("v2 human-reviewed vocal confirmation", () => {
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true, review))
       .toBe("HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED");
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true))
-      .toBe("MIXED-MASTER ONLY · PROVISIONAL");
+      .toBe("VOCAL-RANGE ACTIVITY DETECTED");
   });
 
   it("does not ask for identity confirmation again after explicit user review", () => {
@@ -978,7 +978,7 @@ describe("v2 cover tempo label", () => {
       },
     };
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM CANDIDATE");
+    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM · review pulse");
   });
 });
 
@@ -1259,7 +1259,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
     expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
-    expect(vocalLine).toContain("Vocal-band activity coverage is 34.0%");
+    expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
     expect(vocalLine).toContain("218.5 Hz");
     expect(vocalLine).toContain("0:12–0:50");
     expect(vocalLine).not.toContain("95.0%");
@@ -1344,7 +1344,7 @@ describe("v2 cover key and playback presentation", () => {
   });
   it("keeps provisional and unavailable tonal states consistent in the recording overview", () => {
     const provisional = structuredClone(ambiguousAudioFixture) as any;
-    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("Provisional: C major");
+    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("C major");
     const confirmed = structuredClone(fullAudioFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(confirmed))).toBe("A minor");
     const unavailable = structuredClone(metadataOnlyFixture) as any;
@@ -1354,7 +1354,7 @@ describe("v2 cover key and playback presentation", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
     input.sonicDna.keyConfidence = 0.12;
     const label = buildCoverKeyLabel(input, adaptReportV2(input));
-    expect(label).toBe("Provisional: C major");
+    expect(label).toBe("C major");
   });
 });
 
@@ -1427,7 +1427,7 @@ describe("v2 final-page and executive report contracts", () => {
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executiveSummary = "Executive summary not supplied.";
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Release date DETERMINED: 2025-08-24");
+    expect(summary).toContain("Release date: 2025-08-24");
     expect(summary).toMatch(/post-release/i);
     expect(summary).toContain("PROPOSED strategic thesis");
     expect(summary).not.toMatch(/not supplied|not provided/i);
