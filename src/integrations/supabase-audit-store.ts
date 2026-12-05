@@ -13,6 +13,7 @@ import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
+import { buildStoredAuditReportInput } from "../reports/report-input-from-storage.js";
 import { ensurePdfReport, isPdf } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
@@ -174,18 +175,34 @@ export function createSupabaseAuditStore(
     }
   };
   const readAuditReportPayload = async (jobId: string): Promise<unknown | null> => {
-    const { data, error } = await admin.from("audit_events")
-      .select("payload")
+    const { data: events, error: eventsError } = await admin.from("audit_events")
+      .select("event_type,status,payload,created_at")
       .eq("audit_job_id", jobId)
-      .eq("event_type", "report_generated")
-      .order("created_at", { ascending: false })
-      .limit(20);
-    if (error) throw new Error(`Unable to read audit report payload: ${error.message}`);
-    for (const event of data ?? []) {
+      .order("created_at", { ascending: true });
+    if (eventsError) throw new Error(`Unable to read audit report payload: ${eventsError.message}`);
+    for (const event of [...(events ?? [])].reverse()) {
       const payload = event.payload as Record<string, unknown> | null;
       if (payload && payload.reportInput) return payload.reportInput;
     }
-    return null;
+    const sampleReportExists=(events??[]).some((event)=>{
+      const payload=event.payload as Record<string,unknown>|null;
+      return event.event_type==="report_generated"&&payload?.tier==="sample";
+    });
+    if(!sampleReportExists)return null;
+    const [jobResult,dnaResult,assessmentResult]=await Promise.all([
+      admin.from("audit_jobs").select("*").eq("id",jobId).maybeSingle(),
+      admin.from("sonic_dna").select("*").eq("audit_job_id",jobId).maybeSingle(),
+      admin.from("audit_assessments").select("assessment").eq("audit_job_id",jobId).maybeSingle(),
+    ]);
+    if(jobResult.error)throw new Error(`Unable to rebuild report input from audit job: ${jobResult.error.message}`);
+    if(dnaResult.error)throw new Error(`Unable to rebuild report input from Sonic DNA: ${dnaResult.error.message}`);
+    if(assessmentResult.error)throw new Error(`Unable to rebuild report input from A&R assessment: ${assessmentResult.error.message}`);
+    return buildStoredAuditReportInput({
+      job:jobResult.data as Record<string,unknown>|null,
+      sonicDna:dnaResult.data as Record<string,unknown>|null,
+      assessment:assessmentResult.data as Record<string,unknown>|null,
+      events:(events??[]) as Array<Record<string,unknown>>,
+    });
   };
 
 
