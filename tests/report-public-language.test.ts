@@ -55,7 +55,7 @@ describe("public report language", () => {
 
   it("uses precise technical English for inferred findings and standard terminology", () => {
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
-      .toBe("The section label is inferred and requires review.");
+      .toBe("The section label is a listening guide and requires review.");
     expect(sanitizePublicReportLine("The tonal center is not confirmed."))
       .toBe("The tonal centre is not confirmed.");
     expect(sanitizePublicReportLine("The recording has 100 BPMs."))
