@@ -1137,7 +1137,8 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   return lines;
  }
  if(candidates.length){
-  lines.push("Provisional tonal candidates: "+candidates.map(item=>item.replace(/ \(score /," (score ")).join("; ")+".");
+  lines.push("Candidate key readings: "+candidates.map(item=>item.replace(/ \(score /," (score ")).join("; ")+".");
+  lines.push("Key reading: "+(resolvedLabel||candidates[0].split(" (")[0])+" · candidate.");
   const candidateDiagnostics=records.map(item=>{
    const name=[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ");
    const details=[
@@ -1155,11 +1156,11 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   if(legacyLabel)lines.push("Legacy harmonic-window consensus: "+legacyLabel+(finite(legacy.observedAgreement)?" ("+(Number(legacy.observedAgreement)*100).toFixed(1)+"% agreement across "+(finite(legacy.windowCount)?Number(legacy.windowCount):"unknown")+" windows).":"."));
   if(independentLabel)lines.push("Independent pitch-frequency estimator: "+independentLabel+" (score "+(finite(independent.score)?Number(independent.score).toFixed(3):"not available")+").");
   if((legacyLabel&&legacyLabel!==resolvedLabel)||(independentLabel&&independentLabel!==resolvedLabel)){
-   lines.push("Resolver disagreement: provisional "+(resolvedLabel||candidates[0].split(" (")[0])+" vs legacy/independent "+[legacyLabel,independentLabel].filter(Boolean).join(" / ")+". No key is confirmed.");
+   lines.push("Candidate disagreement: "+(resolvedLabel||candidates[0].split(" (")[0])+" lead vs legacy/independent "+[legacyLabel,independentLabel].filter(Boolean).join(" / ")+". No key is confirmed.");
   }
   const reasons=arr(resolution.reasonCodes).map(value=>str(value,"").toLowerCase().replace(/_/g," ")).filter(Boolean);
-  if(reasons.length)lines.push("Provisional status reasons: "+reasons.join("; ")+".");
-  lines.push("The leading readings are too close to assign one key. Review melodic resolution and bass-root movement against the original master before locking metadata or changing the arrangement.");
+  if(reasons.length)lines.push("Candidate status reasons: "+reasons.join("; ")+".");
+  lines.push("The leading readings are too close to assign one confirmed key. Review melodic resolution and bass-root movement against the original master before locking metadata or changing the arrangement.");
   return lines;
  }
  return ["A stable key could not be established from the recording. Review the melodic centre and bass-root movement by listening before assigning key metadata."];
