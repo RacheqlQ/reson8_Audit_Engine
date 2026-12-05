@@ -185,8 +185,8 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(farEdge).toBeGreaterThan(valleyFloor);
     expect(surface.rows[4]![144]!.energy).toBeGreaterThan(valleyFloor);
     const depthVector = {
-      x: surface.rows[13]![100]!.x - surface.rows[0]![100]!.x,
-      y: surface.rows[13]![100]!.y - surface.rows[0]![100]!.y,
+      x: surface.rows[9]![100]!.x - surface.rows[0]![100]!.x,
+      y: surface.rows[9]![100]!.y - surface.rows[0]![100]!.y,
     };
     expect(Math.abs(depthVector.y)).toBeGreaterThan(Math.abs(depthVector.x) * 2);
   });
