@@ -1084,6 +1084,13 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  if(!confirmed&&candidate!==null)lines.push("Action: tap the pulse against the main drum pattern and confirm the phrase grid before final tempo metadata.");
  return lines;
 }
+export function buildAnalysisProvenanceLine(input:AuditReportInput):string{
+ const sonic=rec(input.sonicDna),raw=rec(sonic.rawFeatures);
+ const analysisVersion=str(sonic.analysisVersion??raw.analysisVersion,"not recorded");
+ const decoderVersion=str(sonic.decoderVersion??raw.decoderVersion,"not recorded for this historical record");
+ return "Sonic DNA analysis version: "+analysisVersion+"; audio decoder version: "+decoderVersion+". Historical records are not assigned a decoder version that was not persisted.";
+}
+
 export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))
   return ["Key analysis requires an uploaded master recording."];
@@ -1742,6 +1749,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :"NOT MEASURED — no uploaded master audio was supplied."),
     ...buildTempoDiagnosticLines(input),
     ...buildKeyDiagnosticLines(input),
+    buildAnalysisProvenanceLine(input),
     ...buildConfirmedAudioEvidenceLines(data),
     ...(hasSubmittedMasterAudio(e,sonic)&&hasAssessmentCopy(buildArrangementGuidanceSummary(input))
       ?["Signal-derived vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
