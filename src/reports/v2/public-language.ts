@@ -42,11 +42,10 @@ export function sanitizePublicReportLine(value: string): string {
     return "Song key not confirmed. The recording did not provide a consistent tonal centre.";
   }
 
-  // These exact data-provenance labels are contractual report disclosures, not
-  // stylistic adjectives. Protect them from the generic "provisional" wording
-  // normalization below, then restore their canonical uppercase spelling.
-  const provisionalDisclosure = "__RESON8_INFERRED_PROVISIONAL__";
-  let result = line.replace(/INFERRED\s*-\s*PROVISIONAL/gi, provisionalDisclosure)
+  // Translate internal confidence/provenance labels into direct reader language.
+  let result = line
+    .replace(/INFERRED\s*-\s*PROVISIONAL(?:\s+LABELS)?/gi, "Listening guide")
+    .replace(/\bMIXED-MASTER ONLY\b/gi, "Full-mix audio estimate")
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
     .replace(/\bNOT ESTABLISHED\b/gi, "PROPOSED")
     .replace(/Market evidence:\s*Insufficient[^.]*\.?/gi, "Market proposition: PROPOSED; no historical commercial performance is asserted.")
@@ -86,7 +85,12 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/keep lane positioning unconfirmed/gi, "Treat the lane as a proposed search direction")
     .replace(/NOT CLEARED/gi, "PENDING RIGHTS CHECKS")
     .replace(/not cleared/gi, "pending rights checks")
-    .replace(/\bunverified\b/gi, "not confirmed")
+    .replace(/\bunverified\b/gi, "pending")
+    .replace(/\bverified\b/gi, "source-backed")
+    .replace(/\breconciled\b/gi, "matched")
+    .replace(/\breconciliation\b/gi, "source review")
+    .replace(/\bDETERMINED\b/gi, "established")
+    .replace(/\bPROVISIONAL\b/gi, "candidate")
     .replace(/\bconfidence\b/gi, "")
     .replace(/\buploaded-master\b/gi, "uploaded recording")
     .replace(/\s*[·•]\s*/g, " · ")
@@ -97,7 +101,7 @@ export function sanitizePublicReportLine(value: string): string {
     .trim();
 
   if (!result || /^[·,;:-]+$/.test(result)) return "";
-  return result.replaceAll(provisionalDisclosure, "INFERRED - PROVISIONAL");
+  return result;
 }
 
 export function sanitizePublicReportLines(lines: string[]): string[] {
