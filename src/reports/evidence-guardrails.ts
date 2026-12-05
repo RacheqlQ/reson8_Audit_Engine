@@ -332,12 +332,15 @@ function stripMismatchedMeasuredNumericClaims(value: unknown, sonicDna: Record<s
   return value;
 }
 
-function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T): T {
+function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T, humanVocalReviewConfirmed=false): T {
+  const replacement=humanVocalReviewConfirmed
+    ?"Human-vocal presence is confirmed by user review; performer identity, singer count and lyrics are not assessed."
+    :"Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       return item.replace(
         /[^.!?]*\b(?:cannot|can't|unable|requires?|needs?|without)\b[^.!?]*\b(?:stem separation|isolated stems?)\b[^.!?]*[.!?]?/gi,
-        "Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.",
+        replacement,
       );
     }
     if (Array.isArray(item)) return item.map(rewrite);
@@ -464,7 +467,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
-  result = sanitizeStemVerificationClaims(result);
+  const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
+    ?result.humanVocalReview as Record<string,unknown>:{};
+  const humanVocalReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
+  result = sanitizeStemVerificationClaims(result,humanVocalReviewConfirmed);
 
   if (hasAlbumConflict(evidence)) {
     result = sanitizeAlbumConflictClaims(result) as T;
