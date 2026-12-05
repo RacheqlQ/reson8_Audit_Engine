@@ -1194,7 +1194,6 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
- const supplied=str(assessment.executiveSummary,"");
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  const release=buildReleaseDateStatus(input);
  const marketing=buildArIntelligence(input).marketingContext;
@@ -1337,14 +1336,21 @@ export function buildCommercialStrategyLines(_input: AuditReportInput): string[]
 
 export function buildPositioningLines(input: AuditReportInput): string[] {
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const positioning=rec(assessment.aAndRPositioning);
  const lines:string[]=[];
- const genre=str(evidence.genre,"");
+ const genre=str(positioning.primaryLane,str(evidence.genre,""));
  if(genre)lines.push("Primary A&R lane: "+genre);
- const hypotheses=arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(Boolean);
- const adjacent=arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
- if(hypotheses.length)lines.push("Positioning directions: "+hypotheses.join("; "));
+ const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(Boolean),str(assessment.laneHypothesis,"")].filter(Boolean);
+ const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
+ if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
  if(adjacent.length)lines.push("Adjacent audience lanes: "+adjacent.join("; "));
- const basis=str(assessment.positioningBasis??assessment.positioningRationale,"");
+ const title=str(evidence.title,"");
+ if(title&&genre){
+  const secondary=adjacent.find(value=>value.toLowerCase()!==genre.toLowerCase());
+  const laneName=secondary?genre+" & "+secondary:genre;
+  lines.push("Campaign platform: "+title+" — The Timeless "+laneName+" Story.");
+ }
+ const basis=str(positioning.rationale??assessment.positioningBasis??assessment.positioningRationale,"");
  if(basis)lines.push("A&R rationale: "+basis);
  return lines;
 }
