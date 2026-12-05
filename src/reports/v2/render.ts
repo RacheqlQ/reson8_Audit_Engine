@@ -1721,11 +1721,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
     paragraph("Arrangement and vocal provenance",
-     buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED"
+     hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)
       ?"Human-vocal presence is confirmed by listening review. Singer identity, singer count and lyrics have not been assessed; section labels and transition timings remain listening guides."
-      :buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCALS DETECTED · SIGNAL CONFIRMED"
+      :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
-       :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes."),
+       :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",buildHumanListeningChecks(input))
