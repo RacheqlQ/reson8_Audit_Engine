@@ -1187,7 +1187,6 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))&&!cueEvidenceAvailable)return "MASTER AUDIO NOT SUPPLIED: Vocal-band activity, register and arrangement metrics are unavailable."; 
  const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
- const confirmedHumanVocal=stemAssistedConfirmed||humanReviewConfirmed;
  const activity=humanReviewConfirmed
   ?"HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED: user review confirms human-vocal presence; mixed-master interval boundaries and register remain provisional."
   :stemAssistedConfirmed
