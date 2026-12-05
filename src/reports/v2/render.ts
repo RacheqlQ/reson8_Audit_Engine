@@ -1199,7 +1199,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const signalClause="Audio and arrangement observations: "+buildArrangementGuidanceSummary(input)+(humanReviewConfirmed
   ?" Human-vocal presence has been confirmed by listening review."
-  :" Vocal-range activity is present in the mixed master; confirm human-vocal identity by listening before assigning a vocal role.");
+  :" Vocal-range activity is present in the full mix; confirm human-vocal identity by listening before assigning a vocal role.");
  if(zeroConfidence){
   const withheld="A&R decision: The available material does not support a track-specific recommendation. Complete the source metadata and listening review before approving positioning, release strategy or campaign investment.";
   return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
@@ -1232,7 +1232,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const presencePct=finite(signal.vocalPresencePct)?signal.vocalPresencePct:finite(vocalForCues.vocalPresencePct)?Number(vocalForCues.vocalPresencePct):null;
  const activity=humanReviewConfirmed||stemAssistedConfirmed
-  ?humanReviewConfirmed?"Human vocals detected · review confirmed."+(presencePct!==null?" Vocal-range activity covers "+presencePct.toFixed(1)+"% of analyzed windows.":""):"Human vocals detected and confirmed by stem-assisted analysis."+(presencePct!==null?" Vocal-range activity covers "+presencePct.toFixed(1)+"% of analyzed windows.":"")
+  ?humanReviewConfirmed?"Human vocals detected · review confirmed."+(presencePct!==null?" Vocal-range activity covers "+presencePct.toFixed(1)+"% of the recording.":""):"Human vocals detected and confirmed by stem-assisted analysis."+(presencePct!==null?" Vocal-range activity covers "+presencePct.toFixed(1)+"% of analyzed windows.":"")
   :cueEvidenceAvailable&&presencePct!==null
    ?"Vocal-range activity detected across "+presencePct.toFixed(1)+"% of the recording. Confirm human-vocal identity by listening."
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
@@ -1507,7 +1507,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  if(humanReviewConfirmed)
   checks.push("human-vocal presence is confirmed by user review. Review the detected phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
  else if(signal.vocalActivityIntervals.length)
-  checks.push("Review the merged vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
+  checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
  if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject the Intro, Verse, Chorus, Bridge and Outro labels against the recording.");
  else checks.push("Confirm the proposed Intro, Verse, Chorus, Bridge and Outro structure by listening to the full master.");
@@ -1763,7 +1763,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ...buildKeyDiagnosticLines(input),
     ...buildConfirmedAudioEvidenceLines(data),
     ...(hasSubmittedMasterAudio(e,sonic)&&hasAssessmentCopy(buildArrangementGuidanceSummary(input))
-      ?["Audio-based vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
+      ?["Vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
     postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
