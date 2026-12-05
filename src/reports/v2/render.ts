@@ -1329,7 +1329,8 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const positioning=rec(assessment.aAndRPositioning);
  const lines:string[]=[];
- const rawGenre=str(positioning.primaryLane,str(evidence.genre,""));
+ const positioningGenre=str(positioning.primaryLane,"");
+ const rawGenre=positioningGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(positioningGenre)?positioningGenre:str(evidence.genre,"");
  const genre=rawGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(rawGenre)?rawGenre:"";
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
