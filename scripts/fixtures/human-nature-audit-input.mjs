@@ -3775,6 +3775,7 @@ export const humanNatureAuditInput = {
     "keyAnalysisFftButterflyCount": 9363456
   },
   "assessment": {
+    "humanVocalReview": { "status": "CONFIRMED", "scope": "human_vocal_presence", "source": "USER_REVIEW" },
     "risks": [
       "Tonal centre is provisional (E minor) with low bootstrap share (0.49) and window agreement (0.125), so key‑dependent processing (e.g., pitch‑shifting) may be unreliable.",
       "Vocal presence is undetermined due to signal‑only diagnostics and lack of stem separation, creating risk for vocal‑centric remix or mastering decisions."
