@@ -39,8 +39,7 @@ export function sanitizePublicReportLine(value: string): string {
   // stylistic adjectives. Protect them from the generic "provisional" wording
   // normalization below, then restore their canonical uppercase spelling.
   const provisionalDisclosure = "__RESON8_INFERRED_PROVISIONAL__";
-  let result = line.replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi, "PROVISIONAL SECTION LABELS")
-    .replace(/INFERRED\s*-\s*PROVISIONAL/gi, provisionalDisclosure)
+  let result = line.replace(/INFERRED\s*-\s*PROVISIONAL/gi, provisionalDisclosure)
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
     .replace(/\bNOT ESTABLISHED\b/gi, "PROPOSED")
     .replace(/Market evidence:\s*Insufficient[^.]*\.?/gi, "Market proposition: PROPOSED; no historical commercial performance is asserted.")
@@ -63,7 +62,6 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bThe recording has\s+(\d+(?:\.\d+)?)\s*BPMs?\.?/gi, "The recording has a tempo of $1 BPM.")
     .replace(/\btonal center\b/gi, "tonal centre")
     .replace(/\bBPMs\b/gi, "BPM")
-    .replace(/\bINFERRED\s*[-–]\s*PROVISIONAL LABELS\b/gi, "PROVISIONAL SECTION LABELS")
     .replace(/\bThe tonal centre:\s*Provisional:\s*([^,.;]+), which may impact downstream tonal compatibility mapping\.?/gi, "The tonal centre is provisional ($1); downstream tonal-compatibility matching should be treated as tentative.")
     .replace(/\bMeasured tempo signal:\s*(\d+(?:\.\d+)?)\s*BPM\s*CANDIDATE\.?/gi, "Tempo estimate: $1 BPM (candidate).")
     .replace(/\bLow-band energy ratio measurements demonstrate a solid foundational weight with a median of\s*([0-9.]+)\s*across the analyzed duration\.?/gi, "The measured low-band energy ratio has a median of $1 across the analysed duration.")
