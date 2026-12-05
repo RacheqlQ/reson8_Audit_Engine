@@ -2164,9 +2164,10 @@ export function snapshotPage3LayoutContract():{
  pageNumber:number;metricHeight:number;keyMapHeight:number;vocalModuleHeight:number;overviewHeight:number;
  vocalTop:number;vocalBottom:number;overviewTop:number;overviewBottom:number;bottomMargin:number;
 }{
- const pageTop=H-92,metricHeight=0,keyMapHeight=0;
+ const pageTop=H-92,metricHeight=0,keyMapHeight=SNAPSHOT_KEY_MAP_HEIGHT;
  const vocalModuleHeight=SNAPSHOT_VOCAL_MODULE_HEIGHT,overviewHeight=SNAPSHOT_OVERVIEW_HEIGHT;
- const vocalTop=pageTop,vocalBottom=vocalTop-vocalModuleHeight;
+ const keyMapTop=pageTop-12;
+ const vocalTop=keyMapTop-keyMapHeight-12,vocalBottom=vocalTop-vocalModuleHeight;
  const overviewTop=vocalBottom-10-8,overviewBottom=overviewTop-overviewHeight;
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
@@ -2174,10 +2175,12 @@ export function reportChartStartTop(pageNumber:number):number{
  return H-(pageNumber===5?398:380);
 }
 function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditReportInput){
- // Page 3 prioritises arrangement and vocal evidence. Tempo, key and loudness
- // remain available in their dedicated technical sections, not in this summary.
+ // Page 3 removes the cramped metric cards but retains the Circle of Fifths
+ // as the dedicated tonal visual and preserves room for arrangement evidence.
  const top=H-92;
  let y=top;
+ const keyMapHeight=drawCircleOfFifths(page,input,data,fonts,y);
+ y-=keyMapHeight+12;
  const vocalHeight=drawVocalArrangementCard(page,y,fonts,input);
  y-=vocalHeight+10;
  const sonic=rec(input.sonicDna),vocal=rec(input.vocalAndSectionPageData??sonic.vocalArrangementAnalysis??sonic.vocalFeatures);
