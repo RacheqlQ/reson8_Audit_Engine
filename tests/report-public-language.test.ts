@@ -32,7 +32,7 @@ describe("public report language", () => {
       "Primary tonal candidates: A minor (score 0.710).",
       "Verify the release title across music platforms."
     ]);
-    expect(lines).toEqual(["Verify the release title across music platforms."]);
+    expect(lines).toEqual(["Check the release title across music platforms."]);
   });
 
   it("replaces raw provider API exceptions and URLs with a safe public explanation", () => {
