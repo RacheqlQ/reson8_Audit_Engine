@@ -667,7 +667,7 @@ describe("v2 decision and date framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
-    expect(buildReleaseFramingLine(input)).toContain("UPCOMING");
+    expect(buildReleaseFramingLine(input)).toContain("Target release date");
     input.generatedAt = "2025-12-01T00:00:00.000Z";
     expect(buildReleaseFramingLine(input)).toContain("POST-RELEASE");
   });
@@ -745,6 +745,27 @@ describe("reader-facing A&R report editorial standard", () => {
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
+  });
+});
+
+
+describe("Human Nature tonal-key report consistency", () => {
+  it("prints both close key readings and the listening action instead of selecting one", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor",
+      candidates: [
+        { tonic: "B", mode: "minor", bootstrapShare: 0.386719, windowAgreement: 0.3125 },
+        { tonic: "E", mode: "minor", bootstrapShare: 0.375, windowAgreement: 0.125 },
+      ],
+      bootstrapShare: 0.386719, windowAgreement: 0.3125, runnerUpMargin: 0.000178,
+    };
+    const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
+    expect(lines).toContain("B minor");
+    expect(lines).toContain("E minor");
+    expect(lines).toContain("too close to assign one key");
+    expect(lines).not.toContain("D major");
+    expect(lines).not.toMatch(/unverified|reconcil|provisional/i);
   });
 });
 
