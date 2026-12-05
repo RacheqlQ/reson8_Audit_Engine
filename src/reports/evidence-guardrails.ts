@@ -404,24 +404,15 @@ function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefin
     ?candidate as Record<string,unknown>:null;
 }
 function provisionalTonalSummary(resolution:Record<string,unknown>):string{
-  const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
-  const describe=(value:unknown):string=>{
-    if(!value||typeof value!=="object"||Array.isArray(value))return "";
-    const item=value as Record<string,unknown>,tonic=typeof item.tonic==="string"?item.tonic:"",mode=typeof item.mode==="string"?item.mode:"";
-    if(!tonic||!mode)return "";
-    const bootstrap=typeof item.bootstrapShare==="number"&&Number.isFinite(item.bootstrapShare)?"; bootstrap "+(item.bootstrapShare*100).toFixed(1)+"%":"";
-    const agreement=typeof item.windowAgreement==="number"&&Number.isFinite(item.windowAgreement)?"; window agreement "+(item.windowAgreement*100).toFixed(1)+"%":"";
-    return tonic+" "+mode+bootstrap+agreement;
-  };
-  const labels=candidates.map(describe).filter(Boolean).slice(0,5);
-  if(!labels.length&&typeof resolution.tonic==="string"&&typeof resolution.mode==="string")labels.push(resolution.tonic+" "+resolution.mode);
-  const percent=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?(value*100).toFixed(1)+"%":"not available";
-  const margin=typeof resolution.runnerUpMargin==="number"&&Number.isFinite(resolution.runnerUpMargin)?resolution.runnerUpMargin.toFixed(6):"not available";
-  return "Competing key readings: "+(labels.join("; ")||"no stable reading")+
-    ". Overall stability: bootstrap "+percent(resolution.bootstrapShare)+
-    ", window agreement "+percent(resolution.windowAgreement)+
-    ", runner-up margin "+margin+
-    ". The readings do not support assigning a single key. Listen for melodic resolution and bass-root movement before locking key metadata or changing the arrangement.";
+ const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
+ const labels=candidates.map(value=>{
+  if(!value||typeof value!=="object"||Array.isArray(value))return "";
+  const item=value as Record<string,unknown>,tonic=typeof item.tonic==="string"?item.tonic:typeof item.key==="string"?item.key:"",mode=typeof item.mode==="string"?item.mode:"";
+  return [tonic,mode].filter(Boolean).join(" ");
+ }).filter(Boolean).slice(0,3);
+ if(!labels.length&&typeof resolution.tonic==="string"&&typeof resolution.mode==="string")labels.push(resolution.tonic+" "+resolution.mode);
+ return "Competing key readings: "+(labels.join("; ")||"no stable reading")+
+  ". These readings are too close to assign one key. Listen for melodic resolution and bass-root movement before setting key metadata or changing the arrangement.";
 }
 
 function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
