@@ -94,9 +94,9 @@ for(const [name,input] of variants){
    }
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
-   if(!normalizedExtracted.includes("Candidate song key: C major."))throw new Error(filename+" failed to retain the provisional audio-derived tonic");
-   if(!normalizedExtracted.includes("Candidate song key: C major."))throw new Error(filename+" failed to retain the provisional candidate list");
-   if(!normalizedExtracted.includes("Tonal windows do not consistently support one candidate.")&&!normalizedExtracted.includes("Relative major/minor ambiguity remains."))throw new Error(filename+" omitted the human-readable tonal disambiguation reason");
+   if(!normalizedExtracted.includes("Competing key readings: C major; A minor."))throw new Error(filename+" failed to retain both competing audio-derived key readings");
+   if(!normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" failed to preserve the key-listening action");
+   if(!normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" omitted the human-readable tonal disambiguation reason");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(tier==="sample"){
@@ -109,9 +109,9 @@ for(const [name,input] of variants){
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){
-   if(!normalizedExtracted.includes("Provisional tonal centre: C major."))throw new Error(filename+" failed to render the provisional tonic");
-   if(!normalizedExtracted.includes("Candidates: C major"))throw new Error(filename+" failed to retain the provisional candidate list");
-   if(!normalizedExtracted.includes("Provisional: C major"))throw new Error(filename+" left the recording overview at Not determined despite provisional tonal evidence");
+   if(!normalizedExtracted.includes("Competing key readings: C major; A minor."))throw new Error(filename+" failed to render the provisional tonic");
+   if(!normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" failed to retain the provisional candidate list");
+   if(!normalizedExtracted.includes("Key pending"))throw new Error(filename+" left the recording overview at Not determined despite provisional tonal evidence");
    if(/KEY\s*\/\s*MODE\s*:\s*N\/D/i.test(normalizedExtracted))throw new Error(filename+" rendered an unexplained key/mode N/D despite candidate evidence");
   }
   if(name==="metadata-only"&&tier==="full"){
