@@ -1570,7 +1570,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const columns=[78,164,128,141],labels=["FIELD","VALUE","STATUS","SOURCE"];
  const sourceName=(value:unknown)=>{
   const key=str(value,"").toLowerCase().replace(/^field source:\s*/,"");
-  const known:Record<string,string>={apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer",reconciled_tracks:"Catalogue records",distributor_record:"Distributor records"};
+  const known:Record<string,string>={apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer",reconciled_tracks:"Catalogue records",distributor_record:"Distributor records",unavailable:"Not supplied","not supplied":"Not supplied"};
   return known[key]??(key?"Supplied records":"Not supplied");
  };
  page.drawRectangle({x,y:top-headerH,width,height:headerH,color:C.charcoal});
@@ -1580,7 +1580,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   const rowTop=top-headerH-index*rowH,rowBottom=rowTop-rowH;
   page.drawRectangle({x,y:rowBottom,width,height:rowH,color:index%2===0?C.white:C.paper,borderColor:C.line,borderWidth:.45});
   const displayStatus=publicIdentityStatusLabel(row.status);
-  const values=[row.field,row.value,displayStatus,sourceName(row.source)],colors=[C.ink,C.ink,row.status==="Conflict"?C.coral:row.status==="Release variant"||row.status==="Hypothesis"?C.amber:row.status==="Cross-checked"||row.status==="DETERMINED"?C.teal:row.status==="Unavailable"?C.muted:C.ink,C.muted];
+  const values=[row.field,sanitizePublicReportLine(row.value)||"Not supplied",displayStatus,sourceName(row.source)],colors=[C.ink,C.ink,row.status==="Conflict"?C.coral:row.status==="Release variant"||row.status==="Hypothesis"?C.amber:row.status==="Cross-checked"||row.status==="DETERMINED"?C.teal:row.status==="Unavailable"?C.muted:C.ink,C.muted];
   let cellX=x;
   values.forEach((value,col)=>{
    const font=col===0||col===2?fonts.bold:fonts.regular,size=col===0?6.2:col===1?6.3:6,maxLines=3,lines=wrap(value||"Not supplied",font,size,columns[col]-14);
@@ -1597,7 +1597,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const recognizedSources=catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean);
  const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No provider response was recorded.";
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
- const platformCoverage=str(e.platformCoverage,"");
+ const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
  const summaryHeight=card(page,M,summaryTop,width,"Catalogue source review",[
   "Sources checked: "+checked,
