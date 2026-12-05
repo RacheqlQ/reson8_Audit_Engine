@@ -985,8 +985,8 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  page.drawText(label.toUpperCase(),{x:x+24,y:y+28,size:6.5,font:fonts.bold,color:C.label});
  drawWrapped(page,value,x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
-function card(page:PDFPage,x:number,top:number,width:number,title:string,body:string[],fonts:Fonts,opts:{accent?:typeof C.teal;height?:number;provenance?:string;compact?:boolean}={}):number{
- const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=compact?5.8:8.4,bodyLine=compact?6.8:11,bodyGap=compact?1.2:5,provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?5.8:7;
+function card(page:PDFPage,x:number,top:number,width:number,title:string,body:string[],fonts:Fonts,opts:{accent?:typeof C.teal;height?:number;provenance?:string;compact?:boolean;bodyFontSize?:number;bodyLineHeight?:number;bodyGap?:number}={}):number{
+ const compact=opts.compact===true,pad=compact?6:12,titleH=compact?9:14,bodyFont=opts.bodyFontSize??(compact?5.8:8.4),bodyLine=opts.bodyLineHeight??(compact?6.8:11),bodyGap=opts.bodyGap??(compact?1.2:5),provenanceFont=compact?5.4:7,provenanceLine=compact?6.2:9,titleFont=compact?5.8:7;
  const bodyW=width-pad*2;
  const chunks=body.map(t=>wrap(t,fonts.regular,bodyFont,bodyW));
  const bodyHeight=chunks.reduce((n,lines)=>n+lines.length*bodyLine+bodyGap,0);
@@ -1539,7 +1539,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    buildNextActionLine(input)
   ]},
   {title:"Identity and source reconciliation",kind:"identity",blocks:[]},
-  {title:"Track snapshot",kind:"snapshot",blocks:metricBlock(data,input),lines:[
+  {title:"Track snapshot",kind:"snapshot",blocks:[],lines:[
    ...(data.structure?["STRUCTURE — "+data.structure.map(s=>s.index+". "+s.label+" ("+s.startSeconds+"–"+s.endSeconds+"s)").join(" | ")]:[]),
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
@@ -2164,17 +2164,25 @@ export function snapshotPage3LayoutContract():{
  pageNumber:number;metricHeight:number;keyMapHeight:number;vocalModuleHeight:number;overviewHeight:number;
  vocalTop:number;vocalBottom:number;overviewTop:number;overviewBottom:number;bottomMargin:number;
 }{
- const pageTop=H-92,metricHeight=SNAPSHOT_METRIC_CARD_HEIGHT,keyMapHeight=SNAPSHOT_KEY_MAP_HEIGHT;
+ const pageTop=H-92,metricHeight=0,keyMapHeight=SNAPSHOT_KEY_MAP_HEIGHT;
  const vocalModuleHeight=SNAPSHOT_VOCAL_MODULE_HEIGHT,overviewHeight=SNAPSHOT_OVERVIEW_HEIGHT;
- const keyMapTop=pageTop-metricHeight-12;
+ const keyMapTop=pageTop-12;
  const vocalTop=keyMapTop-keyMapHeight-12,vocalBottom=vocalTop-vocalModuleHeight;
  const overviewTop=vocalBottom-10-8,overviewBottom=overviewTop-overviewHeight;
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
+export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
+ if(title==="Strengths, risks and actions")return {bodyFontSize:5.9,bodyLineHeight:6.9,bodyGap:1.2,chartGap:15};
+ return {bodyFontSize:5.8,bodyLineHeight:6.8,bodyGap:1.2,chartGap:14};
+}
+export function reportChartStartTop(pageNumber:number):number{
+ return H-(pageNumber===5?398:380);
+}
 function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditReportInput){
- const blocks=metricBlock(data,input),gap=10,width=(W-2*M-gap*2)/3,top=H-92;
- const metricHeight=Math.max(...blocks.map((b)=>drawMetricCard(page,M+blocks.indexOf(b)*(width+gap),top,width,b,fonts)));
- let y=top-metricHeight-12;
+ // Page 3 removes the cramped metric cards but retains the Circle of Fifths
+ // as the dedicated tonal visual and preserves room for arrangement evidence.
+ const top=H-92;
+ let y=top;
  const keyMapHeight=drawCircleOfFifths(page,input,data,fonts,y);
  y-=keyMapHeight+12;
  const vocalHeight=drawVocalArrangementCard(page,y,fonts,input);
@@ -2186,11 +2194,9 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const duration=hasMasterAudio&&finite(sonic.durationSeconds)?sonic.durationSeconds:null;
  const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const sections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),transitions=normalizeTransitions(arrangementTransitionsFrom(vocal),sections);
- const keyRaw=buildCoverKeyLabel(input,data),keyLabel=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:data.key.value!==null?"Confirmed: "+keyRaw:/^Provisional:/i.test(keyRaw)?keyRaw:"Provisional: "+keyRaw; const tempoRaw=buildCoverTempoLabel(data,input).replace(/\s*(?:·\s*)?(?:CANDIDATE|CONFIRMED)$/i,"");
- const tempoLabel=tempoRaw==="Not measured"?"Not measured":tempoRaw==="Not determined"?"Not analysed":tempoRaw+(data.tempo.value===null?" CANDIDATE":" CONFIRMED");
  const vocalStatus=!hasMasterAudio?noMasterLabel:vocal.vocalActivityStatus==="SIGNAL_ACTIVITY_DETECTED"&&presence!==null&&presence>0?"Vocal-like activity detected (inferred)":"Undetermined; not confirmed instrumental";
  const rows:Array<[string,string,string,string]>=[
-  ["Track length",duration===null?noMasterLabel:Math.floor(duration/60)+" min "+Math.round(duration%60)+" sec","Format",hasMasterAudio&&typeof sonic.channels==="number"?(sonic.channels===2?"Stereo":sonic.channels===1?"Mono":sonic.channels+" channels"):noMasterLabel],  ["Song key",keyLabel,"Tempo",tempoLabel],
+  ["Track length",duration===null?noMasterLabel:Math.floor(duration/60)+" min "+Math.round(duration%60)+" sec","Format",hasMasterAudio&&typeof sonic.channels==="number"?(sonic.channels===2?"Stereo":sonic.channels===1?"Mono":sonic.channels+" channels"):noMasterLabel],
   ["Vocals",vocalStatus,"Vocal-like activity",presence===null?noMasterLabel:presence.toFixed(1)+"%"],
   ["Sections",hasMasterAudio?sections.length+" INFERRED":noMasterLabel,"Transitions",hasMasterAudio?transitions.length+" detected":noMasterLabel]
  ];
@@ -2203,7 +2209,11 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
   page.drawText(row[2],{x:M+260,y:yy,size:5.7,font:fonts.regular,color:C.muted});
   drawWrapped(page,row[3],M+334,yy,155,fonts.bold,5.8,C.ink,6.5);
  });
- page.drawText(hasMasterAudio?"Uploaded-master descriptors only; no mastering-readiness or audience conclusion is implied.":"No uploaded master audio supplied; master-derived descriptors are not measured.",{x:M+12,y:bottom+5,size:5.4,font:fonts.italic,color:C.muted});
+ const pageData=adaptReportV2(input);
+ const tempoSummary=hasMasterAudio?buildCoverTempoLabel(pageData,input):"Not measured";
+ const keySummary=hasMasterAudio?buildCoverKeyLabel(input,pageData):"Not measured";
+ page.drawText("Tempo: "+tempoSummary+"  |  Key: "+keySummary,{x:M+12,y:bottom+13,size:5.2,font:fonts.regular,color:C.muted});
+ page.drawText(hasMasterAudio?"Uploaded-master descriptors only; tempo/key status is measured or provisional; no mastering-readiness or audience conclusion is implied.":"No uploaded master audio supplied; master-derived descriptors are not measured.",{x:M+12,y:bottom+5,size:5.1,font:fonts.italic,color:C.muted});
 }
 function drawExecutionMilestoneTrack(page:PDFPage,top:number,fonts:Fonts,labels:string[]):void{
  const required=["Days 1–30","Days 31–60","Days 61–90"],x=M+18,width=W-2*M-36,y=top-22,step=width/3;
@@ -2389,7 +2399,18 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  assertRenderActive(signal);
  const input:AuditReportInput={...source,assessment:sanitizeAssessmentForEvidence(rec(source.assessment),rec(source.sonicDna),rec(source.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
- const pages=buildReportSections(input,data,tier).map(spec=>({...spec,lines:sanitizePublicReportLines(spec.lines??[]),blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence})).filter(block=>!!block.value.trim()||!!block.arrangementBar?.length)})).filter(spec=>spec.kind==="cover"||spec.kind==="identity"||spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||
+ const reportSections=buildReportSections(input,data,tier);
+ // Resolve explicit contradictions across the entire report before rendering any page.
+ // This lets a source-confirmed finding supersede a stale caveat on a different page.
+ const reportCopyCandidates=reportSections.flatMap(spec=>[
+  ...(spec.lines??[]),...spec.blocks.flatMap(block=>[block.value,block.provenance??""])
+ ]);
+ const reportCopySet=new Set(sanitizePublicReportLines(reportCopyCandidates));
+ const pages=reportSections.map(spec=>({...spec,
+  lines:(spec.lines??[]).map(sanitizePublicReportLine).filter(line=>!!line&&reportCopySet.has(line)),
+  blocks:spec.blocks.map(block=>({...block,value:sanitizePublicReportLine(block.value),provenance:sanitizePublicReportLine(block.provenance??"")||(spec.kind==="narrative"?"":"From uploaded recording"),confidence:block.confidence}))
+   .filter(block=>reportCopySet.has(block.value)&&(!!block.value.trim()||!!block.arrangementBar?.length))
+ })).filter(spec=>spec.kind==="cover"||spec.kind==="identity"||spec.kind==="snapshot"||spec.blocks.length>0||!!spec.lines?.some(line=>line.trim())||
   (spec.title==="Comparable lanes and listening references"&&(!!data.sonicAxes||buildPage8EnergyContourModel(input).original.available))),total=pages.length;
  // input.assessment is already the canonical evidence-sanitized assessment at this boundary.
  // Reuse that exact object for source counts and chart rows; re-sanitizing a sanitized
@@ -2416,7 +2437,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  if((tier==="sample"&&pages.length!==6)||(tier==="full"&&pages.length<11))throw new Error("Report section configuration does not match the approved "+tier+" page allocation.");
  for(let index=0;index<pages.length;index++){
   const spec=pages[index],page=pageBase(pdf,tier==="full"&&index===0?"Full A&R report":spec.title,fonts);
-  let chartCursor=H-380;
+  let chartCursor=reportChartStartTop(index+1);
   if(spec.kind==="identity"){
    chartCursor=drawIdentityReconciliation(page,input,fonts);
   }else if(spec.kind==="snapshot"){
@@ -2575,9 +2596,10 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    if(spec.blocks.length){for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance});y-=h+8;}}
    if(spec.lines?.length){
-    const body=spec.lines.filter(Boolean),h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold,compact:spec.title==="Strengths, risks and actions"});
+    const body=spec.lines.filter(Boolean),narrativeLayout=reportNarrativeLayout(spec.title),isDenseStrengthsPage=spec.title==="Strengths, risks and actions";
+    const h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold,compact:isDenseStrengthsPage,bodyFontSize:isDenseStrengthsPage?narrativeLayout.bodyFontSize:undefined,bodyLineHeight:isDenseStrengthsPage?narrativeLayout.bodyLineHeight:undefined,bodyGap:isDenseStrengthsPage?narrativeLayout.bodyGap:undefined});
     if(h>y-95)throw new Error("Report v2 page content exceeds available A4 space: "+spec.title);
-    chartCursor=y-h-14;
+    chartCursor=y-h-narrativeLayout.chartGap;
    }
   }
   const legacyChartSection: Record<string,string> = {

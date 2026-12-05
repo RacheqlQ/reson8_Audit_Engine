@@ -44,7 +44,50 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro."))
       .toBe("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro.");
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
-      .toBe("The section label is possible and should be reviewed.");
+      .toBe("The section label is inferred and requires review.");
+  });
+
+  it("uses precise technical English for inferred findings and standard terminology", () => {
+    expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
+      .toBe("The section label is inferred and requires review.");
+    expect(sanitizePublicReportLine("The tonal center is not confirmed."))
+      .toBe("The tonal centre is not confirmed.");
+    expect(sanitizePublicReportLine("The recording has 100 BPMs."))
+      .toBe("The recording has a tempo of 100 BPM.");
+  });
+
+  it("keeps a confirmed tonal finding and removes a stale unconfirmed-key caveat", () => {
+    expect(sanitizePublicReportLines([
+      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "Confirmed song key: A minor."
+    ])).toEqual(["Confirmed song key: A minor."]);
+  });
+
+  it("rewrites dense assessment phrases into clear technical English", () => {
+    expect(sanitizePublicReportLine("The tonal centre: Provisional: F# major, which may impact downstream tonal compatibility mapping."))
+      .toBe("The tonal centre is provisional (F# major); downstream tonal-compatibility matching should be treated as tentative.");
+    expect(sanitizePublicReportLine("Measured tempo signal: 100 BPM CANDIDATE."))
+      .toBe("Tempo estimate: 100 BPM (candidate).");
+    expect(sanitizePublicReportLine("Low-band energy ratio measurements demonstrate a solid foundational weight with a median of 0.63 across the analyzed duration."))
+      .toBe("The measured low-band energy ratio has a median of 0.63 across the analysed duration.");
+    expect(sanitizePublicReportLine("Release identity and delivery diligence remains open for: isrc, upc, label, album."))
+      .toBe("Release identity and delivery checks remain open for the ISRC, UPC, label and album metadata.");
+  });
+
+  it("removes claims that directly contradict an explicit evidence limitation", () => {
+    const lines = sanitizePublicReportLines([
+      "No cross-checked ISRC is present in the supplied records.",
+      "A cross-checked ISRC is present and verified.",
+      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "Confirmed song key: A minor.",
+      "No uploaded master audio was supplied; master-derived measurements are unavailable.",
+      "Integrated loudness measures -12.4 LUFS."
+    ]);
+    expect(lines).toEqual([
+      "No cross-checked ISRC is present in the supplied records.",
+      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "No uploaded master audio was supplied; master-derived measurements are unavailable."
+    ]);
   });
 
 });

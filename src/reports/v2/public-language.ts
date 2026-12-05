@@ -58,7 +58,15 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bhypothesis\b/gi, "working direction")
     .replace(/\bnot cleared\b/gi, "pending rights checks")
     .replace(/\bharmonic\b/gi, "tonal")
-    .replace(/\bprovisional\b/gi, "possible")
+    .replace(/\bThe section label is provisional and should be reviewed\.?/gi, "The section label is inferred and requires review.")
+    .replace(/\bThe recording has\s+(\d+(?:\.\d+)?)\s*BPMs?\.?/gi, "The recording has a tempo of $1 BPM.")
+    .replace(/\btonal center\b/gi, "tonal centre")
+    .replace(/\bBPMs\b/gi, "BPM")
+    .replace(/\bThe tonal centre:\s*Provisional:\s*([^,.;]+), which may impact downstream tonal compatibility mapping\.?/gi, "The tonal centre is provisional ($1); downstream tonal-compatibility matching should be treated as tentative.")
+    .replace(/\bMeasured tempo signal:\s*(\d+(?:\.\d+)?)\s*BPM\s*CANDIDATE\.?/gi, "Tempo estimate: $1 BPM (candidate).")
+    .replace(/\bLow-band energy ratio measurements demonstrate a solid foundational weight with a median of\s*([0-9.]+)\s*across the analyzed duration\.?/gi, "The measured low-band energy ratio has a median of $1 across the analysed duration.")
+    .replace(/\bRelease identity and delivery diligence remains open for:\s*isrc,\s*upc,\s*label,\s*album\.?/gi, "Release identity and delivery checks remain open for the ISRC, UPC, label and album metadata.")
+    .replace(/\banalyzed\b/gi, "analysed")
     .replace(/\bsegments?\b/gi, "sections")
     .replace(/\btechnical measurements\b/gi, "audio review")
     .replace(/\bintegrated loudness\b/gi, "Integrated loudness")
@@ -85,5 +93,24 @@ export function sanitizePublicReportLine(value: string): string {
 }
 
 export function sanitizePublicReportLines(lines: string[]): string[] {
-  return lines.map(sanitizePublicReportLine).filter(Boolean);
+  const sanitized = lines.map(sanitizePublicReportLine).filter(Boolean);
+  const hasExplicitIsrcAbsence = sanitized.some(line => /no cross-checked ISRC is present|ISRC is unavailable|no ISRC was supplied/i.test(line));
+  const hasUnconfirmedKey = sanitized.some(line => /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line));
+  const hasConfirmedKey = sanitized.some(line => /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line));
+  const hasNoMasterAudio = sanitized.some(line => /no uploaded master audio (?:was )?supplied|master audio (?:was )?not supplied/i.test(line));
+  const hasUnconfirmedReleaseDate = sanitized.some(line => /release date (?:remains )?unconfirmed|release date (?:is )?not source-reconciled/i.test(line));
+  const hasUnavailableGenre = sanitized.some(line => /genre (?:is )?unavailable|no platform genre consensus is asserted/i.test(line));
+  const hasUnconfirmedVocalIdentity = sanitized.some(line => /human-vocal identity remains unconfirmed|vocal identity is unconfirmed|human vocals are not confirmed/i.test(line));
+  return sanitized.filter(line => {
+    if (hasExplicitIsrcAbsence && /cross-checked ISRC is present and verified|ISRC (?:is )?confirmed/i.test(line)) return false;
+    if (hasNoMasterAudio && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
+    if (!hasNoMasterAudio && hasConfirmedKey && /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line)) return false;
+    if (!hasNoMasterAudio && hasUnconfirmedKey && !hasConfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
+    if (hasNoMasterAudio && /\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\d+\s*BPM)\b/i.test(line)) return false;
+    if (hasNoMasterAudio && /vocal-like activity spans|vocal-band activity coverage is|section boundary was detected|arrangement analysis identified/i.test(line)) return false;
+    if (hasUnconfirmedReleaseDate && /release date (?:is )?determined|confirmed release date|verified release date/i.test(line)) return false;
+    if (hasUnavailableGenre && /platform genre consensus (?:is )?(?:confirmed|verified)|genre consensus across platforms/i.test(line)) return false;
+    if (hasUnconfirmedVocalIdentity && /human vocals (?:are )?confirmed|human-vocal presence confirmed|verified singer/i.test(line)) return false;
+    return true;
+  });
 }

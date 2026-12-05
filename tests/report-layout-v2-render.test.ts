@@ -1137,17 +1137,30 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
   });
 });
 
-describe("v2 loudness metric card sizing", () => {
-  it("keeps multi-reading loudness text compact enough to match the tempo and key cards", () => {
-    const loudness = reportV2Render.metricCardValueLayout("LOUDNESS / SIGNAL");
-    const tempo = reportV2Render.metricCardValueLayout("TEMPO");
-    const key = reportV2Render.metricCardValueLayout("SONG KEY");
-    expect(loudness.fontSize).toBe(7.2);
-    expect(loudness.fontSize).toBeLessThan(tempo.fontSize);
-    expect(loudness.lineHeight).toBe(8.5);
-    expect(loudness.maxLines).toBe(4);
-    expect(loudness.cardHeight).toBe(tempo.cardHeight);
-    expect(loudness.cardHeight).toBe(key.cardHeight);
+describe("Page 3 snapshot hierarchy", () => {
+  it("removes the tempo, key and loudness metric cards while retaining the Circle of Fifths visual", () => {
+    const geometry = reportV2Render.snapshotPage3LayoutContract();
+    expect(geometry.metricHeight).toBe(0);
+    expect(geometry.keyMapHeight).toBeGreaterThan(0);
+    expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
+    expect(geometry.overviewBottom).toBeGreaterThan(150);
+  });
+});
+
+describe("Page 5 narrative readability", () => {
+  it("uses larger body type and a wider chart gap for the dense strengths and risks copy", () => {
+    const layout = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
+    expect(layout.bodyFontSize).toBeGreaterThan(5.8);
+    expect(layout.bodyLineHeight).toBeGreaterThan(6.8);
+    expect(layout.chartGap).toBeGreaterThan(14);
+  });
+});
+
+describe("Page 5 chart spacing", () => {
+  it("leaves 1 additional point between the dense text card and its chart", () => {
+    const page5 = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
+    const standard = reportV2Render.reportNarrativeLayout("A&R positioning");
+    expect(page5.chartGap).toBe(standard.chartGap + 1);
   });
 });
 
