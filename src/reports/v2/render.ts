@@ -2238,7 +2238,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   });
  }else page.drawText(hasMasterAudio?"No clear vocal-range activity was detected in the analyzed windows.":noMasterText,{x:laneX+3,y:laneY+6,size:3.8,font:fonts.italic,color:C.muted});
  page.drawText(humanReviewConfirmed
-  ?"HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED. Teal ribbon, register and interval boundaries remain mixed-master signal estimates."
+  ?"HUMAN VOCALS DETECTED · REVIEW CONFIRMED. Timing and register remain estimates; performer identity and singer count are not assessed."
   :stemAssistedConfirmed
    ?"HUMAN VOCAL DETECTED · CONFIRMED. Teal ribbon = stem-assisted human-vocal intervals; mixed-master overlays are not used as identity proof."
    :"Vocal-range activity is measured from the full mix and may include instruments; confirm human-vocal identity by listening before assigning a vocal role.",
