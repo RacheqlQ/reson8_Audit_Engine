@@ -70,10 +70,14 @@ function withCanonicalTonalKey(audio: UnknownRecord | null, resolution: UnknownR
   const confirmed = resolution?.status === "CONFIRMED"
     && nonEmpty(resolution.tonic) !== null
     && (resolution.mode === "major" || resolution.mode === "minor");
+  const harmonic = record(audio.harmonicFeatures);
   return {
     ...audio,
     ...(confirmed ? { key: resolution!.tonic, mode: resolution!.mode } : {}),
     tonalResolution: resolution,
+    ...(Object.keys(harmonic).length
+      ? { harmonicFeatures: { ...harmonic, tonalResolution: resolution } }
+      : {}),
   };
 }
 
