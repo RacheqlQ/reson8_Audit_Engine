@@ -346,6 +346,7 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
   .map(item=>[str(item.tonic??item.key,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
  if(candidates.length)return candidates[0]+" · candidate";
  if(resolution.status==="PROVISIONAL"&&resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode)+" · candidate";
+ if(resolution.status==="UNAVAILABLE")return "Unavailable";
  if(resolution.status==="PROVISIONAL")return "Key pending";
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
  if(resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode);
@@ -367,7 +368,8 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
  if(closeReadings&&labels.length>1)return labels.join(" / ")+" · competing readings";
- if(labels.length)return labels[0]+" · candidate";
+ if(labels.length)return labels[0].replace(/\s*·\s*candidate$/i,"")+" · candidate";
+ if(resolution.status==="UNAVAILABLE")return "Unavailable";
  if(resolution.status==="PROVISIONAL"&&tonic&&mode)return tonic+" "+mode+" · candidate";
  if(resolution.status==="PROVISIONAL")return "Key pending";
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
@@ -444,7 +446,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const keyRaw=buildCoverKeyLabel(input,data);
  const keyBase=keyRaw.replace(/^Confirmed:\s*/i,"").replace(/^(?:Possible|Provisional):\s*/i,"");
  const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":resolution.status==="CONFIRMED"?"CONFIRMED":resolution.status==="PROVISIONAL"||hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":isResolvedKeyLabel(data.key.value)?"CONFIRMED":"NOT ANALYSED";
- const keyDisplay=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\\s*·\\s*candidate$/i,"")+" · candidate":hasMasterAudio?"Not analysed":"Not measured";
+ const keyDisplay=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\s*·\s*candidate$/i,"")+" · candidate":hasMasterAudio?"Not analysed":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
  const measuredLufs=hasMasterAudio?(energyLufs!==undefined?Number(energyLufs):audio.loudnessLufs):null;
@@ -1093,7 +1095,7 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
   finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(audio.bpm)?audio.bpm:null;
  const candidate=zeroProminence||rawCandidate===null||rawCandidate<40||rawCandidate>220?null:rawCandidate;
  const lines:string[]=[];
- if(candidate!==null)lines.push("Tempo reading: "+candidate+" BPM.");
+ if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; not confirmed.");
  else lines.push("A stable tempo reading could not be established from the recording.");
  const candidatePool=[
   ...arr(rhythm.candidateBpms),
@@ -1103,12 +1105,12 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  ].filter(finite).map(Number).filter(value=>value>=40&&value<=220);
  const uniqueCandidates=zeroProminence?[]:[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
  const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- if(!confirmed&&uniqueCandidates.length)lines.push("Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
+ if(!confirmed&&uniqueCandidates.length)lines.push("Alternative tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
  else if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
  else if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
  if(finite(consensus.observedAgreement))lines.push(consensus.observedAgreement>=0.7
-  ?"The pulse is consistent across the analyzed sections."
+  ?"The pulse is consistent across the analysed sections."
   :"The pulse varies across sections; check the half-time and double-time feel against the kick, snare and phrase grid.");
  if(arr(rhythm.beatTimesSeconds??audio.beatTimesSeconds).length)lines.push("A beat guide is available for listening review.");
  if(!confirmed&&candidate!==null)lines.push("Action: tap the pulse against the main drum pattern and confirm the phrase grid before final tempo metadata.");
@@ -1149,7 +1151,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const independentLabel=[str(independent.key,""),str(independent.mode,"")].filter(Boolean).join(" ");
  const lines:string[]=[];
  if(resolution.status==="CONFIRMED"){
-  lines.push("Key reading: "+resolvedLabel+".");
+  lines.push("Confirmed audio-derived tonal centre: "+resolvedLabel+".");
   if(legacyLabel&&legacyLabel!==resolvedLabel)lines.push("Legacy harmonic-window consensus: "+legacyLabel+"; the canonical resolver takes precedence after meeting its confirmation thresholds.");
   if(independentLabel&&independentLabel!==resolvedLabel)lines.push("Independent pitch-frequency estimator: "+independentLabel+" (score "+(finite(independent.score)?Number(independent.score).toFixed(3):"not available")+"); retained as a disagreement diagnostic.");
   lines.push("Use the confirmed tonal centre for metadata and arrangement review.");
@@ -1160,12 +1162,13 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   const agreement=finite(resolution.windowAgreement)?(Number(resolution.windowAgreement)*100).toFixed(1)+"%":"not available";
   const margin=finite(resolution.runnerUpMargin)?Number(resolution.runnerUpMargin).toFixed(6):"not available";
   lines.push("Competing key readings: "+candidates.join("; ")+".");
+  lines.push("These readings are too close to assign one key.");
   lines.push("Key stability: bootstrap "+bootstrap+", window agreement "+agreement+", runner-up margin "+margin+".");
   if(legacyLabel)lines.push("Secondary harmonic-window reading: "+legacyLabel+(finite(legacy.observedAgreement)?" ("+(Number(legacy.observedAgreement)*100).toFixed(1)+"% across "+(finite(legacy.windowCount)?Number(legacy.windowCount):"available")+" windows).":"."));
   if(independentLabel)lines.push("Independent pitch-frequency reading: "+independentLabel+" (score "+(finite(independent.score)?Number(independent.score).toFixed(3):"not available")+").");
   if((legacyLabel&&legacyLabel!==resolvedLabel)||(independentLabel&&independentLabel!==resolvedLabel))
    lines.push("The secondary readings differ from the leading tonal candidates; no single key is assigned.");
-  lines.push("Action: compare melodic resolution and bass-root movement against the original master before locking key metadata or changing the arrangement.");
+  lines.push("Action: listen for melodic resolution and bass-root movement before setting the song key or changing the arrangement.");
   return lines;
  }
  return ["A stable key could not be established from the recording. Review the melodic centre and bass-root movement by listening before assigning key metadata."];
@@ -1253,7 +1256,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
   :cueEvidenceAvailable&&presencePct!==null
    ?"Vocal-range activity detected across "+presencePct.toFixed(1)+"% of the recording. Confirm human-vocal identity by listening."
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
- const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=hasCanonicalRegister?(Number.isInteger(hz)?String(hz):hz.toFixed(1)):String(Math.round(hz));return "Estimated register: "+formattedHz+" Hz ("+note+"). "+(stemAssistedConfirmed||humanReviewConfirmed?"":"This mixed-master pitch estimate may include instrumental energy; confirm by listening.")})():"";
+ const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "Estimated register: "+formattedHz+" Hz ("+note+"). "+(stemAssistedConfirmed||humanReviewConfirmed?"":"This mixed-master pitch estimate may include instrumental energy; confirm by listening.")})():"";
  const activeIntervals=signal.vocalActivityIntervals;
  const phraseLine=activeIntervals.length?"Detected activity intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
@@ -1384,7 +1387,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
  const safeRecommendation=guardedRecommendation&&!/^Recording identity remains unconfirmed:/i.test(guardedRecommendation)?guardedRecommendation:"";
  const safeGap=firstGap?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
- const safeFirstGap=safeGap&&!/^Recording identity remains unconfirmed:/i.test(safeGap)?safeGap:"";
+ const safeFirstGap=safeGap&&!/^Recording identity remains unconfirmed:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,marketing.lifecycle)?safeRecommendation:"";
  const fallback=marketing.lifecycle==="POST_RELEASE"
@@ -1741,10 +1744,10 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    {title:"Production and arrangement guidance",blocks:[
     paragraph("Arrangement and vocal provenance",
      buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCAL DETECTED · USER REVIEW CONFIRMED"
-      ?"MIXED-MASTER ONLY · PROVISIONAL SIGNAL ESTIMATE. HUMAN VOCAL PRESENCE CONFIRMED BY USER REVIEW. Singer identity, singer count, lyric content and exact vocal register remain unassessed; section labels and transition timings remain inferred."
+      ?"Human-vocal presence is confirmed by listening review. Singer identity, singer count and lyrics have not been assessed; section labels and transition timings remain listening guides."
       :buildVocalConfirmationLabel(mergedVocalArrangementSource(input),hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)),rec(input.assessment).humanVocalReview)==="HUMAN VOCALS DETECTED · SIGNAL CONFIRMED"
-       ?"HUMAN VOCAL DETECTED · CONFIRMED. Stem-assisted vocal evidence is confirmed. Section labels and transition timings remain tied to their recorded evidence and should not be inferred from vocal identity alone."
-       :"INFERRED - PROVISIONAL LABELS. MIXED-MASTER ONLY. Section roles and 70–500 Hz vocal-band metrics are provisional mixed-master estimates; human-vocal identity remains unconfirmed. No isolated stems or confirmed human vocals are claimed."),
+       ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
+       :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes."),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Signal-derived vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     list("Human listening checks",buildHumanListeningChecks(input))
@@ -1768,7 +1771,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Industry practice",compact(promotion.industryPractice,260))
    ],kind:"narrative"},
-   {title:"Technical measurement summary",blocks:[],lines:[
+   {title:"Measurement provenance and confidence",blocks:[],lines:[
     "Measurement provenance status: "+(hasSubmittedMasterAudio(e,sonic)
       ?(data.sonicAxes?"Submitted master with persisted signal-derived measurements; only available measurements are reported.":"Submitted master present; unavailable measurement fields remain NOT CALCULATED.")
       :"NOT MEASURED — no uploaded master audio was supplied."),
