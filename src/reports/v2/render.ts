@@ -1859,34 +1859,33 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
   page.drawText(note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isConfirmed||isCandidate?C.white:C.ink});
  });
- const status = !hasMasterAudio ? (dspOnly?"Not measured — no uploaded master audio; tonal analysis was not performed.":"Not analysed — no uploaded master audio was supplied.")
-  :["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())
-   ?"Candidate tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". Highlighted notes are candidate readings, not a confirmed key."
+ const status = !hasMasterAudio ? (dspOnly?"No uploaded master audio was supplied; key analysis was not performed.":"Key analysis requires an uploaded master recording.")
+  :resolution.status==="CONFIRMED"&&data.key.value!==null
+   ?"Key: "+String(data.key.value)+"."
    :resolution.status==="UNAVAILABLE"
-    ?"Tonal centre unavailable: stable harmonic evidence was insufficient."
-    :data.key.value===null
-     ?"No single root key is confirmed. Highlighted notes are candidate tonal readings, not a final answer."
-     :"Confirmed song key: "+String(data.key.value)+".";
+    ?"No stable key reading could be established from the master."
+    :candidates.length
+     ?"The leading key readings are too close to assign one key. Review the stability figures and listening action below."
+     :"No stable key reading could be established from the master.";
  drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
  const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- if(names.length)drawWrapped(page,"Candidates: "+names.join(" · "),x+174,top-91,width-190,fonts.bold,7,C.muted,9);
+ if(names.length)drawWrapped(page,"Competing readings: "+names.join(" · "),x+174,top-91,width-190,fonts.bold,7,C.muted,9);
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
-  allKeyDiagnostics.find(line=>line.startsWith("Candidate stability:")),
-  allKeyDiagnostics.find(line=>line.startsWith("Candidate disagreement:")),
-  allKeyDiagnostics.find(line=>line.startsWith("Window agreement:")),
-  allKeyDiagnostics.find(line=>line.startsWith("Bootstrap rank share")),
-  allKeyDiagnostics.find(line=>line.startsWith("Runner-up margin:")),
+  allKeyDiagnostics.find(line=>line.startsWith("Key stability:")),
+  allKeyDiagnostics.find(line=>line.startsWith("Secondary harmonic-window reading:")),
+  allKeyDiagnostics.find(line=>line.startsWith("Independent pitch-frequency reading:")),
+  allKeyDiagnostics.find(line=>line.startsWith("Action:")),
  ].filter((line):line is string=>Boolean(line)):[];
  const tuningWindows=Number(audio.tuningEvidenceWindows);
  if(hasMasterAudio&&Number.isFinite(tuningWindows)&&tuningWindows>1){
-  diagnosticLines.unshift("More than one tuning window was detected; a single tuning reference is not confirmed.");
+  diagnosticLines.unshift("Multiple tuning windows were detected; review a single tuning reference before locking key metadata.");
  }
  const audioHarmonic=rec(audio.harmonicFeatures);
  const segmentAgreement=Number(audio.keySegmentAgreement??audioHarmonic.segmentAgreement);
  if(hasMasterAudio&&((Number.isFinite(segmentAgreement)&&segmentAgreement>0&&segmentAgreement<0.5)
    ||/disagree across audio segments/i.test(String(audioHarmonic.limitation??"")))){
-  diagnosticLines.unshift("Tonal windows do not consistently support one candidate.");
+  diagnosticLines.unshift("Tonal windows do not consistently support one key.");
  }
  let diagnosticY=top-108;
  for(const line of diagnosticLines.slice(0,5)){
