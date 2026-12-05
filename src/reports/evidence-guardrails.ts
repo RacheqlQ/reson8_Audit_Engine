@@ -376,7 +376,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       if (!genreReconciled) {
         result = result
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
-            "Page 2 records genre as unavailable; provider genre tags remain unverified.")
+            "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
             "No platform genre consensus is established while Page 2 records genre as unavailable.");
       }
@@ -663,7 +663,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
         marketability: "undetermined",
         rationale: hasVerifiedCommercialMetrics(evidence)
           ? "Verified commercial metrics are present, but the available evidence does not support a track-specific commercial verdict."
-          : "ISRC-linked catalogue evidence may support recording identity and release context, but no source-attributed DSP performance data was supplied. Streams, listeners, saves, sales, revenue, playlist conversion and campaign outcomes remain unverified; no commercial verdict can be issued.",
+          : "ISRC-linked catalogue evidence may support recording identity and release context, but no source-attributed DSP performance data was supplied. No source-attributed reporting was supplied for streams, listeners, saves, sales, revenue, playlist conversion or campaign outcomes; no commercial verdict can be issued.",
       };
     }
     if (mutable.aAndRPositioning) {
