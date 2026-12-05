@@ -632,6 +632,7 @@ export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value
  return output;
 }
 export function buildPage8EnergyContourModel(input:AuditReportInput):{
+ durationSeconds:number;
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
  diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null;projectedYRange:[number,number]|null};
  suggested:{sections:Array<{label:string;progress:number;energy:number;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
@@ -707,6 +708,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const summary="PROPOSED. "+lane+" arrangement hypothesis. Context: "+tempo+"; "+key+". The pale terrain is the uploaded master's measured RMS energy across the full track; its height is relative energy, not loudness in LUFS. The darker proposed surface connects the measured mean energy inside each detected section: it is a provisional reading of this song's own arrangement, not an independent target or genre template. Compare ridges and dips against the section strip to see where this recording builds, settles or changes level. A higher ridge means greater measured energy; it does not prove emotion, quality or audience response. Emotional intent is not inferred from RMS. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
+  durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
   diagnostics:{
    sourceField:selectedSource?.field??null,sourceMethod:sourceMethod||"LEGACY_TIMESTAMPED_RMS",
@@ -830,7 +832,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawText("Measured energy (0-5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-18,size:5.7,font:fonts.bold,color:C.muted});
  page.drawText("Surface depth",{x:bl.x-30,y:bl.y+18,size:5.3,font:fonts.bold,color:C.muted});
- const duration=Math.max(1,model.original.points.at(-1)?.timeSeconds??0);
+ const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
   page.drawLine({start:{x:point.x,y:point.y-2},end:{x:point.x,y:point.y+2},color:C.muted,thickness:.45});
@@ -933,7 +935,13 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText("Proposed (provisional)",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
  }
  page.drawText(normalizePdfText(model.provenance),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
- const tableTitleY=legendY-23;
+ const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
+ const sectionSummary=sections.length?sections.map(section=>section.label).join(" → "):"no reliable section labels were established";
+ const explainer="FOR THIS TRACK ("+timeLabel(duration)+"): measured energy peaks near "+timeLabel(measuredPeak.timeSeconds??0)+". The pale terrain follows the uploaded master across the complete duration; ridge height is relative RMS energy. The darker contour, when present, connects the mean measured energy of the labelled sections ("+sectionSummary+"). Unlabelled spans remain unclassified; the proposed contour is not a genre template or an emotional judgement.";
+ const explainerLines=wrap(explainer,fonts.regular,5.0,width);
+ const explainerY=legendY-21;
+ explainerLines.forEach((line,index)=>page.drawText(line,{x,y:explainerY-index*6.2,size:5,font:fonts.regular,color:C.muted}));
+ const tableTitleY=explainerY-explainerLines.length*6.2-8;
  page.drawText(normalizePdfText("TRANSITION RETENTION · PROVISIONAL THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
@@ -1828,8 +1836,8 @@ export function resolveArrangementTimelineDuration(input:{
  intervals?:Array<{endSeconds?:number}>;
  transitions?:Array<{timestampSeconds?:number}>;
 }):number{
+ if(finite(input.declaredDuration)&&input.declaredDuration>0)return input.declaredDuration;
  const candidates=[
-  input.declaredDuration,
   ...(input.energyPoints??[]).map(point=>point.timeSeconds??point.time),
   ...(input.sections??[]).map(section=>section.endSeconds),
   ...(input.intervals??[]).map(interval=>interval.endSeconds),
