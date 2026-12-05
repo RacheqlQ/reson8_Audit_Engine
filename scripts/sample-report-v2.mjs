@@ -230,7 +230,7 @@ process.stdout.write("v2-complete-synthetic-full: "+fullPdf.getPageCount()+" pag
 // Rasterise and inspect the accepted Human Nature page 3 and page 8 layouts.
 const renderedDir=new URL("../artifacts/rendered-pages/",import.meta.url);
 await mkdir(renderedDir,{recursive:true});
-for(const pageNumber of [3,8]){
+for(const pageNumber of [1,3,7,8]){
  assertNoTextOverlaps(humanNatureFullFile.pathname,pageNumber);
  execFileSync("pdftoppm",["-f",String(pageNumber),"-l",String(pageNumber),"-png","-r","130","-singlefile",humanNatureFullFile.pathname,new URL("page-"+pageNumber,renderedDir).pathname]);
 }
