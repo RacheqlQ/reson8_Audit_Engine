@@ -1349,7 +1349,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  }
  const basis=str(positioning.rationale??assessment.positioningBasis??assessment.positioningRationale,"");
  if(basis&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
- return lines;
+ return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line))).filter(Boolean);
 }
 
 export function buildEvidenceLedgerSummary(labels: Array<{ label: string }>): string {
