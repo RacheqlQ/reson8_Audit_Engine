@@ -531,6 +531,7 @@ describe("arrangement section normalization", () => {
 
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { partialAudioFixture, fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { humanNatureAuditInput } from "../scripts/fixtures/human-nature-audit-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 
