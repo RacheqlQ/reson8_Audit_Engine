@@ -1072,19 +1072,30 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   return ["Not analysed: no uploaded master audio supplied; tonal analysis was not run."];
  const harmonic=rec(rec(input.sonicDna).harmonicFeatures);
  const resolution=rec(input.tonalResolution??harmonic.tonalResolution??rec(input.sonicDna).tonalResolution); const tonalAudio={...rec(input.sonicDna),tonalResolution:resolution};
- const lines:string[]=[];
+ const lines:string[]=[],thresholds=rec(resolution.thresholds);
  const rawCandidates=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
- const candidates=(hasReportableKeyCandidates(tonalAudio)?rawCandidates:[]).map(value=>rec(value))
-  .filter(item=>typeof (item.key??item.tonic)==="string").slice(0,4)
-  .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" "));
+ const reportableCandidates=hasReportableKeyCandidates(tonalAudio)?rawCandidates:[];
+ const candidateRecords=reportableCandidates.map(value=>rec(value)).filter(item=>typeof (item.key??item.tonic)==="string").slice(0,4);
+ const candidates=candidateRecords.map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" "));
+ const candidateDiagnostics=candidateRecords.map(item=>{
+  const label=[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ");
+  const details=[
+   finite(item.score)?"score "+Number(item.score).toFixed(3):"",
+   finite(item.bootstrapShare)?"bootstrap "+(Number(item.bootstrapShare)*100).toFixed(1)+"%":"",
+   finite(item.windowAgreement)?"windows "+(Number(item.windowAgreement)*100).toFixed(1)+"%":"",
+  ].filter(Boolean);
+  return label+(details.length?" ("+details.join(", ")+")":"");
+ });
  if(resolution.status==="CONFIRMED")lines.push("Confirmed audio-derived tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+".");
  else if(resolution.status==="PROVISIONAL")lines.push("Provisional audio-derived tonal centre: "+str(resolution.tonic,"")+" "+str(resolution.mode,"")+". It is not presented as confirmed.");
  else if(resolution.status==="UNAVAILABLE")lines.push("Tonal centre unavailable: stable harmonic evidence was insufficient.");
  if(candidates.length)lines.push("Provisional song-key candidates: "+candidates.join("; ")+".");
+ if(candidateDiagnostics.length)lines.push("Candidate stability: "+candidateDiagnostics.join("; ")+".");
  if(harmonic.independentEstimatorDisagrees===true)lines.push("Different key readings were returned; no single key is confirmed.");
  if(harmonic.relativeMajorMinorAmbiguity===true)lines.push("The leading candidates form a relative major/minor pair; no single key is asserted.");
- if(finite(resolution.windowAgreement))lines.push("Window agreement: "+(resolution.windowAgreement*100).toFixed(0)+"%.");
- if(finite(resolution.bootstrapShare))lines.push("Bootstrap rank share (not a calibrated probability): "+(resolution.bootstrapShare*100).toFixed(0)+"%.");
+ if(finite(resolution.windowAgreement))lines.push("Window agreement: "+(resolution.windowAgreement*100).toFixed(0)+"% (required ≥"+(finite(thresholds.minWindowAgreement)?(Number(thresholds.minWindowAgreement)*100).toFixed(0)+"%":"configured threshold")+").");
+ if(finite(resolution.bootstrapShare))lines.push("Bootstrap rank share (not a calibrated probability): "+(resolution.bootstrapShare*100).toFixed(0)+"% (required ≥"+(finite(thresholds.minBootstrapShare)?(Number(thresholds.minBootstrapShare)*100).toFixed(0)+"%":"configured threshold")+").");
+ if(finite(resolution.runnerUpMargin))lines.push("Runner-up margin: "+Number(resolution.runnerUpMargin).toFixed(6)+" (required ≥"+(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin).toFixed(3):"configured threshold")+").");
 
  if(finite(resolution.downbeatAnchorWindowCount))lines.push("Bass-root anchors: "+resolution.downbeatAnchorWindowCount+"/"+str(resolution.validWindowCount, "0")+" windows.");
  if(finite(resolution.cadenceWeightedWindowCount)&&resolution.cadenceWeightedWindowCount>0)lines.push("Outro weighting: "+resolution.cadenceWeightedWindowCount+" window(s).");
