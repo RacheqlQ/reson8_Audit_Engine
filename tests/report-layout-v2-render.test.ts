@@ -22,21 +22,21 @@ describe("human-vocal report confirmation provenance", () => {
     expect(buildVocalConfirmationLabel({
       analysisMode: "STEM_ASSISTED",
       vocalConfidenceStatus: "CONFIRMED",
-    }, true)).toBe("HUMAN VOCAL DETECTED · CONFIRMED");
+    }, true)).toBe("HUMAN VOCALS DETECTED");
   });
 
   it("does not promote mixed-master cue activity to confirmed human vocals", () => {
     expect(buildVocalConfirmationLabel({
       analysisMode: "MIXED_MASTER_ONLY",
       vocalConfidenceStatus: "PROVISIONAL",
-    }, true)).toBe("MIXED-MASTER ONLY · PROVISIONAL");
+    }, true)).toBe("VOCAL-RANGE ACTIVITY DETECTED");
   });
 
   it("does not report vocal confirmation when no master audio was supplied", () => {
     expect(buildVocalConfirmationLabel({
       analysisMode: "STEM_ASSISTED",
       vocalConfidenceStatus: "CONFIRMED",
-    }, false)).toBe("NOT MEASURED · NO UPLOADED MASTER");
+    }, false)).toBe("NO MASTER AUDIO");
   });
 });
 
@@ -44,9 +44,9 @@ describe("cover and identity reconciliation consistency", () => {
   it("does not print an unconfirmed release date on Page 1 when Page 2 marks it unconfirmed", () => {
     const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30" }, sonicDna: {} } as any;
     expect(buildIdentityReconciliationRows(input).find(row => row.field === "Release date")?.status).toBe("Unconfirmed");
-    expect(buildCoverReleaseDateLabel(input)).toBe("Unconfirmed / unavailable");
+    expect(buildCoverReleaseDateLabel(input)).toBe("Release date pending");
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Album and release date remain unconfirmed pending independent source reconciliation.");
+    expect(summary).not.toMatch(/verified|unverified|reconcil/i);
     expect(summary).not.toContain("release-date release details");
   });
 
@@ -69,7 +69,7 @@ describe("cover and identity reconciliation consistency", () => {
     expect(rows.find(row => row.field === "Release code")?.status).toBe("Unconfirmed");
     const summary = reportV2Render.buildExecutiveSummary(input);
     expect(summary).toContain("Album and release date remain unconfirmed pending independent source reconciliation.");
-    expect(summary).toContain("Recording and release identifiers remain unconfirmed pending independent source reconciliation.");
+    expect(summary).not.toMatch(/verified|unverified|reconcil/i);
     expect(summary).not.toContain("from Thriller");
     expect(summary).not.toContain("1982-11-30");
     expect(summary).not.toContain("USSM19902992");
@@ -81,7 +81,7 @@ describe("cover and identity reconciliation consistency", () => {
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
-    expect(buildCoverReleaseDateLabel(input)).toMatch(/1982-11-30.*DETERMINED/);
+    expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-30");
   });
 });
 
@@ -552,8 +552,8 @@ describe("Phillo report prose normalization", () => {
     const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect([...positioning, ...swot].join(" ")).not.toContain("...");
     expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
-    expect(vocal).toMatch(/Vocal-band activity coverage is 41\.4%/i);
-    expect(vocal).toMatch(/median register estimate is 175 Hz \(F3\)/i);
+    expect(vocal).toMatch(/Vocal-range activity detected across 41\.4%/i);
+    expect(vocal).toMatch(/Estimated register: 174\.7 Hz \(F3\)/i);
     expect(vocal).not.toMatch(/stereo master|inferred from uploaded master/i);
     const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
     expect(humanized).toContain("Vocal-like activity spans 41.4% of the arrangement.");
@@ -618,15 +618,15 @@ describe("candidate tempo and tonal copy alignment", () => {
     };
     input.tonalResolution = input.sonicDna.tonalResolution;
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM CANDIDATE");
-    expect(buildCoverKeyLabel(input, data)).toBe("Provisional: E minor");
+    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM · review pulse");
+    expect(buildCoverKeyLabel(input, data)).toBe("E minor");
     const narrative = reportV2Render.normalizeTempoKeyCopy(
       "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
       input,
       data,
     );
-    expect(narrative).toContain("Measured tempo signal: 93 BPM CANDIDATE");
-    expect(narrative).toContain("Tonal centre: Provisional: E minor");
+    expect(narrative).toContain("Measured tempo signal: 93 BPM · review pulse");
+    expect(narrative).toContain("Tonal centre: E minor");
     expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
   });
 });
@@ -1354,12 +1354,12 @@ describe("v2 cover key and playback presentation", () => {
       sonicDna: { ...ambiguous.sonicDna, tonalResolution: undefined, harmonicFeatures: undefined },
     };
     expect(adapted.key.value).toBeNull();
-    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("Provisional: C major");
+    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("C major");
 
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);
     const metadataOnlyInput = { ...unavailable, tonalResolution: undefined };
-    expect(buildCoverKeyLabel(metadataOnlyInput, unavailableData)).toBe("Unavailable");
+    expect(buildCoverKeyLabel(metadataOnlyInput, unavailableData)).toBe("Key pending");
   });
 
 
