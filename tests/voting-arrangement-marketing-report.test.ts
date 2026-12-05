@@ -154,7 +154,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.smartActions[2].specific).not.toMatch(/re-pitch|catalog momentum/i);
     expect(result.answers[4].answer).toMatch(/PRE-RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/PRE-RELEASE/);
-    expect(buildExecutiveSummary(input)).toMatch(/Marketing lifecycle PRE-RELEASE/);
+    expect(buildExecutiveSummary(input)).toMatch(/Release context: pre-release/);
     expect(buildExecutiveSummary(input)).not.toMatch(/post-release catalogue and reactivation opportunity/i);
     input.assessment = { ...(input.assessment ?? {}), releaseStrategy: { recommendation: "" }, evidenceGaps: [] };
     expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
@@ -178,7 +178,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.smartActions[3].specific).toMatch(/catalog momentum|catalyst/i);
     expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
-    expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE CANDIDATE/);
+    expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
     expect(buildDays6190Plan(input)).toMatch(/Post-release catalog momentum/i);
   });
