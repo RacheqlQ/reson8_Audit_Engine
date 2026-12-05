@@ -192,8 +192,8 @@ if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))
 if(!page4.includes("INFERRED - PROVISIONAL LABELS")||!page4.includes("MIXED-MASTER ONLY")||!page4.includes("human-vocal identity remains unconfirmed"))throw new Error("Page 4 must explicitly qualify arrangement and mixed-master vocal estimates as inferred and provisional.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
 const vocalProvenanceCaption="MIXED-MASTER ONLY · INFERRED - PROVISIONAL LABELS. Teal ribbon = canonical 70–500 Hz/mid-band activity intervals; legacy cue overlays appear only when canonical data is absent; no human-vocal identity is asserted.";
-const normalizedVocalProvenanceText=philloFullText.replace(/\\s+/g," ");
-const normalizedVocalProvenanceCaption=vocalProvenanceCaption.replace(/\\s+/g," ");
+const normalizedVocalProvenanceText=philloFullText.replace(/\s+/g," ");
+const normalizedVocalProvenanceCaption=vocalProvenanceCaption.replace(/\s+/g," ");
 const vocalProvenanceCount=normalizedVocalProvenanceText.split(normalizedVocalProvenanceCaption).length-1;
 if(vocalProvenanceCount<1)throw new Error("The report must state the mixed-master-only provisional analysis mode.");
 if(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i.test(philloFullText))throw new Error("The generated report contains a tempo/key contradiction or unnormalized provisional wording.");
@@ -235,13 +235,12 @@ for(const pageNumber of [3,8]){
  execFileSync("pdftoppm",["-f",String(pageNumber),"-l",String(pageNumber),"-png","-r","130","-singlefile",humanNatureFullFile.pathname,new URL("page-"+pageNumber,renderedDir).pathname]);
 }
 const page8ContractText=humanNatureFullPage8;
-const page8ExplainerExtract=page8ContractText.replace(/\\s+/g," ");
-process.stdout.write("PAGE8_EXPLAINER_EXTRACT="+page8ExplainerExtract.slice(Math.max(0,page8ExplainerExtract.indexOf("PROPOSED.")),Math.max(0,page8ExplainerExtract.indexOf("PROPOSED."))+850)+"\\n");
+const page8ExplainerExtract=page8ContractText.replace(/\s+/g," ");
 const requiredLabels=humanNaturePage8ExpectedSections.map(section=>section.label);
 if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8ContractText.includes(label)))throw new Error("The Human Nature page 3/page 8 report text is missing a persisted section label.");
 if(!page8ContractText.includes("TRANSITION RETENTION")||!page8ContractText.includes("Best energy-carrying transitions")&&!page8ContractText.includes("No transition met both provisional retention"))throw new Error("Page 8 is missing the measured transition-retention summary.");
 if(/Confirm this item against source records before external outreach|\bCREATIVE ENERGY\b|S1…S9/i.test(page8ContractText)||/^\s*DEPTH\s*$/im.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
 if(!["PROPOSED","MEASURED","Measured energy","Track time","Surface depth"].every(label=>page8ContractText.includes(label)))throw new Error("Page 8 must label both energy surfaces and the measured-energy/time/depth axes.");
-const page8ExplainerText=page8ContractText.replace(/\\s+/g," ");
+const page8ExplainerText=page8ContractText.replace(/\s+/g," ");
 if(!page8ExplainerText.includes("The pale terrain is the uploaded master's measured RMS energy")||!page8ExplainerText.includes("The darker proposed surface connects the measured mean energy inside each detected section")||!page8ExplainerText.includes("not an independent target or genre template"))throw new Error("Page 8 is missing the explanation connecting measured energy, proposed section means and the observed song.");
 process.stdout.write("Human Nature page 3 and page 8: rasterised at 130 dpi; text-box overlap and section-label checks passed.\\n");
