@@ -23,6 +23,16 @@ describe("Page 8 measured/proposed energy contract", () => {
     expect(fallback.diagnostics.projectedHeightVariance).toBeGreaterThan(100);
   });
 
+  it("keeps the Page 8 time axis at the full decoded master duration after the last RMS sample", () => {
+    const input=structuredClone(humanNaturePage8ContractInput);
+    const lastSample=Math.max(...(input.sonicDna.vocalArrangementAnalysis.energyOverTime??[]).map(point=>point.timeSeconds));
+    input.sonicDna.durationSeconds=lastSample+12.5;
+    const model=buildPage8EnergyContourModel(input);
+    expect(model.durationSeconds).toBe(lastSample+12.5);
+    expect(model.original.points.at(-1)!.progress).toBeLessThan(1);
+    expect(model.original.points.at(-1)!.timeSeconds).toBeLessThan(model.durationSeconds);
+  });
+
   it("uses p5/p95 percentile scaling so digital-silence outliers cannot flatten the master contour", () => {
     const values = Array.from({ length: 101 }, (_, index) => ({
       timeSeconds: index * 0.5,
