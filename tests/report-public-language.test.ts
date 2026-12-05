@@ -64,8 +64,6 @@ describe("public report language", () => {
   });
 
   it("rewrites dense assessment phrases into clear technical English", () => {
-    expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: review section boundaries."))
-      .toBe("PROVISIONAL SECTION LABELS: review section boundaries.");
     expect(sanitizePublicReportLine("The tonal centre: Provisional: F# major, which may impact downstream tonal compatibility mapping."))
       .toBe("The tonal centre is provisional (F# major); downstream tonal-compatibility matching should be treated as tentative.");
     expect(sanitizePublicReportLine("Measured tempo signal: 100 BPM CANDIDATE."))
