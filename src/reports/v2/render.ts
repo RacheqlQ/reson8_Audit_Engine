@@ -1601,7 +1601,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
 function identityStatusLabel(status:string):string{
  if(status.startsWith("Unavailable"))return "Unavailable";
  if(status.startsWith("Conflicting"))return "Conflict";
- if(status.startsWith("Cross-checked"))return "Cross-checked";
+ if(status.startsWith("Cross-checked")||status.startsWith("Matched across independent sources"))return "Cross-checked";
  if(status.startsWith("Read from embedded")||status.startsWith("Returned by"))return "Source-returned";
  if(status.startsWith("Analytical hypothesis"))return "Hypothesis";
  if(status.startsWith("Synthetic test"))return "Synthetic";
