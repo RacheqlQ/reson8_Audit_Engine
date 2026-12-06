@@ -313,6 +313,17 @@ function completeSummaryCopy(value:string,max=380):string{
  }
  return result||sentences[0]?.trim()||clean;
 }
+function boundedCardCopy(value:string,max=220):string{
+ const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
+ if(clean.length<=max)return clean;
+ const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+/g)??[];
+ const complete=sentences.find(sentence=>sentence.trim().length<=max);
+ if(complete)return complete.trim();
+ const prefix=clean.slice(0,Math.max(1,max-1));
+ const boundary=prefix.lastIndexOf(" ");
+ const safe=boundary>max*.65?prefix.slice(0,boundary):prefix;
+ return safe.trim().replace(/[,:;—-]+$/,"")+"…";
+}
 function completeCardCopy(value:string,max=150):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
@@ -2761,7 +2772,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const narrativeBlocks=compactNarrative
     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,200)}))
     :compactProduction
-     ?spec.blocks.map(b=>({...b,value:completeCardCopy(b.value,180)}))
+     ?spec.blocks.map(b=>({...b,value:boundedCardCopy(b.value,b.label==="Production and arrangement guidance"?260:200)}))
      :spec.blocks;
    let arrangementContourRendered=false;
    for(const b of narrativeBlocks){
