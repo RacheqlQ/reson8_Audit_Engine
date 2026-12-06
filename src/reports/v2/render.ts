@@ -409,7 +409,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/\\btempo(?: and confidence)? (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)[^.]*\\.?/gi,"Tempo reading: "+bpm+".");
   result=result.replace(/\\b\\d+(?:\\.\\d+)?\\s*BPM\\s+(?:candidate tempo|candidate)\\b/gi,bpm);
  }
- if(key!=="Not measured"&&key!=="Key pending"&&!/CANDIDATE|PROVISIONAL/i.test(key)){
+ if(key!=="Not measured"&&key!=="Key pending"){
   const keyPattern=/\\b(?:possible|provisional)\\s+([A-G](?:#|b)?\\s+(?:major|minor))(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?/gi;
   result=result.replace(keyPattern,"Key reading: "+key);
  }
@@ -1194,7 +1194,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  if(artistTrackUnresolved)unsafeFieldClaims.push(/\b(?:artist|track)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:artist|track)\b/i);
  const unsafe=(sentence:string)=>/\bfully identified\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
- return retained || "Recording identity remains unconfirmed: confirm the artist, track, release date and identifiers against authoritative release records before approving metadata or campaign copy.";
+ return retained || "Recording identity needs a final check: confirm the artist, track, release date and identifiers against authoritative release records before approving metadata or campaign copy.";
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
  const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
@@ -1382,7 +1382,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // identity truth guard used by the executive summary before it reaches the PDF.
  const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
  const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)?guardedRecommendation:"";
- const safeGap=firstGap?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
+ const safeGap=firstGap?(/^(?:confirm|check|review|compare|obtain|complete|request|prepare|clear|approve)\b/i.test(firstGap)?firstGap:sanitizeExecutiveSummaryIdentityClaims(firstGap,input)):"";
  const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,marketing.lifecycle)?safeRecommendation:"";
@@ -1615,9 +1615,12 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
- const summaryHeight=card(page,M,summaryTop,width,"Catalogue source review",[
+ const coverageDetail=(recognizedSources.length?"Recognized: "+recognizedSources.join(", ")+". ":"Recognized: no music-platform record was returned. ")+ "Unchecked / pending: other platforms were not enumerated in this audit.";
+ const summaryHeight=card(page,M,summaryTop,width,"MUSIC PLATFORM COVERAGE",[
   "Sources checked: "+checked,
-  "Provider responses: "+providers,  "Platform coverage: "+coverage,
+  "Provider responses: "+providers,
+  "Platform coverage: "+coverage,
+  coverageDetail,
   "Recording identity conflicts remain blocking; album, UPC, label and date differences are shown as release variants."
  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
