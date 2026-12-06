@@ -1095,7 +1095,7 @@ describe("v2 detector diagnostics", () => {
     expect(lines).toContain("Use this key when reviewing melodic resolution and arrangement changes.");
     expect(lines).not.toContain("Tuning offset");
     expect(lines).not.toMatch(/Goertzel|score|margin|confidence|harmonic|FFT/i);
-    expect(lines).toContain("Different key readings were returned; no single key is confirmed.");
+    expect(lines).toContain("A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result.");
     expect(lines).not.toContain("relative major/minor pair");
     expect(lines).not.toContain("no single key is asserted");
   });
