@@ -89,7 +89,6 @@ describe("public report language", () => {
       "No uploaded master audio was supplied; master-derived measurements are unavailable.",
       "Integrated loudness measures -12.4 LUFS."
     ]);
-    console.log("PUBLIC_LIMITATION_RESULT", JSON.stringify(lines));
     expect(lines).toEqual([
       "No cross-checked ISRC is present in the supplied records.",
       "Song key not confirmed. The recording did not provide a consistent tonal centre.",
