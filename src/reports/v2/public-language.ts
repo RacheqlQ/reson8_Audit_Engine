@@ -90,7 +90,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bunverified\b/gi, "pending")
     .replace(/\bverified\b/gi, "source-backed")
     .replace(/\bverification\b/gi, "review")
-    .replace(/\bverify\b/gi, match => match[0] === match[0].toUpperCase() ? "Check" : "check")
+    .replace(/\bverify\b/gi, "check")
     .replace(/\breconcile\b/gi, "review")
     .replace(/\bunconfirmed\b/gi, "pending")
     .replace(/\breconciled\b/gi, "matched")
