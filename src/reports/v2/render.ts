@@ -418,7 +418,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  result=result.replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(\s*\(\d+% window agreement\))?/gi,"provisional $1 tonal centre$2");
  result=result.replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\b/gi,"provisional $1");
  result=result.replace(/Tempo and confidence metrics could not be fully determined\.?/gi,tempo!=="Not measured"?"Measured tempo signal: "+tempo+".": "Tempo not measured (DSP link only; no uploaded master audio).");
- result=result.replace(/Tonal center remains provisional due to low window consensus\.?/gi,key!=="Not measured"?"Tonal centre: "+key+".":"Key not measured (DSP link only; no uploaded master audio).");
+ result=result.replace(/Tonal center remains provisional due to low window consensus\.?/gi,key!=="Not measured"?"Key reading: "+key+".":"Key not measured (DSP link only; no uploaded master audio).");
  const escapeRegex=(text:string)=>text.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");
  if(/CANDIDATE/i.test(tempo)){
   const phrase=tempo.replace(/\s*·\s*CANDIDATE/i," candidate tempo");
@@ -1016,7 +1016,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
 
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
  return [
-  ...(data.tempo.value!==null?["Confirmed tempo: "+data.tempo.value+" BPM. This reading informs the rhythm assessment; tempo-to-lane fit is not assigned without a supported lane range."]:[]),
+  ...(data.tempo.value!==null?["Confirmed tempo: "+data.tempo.value+" BPM. This reading informs the rhythm assessment; tempo-to-lane fit is not assigned without a supported lane range.","TEMPO INFERENCE · CONFIRMED"]:[]),
   ...(data.key.value!==null?["Confirmed song key: "+String(data.key.value)+". Use it as a tonal reference, not as a judgement of artistic harmonic quality."]:[])
  ];
 }
@@ -1384,7 +1384,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // The cover's second paragraph is separate assessment prose; apply the same
  // identity truth guard used by the executive summary before it reaches the PDF.
  const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
- const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)?guardedRecommendation:"";
+ const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(guardedRecommendation)?guardedRecommendation:"";
  const safeGap=firstGap?(/^(?:confirm|check|review|compare|obtain|complete|request|prepare|clear|approve)\b/i.test(firstGap)?firstGap:sanitizeExecutiveSummaryIdentityClaims(firstGap,input)):"";
  const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
