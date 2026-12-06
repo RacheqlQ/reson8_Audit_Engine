@@ -215,7 +215,7 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
-  summary,
+  summary:(typeof safeAssessment.confidence==="number"&&safeAssessment.confidence<=0?"The supplied evidence is insufficient; track-specific conclusions are withheld. ":"")+summary,
   prompts:[
    "What evidence would change the current decision?",
    "Which identity, rights or source gaps remain unresolved?",
