@@ -1662,7 +1662,7 @@ describe("voting-confirmed tempo propagation",()=>{
 
 describe("v2 Strengths, risks and actions adaptive layout", () => {
   it("keeps the production signal chart on-page when provider guidance contains long single sentences", async () => {
-    const input = structuredClone(philloAuditInput) as any;
+    const input = structuredClone(fullAudioFixture) as any;
     const longSentence = "Review the production arrangement against the uploaded master and preserve the measured signal evidence while checking every proposed section boundary and vocal cue and documenting each transition and every listening observation without treating any estimate as a confirmed performer identity ".repeat(5);
     input.assessment = {
       ...input.assessment,
@@ -1900,7 +1900,7 @@ describe("campaign identity reconciliation guard", () => {
     expect(absence).toContain("No cross-checked ISRC is present in the supplied records");
     expect(absence).not.toContain("A cross-checked ISRC is present and verified");
     expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe(
-      "Release details remain subject to independent source reconciliation.",
+      "Release details remain subject to independent source review.",
     );
   });
 
