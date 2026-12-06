@@ -2716,7 +2716,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      coverNext
     ],fonts,{accent:C.gold,bodyFontSize:7.1,bodyLineHeight:8.2,bodyGap:2.0});
     const toc=pages.slice(1),rowsPerColumn=Math.ceil(toc.length/2);
-   const tocTop=Math.min(240,summaryTop-summaryCardHeight-22);
+   const tocTop=Math.min(240,summaryTop-summaryCardHeight-30);
    const tocRowGap=14;
    const tocBottom=tocTop-Math.max(0,rowsPerColumn-1)*tocRowGap;
    if(tocBottom<58)throw new Error("Cover contents cannot fit below the executive summary without entering the footer.");
