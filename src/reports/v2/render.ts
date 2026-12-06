@@ -5,7 +5,7 @@ import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, dr
 import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../chart-reconciliation.js";
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
-import { hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
+import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
@@ -1156,9 +1156,10 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
+ const tuningLimitation=hasMultipleTuningWindows(audio)?["More than one tuning window was detected; a single tuning reference is not confirmed."]:[];
  if(resolution.status==="CONFIRMED"&&confirmedLabel){
   const disagreement=harmonic.independentEstimatorDisagrees===true;
-  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["Different key readings were returned; no single key is confirmed."]:[]),"Use this key when reviewing melodic resolution and arrangement changes."];
+  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["Different key readings were returned; no single key is confirmed."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
  }
  const candidates=arr(resolution.candidates).map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
@@ -1169,16 +1170,18 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   return [
    "Competing key readings: "+candidates.slice(0,2).join("; ")+".",
    "These readings are too close to assign one key.",
-   "Action: listen for melodic resolution and bass-root movement before setting the song key or changing the arrangement."
+   "Action: listen for melodic resolution and bass-root movement before setting the song key or changing the arrangement.",
+   ...tuningLimitation
   ];
  if(candidates.length)
   return [
    "Candidate song key: "+candidates[0]+".",
-   "Action: compare the melody and bass movement against the original recording before using this candidate in release metadata."
+   "Action: compare the melody and bass movement against the original recording before using this candidate in release metadata.",
+   ...tuningLimitation
   ];
  if(resolution.status==="UNAVAILABLE")
-  return ["A song key could not be established from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata."];
- return ["No stable song key could be selected from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata."];
+  return ["A song key could not be established from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata.",...tuningLimitation];
+ return ["No stable song key could be selected from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata.",...tuningLimitation];
 }
 
 /**
