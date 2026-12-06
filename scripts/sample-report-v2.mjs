@@ -135,6 +135,7 @@ const humanNatureFullFile=new URL("v2-human-nature-full.pdf",out);
 await writeFile(humanNatureFullFile,humanNatureFullBytes);
 const forbiddenImplementationDisclosure=/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|package-lock\.json|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i;
 const humanNatureFullText=execFileSync("pdftotext",["-layout",humanNatureFullFile.pathname,"-"],{encoding:"utf8"});
+if(/\b(?:unverified|verified|not reconciled|reconciled|verification)\b/i.test(humanNatureFullText))throw new Error("Full report contains stale verification or reconciliation status wording.");
 if(forbiddenImplementationDisclosure.test(humanNatureFullText))throw new Error("Human Nature Full Report exposed an implementation dependency, internal service detail or secret identifier.");
 
 const humanNatureFullPages=humanNatureFullText.split("\f").filter(page=>page.trim().length>0);
