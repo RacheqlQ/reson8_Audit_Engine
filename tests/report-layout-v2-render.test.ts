@@ -1663,7 +1663,7 @@ describe("voting-confirmed tempo propagation",()=>{
 describe("v2 Strengths, risks and actions adaptive layout", () => {
   it("keeps the production signal chart on-page when provider guidance contains long single sentences", async () => {
     const input = structuredClone(philloAuditInput) as any;
-    const longSentence = "Review the production arrangement against the uploaded master and preserve the measured signal evidence while checking every proposed section boundary and vocal cue. ".repeat(8);
+    const longSentence = "Review the production arrangement against the uploaded master and preserve the measured signal evidence while checking every proposed section boundary and vocal cue and documenting each transition and every listening observation without treating any estimate as a confirmed performer identity ".repeat(5);
     input.assessment = {
       ...input.assessment,
       productionArrangementGuidance: longSentence,
