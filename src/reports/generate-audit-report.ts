@@ -293,7 +293,16 @@ function professionalEvidenceLanguage(value:string):string {
   .replace(/derived arithmetic relationships[^.]*\.?/gi,"")
   .replace(/independently validated beat interpretations[^.]*\.?/gi,"")
    .replace(/\bGoertzel\b/gi,"")
-   .replace(/\bFFT\b/gi,"frequency-domain analysis");
+   .replace(/\bFFT\b/gi,"frequency-domain analysis")
+  .replace(/\bnot independently verified\b/gi,"source match still required")
+  .replace(/\bindependently verified\b/gi,"source-matched")
+  .replace(/\breferences to verify\b/gi,"references to review")
+  .replace(/\bunverified\b/gi,"pending")
+  .replace(/\bverified\b/gi,"source-backed")
+  .replace(/\bverification\b/gi,"review")
+  .replace(/\breconciled\b/gi,"matched")
+  .replace(/\breconciliation\b/gi,"source review")
+  .replace(/\bcross-checked\b/gi,"matched");
 }
 function executiveDiagnosticMessage(code:string,message:string,metricName?:string):string {
  const known:Record<string,string>={
@@ -468,7 +477,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",tempoReliable=hasAudio&&isReliableTempo(s),keyReliable=hasAudio&&isReliableKey(s),counts=countEvidenceLayers(a.evidenceLabels);
 
  if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Matched",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
- if(title==="Identity and source reconciliation"){
+ if(title==="Recording identity and source details"){
   const sources=Array.isArray(e.catalogSources)
    ?e.catalogSources.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"))
    :[];
@@ -729,11 +738,11 @@ const curatorCampaignBody=[
  const score=(name:string,v:{score:number|null;rationale:string})=>name+" — "+(v.score===null?"NOT SCORED":v.score+"/100")+" — "+v.rationale;
  const output:Section[]=[
  {title:"Executive assessment",accent:"blue",body:[...(e.fixture?["FIXTURE — synthetic renderer test data; not a real analysis."]:[]),a.executiveSummary,"Verdict: "+verdictLabel(a.commercialRead.marketability),"Verdict rule: "+verdictRule(a.commercialRead.marketability),"Reason: "+a.commercialRead.rationale,"Assessment basis: "+(e.fixture?"Synthetic renderer fixture — no real master or identity evidence.":hasMasterAudio?"Uploaded master submitted; master-derived measurements are reported separately.":"Metadata/provider evidence only; no uploaded master."),"Submitted source combination: "+sourceCombinationLabel ]},
- {title:"Identity and source reconciliation",accent:"violet",body:[
+ {title:"Recording identity and source details",accent:"violet",body:[
  ...(["artist","title","album","genre","isrc","upc","label","releaseDate"] as const).map((field)=>({artist:"Artist",title:"Track",album:"Album",genre:"Genre",isrc:"ISRC",upc:"UPC",label:"Label",releaseDate:"Release date"}[field])+": "+metadataFieldStatus(e,field)+" — "+(text(field==="genre"?(e.genre??e.genres):e[field])||"No value returned by the supplied or queried sources")+" — "+metadataFieldSource(e,field)),
  "DSP provider lookup outcomes: "+providerLookupSummary,
  "Platform presence and consistency: "+platformPresenceSummary,
- "Conflict policy: values that disagree across providers remain visible as conflicts; a preferred identity value is not treated as proof that the other provider was wrong.",
+ "When source records differ: the report shows the conflicting values side by side; a preferred identity value does not prove the other source was wrong.",
  "Conflict details: "+conflictSummary,
  "External identifiers: "+(externalIdentifiers(e.externalIds)?(e.fixture?"Synthetic test identifiers — ":"Available — ")+externalIdentifiers(e.externalIds):"Unavailable — no external identifiers returned"),
  "Sources checked: "+val((Array.isArray(e.metadataSourcesChecked)?e.metadataSourcesChecked:Array.isArray(e.sourceProviders)?e.sourceProviders:Array.isArray(e.sources)?e.sources:null)?.filter((provider)=>provider!=="synthetic_audio_fixture").map((provider)=>({spotify:"Spotify",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",musicbrainz:"MusicBrainz",id3:"Embedded audio tags",filename:"Uploaded filename",audd:"Audio recognition"} as Record<string,string>)[String(provider)]??String(provider)).join(", ")||"No external metadata sources were checked"),
