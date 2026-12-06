@@ -1176,6 +1176,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["Different key readings were returned; no single key is confirmed."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
  }
  const candidates=arr(resolution.candidates).map(value=>rec(value))
+  .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
  const thresholds=rec(resolution.thresholds);
  const closeReadings=resolution.status==="PROVISIONAL"&&candidates.length>1&&finite(resolution.runnerUpMargin)
@@ -1572,10 +1573,12 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const tonal=input.tonalResolution?rec(input.tonalResolution)
   :Object.keys(rec(harmonic.tonalResolution)).length?rec(harmonic.tonalResolution):rec(audio.tonalResolution);
- const candidates=arr(tonal.candidates).map(value=>{
-  const candidate=rec(value),tonic=str(candidate.tonic??candidate.key,""),mode=str(candidate.mode,"");
-  return [tonic,mode].filter(Boolean).join(" ");
- }).filter(Boolean).slice(0,4);
+ const candidates=arr(tonal.candidates).map(value=>rec(value))
+  .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
+  .map(candidate=>{
+   const tonic=str(candidate.tonic??candidate.key,""),mode=str(candidate.mode,"");
+   return [tonic,mode].filter(Boolean).join(" ");
+  }).filter(Boolean).slice(0,4);
  const confirmed=tonal.status==="CONFIRMED"&&str(tonal.tonic,"")&&["major","minor"].includes(str(tonal.mode,""));
  const keyAction=confirmed
   ?"Use "+str(tonal.tonic,"")+" "+str(tonal.mode,"")+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
