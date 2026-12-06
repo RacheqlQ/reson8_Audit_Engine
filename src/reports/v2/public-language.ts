@@ -58,6 +58,8 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\b(?:fft[_ -]?harmonic[_ -]?chroma[_ -]?ensemble|goertzel[_ -]?pitch[_ -]?frequency[_ -]?bank|high[_ -]?frequency[_ -]?transient[_ -]?autocorrelation)\b/gi, "")
     .replace(/\bDSPs?\b/gi, "music platform")
     .replace(/\bprovider(?:-recognized)?\b/gi, "platform")
+    .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, "Performer identity and singer count were not assessed")
+    .replace(/\bvocal identity is unconfirmed\b/gi, "Performer identity and singer count were not assessed")
     .replace(/\bsource-attributed\b/gi, "source-backed")
     .replace(/\bprovenance\b/gi, "source")
     .replace(/\bgenre candidate\b/gi, "Genre direction")
@@ -118,7 +120,8 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
   const hasNoMasterAudio = sanitized.some(line => /no uploaded master audio (?:was )?supplied|master audio (?:was )?not supplied/i.test(line));
   const hasUnconfirmedReleaseDate = sanitized.some(line => /release date (?:remains )?unconfirmed|release date (?:is )?not source-reconciled|release date pending/i.test(line));
   const hasUnavailableGenre = sanitized.some(line => /genre (?:is )?unavailable|no platform genre consensus is (?:asserted|claimed)/i.test(line));
-  const hasUnconfirmedVocalIdentity = sanitized.some(line => /human-vocal identity remains (?:unconfirmed|pending)|vocal identity is unconfirmed|human vocals are not confirmed/i.test(line));
+  const hasUnconfirmedVocalIdentity = sanitized.some(line => /(?:performer|singer) identity (?:remains )?(?:unconfirmed|pending)|performer identity and singer count were not assessed/i.test(line));
+  const hasConfirmedVocalPresence = sanitized.some(line => /human vocals detected|human[- ]vocal presence (?:is )?confirmed|human vocals (?:are )?confirmed/i.test(line));
   return sanitized.filter(line => {
     if (hasExplicitIsrcAbsence && /(?:matched recording identifier|cross-checked ISRC) is present and (?:source-backed|verified)|ISRC (?:is )?confirmed/i.test(line)) return false;
     if (hasNoMasterAudio && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
@@ -128,7 +131,8 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
     if (hasNoMasterAudio && /vocal-like activity spans|vocal-band activity coverage is|section boundary was detected|arrangement analysis identified/i.test(line)) return false;
     if (hasUnconfirmedReleaseDate && /release date (?:is )?determined|confirmed release date|verified release date/i.test(line)) return false;
     if (hasUnavailableGenre && /platform genre consensus (?:is )?(?:confirmed|verified)|genre consensus across platforms/i.test(line)) return false;
-    if (hasUnconfirmedVocalIdentity && /human vocals (?:are )?confirmed|human-vocal presence confirmed|verified singer/i.test(line)) return false;
+    if (hasConfirmedVocalPresence && /human vocals are not confirmed|human-vocal presence is not confirmed|vocal presence is undetermined/i.test(line)) return false;
+    if (hasUnconfirmedVocalIdentity && /(?:verified|confirmed|named) singer|performer identity (?:is )?confirmed/i.test(line)) return false;
     return true;
   });
 }
