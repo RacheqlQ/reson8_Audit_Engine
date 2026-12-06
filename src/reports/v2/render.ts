@@ -1334,6 +1334,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
   + " Relevant: " + compact(action.relevant, 38)
   + " Time-bound: " + compact(action.timeBound, 38)
  );
+ const vocalSummary=buildVocalCadenceSummaryLine(input);
+ if(/^Vocal-range activity detected across/i.test(vocalSummary))swot.push("SIGNAL OBSERVATION: "+compact(vocalSummary,112));
  return [...swot, ...smart];
 }
 
