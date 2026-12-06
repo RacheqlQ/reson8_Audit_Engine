@@ -692,7 +692,7 @@ export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value
  }
  return output;
 }
-export function buildPage8EnergyContourModel(input:AuditReportInput):{
+export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):{
  durationSeconds:number;
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
  diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null;projectedYRange:[number,number]|null};
@@ -1226,7 +1226,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  return retained || "Recording identity needs a final check: confirm the artist, track, release date and identifiers against authoritative release records before approving metadata or campaign copy.";
 }
 export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
- const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),audio,evidence);
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  const release=buildReleaseDateStatus(input);
  const marketing=buildArIntelligence(input).marketingContext;
