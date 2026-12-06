@@ -37,7 +37,7 @@ describe("A4 report layout and fixture coverage",()=>{
  it("retains the DSP coverage panel when provider lookup outcomes are unavailable",()=>{
   const input=structuredClone(metadataOnlyFixture) as any;
   input.evidence.catalogSources=[];
-  const panels=chartsForSection(input,"Identity and source reconciliation");
+  const panels=chartsForSection(input,"Recording identity and source details");
   expect(panels).toHaveLength(1);
   expect(panels[0]).toMatchObject({title:"Music platform coverage",unavailable:true,evidenceClass:"provider-recognized"});
   expect(panels[0].shows).toContain("coverage is unavailable, not zero");
@@ -155,7 +155,7 @@ describe("A4 report layout and fixture coverage",()=>{
  it("omits empty partial and unavailable counts from the platform results chart",()=>{
   const input=structuredClone(fullAudioFixture) as AuditReportInput;
   input.evidence.catalogSources=[{platform:"apple_music",catalogId:"am-1",canonicalUrl:"https://music.apple.com/us/album/song/1?i=2",status:"recognized",error:null}];
-  const coverage=chartsForSection(input,"Identity and source reconciliation")[0];
+  const coverage=chartsForSection(input,"Recording identity and source details")[0];
   expect(coverage?.rows.map(row=>row.label)).toEqual(["Recognized · Apple Music","Unchecked / pending · total not enumerated"]);
  });
  it("keeps automatic ISRC lookup attempts out of submitted DSP coverage and the evidence chain",()=>{
@@ -206,7 +206,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(metadataFieldSource({fieldProvenance:{genre:"apple_music"}}, "genre")).toBe("Field source: Apple Music");
   const input=structuredClone(fullAudioFixture) as any;
   input.evidence.fieldProvenance={title:"spotify",artist:"id3",album:null,isrc:null,upc:null,label:null,releaseDate:null};
-  const identity=planAuditReportPages(input,"full").find(page=>page.title==="Identity and source reconciliation");
+  const identity=planAuditReportPages(input,"full").find(page=>page.title==="Recording identity and source details");
   expect(identity?.text.join(" ")).toContain("Track: ");
   expect(identity?.text.join(" ")).toContain("Field source: Spotify");
   expect(identity?.text.join(" ")).toContain("Field source: Embedded audio tags");
