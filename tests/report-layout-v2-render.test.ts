@@ -238,6 +238,25 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.provenance).toMatch(/unavailable|no persisted/i);
   });
 
+  it("uses the canonical tonal resolution for Page 8 instead of stale compatibility key fields", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor",
+      candidates: [
+        { tonic: "B", mode: "minor", score: 1.178903 },
+        { tonic: "E", mode: "minor", score: 1.178693 },
+      ],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor" },
+      keyCandidates: [{ key: "E", mode: "minor", score: 2.0 }],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.summary).toContain("B minor candidate");
+    expect(model.summary).not.toContain("E minor candidate");
+  });
+
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
