@@ -60,7 +60,7 @@ describe("public report language", () => {
   });
   it("converts internal vocal and arrangement labels into direct reader language", () => {
     expect(sanitizePublicReportLine("MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans 78.4%; human-vocal identity remains unconfirmed."))
-      .toBe("Full-mix audio estimate · Listening guide: Vocal-like activity spans 78.4%; human-vocal identity remains pending.");
+      .toBe("Full-mix audio estimate · Listening guide: Vocal-like activity spans 78.4%; performer identity and singer count were not assessed.");
     expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro."))
       .toBe("Listening guide: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro.");
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
