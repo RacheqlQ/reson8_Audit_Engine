@@ -379,7 +379,7 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
   return {
     status, isrc, resolvedVia: status === "RESOLVED" ? resolvedVia : "unresolved",
     linkedReleasesCount: releases.size, matchedPlatforms: platforms, catalogPresenceTier: tier,
-    boundaryNote: "Catalogue presence indicates availability/reconciliation only; it is not streams, listeners or commercial demand, playlist reach or revenue.",
+    boundaryNote: "Catalogue presence indicates availability only; it is not streams, listeners or commercial demand, playlist reach or revenue.",
   };
 }
 function commercialStrategy(
@@ -481,7 +481,7 @@ function commercialStrategy(
     syncFit:{status:syncBlocked?"BLOCKED":"REVIEW_REQUIRED",rationale:fit.sync.reason+" Audio and catalogue descriptors do not constitute a sync match or rights clearance."},
     readinessActions,
     kpis,
-    limitations:["No stream, listener, chart, revenue, conversion or campaign-success values are generated from ISRC or catalogue matches.","Sonic mood, cadence and energy cues are provisional signal descriptors; they are not demographic or audience measurements.","Marketing lifecycle is selected by submitted DSP-link presence (POST_RELEASE when supplied; PRE_RELEASE when absent); release-date reconciliation qualifies date claims but never overrides that branch.","MusicBrainz catalogue details are internal evaluation evidence only until commercial-use and retention permissions are confirmed."],
+    limitations:["No stream, listener, chart, revenue, conversion or campaign-success values are generated from ISRC or catalogue matches.","Sonic mood, cadence and energy cues are provisional signal descriptors; they are not demographic or audience measurements.","Marketing lifecycle is selected by submitted DSP-link presence (POST_RELEASE when supplied; PRE_RELEASE when absent); release-date review qualifies date claims but never overrides that branch.","MusicBrainz catalogue details are internal evaluation evidence only until commercial-use and retention permissions are confirmed."],
   };
 }
 function recordsHaveField(evidence: Record<string, unknown>, field: string): boolean {
