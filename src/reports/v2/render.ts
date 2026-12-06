@@ -1253,7 +1253,12 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const releasePending=release.verdict!=="DETERMINED";
  const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Recording identifiers are pending source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
- const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
+ const tonal=rec(input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const rawKeyCandidates=arr(tonal.candidates).length?arr(tonal.candidates):arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
+ const rankedKeyCandidates=rawKeyCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity));
+ const keyCandidateNames=rankedKeyCandidates.slice(0,2).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
+ const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode??"")+".":keyCandidateNames.length>1?"Leading key candidate: "+keyCandidateNames[0]+"; close alternative: "+keyCandidateNames[1]+". No single key is assigned.":keyCandidateNames.length===1?"Key reading: "+keyCandidateNames[0]+". No single key is assigned.":"No stable key reading could be established.";
+ const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
@@ -2729,7 +2734,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
    const summary="Executive summary: "+buildExecutiveSummary(input,data);
     const summaryWithoutLabel=summary.replace(/^Executive summary:\\s*/,"");
-    const coverSummary=completeSummaryCopy(summaryWithoutLabel,380);
+    const coverSummary=completeSummaryCopy(summaryWithoutLabel,520);
     const next=buildNextActionLine(input);
     const coverNext=completeCardCopy(next.replace(/^Recommended next step:\\s*/,""),30);
     const summaryTop=metricTop-Math.max(130,metricHeight+20);
