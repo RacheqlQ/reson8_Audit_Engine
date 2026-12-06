@@ -302,6 +302,17 @@ function hasAssessmentCopy(value:unknown):boolean{
  const text=str(value,"").trim();
  return !!text&&!/confirm this item against source records before external outreach|placeholder|not available|not supplied|not established/i.test(text);
 }
+function completeSummaryCopy(value:string,max=380):string{
+ const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
+ const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+/g)??[clean];
+ let result="";
+ for(const sentence of sentences){
+  const next=(result?" ":"")+sentence.trim();
+  if(result.length+next.length>max)break;
+  result+=next;
+ }
+ return result||sentences[0]?.trim()||clean;
+}
 function completeCardCopy(value:string,max=150):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
@@ -2035,7 +2046,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:5.2,font:fonts.bold,color:C.white});
  const headingY=top-38;
  page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
- page.drawText(hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)?"HUMAN VOCALS DETECTED · REVIEW CONFIRMED":hasMasterAudio?"SIGNAL-BASED OBSERVATIONS":"MASTER AUDIO NOT AVAILABLE",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
+ page.drawText("SIGNAL-BASED OBSERVATIONS",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
  const energyPoints=hasMasterAudio?buildVocalTimelineEnergyPoints(input).filter(point=>point.time<=duration):[];
  // A single segmented lane carries the role colors and, only when persisted,
  // the measured whole-master RMS waveform. No synthetic waveform is drawn.
@@ -2307,7 +2318,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    : "Register: no reportable median pitch estimate was available."
  ];
  for(const note of chartNotes){
-  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,4.8,C.muted,5.4);
+  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,5.5,C.muted,6.3);
   explanationY-=used+.5;
  }
 
@@ -2707,8 +2718,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const metricHeight=Math.max(...spec.blocks.map((block,i)=>drawMetricCard(page,M+i*(width+8),metricTop,width,block,fonts)));
    const summary="Executive summary: "+buildExecutiveSummary(input,data);
     const summaryWithoutLabel=summary.replace(/^Executive summary:\\s*/,"");
-    const coverSummary=completeCardCopy(summaryWithoutLabel,48);
-    const next=spec.lines?.[3]??buildNextActionLine(input);
+    const coverSummary=completeSummaryCopy(summaryWithoutLabel,380);
+    const next=buildNextActionLine(input);
     const coverNext=completeCardCopy(next.replace(/^Recommended next step:\\s*/,""),30);
     const summaryTop=metricTop-Math.max(130,metricHeight+20);
     const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
