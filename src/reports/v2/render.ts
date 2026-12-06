@@ -2823,7 +2823,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }
   const legacyChartSection: Record<string,string> = {
    "Recording identity and release details":"Recording identity and release details",
-   "Identity and source reconciliation":"Recording identity and release details",
+   "Identity and source reconciliation":"Recording identity and source details",
    "A&R positioning":"Creative identity and A&R positioning",
    "Strengths, risks and actions":"Strengths and creative leverage",
    "Release and promotion plan":"Promotion plan",
