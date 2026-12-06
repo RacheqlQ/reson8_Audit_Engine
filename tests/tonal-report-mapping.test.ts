@@ -71,6 +71,18 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(data.notYetMeasured.join(" ")).not.toContain("LOW_WINDOW_CONSENSUS");
   });
 
+  it("preserves the multiple-tuning-window limitation in reader-facing key diagnostics", () => {
+    const reportInput = input("PROVISIONAL");
+    reportInput.sonicDna = {
+      ...reportInput.sonicDna,
+      keyTuningCents: 14,
+      tuningEvidenceWindows: 3,
+    };
+    expect(buildKeyDiagnosticLines(reportInput)).toContain(
+      "More than one tuning window was detected; a single tuning reference is not confirmed.",
+    );
+  });
+
   it("reports an unavailable state rather than an unexplained N/D", () => {
     const reportInput = input("UNAVAILABLE");
     const data = adaptReportV2(reportInput);
