@@ -238,6 +238,22 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.provenance).toMatch(/unavailable|no persisted/i);
   });
 
+  it("keeps key diagnostics and listening actions in resolver score order", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor", runnerUpMargin: 0.000178,
+      thresholds: { minRunnerUpMargin: 0.025 },
+      candidates: [
+        { tonic: "E", mode: "minor", score: 1.178693 },
+        { tonic: "B", mode: "minor", score: 1.178903 },
+      ],
+    };
+    const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
+    const listening = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(diagnostics).toContain("Competing key readings: B minor; E minor.");
+    expect(listening).toContain("Compare the key readings B minor, E minor.");
+  });
+
   it("uses the canonical tonal resolution for Page 8 instead of stale compatibility key fields", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.tonalResolution = {
