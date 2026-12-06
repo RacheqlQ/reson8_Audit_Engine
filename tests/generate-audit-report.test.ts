@@ -196,7 +196,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const report=pages.flatMap(p=>[p.title,...p.text]).join(" ");
   expect(report).toContain("Tempo and lane fit");expect(report).toContain("Rhythmic consistency");
   expect(report).toContain("RMS-envelope spread (internal proxy) and RMS signal level");expect(report).toContain("Human listening checklist");
-  expect(report).toContain("General industry guidance");expect(report).toContain("references to review");
+  expect(report).toContain("General industry guidance");expect(report).not.toMatch(/references to verify/i);
  });
  it("prints field-level source attribution and leaves absent provenance explicitly unavailable",()=>{
   expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "title")).toBe("Field source: Spotify");
@@ -264,7 +264,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const context=buildArNotesDecisionContext(input);
   const forbidden=/\b(?:128\s*BPM(?!\s*candidate\b)|high-energy|Afrobeats|24000 streams|market demand|commercial potential)\b/i;
   expect(context.summary).not.toMatch(forbidden);
-  expect(context.summary).toContain("Further listening and source verification are required");
+  expect(context.summary).toContain("Further listening and source review are required");
   const report=planAuditReportPages(input,"full").flatMap(page=>[page.title,...page.text]).join(" ");
   expect(report).not.toMatch(forbidden);
   const pdf=await generateAuditReport(input,"full");
