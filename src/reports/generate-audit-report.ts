@@ -163,7 +163,7 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   .map((item)=>item.length>105?item.slice(0,102)+"...":item);
  const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"Further listening and source review are required."));
  const safeSummary=fullSummary.length>180?fullSummary.slice(0,177)+"...":fullSummary;
- const nextAction="Verify identity, rights and the submitted master before pitching.";
+ const nextAction="Confirm identity, rights and the submitted master before pitching.";
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
