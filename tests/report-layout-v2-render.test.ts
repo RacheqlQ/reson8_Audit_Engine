@@ -1645,6 +1645,20 @@ describe("voting-confirmed tempo propagation",()=>{
 
 
 describe("v2 Strengths, risks and actions adaptive layout", () => {
+  it("keeps the production signal chart on-page when provider guidance contains long single sentences", async () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const longSentence = "Review the production arrangement against the uploaded master and preserve the measured signal evidence while checking every proposed section boundary and vocal cue. ".repeat(8);
+    input.assessment = {
+      ...input.assessment,
+      productionArrangementGuidance: longSentence,
+      listeningChecks: [longSentence],
+      humanListeningChecklist: [longSentence],
+    };
+    const pdf = await reportV2Render.generateAuditReportV2(input, "full");
+    const document = await PDFDocument.load(pdf);
+    expect(document.getPageCount()).toBe(11);
+  });
+
   it("keeps long Phillo-shaped assessment notes and the evidence chart within both fixed report allocations", async () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence = { ...input.evidence, artist: "Stunixx", title: "Phillo" };
