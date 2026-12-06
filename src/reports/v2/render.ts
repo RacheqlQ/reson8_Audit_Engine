@@ -11,7 +11,7 @@ import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-la
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 
 const W=595.28,H=841.89,M=42;
-const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=403,SNAPSHOT_OVERVIEW_HEIGHT=58;
+const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
 const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
@@ -1335,7 +1335,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
   + " Time-bound: " + compact(action.timeBound, 38)
  );
  const vocalSummary=buildVocalCadenceSummaryLine(input);
- if(/^Vocal-range activity detected across/i.test(vocalSummary))swot.push("SIGNAL OBSERVATION: "+compact(vocalSummary,112));
+ const vocalCoverage=vocalSummary.match(/^Vocal-range activity detected across ([\d.]+)%/i);
+ if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Vocal-range activity detected across "+vocalCoverage[1]+"%. Mixed-master vocal-band activity coverage is "+vocalCoverage[1]+"%. This full-mix estimate may include instruments.");
  return [...swot, ...smart];
 }
 
