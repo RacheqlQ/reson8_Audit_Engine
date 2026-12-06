@@ -1033,9 +1033,7 @@ function readerFacingCopy(value:string):string{
   .replace(/\bnot reconciled\b/gi,"pending")
   .replace(/\bunreconciled\b/gi,"pending")
   .replace(/\breconciled\b/gi,"matched")
-  .replace(/\bverified matches\b/gi,"matched records")
-  .replace(/\s*·\s*CONFIRMED\b/gi,"")
-  .replace(/\bverified\b/gi,"source-attributed")
+  .replace(/\bverified matches\b/gi,"matched records")  .replace(/\bverified\b/gi,"source-attributed")
   .replace(/\bverification\b/gi,"review")
   .replace(/\bverify\b/gi,"check")
   .replace(/\breconcile\b/gi,"review")
@@ -1113,7 +1111,12 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  ].filter(finite).map(Number).filter(value=>value>=40&&value<=220);
  const uniqueCandidates=zeroProminence?[]:[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
  const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- if(!confirmed&&uniqueCandidates.length)lines.push("Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
+ if(!confirmed&&uniqueCandidates.length){
+  const supportedOctaves=alternatives.length>1?alternatives.slice(0,2):[];
+  lines.push(supportedOctaves.length?"Candidate tempo readings: "+supportedOctaves.join(" / ")+" BPM.":"Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
+  const explanation=str(verdict.explanation,"");
+  if(explanation)lines.push(explanation);
+ }
  else if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
  else if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
@@ -1141,8 +1144,10 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
- if(resolution.status==="CONFIRMED"&&confirmedLabel)
-  return ["Confirmed song key: "+confirmedLabel+".","Use this key when reviewing melodic resolution and arrangement changes."];
+ if(resolution.status==="CONFIRMED"&&confirmedLabel){
+  const disagreement=harmonic.independentEstimatorDisagrees===true;
+  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary key reading differed; the selected key is retained from the confirmed tonal resolution."]:[]),"Use this key when reviewing melodic resolution and arrangement changes."];
+ }
  const candidates=arr(resolution.candidates).map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
  const thresholds=rec(resolution.thresholds);
@@ -1383,7 +1388,8 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const fallback=marketing.lifecycle==="POST_RELEASE"
   ?"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation."
   :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
- return "Recommended next step: "+(lifecycleAlignedRecommendation||safeFirstGap||fallback);
+ const identityNeedsReview=buildIdentityReconciliationRows(input).some(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+ return "Recommended next step: "+(identityNeedsReview?fallback:(lifecycleAlignedRecommendation||safeFirstGap||fallback));
 }
 
 function buildArIntelligence(input: AuditReportInput) {
@@ -1456,8 +1462,8 @@ export function buildCampaignIdentityDisclosure(input: AuditReportInput): string
 
 export function buildGenreReconciliationDisclosure(input: AuditReportInput): string {
  const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
- if(!genre||genre.status==="Unavailable")return "Page 2 records genre as unavailable; no platform genre consensus is claimed.";
- if(genre.status!=="Cross-checked")return "Page 2 does not show matching platform genre records; no platform genre consensus is claimed.";
+ if(!genre||genre.status==="Unavailable")return "Page 2 records genre as unavailable; no platform genre consensus is asserted.";
+ if(genre.status!=="Cross-checked")return "Page 2 does not show matching platform genre records; no platform genre consensus is asserted.";
  return "";
 }
 
