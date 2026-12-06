@@ -58,7 +58,6 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\b(?:fft[_ -]?harmonic[_ -]?chroma[_ -]?ensemble|goertzel[_ -]?pitch[_ -]?frequency[_ -]?bank|high[_ -]?frequency[_ -]?transient[_ -]?autocorrelation)\b/gi, "")
     .replace(/\bDSPs?\b/gi, "music platform")
     .replace(/\bprovider(?:-recognized)?\b/gi, "platform")
-    .replace(/\bmetadata\b/gi, "release details")
     .replace(/\bsource-attributed\b/gi, "source-backed")
     .replace(/\bprovenance\b/gi, "source")
     .replace(/\bgenre candidate\b/gi, "Genre direction")
