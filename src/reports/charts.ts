@@ -213,7 +213,7 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
   const columns=[x+12,x+158,x+326],widths=[136,158,170];
   {
    const headerY=contentTop-12;
-   ["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"].forEach((_,index)=>result.push({x:columns[index]!,y:headerY-2,width:widths[index]!,height:8,id:"label-matrix-header-"+index}));
+   ["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","REVIEW GATE"].forEach((_,index)=>result.push({x:columns[index]!,y:headerY-2,width:widths[index]!,height:8,id:"label-matrix-header-"+index}));
   }
   rows.slice(0,3).forEach((_,rowIndex)=>{
    const rowTop=contentTop-20-rowIndex*30,rowY=rowTop-14;
@@ -557,12 +557,12 @@ function drawTimeline(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType
  const nodes=[g.x+58,g.x+g.width/2,g.x+g.width-90];
  rows.slice(0,3).forEach((r,i)=>{const x=nodes[i];solidNode(p,x,y,8,color(i));text(p,r.label.toUpperCase(),x-31,y+19,b,5.8,color(i));wrap(shown(r.value),f,6,115).slice(0,2).forEach((line,j)=>text(p,line,x-35,y-19-j*8,f,6,C.ink));});
  const tableTop=g.contentBottom+48;
- text(p,"30 / 60 / 90-DAY VERIFICATION GATES",g.x+12,tableTop,b,5.7,C.teal);
+ text(p,"30 / 60 / 90-DAY REVIEW GATES",g.x+12,tableTop,b,5.7,C.teal);
  const col=[g.x+12,g.x+180],gateRows=rows.slice(3,7);
  gateRows.forEach((row,index)=>{const yy=tableTop-13-index*10;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:9,color:C.paper,opacity:.8});text(p,row.label.slice(0,34),col[0],yy,b,5.1,C.ink);wrap(shown(row.value),f,4.9,250).slice(0,1).forEach(line=>text(p,line,col[1],yy,f,4.9,C.muted));});
 }
 function drawMatrix(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<typeof drawFrame>){
- const columns=[g.x+12,g.x+158,g.x+326],headers=["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","VERIFICATION GATE"];
+ const columns=[g.x+12,g.x+158,g.x+326],headers=["DSP PLAYLIST ARCHETYPE","PROPOSED PITCH ANGLE","REVIEW GATE"];
  headers.forEach((label,index)=>text(p,label,columns[index],g.contentTop-12,b,5.1,C.muted));
  rows.slice(0,3).forEach((row,index)=>{
   const top=g.contentTop-20-index*30;
@@ -607,13 +607,13 @@ function drawChain(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<ty
  });
  const tableTop=g.contentBottom+46;
  text(p,"POST-RELEASE CAMPAIGN DELIVERABLES",g.x+12,tableTop,b,5.7,C.teal);
- const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","VERIFICATION"];
+ const columns=[g.x+12,g.x+145,g.x+290],headers=["DELIVERABLE","TARGET / GATE","REVIEW CHECK"];
  headers.forEach((label,i)=>text(p,label,columns[i]!,tableTop-10,b,4.7,C.muted));
- const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps verified"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
+ const deliverables=[["Short-form edits","3 approved edits","Rights + hook timestamps approved before use"],["Clean instrumental","1, if permitted","Production and rights approval"],["Artwork / release pack","1 source-checked pack","Artist, title and release fields aligned"]];
  deliverables.forEach((row,index)=>{const yy=tableTop-20-index*9;if(index%2===0)p.drawRectangle({x:g.x+9,y:yy-2,width:g.width-18,height:8,color:C.paper,opacity:.75});row.forEach((value,column)=>text(p,value,columns[column]!,yy,f,column===0?5.1:4.8,C.ink));});
 }
 export function drawChartPanel(page:PDFPage,input:ChartPanelInput,font:PDFFont,bold:PDFFont):void{
- const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"RECONCILED · UPLOADED MASTER":undefined});
+ const reconciled=reconcileChartSeriesAndLabels({rows:input.rows,endpointAvailable:!input.unavailable,metricAvailable:input.rows.some(row=>validNumber(row.value)!==null),derivedInProcess:input.evidenceClass==="measured",proposed:input.inferred,confirmed:input.evidenceClass==="measured"&&input.rows.some(row=>/CONFIRMED/i.test(row.label+" "+shown(row.value))),provenance:input.evidenceClass==="measured"?"MEASURED · UPLOADED MASTER":undefined});
  const radarMeasured=input.kind==="radar"?input.rows.slice(0,5).filter(row=>validNumber(row.value)!==null).length:null;
  const partialRadarNote=radarMeasured!==null&&radarMeasured<5?"PARTIAL — "+radarMeasured+"/5 radar axes have source-backed scores; missing axes are omitted, not scored.":null;
  const note=input.evidenceClass==="measured"?null:(reconciled.note??partialRadarNote);
