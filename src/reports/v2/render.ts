@@ -494,7 +494,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),normalizedSections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),sections=hasUsableArrangementSequence(normalizedSections)?normalizedSections:[],arrangementLabels=sections.map(section=>String(section.label)),arrangementWeights=sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[],uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.uncertainActivityIntervals),sections,0.55):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
- const tonalContext=mode?mode+" tonal context (not an emotion classification)":"tonal centre unconfirmed";
+ const tonalContext=mode?mode+" tonal context (not an emotion classification)":"tonal centre not established";
  let previousEnergyLevel:number|null=null;
  const segments=arrangementLabels.length?arrangementLabels.map((label,index)=>{
   const section=sections[index]!,startPct=duration!==null?Number(section.startSeconds)/duration*100:cursor;
@@ -747,8 +747,11 @@ export function buildPage8EnergyContourModel(input:AuditReportInput):{
  const assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),lane=str(evidence.genre,str(position.primaryLane,"unassigned lane"));
  const tempoValue=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null;
  const tempo=tempoValue===null?"tempo candidate not established":tempoValue.toFixed(1).replace(/\.0$/,"")+" BPM candidate";
- const candidates=arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
- const firstKey=rec(candidates[0]),key=firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":str(rec(audio.tonalResolution).tonic,"key candidate not established");
+ const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const rawCandidates=arr(tonal.candidates).length?arr(tonal.candidates):arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
+ const candidates=rawCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity));
+ const firstKey=rec(candidates[0]);
+ const key=tonal.status==="CONFIRMED"&&tonal.tonic?String(tonal.tonic)+" "+String(tonal.mode??"")+" confirmed":firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":"key candidate not established";
  const orderedNames=sections.map(section=>section.label);
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
   originX:0,originY:0,scaleX:1,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
@@ -1040,8 +1043,8 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
 function readerFacingCopy(value:string):string{
  return value
   .replace(/\bnot source-reconciled\b/gi,"pending")
-  .replace(/\breconciliation\b/gi,"source review")
   .replace(/\bindependent source reconciliation\b/gi,"independent source review")
+  .replace(/\breconciliation\b/gi,"source review")
   .replace(/\bnot reconciled\b/gi,"pending")
   .replace(/\bunreconciled\b/gi,"pending")
   .replace(/\breconciled\b/gi,"matched")
@@ -1477,7 +1480,7 @@ export function buildCampaignIdentityDisclosure(input: AuditReportInput): string
  const unresolved=buildIdentityReconciliationRows(input).filter(row=>
   CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
  );
- return unresolved.length ? "Release details remain subject to independent source reconciliation." : "";
+ return unresolved.length ? "Release details remain subject to independent source review." : "";
 }
 
 export function buildGenreReconciliationDisclosure(input: AuditReportInput): string {
