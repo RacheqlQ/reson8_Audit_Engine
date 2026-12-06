@@ -166,7 +166,7 @@ try{
  await writeFile(evidenceCheckPath,unsafeBytes);
  const unsafeText=execFileSync("pdftotext",["-layout",evidenceCheckPath,"-"],{encoding:"utf8"});
  const normalizedUnsafeText=unsafeText.replace(/\s+/g," ").trim();
- if(/\b(?:unverified|verified|not reconciled|reconciled|verification)\b/i.test(normalizedUnsafeText))throw new Error("Generated PDF contains stale verification or reconciliation status wording.");
+ if(/\b(?:unverified|verified|not reconciled|reconciled|cross-checked|verification)\b/i.test(normalizedUnsafeText))throw new Error("Generated PDF contains stale verification or reconciliation status wording.");
  const forbiddenPublicTerms=["assessment confidence","confidence-qualified","raw confidence score","Goertzel","fft_harmonic_chroma_ensemble","high_frequency_transient_autocorrelation"];
  for(const term of forbiddenPublicTerms){
   if(normalizedUnsafeText.toLocaleLowerCase().includes(term.toLocaleLowerCase()))throw new Error("Generated PDF exposed internal analysis terminology: "+term);
