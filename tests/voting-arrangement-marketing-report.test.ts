@@ -38,7 +38,7 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(buildCoverKeyLabel(input, data)).toBe("A minor");
     expect(metricBlock(data, input).find(item => item.label === "TEMPO")?.confidence).toBe("CONFIRMED");
     expect(metricBlock(data, input).find(item => item.label === "SONG KEY")?.confidence).toBe("CONFIRMED");
-    expect(buildConfirmedAudioEvidenceLines(data).join(" ")).toContain("Confirmed tempo: 96 BPM.");
+    expect(buildConfirmedAudioEvidenceLines(data).join(" ")).toContain("Confirmed tempo: 120 BPM.");
     expect(buildConfirmedAudioEvidenceLines(data).join(" ")).toContain("Confirmed song key: A minor.");
     expect(buildTempoDiagnosticLines(input).join(" ")).toContain("Confirmed tempo: 120 BPM");
     expect(buildKeyDiagnosticLines(input).join(" ")).toMatch(/confirmed.*A minor|A minor.*confirmed/i);
