@@ -122,7 +122,7 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
   return sanitized.filter(line => {
     if (hasExplicitIsrcAbsence && /(?:matched recording identifier|cross-checked ISRC) is present and (?:source-backed|verified)|ISRC (?:is )?confirmed/i.test(line)) return false;
     if (hasNoMasterAudio && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
-    if (!hasNoMasterAudio && hasConfirmedKey && /song key (?:not confirmed|pending)|tonal centre (?:not confirmed|pending)|no consistent tonal centre/i.test(line)) return false;
+    if (!hasNoMasterAudio && hasUnconfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
     if (!hasNoMasterAudio && hasUnconfirmedKey && !hasConfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
     if (hasNoMasterAudio && /\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\d+\s*BPM)\b/i.test(line)) return false;
     if (hasNoMasterAudio && /vocal-like activity spans|vocal-band activity coverage is|section boundary was detected|arrangement analysis identified/i.test(line)) return false;
