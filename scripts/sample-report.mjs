@@ -57,6 +57,9 @@ for(const [name,input] of variants){
   const fileUrl=new URL(filename,out),filePath=fileUrl.pathname;
   await writeFile(fileUrl,bytes);
   const extracted=execFileSync("pdftotext",["-layout",filePath,"-"],{encoding:"utf8"});
+  if(/\b(?:unverified|verified|not reconciled|reconciled|reconciliation|cross-checked|verification)\b/i.test(extracted))throw new Error(filename+" contains stale verification or reconciliation status wording.");
+  if(/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i.test(extracted))throw new Error(filename+" contains internal dependency, database, or implementation details.");
+
   const extractedPages=extracted.split("\f").filter(page=>page.trim().length>0);
   if(extractedPages.length!==pdf.getPageCount())throw new Error(filename+" extracted page count does not match the PDF page count");
   const bbox=execFileSync("pdftotext",["-bbox",filePath,"-"],{encoding:"utf8"});
