@@ -446,7 +446,8 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
 export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const audio=rec(input.sonicDna),evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio); const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")); const provenance=hasMasterAudio?"Measured from the uploaded recording":dspOnly?"Not measured — no uploaded master":"Not analysed",rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
  const tempoLabel=buildCoverTempoLabel(data,input); const tempoStatus=tempoLabel==="Not measured"?"NOT MEASURED":data.tempo.value!==null?"CONFIRMED":/CANDIDATE/i.test(tempoLabel)?"CANDIDATE":"NOT ANALYSED";
- const tempoDisplay=tempoLabel==="Not determined"?(hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured"):tempoLabel; const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const tempoDisplayBase=tempoLabel==="Not determined"?(hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured"):tempoLabel;
+ const tempoDisplay=tempoStatus==="CONFIRMED"?tempoDisplayBase+" · CONFIRMED":tempoDisplayBase; const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyRaw=buildCoverKeyLabel(input,data);
  const keyBase=keyRaw.replace(/^Confirmed:\s*/i,"").replace(/^(?:Possible|Provisional):\s*/i,"");
  const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":resolution.status==="CONFIRMED"?"CONFIRMED":resolution.status==="PROVISIONAL"||hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":isResolvedKeyLabel(data.key.value)?"CONFIRMED":"NOT ANALYSED";
@@ -1146,7 +1147,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
  if(resolution.status==="CONFIRMED"&&confirmedLabel){
   const disagreement=harmonic.independentEstimatorDisagrees===true;
-  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary key reading differed; the selected key is retained from the confirmed tonal resolution."]:[]),"Use this key when reviewing melodic resolution and arrangement changes."];
+  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["Different key readings were returned; no single key is confirmed."]:[]),"Use this key when reviewing melodic resolution and arrangement changes."];
  }
  const candidates=arr(resolution.candidates).map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
@@ -1388,8 +1389,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const fallback=marketing.lifecycle==="POST_RELEASE"
   ?"Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation."
   :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
- const identityNeedsReview=buildIdentityReconciliationRows(input).some(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
- return "Recommended next step: "+(identityNeedsReview?fallback:(lifecycleAlignedRecommendation||safeFirstGap||fallback));
+ return "Recommended next step: "+(lifecycleAlignedRecommendation||safeFirstGap||fallback);
 }
 
 function buildArIntelligence(input: AuditReportInput) {
@@ -1634,7 +1634,7 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  if(hasPersistedVocalCueEvidence(vocal)){
   const presence=typeof vocal.vocalPresencePct==="number"&&Number.isFinite(vocal.vocalPresencePct)?Number(vocal.vocalPresencePct).toFixed(1):null;
   const reconciled=presence
-   ?"Mixed-master cue evidence reports vocal-like activity in "+presence+"% of windows; voice identity is not confirmed without stem separation or a human listening review."
+   ?"Mixed-master cue evidence reports vocal-like activity in "+presence+"% of windows. Vocal-range activity is a full-mix audio estimate and may include instruments; human-vocal identity requires listening review."
    :"Mixed-master cue evidence reports vocal-like activity; voice identity is not confirmed without stem separation or a human listening review.";
   for(let index=0;index<risks.length;index++){
    if(/vocal presence (?:is|remains) undetermined/i.test(risks[index]!))risks[index]=reconciled;
