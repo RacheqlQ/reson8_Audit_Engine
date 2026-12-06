@@ -2318,7 +2318,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    : "Register: no reportable median pitch estimate was available."
  ];
  for(const note of chartNotes){
-  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,5.5,C.muted,6.3);
+  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,6.0,C.muted,7.0);
   explanationY-=used+.5;
  }
 
