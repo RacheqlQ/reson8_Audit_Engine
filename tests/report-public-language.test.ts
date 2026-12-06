@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { sanitizePublicReportLine, sanitizePublicReportLines } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
+  it("keeps reviewed human-vocal presence confirmed when performer identity is not assessed", () => {
+    const lines = sanitizePublicReportLines([
+      "Human vocals detected · review confirmed.",
+      "Human-vocal identity remains unconfirmed.",
+      "Human vocals are not confirmed by the signal-only model.",
+      "A named singer has been verified.",
+    ]);
+    expect(lines).toContain("Human vocals detected · review confirmed.");
+    expect(lines).toContain("Performer identity and singer count were not assessed.");
+    expect(lines).not.toContain("Human vocals are not confirmed by the signal-only model.");
+    expect(lines).not.toContain("A named singer has been verified.");
+  });
+
+
   it("replaces stale unverified wording with a clear confirmation state", () => {
     expect(sanitizePublicReportLine("Rights clearance remains unverified; release identity is unverified."))
       .toBe("Rights clearance remains pending; release identity is pending.");
