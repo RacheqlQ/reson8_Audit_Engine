@@ -26,7 +26,7 @@ function atomicJson(path, value) {
   const target = resolve(path);
   mkdirSync(dirname(target), { recursive: true });
   const temporary = `${target}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\\n`, "utf8");
+  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
   renameSync(temporary, target);
 }
 
@@ -70,7 +70,7 @@ if (actualHash !== expectedHash) throw new Error("Audio SHA-256 does not match t
 
 const previous = readArrangementCheckpoint(checkpointPath);
 if (isArrangementCheckpointReusable(previous, { audioSha256: actualHash, pipelineVersion }) && existsSync(outputPath)) {
-  process.stdout.write(JSON.stringify({ status: "SKIPPED_ALREADY_COMPLETE", trackId, outputPath }) + "\\n");
+  process.stdout.write(JSON.stringify({ status: "SKIPPED_ALREADY_COMPLETE", trackId, outputPath }) + "\n");
   process.exit(0);
 }
 
@@ -165,4 +165,4 @@ process.stdout.write(JSON.stringify({
   outputPath,
   checkpointPath,
   humanReviewRequired: true,
-}) + "\\n");
+}) + "\n");

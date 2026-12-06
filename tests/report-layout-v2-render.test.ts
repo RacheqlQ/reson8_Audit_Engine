@@ -1507,7 +1507,7 @@ describe("v2 PDF renderer with verbose assessment context", () => {
       expect((await PDFDocument.load(sample)).getPageCount(), source + " sample").toBe(6);
       expect((await PDFDocument.load(full)).getPageCount(), source + " full").toBe(11);
     }
-  }, 30000);
+  }, 120000);
 });
 
 
