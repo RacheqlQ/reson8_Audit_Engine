@@ -1386,7 +1386,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
  const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(guardedRecommendation)?guardedRecommendation:"";
  const safeGap=firstGap?(/^(?:confirm|check|review|compare|obtain|complete|request|prepare|clear|approve)\b/i.test(firstGap)?firstGap:sanitizeExecutiveSummaryIdentityClaims(firstGap,input)):"";
- const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre)/i.test(safeGap)?safeGap:"";
+ const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre|\bBPM\b|\bpulse\b)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,marketing.lifecycle)?safeRecommendation:"";
  const fallback=marketing.lifecycle==="POST_RELEASE"
