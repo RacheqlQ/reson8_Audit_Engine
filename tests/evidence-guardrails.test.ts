@@ -231,7 +231,7 @@ describe("Phillo evidence guardrails", () => {
     });
     expect(result.commercialRead.marketability).toBe("undetermined");
     expect(result.commercialRead.rationale).toContain("ISRC-linked catalogue evidence");
-    expect(result.commercialRead.rationale).toContain("verified DSP analytics for a defined reporting period");
+    expect(result.commercialRead.rationale).toContain("platform analytics for a defined reporting period");
   });
 
   it("reconciles present-but-conflicting album metadata instead of calling it missing", () => {
