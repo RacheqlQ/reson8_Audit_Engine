@@ -1892,7 +1892,9 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonalAudio={...audio,tonalResolution:resolution};
  const rawCandidates=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
- const candidates=hasMasterAudio&&hasReportableKeyCandidates(tonalAudio)?rawCandidates.map(value=>rec(value)):[];
+ const candidates=hasMasterAudio&&hasReportableKeyCandidates(tonalAudio)
+  ?rawCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
+  :[];
  const candidateNotes=new Set(candidates.map(item=>normalizeCircleNote(str(item.key??item.tonic,""))).filter(Boolean));
  const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"&&resolution.tonic
   ?normalizeCircleNote(String(resolution.tonic))
@@ -1915,7 +1917,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
      :"No stable key reading could be established from the master.";
  const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
  const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const namesUsed=names.length?drawWrapped(page,"Competing readings: "+names.join(" · "),x+174,top-52-statusUsed-6,width-190,fonts.bold,7,C.muted,9):0;
+ const namesUsed=names.length?drawWrapped(page,"Ranked candidate readings (none confirmed): "+names.join(" · "),x+174,top-52-statusUsed-6,width-190,fonts.bold,7,C.muted,9):0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
   allKeyDiagnostics.find(line=>line.startsWith("Key stability:")),
