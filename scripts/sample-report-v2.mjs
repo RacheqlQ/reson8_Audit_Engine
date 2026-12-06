@@ -133,6 +133,7 @@ const humanNatureFullPdf=await PDFDocument.load(humanNatureFullBytes);
 if(humanNatureFullPdf.getPageCount()!==11)throw new Error("v2-human-nature-full expected 11 pages; got "+humanNatureFullPdf.getPageCount());
 const humanNatureFullFile=new URL("v2-human-nature-full.pdf",out);
 await writeFile(humanNatureFullFile,humanNatureFullBytes);
+const forbiddenImplementationDisclosure=/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|package-lock\.json|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i;
 const humanNatureFullText=execFileSync("pdftotext",["-layout",humanNatureFullFile.pathname,"-"],{encoding:"utf8"});
 if(forbiddenImplementationDisclosure.test(humanNatureFullText))throw new Error("Human Nature Full Report exposed an implementation dependency, internal service detail or secret identifier.");
 
@@ -154,7 +155,6 @@ if(!normalizedHumanNatureFullPage10.includes("audio findings and listening notes
 if(!humanNatureFullPage2.includes("Recording code")||!humanNatureFullPage2.includes("Pending")||!humanNatureFullPage9.includes("CATALOGUE IDENTITY COVERAGE")||!humanNatureFullPage9.includes("No matched recording identifier is present")||humanNatureFullPage9.includes("A matched recording identifier is present")||humanNatureFullPage9.includes("ISRC-ANCHORED"))throw new Error("Page 9 must not claim a verified ISRC when Page 2 marks the recording code unconfirmed.");
 if(!humanNatureFullPage8.includes("PROPOSED ARRANGEMENT & ENERGY CONTOUR")||!humanNatureFullPage8.includes("SECTION FLOW · PROPOSED ENERGY CONTOUR")||!humanNatureFullPage8.includes("Track time (m:ss)")||!humanNatureFullPage8.includes("RMS (0-5)")||!humanNatureFullPage8.includes("Surface depth")||!humanNatureFullPage8.includes("Measured from the master")||!humanNatureFullPage8.includes("Recommended (for listening review)"))throw new Error("Human Nature Full page 8 is missing the data-driven dual-surface chart, axes or legend.");
 const philloFullText=execFileSync("pdftotext",["-layout",philloFullFile.pathname,"-"],{encoding:"utf8"});
-const forbiddenImplementationDisclosure=/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|package-lock\.json|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i;
 if(forbiddenImplementationDisclosure.test(philloFullText))throw new Error("Phillo Full Report exposed an implementation dependency, internal service detail or secret identifier.");
 
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
