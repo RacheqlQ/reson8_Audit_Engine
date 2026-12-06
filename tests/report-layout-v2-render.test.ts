@@ -251,7 +251,7 @@ describe("Page 8 dual energy contour model", () => {
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
     const listening = reportV2Render.buildHumanListeningChecks(input).join(" ");
     expect(diagnostics).toContain("Competing key readings: B minor; E minor.");
-    expect(listening).toContain("Compare the key readings B minor, E minor.");
+    expect(listening).toContain("Compare the key readings B minor, E minor, and the independent pitch-frequency reading;");
   });
 
   it("uses the canonical tonal resolution for Page 8 instead of stale compatibility key fields", () => {
