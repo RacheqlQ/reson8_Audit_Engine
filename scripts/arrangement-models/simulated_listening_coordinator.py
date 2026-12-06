@@ -1,5 +1,24 @@
 #!/usr/bin/env python3
-"""Coordinate simulated listeners without claiming consensus or human ground truth."""
+"""Coordinate structural detectors and form hypotheses without faking consensus.
+
+Sources combined here (each independent in method):
+
+  1-3. three deterministic PCM listeners from simulated_listening_panel.py
+  4.   an independent self-similarity structural detector (structural_analysis.py)
+  5.   MSAF/Foote boundaries, boundary evidence only
+
+The output is a review packet. It reports:
+
+  * per-segment evidence concurrence = fraction of sources placing a boundary
+    within +/-2 s of the segment start (a defined, reproducible count, not a
+    probability and not a semantic vote),
+  * per-segment structural role and repetition group,
+  * per-segment proposed semantic label + confidence + rationale from the form
+    hypothesis, where one exists,
+  * a form-hypothesis summary including whether pop vocabulary was applied.
+
+It never claims semantic consensus or human ground truth.
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,7 +26,6 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-
 
 BOUNDARY_TOLERANCE_SECONDS = 2.0
 
@@ -28,13 +46,57 @@ def cluster_boundaries(predictions, duration):
     return [0.0] + [sum(item[0] for item in cluster) / len(cluster) for cluster in clusters] + [duration]
 
 
+def source_boundaries(predictions, msaf, structural, duration):
+    """Boundary times per independent source."""
+    sources = {}
+    for prediction in predictions:
+        times = set()
+        for section in prediction["sections"]:
+            times.add(round(float(section["startSeconds"]), 3))
+            times.add(round(float(section["endSeconds"]), 3))
+        sources[prediction["detectorId"]] = sorted(times)
+    if structural:
+        times = {0.0, round(float(duration), 3)}
+        for segment in structural.get("segments", []):
+            times.add(round(float(segment["startSeconds"]), 3))
+            times.add(round(float(segment["endSeconds"]), 3))
+        sources["sim-structural-ssm"] = sorted(times)
+    if msaf:
+        times = {0.0, round(float(duration), 3)}
+        for value in msaf.get("boundary_times_seconds", []):
+            times.add(round(float(value), 3))
+        sources["msaf-foote"] = sorted(times)
+    return sources
+
+
+def concurrence(time, sources, duration):
+    if time <= 0.05 or time >= duration - 0.05:
+        return 1.0, sorted(sources)
+    supporting = []
+    for name, times in sources.items():
+        if any(abs(time - other) <= BOUNDARY_TOLERANCE_SECONDS for other in times):
+            supporting.append(name)
+    return round(len(supporting) / max(1, len(sources)), 3), sorted(supporting)
+
+
+def covering(segments, midpoint):
+    for segment in segments:
+        if float(segment["startSeconds"]) <= midpoint < float(segment["endSeconds"]):
+            return segment
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--predictions", required=True, type=Path)
     parser.add_argument("--audio", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--msaf-boundaries", type=Path)
+    parser.add_argument("--structural", type=Path)
+    parser.add_argument("--form", type=Path)
+    parser.add_argument("--labelled-predictions", type=Path)
     args = parser.parse_args()
+
     source = args.predictions.expanduser().resolve()
     audio = args.audio.expanduser().resolve()
     output = args.output.expanduser().resolve()
@@ -48,8 +110,28 @@ def main():
     if document.get("audio", {}).get("sha256") != digest:
         parser.error("prediction audio hash does not match the provided audio file")
     duration = document["audio"]["duration_seconds"]
+
+    structural = None
+    if args.structural and args.structural.exists():
+        structural = json.loads(args.structural.read_text(encoding="utf-8"))
+        if structural.get("audio", {}).get("sha256") != digest:
+            parser.error("structural audio hash does not match the provided audio file")
+    form = None
+    if args.form and args.form.exists():
+        form = json.loads(args.form.read_text(encoding="utf-8"))
+        if form.get("audioSha256") != digest:
+            parser.error("form hypothesis audio hash does not match the provided audio file")
+    msaf = None
+    if args.msaf_boundaries and args.msaf_boundaries.exists():
+        msaf = json.loads(args.msaf_boundaries.read_text(encoding="utf-8"))
+
     boundaries = cluster_boundaries(predictions, duration)
+    sources = source_boundaries(predictions, msaf, structural, duration)
+    form_segments = form.get("segments", []) if form else []
+    structural_segments = structural.get("segments", []) if structural else []
+
     segments = []
+    label_counts = {}
     for index in range(len(boundaries) - 1):
         start, end = boundaries[index], boundaries[index + 1]
         if end - start < 0.05:
@@ -61,50 +143,121 @@ def main():
                           if float(section["startSeconds"]) <= midpoint < float(section["endSeconds"])), None)
             if match:
                 support.append({"detectorId": prediction["detectorId"], "nativeLabel": match["nativeLabel"]})
+        score, supporting = concurrence(start, sources, duration)
+        structural_match = covering(structural_segments, midpoint)
+        form_match = covering(form_segments, midpoint)
+        label = form_match["proposedSemanticLabel"] if form_match else "Section"
+        if form_match:
+            label_counts[label] = label_counts.get(label, 0) + 1
         segments.append({
             "startSeconds": round(start, 3),
             "endSeconds": round(end, 3),
-            "label": "Section",
+            "label": label,
+            "proposedSemanticLabel": label if form_match else None,
+            "labelConfidence": form_match["labelConfidence"] if form_match else None,
+            "labelRationale": form_match["labelRationale"] if form_match else None,
+            "alternativeLabels": form_match["alternativeLabels"] if form_match else [],
+            "structuralRole": structural_match["structuralRole"] if structural_match else None,
+            "repetitionGroup": structural_match["repetitionGroup"] if structural_match else None,
+            "repetitionCount": structural_match.get("repetitionCount") if structural_match else None,
+            "boundaryStability": structural_match.get("boundaryStability") if structural_match else None,
+            "evidenceConcurrence": score,
+            "supportingSources": supporting,
+            "sourceCount": len(sources),
             "supportingDetectors": support,
             "reviewStatus": "needs_review",
-            "note": "No semantic label inferred by simulated listeners.",
         })
-    msaf_evidence = None
-    if args.msaf_boundaries and args.msaf_boundaries.exists():
-        msaf = json.loads(args.msaf_boundaries.read_text(encoding="utf-8"))
-        times = [float(value) for value in msaf.get("boundary_times_seconds", [])]
-        msaf_evidence = {
-            "schema": msaf.get("schema"),
-            "detector": msaf.get("detector"),
-            "detectorVersion": msaf.get("detector_version"),
-            "boundaryTimesSeconds": times,
-            "semanticLabels": msaf.get("semantic_labels"),
-            "nearestSimulatedBoundaryDistanceSeconds": [
-                round(min((abs(t - b) for b in boundaries), default=duration), 3) for t in times
-            ],
-            "interpretation": "Boundary proximity only; not a semantic detector vote or accuracy score.",
-        }
+
     packet = {
         "schema": "reson8.simulated-listening-review-packet",
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "audioSha256": digest,
         "status": "SINGLE_MODEL_PROVISIONAL" if len(predictions) < 2 else "SIMULATED_MULTI_LISTENER_PROVISIONAL",
         "consensusClaim": False,
+        "semanticConsensusClaim": False,
         "humanGroundTruthClaim": False,
         "humanReviewRequired": True,
         "generatedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sourceCount": len(sources),
+        "sources": sorted(sources),
+        "formHypothesis": None if not form else {
+            "conventionAssumed": form.get("conventionAssumed"),
+            "formFit": form.get("formFit"),
+            "popLabelsApplied": form.get("popLabelsApplied"),
+            "forcedLabels": form.get("forcedLabels"),
+            "verifiedAgainstHumanReference": form.get("verifiedAgainstHumanReference"),
+            "refusalReason": form.get("refusalReason"),
+            "labelDistribution": label_counts,
+        },
+        "msafBoundaryEvidence": None if not msaf else {
+            "schema": msaf.get("schema"),
+            "detector": msaf.get("detector"),
+            "detectorVersion": msaf.get("detector_version"),
+            "boundaryTimesSeconds": [float(value) for value in msaf.get("boundary_times_seconds", [])],
+            "semanticLabels": msaf.get("semantic_labels"),
+            "interpretation": "Boundary evidence only; not a semantic detector vote or accuracy score.",
+        },
         "segments": segments,
-        "msafBoundaryEvidence": msaf_evidence,
         "disclosure": (
-            "Simulated machine listeners only. Even multi-listener agreement is not human "
-            "consensus and must not be promoted to a strict reference without human review."
+            "Simulated machine listeners plus one independent structural detector plus MSAF "
+            "boundary evidence. Evidence concurrence is a count of sources agreeing on a "
+            "boundary position, not a probability and not semantic consensus. Semantic labels "
+            "are unverified hypotheses and must not be promoted without human review."
         ),
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
     temporary.write_text(json.dumps(packet, indent=2) + "\n", encoding="utf-8")
     temporary.replace(output)
-    print(json.dumps({"status": "completed", "segments": len(segments), "output": str(output)}))
+
+    # Optional importer-compatible document so proposed labels reach the RAAJ.
+    if args.labelled_predictions:
+        band_to_value = {"high": 0.75, "medium": 0.6, "low": 0.45, "very_low": 0.25}
+        labelled = {
+            "schema": "reson8.simulated-listening-predictions",
+            "schema_version": "1.0.0",
+            "audio": {"sha256": digest, "duration_seconds": duration},
+            "provenance": {
+                "annotation_method": "simulated_listening_machine",
+                "human_listing_performed": False,
+                "ground_truth_claim": False,
+                "panel_version": "coordinator-v1.1.0+form-labeler-v1",
+                "generated_at_utc": packet["generatedAtUtc"],
+            },
+            "disclosure": (
+                "Semantic labels are unverified rule-based hypotheses derived from structural "
+                "evidence. Confidence values are mapped from label-confidence bands and are not "
+                "probabilities. Human review is required before any promotion."
+            ),
+            "predictions": [{
+                "detectorId": "sim-coordinated-form",
+                "modelVersion": "coordinator-v1.1.0+form-labeler-v1",
+                "nativeLabelPolicy": "semantic hypotheses preserved; unknown stays Section",
+                "sections": [{
+                    "startSeconds": segment["startSeconds"],
+                    "endSeconds": segment["endSeconds"],
+                    "label": segment["proposedSemanticLabel"] or "Section",
+                    "nativeLabel": "form_hypothesis:{}".format(segment["proposedSemanticLabel"] or "unlabelled"),
+                    "confidence": band_to_value.get(segment["labelConfidence"] or "very_low", 0.25),
+                    "confidenceSemantics": "label_confidence_band_mapped_not_probability",
+                    "repetitionGroup": segment["repetitionGroup"],
+                    "reviewStatus": "needs_review",
+                } for segment in segments],
+            }],
+        }
+        target = args.labelled_predictions.expanduser().resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(target.suffix + ".tmp")
+        temporary.write_text(json.dumps(labelled, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(target)
+
+    print(json.dumps({
+        "status": "completed",
+        "segments": len(segments),
+        "sources": len(sources),
+        "convention": None if not form else form.get("conventionAssumed"),
+        "output": str(output),
+    }))
 
 
 if __name__ == "__main__":

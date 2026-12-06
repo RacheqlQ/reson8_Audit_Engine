@@ -122,19 +122,28 @@ def detect_boundaries(rows, strategy):
 def make_prediction(rows, duration, strategy, detector_id):
     peaks = detect_boundaries(rows, strategy)
     boundaries = [0.0] + [round(t, 3) for t, _ in peaks] + [round(duration, 3)]
+    peak_values = [value for _, value in peaks]
     sections = []
     for index in range(len(boundaries) - 1):
         start, end = boundaries[index], boundaries[index + 1]
         if end - start < 0.05:
             continue
-        salience = peaks[index - 1][1] if index > 0 and index <= len(peaks) else 0.0
+        # Confidence = percentile rank of this boundary's novelty among all
+        # candidate boundaries in the same track. This is a defined, reproducible
+        # relative quantity, NOT a probability of correctness.
+        if index > 0 and index <= len(peaks):
+            value = peaks[index - 1][1]
+            rank = sum(1 for other in peak_values if other <= value) / max(1, len(peak_values))
+            confidence = round(0.30 + 0.55 * rank, 3)
+        else:
+            confidence = 0.30
         sections.append({
             "startSeconds": start,
             "endSeconds": end,
             "label": "Section",
             "nativeLabel": "unclassified_acoustic_change:{}".format(strategy),
-            "confidence": round(min(0.69, 0.30 + salience / max(1e-6, salience) * 0.20), 3),
-            "confidenceSemantics": "heuristic_salience_not_probability",
+            "confidence": confidence,
+            "confidenceSemantics": "boundary_salience_percentile_not_probability",
             "repetitionGroup": None,
             "reviewStatus": "needs_review",
         })

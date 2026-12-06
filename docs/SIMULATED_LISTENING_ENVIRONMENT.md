@@ -18,6 +18,20 @@ PCM analysis and explicit coordination. It does not replace human approval.
   until a real human-approved reference exists.
 - Accuracy metrics are blocked unless a human-approved, rights-cleared, hash-matched
   reference corpus is supplied.
+- Semantic section labels are **hypotheses** with per-label confidence. They are not
+  verified against any human annotation and must not be described as the "true"
+  arrangement.
+
+## What this environment can and cannot claim
+
+| Question | Answer |
+|---|---|
+| Are sections labelled with conventional names? | Yes, when structural fit supports it: `intro`, `verse`, `pre_chorus`, `chorus`, `bridge`, `instrumental`, `breakdown`, `interlude`, `outro`. |
+| Are those labels verified? | No. They are rule-based hypotheses with confidence bands and rationales. |
+| Is there a confidence number? | Yes: a boundary-salience percentile (0.30–0.85) and, per segment, evidence concurrence (fraction of independent sources agreeing on the boundary position). Neither is a probability of correctness. |
+| Is there semantic consensus? | No. `semanticConsensusClaim: false` always. |
+| Are there accuracy metrics? | No. Agreement between detectors is reported instead, explicitly labelled as agreement. |
+| Are pop labels forced onto non-pop traditions? | No. When structural fit is low the labeler emits neutral labels (`opening` / `passage` / `closing`) and records a refusal reason. `--force-pop` exists but marks every label `forced: true` and `very_low` confidence. |
 
 ## Components
 
@@ -29,18 +43,65 @@ Runs three independent local descriptor strategies over 16-bit PCM WAV:
 2. `sim-listener-texture` — zero-crossing and crest-factor novelty.
 3. `sim-listener-band-balance` — low/high band-energy balance novelty.
 
-Outputs a versioned prediction document with audio SHA-256, duration, native labels,
-`label: "Section"` for every unknown section, heuristic salience explicitly marked
-`heuristic_salience_not_probability`, no semantic Verse/Chorus inference, and a
-checkpoint keyed by audio hash and panel version.
+Each boundary carries a `confidence` equal to its **salience percentile within the
+track** (`boundary_salience_percentile_not_probability`), so the value varies per
+boundary instead of being a constant. Unknown sections keep `label: "Section"`; this
+module never invents a semantic label.
+
+### `scripts/arrangement-models/structural_analysis.py`
+
+An independent structural detector (method family: self-similarity + checkerboard
+novelty), standard library only:
+
+- 4-band energy split via cascaded one-pole filters (no FFT dependency),
+- self-similarity matrix over standardised frame features,
+- novelty at three kernel widths (1 s, 2 s, 4 s) for boundary **stability**,
+- greedy repetition clustering, then positional roles: `opening`, `closing`,
+  `repeated_core`, `recurring`, `transitional`, `unique_passage`.
+
+`--self-test` asserts that a synthetic A-B-A-C signal recovers boundaries at 8/16/24 s
+and pairs the two A sections into one repetition group.
+
+### `scripts/arrangement-models/form_labeler.py`
+
+Maps structural evidence to conventional section labels using documented rules:
+
+- `intro` / `outro`: positional, non-recurring, bounded share of duration.
+- `chorus`: most salient recurring group (energy percentile + recurrence).
+- `verse`: other recurring groups below the chorus salience.
+- `pre_chorus`: short segment immediately preceding a chorus.
+- `bridge`: non-recurring segment in the latter half.
+- `instrumental`: repeat of a known group with clearly reduced mid-band energy.
+- `breakdown`: sharp energy drop versus the preceding segment.
+- `interlude`: remaining segments.
+
+A **form-fit gate** decides whether pop vocabulary applies at all. It requires
+recurring material to cover ≥ 50 % of the track, a dominant group ≥ 20 %, and a
+non-trivial proportion of recurring groups. Otherwise the labeler refuses pop labels
+and emits neutral structural labels, recording `refusalReason`. `--self-test` covers a
+pop fixture (expects intro/verse/chorus/bridge/outro) and a through-composed fixture
+(expects neutral labels, and `--force-pop` marked `very_low`).
 
 ### `scripts/arrangement-models/simulated_listening_coordinator.py`
 
-Clusters candidate boundaries within a 2-second tolerance, records which simulated
-listeners support each interval, keeps every native label, and optionally records
-MSAF/Foote boundary proximity. MSAF output remains boundary-only evidence and is never
-a semantic vote. The review packet sets `consensusClaim: false` and
-`humanReviewRequired: true`.
+Combines up to five independent sources: three panel listeners, the structural
+detector, and MSAF/Foote boundaries. Per segment it reports:
+
+- `structuralRole`, `repetitionGroup`, `repetitionCount`, `boundaryStability`,
+- `proposedSemanticLabel`, `labelConfidence`, `labelRationale`, `alternativeLabels`,
+- `evidenceConcurrence` = fraction of sources placing a boundary within ±2 s,
+  with `supportingSources` listed.
+
+The packet sets `consensusClaim: false`, `semanticConsensusClaim: false`,
+`humanGroundTruthClaim: false`, `humanReviewRequired: true`, and carries a
+`formHypothesis` block including `popLabelsApplied` and `refusalReason`.
+
+### `src/audio/structural-agreement.ts`
+
+Compares two detectors' boundary placement at ±1/2/3/5 s and reports
+precision/recall/F1 plus matched-boundary error (mean/median/p90). The shared 0 s and
+end boundaries are excluded so trivial matches cannot inflate the score. The report's
+`interpretation` field states that this is **agreement, not accuracy**.
 
 ### `src/audio/arrangement-reference-benchmark.ts`
 
@@ -59,9 +120,20 @@ python scripts/arrangement-models/simulated_listening_panel.py \
   --output ./private-reference/predictions/TRACK_ID__simulated.json \
   --checkpoint ./private-reference/checkpoints/TRACK_ID__simulated.json
 
+python scripts/arrangement-models/structural_analysis.py \
+  --audio ./private-reference/audio/TRACK_ID.wav \
+  --output ./private-reference/structural/TRACK_ID__structural.json
+
+python scripts/arrangement-models/form_labeler.py \
+  --structural ./private-reference/structural/TRACK_ID__structural.json \
+  --output ./private-reference/forms/TRACK_ID__form.json
+  # add --force-pop only if you accept forced, very_low-confidence labels
+
 python scripts/arrangement-models/simulated_listening_coordinator.py \
   --predictions ./private-reference/predictions/TRACK_ID__simulated.json \
   --audio ./private-reference/audio/TRACK_ID.wav \
+  --structural ./private-reference/structural/TRACK_ID__structural.json \
+  --form ./private-reference/forms/TRACK_ID__form.json \
   --msaf-boundaries ./private-reference/boundaries/TRACK_ID__msaf-foote.json \
   --output ./private-reference/reviews/TRACK_ID__simulated-review.json
 
@@ -71,6 +143,22 @@ node scripts/arrangement-reference-batch.mjs \
   --predictions ./private-reference/predictions/TRACK_ID__simulated.json \
   --output ./private-reference/generated/TRACK_ID__simulated.raaj.json \
   --checkpoint ./private-reference/checkpoints/TRACK_ID__import.json
+```
+
+Self-checks (no audio needed):
+
+```bash
+python scripts/arrangement-models/structural_analysis.py --self-test
+python scripts/arrangement-models/form_labeler.py --self-test
+```
+
+Detector agreement (not accuracy):
+
+```bash
+npm run arrangement:reference:agreement -- \
+  --reference ./private-reference/boundaries/TRACK_ID__msaf-foote.json \
+  --candidate ./private-reference/structural/TRACK_ID__structural.json \
+  --output ./private-reference/agreement/TRACK_ID.json
 ```
 
 On Windows, prefer direct `node scripts/...mjs` invocation: passing paths with spaces
