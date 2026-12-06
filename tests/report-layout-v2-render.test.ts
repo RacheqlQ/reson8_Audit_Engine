@@ -41,6 +41,25 @@ describe("human-vocal report confirmation provenance", () => {
 });
 
 describe("cover and identity reconciliation consistency", () => {
+  it("states plainly when album and release date need independent source review", () => {
+    const input = {
+      evidence: {
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        album: "Thriller",
+        releaseDate: "1982-11-30",
+        reconciliation: {
+          conflicts: [{ field: "album", values: ["Thriller", "Thriller - Special Edition"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Album and release date need an independent source check.");
+    expect(summary).not.toContain("from Thriller");
+    expect(summary).not.toContain("1982-11-30");
+  });
+
   it("does not print an unconfirmed release date on Page 1 when Page 2 marks it unconfirmed", () => {
     const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30" }, sonicDna: {} } as any;
     expect(buildIdentityReconciliationRows(input).find(row => row.field === "Release date")?.status).toBe("Unconfirmed");
