@@ -1668,7 +1668,7 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
  return postRelease?{
   preRelease:"Pre-release stage (historical; already passed)",
   releaseWindow:"Release window (historical; already passed)",
-  postRelease:marketing.identityConfidence==="MATCHED"?"Post-release growth and catalog reactivation":"Post-release growth · identity verification required",
+  postRelease:marketing.identityConfidence==="MATCHED"?"Post-release growth and catalog reactivation":"Post-release growth · identity review required",
   first30:"First 30 days · post-release (audit-relative)",
   days3160:"Days 31–60 · post-release (audit-relative)",
   days6190:"Days 61–90 · post-release (audit-relative)"
@@ -2685,7 +2685,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    card(page,M,H-105,W-2*M,"Evidence scorecard",scoreLines,fonts,{accent:C.gold});
    const rawTimeline=Array.isArray(release.executionTimeline)?release.executionTimeline:Array.isArray(assessment.executionTimeline)?assessment.executionTimeline:[];
    const timelineLines=rawTimeline.map(value=>{const row=rec(value);return [str(row.label??row.phase??row.title,""),str(row.timing??row.when??row.window,""),str(row.action??row.description??row.task,"")].filter(value=>value&&value!=="Not supplied").join(" · ");}).filter(Boolean);
-   card(page,M,H-245,W-2*M,"Execution timeline · PLAN",timelineLines.length?["ILLUSTRATIVE PLAN — proposed guidance, not a verified campaign outcome.",...timelineLines]:["NOT SUPPLIED: no execution timeline was included in the persisted assessment."],fonts,{accent:C.amber});
+   card(page,M,H-245,W-2*M,"Execution timeline · PLAN",timelineLines.length?["ILLUSTRATIVE PLAN — proposed guidance, not a completed campaign outcome.",...timelineLines]:["NOT SUPPLIED: no execution timeline was included in the persisted assessment."],fonts,{accent:C.amber});
    drawExecutionMilestoneTrack(page,H-340,fonts,["Prepare assets, metadata and initial pitches","Review response signals and refine creative","Re-pitch qualified lanes and document next cycle"]);   card(page,M,H-430,W-2*M,"Playback note",["Measurements describe the supplied recording only. A final mastering decision requires a dedicated listening review."],fonts,{accent:C.gold});
   }else if(spec.kind==="axes"){
    drawSonicAxes(page,data,fonts);
