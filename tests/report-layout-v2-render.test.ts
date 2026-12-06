@@ -55,7 +55,7 @@ describe("cover and identity reconciliation consistency", () => {
       sonicDna: {},
     } as any;
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Album and release date need an independent source check.");
+    expect(summary).toContain("Album and release date are pending independent source review.");
     expect(summary).not.toContain("from Thriller");
     expect(summary).not.toContain("1982-11-30");
   });
