@@ -1173,7 +1173,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const tuningLimitation=hasMultipleTuningWindows(audio)?["More than one tuning window was detected; a single tuning reference is not confirmed."]:[];
  if(resolution.status==="CONFIRMED"&&confirmedLabel){
   const disagreement=harmonic.independentEstimatorDisagrees===true;
-  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["Different key readings were returned; no single key is confirmed."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
+  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
  }
  const candidates=arr(resolution.candidates).map(value=>rec(value))
   .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
