@@ -168,6 +168,7 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
   summary:[
+   ...(typeof safeAssessment.confidence==="number"&&safeAssessment.confidence<=0?["The supplied evidence is insufficient; track-specific conclusions are withheld."]:[]),
    "Decision basis: "+safeSummary,
    "Open diligence: "+(openItems.join(" ")||"No additional diligence items were recorded."),
    "Next action: "+nextAction,
