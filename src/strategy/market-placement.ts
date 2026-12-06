@@ -133,7 +133,7 @@ function playlistTargets(value: unknown): PlaylistTarget[] {
       matchBasis,
       limitations: [
         "A catalogue match is a targeting lead, not curator interest, editorial acceptance, playlist placement or audience demand.",
-        ...(item.containsIsrc === null || item.containsIsrc === undefined ? ["Playlist membership was not verified for this provider result."] : []),
+        ...(item.containsIsrc === null || item.containsIsrc === undefined ? ["Playlist membership was not established for this provider result."] : []),
       ],
     }];
   });
@@ -170,7 +170,7 @@ function territoryPriorities(evidence: Record<string, unknown>): TerritoryPriori
   if (!valid) {
     return {
       status: "unavailable",
-      reason: "No verified territory-level audience telemetry with a named provider, metric, reporting period and retrieval timestamp was supplied. Territory priorities are withheld rather than inferred from genre or artist location.",
+      reason: "No territory-level audience telemetry is available from a named provider, metric, reporting period and retrieval timestamp. Territory priorities are withheld rather than inferred from genre or artist location. Territory priorities are withheld rather than inferred from genre or artist location.",
       provider: null, metric: null, reportingPeriod: null, retrievedAt: null, territories: [],
     };
   }
@@ -178,7 +178,7 @@ function territoryPriorities(evidence: Record<string, unknown>): TerritoryPriori
     countryCode: clean(record(raw).countryCode),
     value: finite(record(raw).value) as number,
   })).sort((a, b) => b.value - a.value || a.countryCode.localeCompare(b.countryCode));
-  return { status: "available", reason: "Ranked by the supplied verified provider metric; values are not combined across providers or reporting periods.", provider, metric, reportingPeriod, retrievedAt, territories };
+  return { status: "available", reason: "Ranked by the supplied provider metric; values are not combined across providers or reporting periods.", provider, metric, reportingPeriod, retrievedAt, territories };
 }
 
 function shortFormHooks(sonicDna: Record<string, unknown> | null, executionMode: MarketPlacementInput["executionMode"]): ShortFormHooks {
@@ -278,8 +278,8 @@ function positioning(sonicDna: Record<string, unknown> | null, evidence: Record<
   const rightsCleared = ["cleared", "rights_cleared"].includes(rights);
   const approved = evidence.masterApproved === true;
   const sync: PositioningRecommendation = rightsCleared && approved
-    ? { status: "review_required", reason: "Rights and master-approval fields are marked complete; a human sync brief, edit/version review and chain-of-title check are still required.", basis: ["Rights status: " + rights, "Master approval: verified"], limitations: ["This is not a sync match or clearance; no brief, usage, territory, term, media or fee has been verified."] }
-    : { status: "blocked", reason: "Sync outreach is blocked until rights clearance and approved master are verified.", basis: [], limitations: ["No sync suitability or clearance is inferred from audio features, ISRC or catalogue presence."] };
+    ? { status: "review_required", reason: "Rights and master-approval fields are marked complete; a human sync brief, edit/version review and chain-of-title check are still required.", basis: ["Rights status: " + rights, "Master approval: confirmed"], limitations: ["This is not a sync match or clearance; no brief, usage, territory, term, media or fee has been supplied."] }
+    : { status: "blocked", reason: "Sync outreach remains on hold until rights clearance and master approval are confirmed.", basis: [], limitations: ["No sync suitability or clearance is inferred from audio features, ISRC or catalogue presence."] };
   return { dj, club, sync };
 }
 
@@ -289,16 +289,16 @@ function rollout(targetCount: number, hooksAvailable: boolean, territoryStatus: 
     {
       phase: "pre_release",
       actions: preRelease ? [
-        "Reconfirm reconciled artist, title, ISRC, ownership, split and sample-clearance evidence before third-party pitching.",
-        targetCount ? "Review provider-returned playlist leads, eligibility rules and submission routes; do not describe a lead as a placement." : "Do not invent playlist targets; prepare a verified shortlist only when identity and provider access are available.",
+        "Confirm artist, title, ISRC, ownership, splits and sample-clearance details before third-party pitching.",
+        targetCount ? "Review provider-returned playlist leads, eligibility rules and submission routes; do not describe a lead as a placement." : "Do not invent playlist targets; prepare a shortlist only when identity and provider access are available.",
         "Complete distributor delivery, artwork, credits, EPK and approved campaign assets; configure pre-save/pre-add only where supported by the destination platform.",
         hooksAvailable ? "Have a human listener audition timestamped excerpt candidates, select clean edit boundaries and approve captions and visual assets." : "Select any short-form excerpt through human listening; no master-derived timestamp candidate is currently available.",
       ] : [
         "Audit the original distributor delivery, rights, credits, artwork and release-version records; correct gaps without presenting the catalogue as an upcoming launch.",
-        targetCount ? "Verify each provider-returned playlist lead against the supplied DSP catalogue link; distinguish confirmed ISRC presence from playlist placement." : "Review verified catalogue and playlist evidence before selecting re-pitch targets; do not infer placement.",
+        targetCount ? "Verify each provider-returned playlist lead against the supplied DSP catalogue link; distinguish confirmed ISRC presence from playlist placement." : "Review catalogue and playlist evidence before selecting re-pitch targets; do not infer placement.",
         "Reconcile artist, title, ISRC, ownership, splits and sample-clearance evidence before catalogue-specific outreach.",
       ],
-      gates: ["Rights and identity verified", "Final master and release metadata checked", "No unsupported audience or placement claims"],
+      gates: ["Rights and identity confirmed", "Final master and release metadata checked", "No unsupported audience or placement claims"],
     },
     {
       phase: "release_window",
@@ -307,7 +307,7 @@ function rollout(targetCount: number, hooksAvailable: boolean, territoryStatus: 
         "Submit eligible platform pitches within each provider's actual lead time and record submission status, not assumed acceptance.",
         "Coordinate approved social, video, press and direct-to-fan assets with trackable campaign links.",
       ] : [
-        "Audit actual release-window delivery and pitch records; record verified outcomes and correct missing metadata or version mappings.",
+        "Audit actual release-window delivery and pitch records; record reported outcomes and correct missing metadata or version mappings.",
         "Re-check current playlist membership separately from editorial placement, saves, streams and audience engagement.",
         "Test DJ/club positioning or sync outreach only after human review, rights clearance and an appropriate partner brief.",
       ],
@@ -321,7 +321,7 @@ function rollout(targetCount: number, hooksAvailable: boolean, territoryStatus: 
         "Record actual outreach, responses and campaign outcomes; update the next cycle from observed results rather than assumed conversion.",
       ] : [
         "Audit catalogue metadata, artwork, credits and release-version parity across the supplied DSP record and independent sources.",
-        "Re-pitch only to qualified curators and partners using verified identity, documented prior outcomes and current eligibility rules.",
+        "Re-pitch only to qualified curators and partners using confirmed identity, documented prior outcomes and current eligibility rules.",
         "Create creator/UGC cutdowns from human-approved hook windows; measure saves, completion, visits and territory response only from attributable reporting.",
         territoryStatus === "available" ? "Prioritize territories using the supplied provider-attributed metric and its stated reporting period; do not combine incomparable measures." : "Collect provider-attributed territory, listener and engagement telemetry with a named reporting period before ranking markets.",
       ],
@@ -414,8 +414,8 @@ function commercialStrategy(
     if (coverage.status !== "RESOLVED") readinessActions.push("Verify the exact artist, title, ISRC and release-version mapping against the supplied DSP link before making catalogue-specific claims.");
     if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) readinessActions.push("Audit UPC/EAN and release-version metadata against the current DSP catalogue record; record missing fields for correction.");
     if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) readinessActions.push("Verify label or self-releasing imprint attribution against the live catalogue and distributor record.");
-    readinessActions.push("Audit current artwork, credits, metadata parity and verified playlist/catalogue presence; distinguish catalogue presence from playlist placement and engagement.");
-    readinessActions.push("Re-pitch only to qualified curators and partners using verified identity, documented prior outcomes and current eligibility rules.");
+    readinessActions.push("Audit current artwork, credits, metadata parity and confirmed playlist/catalogue presence; distinguish catalogue presence from playlist placement and engagement.");
+    readinessActions.push("Re-pitch only to qualified curators and partners using confirmed identity, documented prior outcomes and current eligibility rules.");
     readinessActions.push("Collect provider-attributed streams, listeners, saves and territory metrics with a named reporting period before making growth claims.");
   } else {
     if (!coverage.isrc) readinessActions.push("Resolve and register the recording ISRC; verify it against the final master and distributor delivery.");
@@ -438,8 +438,8 @@ function commercialStrategy(
     : ["Select a human-approved 8–15 second motif or performance moment; no signal-derived edit candidate is available."];
   const pitchHooks = [
     dspLinkSupplied
-      ? "Re-pitch the verified catalogue entry in the reconciled primary lane ("+primary+") using current provider eligibility, documented prior outcomes and a concise sonic description."
-      : "Prepare an eligible pre-release DSP pitch for the proposed primary lane ("+primary+") using verified recording identity, delivery date and a concise sonic description.",
+      ? "Re-pitch the confirmed catalogue entry in the selected primary lane ("+primary+") using current provider eligibility, documented prior outcomes and a concise sonic description."
+      : "Prepare an eligible pre-release DSP pitch for the proposed primary lane ("+primary+") using confirmed recording identity, delivery date and a concise sonic description.",
     ...(moodTags.length ? ["Frame mood context as a provisional listening cue ("+moodTags.join(", ")+"), not a listener profile."] : []),
     ...(tempo !== null ? ["Include the measured "+tempo+" BPM and any confirmed edit/version details in curator notes."] : []),
   ];
@@ -465,7 +465,7 @@ function commercialStrategy(
   const syncBlocked = fit.sync.status === "blocked";
   return {
     marketVerdict:"PROPOSED",releaseDateVerdict,releaseLifecycle:lifecycle,
-    primaryLane:{label:primary,rationale:"Proposed from reconciled genre metadata"+(tempo!==null?", measured "+tempo+" BPM":"")+(moodTags.length?", provisional mood cues "+moodTags.join(", "):"")+(cadence?", heuristic cadence cue "+cadence:"")+". Validate with human listening and response data.",verdict:"PROPOSED"},
+    primaryLane:{label:primary,rationale:"Proposed from supplied genre metadata"+(tempo!==null?", measured "+tempo+" BPM":"")+(moodTags.length?", provisional mood cues "+moodTags.join(", "):"")+(cadence?", heuristic cadence cue "+cadence:"")+". Validate with human listening and response data.",verdict:"PROPOSED"},
     adjacentLanes:adjacent.map(label=>({label,rationale:"Adjacent discovery test only; validate against the full recording, release identity and curator feedback.",verdict:"PROPOSED" as const})),
     audienceContexts:contexts,shortFormAngles,playlistPitchHooks:pitchHooks,
     partnerFitCriteria:[
@@ -529,7 +529,7 @@ export function buildMarketPlacementPlan(input: MarketPlacementInput): MarketPla
     globalLimitations: [
       "This plan reconciles supplied track evidence and provider-returned catalogue metadata; it does not create audience, sales, revenue or campaign telemetry.",
       "Playlist similarity, provisional mood/energy and acoustic peak scores are targeting aids or hypotheses, not calibrated success predictions.",
-      "Territory rankings require verified provider-attributed audience data; artist location, genre popularity and ISRC matches are not substitutes.",
+      "Territory rankings require provider-attributed audience data; artist location, genre popularity and ISRC matches are not substitutes.",
       "MusicBrainz-derived data remains evaluation-only for commercial distribution until commercial-use and retention permissions are confirmed.",
     ],
   };
