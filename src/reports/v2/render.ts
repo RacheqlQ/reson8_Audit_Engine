@@ -1228,7 +1228,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   ?" Human-vocal presence has been confirmed by listening review."
   :" Vocal-range activity is present in the full mix; confirm human-vocal identity by listening before assigning a vocal role.");
  if(zeroConfidence){
-  const withheld="A&R decision: The available material does not support a track-specific recommendation. Complete the source metadata and listening review before approving positioning, release strategy or campaign investment.";
+  const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld. A&R decision: The available material does not support a track-specific recommendation. Complete the source metadata and listening review before approving positioning, release strategy or campaign investment.";
   return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
  }
  // Build the cover summary from canonical report inputs. Provider narrative is
@@ -1761,7 +1761,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    {title:"Production and arrangement guidance",blocks:[
     paragraph("Arrangement and vocal provenance",
      hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)
-      ?"Human-vocal presence is confirmed by listening review. Singer identity, singer count and lyrics have not been assessed; section labels and transition timings remain listening guides."
+      ?"Human-vocal presence is confirmed by listening review. Singer identity, singer count and lyrics were not assessed; section labels and transitions remain listening guides."
       :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes.";})()),
