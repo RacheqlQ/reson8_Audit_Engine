@@ -3850,7 +3850,7 @@ export const humanNatureAuditInput = {
       ]
     },
     "commercialRead": {
-      "rationale": "ISRC-linked catalogue evidence supports recording identity, release context, label and DSP availability where returned. It does not establish audience or campaign performance: streams, listeners, saves, sales, revenue, playlist conversion and campaign outcomes require verified DSP analytics for a defined reporting period. Marketability remains undetermined until such source-attributed metrics are available.",
+      "rationale": "ISRC-linked catalogue evidence supports recording identity, release context, label and DSP availability where returned. It does not establish audience or campaign performance: streams, listeners, saves, sales, revenue, playlist conversion and campaign outcomes require platform analytics for a defined reporting period. Marketability remains undetermined until such source-attributed metrics are available.",
       "marketability": "undetermined"
     },
     "evidenceLabels": [
