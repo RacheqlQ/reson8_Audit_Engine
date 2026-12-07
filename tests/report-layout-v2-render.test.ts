@@ -673,15 +673,15 @@ describe("candidate tempo and tonal copy alignment", () => {
     };
     input.tonalResolution = input.sonicDna.tonalResolution;
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM · review pulse");
-    expect(buildCoverKeyLabel(input, data)).toBe("E minor · candidate");
+    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM · candidate");
+    expect(buildCoverKeyLabel(input, data)).toBe("Key pending");
     const narrative = reportV2Render.normalizeTempoKeyCopy(
       "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
       input,
       data,
     );
-    expect(narrative).toContain("Measured tempo signal: 93 BPM · review pulse");
-    expect(narrative).toContain("Key reading: E minor");
+    expect(narrative).toContain("93 BPM candidate tempo remains provisional");
+    expect(narrative).toContain("Key reading: Key pending");
     expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
   });
 });
