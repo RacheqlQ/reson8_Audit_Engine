@@ -2139,31 +2139,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const markerIds=transitions.map((_item,index)=>"T"+(index+1)),markerWidths=markerIds.map(id=>fonts.bold.widthOfTextAtSize(id,4.0));
  const markerCenters=distributeTimelineLabelCenters(markerXs,markerWidths,left,right,2);
  const markerBase=sectionY+sectionH+4;
- // Repetition arcs are drawn only from persisted cluster IDs and similarity scores.
- const repeatGroups=new Map<string,Array<{index:number;center:number;similarity:number}>>();
- sections.forEach((section,index)=>{
-  const clusterId=str(section.clusterId,"");
-  const similarity=finite(section.similarityScore)?Number(section.similarityScore):null;
-  if(!clusterId||similarity===null)return;
-  const center=left+(Number(section.startSeconds)+Number(section.endSeconds))/(2*duration)*barWidth;
-  const group=repeatGroups.get(clusterId)??[];
-  group.push({index,center,similarity});repeatGroups.set(clusterId,group);
- });
- [...repeatGroups.values()].filter(group=>group.length>=2).forEach((group,groupIndex)=>{
-  const yBase=markerBase+10+groupIndex*7;
-  for(let member=1;member<group.length;member++){
-   const first=group[member-1]!,second=group[member]!,height=5+Math.min(7,Math.abs(second.center-first.center)*.025);
-   let previous={x:first.center,y:yBase};
-   for(let step=1;step<=10;step++){
-    const t=step/10,next={x:first.center+(second.center-first.center)*t,y:yBase+Math.sin(Math.PI*t)*height};
-    const arcColor=C[getArrangementIdentityColor(String(sections[first.index]?.label??"Section"),first.index)];
-    page.drawLine({start:previous,end:next,color:arcColor,thickness:.55,opacity:.8});previous=next;
-   }
-   const similarity=Math.round(Math.min(first.similarity,second.similarity)*100);
-   const label=similarity+"%",labelWidth=fonts.regular.widthOfTextAtSize(label,4.0);
-   page.drawText(label,{x:(first.center+second.center)/2-labelWidth/2,y:yBase+height+8,size:4.0,font:fonts.regular,color:C.muted});
-  }
- });
+ // Similarity evidence is printed in the section guide, not drawn as arcs
+ // through the heading and vocal-confirmation ribbon.
  transitions.forEach((item,index)=>{
   const tx=markerXs[index]!,labelCenter=markerCenters[index]??tx,color=C[getArrangementIdentityColor(String(sections[index+1]?.label??item.toLabel??"Section"),index+1)];
   page.drawLine({start:{x:tx,y:sectionY+sectionH-1},end:{x:tx,y:markerBase-2},color,thickness:.65});
@@ -2214,7 +2191,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
   const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence;
+  const similarity=finite(section.similarityScore)?Math.round(Math.max(0,Math.min(1,Number(section.similarityScore)))*100):null;
+  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%");
   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
