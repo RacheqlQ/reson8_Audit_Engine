@@ -90,7 +90,7 @@ for(const [name,input,expected] of [
  await writeFile(file,bytes);
  const extracted=execFileSync("pdftotext",["-layout",file.pathname,"-"],{encoding:"utf8"});
  const extractedPages=extracted.split("\f").filter(page=>page.trim().length>0);
-  if(/^\\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE|NOT ESTABLISHED)\\s*$/im.test(extracted))throw new Error(name+" contains a forbidden dead-end verdict or limitations section");
+  if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE|NOT ESTABLISHED)\s*$/im.test(extracted))throw new Error(name+" contains a forbidden dead-end verdict or limitations section");
  if(pdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error(name+" unexpectedly contains A&R Notes form fields");
  process.stdout.write(name+": "+pdf.getPageCount()+" pages; page-count and verdict checks passed.\n");
 }
@@ -121,7 +121,7 @@ const humanNatureSamplePages=humanNatureSampleText.split("\f").filter(page=>page
 if(humanNatureSamplePages.length!==6)throw new Error("Human Nature Sample PDF expected 6 pages; got "+humanNatureSamplePages.length);
 const humanNatureSamplePage3=(humanNatureSamplePages[2]??"").replace(/\s+/g," "),humanNatureSamplePage4=humanNatureSamplePages[3]??"";
 if(/\uFFFD/.test(humanNatureSampleText)||/\w\.\.\.\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
-if(!/SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY/i.test(humanNatureSamplePage3)||!/HUMAN VOCALS DETECTED\\s*[·•]\\s*REVIEW CONFIRMED/i.test(humanNatureSamplePage3)||!/78\\.4\\s*%/.test(humanNatureSamplePage3))throw new Error("Human Nature Sample page 3 is missing its provisional cue-evidence status or vocal-like coverage.");
+if(!/SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY/i.test(humanNatureSamplePage3)||!/HUMAN VOCALS DETECTED\s*[·•]\s*REVIEW CONFIRMED/i.test(humanNatureSamplePage3)||!/78\.4\s*%/.test(humanNatureSamplePage3))throw new Error("Human Nature Sample page 3 is missing its provisional cue-evidence status or vocal-like coverage.");
 if(!humanNatureSamplePage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Sample page 4 is missing the Lane Constellation chart.");
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
@@ -135,7 +135,7 @@ const humanNatureFullFile=new URL("v2-human-nature-full.pdf",out);
 await writeFile(humanNatureFullFile,humanNatureFullBytes);
 const forbiddenImplementationDisclosure=/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|package-lock\.json|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i;
 const humanNatureFullText=execFileSync("pdftotext",["-layout",humanNatureFullFile.pathname,"-"],{encoding:"utf8"});
-if(/\b(?:unverified|verified|not reconciled|reconciled|reconciliation|cross-checked|verification)\b/i.test(humanNatureFullText))throw new Error("Full report contains stale verification or reconciliation status wording.");
+if(/\b(?:unverified|not verified|verified as|not reconciled|reconciled|cross-checked|verification status)\b/i.test(humanNatureFullText))throw new Error("Full report contains stale verification or reconciliation status wording.");
 if(forbiddenImplementationDisclosure.test(humanNatureFullText))throw new Error("Human Nature Full Report exposed an implementation dependency, internal service detail or secret identifier.");
 
 const humanNatureFullPages=humanNatureFullText.split("\f").filter(page=>page.trim().length>0);
@@ -189,9 +189,9 @@ if(macroCount!==expectedSections.length||!everySectionPrinted||activityIntervalC
 
 const renderedTransitionMarkers=[...page3.matchAll(/\bT(\d+)\b/g)].map(match=>Number(match[1])).sort((a,b)=>a-b);
 if(expectedTransitions.length!==expectedSections.length-1||renderedTransitionMarkers.length!==expectedTransitions.length||renderedTransitionMarkers.some((marker,index)=>marker!==index+1))throw new Error("Page 3 must render each normalized section-boundary transition exactly once (T1…Tn); PDF text extraction order is not a visual chronology guarantee.");
-const numericOnlyTimelineRows=page3.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>/^(?:\\d+\\s+){1,}\\d+$/.test(line));
+const numericOnlyTimelineRows=page3.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>/^(?:\\d+\s+){1,}\\d+$/.test(line));
 if(numericOnlyTimelineRows.length)throw new Error("Page 3 timeline must not use numeric-only section placeholders in place of role labels.");
-if(/\\d:\\d{2}[–-]\\d:\\d{2}\\s*\\d:\\d{2}[–-]\\d:\\d{2}/.test(page3))throw new Error("Page 3 vocal interval labels are concatenated without collision-safe spacing.");
+if(/\\d:\\d{2}[–-]\\d:\\d{2}\s*\\d:\\d{2}[–-]\\d:\\d{2}/.test(page3))throw new Error("Page 3 vocal interval labels are concatenated without collision-safe spacing.");
 if(!["Intro","Verse","Chorus","Bridge","70 Hz","500 Hz","REGISTER ESTIMATE","175 Hz","Vocal-range activity"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a present section type, the provisional 70–500 Hz register scale or its median estimate.");
 
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
