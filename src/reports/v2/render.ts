@@ -1015,7 +1015,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
  explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
- page.drawText(normalizePdfText("TRANSITION RETENTION · GUIDE THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
+ page.drawText(normalizePdfText("TRANSITION RETENTION · GUIDE THRESHOLDS: RETAINS ≥ 0.90 · DROPS < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["RETENTION",319],["CARRIES TO END",385]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
  const rows=model.transitions.transitions.slice(0,10),rowStart=tableTitleY-21;
