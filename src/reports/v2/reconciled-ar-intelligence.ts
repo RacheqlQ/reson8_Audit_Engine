@@ -291,8 +291,8 @@ function buildSmartActions(
     {
       window: "Days 31–60",
       specific: postRelease
-        ? "Re-frame the strongest human-confirmed hook moment, produce rights-approved short-form and visual cutdowns, and re-pitch best-fit curator/lane targets using verified metadata and human-reviewed vocal/section windows."
-        : "Complete the pre-release pitch and creator-seeding plan, confirm eligible submission routes and deadlines, and human-review inferred vocal-activity windows and provisional section changes before approving campaign excerpts.",
+        ? "Select candidate hook windows from the machine-provisional section map as editorial hypotheses, create rights-approved short-form and visual cutdowns, and re-pitch only after identity and rights gates are cleared."
+        : "Complete the pre-release pitch and creator-seeding plan, confirm eligible submission routes and deadlines, and use machine-provisional vocal/section windows as navigation aids without assigning human-vocal identity or canonical song roles.",
       measurable: postRelease
         ? "Prepare 3 candidate cutdowns from provisional hook windows, verify available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 lane-matched targets; record responses and attributable results only."
         : "Document eligible submissions and deadlines for 5 lane-matched targets where available; record rights/asset approval and pitch readiness for each proposed excerpt.",
