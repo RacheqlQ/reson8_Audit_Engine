@@ -215,3 +215,24 @@ describe("energy-first arrangement analysis", () => {
     expect(result.vocalSummary.medianRegisterHz).toBeNull();
   });
 });
+
+  it("does not assign Verse or Chorus labels to non-repeating energy segments", () => {
+    const result = analyzeEnergyFirstArrangement(
+      windowsForTrack(96, [-30, -19, -25, -14, -22, -17, -28, -20]), 96, []
+    );
+    const clusterSizes = new Map<number, number>();
+    for (const section of result.sections) {
+      clusterSizes.set(section.recurrenceCluster, (clusterSizes.get(section.recurrenceCluster) ?? 0) + 1);
+    }
+    for (const section of result.sections.filter(item => item.role === "Verse" || item.role === "Chorus")) {
+      expect(clusterSizes.get(section.recurrenceCluster)).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("never publishes a synthetic 100 percent similarity score when no pairwise score was measured", () => {
+    const result = analyzeEnergyFirstArrangement(
+      windowsForTrack(72, [-27, -19, -10, -19, -10, -26]), 72, []
+    );
+    expect(result.sections.every(section => section.similarityScore === null)).toBe(true);
+  });
+
