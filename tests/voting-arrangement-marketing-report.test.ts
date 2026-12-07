@@ -71,7 +71,7 @@ describe("voting-backed confirmation and report consistency", () => {
     input.evidence.genre = "Afro-R&B";
     input.evidence.genreSource = null;
     const lines = buildPositioningLines(input).join(" ");
-    expect(lines).toContain("Recommended A&R lane: Afro-R&B");
+    expect(lines).toContain("Proposed A&R lane to test: Afro-R&B");
     expect(lines).not.toContain("[working direction · platform source not supplied]");
     expect(sanitizePublicReportLine("Genre direction: Afro-R&B [working direction · platform source not supplied]"))
       .not.toContain("[working direction · platform source not supplied]");
@@ -269,5 +269,33 @@ describe("DSP-driven release lifecycle decision tree", () => {
     // The first four report answers are audio/sonic assessment; only later marketing
     // answers are allowed to change when DSP lifecycle context changes.
     expect(postResult.answers.slice(0, 4)).toEqual(preResult.answers.slice(0, 4));
+  });
+});
+
+
+describe("provisional A&R and audio labels", () => {
+  it("shows an analysed tempo candidate as a candidate rather than not analysed", () => {
+    const input=structuredClone(fullAudioFixture) as any;
+    input.sonicDna={...input.sonicDna,bpm:null,tempoCandidateBpm:93,tempoConfidence:.24,rhythmFeatures:{tempoVerdict:{primary_candidate_bpm:93,confirmation_status:"CANDIDATE",prominence_score:.24,octave_alternatives:[46.5,186]}}};
+    const data=adaptReportV2(input);
+    expect(buildCoverTempoLabel(data,input)).toBe("93 BPM · candidate");
+    expect(metricBlock(data,input)[0]).toMatchObject({confidence:"CANDIDATE"});
+  });
+
+  it("keeps low-consensus tonal readings pending even when a single candidate is numerically ahead", () => {
+    const input=structuredClone(fullAudioFixture) as any;
+    input.tonalResolution={status:"PROVISIONAL",tonic:"A",mode:"minor",reasonCodes:["LOW_WINDOW_CONSENSUS"],candidates:[{tonic:"A",mode:"minor"},{tonic:"A",mode:"major"},{tonic:"B",mode:"minor"}],windowAgreement:.25,runnerUpMargin:.12,thresholds:{minRunnerUpMargin:.025,minWindowAgreement:.7}};
+    const data=adaptReportV2(input);
+    expect(buildCoverKeyLabel(input,data)).toBe("Key pending");
+    expect(metricBlock(data,input)[1]).toMatchObject({confidence:"PENDING",value:"Key pending"});
+  });
+
+  it("does not turn unreviewed signal diagnostics into documented creative strengths", () => {
+    const input=structuredClone(fullAudioFixture) as any;
+    input.assessment.strengths=["Vocal-range activity covers 96.3% of the recording; confirm by listening."];
+    input.assessment.humanVocalReview={status:"UNREVIEWED"};
+    const strengths=buildReconciledArIntelligence(input).swot.find(item=>item.category==="Strengths")?.items.join(" ")??"";
+    expect(strengths).not.toMatch(/vocal-range activity|vocal-band activity|96\.3%/i);
+    expect(strengths).toMatch(/No human-reviewed creative strength/i);
   });
 });
