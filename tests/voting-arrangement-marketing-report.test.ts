@@ -329,5 +329,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(intelligence.marketingContext.lifecycle).toBe("POST_RELEASE");
     expect(intelligence.smartActions[2]?.specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
     expect(intelligence.smartActions[2]?.measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
+    expect(intelligence.swot.find(item => item.category === "Opportunities")?.items.join(" "))
+      .toMatch(/only after recording identity, release version and genre lane are corroborated/i);
   });
 
