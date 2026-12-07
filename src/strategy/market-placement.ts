@@ -434,7 +434,7 @@ function commercialStrategy(
     ...(key ? ["Use "+key+(mode ? " "+mode : "")+" only as a provisional harmonic descriptor for pitch notes."] : []),
   ];
   const shortFormAngles = hooks.status === "available"
-    ? hooks.segments.map((segment,index)=>"Audition excerpt "+(index+1)+" ("+Math.round(segment.startSeconds)+"–"+Math.round(segment.endSeconds)+"s); test a lyric/motif, performance or visual narrative only after human selection.")
+    ? hooks.segments.map((segment,index)=>"Candidate excerpt "+(index+1)+" ("+Math.round(segment.startSeconds)+"–"+Math.round(segment.endSeconds)+"s); treat as an edit hypothesis and publish only after rights and asset approval.")
     : ["Select a human-approved 8–15 second motif or performance moment; no signal-derived edit candidate is available."];
   const pitchHooks = [
     dspLinkSupplied
