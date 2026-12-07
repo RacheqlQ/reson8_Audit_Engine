@@ -1065,7 +1065,6 @@ function readerFacingCopy(value:string):string{
   .replace(/\breconcile\b/gi,"review")
   .replace(/\bunverified\b/gi,"pending")
   .replace(/\bunconfirmed\b/gi,"pending")
-  .replace(/\bPROPOSED\b/g,"RECOMMENDED")
   .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
   .replace(/\bPROVISIONAL\b/g,"FOR LISTENING REVIEW")
   .replace(/\bDETERMINED\b/g,"ESTABLISHED")
@@ -1386,14 +1385,17 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const positioning=rec(assessment.aAndRPositioning),suppliedPositioning=rec(rec(input.assessment).aAndRPositioning);
  const lines:string[]=[];
  const positioningGenre=str(positioning.primaryLane??suppliedPositioning.primaryLane,"");
- const rawGenre=positioningGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(positioningGenre)?positioningGenre:str(evidence.genre,"");
- const genre=rawGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(rawGenre)?rawGenre:"";
+ const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
+ const genreMatched=genreRow!==undefined&&["Cross-checked","Matched"].includes(genreRow.status);
+ const suppliedGenre=str(evidence.genre,"")||positioningGenre;
+ const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
- if(!genre&&!hypotheses.length&&!adjacent.length)return [];
- if(genre)lines.push("Recommended A&R lane: "+genre);
+ if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
+ if(genre)lines.push("Proposed A&R lane to test: "+genre);
+ else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
- if(adjacent.length)lines.push("Adjacent audience lanes: "+adjacent.join("; "));
+ if(adjacent.length&&genre)lines.push("Adjacent audience lanes to test: "+adjacent.join("; "));
  const title=str(evidence.title,"");
  if(title&&genre){
   const secondary=adjacent.find(value=>value.toLowerCase()!==genre.toLowerCase());
@@ -1482,7 +1484,7 @@ const CAMPAIGN_IDENTITY_FIELDS = new Set(["Artist", "Track", "Album", "Release d
 
 export function sanitizeCampaignIdentityClaims(value: string, input: AuditReportInput): string {
  const unresolved=buildIdentityReconciliationRows(input).filter(row=>
-  CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
+  CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","Matched","DETERMINED"].includes(row.status)
  );
  if(!unresolved.length)return value;
  const unsafe=/(?:\b(?:reconciled|cross-checked|confirmed|verified)\b[^.!?]{0,100}\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b|\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b[^.!?]{0,100}\b(?:reconciled|cross-checked|confirmed|verified)\b)/i;
@@ -1658,12 +1660,18 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
  const coverageDetail=(recognizedSources.length?"Recognized: "+recognizedSources.join(", ")+". ":"Recognized: no music-platform record was returned. ")+ "Unchecked / pending: other platforms were not enumerated in this audit.";
+ const identityDifferences=buildIdentityReconciliationRows(input)
+  .filter(row=>["Conflict","Release variant"].includes(row.status))
+  .map(row=>row.field);
+ const identitySummary=identityDifferences.length
+  ? "Open identity / release differences: "+identityDifferences.join(", ")+". Resolve these before catalogue-level pitching."
+  : "No explicit identity or release-variant conflicts were returned in the checked fields; verify remaining release details with the distributor.";
  const summaryHeight=card(page,M,summaryTop,width,"MUSIC PLATFORM COVERAGE",[
   "Sources checked: "+checked,
   "Provider responses: "+providers,
   "Platform coverage: "+coverage,
   coverageDetail,
-  "Recording identity conflicts remain blocking; album, UPC, label and date differences are shown as release variants."
+  identitySummary
  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
@@ -1806,10 +1814,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("Catalogue identity coverage",(()=>{
-      const identity=rec(input.evidence),isrc=str(identity.isrc,"").trim(),status=metadataFieldStatus(identity,"isrc");
-      const coverage=isrc&&status.startsWith("Cross-checked")
-       ?"A matched recording identifier is present in the supplied records; confirm its catalogue mapping before reactivation."
-       :"No matched recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching.";
+      const recordingCode=buildIdentityReconciliationRows(input).find(row=>row.field==="Recording code");
+      const matched=Boolean(recordingCode&&recordingCode.value!=="Unavailable"&&["Cross-checked","Matched"].includes(recordingCode.status));
+      const coverage=matched
+       ?"A matched recording code is present in the supplied records; confirm its catalogue and release-version mapping before reactivation."
+       :"No matched recording code is present in the supplied records; confirm the identifier and release-version mapping before catalogue-level pitching.";
       return [coverage,buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" ");
      })(),
       "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
