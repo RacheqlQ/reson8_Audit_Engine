@@ -40,8 +40,10 @@ export function isReliableTempo(value: TempoEvidence): boolean {
 
 export function hasMultipleTuningWindows(value: Record<string, unknown> | null | undefined): boolean {
   if (!value) return false;
-  const tuning = value.keyTuningCents;
-  const windows = value.tuningEvidenceWindows;
+  const harmonic = value.harmonicFeatures && typeof value.harmonicFeatures === "object"
+    ? value.harmonicFeatures as Record<string, unknown> : {};
+  const tuning = value.keyTuningCents ?? harmonic.keyTuningCents;
+  const windows = value.tuningEvidenceWindows ?? harmonic.tuningEvidenceWindows;
   return typeof tuning === "number" && Number.isFinite(tuning) && tuning >= -50 && tuning <= 50
     && typeof windows === "number" && Number.isInteger(windows) && windows >= 2;
 }
