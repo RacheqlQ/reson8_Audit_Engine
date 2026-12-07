@@ -467,7 +467,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
 }
 export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const audio=rec(input.sonicDna),evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio); const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")); const provenance=hasMasterAudio?"Measured from the uploaded recording":dspOnly?"Not measured — no uploaded master":"Not analysed",rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
- const tempoLabel=buildCoverTempoLabel(data,input); const tempoStatus=tempoLabel==="Not measured"?"NOT MEASURED":data.tempo.value!==null?"CONFIRMED":/CANDIDATE/i.test(tempoLabel)?"CANDIDATE":"NOT ANALYSED";
+ const tempoLabel=buildCoverTempoLabel(data,input); const tempoStatus=tempoLabel==="Not measured"?"NOT MEASURED":data.tempo.value!==null?"CONFIRMED":/(?:CANDIDATE|review pulse)/i.test(tempoLabel)?"CANDIDATE":"NOT ANALYSED";
  const tempoDisplayBase=tempoLabel==="Not determined"?(hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured"):tempoLabel;
  const tempoDisplay=tempoStatus==="CONFIRMED"?tempoDisplayBase+" · CONFIRMED":tempoDisplayBase; const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyRaw=buildCoverKeyLabel(input,data);
@@ -1982,7 +1982,7 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  return height;
 }
 export function formatSnapshotTime(seconds:number):string{
- const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
+ const safe=Math.max(0,Math.round(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
 }
 export function formatArrangementTimelineTime(seconds:number):string{
