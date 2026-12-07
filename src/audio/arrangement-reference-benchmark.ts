@@ -36,25 +36,31 @@ export interface MachinePredictionSet {
 
 const round = (value: number) => Number(value.toFixed(4));
 
-function boundaryMetric(predicted: number[], reference: number[], toleranceSeconds: number): BoundaryMetric {
-  const matchedReference = new Set<number>();
-  let truePositives = 0;
-  for (const time of predicted) {
-    let bestIndex = -1;
-    let bestDistance = toleranceSeconds + 1;
-    for (let index = 0; index < reference.length; index += 1) {
-      if (matchedReference.has(index)) continue;
-      const distance = Math.abs(reference[index]! - time);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = index;
-      }
-    }
-    if (bestIndex >= 0 && bestDistance <= toleranceSeconds) {
-      matchedReference.add(bestIndex);
-      truePositives += 1;
+function matchBoundaryTimes(predicted: number[], reference: number[], toleranceSeconds: number): number[] {
+  // Sorted two-pointer matching maximizes one-to-one matches for interval
+  // tolerance on a timeline. It avoids greedy nearest-neighbour undercounts.
+  const left = [...predicted].sort((a, b) => a - b);
+  const right = [...reference].sort((a, b) => a - b);
+  const errors: number[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < left.length && j < right.length) {
+    const delta = right[j]! - left[i]!;
+    if (Math.abs(delta) <= toleranceSeconds) {
+      errors.push(Math.abs(delta));
+      i += 1;
+      j += 1;
+    } else if (delta < -toleranceSeconds) {
+      j += 1;
+    } else {
+      i += 1;
     }
   }
+  return errors;
+}
+
+function boundaryMetric(predicted: number[], reference: number[], toleranceSeconds: number): BoundaryMetric {
+  const truePositives = matchBoundaryTimes(predicted, reference, toleranceSeconds).length;
   const precision = predicted.length ? truePositives / predicted.length : 0;
   const recall = reference.length ? truePositives / reference.length : 0;
   return {
@@ -98,13 +104,21 @@ export function benchmarkArrangementReferences(
       reason: "Prediction audio SHA-256 does not match the human reference corpus.",
     };
   }
-  const predictedBoundaries = predictions.sections.flatMap(section => [section.startSeconds, section.endSeconds])
-    .filter(time => time > 0 && time < references.audio.durationSeconds);
-  const referenceBoundaries = references.sections.flatMap(section => [section.startSeconds, section.endSeconds])
-    .filter(time => time > 0 && time < references.audio.durationSeconds);
-  const errors = predictedBoundaries.map(time =>
-    Math.min(...referenceBoundaries.map(reference => Math.abs(reference - time)))
-  ).filter(Number.isFinite);
+  // Section starts/ends describe the same shared edge twice for contiguous
+  // sections. Deduplicate them so counts and precision/recall are boundary-based.
+  const predictedBoundaries = Array.from(new Set(
+    predictions.sections.flatMap(section => [section.startSeconds, section.endSeconds])
+      .filter(time => time > 0 && time < references.audio.durationSeconds),
+  )).sort((a, b) => a - b);
+  const referenceBoundaries = Array.from(new Set(
+    references.sections.flatMap(section => [section.startSeconds, section.endSeconds])
+      .filter(time => time > 0 && time < references.audio.durationSeconds),
+  )).sort((a, b) => a - b);
+  const errors = matchBoundaryTimes(
+    predictedBoundaries,
+    referenceBoundaries,
+    Math.max(0, ...tolerancesSeconds),
+  );
   let compared = 0;
   let exact = 0;
   let role = 0;
