@@ -237,7 +237,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const safeStrengths = fixture || !humanReviewConfirmed ? [] : strengths;
   const safeRisks = fixture ? [] : risks;
   return [
-    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["No human-reviewed creative strength is documented; signal observations are reported separately."] },
+    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["No track-specific creative strength can be established from machine-derived evidence alone; signal observations are reported separately."] },
     { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["Hook recall, creative impact, vocal performance and mix translation are not established by signal analysis alone."]), ...signalRisks].slice(0, 4) },
     { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
       ? ["[PROPOSED] POST-RELEASE — align source-backed catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — use machine-provisional section and voice-like cue windows as navigation hypotheses for rights-approved cutdowns; test re-pitch and creator assets using attributable response evidence."]
