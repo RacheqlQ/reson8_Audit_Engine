@@ -150,7 +150,7 @@ if(humanNatureFullPage5.includes("E minor.;")||humanNatureFullPage5.includes("up
 if(humanNatureFullPage6.includes("Quincy Jones")||humanNatureFullPage6.includes("Thriller album era")||humanNatureFullPage6.includes("historical production background"))throw new Error("Page 6 must not present track-specific historical campaign claims while recording identity remains unmatched.");
 if(!humanNatureFullPage6.includes("Last.fm community tags")||!humanNatureFullPage6.includes("qualitative discovery context"))throw new Error("Page 6 must retain Last.fm only as qualified qualitative context, not commercial performance evidence.");
 if(humanNatureFullPage9.includes("community platforms like Last.")||!humanNatureFullPage9.includes("Last.fm")||!humanNatureFullPage9.includes("After identity is matched and a human-reviewed excerpt is approved"))throw new Error("Page 9 must preserve complete Last.fm wording and keep playlist pitch copy conditional on identity and human review.");
-const retentionValues=[...humanNatureFullPage8.matchAll(/\\b(\\d+\\.\\d{2})\\s+(?:RETAINS|DROP|MID)\\b/g)].map(match=>Number(match[1]));
+const retentionValues=[...humanNatureFullPage8.matchAll(/([0-9]+[.][0-9]{2})[ ]+(?:RETAINS|DROP|MID)/g)].map(match=>Number(match[1]));
 if(!retentionValues.length||retentionValues.some(value=>value>1))throw new Error("Page 8 retention values must remain within the 0.00–1.00 range.");
 if(!humanNatureFullPage11.includes("Post-release hold:")||!humanNatureFullPage11.includes("do not activate or scale"))throw new Error("Page 11 must keep the 90-day campaign on hold until all evidence gates are closed.");
 
