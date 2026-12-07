@@ -1282,22 +1282,39 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const signal=buildArIntelligence(input).vocalCadence;
  const analysis=mergedVocalArrangementSource(input);
- const vocalForCues=analysis;
- const canonicalModel=rec(vocalForCues.arrangementAnalysis),canonicalSummary=rec(canonicalModel.vocalSummary);
+ const canonicalModel=rec(analysis.arrangementAnalysis),canonicalSummary=rec(canonicalModel.vocalSummary);
  const hasCanonicalModel=typeof canonicalModel.status==="string";
- const cueEvidenceAvailable=hasCanonicalModel?canonicalModel.status!=="UNAVAILABLE"&&finite(canonicalSummary.coverageRatio)&&canonicalSummary.coverageRatio>=0&&canonicalSummary.coverageRatio<=1:hasPersistedVocalCueEvidence(vocalForCues)||(finite(vocalForCues.vocalPresencePct)&&arr(vocalForCues.vocalActivityIntervals).length>0);
- if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))&&!cueEvidenceAvailable)return "MASTER AUDIO NOT SUPPLIED: Vocal-band activity, register and arrangement metrics are unavailable."; 
+ const canonicalCoverage=finite(canonicalSummary.coverageRatio)&&canonicalSummary.coverageRatio>=0&&canonicalSummary.coverageRatio<=1
+  ?Number(canonicalSummary.coverageRatio)*100:null;
+ const cueEvidenceAvailable=hasCanonicalModel?canonicalModel.status!=="UNAVAILABLE"&&canonicalCoverage!==null
+  :hasPersistedVocalCueEvidence(analysis)||(finite(analysis.vocalPresencePct)&&arr(analysis.vocalActivityIntervals).length>0);
+ if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))&&!cueEvidenceAvailable)
+  return "MASTER AUDIO NOT SUPPLIED: mixed-master voice-like cues, register and arrangement metrics are unavailable.";
  const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
- const presencePct=finite(signal.vocalPresencePct)?signal.vocalPresencePct:finite(vocalForCues.vocalPresencePct)?Number(vocalForCues.vocalPresencePct):null;
- const activity=humanReviewConfirmed||stemAssistedConfirmed
-  ?humanReviewConfirmed?"Human vocals detected · review confirmed."+(presencePct!==null?" Vocal-range activity covers "+presencePct.toFixed(1)+"% of the recording.":""):"Human vocals detected and confirmed by stem-assisted analysis."+(presencePct!==null?" Vocal-range activity covers "+presencePct.toFixed(1)+"% of analyzed windows.":"")
-  :cueEvidenceAvailable&&presencePct!==null
-   ?"Vocal-range activity detected across "+presencePct.toFixed(1)+"% of the recording. Confirm human-vocal identity by listening."
-   :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
- const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "Estimated register: "+formattedHz+" Hz ("+note+"). "+"This pitch estimate may include instrumental energy."})():"";
- const activeIntervals=signal.vocalActivityIntervals;
- const phraseLine=activeIntervals.length?"Detected activity intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
+ const presencePct=canonicalCoverage!==null?canonicalCoverage:finite(signal.vocalPresencePct)?signal.vocalPresencePct:finite(analysis.vocalPresencePct)?Number(analysis.vocalPresencePct):null;
+ const activity=humanReviewConfirmed
+  ?"Human-vocal presence is confirmed by user review; performer identity and singer count remain unassessed."
+  :stemAssistedConfirmed
+   ?"Human-vocal presence is supported by separated-vocal analysis; performer identity and singer count remain unassessed."
+   :cueEvidenceAvailable&&presencePct!==null
+    ?"Voice-like signal cues span "+presencePct.toFixed(1)+"% of analyzed windows; this mixed-master estimate may include instruments and does not establish human-voice identity."
+    :"No voice-like cue coverage was available; no human-vocal conclusion is made.";
+ const canonicalRegister=canonicalSummary.medianRegisterHz;
+ const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500;
+ const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(analysis.vocalMedianF0Hz)&&Number(analysis.vocalMedianF0Hz)>=70&&Number(analysis.vocalMedianF0Hz)<=500?Number(analysis.vocalMedianF0Hz):null;
+ const register=registerHz!==null?(()=>{
+  const hz=registerHz,midi=Math.round(69+12*Math.log2(hz/440)),names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1),formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);
+  return "Candidate register estimate: "+formattedHz+" Hz ("+note+"); instrumental energy may contribute."
+ })():"";
+ const canonicalIntervals=arr(canonicalSummary.intervals).map(value=>rec(value))
+  .map(item=>({startSeconds:Number(item.startSeconds??item.startSec),endSeconds:Number(item.endSeconds??item.endSec)}))
+  .filter(item=>Number.isFinite(item.startSeconds)&&Number.isFinite(item.endSeconds)&&item.endSeconds>item.startSeconds);
+ const activeIntervals=canonicalIntervals.length?canonicalIntervals:signal.vocalActivityIntervals;
+ const phraseLine=activeIntervals.length
+  ?"Signal activity intervals ("+activeIntervals.length+"): "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join(" · ")+"."
+  :"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
@@ -1494,7 +1511,41 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
  }).join(" ").trim();
 }
 
-export function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
+export export function buildIdentityReconciliationSummary(input:AuditReportInput):string{
+ const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
+ const conflicts=arr(reconciliation.conflicts).map(value=>rec(value));
+ const coreMatched=["artist","title","isrc"].filter(field=>metadataFieldStatus(evidence,field).startsWith("Matched across independent sources")||metadataFieldStatus(evidence,field).startsWith("Cross-checked"));
+ const variants=arr(reconciliation.releaseContextDifferences).map(value=>rec(value)).map(item=>{
+  const field=str(item.field,"release detail").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase();
+  const values=arr(item.values).map(value=>str(value,"")).filter(Boolean);
+  return values.length?field+" variant ("+values.join(" vs ")+")":field+" variant";
+ });
+ const conflictFields=conflicts.map(item=>str(item.field,"identity field")).filter(Boolean);
+ if(conflictFields.length)return "Recording identity conflicts remain open for "+conflictFields.join(", ")+". Resolve those fields before catalogue-level pitching.";
+ if(coreMatched.length>=2){
+  return "Core recording identity is matched across independent sources."+ (variants.length?" Release variants remain open: "+variants.join("; ")+". Confirm the intended edition and release date with the distributor before campaign scheduling.":" Release-specific fields should still be checked against the distributor before campaign scheduling.");
+ }
+ return "Core recording identity is not yet cross-checked across independent sources; keep catalogue-level pitching provisional until artist, title and recording identifier are matched.";
+}
+export function buildCampaignIdentityCoverageLine(input:AuditReportInput):string{
+ const evidence=rec(input.evidence),isrc=str(evidence.isrc,"").trim(),status=metadataFieldStatus(evidence,"isrc");
+ if(isrc&&(status.startsWith("Matched across independent sources")||status.startsWith("Cross-checked")))
+  return "A matched recording identifier is present in the supplied records; confirm its catalogue mapping before reactivation.";
+ if(isrc)return "A recording identifier was returned, but it is not cross-checked across independent sources; keep catalogue-level pitching provisional.";
+ return "No source-backed recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching.";
+}
+export function buildIndustryPracticeCopy(input:AuditReportInput):string{
+ const lifecycle=buildArIntelligence(input).marketingContext.lifecycle;
+ return lifecycle==="POST_RELEASE"
+  ?"Align artist, title, recording version, ISRC/UPC, label and credits across distributor and DSP records; verify rights and approved-master status before partner outreach; use dated platform reporting to set baselines and measure attributable campaign response."
+  :"Before delivery, align artist, title, version, identifiers, credits, rights, approved master and artwork; use currently eligible platform submission routes; establish a dated performance baseline only after the release is live.";
+}
+export function formatArrangementGuideLabel(section:Record<string,unknown>):string{
+ const label=str(section.label,"Section");
+ const abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
+ return label+" · "+(abstained?"role not assigned":"provisional");
+}
+function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
  const unresolved=buildIdentityReconciliationRows(input).filter(row=>
   CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
  );
@@ -1560,14 +1611,12 @@ function buildArrangementGuidanceSummary(input:AuditReportInput):string{
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
- const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
- if(humanReviewConfirmed)
-  checks.push("human-vocal presence is confirmed by user review. Review the detected phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
- else if(signal.vocalActivityIntervals.length)
-  checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
- else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
- if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject the Intro, Verse, Chorus, Bridge and Outro labels against the recording.");
- else checks.push("Confirm the proposed Intro, Verse, Chorus, Bridge and Outro structure by listening to the full master.");
+ if(signal.vocalActivityIntervals.length)
+  checks.push("Mixed-master voice-like cue intervals are provisional and may include instruments; no human-voice identity, singer count or delivery style is asserted.");
+ else checks.push("No voice-like cue intervals were retained; no human-vocal conclusion is made.");
+ if(signal.detectedTransitions.length)
+  checks.push("Section and transition labels are machine-provisional navigation cues, not validated song-form roles or creative judgments.");
+ else checks.push("No stable section sequence was retained; canonical arrangement roles are withheld.");
  return checks;
 }
 export function buildHumanListeningChecks(input:AuditReportInput):string[]{
