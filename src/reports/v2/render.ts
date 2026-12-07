@@ -85,7 +85,7 @@ export function normalizePdfText(value:string):string {
   .replace(/[×]/g,"x").replace(/[÷]/g,"/")
   .replace(/Δ/g,"DELTA").replace(/★|☆/g,"*")
   .replace(/±/g,"+/-")
-  .replace(/\b(a)\s+\1\b/gi,"$1")
+  .replace(/\b([A-Za-z]+)(\s+\1\b)+/gi,"$1")
   .replace(/\buploaded mas\b/gi,"uploaded master")
   .replace(/True peak violation of ([+-]?\d+(?:\.\d+)?) dBFS/gi,"True peak measures +$1 dBFS; compare against the -1.0 dBTP delivery target")
   .replace(/safe ceiling of -1\.0 dBFS/gi,"delivery target of -1.0 dBTP")
@@ -164,7 +164,7 @@ export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio
  if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
   return "HUMAN VOCALS DETECTED · SIGNAL CONFIRMED";
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
-  return "VOCAL-RANGE ACTIVITY DETECTED";
+  return "MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL";
  if(analysis.vocalConfidenceStatus==="NOT_CALCULATED"||analysis.analysisMode==="NOT_RUN")
   return "VOCAL READING UNAVAILABLE";
  return "LISTENING REVIEW REQUIRED";
@@ -388,9 +388,15 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
  const tonalAudio={...audio,tonalResolution:resolution};
  const explicitCandidates=arr(resolution.candidates),thresholds=rec(resolution.thresholds);
- const closeReadings=resolution.status==="PROVISIONAL"&&explicitCandidates.length>1&&finite(resolution.runnerUpMargin)
-  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
- if(closeReadings)return "Key pending";
+ const reasonCodes=arr(resolution.reasonCodes).map(value=>str(value,""));
+ const lowConsensusReasons=new Set(["LOW_WINDOW_CONSENSUS","LOW_BOOTSTRAP_CONSENSUS","LOW_RUNNER_UP_MARGIN","RELATIVE_MAJOR_MINOR_AMBIGUITY","ADJACENT_FIFTHS_AMBIGUITY","INSUFFICIENT_TONAL_EVIDENCE"]);
+ const lowConsensus=resolution.status==="PROVISIONAL"&&(
+  reasonCodes.some(code=>lowConsensusReasons.has(code))||
+  (finite(resolution.windowAgreement)&&Number(resolution.windowAgreement)<(finite(thresholds.minWindowAgreement)?Number(thresholds.minWindowAgreement):.7))||
+  (finite(resolution.bootstrapShare)&&Number(resolution.bootstrapShare)<(finite(thresholds.minBootstrapShare)?Number(thresholds.minBootstrapShare):.8))||
+  (finite(resolution.runnerUpMargin)&&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):.025))
+ );
+ if(lowConsensus)return "Key pending";
  const raw=hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates.slice(0,1):arr(harmonic.topCandidates).slice(0,1)):[];
  const labels=raw.map(value=>rec(value))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
@@ -409,7 +415,7 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  if(data.tempo.value!==null)return data.tempo.value+" BPM";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · review pulse";
+ if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220)return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · candidate";
  return "Tempo pending";
 }
 export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
@@ -467,17 +473,17 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
 }
 export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const audio=rec(input.sonicDna),evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio); const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")); const provenance=hasMasterAudio?"Measured from the uploaded recording":dspOnly?"Not measured — no uploaded master":"Not analysed",rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
- const tempoLabel=buildCoverTempoLabel(data,input); const tempoStatus=tempoLabel==="Not measured"?"NOT MEASURED":data.tempo.value!==null?"CONFIRMED":/CANDIDATE/i.test(tempoLabel)?"CANDIDATE":"NOT ANALYSED";
+ const tempoLabel=buildCoverTempoLabel(data,input); const tempoStatus=tempoLabel==="Not measured"?"NOT MEASURED":data.tempo.value!==null?"CONFIRMED":/CANDIDATE/i.test(tempoLabel)?"CANDIDATE":hasMasterAudio?"PENDING":"NOT ANALYSED";
  const tempoDisplayBase=tempoLabel==="Not determined"?(hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured"):tempoLabel;
  const tempoDisplay=tempoStatus==="CONFIRMED"?tempoDisplayBase+" · CONFIRMED":tempoDisplayBase; const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyRaw=buildCoverKeyLabel(input,data);
  const keyBase=keyRaw.replace(/^Confirmed:\s*/i,"").replace(/^(?:Possible|Provisional):\s*/i,"");
- const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":resolution.status==="CONFIRMED"?"CONFIRMED":resolution.status==="PROVISIONAL"||hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":isResolvedKeyLabel(data.key.value)?"CONFIRMED":"NOT ANALYSED";
- const keyDisplay=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\s*·\s*candidate$/i,"")+" · candidate":hasMasterAudio?"Not analysed":"Not measured";
+ const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":keyRaw==="Key pending"?"PENDING":resolution.status==="CONFIRMED"?"CONFIRMED":resolution.status==="PROVISIONAL"||hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":isResolvedKeyLabel(data.key.value)?"CONFIRMED":hasMasterAudio?"PENDING":"NOT ANALYSED";
+ const keyDisplay=keyRaw==="Key pending"?"Key pending":keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\s*·\s*candidate$/i,"")+" · candidate":hasMasterAudio?"Key pending":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
  const measuredLufs=hasMasterAudio?(energyLufs!==undefined?Number(energyLufs):audio.loudnessLufs):null;
- const lufs=hasMasterAudio&&finite(measuredLufs)?(measuredLufs===0?"0.0":"-"+Math.abs(measuredLufs).toFixed(1))+" LUFS":dspOnly?"Not measured":"NOT ANALYSED";
+ const lufs=hasMasterAudio&&finite(measuredLufs)?(measuredLufs===0?"0.0":"-"+Math.abs(measuredLufs).toFixed(1))+" LUFS":dspOnly?"Not measured":hasMasterAudio?"Integrated loudness not measured":"NOT ANALYSED";
  const sub=[
   hasMasterAudio&&finite(audio.truePeakDbfs)?"True peak "+signed(audio.truePeakDbfs)+" dBFS":null,
   hasMasterAudio&&finite(audio.rmsLevelDbfs)?"RMS "+signed(audio.rmsLevelDbfs)+" dBFS":null,
@@ -1321,9 +1327,9 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
   const status=str(outcome.status,"unavailable");
   const reason=safeProviderReason(outcome.reason);
   if(status==="not_configured"||status==="unavailable") {
-   return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
+   return [provider+" playlist research unavailable for this audit; no shortlist or placement is asserted."];
   }
-  if(status==="partial")return [provider+" provider partially available: "+reason];
+  if(status==="partial")return [provider+" playlist research was incomplete; no shortlist or placement is asserted."];
   return [];
  });
 }
@@ -1350,6 +1356,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    if(hasUsableArrangementSequence(sections))answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
    else answer="INFERRED - PROVISIONAL LABELS: Arrangement roles are abstained or unavailable; no normalized macro sequence is claimed. "+answer;
   }
+  answer=answer.replace(/RECOMMENDED primary lane:/gi,"PROPOSED primary lane:");
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===5?92:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
@@ -1372,8 +1379,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
   + " Time-bound: " + compact(action.timeBound, 38)
  );
  const vocalSummary=buildVocalCadenceSummaryLine(input);
- const vocalCoverage=vocalSummary.match(/^Vocal-range activity detected across ([\d.]+)%/i);
- if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Vocal-range activity detected across "+vocalCoverage[1]+"%. Mixed-master vocal-band activity coverage is "+vocalCoverage[1]+"%. This full-mix estimate may include instruments.");
+ const vocalCoverage=vocalSummary.match(/^Voice-like signal cues span ([\d.]+)%/i);
+ if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Voice-like signal cues span "+vocalCoverage[1]+"% of analyzed windows; this mixed-master estimate may include instruments and does not identify a human voice.");
  return [...swot, ...smart];
 }
 
@@ -1391,15 +1398,9 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
  if(!genre&&!hypotheses.length&&!adjacent.length)return [];
- if(genre)lines.push("Recommended A&R lane: "+genre);
+ if(genre)lines.push("Proposed A&R lane to test: "+genre);
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
  if(adjacent.length)lines.push("Adjacent audience lanes: "+adjacent.join("; "));
- const title=str(evidence.title,"");
- if(title&&genre){
-  const secondary=adjacent.find(value=>value.toLowerCase()!==genre.toLowerCase());
-  const laneName=secondary?genre+" & "+secondary:genre;
-  lines.push("Campaign platform: "+title+" — The Timeless "+laneName+" Story.");
- }
  const basis=str(positioning.rationale??assessment.positioningBasis??assessment.positioningRationale,"");
  if(basis&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line))).filter(Boolean);
@@ -1663,7 +1664,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   "Provider responses: "+providers,
   "Platform coverage: "+coverage,
   coverageDetail,
-  "Recording identity conflicts remain blocking; album, UPC, label and date differences are shown as release variants."
+  buildIdentityReconciliationSummary(input)
  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
@@ -1736,7 +1737,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
    ...buildCommercialStrategyLines(input).slice(2,3),
-   "General guidance: "+str(rec(rec(input.assessment).promotionPlan).industryPractice,"Verify current platform submission guidance, eligibility and intake routes before pitching."),
+   "General guidance: "+buildIndustryPracticeCopy(input),
    ...(arr(rec(rec(input.assessment).promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(rec(rec(input.assessment).promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
    ...(arr(rec(rec(input.assessment).promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).length?["Playlist categories to investigate: "+arr(rec(rec(input.assessment).promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
    ...buildPlaylistProviderStatusLines(input),
@@ -1759,12 +1760,14 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    return {label,value:items.join("\n\n")||fallback};
   };
   const executionFallback=(phase:string)=>isPostRelease?"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.":"Pre-release action: "+phase+". Build a release-ready asset and delivery checklist; confirm distributor deadlines, DSP pitch eligibility, rights and metadata before scheduling.";
+  let postReleaseContextAdded=false;
   const postReleasePhase=(label:string,value:unknown,fallback:string):Block=>{
    const block=paragraph(label,value,fallback);
    if(!isPostRelease)return block;
-   const anchor=releaseStatus.verdict==="DETERMINED"
-    ? "Post-release action relative to the audit date; release date independently determined as "+releaseStatus.date+" from "+releaseStatus.source+". "
-    : "Post-release marketing context selected because a DSP link was supplied; release date and catalogue identity are pending independent source reconciliation. ";
+   const anchor=postReleaseContextAdded?"":releaseStatus.verdict==="DETERMINED"
+    ?"Post-release plan relative to the audit date; release date source-returned as "+releaseStatus.date+". "
+    :"A DSP destination was supplied; confirm current catalogue availability, release version and date before campaign execution. ";
+   postReleaseContextAdded=true;
    return {label:/post-release/i.test(label)?label:label+" · post-release (audit-relative)",value:anchor+block.value};
   };
   const historicalPhase=(label:string,value:unknown,fallback:string):Block=>{
@@ -1789,35 +1792,28 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    {title:"Production and arrangement guidance",blocks:[
     paragraph("Arrangement and vocal provenance",
      hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview)
-      ?"Human-vocal presence is confirmed by listening review; performer identity and singer count are not assessed; section labels and transition timings remain listening guides."
+      ?"Human-vocal presence is confirmed by user review; performer identity and singer count are not assessed; section labels and transition timings remain provisional navigation cues."
       :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
-       ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
-       :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes.";})()),
+       ?"Human-vocal presence is supported by the supplied separated-vocal analysis; performer identity and singer count remain unassessed."
+       :"Mixed-master voice-like cues may include instruments; this analysis does not identify human vocals. Section labels and transition timings remain machine-provisional navigation cues.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     paragraph("Transition retention",(()=>{const model=buildPage8EnergyContourModel(input);const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);return model.original.available&&model.transitions.transitions.length
       ? "TRANSITION RETENTION. "+(carried.length?"Best energy-carrying transitions: "+carried.join(", ")+". End retention "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean).":"No transition met both provisional retention and end-of-track guide thresholds; no winning path is shown.")
       : "TRANSITION RETENTION. Not calculated: timestamped measured master-energy data is unavailable, so no transition-retention outcome is asserted.";})()),
-    list("Human listening checks",buildHumanListeningChecks(input))
+    list("Machine-only interpretation limits",buildDerivedListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
     lines:(!comparableBlocks.length&&!data.sonicAxes&&!buildPage8EnergyContourModel(input).original.available)
     ?["Comparator status: NOT CALCULATED — no source-backed comparable-lane hypothesis or reference was supplied; no match is asserted."]:[]
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
-    paragraph("Catalogue identity coverage",(()=>{
-      const identity=rec(input.evidence),isrc=str(identity.isrc,"").trim(),status=metadataFieldStatus(identity,"isrc");
-      const coverage=isrc&&status.startsWith("Cross-checked")
-       ?"A matched recording identifier is present in the supplied records; confirm its catalogue mapping before reactivation."
-       :"No matched recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching.";
-      return [coverage,buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" ");
-     })(),
-      "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
+    paragraph("Catalogue identity coverage",[buildCampaignIdentityCoverageLine(input),buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" "),buildCampaignIdentityCoverageLine(input)),
      
-         paragraph(campaignLabels.postRelease,isPostRelease?[compact(promotion.postRelease,210),"PROPOSED continuation: re-frame the human-reviewed hook; create rights-approved short-form and visual cutdowns; reconcile recording identity, version and credits; re-pitch lane-matched curators; schedule one catalyst drop; measure attributable response only."].filter(Boolean).join(" "):compact(promotion.postRelease,360),"Post-release reactivation: refresh the source-backed pitch pack, follow up with responsive curators, publish approved creator assets and record only attributable platform activity."),
+         paragraph(campaignLabels.postRelease,isPostRelease?"A DSP destination was supplied. Confirm current catalogue availability, recording version and release date; complete rights and approved-master checks; then set a dated baseline from authenticated platform reporting before testing rights-approved catalogue reactivation assets. No streams, playlist placements or audience response are assumed.":compact(promotion.postRelease,360),"Prepare distributor delivery, metadata, rights documentation and approved assets; establish a dated platform baseline only after release."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
-    paragraph("Industry practice",compact(promotion.industryPractice,260))
+    paragraph("Industry practice",buildIndustryPracticeCopy(input))
    ],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[],lines:[
     "Audio source: "+(hasSubmittedMasterAudio(e,sonic)
@@ -2048,7 +2044,8 @@ export function buildVocalActivityMetricLine(input:{
 }):string{
  const coverage=input.coveragePct===null?"not available":input.coveragePct.toFixed(1)+"%";
  const register=input.medianRegisterHz===null?"not available":(Number.isInteger(input.medianRegisterHz)?String(input.medianRegisterHz):input.medianRegisterHz.toFixed(1))+" Hz";
- return "Transitions "+Math.max(0,Math.floor(input.transitionsCount))+" detected · Coverage "+coverage+" · Median register "+register+" · "+Math.max(0,Math.floor(input.activeIntervalsCount))+" active intervals";
+ const coverageLabel=input.canonical?"Mixed-master cue coverage ":"Voice-like cue coverage ";
+ return "Transitions "+Math.max(0,Math.floor(input.transitionsCount))+" detected · "+coverageLabel+coverage+" · Candidate register "+register+" · "+Math.max(0,Math.floor(input.activeIntervalsCount))+" signal intervals";
 }
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=mergedVocalArrangementSource(input),evidence=rec(input.evidence);
@@ -2195,10 +2192,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
   const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
-  const confidence=finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  const similarity=finite(section.similarityScore)?Math.round(Math.max(0,Math.min(1,Number(section.similarityScore)))*100):null;
-  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%");
+  const guideLabel=formatArrangementGuideLabel(section);
   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
@@ -2207,7 +2202,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(durationLabel,{x:gx+194,y:gy,size:timeSize,font:fonts.regular,color:C.muted});
  });
  const vocalY=guideY-33-guideRows*guideRowHeight;
- page.drawText("VOCAL-BAND ACTIVITY",{x:left,y:vocalY+8,size:5.2,font:fonts.bold,color:C.label});
+ page.drawText("MIXED-MASTER ACTIVITY CUES",{x:left,y:vocalY+8,size:5.2,font:fonts.bold,color:C.label});
  const coverageText=presence===null?"Not analysed":presence.toFixed(1)+"%",registerText=pitch===null?"Not available":pitch.toFixed(1)+" Hz";
  const vocalMetrics=buildVocalActivityMetricLine({transitionsCount:transitions.length,coveragePct:presence,medianRegisterHz:pitch,activeIntervalsCount:hasCanonicalBandProxy?bandProxyIntervals.length:intervals.length,canonical:hasCanonicalBandProxy});
  const vocalMetricsWidth=fonts.regular.widthOfTextAtSize(vocalMetrics,4.8);
