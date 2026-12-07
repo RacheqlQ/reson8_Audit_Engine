@@ -15,6 +15,13 @@ export function sanitizePublicReportLine(value: string): string {
 
   if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
   if (/^required environment variables?:/i.test(line)) return "";
+  // Never expose credentials, private access material, internal database details,
+  // or implementation/dependency diagnostics in reader-facing report copy.
+  if (/\b[A-Z0-9]+_(?:API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|SECRET|PASSWORD)\b/i.test(line)) return "";
+  if (/\b(?:api[_ -]?keys?|access[_ -]?tokens?|refresh[_ -]?tokens?|bearer\s+[a-z0-9._~+/-]+|passwords?|client[_ -]?secrets?|private[_ -]?keys?|connection strings?|authorization headers?|service[_ -]?role|process\.env|\.env(?:\b|$)|database schema|database host|database table|row.level security|storage bucket|internal endpoint)\b/i.test(line)) return "";
+  if (/\b(?:supabase|groq|gemini(?:[- ]\w+)?|ffmpeg|audiobox|fastify|postgres(?:ql)?|redis|vitest|typescript|npm|node\.js|openai\/gpt[-\w./]+|dependency|dependencies|package\.json|package-lock\.json|node_modules|installed packages?|sql|database schema|table name|column name|query plan|bucket name)\b/i.test(line)) return "";
+  if (/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[^\s/]+\.(?:internal|onrender\.com|render\.com|supabase\.co))(?:[/:?#\s]|$)/i.test(line)) return "";
+  if (/\b(?:postgres(?:ql)?:\/\/|redis:\/\/|mysql:\/\/|mongodb(?:\+srv)?:\/\/|Bearer\s+[A-Za-z0-9._~+/-]{12,})/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
   // Provider exceptions can contain endpoint URLs, account diagnostics and raw
   // response bodies. Keep the public report useful without exposing internals.
@@ -27,19 +34,21 @@ export function sanitizePublicReportLine(value: string): string {
   if (keyFinding) {
     const candidates = candidateNames([keyFinding[1]!, keyFinding[2]!].join(", ")).slice(0, 4);
     return candidates.length
-      ? "Song key not confirmed. Possible tonal centres: " + candidates.join(", ") + "."
-      : "Song key not confirmed. The recording did not provide a consistent tonal centre.";
+      ? "Song key pending. Candidate tonal centres: " + candidates.join(", ") + "."
+      : "Song key pending. The recording did not provide a consistent tonal centre.";
   }
 
   if (/^(?:not yet measured:|not measured:).*?(?:key|tonal|harmonic)/i.test(line)) {
     return "Song key not confirmed. The recording did not provide a consistent tonal centre.";
   }
 
-  // These exact data-provenance labels are contractual report disclosures, not
-  // stylistic adjectives. Protect them from the generic "provisional" wording
-  // normalization below, then restore their canonical uppercase spelling.
-  const provisionalDisclosure = "__RESON8_INFERRED_PROVISIONAL__";
-  let result = line.replace(/INFERRED\s*-\s*PROVISIONAL/gi, provisionalDisclosure)
+  // Translate internal confidence/provenance labels into direct reader language.
+  let result = line
+    .replace(/^No matched recording identifier is present in the supplied records\.?$/i, "No recording identifier is present in the supplied records.")
+    .replace(/The section label is provisional and should be reviewed\.?/gi, "The section label is a listening guide and requires review.")
+    .replace(/The tonal centre:\s*Provisional:\s*([^,.;]+), which may impact downstream tonal compatibility mapping\.?/gi, "The tonal centre is a candidate ($1); treat downstream tonal-compatibility matching as tentative.")
+    .replace(/INFERRED\s*-\s*PROVISIONAL(?:\s+LABELS)?/gi, "Listening guide")
+    .replace(/\bMIXED-MASTER ONLY\b/gi, "Full-mix audio estimate")
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
     .replace(/\bNOT ESTABLISHED\b/gi, "PROPOSED")
     .replace(/Market evidence:\s*Insufficient[^.]*\.?/gi, "Market proposition: PROPOSED; no historical commercial performance is asserted.")
@@ -49,7 +58,8 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\b(?:fft[_ -]?harmonic[_ -]?chroma[_ -]?ensemble|goertzel[_ -]?pitch[_ -]?frequency[_ -]?bank|high[_ -]?frequency[_ -]?transient[_ -]?autocorrelation)\b/gi, "")
     .replace(/\bDSPs?\b/gi, "music platform")
     .replace(/\bprovider(?:-recognized)?\b/gi, "platform")
-    .replace(/\bmetadata\b/gi, "release details")
+    .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, (match, offset) => offset === 0 || /[.!?]\\s*$/.test(line.slice(0, offset)) ? "Performer identity and singer count were not assessed" : "performer identity and singer count were not assessed")
+    .replace(/\bvocal identity is unconfirmed\b/gi, "performer identity and singer count were not assessed")
     .replace(/\bsource-attributed\b/gi, "source-backed")
     .replace(/\bprovenance\b/gi, "source")
     .replace(/\bgenre candidate\b/gi, "Genre direction")
@@ -75,10 +85,21 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bpeak level level\b/gi, "True peak")
     .replace(/\bprimary genre classification of ([A-Za-z0-9 -]+?)\s+with\s+0?\.\d{1,3}\b/gi, "Primary genre classification of $1")
     .replace(/source from ([^.;]+) and ID3 sources/gi, "Sources: $1 and embedded ID3 tags")
-    .replace(/No definitive platform-backed primary genre is available because the supplied genre classification abstained or lacks a supported primary genre\.?/gi, "PROPOSED lane-search direction: use the reconciled sonic descriptors to identify and verify a concise comparable-recording shortlist; platform-backed genre attribution remains to be checked.")
+    .replace(/No definitive platform-backed primary genre is available because the supplied genre classification abstained or lacks a supported primary genre\.?/gi, "RECOMMENDED lane-search direction: use the audio descriptors to identify a concise comparable-recording shortlist; platform genre attribution remains to be reviewed.")
     .replace(/keep lane positioning unconfirmed/gi, "Treat the lane as a proposed search direction")
     .replace(/NOT CLEARED/gi, "PENDING RIGHTS CHECKS")
     .replace(/not cleared/gi, "pending rights checks")
+    .replace(/\bunverified\b/gi, "pending")
+    .replace(/\bverified\b/gi, "source-backed")
+    .replace(/\bcross-checked\b/gi, "matched")
+    .replace(/\bverification\b/gi, "review")
+    .replace(/\bverify\b/gi, match => /^[A-Z]/.test(match) ? "Check" : "check")
+    .replace(/\breconcile\b/gi, "review")
+    .replace(/\bunconfirmed\b/gi, "pending")
+    .replace(/\breconciled\b/gi, "matched")
+    .replace(/\breconciliation\b/gi, "source review")
+    .replace(/\bDETERMINED\b/gi, "established")
+    .replace(/\bPROVISIONAL\b/gi, "candidate")
     .replace(/\bconfidence\b/gi, "")
     .replace(/\buploaded-master\b/gi, "uploaded recording")
     .replace(/\s*[·•]\s*/g, " · ")
@@ -89,28 +110,30 @@ export function sanitizePublicReportLine(value: string): string {
     .trim();
 
   if (!result || /^[·,;:-]+$/.test(result)) return "";
-  return result.replaceAll(provisionalDisclosure, "INFERRED - PROVISIONAL");
+  return result;
 }
 
 export function sanitizePublicReportLines(lines: string[]): string[] {
   const sanitized = lines.map(sanitizePublicReportLine).filter(Boolean);
-  const hasExplicitIsrcAbsence = sanitized.some(line => /no cross-checked ISRC is present|ISRC is unavailable|no ISRC was supplied/i.test(line));
-  const hasUnconfirmedKey = sanitized.some(line => /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line));
+  const hasExplicitIsrcAbsence = sanitized.some(line => /no (?:matched )?(?:recording identifier|cross-checked ISRC|ISRC) is present|ISRC is unavailable|no ISRC was supplied/i.test(line));
+  const hasUnconfirmedKey = sanitized.some(line => /song key (?:not confirmed|pending)|tonal centre (?:not confirmed|pending)|no consistent tonal centre/i.test(line));
   const hasConfirmedKey = sanitized.some(line => /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line));
   const hasNoMasterAudio = sanitized.some(line => /no uploaded master audio (?:was )?supplied|master audio (?:was )?not supplied/i.test(line));
-  const hasUnconfirmedReleaseDate = sanitized.some(line => /release date (?:remains )?unconfirmed|release date (?:is )?not source-reconciled/i.test(line));
-  const hasUnavailableGenre = sanitized.some(line => /genre (?:is )?unavailable|no platform genre consensus is asserted/i.test(line));
-  const hasUnconfirmedVocalIdentity = sanitized.some(line => /human-vocal identity remains unconfirmed|vocal identity is unconfirmed|human vocals are not confirmed/i.test(line));
+  const hasUnconfirmedReleaseDate = sanitized.some(line => /release date (?:remains )?unconfirmed|release date (?:is )?not source-reconciled|release date pending/i.test(line));
+  const hasUnavailableGenre = sanitized.some(line => /genre (?:is )?unavailable|no platform genre consensus is (?:asserted|claimed)/i.test(line));
+  const hasUnconfirmedVocalIdentity = sanitized.some(line => /(?:performer|singer) identity (?:remains )?(?:unconfirmed|pending)|performer identity and singer count were not assessed/i.test(line));
+  const hasConfirmedVocalPresence = sanitized.some(line => /human vocals detected|human[- ]vocal presence (?:is )?confirmed|human vocals (?:are )?confirmed/i.test(line));
   return sanitized.filter(line => {
-    if (hasExplicitIsrcAbsence && /cross-checked ISRC is present and verified|ISRC (?:is )?confirmed/i.test(line)) return false;
+    if (hasExplicitIsrcAbsence && /(?:matched recording identifier|cross-checked ISRC) is present and (?:source-backed|verified)|ISRC (?:is )?confirmed/i.test(line)) return false;
     if (hasNoMasterAudio && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
-    if (!hasNoMasterAudio && hasConfirmedKey && /song key not confirmed|tonal centre not confirmed|no consistent tonal centre/i.test(line)) return false;
+    if (!hasNoMasterAudio && hasConfirmedKey && /song key (?:not confirmed|pending)|tonal centre (?:not confirmed|pending)|no consistent tonal centre/i.test(line)) return false;
     if (!hasNoMasterAudio && hasUnconfirmedKey && !hasConfirmedKey && /confirmed song key|song key confirmed|tonal centre is confirmed/i.test(line)) return false;
     if (hasNoMasterAudio && /\b(?:LUFS|dBFS|dBTP|true peak|integrated loudness|RMS|spectral centroid|measured tempo|\d+\s*BPM)\b/i.test(line)) return false;
     if (hasNoMasterAudio && /vocal-like activity spans|vocal-band activity coverage is|section boundary was detected|arrangement analysis identified/i.test(line)) return false;
     if (hasUnconfirmedReleaseDate && /release date (?:is )?determined|confirmed release date|verified release date/i.test(line)) return false;
     if (hasUnavailableGenre && /platform genre consensus (?:is )?(?:confirmed|verified)|genre consensus across platforms/i.test(line)) return false;
-    if (hasUnconfirmedVocalIdentity && /human vocals (?:are )?confirmed|human-vocal presence confirmed|verified singer/i.test(line)) return false;
+    if (hasConfirmedVocalPresence && /human vocals are not confirmed|human-vocal presence is not confirmed|vocal presence is undetermined/i.test(line)) return false;
+    if (hasUnconfirmedVocalIdentity && /(?:verified|confirmed|named) singer|performer identity (?:is )?confirmed/i.test(line)) return false;
     return true;
   });
 }

@@ -40,8 +40,10 @@ export function isReliableTempo(value: TempoEvidence): boolean {
 
 export function hasMultipleTuningWindows(value: Record<string, unknown> | null | undefined): boolean {
   if (!value) return false;
-  const tuning = value.keyTuningCents;
-  const windows = value.tuningEvidenceWindows;
+  const harmonic = value.harmonicFeatures && typeof value.harmonicFeatures === "object"
+    ? value.harmonicFeatures as Record<string, unknown> : {};
+  const tuning = value.keyTuningCents ?? harmonic.keyTuningCents;
+  const windows = value.tuningEvidenceWindows ?? harmonic.tuningEvidenceWindows;
   return typeof tuning === "number" && Number.isFinite(tuning) && tuning >= -50 && tuning <= 50
     && typeof windows === "number" && Number.isInteger(windows) && windows >= 2;
 }
@@ -332,12 +334,15 @@ function stripMismatchedMeasuredNumericClaims(value: unknown, sonicDna: Record<s
   return value;
 }
 
-function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T): T {
+function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T, humanVocalReviewConfirmed=false): T {
+  const replacement=humanVocalReviewConfirmed
+    ?"Human-vocal presence is confirmed by report-owner listening review; performer identity, singer count, lyrics and exact register are not assessed."
+    :"Vocal-range activity is a full-mix audio estimate; confirm human-vocal presence by listening.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       return item.replace(
-        /[^.!?]*\b(?:cannot|can't|unable|requires?|needs?|without)\b[^.!?]*\b(?:stem separation|isolated stems?)\b[^.!?]*[.!?]?/gi,
-        "Vocal-like activity remains a mixed-master proxy; human-vocal identity is not confirmed.",
+        /[^.!?]*\b(?:cannot|can't|unable|requires?|needs?|without|lack(?:s|ing)?|no)\b[^.!?]*\b(?:stem separation|isolated stems?|stem analysis)\b[^.!?]*[.!?]?/gi,
+        replacement,
       );
     }
     if (Array.isArray(item)) return item.map(rewrite);
@@ -376,7 +381,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       if (!genreReconciled) {
         result = result
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
-            "Page 2 records genre as unavailable; provider genre tags remain unverified.")
+            "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
             "No platform genre consensus is established while Page 2 records genre as unavailable.");
       }
@@ -389,6 +394,43 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     return item;
   };
   return rewrite(value) as T;
+}
+
+
+function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
+  if(!sonicDna)return null;
+  const harmonic=sonicDna.harmonicFeatures&&typeof sonicDna.harmonicFeatures==="object"&&!Array.isArray(sonicDna.harmonicFeatures)
+    ?sonicDna.harmonicFeatures as Record<string,unknown>:{};
+  const candidate=sonicDna.tonalResolution??harmonic.tonalResolution;
+  return candidate&&typeof candidate==="object"&&!Array.isArray(candidate)
+    ?candidate as Record<string,unknown>:null;
+}
+function provisionalTonalSummary(resolution:Record<string,unknown>):string{
+ const candidates=Array.isArray(resolution.candidates)?resolution.candidates:[];
+ const labels=candidates.map(value=>{
+  if(!value||typeof value!=="object"||Array.isArray(value))return "";
+  const item=value as Record<string,unknown>,tonic=typeof item.tonic==="string"?item.tonic:typeof item.key==="string"?item.key:"",mode=typeof item.mode==="string"?item.mode:"";
+  return [tonic,mode].filter(Boolean).join(" ");
+ }).filter(Boolean).slice(0,3);
+ if(!labels.length&&typeof resolution.tonic==="string"&&typeof resolution.mode==="string")labels.push(resolution.tonic+" "+resolution.mode);
+ return "Competing key readings: "+(labels.join("; ")||"no stable reading")+
+  ". These readings are too close to assign one key. Listen for melodic resolution and bass-root movement before setting key metadata or changing the arrangement.";
+}
+
+function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
+  const keyRelated=/(?:\b[A-G](?:#|b)?[\s\u2011-]+(?:major|minor)\b|\bkey\b|\btonal\b|\btonality\b)/i;
+  if(typeof value==="string"){
+    const sentences=value.split(/(?<=[.!?])\s+/);
+    if(!sentences.some(sentence=>keyRelated.test(sentence)))return value;
+    return [statement,...sentences.filter(sentence=>!keyRelated.test(sentence))].filter(Boolean).join(" ") as T;
+  }
+  if(Array.isArray(value))return value.map(item=>reconcileProvisionalTonalCopy(item,statement)) as T;
+  if(value&&typeof value==="object"){
+    const result:Record<string,unknown>={};
+    for(const [key,item] of Object.entries(value as Record<string,unknown>))result[key]=reconcileProvisionalTonalCopy(item,statement);
+    return result as T;
+  }
+  return value;
 }
 
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
@@ -413,7 +455,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
-  result = sanitizeStemVerificationClaims(result);
+  const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
+    ?result.humanVocalReview as Record<string,unknown>:{};
+  const humanVocalReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
+  result = sanitizeStemVerificationClaims(result,humanVocalReviewConfirmed);
 
   if (hasAlbumConflict(evidence)) {
     result = sanitizeAlbumConflictClaims(result) as T;
@@ -602,7 +647,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if (!hasVerifiedCommercialMetrics(evidence) && mutable.commercialRead) {
     mutable.commercialRead = {
       marketability: "undetermined",
-      rationale: "ISRC-linked catalogue evidence supports recording identity, release context, label and DSP availability where returned. It does not establish audience or campaign performance: streams, listeners, saves, sales, revenue, playlist conversion and campaign outcomes require verified DSP analytics for a defined reporting period. Marketability remains undetermined until such source-attributed metrics are available.",
+      rationale: "ISRC-linked catalogue evidence supports recording identity, release context, label and platform availability where returned. It does not establish audience or campaign performance: streams, listeners, saves, sales, revenue, playlist conversion and campaign outcomes require platform analytics for a defined reporting period. Marketability remains undetermined until such source-attributed metrics are available.",
     };
   }
   if (zeroConfidence) {
@@ -663,7 +708,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
         marketability: "undetermined",
         rationale: hasVerifiedCommercialMetrics(evidence)
           ? "Verified commercial metrics are present, but the available evidence does not support a track-specific commercial verdict."
-          : "ISRC-linked catalogue evidence may support recording identity and release context, but no source-attributed DSP performance data was supplied. Streams, listeners, saves, sales, revenue, playlist conversion and campaign outcomes remain unverified; no commercial verdict can be issued.",
+          : "ISRC-linked catalogue evidence may support recording identity and release context, but no source-attributed DSP performance data was supplied. No source-attributed reporting was supplied for streams, listeners, saves, sales, revenue, playlist conversion or campaign outcomes; no commercial verdict can be issued.",
       };
     }
     if (mutable.aAndRPositioning) {
@@ -721,6 +766,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     mutable.commercialRead.rationale = hasVerifiedCommercialMetrics(evidence)
       ? "The available source-attributed commercial measurements should be interpreted only within their stated source, reporting period and method. They do not by themselves establish broader listener demand, revenue, playlist conversion or campaign effectiveness; no marketability claim should extend beyond the verified observations without independent corroboration."
       : "No verified commercial-performance source was included in this assessment. The supplied metadata and Sonic DNA do not establish listener demand, streams, sales, revenue, playlist conversion, demographic reach or campaign outcomes. Marketability remains undetermined until source-attributed audience or campaign measurements with a defined reporting period and method are provided.";
+  }
+  const tonalResolution=provisionalTonalResolution(sonicDna);
+  if(tonalResolution?.status==="PROVISIONAL"){
+    result=reconcileProvisionalTonalCopy(result,provisionalTonalSummary(tonalResolution)) as T;
   }
   return result;
 }

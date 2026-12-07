@@ -26,15 +26,15 @@ describe("Phase 5 report integration", () => {
     const text = pages.flatMap((page) => [page.title, ...page.text]).join(" ");
     expect(text).toContain("Executive market placement and DSP targeting");
     expect(text).toContain("EXISTING ISRC PRESENCE — not an outreach prospect");
-    expect(text).toContain("TARGET SHORTLIST — membership absent or unverified");
+    expect(text).toContain("TARGET SHORTLIST — membership not confirmed");
     expect(text).toContain("candidate-track BPM, key, energy and acoustic feature vectors");
     expect(text).toContain("Uploaded-master mood tags are provisional listening directions, not confirmed descriptions.");
     expect(text).toContain("Territory prioritization");
-    expect(text).toContain("No verified territory-level audience telemetry");
+    expect(text).toContain("No territory-level audience telemetry is available");
     expect(text).toContain("Timestamped short-form edit candidates");
     expect(text).toContain("DJ, club and sync positioning");
     expect(text).toContain("360-degree marketing rollout");
-    expect(text).toContain("Rights and identity verified");
+    expect(text).toContain("Rights and identity confirmed");
     expect(text).not.toMatch(/guaranteed playlist placement|guaranteed audience growth/i);
     const pdf = await PDFDocument.load(await generateAuditReport(input, "full"));
     expect(pdf.getPageCount()).toBeLessThanOrEqual(20);

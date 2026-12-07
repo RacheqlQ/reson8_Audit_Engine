@@ -68,6 +68,46 @@ describe("Supabase capability-token verification adapter", () => {
 });
 
 
+
+describe("persisted full-report recovery", () => {
+  it("rebuilds a full report input when the sample exists but no full payload was saved", async () => {
+    const { store, fetchMock } = makeStore({});
+    const review = { status: "CONFIRMED", scope: "human_vocal_presence", source: "USER_REVIEW" };
+    const events = [
+      { event_type: "catalog_links_submitted", status: "submitted", created_at: "2026-12-05T19:00:00.000Z", payload: { submittedLinks: ["https://tidal.com/browse/track/1781812"] } },
+      { event_type: "evidence_reconciliation", status: "reconciled", created_at: "2026-12-05T19:01:00.000Z", payload: {
+        evidenceStatus: "verified",
+        evidenceClass: "RECONCILED",
+        identity: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", isrc: "USSM19902992", genres: ["Pop"] },
+        sources: [{ provider: "tidal", evidenceClass: "RECOGNIZED" }],
+      } },
+      { event_type: "catalog_ingestion", status: "recognized", created_at: "2026-12-05T19:01:00.000Z", payload: { provider: "tidal" } },
+      { event_type: "report_generated", status: "completed", created_at: "2026-12-05T19:02:00.000Z", payload: { tier: "sample" } },
+    ];
+    const job = { id: "job-replay", source_type: "master_audio", original_filename: "Human Nature.mp3", mime_type: "audio/mpeg", size_bytes: 123456, duration_seconds: 242, sha256: "a".repeat(64), completed_at: "2026-12-05T19:02:00.000Z", catalog_metadata: {} };
+    const sonicDna = { analysis_version: "audit-engine-0.2.0", raw_features: { bpm: 102, vocalArrangementAnalysis: { sections: [] } }, harmonic_features: { tonalResolution: { status: "PROVISIONAL", tonic: "B", mode: "minor" } }, vocal_features: { analysisMode: "MIXED_MASTER_ONLY" } };
+    const assessment = { assessment: { executiveSummary: "Stored A&R assessment.", humanVocalReview: review } };
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      const payload = url.includes("/rest/v1/audit_events") ? events
+        : url.includes("/rest/v1/audit_jobs") ? job
+        : url.includes("/rest/v1/sonic_dna") ? sonicDna
+        : url.includes("/rest/v1/audit_assessments") ? assessment
+        : [];
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+
+    const reportInput = await store.getAuditReportPayload("job-replay") as any;
+    expect(reportInput).toMatchObject({
+      auditId: "job-replay",
+      executionMode: "combined",
+      evidence: { reportInputRecovery: "PERSISTED_AUDIT_REPLAY", releaseDateStatus: "DETERMINED" },
+      assessment: { humanVocalReview: review },
+      tonalResolution: { status: "PROVISIONAL", tonic: "B", mode: "minor" },
+    });
+  });
+});
+
 describe("audit status query efficiency", () => {
   it("keeps progress at reconciliation when a later Sonic DNA event is persisted", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
@@ -358,6 +398,18 @@ describe("Sonic DNA diagnostic event persistence", () => {
 
     const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     expect(requestBody.p_operation).toBe("sonic_dna");
+    expect(requestBody.p_payload).toMatchObject({
+      analysisVersion: "audit-engine-0.3.0",
+      decoderVersion: "audiobox-1.1.0",
+      rawFeatures: {
+        analysisVersion: "audit-engine-0.3.0",
+        decoderVersion: "audiobox-1.1.0",
+      },
+      eventPayload: {
+        analysisVersion: "audit-engine-0.3.0",
+        decoderVersion: "audiobox-1.1.0",
+      },
+    });
     expect(requestBody.p_payload.rawFeatures.acousticFeatureProfile).toMatchObject({
       provenance: { featureVersion: "acoustic-profile-v1", windowCount: 128 },
       predictions: { mood: { labels: ["driving", "tense"] }, energy: { label: "high", score: 81 } },

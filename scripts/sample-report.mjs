@@ -57,6 +57,11 @@ for(const [name,input] of variants){
   const fileUrl=new URL(filename,out),filePath=fileUrl.pathname;
   await writeFile(fileUrl,bytes);
   const extracted=execFileSync("pdftotext",["-layout",filePath,"-"],{encoding:"utf8"});
+  const normalizedUnsafeText=extracted.normalize("NFKC");
+  const staleLanguageMatch=normalizedUnsafeText.match(/.{0,90}\b(?:unverified|not verified|verified as|not reconciled|reconciled|cross-checked|verification status)\b.{0,90}/i);
+  if(staleLanguageMatch)throw new Error("Generated PDF contains stale verification or reconciliation status wording: "+staleLanguageMatch[0]);
+  if(/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i.test(extracted))throw new Error(filename+" contains internal dependency, database, or implementation details.");
+
   const extractedPages=extracted.split("\f").filter(page=>page.trim().length>0);
   if(extractedPages.length!==pdf.getPageCount())throw new Error(filename+" extracted page count does not match the PDF page count");
   const bbox=execFileSync("pdftotext",["-bbox",filePath,"-"],{encoding:"utf8"});
@@ -94,10 +99,10 @@ for(const [name,input] of variants){
    }
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
-   if(!normalizedExtracted.includes("Provisional tonal centre: C major."))throw new Error(filename+" failed to retain the provisional audio-derived tonic");
-   if(!normalizedExtracted.includes("Candidates: C major"))throw new Error(filename+" failed to retain the provisional candidate list");
-   if(!normalizedExtracted.includes("Tonal windows do not consistently support one candidate.")&&!normalizedExtracted.includes("Relative major/minor ambiguity remains."))throw new Error(filename+" omitted the human-readable tonal disambiguation reason");
-   if(!normalizedExtracted.includes("Bootstrap rank share (not a calibrated probability): 52%."))throw new Error(filename+" omitted provisional bootstrap diagnostics");
+   if(!normalizedExtracted.includes("Competing key readings: C major; A minor."))throw new Error(filename+" failed to retain both competing audio-derived key readings");
+   if(!normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" failed to preserve the key-listening action");
+   if(!normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" omitted the human-readable tonal disambiguation reason");
+   if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(tier==="sample"){
    for(const label of chartLabels){
@@ -106,12 +111,12 @@ for(const [name,input] of variants){
   }
   if(name==="full-audio-based"&&tier==="full"){
    if(!normalizedExtracted.includes("Confirmed song key: A minor."))throw new Error(filename+" failed to render the confirmed audio-derived tonic");
-   if(!normalizedExtracted.includes("Bootstrap rank share (not a calibrated probability): 92%."))throw new Error(filename+" omitted bootstrap rank-share diagnostics");
+   if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){
-   if(!normalizedExtracted.includes("Provisional tonal centre: C major."))throw new Error(filename+" failed to render the provisional tonic");
-   if(!normalizedExtracted.includes("Candidates: C major"))throw new Error(filename+" failed to retain the provisional candidate list");
-   if(!normalizedExtracted.includes("Provisional: C major"))throw new Error(filename+" left the recording overview at Not determined despite provisional tonal evidence");
+   if(!normalizedExtracted.includes("Competing key readings: C major; A minor."))throw new Error(filename+" failed to render the provisional tonic");
+   if(!normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" failed to retain the provisional candidate list");
+   if(!normalizedExtracted.includes("Key pending"))throw new Error(filename+" left the recording overview at Not determined despite provisional tonal evidence");
    if(/KEY\s*\/\s*MODE\s*:\s*N\/D/i.test(normalizedExtracted))throw new Error(filename+" rendered an unexplained key/mode N/D despite candidate evidence");
   }
   if(name==="metadata-only"&&tier==="full"){
@@ -166,6 +171,9 @@ try{
  await writeFile(evidenceCheckPath,unsafeBytes);
  const unsafeText=execFileSync("pdftotext",["-layout",evidenceCheckPath,"-"],{encoding:"utf8"});
  const normalizedUnsafeText=unsafeText.replace(/\s+/g," ").trim();
+const forbiddenImplementationDisclosure=/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|package-lock\.json|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i;
+if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error("Generated PDF contains internal dependency, database, or implementation details.");
+ if(/\b(?:unverified|not verified|verified as|not reconciled|reconciled|cross-checked|verification status)\b/i.test(normalizedUnsafeText))throw new Error("Generated PDF contains stale verification or reconciliation status wording.");
  const forbiddenPublicTerms=["assessment confidence","confidence-qualified","raw confidence score","Goertzel","fft_harmonic_chroma_ensemble","high_frequency_transient_autocorrelation"];
  for(const term of forbiddenPublicTerms){
   if(normalizedUnsafeText.toLocaleLowerCase().includes(term.toLocaleLowerCase()))throw new Error("Generated PDF exposed internal analysis terminology: "+term);

@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2 } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -17,13 +17,55 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+describe("human-vocal report confirmation provenance", () => {
+  it("only labels human vocals confirmed when the persisted analysis explicitly confirms a stem-assisted result", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "STEM_ASSISTED",
+      vocalConfidenceStatus: "CONFIRMED",
+    }, true)).toBe("HUMAN VOCALS DETECTED · SIGNAL CONFIRMED");
+  });
+
+  it("does not promote mixed-master cue activity to confirmed human vocals", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "MIXED_MASTER_ONLY",
+      vocalConfidenceStatus: "PROVISIONAL",
+    }, true)).toBe("VOCAL-RANGE ACTIVITY DETECTED");
+  });
+
+  it("does not report vocal confirmation when no master audio was supplied", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "STEM_ASSISTED",
+      vocalConfidenceStatus: "CONFIRMED",
+    }, false)).toBe("NO MASTER AUDIO");
+  });
+});
+
 describe("cover and identity reconciliation consistency", () => {
+  it("states plainly when album and release date need independent source review", () => {
+    const input = {
+      evidence: {
+        artist: "Michael Jackson",
+        title: "Human Nature",
+        album: "Thriller",
+        releaseDate: "1982-11-30",
+        reconciliation: {
+          conflicts: [{ field: "album", values: ["Thriller", "Thriller - Special Edition"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Album and release date are pending independent source review.");
+    expect(summary).not.toContain("from Thriller");
+    expect(summary).not.toContain("1982-11-30");
+  });
+
   it("does not print an unconfirmed release date on Page 1 when Page 2 marks it unconfirmed", () => {
     const input = { evidence: { artist: "Artist", title: "Track", releaseDate: "1982-11-30" }, sonicDna: {} } as any;
     expect(buildIdentityReconciliationRows(input).find(row => row.field === "Release date")?.status).toBe("Unconfirmed");
-    expect(buildCoverReleaseDateLabel(input)).toBe("Unconfirmed / unavailable");
+    expect(buildCoverReleaseDateLabel(input)).toBe("Release date pending");
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Album and release date remain unconfirmed pending independent source reconciliation.");
+    expect(summary).not.toMatch(/verified|unverified|reconcil/i);
     expect(summary).not.toContain("release-date release details");
   });
 
@@ -45,8 +87,8 @@ describe("cover and identity reconciliation consistency", () => {
     expect(rows.find(row => row.field === "Recording code")?.status).toBe("Unconfirmed");
     expect(rows.find(row => row.field === "Release code")?.status).toBe("Unconfirmed");
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Album and release date remain unconfirmed pending independent source reconciliation.");
-    expect(summary).toContain("Recording and release identifiers remain unconfirmed pending independent source reconciliation.");
+    expect(summary).not.toMatch(/verified|unverified|reconcil/i);
+    expect(summary).not.toMatch(/verified|unverified|reconcil/i);
     expect(summary).not.toContain("from Thriller");
     expect(summary).not.toContain("1982-11-30");
     expect(summary).not.toContain("USSM19902992");
@@ -58,7 +100,7 @@ describe("cover and identity reconciliation consistency", () => {
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
-    expect(buildCoverReleaseDateLabel(input)).toMatch(/1982-11-30.*DETERMINED/);
+    expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-30");
   });
 });
 
@@ -194,6 +236,41 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.original.available).toBe(false);
     expect(model.suggested.sections).toEqual([]);
     expect(model.provenance).toMatch(/unavailable|no persisted/i);
+  });
+
+  it("keeps key diagnostics and listening actions in resolver score order", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor", runnerUpMargin: 0.000178,
+      thresholds: { minRunnerUpMargin: 0.025 },
+      candidates: [
+        { tonic: "E", mode: "minor", score: 1.178693 },
+        { tonic: "B", mode: "minor", score: 1.178903 },
+      ],
+    };
+    const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
+    const listening = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(diagnostics).toContain("Competing key readings: B minor; E minor.");
+    expect(listening).toContain("Compare the key readings B minor, E minor, and the independent pitch-frequency reading;");
+  });
+
+  it("uses the canonical tonal resolution for Page 8 instead of stale compatibility key fields", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor",
+      candidates: [
+        { tonic: "B", mode: "minor", score: 1.178903 },
+        { tonic: "E", mode: "minor", score: 1.178693 },
+      ],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor" },
+      keyCandidates: [{ key: "E", mode: "minor", score: 2.0 }],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.summary).toContain("B minor candidate");
+    expect(model.summary).not.toContain("E minor candidate");
   });
 
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
@@ -476,13 +553,13 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(loudness).toMatch(/^-11\.4 LUFS/);
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "SONG KEY")?.value ?? "";
-    expect(keyValue).toBe("Provisional: F# major");
+    expect(keyValue).toBe("F# major · candidate");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
-    expect(swot).toContain("INFERRED - PROVISIONAL LABELS: Mixed-master vocal-band activity coverage is 41.4%");
+    expect(swot).toContain("Vocal-range activity detected across 41.4%");
   });
 });
 
@@ -508,6 +585,7 @@ describe("arrangement section normalization", () => {
 
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 import { partialAudioFixture, fullAudioFixture, metadataOnlyFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { humanNatureAuditInput } from "../scripts/fixtures/human-nature-audit-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 
@@ -529,8 +607,8 @@ describe("Phillo report prose normalization", () => {
     const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect([...positioning, ...swot].join(" ")).not.toContain("...");
     expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
-    expect(vocal).toMatch(/Vocal-band activity coverage is 41\.4%/i);
-    expect(vocal).toMatch(/median register estimate is 175 Hz \(F3\)/i);
+    expect(vocal).toMatch(/Vocal-range activity detected across 41\.4%/i);
+    expect(vocal).toMatch(/Estimated register: 174\.7 Hz \(F3\)/i);
     expect(vocal).not.toMatch(/stereo master|inferred from uploaded master/i);
     const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
     expect(humanized).toContain("Vocal-like activity spans 41.4% of the arrangement.");
@@ -595,15 +673,15 @@ describe("candidate tempo and tonal copy alignment", () => {
     };
     input.tonalResolution = input.sonicDna.tonalResolution;
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM CANDIDATE");
-    expect(buildCoverKeyLabel(input, data)).toBe("Provisional: E minor");
+    expect(buildCoverTempoLabel(data, input)).toBe("93 BPM · review pulse");
+    expect(buildCoverKeyLabel(input, data)).toBe("E minor · candidate");
     const narrative = reportV2Render.normalizeTempoKeyCopy(
       "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
       input,
       data,
     );
-    expect(narrative).toContain("Measured tempo signal: 93 BPM CANDIDATE");
-    expect(narrative).toContain("Tonal centre: Provisional: E minor");
+    expect(narrative).toContain("Measured tempo signal: 93 BPM · review pulse");
+    expect(narrative).toContain("Key reading: E minor");
     expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
   });
 });
@@ -622,7 +700,7 @@ describe("tempo candidate confidence guard", () => {
         tempoVerdict: { primary_candidate_bpm: 128, confirmation_status: "CANDIDATE", prominence_score: 0 },
       },
     };
-    expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Not determined");
+    expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Tempo pending");
   });
 });
 
@@ -632,7 +710,7 @@ describe("v2 decision and date framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/recommendation-fixture";
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm the recording identifier and release-version mapping, complete rights and master-clearance checks, then run a measured post-release curator and creator reactivation.");
+    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm recording identifiers");
     input.assessment.evidenceGaps = [];
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
@@ -644,9 +722,179 @@ describe("v2 decision and date framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
-    expect(buildReleaseFramingLine(input)).toContain("UPCOMING");
+    expect(buildReleaseFramingLine(input)).toContain("Target release date");
     input.generatedAt = "2025-12-01T00:00:00.000Z";
     expect(buildReleaseFramingLine(input)).toContain("POST-RELEASE");
+  });
+});
+
+
+
+
+
+describe("v2 analysis provenance", () => {
+  it("prints persisted analysis and decoder versions without guessing historical values", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.analysisVersion = "audit-engine-0.3.0";
+    input.sonicDna.decoderVersion = "audiobox-1.1.0";
+    expect(reportV2Render.buildAnalysisProvenanceLine(input))
+      .toBe("Sonic DNA analysis version: audit-engine-0.3.0; audio decoder version: audiobox-1.1.0. Historical records are not assigned a decoder version that was not persisted.");
+    input.evidence.reportInputRecovery = "PERSISTED_AUDIT_REPLAY";
+    expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("Report regenerated from persisted audit records; no new audio analysis or A&R assessment was performed.");
+    input.sonicDna.decoderVersion = null;
+    expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("audio decoder version: not recorded for this historical record");
+  });
+});
+
+describe("v2 human-reviewed vocal confirmation", () => {
+  it("separates user-reviewed human-vocal confirmation from provisional mixed-master detector status", () => {
+    const analysis = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
+    const review = { status: "CONFIRMED", scope: "human_vocal_presence", source: "USER_REVIEW" };
+    expect(reportV2Render.buildVocalConfirmationLabel(analysis, true, review))
+      .toBe("HUMAN VOCALS DETECTED · REVIEW CONFIRMED");
+    expect(reportV2Render.buildVocalConfirmationLabel(analysis, true))
+      .toBe("VOCAL-RANGE ACTIVITY DETECTED");
+  });
+
+  it("does not ask for identity confirmation again after explicit user review", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.humanVocalReview = {
+      status: "CONFIRMED",
+      scope: "human_vocal_presence",
+      source: "USER_REVIEW",
+    };
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("human-vocal presence is confirmed by user review");
+    expect(checks).not.toContain("Confirm by listening whether the activity is human voice or instrumentation");
+  });
+});
+
+
+describe("reader-facing A&R report editorial standard", () => {
+  it("uses concise release-date and lifecycle language without workflow status terminology", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.fieldProvenance = { releaseDate: "apple_music" };
+    input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
+    const cover = buildCoverReleaseDateLabel(input);
+    const framing = buildReleaseFramingLine(input);
+    expect(cover).toBe("1982-11-30");
+    expect(framing).toContain("1982-11-30");
+    expect(framing).not.toMatch(/verified|unverified|reconcil|determined/i);
+  });
+
+  it("describes vocal-band activity and the practical listening action without diagnostic labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {
+      analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL",
+      vocalPresencePct: 84.2, vocalMedianF0Hz: 174.7,
+      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 8, ...testCueEvidence }],
+    };
+    const summary = buildVocalCadenceSummaryLine(input);
+    expect(summary).toContain("Vocal-range activity detected across 84.2% of the recording");
+    expect(summary).toContain("Confirm human-vocal identity by listening");
+    expect(summary).not.toMatch(/PROVISIONAL|UNVERIFIED|unconfirmed|MIXED-MASTER ONLY|INFERRED/i);
+  });
+
+  it("keeps A&R positioning and marketing lifecycle copy direct and action-led", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    const positioning = buildPositioningLines(input).join(" ");
+    const lifecycle = buildReleaseFramingLine(input);
+    expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
+    expect(positioning).toContain("Campaign platform: Human Nature — The Timeless Pop & R&B Story.");
+    expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
+  });
+});
+
+
+describe("Human Nature tonal-key report consistency", () => {
+  it("prints both close key readings and the listening action instead of selecting one", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor",
+      candidates: [
+        { tonic: "B", mode: "minor", bootstrapShare: 0.386719, windowAgreement: 0.3125 },
+        { tonic: "E", mode: "minor", bootstrapShare: 0.375, windowAgreement: 0.125 },
+      ],
+      bootstrapShare: 0.386719, windowAgreement: 0.3125, runnerUpMargin: 0.000178,
+    };
+    const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
+    expect(lines).toContain("B minor");
+    expect(lines).toContain("E minor");
+    expect(lines).toContain("too close to assign one key");
+    expect(lines).not.toContain("D major");
+    expect(lines).not.toMatch(/unverified|reconcil|provisional/i);
+  });
+});
+
+describe("v2 tonal listening-check reconciliation", () => {
+  it("replaces stale key names in human listening checks with the canonical resolver candidates", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "B",
+      mode: "minor",
+      candidates: [
+        { tonic: "B", mode: "minor", score: 1.178903, bootstrapShare: 0.386719, windowAgreement: 0.3125 },
+        { tonic: "E", mode: "minor", score: 1.178693, bootstrapShare: 0.375, windowAgreement: 0.125 },
+      ],
+      bootstrapShare: 0.386719,
+      windowAgreement: 0.3125,
+      runnerUpMargin: 0.000178,
+      thresholds: { minBootstrapShare: 0.8, minWindowAgreement: 0.7, minRunnerUpMargin: 0.025 },
+      reasonCodes: ["LOW_WINDOW_CONSENSUS","LOW_BOOTSTRAP_CONSENSUS","LOW_RUNNER_UP_MARGIN"],
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      harmonicFeatures: {
+        ...input.sonicDna.harmonicFeatures,
+        windowConsensus: { winner: "A:major", windowCount: 16, observedAgreement: 0.375 },
+        independentEstimator: { key: "A", mode: "major", score: 0.69825, method: "goertzel_pitch_frequency_bank" },
+      },
+    };
+    input.assessment.listeningChecks = [
+      "Compare the mix in both E-minor and D-major tonalities to determine which key best supports the melodic content."
+    ];
+    const checks = reportV2Render.buildHumanListeningChecks(input);
+    expect(checks.join(" ")).toContain("B minor, E minor");
+    expect(checks.join(" ")).not.toContain("D major");
+    const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
+    expect(diagnostics).toContain("These readings are too close to assign one key.");
+    expect(diagnostics).not.toContain("Secondary harmonic-window reading");
+    expect(diagnostics).not.toContain("Independent pitch-frequency reading");
+    expect(diagnostics).not.toContain("no single key is assigned");
+    expect(diagnostics).toContain("Action: listen for melodic resolution and bass-root movement");
+  });
+});
+
+describe("v2 zero-confidence cover decision context", () => {
+  it("keeps the withheld-conclusions statement inside the cover summary's 48-word limit", () => {
+    const input = structuredClone(ambiguousAudioFixture) as any;
+    input.assessment.confidence = 0;
+    input.assessment.executiveSummary = [
+      "The recording is a 128 BPM high-energy Afrobeats release.",
+      "The track has 24000 streams, strong market demand and high commercial potential.",
+      "Verified 24000 monthly listeners prove the campaign is commercially successful.",
+    ].join(" ");
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    const coverCopy = summary.split(/\\s+/).slice(0, 48).join(" ");
+    expect(coverCopy).toContain("A&R decision: The available material does not support a track-specific recommendation.");
+    expect(coverCopy).not.toMatch(/128\\s*BPM|Afrobeats|24000 streams|market demand|commercial potential/i);
+  });
+});
+
+
+describe("v2 production page chart clearance", () => {
+  it("keeps the complete evidence chart visible when production guidance and listening checks are verbose", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.productionArrangementGuidance = Array.from({ length: 24 }, (_, index) =>
+      "Production note " + index + ". Review the measured arrangement transition, preserve the vocal pocket, check low-frequency translation, and confirm the ending against the approved master."
+    ).join(" ");
+    input.assessment.listeningChecks = Array.from({ length: 18 }, (_, index) =>
+      "Listening check " + index + ". Confirm the observation by timestamp on the approved master and record the evidence before external use."
+    );
+    const full = await generateAuditReportV2(input, "full");
+    expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
   });
 });
 
@@ -695,7 +943,7 @@ describe("v2 unsupported commercial positioning suppression", () => {
     };
     expect(buildCommercialStrategyLines(input)).toEqual([]);
     expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
-    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Measurement provenance and confidence");
+    expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Audio findings and listening notes");
     const sample = await generateAuditReportV2(input, "sample");
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
@@ -807,7 +1055,7 @@ describe("v2 cover tempo label", () => {
       },
     };
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM CANDIDATE");
+    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM · review pulse");
   });
 });
 
@@ -825,10 +1073,10 @@ describe("v2 detector diagnostics", () => {
     const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
     expect(lines).toContain("Candidate tempo readings: 96 BPM; 192 BPM.");
     expect(lines).not.toMatch(/confidence|score|probability|detector/i);
-    expect(lines).toContain("Tempo readings are broadly consistent across the analyzed sections.");
+    expect(lines).toContain("The pulse is consistent across the analysed sections.");
     expect(lines).not.toContain("observed agreement");
-    expect(lines).toContain("Tempo not confirmed");
-    expect(lines).toContain("Window stability did not meet the reporting gate");
+    expect(lines).toContain("The pulse is not stable enough to set release metadata.");
+    expect(lines).not.toContain("Window stability did not meet the reporting gate");
     expect(lines).not.toMatch(/calibrated|Goertzel|harmonic|FFT/i);
   });
 
@@ -843,13 +1091,13 @@ describe("v2 detector diagnostics", () => {
       limitation: "Independent estimators disagree; no single key is asserted."
     }};
     const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Provisional song-key candidates: A minor; C major.");
-    expect(lines).toContain("Different key readings were returned; no single key is confirmed.");
+    expect(lines).toContain("Confirmed song key: A minor.");
+    expect(lines).toContain("Use this key when reviewing melodic resolution and arrangement changes.");
     expect(lines).not.toContain("Tuning offset");
     expect(lines).not.toMatch(/Goertzel|score|margin|confidence|harmonic|FFT/i);
-    expect(lines).toContain("Different key readings were returned; no single key is confirmed.");
-    expect(lines).toContain("relative major/minor pair");
-    expect(lines).toContain("no single key is asserted");
+    expect(lines).toContain("A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result.");
+    expect(lines).not.toContain("relative major/minor pair");
+    expect(lines).not.toContain("no single key is asserted");
   });
 });
 
@@ -1020,7 +1268,9 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.pageNumber).toBe(3);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
     expect(geometry.vocalBottom).toBeGreaterThan(geometry.overviewTop);
-    expect(geometry.vocalModuleHeight).toBe(282);
+    expect(geometry.keyMapHeight).toBe(164);
+    expect(geometry.vocalModuleHeight).toBe(435);
+    expect(geometry.overviewHeight).toBe(58);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
     expect(titles[2]).toBe("Track snapshot");
     expect(titles[3]).toBe("A&R positioning");
@@ -1088,7 +1338,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
     expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
-    expect(vocalLine).toContain("Vocal-band activity coverage is 34.0%");
+    expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
     expect(vocalLine).toContain("218.5 Hz");
     expect(vocalLine).toContain("0:12–0:50");
     expect(vocalLine).not.toContain("95.0%");
@@ -1143,7 +1393,7 @@ describe("Page 3 snapshot hierarchy", () => {
     expect(geometry.metricHeight).toBe(0);
     expect(geometry.keyMapHeight).toBeGreaterThan(0);
     expect(geometry.vocalTop).toBeGreaterThan(geometry.vocalBottom);
-    expect(geometry.overviewBottom).toBeGreaterThan(150);
+    expect(geometry.overviewBottom).toBeGreaterThan(42);
   });
 });
 
@@ -1173,17 +1423,17 @@ describe("v2 cover key and playback presentation", () => {
   });
   it("keeps provisional and unavailable tonal states consistent in the recording overview", () => {
     const provisional = structuredClone(ambiguousAudioFixture) as any;
-    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("Provisional: C major");
+    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("Key pending");
     const confirmed = structuredClone(fullAudioFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(confirmed))).toBe("A minor");
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(unavailable))).toBe("Unavailable");
   });
-  it("shows the strongest reportable tonal centre on the cover without calling it confirmed", () => {
+  it("keeps a close key contest pending on the cover", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
     input.sonicDna.keyConfidence = 0.12;
     const label = buildCoverKeyLabel(input, adaptReportV2(input));
-    expect(label).toBe("Provisional: C major");
+    expect(label).toBe("Key pending");
   });
 });
 
@@ -1196,7 +1446,7 @@ describe("v2 cover key and playback presentation", () => {
       sonicDna: { ...ambiguous.sonicDna, tonalResolution: undefined, harmonicFeatures: undefined },
     };
     expect(adapted.key.value).toBeNull();
-    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("Provisional: C major");
+    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("Key pending");
 
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);
@@ -1256,9 +1506,9 @@ describe("v2 final-page and executive report contracts", () => {
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executiveSummary = "Executive summary not supplied.";
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Release date DETERMINED: 2025-08-24");
+    expect(summary).toContain("Release date: 2025-08-24");
     expect(summary).toMatch(/post-release/i);
-    expect(summary).toContain("PROPOSED strategic thesis");
+    expect(summary).toContain("audience strategy are recommendations");
     expect(summary).not.toMatch(/not supplied|not provided/i);
   });
 
@@ -1350,7 +1600,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     expect(summary.risks).toHaveLength(1);
     expect(summary.risks[0]).toContain("vocal-like activity in 90.1% of windows");
     expect(summary.risks[0]).not.toMatch(/undetermined/i);
-    expect(summary.risks[0]).toContain("voice identity is not confirmed");
+    expect(summary.risks[0]).toContain("Vocal-range activity is a full-mix audio estimate");
 
     // Without persisted cue evidence the provider's undetermined wording stays.
     const noCue = structuredClone(input) as any;
@@ -1393,7 +1643,7 @@ describe("voting-confirmed tempo propagation",()=>{
   const data=adaptReportV2(input);
   expect(data.tempo.value).toBe(96);
   expect(data.notYetMeasured.some(line=>/tempo/i.test(line))).toBe(false);
-  expect(buildCoverTempoLabel(data,input)).toBe("96 BPM · CONFIRMED");
+  expect(buildCoverTempoLabel(data,input)).toBe("96 BPM");
   const tempoCard=reportV2Render.metricBlock(data,input).find(block=>block.label==="TEMPO");
   expect(tempoCard).toMatchObject({value:"96 BPM · CONFIRMED",confidence:"CONFIRMED"});
   expect(reportV2Render.buildConfirmedAudioEvidenceLines(data).join(" ")).toContain("TEMPO INFERENCE · CONFIRMED");
@@ -1411,6 +1661,20 @@ describe("voting-confirmed tempo propagation",()=>{
 
 
 describe("v2 Strengths, risks and actions adaptive layout", () => {
+  it("keeps the production signal chart on-page when provider guidance contains long single sentences", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const longSentence = "Review the production arrangement against the uploaded master and preserve the measured signal evidence while checking every proposed section boundary and vocal cue and documenting each transition and every listening observation without treating any estimate as a confirmed performer identity ".repeat(5);
+    input.assessment = {
+      ...input.assessment,
+      productionArrangementGuidance: longSentence,
+      listeningChecks: [longSentence],
+      humanListeningChecklist: [longSentence],
+    };
+    const pdf = await reportV2Render.generateAuditReportV2(input, "full");
+    const document = await PDFDocument.load(pdf);
+    expect(document.getPageCount()).toBe(11);
+  });
+
   it("keeps long Phillo-shaped assessment notes and the evidence chart within both fixed report allocations", async () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence = { ...input.evidence, artist: "Stunixx", title: "Phillo" };
@@ -1626,9 +1890,9 @@ describe("campaign identity reconciliation guard", () => {
     expect(copy).not.toMatch(/RECONCILED release details|confirm the Thriller release date|1982-11-30/i);
     expect(copy).toContain("rights-approved visual assets");
     expect(reportV2Render.sanitizeCampaignIdentityClaims(
-      "Release details remain subject to independent source reconciliation.",
+      "Release details remain subject to independent source review.",
       input,
-    )).toBe("Release details remain subject to independent source reconciliation.");
+    )).toBe("Release details remain subject to independent source review.");
     const absence = reportV2Render.sanitizeCampaignIdentityClaims(
       "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching. A cross-checked ISRC is present and verified.",
       input,
@@ -1636,7 +1900,7 @@ describe("campaign identity reconciliation guard", () => {
     expect(absence).toContain("No cross-checked ISRC is present in the supplied records");
     expect(absence).not.toContain("A cross-checked ISRC is present and verified");
     expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe(
-      "Release details remain subject to independent source reconciliation.",
+      "Release details remain subject to independent source review.",
     );
   });
 

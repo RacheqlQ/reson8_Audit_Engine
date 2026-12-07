@@ -4,7 +4,8 @@ import type { ExternalResearchResult } from "../providers/research/web-research.
 import type { ArAssessment } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
 import { isPdf } from "../reports/pdf-output.js";
-import { analyzePcm, type SonicDnaFeatures } from "../audio/sonic-dna.js";
+import { analyzePcm, SONIC_DNA_ANALYSIS_VERSION, type SonicDnaFeatures } from "../audio/sonic-dna.js";
+import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import { parseRealMasterAuditContract, buildUnavailableMetric, requireRealMasterInput, type RealMasterAuditContract } from "../audio/real-master-contract.js";
 import { fuseGenreEvidence, type ProviderGenreTags } from "../genre/fusion.js";
 import { DEFAULT_GENRE_MODEL } from "../genre/model.js";
@@ -529,6 +530,8 @@ function dnaEvidence(dna: SonicDnaFeatures): Record<string, unknown> {
   return {
     provenance: "uploaded_audio_master",
     evidenceClass: "OBSERVED",
+    analysisVersion: SONIC_DNA_ANALYSIS_VERSION,
+    decoderVersion: AUDIO_DECODER_VERSION,
     sampleRate: dna.sampleRate,
     channels: dna.channels,
     durationSeconds: dna.durationSeconds,

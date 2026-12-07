@@ -12,7 +12,7 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
 
     const summary = buildExecutiveSummary(input);
     expect(summary).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)|release date\s*[:=]?\s*1982-11-30/i);
-    expect(summary).toMatch(/identity remains unconfirmed|release-date reconciliation remains a diligence item/i);
+    expect(summary).toMatch(/album and release date are pending independent source review/i);
 
     const nextAction = buildNextActionLine(input);
     expect(nextAction).not.toMatch(/fully identified|core release details.{0,80}reconcil|reconciled across|confirming.{0,50}(?:album|release date)|release date\\s*[:=]?\\s*1982-11-30/i);
@@ -21,6 +21,6 @@ describe("Human Nature executive-summary / identity-page consistency", () => {
     const unsafeClaims = "The album is confirmed. The ISRC is reconciled. The UPC is confirmed. The release date is determined.";
     const safeClaims = sanitizeExecutiveSummaryIdentityClaims(unsafeClaims, input);
     expect(safeClaims).not.toMatch(/\balbum\s+(?:is|was|has been)\s+confirmed|\bISRC\s+(?:is|was|has been)\s+reconciled|\bUPC\s+(?:is|was|has been)\s+confirmed|\brelease date\s+(?:is|was|has been)\s+determined/i);
-    expect(safeClaims).toMatch(/recording identity remains unconfirmed/i);
+    expect(safeClaims).toMatch(/recording identity needs a final check/i);
   });
 });

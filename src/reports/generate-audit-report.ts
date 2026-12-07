@@ -129,7 +129,7 @@ function cover(pdf:PDFDocument,input:AuditReportInput,f:{regular:PDFFont;bold:PD
  const releaseDateSource=metadataFieldSource(input.evidence,"releaseDate");
  const releaseDateStatus=metadataFieldStatus(input.evidence,"releaseDate");
  const releaseDateVerified=Boolean(releaseDateValue&&releaseDateSource!=="Field source: unavailable"&&!/conflict|unavailable|not supplied|synthetic/i.test(releaseDateStatus));
- const dateLines=wrap("Audit Date: "+input.generatedAt.slice(0,10)+" · Release Date: "+(releaseDateVerified?releaseDateValue:"Not source-reconciled"),f.regular,8,W-2*M);
+ const dateLines=wrap("Audit Date: "+input.generatedAt.slice(0,10)+" · Release Date: "+(releaseDateVerified?releaseDateValue:"Pending source review"),f.regular,8,W-2*M);
  let dateY=210;for(let n=0;n<dateLines.length;n++){p.drawText(dateLines[n],{x:M,y:dateY,size:8,font:f.regular,color:C.muted});add("cover-date-version-"+n,M,dateY-2,W-2*M,11);dateY-=12;}
  const versionLines=wrap("Report version "+input.assessment.assessmentVersion,f.regular,7,W-2*M);
  let versionY=dateY-2;for(let n=0;n<versionLines.length;n++){p.drawText(versionLines[n],{x:M,y:versionY,size:7,font:f.regular,color:C.muted});add("cover-version-"+n,M,versionY-2,W-2*M,10);versionY-=11;}
@@ -161,13 +161,14 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   .filter((item,index,items)=>items.indexOf(item)===index)
   .slice(0,1)
   .map((item)=>item.length>105?item.slice(0,102)+"...":item);
- const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"Further listening and source verification are required."));
+ const fullSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"Further listening and source review are required."));
  const safeSummary=fullSummary.length>180?fullSummary.slice(0,177)+"...":fullSummary;
- const nextAction="Verify identity, rights and the submitted master before pitching.";
+ const nextAction="Confirm identity, rights and the submitted master before pitching.";
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
   summary:[
+   ...(typeof safeAssessment.confidence==="number"&&safeAssessment.confidence<=0?["The supplied evidence is insufficient; track-specific conclusions are withheld."]:[]),
    "Decision basis: "+safeSummary,
    "Open diligence: "+(openItems.join(" ")||"No additional diligence items were recorded."),
    "Next action: "+nextAction,
@@ -175,7 +176,7 @@ export function buildArNotesDecisionContext(input:AuditReportInput):ArNotesDecis
   prompts:[
    "What evidence would change the current decision?",
    "Which identity, rights or source gaps remain unresolved?",
-   "What should be verified before any external pitch?",
+   "What should be checked before any external pitch?",
   ],
  };
 }
@@ -204,7 +205,7 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
  };
  const selectedOpenItems=openItems.slice(0,2).map(item=>boundedSentences(item,140,"Further diligence detail is included in the evidence and action sections."));
  const openDiligence=selectedOpenItems.join(" ")+(openItems.length>selectedOpenItems.length?" "+(openItems.length-selectedOpenItems.length)+" additional diligence item(s) are detailed in the evidence and action sections.":"");
- const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"Further listening and source verification are required."));
+ const rawSummary=professionalEvidenceLanguage(val(safeAssessment.executiveSummary,"Further listening and source review are required."));
  const fullSummary=boundedSentences(rawSummary,480,"Full decision basis is detailed in the report's narrative assessment sections.");
  const nextAction="Verify identity, rights and the submitted master before pitching.";
  const sampleContext=buildArNotesDecisionContext(input);
@@ -214,11 +215,11 @@ export function buildArNotesDecisionContextFull(input:AuditReportInput):ArNotesD
  return {
   heading:"DECISION CONTEXT",
   verdict:coverVerdictLabel(input).toUpperCase(),
-  summary,
+  summary:(typeof safeAssessment.confidence==="number"&&safeAssessment.confidence<=0?"The supplied evidence is insufficient; track-specific conclusions are withheld. ":"")+summary,
   prompts:[
    "What evidence would change the current decision?",
    "Which identity, rights or source gaps remain unresolved?",
-   "What should be verified before any external pitch?",
+   "What should be checked before any external pitch?",
   ],
  };
 }
@@ -227,7 +228,7 @@ export function coverVerdictLabel(input:AuditReportInput):string {
  const safeAssessment=sanitizeAssessmentForEvidence(input.assessment,input.sonicDna,input.evidence);
  return verdictLabel(val(safeAssessment.commercialRead?.marketability,"undetermined"));
 }
-function verdictRule(v:string):string{const m:Record<string,string>={high:"Ready to pitch requires verified commercial-performance evidence, a defined reporting period and a supportable release proposition.",moderate:"Develop applies when evidence supports a credible direction but important execution or positioning work remains.",low:"Needs work applies when supplied evidence identifies material gaps that should be addressed before pitching.",undetermined:"A proposed A&R/commercial thesis is provided from available audio and reconciled metadata; no historical performance, demand or partner interest is inferred."};return m[v.toLowerCase()]??m.undetermined;}
+function verdictRule(v:string):string{const m:Record<string,string>={high:"Ready to pitch requires documented commercial-performance evidence, a defined reporting period and a supportable release proposition.",moderate:"Develop applies when evidence supports a credible direction but important execution or positioning work remains.",low:"Needs work applies when supplied evidence identifies material gaps that should be addressed before pitching.",undetermined:"A proposed A&R/commercial thesis is provided from available audio and source-matched metadata; no historical performance, demand or partner interest is inferred."};return m[v.toLowerCase()]??m.undetermined;}
 function industryPractice(v:string):string{return "General industry guidance — "+v.replace(/^(?:INDUSTRY PRACTICE\s*[—:-]\s*)+/i,"").trim();}
 
 function drawSpotifyMark(page:PDFPage,x:number,y:number,size:number):void {
@@ -283,7 +284,7 @@ function professionalEvidenceLanguage(value:string):string {
   .replace(/singing, speech, vocal presence\/absence and vocal arrangement remain undetermined[^.]*\.?/gi,"")
   .replace(/\bOBSERVED\b/g,"Measured from the uploaded master")
   .replace(/\bRECOGNIZED\b/g,"Returned by an external source")
-  .replace(/\bRECONCILED\b/g,"Cross-checked across independent sources")
+  .replace(/\bRECONCILED\b/g,"Matched across independent sources")
   .replace(/\bINFERRED\b/g,"Analytical hypothesis")
   .replace(/\bINDUSTRY PRACTICE\b/g,"General industry guidance")
   .replace(/\bcalibrated\b/gi,"")
@@ -292,7 +293,24 @@ function professionalEvidenceLanguage(value:string):string {
   .replace(/derived arithmetic relationships[^.]*\.?/gi,"")
   .replace(/independently validated beat interpretations[^.]*\.?/gi,"")
    .replace(/\bGoertzel\b/gi,"")
-   .replace(/\bFFT\b/gi,"frequency-domain analysis");
+   .replace(/\bFFT\b/gi,"frequency-domain analysis")
+  .replace(/\bnot independently verified\b/gi,"source match still required")
+  .replace(/\bindependently verified\b/gi,"source-matched")
+  .replace(/\breferences to verify\b/gi,"references to review")
+  .replace(/\bunverified\b/gi,"pending")
+  .replace(/\bverified\b/gi,"source-backed")
+  .replace(/\bverification\b/gi,"review")
+  .replace(/\breconciled\b/gi,"matched")
+  .replace(/\breconciliation\b/gi,"source review")
+  .replace(/\bcross-checked\b/gi,"matched")
+  // Final public-copy guard for arbitrary model-supplied prose.
+  .replace(/\bunverified\b/gi,"pending source review")
+  .replace(/\bverified\b/gi,"supported by the supplied source")
+  .replace(/\bnot reconciled\b/gi,"not yet matched across sources")
+  .replace(/\breconciled\b/gi,"matched across sources")
+  .replace(/\breconciliation\b/gi,"source matching")
+  .replace(/\bcross-checked\b/gi,"matched against another source")
+  .replace(/\bverification\b/gi,"source review");
 }
 function executiveDiagnosticMessage(code:string,message:string,metricName?:string):string {
  const known:Record<string,string>={
@@ -304,7 +322,7 @@ function executiveDiagnosticMessage(code:string,message:string,metricName?:strin
   PROVIDER_NOT_CONFIGURED:"This catalogue provider is not configured for lookup.",
   NO_UNAMBIGUOUS_RECORD_ID:"The provider did not return one unambiguous catalogue record.",
   PROVIDER_LOOKUP_UNAVAILABLE:"The catalogue lookup did not return a usable provider record.",
-  PROVIDER_RETRIEVAL_TIMESTAMP_MISSING:"The provider result lacked a verifiable retrieval timestamp and was not promoted to verified evidence.",
+  PROVIDER_RETRIEVAL_TIMESTAMP_MISSING:"The provider result did not include a retrieval timestamp, so it was not used as a source-backed record.",
  };
  if(metricName==="tempo_bpm"&&code==="MEASUREMENT_UNAVAILABLE")return "No tempo value passed the reliability threshold. Any provisional candidate is reported separately in the Sonic DNA analysis.";
  const safe=known[code]??message
@@ -343,14 +361,14 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  const conflicts=Array.isArray(reconciliation.conflicts)?reconciliation.conflicts as Array<Record<string,unknown>>:[];
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
  const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
- if(reconciled.includes(field))return "Cross-checked across independent sources";
+ if(reconciled.includes(field))return "Matched across independent sources";
  const providers=Array.isArray(e.sourceProviders)?e.sourceProviders:[];
  if(providers.length&&providers.every((provider)=>provider==="id3"))return "Read from embedded audio tags";
  if(providers.length||e.evidenceClass==="RECOGNIZED")return "Returned by an identification or catalog source";
- if(e.evidenceClass==="INFERRED")return "Analytical hypothesis — not verified";
+ if(e.evidenceClass==="INFERRED")return "Analytical hypothesis — not confirmed by external records";
  const checked=Array.isArray(e.metadataSourcesChecked)?e.metadataSourcesChecked:[];
  if(checked.includes("synthetic_audio_fixture"))return "Synthetic test value — not a real identity match";
- if((field==="artist"||field==="title")&&checked.includes("filename"))return "Parsed from uploaded filename — not independently verified";
+ if((field==="artist"||field==="title")&&checked.includes("filename"))return "Parsed from uploaded filename — source match still required";
  return "Available — source classification not confirmed";
 }
 export function metadataFieldSource(e:Record<string,unknown>,field:string):string{
@@ -420,6 +438,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
   {label:"TONAL RESOLUTION DIAGNOSTICS",value:hasAudio&&tonalReasonText?tonalReasonText:null},
   {label:"TONAL WINDOW CONSENSUS",value:hasAudio&&typeof tonalResolution.windowAgreement==="number"?"Window agreement "+(tonalResolution.windowAgreement*100).toFixed(0)+"%; bootstrap share "+(typeof tonalResolution.bootstrapShare==="number"?(tonalResolution.bootstrapShare*100).toFixed(0)+"%":"not available"):null},
   {label:"KEY WINDOW CONSENSUS",value:hasAudio?windowConsensusSummary(harmonic.windowConsensus,harmonic.independentEstimator):null},
+  {label:"TUNING WINDOW LIMITATION",value:hasAudio&&hasMultipleTuningWindows(s)?"Multiple tuning windows; no single tuning reference confirmed.":null},
   {label:"KEY CANDIDATE REASON",value:hasAudio&&!keyReliable?(tonalReasonText||"A single song key could not be confirmed from the supplied recording."):null},
  ...(tuningOffsetReportable?[{label:"TUNING OFFSET CANDIDATE CENTS",value:metric(s?.keyTuningCents,0)+" (multiple tonal windows; provisional)"}]:[]),
   {label:"INTEGRATED LOUDNESS LUFS",value:hasAudio?metric(s?.loudnessLufs,1):null},
@@ -466,8 +485,8 @@ export function signalDashboardRowsForReport(s:Record<string,unknown>|null,hasAu
 export function chartsForSection(i:AuditReportInput,title:string,assessmentOverride?:AuditReportInput["assessment"]):ChartPanelInput[]{
  const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",tempoReliable=hasAudio&&isReliableTempo(s),keyReliable=hasAudio&&isReliableKey(s),counts=countEvidenceLayers(a.evidenceLabels);
 
- if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Cross-checked",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
- if(title==="Identity and source reconciliation"){
+ if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Matched",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
+ if(title==="Recording identity and source details"){
   const sources=Array.isArray(e.catalogSources)
    ?e.catalogSources.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"))
    :[];
@@ -516,7 +535,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const rawPositioning=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).aAndRPositioning as Record<string,unknown>|undefined):undefined)??{};
   const primaryLane=String(rawPositioning.primaryLane??a.aAndRPositioning.primaryLane??"").trim();
   const adjacentLanes=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes.map(value=>String(value).trim()).filter(Boolean):a.aAndRPositioning.adjacentLanes;
-  return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows:[{label:"Primary lane",value:primaryLane},...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent lane",value}))],shows:"The stated primary and adjacent lane hypotheses.",cantShow:"Measured genre distance, verified market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
+  return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows:[{label:"Primary lane",value:primaryLane},...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent lane",value}))],shows:"The stated primary and adjacent lane hypotheses.",cantShow:"Measured genre distance, market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
  }
  if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
  if(title==="Strengths and creative leverage"){
@@ -526,7 +545,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean));
    return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of all reportable strengths and risks; displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
   }
- if(title==="Promotion plan")return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[{label:"Content",value:"Approved short-form excerpt"},{label:"Discovery",value:"Research proposed DSP playlist archetypes; no provider shortlist or placement is implied."},{label:"Listener action",value:"Review attributable source-reported responses when reporting becomes available."},{label:"3 short-form edits",value:"Three approved cutdowns, subject to rights and asset approval."},{label:"Clean instrumental",value:"One instrumental version if rights and production permit."},{label:"Artwork & metadata pack",value:"Approved artwork and verified artist, title, version, album and release details."}],shows:"An illustrative content-to-discovery-to-response pathway and proposed post-release deliverables.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["reportTemplates.discoveryPathway.v1"]}];
+ if(title==="Promotion plan")return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[{label:"Content",value:"Approved short-form excerpt"},{label:"Discovery",value:"Research proposed DSP playlist archetypes; no provider shortlist or placement is implied."},{label:"Listener action",value:"Review attributable source-reported responses when reporting becomes available."},{label:"3 short-form edits",value:"Three approved cutdowns, subject to rights and asset approval."},{label:"Clean instrumental",value:"One instrumental version if rights and production permit."},{label:"Artwork & metadata pack",value:"Approved artwork and final artist, title, version, album and release details."}],shows:"An illustrative content-to-discovery-to-response pathway and proposed post-release deliverables.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["reportTemplates.discoveryPathway.v1"]}];
  if(title==="Promotion and campaign strategy"){
   const rawPromotion=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).promotionPlan as Record<string,unknown>|undefined):undefined)??{};
   const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value)).filter(Boolean):Array.isArray(a.promotionPlan?.playlistCategories)?a.promotionPlan.playlistCategories.map(value=>String(value)).filter(Boolean):[];
@@ -534,12 +553,12 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   // are assessment-derived hypotheses; do not attach a marketPlacement
   // reference to an illustrative template or claim external verification.
   const rows=categories.slice(0,3).map(category=>({label:category,value:"Use source-returned artist/title context and a human-reviewed hook.",rationale:"Verify current editorial fit and submission route; no playlist placement or curator relationship is asserted."}));
-  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed playlist archetypes paired with pitch angles and verification gates.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories"]}];
+  return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed playlist archetypes paired with pitch angles and review gates.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
   // This is a proposed execution template, not a record of completed KPIs.
   // Keep every row template-backed so the evidence class and references agree.
-  return [{title:"30 / 60 / 90-day execution & verification gates",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
+  return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
    {label:"Days 1–30",value:"Verify master, rights and identity"},
    {label:"Days 31–60",value:"Prepare approved assets and delivery"},
    {label:"Days 61–90",value:"Review evidence and decide next step"},
@@ -547,7 +566,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target."},
    {label:"Campaign deliverables",value:"Log approved assets; do not presume completion."},
    {label:"Partner outreach",value:"Record each pitch's source, date and response."}
-  ],shows:"Proposed milestones and source-verification gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
+  ],shows:"Proposed milestones and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
 }
@@ -558,7 +577,7 @@ function sections(i:AuditReportInput):Section[]{
  const sourceCombination=String(e.sourceCombination??"");
  const sourceCombinationLabel=sourceCombination==="master_and_dsp"||(sourceCombination==="combined"&&hasMasterAudio&&catalogSources.length>0)?"Combined — uploaded master audio + submitted DSP catalog link.":sourceCombination==="master_only"?"Master audio only.":sourceCombination==="dsp_only"?"DSP catalog link only.":hasMasterAudio?"Master audio submitted; DSP source combination not recorded.":"DSP source combination not recorded.";
  const providerName=(value:unknown)=>(({apple_music:"Apple Music",spotify:"Spotify",tidal:"TIDAL",youtube_music:"YouTube Music",deezer:"Deezer",audiomack:"Audiomack",musicbrainz:"MusicBrainz"} as Record<string,string>)[String(value)]??text(value))||"DSP provider";
- const providerLookupSummary=catalogSources.length?catalogSources.map((item)=>providerName(item.platform)+" — "+text(item.status||"unknown")+" — "+text(item.reason||"No lookup reason was recorded.")+(text(item.canonicalUrl)?" — "+text(item.canonicalUrl):"")+(String(item.platform)==="musicbrainz"?" — EVALUATION ONLY: commercial-use permission is unverified; do not distribute this report commercially until permission is confirmed.":"")).join("; "):String(e.sourceCombination??"")==="master_and_dsp"?"No DSP provider lookup result was recorded; the submitted link requires retry or manual verification.":"No DSP provider lookup result was recorded.";
+ const providerLookupSummary=catalogSources.length?catalogSources.map((item)=>providerName(item.platform)+" — "+text(item.status||"unknown")+" — "+text(item.reason||"No lookup reason was recorded.")+(text(item.canonicalUrl)?" — "+text(item.canonicalUrl):"")+(String(item.platform)==="musicbrainz"?" — EVALUATION ONLY: commercial-use permission has not been confirmed; do not distribute this report commercially until permission is confirmed.":"")).join("; "):String(e.sourceCombination??"")==="master_and_dsp"?"No DSP provider lookup result was recorded; the submitted link requires retry or manual review.":"No DSP provider lookup result was recorded.";
  const platformPresenceSummary=catalogSources.length?catalogSources.map((item)=>providerName(item.platform)+": "+text(item.status||"unknown")+(text(item.canonicalUrl)?" ("+text(item.canonicalUrl)+")":"")).join("; "):"Not supplied — no platform presence results were recorded.";
  const genreRecord=(s?.genreClassification??e.genreClassification)&&typeof (s?.genreClassification??e.genreClassification)==="object"?(s?.genreClassification??e.genreClassification) as Record<string,unknown>:{};
  const genreCandidates=Array.isArray(genreRecord.genres)?genreRecord.genres.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
@@ -627,9 +646,10 @@ function sections(i:AuditReportInput):Section[]{
  const vocalAnalysisPerformed=Boolean(vocalFeatures&&["analyzed","measured","completed"].includes(vocalStatus));
  const sonicDnaBody: string[] = [];
  if (hasAudio) {
+  if (hasMultipleTuningWindows(s)) sonicDnaBody.push("More than one tuning window was detected; a single tuning reference is not confirmed.");
   sonicDnaBody.push(e.fixture ? "FIXTURE VALUES — synthetic audio-profile test data" : "The Sonic DNA dashboard separates confirmed measurements from provisional findings and unavailable results. Only supported measurements are presented as confirmed.");
   sonicDnaBody.push(audioGenre.status==="PROVISIONAL"&&audioGenrePrimary
-   ? "Audio-only genre hypothesis: "+audioGenrePrimary+" (provisional broad-family inference; heuristic compatibility score "+text(audioGenre.confidence)+"/100, not a calibrated probability). Supporting acoustic evidence: "+(audioGenreEvidence.join("; ")||"not recorded")+". DSP-reconciled genre evidence, when available, remains the primary metadata source."
+   ? "Audio-only genre hypothesis: "+audioGenrePrimary+" (provisional broad-family inference; heuristic compatibility score "+text(audioGenre.confidence)+"/100, not a calibrated probability). Supporting acoustic evidence: "+(audioGenreEvidence.join("; ")||"not recorded")+". DSP-matched genre evidence, when available, remains the primary metadata source."
    : audioGenre.status==="ABSTAINED"
     ? "Audio-only genre inference: abstained. No genre family is asserted because the measured acoustic evidence did not meet the confidence and separation gates. Ranked heuristic compatibility scores (not probabilities): "+(audioGenreRanking||"not available")+". "
     : "Audio-only genre inference: unavailable; there were not enough usable measured acoustic windows to make a defensible family-level hypothesis.");
@@ -708,13 +728,13 @@ function sections(i:AuditReportInput):Section[]{
 });
 const curatorCampaignBody=[
   ...(verifiedCuratorTargets.length?verifiedCuratorTargets.flatMap((target,index)=>[
-   "VERIFIED CURATOR TARGET "+(index+1)+": "+text(target.name)+" — "+text(target.platform),
+   "CONFIRMED CURATOR TARGET "+(index+1)+": "+text(target.name)+" — "+text(target.platform),
    "Fit rationale: "+text(target.fitRationale),
    "Official submission route: "+text(target.submissionRoute),
    "Published requirements: "+text(target.submissionRequirements),
    "Official source: "+text(target.sourceUrl),
-   "Verified on: "+text(target.verifiedAt)
-  ]):["No named curator contact or official submission opportunity has been independently verified. Playlist catalog availability does not establish an open submission route, acceptance or placement."]),
+   "Source checked on: "+text(target.verifiedAt)
+  ]):["No named curator contact or official submission opportunity has been confirmed from an official source. Playlist catalog availability does not establish an open submission route, acceptance or placement."]),
   ...(playlistOutcomes.length?["DSP playlist-search outcomes: "+playlistOutcomes.map((outcome)=>{
    const key=text(outcome.provider),provider=key==="spotify"?"Spotify":key==="apple_music"?"Apple Music":key;
    const status=text(outcome.status),rawReason=text(outcome.reason)||"";
@@ -728,20 +748,20 @@ const curatorCampaignBody=[
  const score=(name:string,v:{score:number|null;rationale:string})=>name+" — "+(v.score===null?"NOT SCORED":v.score+"/100")+" — "+v.rationale;
  const output:Section[]=[
  {title:"Executive assessment",accent:"blue",body:[...(e.fixture?["FIXTURE — synthetic renderer test data; not a real analysis."]:[]),a.executiveSummary,"Verdict: "+verdictLabel(a.commercialRead.marketability),"Verdict rule: "+verdictRule(a.commercialRead.marketability),"Reason: "+a.commercialRead.rationale,"Assessment basis: "+(e.fixture?"Synthetic renderer fixture — no real master or identity evidence.":hasMasterAudio?"Uploaded master submitted; master-derived measurements are reported separately.":"Metadata/provider evidence only; no uploaded master."),"Submitted source combination: "+sourceCombinationLabel ]},
- {title:"Identity and source reconciliation",accent:"violet",body:[
+ {title:"Recording identity and source details",accent:"violet",body:[
  ...(["artist","title","album","genre","isrc","upc","label","releaseDate"] as const).map((field)=>({artist:"Artist",title:"Track",album:"Album",genre:"Genre",isrc:"ISRC",upc:"UPC",label:"Label",releaseDate:"Release date"}[field])+": "+metadataFieldStatus(e,field)+" — "+(text(field==="genre"?(e.genre??e.genres):e[field])||"No value returned by the supplied or queried sources")+" — "+metadataFieldSource(e,field)),
  "DSP provider lookup outcomes: "+providerLookupSummary,
  "Platform presence and consistency: "+platformPresenceSummary,
- "Conflict policy: values that disagree across providers remain visible as conflicts; a preferred identity value is not treated as proof that the other provider was wrong.",
+ "When source records differ: the report shows the conflicting values side by side; a preferred identity value does not prove the other source was wrong.",
  "Conflict details: "+conflictSummary,
  "External identifiers: "+(externalIdentifiers(e.externalIds)?(e.fixture?"Synthetic test identifiers — ":"Available — ")+externalIdentifiers(e.externalIds):"Unavailable — no external identifiers returned"),
  "Sources checked: "+val((Array.isArray(e.metadataSourcesChecked)?e.metadataSourcesChecked:Array.isArray(e.sourceProviders)?e.sourceProviders:Array.isArray(e.sources)?e.sources:null)?.filter((provider)=>provider!=="synthetic_audio_fixture").map((provider)=>({spotify:"Spotify",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",musicbrainz:"MusicBrainz",id3:"Embedded audio tags",filename:"Uploaded filename",audd:"Audio recognition"} as Record<string,string>)[String(provider)]??String(provider)).join(", ")||"No external metadata sources were checked"),
  "Coverage status: "+val(e.evidenceStatus??e.status,"Partial — one or more identity fields remain unavailable"),
- "Verification note: unavailable fields are not inferred or fabricated. Analytical recommendations remain hypotheses and are never presented as verified identity metadata.",
+ "Review note: unavailable fields are not inferred or fabricated. Analytical recommendations remain hypotheses and are not presented as confirmed identity details.",
  e.isrc ? "ISRC-led catalogue read: the recording code is used to join MusicBrainz and configured DSP catalogue records; source-specific conflicts and field provenance are retained above." : "No ISRC-led catalogue join was available for this recording.",
- e.isrc ? "Marketing application: use the reconciled recording identity and provider-backed genre lanes to search current DSP playlist catalogues. Where returned, candidate playlists are listed in A&R positioning; catalogue presence is not evidence of demand or campaign results." : "Marketing targeting remains limited until a recording-level identifier is available."
+ e.isrc ? "Marketing application: use the source-matched recording identity and provider-backed genre lanes to search current DSP playlist catalogues. Where returned, candidate playlists are listed in A&R positioning; catalogue presence is not evidence of demand or campaign results." : "Marketing targeting remains limited until a recording-level identifier is available."
 ]},
- {title:"Evidence ledger and provenance",accent:"teal",body:a.evidenceLabels.map(x=>(({OBSERVED:"Measured from the uploaded master",RECOGNIZED:"Returned by an external identification source",RECONCILED:"Cross-checked across independent sources",INFERRED:"Analytical hypothesis — not independently verified","INDUSTRY PRACTICE":"General industry guidance"} as Record<string,string>)[x.label]??"Evidence item")+" — "+professionalEvidenceLanguage(x.claim)+" [Source: "+x.source+"]")},
+ {title:"Evidence ledger and provenance",accent:"teal",body:a.evidenceLabels.map(x=>(({OBSERVED:"Measured from the uploaded master",RECOGNIZED:"Returned by an external identification source",RECONCILED:"Matched across independent sources",INFERRED:"Analytical hypothesis — not confirmed by external records","INDUSTRY PRACTICE":"General industry guidance"} as Record<string,string>)[x.label]??"Evidence item")+" — "+professionalEvidenceLanguage(x.claim)+" [Source: "+x.source+"]")},
  {title:"Sonic DNA and technical profile",accent:"blue",body:["AUDIT EXECUTION MODE: "+(i.executionMode==="dsp_link"?"METADATA-ONLY — no uploaded master was analysed; Sonic DNA measurements are not claimed.":i.executionMode==="combined"?"COMBINED — uploaded master measurements are separate from DSP catalogue records.":i.executionMode==="master"?"UPLOADED MASTER — direct signal measurements are derived from the submitted audio.":sourceCombinationLabel),...sonicDnaBody]},
  ...(i.realMasterContract? [{
   title:"Master evidence contract and provenance",accent:"teal" as const,
@@ -769,15 +789,15 @@ const curatorCampaignBody=[
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist},
  {title:"Production and arrangement guidance",accent:"teal",body:[a.productionArrangementGuidance,industryPractice("General lane craft knowledge, not track-specific evidence."),industryPractice(a.industryPractice),...a.listeningChecks]},
- {title:"Comparable lanes and listening references to verify",accent:"violet",body:["Analytical hypotheses — comparisons not independently verified",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]},
- {title:"Promotion plan",accent:"coral",body:[a.promotionPlan.preRelease,a.promotionPlan.releaseWindow,a.promotionPlan.postRelease,"Content concepts: "+a.promotionPlan.contentIdeas.join(" • "),"General pitching guidance — angles to adapt to verified track facts: "+a.promotionPlan.pitchingAngles.join(" • "),industryPractice(a.promotionPlan.industryPractice)]},
- {title:"Curator campaign and target verification",accent:"coral",body:curatorCampaignBody},
+ {title:"Comparable lanes and listening references",accent:"violet",body:["Analytical hypotheses — comparisons have not been checked against external records",a.laneHypothesis,...a.referencesToVerify,a.verificationMethod]},
+ {title:"Promotion plan",accent:"coral",body:[a.promotionPlan.preRelease,a.promotionPlan.releaseWindow,a.promotionPlan.postRelease,"Content concepts: "+a.promotionPlan.contentIdeas.join(" • "),"General pitching guidance — angles to adapt to confirmed track facts: "+a.promotionPlan.pitchingAngles.join(" • "),industryPractice(a.promotionPlan.industryPractice)]},
+ {title:"Curator campaign and target review",accent:"coral",body:curatorCampaignBody},
  {title:"Label and partner fit",accent:"blue",body:[a.labelPartnerFit.partnerProfile,...a.labelPartnerFit.criteriaToDemonstrate,a.labelPartnerFit.diligenceBeforeContact,industryPractice(a.labelPartnerFit.industryPractice)]},
  {title:"30 / 60 / 90-day execution plan",accent:"violet",body:["DAYS 01–30 — "+a.executionPlan.days30,"DAYS 31–60 — "+a.executionPlan.days60,"DAYS 61–90 — "+a.executionPlan.days90]},
  ...(i.marketPlacement?[
  {title:"Executive market placement and DSP targeting",accent:"blue" as const,body:[
   ...(i.marketPlacement.playlistPresence.length?["EXISTING ISRC PRESENCE — not an outreach prospect",...i.marketPlacement.playlistPresence.map((target)=>target.provider+" — "+target.name+" — exact ISRC present — "+target.matchBasis.join("; ")+" — retrieved "+val(target.retrievedAt))]:[]),
-  ...(i.marketPlacement.playlistTargets.length?["TARGET SHORTLIST — membership absent or unverified",...i.marketPlacement.playlistTargets.map((target)=>"TARGET "+target.rank+" — "+target.provider+" — "+target.name+" — priority "+target.priorityScore+"/85 — "+target.matchStatus+" — "+target.matchBasis.join("; ")+" — retrieved "+val(target.retrievedAt))]:["No outreach shortlist candidates are available from the configured provider results."]),
+  ...(i.marketPlacement.playlistTargets.length?["TARGET SHORTLIST — membership not confirmed",...i.marketPlacement.playlistTargets.map((target)=>"TARGET "+target.rank+" — "+target.provider+" — "+target.name+" — priority "+target.priorityScore+"/85 — "+(target.matchStatus==="membership_unverified"?"membership not confirmed":target.matchStatus.replace(/_/g," "))+" — "+target.matchBasis.join("; ")+" — retrieved "+val(target.retrievedAt))]:["No outreach shortlist candidates are available from the configured provider results."]),
   "Targeting rule: exact ISRC presence ranks ahead of genre/mood similarity; priority scores are ordering aids, not placement probabilities.",
   "Acoustic similarity: "+i.marketPlacement.acousticSimilarity.reason,
   "Playlist limitations: candidates do not establish curator interest, editorial acceptance, placement, audience size or commercial performance."
@@ -844,7 +864,7 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
  for(let si=0;si<selected.length;si++){
   const section=selected[si],accent=C[section.accent],titleLines=wrap(section.title,fonts.bold,19.5,W-2*M-34),titleH=titleLines.length*25+10;
   const sonicBlock=section.title==="Sonic DNA and technical profile";
-  const keepTogetherCount=section.title==="Curator campaign and target verification"?Math.min(3,section.body.length)
+  const keepTogetherCount=section.title==="Curator campaign and target review"?Math.min(3,section.body.length)
     :section.title==="Creative identity and A&R positioning"?Math.min(4,section.body.length)
     :section.title==="Human listening checklist (unscored)"?Math.min(5,section.body.length)
     :chartsForSection(input,section.title).length?Math.min(2,section.body.length):Math.min(1,section.body.length);

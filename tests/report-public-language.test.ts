@@ -2,6 +2,28 @@ import { describe, expect, it } from "vitest";
 import { sanitizePublicReportLine, sanitizePublicReportLines } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
+  it("keeps reviewed human-vocal presence confirmed when performer identity is not assessed", () => {
+    const lines = sanitizePublicReportLines([
+      "Human vocals detected · review confirmed.",
+      "Human-vocal identity remains unconfirmed.",
+      "Human vocals are not confirmed by the signal-only model.",
+      "A named singer has been verified.",
+    ]);
+    expect(lines).toContain("Human vocals detected · review confirmed.");
+    expect(lines).toContain("Performer identity and singer count were not assessed.");
+    expect(lines).not.toContain("Human vocals are not confirmed by the signal-only model.");
+    expect(lines).not.toContain("A named singer has been verified.");
+  });
+
+
+  it("replaces stale verification and cross-check wording with direct reader language", () => {
+    expect(sanitizePublicReportLine("Rights clearance remains unverified; release identity is unverified."))
+      .toBe("Rights clearance remains pending; release identity is pending.");
+    expect(sanitizePublicReportLine("A cross-checked recording identifier is present and source-backed."))
+      .toBe("A matched recording identifier is present and source-backed.");
+  });
+
+
   it("removes confidence labels without changing the underlying measurement", () => {
     expect(sanitizePublicReportLine("100 BPM · Medium confidence · Uploaded-master tempo evidence"))
       .toBe("100 BPM · Measured from the uploaded recording");
@@ -11,7 +33,7 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("Key method: fft_harmonic_chroma_ensemble · Uploaded-master harmonic evidence"))
       .toBe("");
     expect(sanitizePublicReportLine("Not yet measured: A minor (provisional harmonic candidate; alternatives: F major, D minor; no single key asserted)."))
-      .toBe("Song key not confirmed. Possible tonal centres: A minor, F major, D minor.");
+      .toBe("Song key pending. Candidate tonal centres: A minor, F major, D minor.");
   });
 
   it("removes model, prompt, raw detector and signal-processing diagnostics", () => {
@@ -26,7 +48,7 @@ describe("public report language", () => {
       "Primary tonal candidates: A minor (score 0.710).",
       "Verify the release title across music platforms."
     ]);
-    expect(lines).toEqual(["Verify the release title across music platforms."]);
+    expect(lines).toEqual(["Check the release title across music platforms."]);
   });
 
   it("replaces raw provider API exceptions and URLs with a safe public explanation", () => {
@@ -38,18 +60,18 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("High confidence · Confidence: 0.91 · confidence-qualified key"))
       .not.toMatch(/confidence/i);
   });
-  it("preserves mandatory inferred-provisional provenance labels while normalizing ordinary prose", () => {
+  it("converts internal vocal and arrangement labels into direct reader language", () => {
     expect(sanitizePublicReportLine("MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans 78.4%; human-vocal identity remains unconfirmed."))
-      .toBe("MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans 78.4%; human-vocal identity remains unconfirmed.");
+      .toBe("Full-mix audio estimate · Listening guide: Vocal-like activity spans 78.4%; performer identity and singer count were not assessed.");
     expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro."))
-      .toBe("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro.");
+      .toBe("Listening guide: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro.");
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
-      .toBe("The section label is inferred and requires review.");
+      .toBe("The section label is a listening guide and requires review.");
   });
 
   it("uses precise technical English for inferred findings and standard terminology", () => {
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
-      .toBe("The section label is inferred and requires review.");
+      .toBe("The section label is a listening guide and requires review.");
     expect(sanitizePublicReportLine("The tonal center is not confirmed."))
       .toBe("The tonal centre is not confirmed.");
     expect(sanitizePublicReportLine("The recording has 100 BPMs."))
@@ -58,14 +80,14 @@ describe("public report language", () => {
 
   it("keeps a confirmed tonal finding and removes a stale unconfirmed-key caveat", () => {
     expect(sanitizePublicReportLines([
-      "Song key not confirmed. The recording did not provide a consistent tonal centre.",
+      "Song key pending. The recording did not provide a consistent tonal centre.",
       "Confirmed song key: A minor."
     ])).toEqual(["Confirmed song key: A minor."]);
   });
 
   it("rewrites dense assessment phrases into clear technical English", () => {
     expect(sanitizePublicReportLine("The tonal centre: Provisional: F# major, which may impact downstream tonal compatibility mapping."))
-      .toBe("The tonal centre is provisional (F# major); downstream tonal-compatibility matching should be treated as tentative.");
+      .toBe("The tonal centre is a candidate (F# major); treat downstream tonal-compatibility matching as tentative.");
     expect(sanitizePublicReportLine("Measured tempo signal: 100 BPM CANDIDATE."))
       .toBe("Tempo estimate: 100 BPM (candidate).");
     expect(sanitizePublicReportLine("Low-band energy ratio measurements demonstrate a solid foundational weight with a median of 0.63 across the analyzed duration."))
@@ -76,18 +98,35 @@ describe("public report language", () => {
 
   it("removes claims that directly contradict an explicit evidence limitation", () => {
     const lines = sanitizePublicReportLines([
-      "No cross-checked ISRC is present in the supplied records.",
-      "A cross-checked ISRC is present and verified.",
+      "No matched recording identifier is present in the supplied records.",
+      "A matched recording identifier is present and source-backed.",
       "Song key not confirmed. The recording did not provide a consistent tonal centre.",
       "Confirmed song key: A minor.",
       "No uploaded master audio was supplied; master-derived measurements are unavailable.",
       "Integrated loudness measures -12.4 LUFS."
     ]);
     expect(lines).toEqual([
-      "No cross-checked ISRC is present in the supplied records.",
+      "No recording identifier is present in the supplied records.",
       "Song key not confirmed. The recording did not provide a consistent tonal centre.",
       "No uploaded master audio was supplied; master-derived measurements are unavailable."
     ]);
+  });
+
+
+  it("removes credentials, database details, and implementation dependencies from public report lines", () => {
+    const unsafe = [
+      "Database host: db.internal.example; schema: public.",
+      "Supabase request failed: https://project.supabase.co/rest/v1/audits",
+      "Authorization: Bearer abcdef0123456789abcdef0123456789",
+      "GROQ_API_KEY is missing from the environment.",
+      "Gemini model request failed in Fastify.",
+      "PostgreSQL connection string: postgres://user:password@db.example/app",
+      "See package.json dependencies for the audit implementation.",
+      "Internal service URL: https://reson8-audit-engine.onrender.com/health"
+    ];
+    for (const line of unsafe) {
+      expect(sanitizePublicReportLine(line)).toBe("");
+    }
   });
 
 });

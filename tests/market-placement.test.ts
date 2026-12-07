@@ -76,7 +76,7 @@ describe("Phase 5 market placement strategy", () => {
       status: "unavailable",
       territories: [],
     });
-    expect(plan.territoryPriorities.reason).toMatch(/verified territory-level audience telemetry/i);
+    expect(plan.territoryPriorities.reason).toMatch(/No territory-level audience telemetry is available from a named provider/i);
   });
 
   it("ranks territories only from verified, provider-attributed audience telemetry with a reporting period", () => {

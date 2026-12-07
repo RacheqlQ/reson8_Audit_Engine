@@ -9,6 +9,8 @@ import { analyzeVocalSignalDiagnostics } from "./vocal-signal-diagnostics.js";
 import { buildVocalAndSectionPageData, type VocalArrangementAnalysis } from "./vocal-arrangement-analysis.js";
 import { extractAcousticFeatureProfile, type AcousticFeatureProfile } from "./acoustic-features.js";
 import { inferAudioGenreFamily, type AudioGenreInference } from "./audio-genre-inference.js";
+
+export const SONIC_DNA_ANALYSIS_VERSION = "audit-engine-0.3.0";
 import type { GenreFusionResult } from "../genre/fusion.js";
 export interface TempoEstimate {
  bpm:number|null;

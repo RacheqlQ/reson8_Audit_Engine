@@ -37,7 +37,7 @@ describe("A4 report layout and fixture coverage",()=>{
  it("retains the DSP coverage panel when provider lookup outcomes are unavailable",()=>{
   const input=structuredClone(metadataOnlyFixture) as any;
   input.evidence.catalogSources=[];
-  const panels=chartsForSection(input,"Identity and source reconciliation");
+  const panels=chartsForSection(input,"Recording identity and source details");
   expect(panels).toHaveLength(1);
   expect(panels[0]).toMatchObject({title:"Music platform coverage",unavailable:true,evidenceClass:"provider-recognized"});
   expect(panels[0].shows).toContain("coverage is unavailable, not zero");
@@ -155,7 +155,7 @@ describe("A4 report layout and fixture coverage",()=>{
  it("omits empty partial and unavailable counts from the platform results chart",()=>{
   const input=structuredClone(fullAudioFixture) as AuditReportInput;
   input.evidence.catalogSources=[{platform:"apple_music",catalogId:"am-1",canonicalUrl:"https://music.apple.com/us/album/song/1?i=2",status:"recognized",error:null}];
-  const coverage=chartsForSection(input,"Identity and source reconciliation")[0];
+  const coverage=chartsForSection(input,"Recording identity and source details")[0];
   expect(coverage?.rows.map(row=>row.label)).toEqual(["Recognized · Apple Music","Unchecked / pending · total not enumerated"]);
  });
  it("keeps automatic ISRC lookup attempts out of submitted DSP coverage and the evidence chain",()=>{
@@ -196,7 +196,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const report=pages.flatMap(p=>[p.title,...p.text]).join(" ");
   expect(report).toContain("Tempo and lane fit");expect(report).toContain("Rhythmic consistency");
   expect(report).toContain("RMS-envelope spread (internal proxy) and RMS signal level");expect(report).toContain("Human listening checklist");
-  expect(report).toContain("General industry guidance");expect(report).toContain("references to verify");
+  expect(report).toContain("General industry guidance");expect(report).not.toMatch(/references to verify/i);
  });
  it("prints field-level source attribution and leaves absent provenance explicitly unavailable",()=>{
   expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "title")).toBe("Field source: Spotify");
@@ -206,7 +206,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(metadataFieldSource({fieldProvenance:{genre:"apple_music"}}, "genre")).toBe("Field source: Apple Music");
   const input=structuredClone(fullAudioFixture) as any;
   input.evidence.fieldProvenance={title:"spotify",artist:"id3",album:null,isrc:null,upc:null,label:null,releaseDate:null};
-  const identity=planAuditReportPages(input,"full").find(page=>page.title==="Identity and source reconciliation");
+  const identity=planAuditReportPages(input,"full").find(page=>page.title==="Recording identity and source details");
   expect(identity?.text.join(" ")).toContain("Track: ");
   expect(identity?.text.join(" ")).toContain("Field source: Spotify");
   expect(identity?.text.join(" ")).toContain("Field source: Embedded audio tags");
@@ -232,6 +232,19 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(context.prompts[1]).toContain("identity, rights or source gaps");
   expect(context.prompts[2]).toContain("before any external pitch");
  });
+
+ it("retains the explicit withheld-conclusions decision when assessment confidence is zero",()=>{
+  const input=structuredClone(ambiguousAudioFixture) as AuditReportInput;
+  input.assessment={...input.assessment,confidence:0,executiveSummary:[
+   "The recording is a 128 BPM high-energy Afrobeats release.",
+   "The track has 24000 streams, strong market demand and high commercial potential.",
+   "Verified 24000 monthly listeners prove the campaign is commercially successful."
+  ].join(" ")};
+  const context=buildArNotesDecisionContext(input);
+  expect(context.summary).toContain("The supplied evidence is insufficient; track-specific conclusions are withheld");
+  expect(context.summary).not.toMatch(/128\\s*BPM|Afrobeats|24000 streams|market demand|commercial potential/i);
+ });
+
  it("splits long A&R Notes summaries into ordered, lossless continuation chunks",()=>{
   const source=Array.from({length:100},(_,index)=>"summary-segment-"+(index+1));
   const chunks=paginateArNotesSummary(source);
@@ -251,7 +264,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const context=buildArNotesDecisionContext(input);
   const forbidden=/\b(?:128\s*BPM(?!\s*candidate\b)|high-energy|Afrobeats|24000 streams|market demand|commercial potential)\b/i;
   expect(context.summary).not.toMatch(forbidden);
-  expect(context.summary).toContain("Further listening and source verification are required");
+  expect(context.summary).toContain("Further listening and source review are required");
   const report=planAuditReportPages(input,"full").flatMap(page=>[page.title,...page.text]).join(" ");
   expect(report).not.toMatch(forbidden);
   const pdf=await generateAuditReport(input,"full");
