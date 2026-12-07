@@ -780,9 +780,12 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
  const back:Array<number[]>=[];
  for(let index=0;index<windows.length;index++){
   const item=windows[index]!,active=item.activeCueFamilies.filter(name=>name!=="stem").length;
-  const multiCueVoice=item.verdict==="vocal_like"&&active>=2&&item.score>=.6;
-  const singleCueVoiceLike=item.verdict==="voice_like"&&item.activeCueFamilies.length>=1&&item.score>=.4;
-  const ambiguousEvidence=item.verdict==="ambiguous_instrument"||item.instrumentOverlapRisk;
+  const instrumentCounterEvidence=item.cueContributions.instrumentCounterEvidence??0;
+  const instrumentDominant=item.verdict==="ambiguous_instrument"||
+   (item.instrumentOverlapRisk&&instrumentCounterEvidence>=.55);
+  const multiCueVoice=item.verdict==="vocal_like"&&!instrumentDominant&&active>=2&&item.score>=.6;
+  const singleCueVoiceLike=item.verdict==="voice_like"&&!instrumentDominant&&item.activeCueFamilies.length>=1&&item.score>=.4;
+  const ambiguousEvidence=instrumentDominant;
   const row=states.map((state,stateIndex)=>{
    const thresholdPenalty=state==="vocal_like"&&!multiCueVoice?3.5:
     state==="voice_like"&&!singleCueVoiceLike?3.5:
@@ -809,7 +812,11 @@ export function smoothVocalStates(windows:ScoredVocalWindow[]):ScoredVocalWindow
   let state=states[path[index]!]!;
   const previous=index>0?states[path[index-1]!]!:"non_vocal";
   const active=item.activeCueFamilies.filter(name=>name!=="stem").length;
-  if(previous==="vocal_like"&&item.verdict==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
+  const instrumentCounterEvidence=item.cueContributions.instrumentCounterEvidence??0;
+  const instrumentDominant=item.verdict==="ambiguous_instrument"||
+   (item.instrumentOverlapRisk&&instrumentCounterEvidence>=.55);
+  if(instrumentDominant)state="ambiguous_instrument";
+  else if(previous==="vocal_like"&&item.verdict==="vocal_like"&&item.score>=.6&&active>=2)state="vocal_like";
   else if(previous==="voice_like"&&item.verdict==="voice_like"&&item.score>=.4&&active>=1&&state!=="vocal_like")state="voice_like";
   if(phantomVibrato&&(state==="vocal_like"||state==="voice_like"))state="ambiguous_instrument";
   return {...item,verdict:state,classification:state};
