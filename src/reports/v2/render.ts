@@ -2629,7 +2629,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  // Reuse that exact object for source counts and chart rows; re-sanitizing a sanitized
  // assessment can remove risk language a second time and create false count drift.
  const safeAssessment=rec(input.assessment);
- const platformPanel=chartsForSection(input,"Identity and source reconciliation",safeAssessment as AuditReportInput["assessment"])[0];
+ const platformPanel=chartsForSection(input,"Recording identity and source details",safeAssessment as AuditReportInput["assessment"])[0];
  const evidencePanel=chartsForSection(input,"Evidence ledger and provenance",safeAssessment as AuditReportInput["assessment"])[0];
  const strengthPanel=chartsForSection(input,"Strengths and creative leverage",safeAssessment as AuditReportInput["assessment"])[0];
  const executionPanel=chartsForSection(input,"30 / 60 / 90-day execution plan",safeAssessment as AuditReportInput["assessment"])[0];
