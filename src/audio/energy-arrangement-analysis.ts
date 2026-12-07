@@ -355,7 +355,7 @@ export function analyzeEnergyFirstArrangement(
       recurrenceCluster: section.cluster, vocalLikeCoverage: Number(section.vocal.toFixed(3)),
       provisional: true, abstained: section.role === "Section",
       ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR",
-      confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: section.vector.length ? 1 : null,
+      confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: null,
       status: section.role === "Section" ? "ABSTAINED" : "PROVISIONAL",
       reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
         "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
