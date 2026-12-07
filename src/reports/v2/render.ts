@@ -523,24 +523,23 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
   const rawEnergy=sectionSamples.length?sectionSamples.reduce((sum,item)=>sum+item.value,0)/sectionSamples.length:nearest?.value??null;
   const energyLevel=rawEnergy===null?null:energyMax===energyMin?.5:.25+.75*(rawEnergy-energyMin)/(energyMax-energyMin);
   const intensity=energyLevel===null?.5:Math.max(.15,Math.min(1,energyLevel)),delta=energyLevel===null||previousEnergyLevel===null?0:energyLevel-previousEnergyLevel;
-  const emotion=energyLevel===null?"Dynamics not measured; emotional intent requires human listening":delta>=.12?"Measured energy rises; emotional intent requires human listening":delta<=-.12?"Measured energy falls; emotional intent requires human listening":"Measured energy is relatively steady; emotional intent requires human listening";
+  const emotion=energyLevel===null?"Dynamics not measured; emotional intent is not inferred from RMS":delta>=.12?"Measured energy rises; emotional intent is not inferred from RMS":delta<=-.12?"Measured energy falls; emotional intent is not inferred from RMS":"Measured energy is relatively steady; emotional intent is not inferred from RMS";
   previousEnergyLevel=energyLevel;
   return {label,startPct,endPct,startSeconds:start,endSeconds:end,intensity,emotion,color:getArrangementSectionColor(label,index)};
  }):[]; 
  const rhythm=rec(audio.rhythmFeatures),tempoVerdict=rec(rhythm.tempoVerdict);
- const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
  const tempo=hasMasterAudio?buildCoverTempoLabel(data,input):dspOnly?"Not measured":"Not analysed";
  const keyLabel=hasMasterAudio?buildCoverKeyLabel(input,data):dspOnly?"Not measured":"Not analysed";
- const key=/^Provisional:/i.test(keyLabel)?keyLabel.replace(/^Provisional:\s*/i,"")+" · PROVISIONAL":keyLabel==="Not measured"||keyLabel==="Not analysed"?keyLabel:keyLabel==="Not determined"||keyLabel==="Unavailable"?"tonal centre not measured":keyLabel+" · CONFIRMED";
+ const key=keyLabel==="Key pending"?"key pending":keyLabel==="Not measured"||keyLabel==="Not analysed"?keyLabel:keyLabel==="Not determined"||keyLabel==="Unavailable"?"tonal centre not measured":/candidate/i.test(keyLabel)?keyLabel:keyLabel+" · CONFIRMED";
  const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const uncertainPresence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.uncertainPresencePct)?vocal.uncertainPresencePct:null;
- const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
+ const mood:string[]=[];
  const cue=intervals.length?"Use "+intervals.length+" provisional voice-like cue interval(s) as navigation aids; do not infer lyrical entries or hook identity.":uncertainPresence!==null&&uncertainPresence>0?"Voice-like cue activity is uncertain in "+uncertainPresence.toFixed(1)+"% of windows; keep vocal-led section roles unassigned.":presence===null?"No reliable voice-like cue interval was retained; do not assign a vocal role.":"No voice-like windows passed the mixed-master cue gate; no human-vocal conclusion is made.";
  const energyCue=energySeries.length?"Section intensity follows measured 3 s RMS windows at 0.5 s hops, mapped by p5/p95 percentile rank; arc language is creative guidance, not automated emotion recognition.":"The intensity arc is not calculated because no timestamped measured master-energy series was supplied.";
- const moodCue=mood.length?"Provisional mood tags for human review only: "+mood.join(", ")+".":"Emotional intent remains a human-listening decision.";
+ const moodCue="Emotional intent is not inferred from signal energy.";
  const summary=segments.length
   ?"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+tonalContext+". Shape section dynamics around the detected timeline rather than a fixed genre template. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent, and section labels remain provisional."
-  :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available to map; confirm the structure by listening before assigning section-specific edits. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
+  :"PROPOSED · "+lane+" creative direction. Context: "+tempo+"; "+key+"; "+tonalContext+". No reliable section sequence is available; section-specific edits are withheld. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent.";
  return {summary,segments};
 }
 
@@ -1635,7 +1634,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   :candidates.length
    ?"Keep key metadata unset: "+candidates.join(", ")+" remain candidate readings and do not meet the tonal consensus threshold."
    :"No stable key reading was retained; keep track-key metadata unset.";
- const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
+ const supplied=arr(rec(input.assessment).listeningChecks).map(value=>machineOnlyReviewCopy(str(value,""),input)).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
  let inserted=false;
  const reconciled=supplied.map(check=>{
