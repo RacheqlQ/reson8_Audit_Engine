@@ -426,11 +426,11 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
  return [
   {label:"TEMPO BPM",value:tempoReliable?metric(s?.bpm,1):null},
   {label:"TEMPO ALTERNATE INTERPRETATION",value:tempoReliable&&alternateTempo!==null&&primaryTempo!==null&&alternateTempo!==primaryTempo?String(alternateTempo)+" BPM ("+alternateTempoRelation+" interpretation; alternate metrical level)":null},
-  {label:"TEMPO CANDIDATE BPM",value:tempoCandidateReportable?String(tempoCandidate)+" BPM (provisional; confirm by listening)":null},
+  {label:"TEMPO CANDIDATE BPM",value:tempoCandidateReportable?String(tempoCandidate)+" BPM (candidate; keep release metadata unset until beat-grid stability thresholds pass)":null},
   {label:"ALTERNATIVE PULSE READINGS",value:tempoCandidateReportable?plausibleTempoRelationships.map(candidate=>candidate.label+" "+candidate.bpm.toFixed(1)+" BPM").join("; ")||null:null},
   {label:"TEMPO DETECTION REASON",value:hasAudio&&!tempoReliable?"A single tempo could not be confirmed from the supplied recording.":null},
   {label:"TEMPO READINGS ACROSS SECTIONS",value:hasAudio?windowConsensusSummary(rhythm.windowConsensus):null},
-  {label:"BEAT TIMING",value:!hasAudio?null:beatTimes.length?"A tentative beat guide is available; confirm by listening.":"Not established"},
+  {label:"BEAT TIMING",value:!hasAudio?null:beatTimes.length?"A provisional beat guide is available; beat-grid stability remains unconfirmed.":"Not established"},
   {label:"KEY / MODE",value:keyReliable?[text(s?.key),text(s?.mode)].filter(Boolean).join(" ")||null:null},
   {label:"KEY / MODE CANDIDATES",value:hasAudio&&!keyReliable&&keyCandidates?keyCandidates:null},
   {label:"TONAL RESOLUTION STATE",value:hasAudio&&typeof tonalResolution.status==="string"?tonalResolution.status:null},
@@ -666,7 +666,7 @@ function sections(i:AuditReportInput):Section[]{
   const arrangementTransitions = Array.isArray(arrangementAnalysis?.transitions) ? arrangementAnalysis.transitions : [];
   if (arrangementSections.length) {
    const sequence = arrangementSections.slice(0, 12).map((item) => String(item.displayLabel ?? item.label ?? "Section")).join(" → ");
-   sonicDnaBody.push("Track structure and section boundaries: " + arrangementSections.length + " provisional signal-derived section(s) and " + arrangementTransitions.length + " transition(s) detected. Sequence: " + sequence + (arrangementSections.length > 12 ? " → …" : "") + ". Boundaries are hypotheses from the uploaded master; reference arrangements guide interpretation but do not replace measured transitions or human listening confirmation.");
+   sonicDnaBody.push("Track structure and section boundaries: " + arrangementSections.length + " provisional signal-derived section(s) and " + arrangementTransitions.length + " transition(s) detected. Sequence: " + sequence + (arrangementSections.length > 12 ? " → …" : "") + ". Boundaries are machine-provisional navigation cues from the uploaded master; reference arrangements guide interpretation but do not validate canonical song-form roles.");
   } else {
    sonicDnaBody.push("Track structure and section boundaries: no usable section sequence was produced from this master; canonical section labels are withheld rather than inferred from track position or metadata alone.");
   }
@@ -679,7 +679,7 @@ function sections(i:AuditReportInput):Section[]{
    sonicDnaBody.push(
     "Possible tempo readings: "+provisionalTempoCandidate+" BPM"+
     (tempoRelationships.length?"; "+tempoRelationships.map(candidate=>candidate.label+" "+candidate.bpm.toFixed(1)+" BPM").join("; "):"")+
-    " (provisional; confirm by listening)."
+    " (provisional; do not set release tempo metadata until beat-grid stability thresholds pass)."
    );
   }
   if (vocalAnalysisPerformed) {
@@ -772,7 +772,7 @@ const curatorCampaignBody=[
    "SOURCE SHA-256: "+i.realMasterContract.source.sha256,
    "SOURCE MIME / SIZE: "+i.realMasterContract.source.mimeType+" / "+i.realMasterContract.source.byteLength+" bytes",
    ...i.realMasterContract.directSignalMeasurements.map((m)=>executiveMetricLabel(m.name)+": "+(m.status==="measured"?text(m.value)+" "+m.unit+"; method: "+executiveMethodLabel(m.method)+"; measured: "+m.measuredAt:"Not reported as a confirmed measurement; "+m.diagnostics.map((d)=>executiveDiagnosticMessage(d.code,d.message,m.name)).join("; "))),
-   ...(i.realMasterContract.provisionalPredictions??[]).map((p)=>"PROVISIONAL "+(p.name==="audio_mood"?"MOOD DIRECTION":"ENERGY DIRECTION")+": "+p.label+" (exploratory; confirm by listening)."),
+   ...(i.realMasterContract.provisionalPredictions??[]).map((p)=>"PROVISIONAL "+(p.name==="audio_mood"?"MOOD DIRECTION":"ENERGY DIRECTION")+": "+p.label+" (exploratory signal output; not a validated mood or quality classification)."),
    
    ...(i.realMasterContract.externalRecords??[]).map((r)=>r.status==="verified"
      ?"EXTERNAL RECORD: "+r.provider+" / "+r.recordId+"; retrieved: "+r.retrievedAt+"; fields: "+Object.keys(r.fields).join(", ")+"; field provenance: "+Object.entries(r.fieldProvenance).map(([field,p])=>field+"="+p.provider+"/"+p.recordId+"@"+p.retrievedAt).join(", ")
