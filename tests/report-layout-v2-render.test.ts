@@ -1984,3 +1984,37 @@ describe("report evidence consistency safeguards", () => {
     expect(normalizePdfText("Release date and catalogue identity are pending source source review.")).toBe("Release date and catalogue identity are pending source review.");
   });
 });
+
+
+describe("machine-only empty-state safeguards", () => {
+  it("states when no source-backed comparable recordings were returned", () => {
+    expect(reportV2Render.buildComparableReferenceDisclosure({ evidence: {}, assessment: {} } as any))
+      .toMatch(/No source-backed comparable recordings were returned/i);
+    expect(reportV2Render.buildComparableReferenceDisclosure({
+      evidence: {}, assessment: { comparableTracks: [{ title: "Reference recording" }] },
+    } as any)).toBe("");
+  });
+
+  it("replaces human-listening dependencies with explicit machine-only limitations", () => {
+    const input = { assessment: { humanVocalReview: { status: "UNREVIEWED" } } } as any;
+    const copy = reportV2Render.machineOnlyReviewCopy(
+      "Complete a human listening review covering hook recall, arrangement, vocal presence and mix translation.",
+      input,
+    );
+    expect(copy).toBe("Creative hook recall, vocal identity and mix translation are not established by this machine-only report.");
+    expect(copy).not.toMatch(/human listening review/i);
+  });
+
+  it("renders an explicit pending row when no playlist shortlist is available", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment = {
+      ...input.assessment,
+      promotionPlan: { ...(input.assessment?.promotionPlan ?? {}), playlistCategories: [] },
+    };
+    const panel = chartsForSection(input, "Promotion and campaign strategy")[0];
+    expect(panel.rows[0]).toMatchObject({
+      label: "Research pending",
+      value: "No source-backed playlist shortlist was returned; no placement is implied.",
+    });
+  });
+});
