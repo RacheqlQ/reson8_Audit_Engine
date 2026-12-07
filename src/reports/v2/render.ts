@@ -1769,7 +1769,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
 
 
 
-   "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input)).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and matched DSP record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
+   "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and matched DSP record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
    "Readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
    ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input),
