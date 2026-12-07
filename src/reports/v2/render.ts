@@ -1785,14 +1785,6 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ...(hasAssessmentCopy(a.verificationMethod)?[paragraph("Review approach",a.verificationMethod)]:[]),
     ...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])
    ];
-  const transitionModel=buildPage8EnergyContourModel(input);
-  const transitionRows=transitionModel.transitions.transitions;
-  const retainedTransitions=transitionRows.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
-  const transitionRetentionSummary=transitionModel.original.available&&transitionRows.length
-   ? "TRANSITION RETENTION. "+(retainedTransitions.length
-      ? "Best energy-carrying transitions: "+retainedTransitions.join(", ")+". End retention "+(transitionModel.transitions.endRetention===null?"not available":transitionModel.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean)."
-      : "No transition met both provisional retention and end-of-track guide thresholds; no winning path is shown.")
-   : "TRANSITION RETENTION. Not calculated: timestamped measured master-energy data is unavailable, so no transition-retention outcome is asserted.";
   pages.push(
    {title:"Production and arrangement guidance",blocks:[
     paragraph("Arrangement and vocal provenance",
@@ -1803,7 +1795,6 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
-    paragraph("Transition retention",transitionRetentionSummary),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
