@@ -414,7 +414,7 @@ function provisionalTonalSummary(resolution:Record<string,unknown>):string{
  }).filter(Boolean).slice(0,3);
  if(!labels.length&&typeof resolution.tonic==="string"&&typeof resolution.mode==="string")labels.push(resolution.tonic+" "+resolution.mode);
  return "Competing key readings: "+(labels.join("; ")||"no stable reading")+
-  ". These readings are too close to assign one key. Listen for melodic resolution and bass-root movement before setting key metadata or changing the arrangement.";
+  ". These readings are too close or unstable to assign one key. Keep key metadata unset until the tonal resolver reaches stable consensus; do not apply key-dependent processing.";
 }
 
 function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
