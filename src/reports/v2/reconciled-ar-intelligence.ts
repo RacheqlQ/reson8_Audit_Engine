@@ -227,11 +227,6 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const gaps = releaseGaps(evidence);
   const humanReview=record(assessment.humanVocalReview);
   const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
-  const vocalActivitySummary = signal.vocalPresencePct !== null
-    ? humanReviewConfirmed
-      ? "Human-vocal presence is confirmed by listening review; measured activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording, while performer identity and singer count remain unassessed."
-      : "Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording; confirm by listening whether the activity is human voice or instrumentation."
-    : null;
   const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
   const signalRisks = hasSignalCues
     ? [humanReviewConfirmed
