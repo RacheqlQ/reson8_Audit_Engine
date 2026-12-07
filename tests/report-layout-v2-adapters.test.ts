@@ -255,3 +255,18 @@ describe("v2 read-only evidence adapters", () => {
     ]);
   });
 
+  it("keeps release-date variants visible in the overall identity decision", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.reconciliation = {
+      reconciledFields: ["artist", "title", "isrc"],
+      conflicts: [],
+      releaseContextDifferences: [{
+        field: "releaseDate",
+        values: ["1982-11-30", "1982-11-29"],
+      }],
+    };
+    const identity = buildDecisionDimensions(input).find(item => item.name === "Identity");
+    expect(identity?.status).toBe("CONFLICTS OPEN");
+    expect(identity?.basis).toMatch(/release-variant difference/i);
+  });
+
