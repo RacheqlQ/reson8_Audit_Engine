@@ -860,7 +860,7 @@ describe("v2 tonal listening-check reconciliation", () => {
     expect(checks.join(" ")).toContain("B minor, E minor");
     expect(checks.join(" ")).not.toContain("D major");
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(diagnostics).toContain("These readings are too close to assign one key.");
+    expect(diagnostics).toContain("These readings are too close or unstable to assign one key.");
     expect(diagnostics).not.toContain("Secondary harmonic-window reading");
     expect(diagnostics).not.toContain("Independent pitch-frequency reading");
     expect(diagnostics).not.toContain("no single key is assigned");
