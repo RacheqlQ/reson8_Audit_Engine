@@ -58,7 +58,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\b(?:fft[_ -]?harmonic[_ -]?chroma[_ -]?ensemble|goertzel[_ -]?pitch[_ -]?frequency[_ -]?bank|high[_ -]?frequency[_ -]?transient[_ -]?autocorrelation)\b/gi, "")
     .replace(/\bDSPs?\b/gi, "music platform")
     .replace(/\bprovider(?:-recognized)?\b/gi, "platform")
-    .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, "performer identity and singer count were not assessed")
+    .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, (match, offset) => offset === 0 || /[.!?]\\s*$/.test(line.slice(0, offset)) ? "Performer identity and singer count were not assessed" : "performer identity and singer count were not assessed")
     .replace(/\bvocal identity is unconfirmed\b/gi, "performer identity and singer count were not assessed")
     .replace(/\bsource-attributed\b/gi, "source-backed")
     .replace(/\bprovenance\b/gi, "source")
