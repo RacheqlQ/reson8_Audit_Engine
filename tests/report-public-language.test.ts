@@ -134,6 +134,7 @@ describe("public report language", () => {
   it("removes unsupported Wikipedia citations and provider authorization diagnostics", () => {
     expect(sanitizePublicReportLine("General guidance: Standard industry practice is described here (https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song), retrieved 2026-12-07).")).toBe("");
     expect(sanitizePublicReportLine("Spotify playlist search unavailable: HTTP 403: the platform connection needs authorization.")).toBe("A music-platform search could not be completed.");
+    expect(sanitizePublicReportLine("Apple Music playlist search unavailable: platform credentials are not configured. The platform connection needs attention.")).toBe("A music-platform search could not be completed.");
   });
 
   it("removes adjacent duplicated words from public report copy", () => {
