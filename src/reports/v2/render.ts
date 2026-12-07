@@ -1051,7 +1051,7 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  page.drawText(label.toUpperCase(),{x:x+24,y:y+28,size:6.5,font:fonts.bold,color:C.label});
  drawWrapped(page,readerFacingCopy(value),x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
-function readerFacingCopy(value:string):string{
+export function readerFacingCopy(value:string):string{
  return value
   .replace(/\bnot source-reconciled\b/gi,"pending")
   .replace(/\bindependent source reconciliation\b/gi,"independent source review")
