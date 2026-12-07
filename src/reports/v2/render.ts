@@ -1795,6 +1795,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
+    paragraph("Transition retention",(()=>{const model=buildPage8EnergyContourModel(input);const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);return model.original.available&&model.transitions.transitions.length
+      ? "TRANSITION RETENTION. "+(carried.length?"Best energy-carrying transitions: "+carried.join(", ")+". End retention "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean).":"No transition met both provisional retention and end-of-track guide thresholds; no winning path is shown.")
+      : "TRANSITION RETENTION. Not calculated: timestamped measured master-energy data is unavailable, so no transition-retention outcome is asserted.";})()),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
