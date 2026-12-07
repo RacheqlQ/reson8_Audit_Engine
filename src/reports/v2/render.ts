@@ -231,7 +231,7 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted:Array<Record<string,unknown>>=values.map(value=>rec(value)).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
-  const rawLabel=String(item.label??"");
+  const rawLabel=String(item.displayLabel??item.label??"");
   const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section\s+\d+$/i.test(rawLabel.trim());
   const recognized=isRecognizedArrangementLabel(rawLabel)||neutralSection;
   const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
@@ -249,7 +249,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  })).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
-  const label=normalizeArrangementLabel(str(item.label,""),merged.length),previous=merged[merged.length-1];
+  const label=normalizeArrangementLabel(str(item.displayLabel??item.label,""),merged.length),previous=merged[merged.length-1];
   const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
   // Source section estimates can overlap. Clip the later block to the prior
   // block's end and discard any interval that no longer has positive length.
