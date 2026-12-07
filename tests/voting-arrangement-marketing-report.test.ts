@@ -4,7 +4,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildCampaignIdentityDisclosure, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
+import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildCampaignIdentityDisclosure, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildStrengthRiskSummary, buildSwotSmartLines, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 describe("voting-backed confirmation and report consistency", () => {
@@ -295,5 +295,39 @@ describe("DSP-driven release lifecycle decision tree", () => {
       conflicts: [],
     };
     expect(buildCampaignIdentityDisclosure(input)).toBe("");
+  });
+
+  it("keeps mixed-master signal observations out of the documented-strength count", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.strengths = [];
+    input.assessment.risks = [];
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [],
+        transitions: [],
+        vocalSummary: {
+          coverageRatio: 0.963,
+          medianRegisterHz: 114.7,
+          intervals: [{ startSeconds: 1, endSeconds: 26, medianF0Hz: 114.7 }],
+        },
+      },
+    };
+    const summary = buildStrengthRiskSummary(input);
+    const lines = buildSwotSmartLines(input);
+    expect(summary.strengthCount).toBe(0);
+    expect(lines.some(line => /^STRENGTHS: Vocal-range activity/i.test(line))).toBe(false);
+    expect(lines.some(line => line.startsWith("SIGNAL OBSERVATION: Full-mix vocal-band activity"))).toBe(true);
+  });
+
+  it("holds post-release cutdown and pitching actions until identity, lane and listening gates are closed", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/gated-fixture";
+    input.evidence.isrc = null;
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    const intelligence = buildReconciledArIntelligence(input);
+    expect(intelligence.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(intelligence.smartActions[2]?.specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
+    expect(intelligence.smartActions[2]?.measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
   });
 
