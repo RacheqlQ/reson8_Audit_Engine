@@ -801,7 +801,8 @@ describe("reader-facing A&R report editorial standard", () => {
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/Provider-backed|verified|unverified|reconcil/i);
-    expect(positioning).toContain("Proposed A&R lane to test: Pop");\n    expect(positioning).not.toContain("Campaign platform:");
+    expect(positioning).toContain("Proposed A&R lane to test: Pop");
+    expect(positioning).not.toContain("Campaign platform:");
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
 });
