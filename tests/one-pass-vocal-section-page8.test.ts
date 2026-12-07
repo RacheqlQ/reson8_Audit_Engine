@@ -311,4 +311,17 @@ describe("conservative vocal cue-family fusion", () => {
     const smoothed=smoothVocalStates(windows);
     expect(smoothed.every(item=>item.verdict==="ambiguous_instrument")).toBe(true);
   });
+
+  it("demotes even high-scoring vocal-like windows when instrument counter-evidence is dominant", () => {
+    const windows=Array.from({length:48},(_,index)=>({
+      index,startSec:index*.1,endSec:(index+1)*.1,vocalScore:.92,score:.92,
+      verdict:"vocal_like" as const,classification:"vocal_like" as const,instrumentOverlapRisk:true,
+      activeCueFamilies:["f0","formant","syllabic"],cueContributions:{f0:.9,formant:.82,syllabic:.9,consonant:.1,stem:0,stereo:.2,instrumentCounterEvidence:.72},
+      confidenceStatus:"PROVISIONAL" as const,
+      components:{bandAndHarmonic:.9,syllabicModulation:.9,pitchContourMotion:.9,spectralShape:.8,spectralShapeMotion:.2,spectralBandMotion:.2,instrumentPenalty:.72,f0Smoothness:.9,harmonicFormantScore:.8},
+      evidence:{f0InRegister:true,f0Smoothness:.9,syllabicScore:.9,harmonicFormantScore:.8,instrumentPenalty:.72,silencePenalty:0,vibratoHz:null}
+    }));
+    const smoothed=smoothVocalStates(windows);
+    expect(smoothed.every(item=>item.verdict==="ambiguous_instrument")).toBe(true);
+  });
 });
