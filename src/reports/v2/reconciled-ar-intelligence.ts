@@ -320,7 +320,7 @@ function buildSmartActions(
       measurable: postRelease
         ? campaignReady
           ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable."
-          : "Do not activate or scale while " + campaignBlockers.join(", ") + " remain open; record a go / hold decision and the evidence needed to reopen the campaign."
+          : "Record the final go / hold decision, owner, source evidence and each outstanding blocker; do not report campaign outcomes unless activation is approved."
         : "Record delivery confirmation, pitch outcomes and campaign execution evidence; establish a dated post-release baseline only after provider data becomes available.",
       achievable: "Use platform-native exports and approved campaign assets; do not estimate missing results.",
       relevant: "Keeps pre-release work focused on a controlled launch and post-release work focused on verified catalogue growth.",
