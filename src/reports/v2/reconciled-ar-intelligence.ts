@@ -232,9 +232,6 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
       ? "Human-vocal presence is confirmed by listening review; measured activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording, while performer identity and singer count remain unassessed."
       : "Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording; confirm by listening whether the activity is human voice or instrumentation."
     : null;
-  const measuredSignal = [vocalActivitySummary, ...signal.findings.filter(line =>
-    !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|F0 candidates:|Signal-active intervals:|Provisional arrangement:|Detected transition markers:/i.test(line)
-  )].filter((line): line is string => Boolean(line));
   const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
   const signalRisks = hasSignalCues
     ? [humanReviewConfirmed
@@ -245,7 +242,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const safeStrengths = fixture ? [] : strengths;
   const safeRisks = fixture ? [] : risks;
   return [
-    { category: "Strengths", items: safeStrengths.length ? [...safeStrengths, ...measuredSignal].slice(0, 4) : measuredSignal.length ? measuredSignal.slice(0, 3) : ["No track-specific strength is asserted beyond the supplied, source-attributed evidence."] },
+    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["No track-specific creative strength is documented in the supplied assessment."] },
     { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...signalRisks].slice(0, 4) },
     { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
       ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve verified catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test targeted re-pitch and creator cutdowns using attributable response evidence."]
