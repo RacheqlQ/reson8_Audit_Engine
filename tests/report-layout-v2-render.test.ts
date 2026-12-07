@@ -608,7 +608,7 @@ describe("Phillo report prose normalization", () => {
     expect([...positioning, ...swot].join(" ")).not.toContain("...");
     expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
     expect(vocal).toMatch(/Voice-like signal cues span 41\.4% of analyzed windows/i);
-    expect(vocal).toMatch(/Estimated register: 174\.7 Hz \(F3\)/i);
+    expect(vocal).toMatch(/Candidate register estimate: 174\.7 Hz \(F3\)/i);
     expect(vocal).not.toMatch(/stereo master|inferred from uploaded master/i);
     const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
     expect(humanized).toContain("Voice-like signal cues span 41.4% of analyzed windows.");
@@ -809,7 +809,7 @@ describe("reader-facing A&R report editorial standard", () => {
 
 
 describe("Human Nature tonal-key report consistency", () => {
-  it("prints both close key readings and the listening action instead of selecting one", () => {
+  it("prints competing key readings and keeps key metadata pending instead of selecting one", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
       status: "PROVISIONAL", tonic: "B", mode: "minor",
@@ -864,7 +864,8 @@ describe("v2 tonal listening-check reconciliation", () => {
     expect(diagnostics).not.toContain("Secondary harmonic-window reading");
     expect(diagnostics).not.toContain("Independent pitch-frequency reading");
     expect(diagnostics).not.toContain("no single key is assigned");
-    expect(diagnostics).toContain("Action: listen for melodic resolution and bass-root movement");
+    expect(diagnostics).toContain("Action: keep key metadata unset");
+    expect(diagnostics).not.toMatch(/listen|listening review/i);
   });
 });
 
@@ -1601,7 +1602,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     expect(summary.risks).toHaveLength(1);
     expect(summary.risks[0]).toContain("vocal-like activity in 90.1% of windows");
     expect(summary.risks[0]).not.toMatch(/undetermined/i);
-    expect(summary.risks[0]).toContain("Vocal-range activity is a full-mix audio estimate");
+    expect(summary.risks[0]).toContain("This full-mix estimate may include instruments and does not establish human-voice identity.");
 
     // Without persisted cue evidence the provider's undetermined wording stays.
     const noCue = structuredClone(input) as any;
