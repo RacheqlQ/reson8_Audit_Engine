@@ -182,7 +182,8 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
-    expect(buildDays6190Plan(input)).toMatch(/Post-release catalog momentum/i);
+    expect(buildDays6190Plan(input)).toMatch(/Post-release hold/i);
+    expect(buildReleaseFramingLine(input)).toMatch(/keep curator outreach and campaign baseline on hold/i);
   });
 
   it("uses an explicit DSP link as the sole lifecycle selector even when the release date is upcoming", () => {
@@ -333,4 +334,23 @@ describe("DSP-driven release lifecycle decision tree", () => {
       .toMatch(/only after recording identity, release version and genre lane are corroborated/i);
     expect(intelligence.smartActions[3]?.measurable).toMatch(/final go \/ hold decision/i);
   });
+
+describe("provider-returned genre without platform consensus", () => {
+  it("uses the single-provider genre as a research cue instead of claiming no source-backed genre", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.genre = null;
+    input.evidence.catalogSources = [{ status: "recognized", platform: "apple_music" }];
+    input.evidence.reconciliation = { reconciledFields: [], reconciledRecordingFields: [], conflicts: [] };
+    input.sonicDna.genreClassification = {
+      primaryGenre: "Pop",
+      abstained: false,
+      genres: [{ label: "Pop", sources: ["apple_music"], confidence: 1 }],
+    };
+    input.assessment.aAndRPositioning = { ...(input.assessment.aAndRPositioning ?? {}), primaryLane: "Pop" };
+    const intelligence = buildReconciledArIntelligence(input);
+    expect(intelligence.answers[3].answer).toMatch(/music-platform source returned the genre tag: Pop/i);
+    expect(intelligence.answers[3].answer).toMatch(/not corroborated across platform records/i);
+    expect(buildPositioningLines(input).join(" ")).not.toMatch(/No source-backed primary genre is available/i);
+  });
+});
 
