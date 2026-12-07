@@ -1977,3 +1977,10 @@ describe("tempo and timeline display consistency", () => {
   });
 });
 
+describe("public report status language", () => {
+  it("preserves PROPOSED as a recommendation status rather than upgrading it to RECOMMENDED", () => {
+    expect(readerFacingCopy("PROPOSED")).toBe("PROPOSED");
+    expect(readerFacingCopy("PROVISIONAL")).toBe("FOR LISTENING REVIEW");
+  });
+});
+
