@@ -79,4 +79,17 @@ describe("detector boundary agreement", () => {
     expect(report.interpretation).toMatch(/not accuracy/i);
     expect(report.schema).toBe("reson8.detector-agreement");
   });
+
+  it("maximizes one-to-one matches instead of greedily consuming the nearest candidate", () => {
+    const report = compareDetectorBoundaries(
+      set("a", [10,  12]),
+      set("b", [8.1, 11]),
+      [2],
+    );
+    const row = report.tolerances[0]!;
+    expect(row.matched).toBe(2);
+    expect(row.precision).toBe(1);
+    expect(row.recall).toBe(1);
+  });
+
 });
