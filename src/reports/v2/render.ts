@@ -2161,7 +2161,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    }
    const similarity=Math.round(Math.min(first.similarity,second.similarity)*100);
    const label=similarity+"%",labelWidth=fonts.regular.widthOfTextAtSize(label,4.0);
-   page.drawText(label,{x:(first.center+second.center)/2-labelWidth/2,y:yBase+height+1,size:4.0,font:fonts.regular,color:C.muted});
+   page.drawText(label,{x:(first.center+second.center)/2-labelWidth/2,y:yBase+height+8,size:4.0,font:fonts.regular,color:C.muted});
   }
  });
  transitions.forEach((item,index)=>{
