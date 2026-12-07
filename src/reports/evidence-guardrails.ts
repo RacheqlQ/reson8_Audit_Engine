@@ -146,10 +146,10 @@ function stripUnsupportedClaims(value: unknown, suppressTempo: boolean, suppress
 }
 
 const TEMPO_UNAVAILABLE_RATIONALE = "Not scored: the uploaded-master tempo estimate could not be confirmed, so a numeric tempo-to-lane comparison would not be sufficiently supported for this release.";
-const RHYTHM_UNAVAILABLE_RATIONALE = "Not scored: a provisional beat guide is available, but its timing has not been confirmed by listening across the recording, so rhythmic consistency cannot yet be assessed reliably for this release.";
+const RHYTHM_UNAVAILABLE_RATIONALE = "Not scored: the provisional beat guide did not meet beat-grid stability thresholds, so rhythmic consistency cannot yet be assessed reliably for this release.";
 
 const GENRE_UNCONFIRMED_RATIONALE =
-  "No definitive provider-backed primary genre is available because the supplied genre classification abstained or lacks a supported primary genre. Keep lane positioning unconfirmed until named source evidence supports a cautious hypothesis; adjacent lanes should remain unassigned pending corroboration from provider records and human listening.";
+  "No definitive provider-backed primary genre is available because the supplied genre classification abstained or lacks a supported primary genre. Keep lane positioning provisional until named source evidence supports a cautious hypothesis; adjacent lanes should remain unassigned pending corroboration from provider records.";
 
 const ALBUM_CONFLICT_RATIONALE =
  "Album metadata is present but conflicting across supplied sources. Preserve the source-specific values and reconcile them before treating the album field as complete; do not describe the field as missing.";
@@ -732,7 +732,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       mutable.promotionPlan.preRelease = "No track-specific pre-release campaign is recommended until identity, genre, vocal status and release readiness have been verified.";
       mutable.promotionPlan.releaseWindow = "No release window is recommended from the current evidence. Confirm the release date, distributor lead time, rights clearance and campaign capacity first.";
       mutable.promotionPlan.postRelease = "No track-specific post-release sequence is recommended until the release is live and source-attributed performance data can establish a baseline.";
-      mutable.promotionPlan.pitchingAngles = ["No track-specific pitching angle is approved until a human listening review and verified identity record are available."];
+      mutable.promotionPlan.pitchingAngles = ["No track-specific pitching angle is approved until artist, title, recording version and identifiers are aligned across source records and rights status is established."];
       mutable.promotionPlan.playlistCategories = ["Use only DSP playlist candidates returned from verified genre and adjacent-lane searches."];
       mutable.promotionPlan.contentIdeas = ["Prepare a visual asset only after the artist confirms the creative identity and intended audience."];
     }
@@ -740,19 +740,19 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       mutable.labelPartnerFit.partnerProfile = "No label or partner fit can be established from the current evidence. Verify the artist, release identity, genre and vocal profile before shortlisting any company or curator.";
       mutable.labelPartnerFit.criteriaToDemonstrate = [
         "A verified artist and release identity supported by an authoritative source.",
-        "A human-reviewed genre and vocal profile supported by the submitted master.",
+        "A machine-provisional genre and voice-like cue profile from the submitted master; no human-vocal identity or genre consensus is asserted.",
         "Documented rights ownership, release status and approved distribution materials.",
         "Source-attributed audience and campaign performance with a defined reporting period."
       ];
-      mutable.labelPartnerFit.diligenceBeforeContact = "Do not contact a label or curator on the basis of this assessment. First reconcile identity metadata, complete the listening review, confirm rights and delivery, and research current submission requirements from each target's official source.";
+      mutable.labelPartnerFit.diligenceBeforeContact = "Do not contact a label or curator on the basis of this assessment. First reconcile identity metadata, confirm rights and delivery, and research current submission requirements from each target's official source.";
     }
     if (mutable.executionPlan) {
-      mutable.executionPlan.days30 = "Verify artist, title and release identity against authoritative DSP and distributor records. Complete a human listening review covering hook recall, arrangement, vocal presence, production choices and lane clarity. Confirm rights ownership, master approval and delivery status before making release recommendations.";
+      mutable.executionPlan.days30 = "Verify artist, title and release identity against authoritative DSP and distributor records. Treat machine-provisional hook, voice-like and section observations as navigation hypotheses only; do not assign human-vocal identity or canonical song roles. Confirm rights ownership, master approval and delivery status before making release recommendations.";
       mutable.executionPlan.days60 = "Repeat the audio assessment, document its method and limitations, and reconcile metadata across independent providers. Build a shortlist of labels and curators only after the musical lane and submission eligibility are supported by evidence.";
       mutable.executionPlan.days90 = "Create a release and promotion plan from verified release dates, confirmed partner requirements and source-attributed audience baselines. Record outreach, responses and campaign outcomes; do not assume placements, demand or commercial conversion.";
     }
     if (typeof mutable.productionArrangementGuidance === "string") {
-      mutable.productionArrangementGuidance = "No track-specific production changes are recommended because supporting evidence is incomplete. A qualified listener or mix engineer should review the full recording, identify audible arrangement or mix issues, and document time-coded observations before proposing edits. Measured signal values alone do not establish musical quality or justify changing the arrangement or loudness.";
+      mutable.productionArrangementGuidance = "No track-specific production changes are recommended because supporting evidence is incomplete. Machine-derived signal descriptors do not establish musical quality, human-vocal identity or canonical song form; keep edit proposals provisional and require source-backed audio evidence before changing arrangement or loudness.";
     }
   }
   // Provider-level validation runs before this evidence sanitizer. Re-apply the
