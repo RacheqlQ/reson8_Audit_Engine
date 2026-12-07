@@ -243,8 +243,8 @@ function shortFormHooks(sonicDna: Record<string, unknown> | null, executionMode:
     status: "available", method: "Onset and relative signal-level review", segments,
     limitations: [
       "Priority scores are relative signal-ranking aids, not probabilities, retention predictions or proof of a memorable hook.",
-      "The downsampled onset envelope and sparse windowed RMS summaries locate candidate excerpts; human listening must confirm musical context, lyrics, clean edit boundaries and suitability.",
-      "Candidates are edit suggestions, not confirmed musical hooks; human listening and rights review are required before publication.",
+      "The downsampled onset envelope and sparse windowed RMS summaries locate candidate excerpts; the signal does not establish musical context, lyrics, clean edit boundaries or suitability.",
+      "Candidates are edit suggestions, not confirmed musical hooks; rights and asset approval are required before publication.",
     ],
   };
 }
@@ -269,16 +269,16 @@ function positioning(sonicDna: Record<string, unknown> | null, evidence: Record<
   if (alternateTempo !== null && bpm !== null && alternateTempo !== bpm) djBasis.push("Alternate metrical interpretation: " + alternateTempo + " BPM; this is an alternate half/double-time reading, not a second independent tempo.");
   if (reliableKey) djBasis.push("Harmonic estimate: " + key + " " + mode + " (key consistency across the analyzed sections).");
   const dj: PositioningRecommendation = reliableTempo && beatGrid
-    ? { status: "review_required", reason: "The uploaded master has a reportable tempo and a tentative beat guide; audition and DJ transition testing are still required.", basis: djBasis, limitations: ["Tempo and beat-grid evidence do not establish DJ demand, mix compatibility or venue support.", ...(reliableKey ? ["The key estimate is a harmonic-mixing cue only; human confirmation is still required."] : [])] }
+    ? { status: "review_required", reason: "The uploaded master has a reportable tempo and a tentative beat guide; no DJ suitability claim is made without documented transition compatibility and partner response.", basis: djBasis, limitations: ["Tempo and beat-grid evidence do not establish DJ demand, mix compatibility or venue support.", ...(reliableKey ? ["The key estimate is a harmonic-mixing cue only; this does not establish mix compatibility or DJ demand."] : [])] }
     : { status: "blocked", reason: "DJ positioning requires a reliable tempo reading and a tentative beat guide.", basis: [], limitations: ["No DJ suitability claim is made from metadata-only or low-confidence tempo candidates."] };
   const club: PositioningRecommendation = reliableTempo && beatGrid && energyAvailable
-    ? { status: "review_required", reason: "Tempo, tentative beat-grid and provisional energy evidence justify a human club-play test, not a venue or audience claim.", basis: ["Measured tempo: " + bpm + " BPM", "Provisional audio energy: " + clean(energyPrediction.label), "Tentative beat-grid evidence is present"], limitations: ["Provisional energy is heuristic, not a calibrated perceptual score; these signals are not evidence of venue demand or dancefloor response."] }
+    ? { status: "review_required", reason: "Tempo, tentative beat-grid and provisional energy evidence justify a club-lane hypothesis, not a venue or audience claim.", basis: ["Measured tempo: " + bpm + " BPM", "Provisional audio energy: " + clean(energyPrediction.label), "Tentative beat-grid evidence is present"], limitations: ["Provisional energy is heuristic, not a calibrated perceptual score; these signals are not evidence of venue demand or dancefloor response."] }
     : { status: "blocked", reason: "Club positioning requires a reportable tempo, a tentative beat guide and a provisional energy estimate.", basis: [], limitations: ["No club-fit conclusion is inferred from genre labels or catalogue popularity alone."] };
   const rights = clean(evidence.rightsStatus).toLowerCase();
   const rightsCleared = ["cleared", "rights_cleared"].includes(rights);
   const approved = evidence.masterApproved === true;
   const sync: PositioningRecommendation = rightsCleared && approved
-    ? { status: "review_required", reason: "Rights and master-approval fields are marked complete; a human sync brief, edit/version review and chain-of-title check are still required.", basis: ["Rights status: " + rights, "Master approval: confirmed"], limitations: ["This is not a sync match or clearance; no brief, usage, territory, term, media or fee has been supplied."] }
+    ? { status: "review_required", reason: "Rights and master-approval fields are marked complete; a documented sync brief, edit/version review and chain-of-title check are still required.", basis: ["Rights status: " + rights, "Master approval: confirmed"], limitations: ["This is not a sync match or clearance; no brief, usage, territory, term, media or fee has been supplied."] }
     : { status: "blocked", reason: "Sync outreach remains on hold until rights clearance and approved master are in place.", basis: [], limitations: ["No sync suitability or clearance is inferred from audio features, ISRC or catalogue presence."] };
   return { dj, club, sync };
 }
@@ -292,7 +292,7 @@ function rollout(targetCount: number, hooksAvailable: boolean, territoryStatus: 
         "Confirm artist, title, ISRC, ownership, splits and sample-clearance details before third-party pitching.",
         targetCount ? "Review provider-returned playlist leads, eligibility rules and submission routes; do not describe a lead as a placement." : "Do not invent playlist targets; prepare a shortlist only when identity and provider access are available.",
         "Complete distributor delivery, artwork, credits, EPK and approved campaign assets; configure pre-save/pre-add only where supported by the destination platform.",
-        hooksAvailable ? "Have a human listener audition timestamped excerpt candidates, select clean edit boundaries and approve captions and visual assets." : "Select any short-form excerpt through human listening; no master-derived timestamp candidate is currently available.",
+        hooksAvailable ? "Use timestamped excerpts as candidate edit windows; publish only rights-cleared cutdowns with approved captions and visual assets." : "No master-derived timestamp candidate is currently available; do not infer a hook from catalogue metadata alone.",
       ] : [
         "Audit the original distributor delivery, rights, credits, artwork and release-version records; correct gaps without presenting the catalogue as an upcoming launch.",
         targetCount ? "Verify each provider-returned playlist lead against the supplied DSP catalogue link; distinguish confirmed ISRC presence from playlist placement." : "Review catalogue and playlist evidence before selecting re-pitch targets; do not infer placement.",
@@ -402,8 +402,8 @@ function commercialStrategy(
   const adjacent = Array.isArray(genre.adjacentLanes) ? genre.adjacentLanes.filter((v): v is string => typeof v === "string" && v.trim().length > 0).slice(0,3) : [];
   const tempo = finite(sonicDna?.bpm), key = clean(sonicDna?.key), mode = clean(sonicDna?.mode);
   const profile = record(sonicDna?.acousticFeatureProfile), predictions = record(profile.predictions);
-  const mood = record(predictions.mood), energy = record(predictions.energy);
-  const moodTags = Array.isArray(mood.labels) ? mood.labels.filter((v): v is string => typeof v === "string").slice(0,3) : [];
+  const energy = record(predictions.energy);
+  const moodTags: string[] = [];
   const vocal = record(sonicDna?.vocalFeatures);
   const cadence = clean(vocal.cadence) || clean(vocal.cadenceCue);
   const loudness = finite(sonicDna?.loudnessLufs), peak = finite(sonicDna?.truePeakDbfs), lra = finite(sonicDna?.loudnessRangeLu);
@@ -429,7 +429,7 @@ function commercialStrategy(
     : /energetic|driving|upbeat|bright|aggressive/i.test(moodTags.join(" ")) ? "commute, movement or high-energy short-form contexts"
     : "test daytime discovery and focused listening contexts";
   const contexts = [
-    ...(moodTags.length ? [(dspLinkSupplied ? "Post-release audience test hypothesis: " : "Pre-release audience-context hypothesis: ")+"test "+daypart+" around provisional cues "+moodTags.join(", ")+"; these are editorial contexts, not measured audience segments."] : [dspLinkSupplied ? "Review provider-attributed listener and territory evidence when available; no audience segment is inferred from catalogue presence." : "Build pre-release mood/daypart hypotheses from a human listening pass; no calibrated mood model is configured."]),
+    ...(moodTags.length ? [(dspLinkSupplied ? "Post-release audience test hypothesis: " : "Pre-release audience-context hypothesis: ")+"test "+daypart+" around provisional cues "+moodTags.join(", ")+"; these are editorial contexts, not measured audience segments."] : [dspLinkSupplied ? "Review provider-attributed listener and territory evidence when available; no audience segment is inferred from catalogue presence." : "No calibrated mood/daypart model is configured; do not infer mood or audience segments from signal features alone."]),
     ...(tempo !== null ? ["Use "+tempo+" BPM as an editorial tempo descriptor, not a demand or danceability prediction."] : []),
     ...(key ? ["Use "+key+(mode ? " "+mode : "")+" only as a provisional harmonic descriptor for pitch notes."] : []),
   ];
@@ -465,7 +465,7 @@ function commercialStrategy(
   const syncBlocked = fit.sync.status === "blocked";
   return {
     marketVerdict:"PROPOSED",releaseDateVerdict,releaseLifecycle:lifecycle,
-    primaryLane:{label:primary,rationale:"Proposed from supplied genre metadata"+(tempo!==null?", measured "+tempo+" BPM":"")+(moodTags.length?", provisional mood cues "+moodTags.join(", "):"")+(cadence?", heuristic cadence cue "+cadence:"")+". Validate with human listening and response data.",verdict:"PROPOSED"},
+    primaryLane:{label:primary,rationale:"Proposed from supplied genre metadata"+(tempo!==null?", measured "+tempo+" BPM":"")+(moodTags.length?", provisional mood cues "+moodTags.join(", "):"")+(cadence?", heuristic cadence cue "+cadence:"")+". Treat as a lane hypothesis and validate against source-backed genre records and attributable campaign response.",verdict:"PROPOSED"},
     adjacentLanes:adjacent.map(label=>({label,rationale:"Adjacent discovery test only; validate against the full recording, release identity and curator feedback.",verdict:"PROPOSED" as const})),
     audienceContexts:contexts,shortFormAngles,playlistPitchHooks:pitchHooks,
     partnerFitCriteria:[
