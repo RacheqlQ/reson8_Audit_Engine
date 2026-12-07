@@ -1531,6 +1531,18 @@ export function buildCampaignIdentityCoverageLine(input:AuditReportInput):string
  if(isrc)return "A recording identifier was returned, but it is not cross-checked across independent sources; keep catalogue-level pitching provisional.";
  return "No source-backed recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching.";
 }
+export function buildComparableReferenceDisclosure(input:AuditReportInput):string{
+ const evidence=rec(input.evidence),assessment=rec(input.assessment);
+ const candidates=[
+  ...arr(evidence.comparableTracks),...arr(evidence.comparables),...arr(evidence.verifiedComparables),
+  ...arr(assessment.comparableTracks),...arr(assessment.comparables),...arr(assessment.listeningReferences)
+ ];
+ const hasNamedReference=candidates.some(value=>{
+  const item=rec(value),label=str(item.title??item.track??item.name??item.artist,"").trim();
+  return Boolean(label)&&!/^(?:not supplied|not provided|not available|pending)$/i.test(label);
+ });
+ return hasNamedReference?"":"No source-backed comparable recordings were returned; the energy contour below describes this master only and is not a genre template.";
+}
 export function buildIndustryPracticeCopy(input:AuditReportInput):string{
  const lifecycle=buildArIntelligence(input).marketingContext.lifecycle;
  return lifecycle==="POST_RELEASE"
@@ -1826,9 +1838,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const days90Plan=machineOnlyReviewCopy(normalizeTempoKeyCopy(/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data),input);
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
+  const comparableDisclosure=buildComparableReferenceDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
-  const comparableBlocks:Block[]=genreDisclosure
-   ?[paragraph("Genre direction",genreDisclosure),...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])]
+  const combinedGenreDisclosure=[genreDisclosure,comparableDisclosure].filter(Boolean).join(" ");
+  const comparableBlocks:Block[]=combinedGenreDisclosure
+   ?[paragraph(genreDisclosure?"Genre direction":"Comparable recordings",combinedGenreDisclosure),...(releaseDisclosure?[paragraph("Release identity",releaseDisclosure)]:[])]
    :[
     ...(hasAssessmentCopy(a.laneHypothesis)?[paragraph("Comparable lane hypothesis",a.laneHypothesis)]:[]),
     ...(arr(a.referencesToVerify).filter(hasAssessmentCopy).length?[list("Listening and reference checks",arr(a.referencesToVerify).filter(hasAssessmentCopy))]:[]),
