@@ -94,7 +94,7 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
     const item = record(raw[i]);
     const startSeconds = item?.startSeconds ?? item?.start;
     const endSeconds = item?.endSeconds ?? item?.end;
-    const label = nonEmpty(item?.label ?? item?.name);
+    const label = nonEmpty(item?.displayLabel ?? item?.label ?? item?.name);
     if (!item || !finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
     result.push({ index: i + 1, label, startSeconds, endSeconds });
   }
@@ -208,6 +208,9 @@ export function buildDecisionDimensions(input: AuditReportInput): DecisionDimens
   const audioWithResolution = withCanonicalTonalKey(audio, audioResolution);
   const reconciliation = record(evidence?.reconciliation);
   const conflicts = Array.isArray(reconciliation?.conflicts) ? reconciliation.conflicts : [];
+  const releaseContextDifferences = Array.isArray(reconciliation?.releaseContextDifferences)
+    ? reconciliation.releaseContextDifferences : [];
+  const blockingIdentityDifferences = [...conflicts, ...releaseContextDifferences];
   const reconciledFields = Array.isArray(reconciliation?.reconciledRecordingFields)
     ? reconciliation.reconciledRecordingFields
     : Array.isArray(reconciliation?.reconciledFields)
@@ -237,15 +240,15 @@ export function buildDecisionDimensions(input: AuditReportInput): DecisionDimens
     ? "No uploaded recording was available for review."
     : "The uploaded recording was reviewed. Only supported findings are presented; artistic quality and final mastering suitability require human review.";
 
-  const identityStatus = conflicts.length
+  const identityStatus = blockingIdentityDifferences.length
     ? "CONFLICTS OPEN"
     : reconciledFields.length >= 2
       ? "CROSS-CHECKED"
       : identityFields.length >= 2
         ? "SOURCE-RETURNED"
         : "PENDING SOURCE MATCH";
-  const identityBasis = conflicts.length
-    ? conflicts.length + " identity field conflict(s) remain unresolved."
+  const identityBasis = blockingIdentityDifferences.length
+    ? blockingIdentityDifferences.length + " identity or release-variant difference(s) remain unresolved."
     : reconciledFields.length >= 2
       ? "Reconciled fields: " + reconciledFields.join(", ") + "."
       : identityFields.length >= 2
@@ -337,7 +340,14 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const energyDisplay = loudnessMetrics.length
     ? loudnessMetrics.join(" · ") + (energyValue === null ? "" : " · Energy index " + Number(energyValue).toFixed(1))
     : energyValue === null ? null : energyValue;
-  const structure = sectionsFrom(audio);
+  const pageArrangement = record(record(input.vocalAndSectionPageData).arrangementAnalysis);
+  const audioArrangement = record(record(audio?.vocalArrangementAnalysis).arrangementAnalysis);
+  const canonicalSections = Array.isArray(pageArrangement.sections) && pageArrangement.sections.length
+    ? pageArrangement.sections
+    : Array.isArray(audioArrangement.sections) && audioArrangement.sections.length
+      ? audioArrangement.sections
+      : null;
+  const structure = sectionsFrom(canonicalSections ? { sections: canonicalSections } : audio);
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
