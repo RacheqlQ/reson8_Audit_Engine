@@ -1733,7 +1733,9 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
- const strengths=reconciledAssessmentItems(clean(assessment.strengths)),risks=reconciledAssessmentItems(clean(assessment.risks));
+ const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(assessment).humanVocalReview);
+ const strengths=humanReviewConfirmed?reconciledAssessmentItems(clean(assessment.strengths)):[];
+ const risks=reconciledAssessmentItems(clean(assessment.risks));
  // Provider risk copy can claim vocal presence is undetermined while the same
  // report's page 3 carries measured, cue-backed vocal-like activity. Reconcile
  // that contradiction only when persisted cue evidence exists; never invent a
