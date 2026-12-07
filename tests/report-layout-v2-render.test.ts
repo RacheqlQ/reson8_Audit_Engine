@@ -791,8 +791,8 @@ describe("reader-facing A&R report editorial standard", () => {
       vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 8, ...testCueEvidence }],
     };
     const summary = buildVocalCadenceSummaryLine(input);
-    expect(summary).toContain("Vocal-range activity detected across 84.2% of the recording");
-    expect(summary).toContain("Confirm human-vocal identity by listening");
+    expect(summary).toContain("Voice-like signal cues span 84.2% of analyzed windows");
+    expect(summary).toContain("does not establish human-voice identity");
     expect(summary).not.toMatch(/PROVISIONAL|UNVERIFIED|unconfirmed|MIXED-MASTER ONLY|INFERRED/i);
   });
 
@@ -801,7 +801,7 @@ describe("reader-facing A&R report editorial standard", () => {
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
-    expect(positioning).toContain("Campaign platform: Human Nature — The Timeless Pop & R&B Story.");
+    expect(positioning).toContain("Proposed A&R lane to test: Pop");\n    expect(positioning).not.toContain("Campaign platform:");
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
 });
@@ -1947,5 +1947,38 @@ describe("comparable-lane genre evidence guard", () => {
       sonicDna: {},
     } as any;
     expect(reportV2Render.buildGenreReconciliationDisclosure(input)).toBe("");
+  });
+});
+
+
+describe("report evidence consistency safeguards", () => {
+  it("prints a provisional section label without turning a heuristic score into confidence or similarity percentages", () => {
+    const label=reportV2Render.formatArrangementGuideLabel({label:"Chorus 1",confidence:.82,similarityScore:1,status:"PROVISIONAL"});
+    expect(label).toBe("Chorus 1 · provisional");
+    expect(label).not.toMatch(/82%|100%|similarity/i);
+  });
+
+  it("describes a matched recording identity separately from unresolved release-date variants", () => {
+    const input={evidence:{isrc:"USSM19902992",reconciliation:{reconciledFields:["artist","title","isrc"],conflicts:[],releaseContextDifferences:[{field:"releaseDate",values:["1982-11-30","1982-11-29"]}]}},sonicDna:{}} as any;
+    const summary=reportV2Render.buildIdentityReconciliationSummary(input);
+    expect(summary).toMatch(/core recording identity is matched/i);
+    expect(summary).toMatch(/release-date variant/i);
+    expect(summary).not.toMatch(/identity conflicts remain blocking/i);
+  });
+
+  it("recognizes matched-across-sources ISRC evidence on the campaign page", () => {
+    const input={evidence:{isrc:"USSM19902992",reconciliation:{reconciledFields:["isrc"],conflicts:[]}},sonicDna:{}} as any;
+    expect(reportV2Render.buildCampaignIdentityCoverageLine(input)).toMatch(/matched recording identifier is present/i);
+  });
+
+  it("replaces a bare Wikipedia placeholder with actionable industry guidance", () => {
+    const input={evidence:{dspLink:"https://example.com/track"},assessment:{promotionPlan:{industryPractice:"Wikipedia."}},sonicDna:{}} as any;
+    const copy=reportV2Render.buildIndustryPracticeCopy(input);
+    expect(copy).toMatch(/metadata|rights|baseline/i);
+    expect(copy).not.toMatch(/wikipedia|https?:\/\//i);
+  });
+
+  it("removes duplicated adjacent words in reader-facing PDF copy", () => {
+    expect(normalizePdfText("Release date and catalogue identity are pending source source review.")).toBe("Release date and catalogue identity are pending source review.");
   });
 });
