@@ -2012,3 +2012,23 @@ describe("public report status language", () => {
     expect(loudness?.value).not.toMatch(/^NOT ANALYSED/);
   });
 
+describe("v2 transition energy retention bounds", () => {
+  it("caps retention ratios at 1.0 while preserving the signed energy change", () => {
+    const points = [
+      { timeSeconds: 0, energy: 1 }, { timeSeconds: 1, energy: 1 },
+      { timeSeconds: 2, energy: 1 }, { timeSeconds: 3, energy: 1 },
+      { timeSeconds: 4, energy: 5 }, { timeSeconds: 5, energy: 5 },
+      { timeSeconds: 6, energy: 5 }, { timeSeconds: 7, energy: 5 },
+      { timeSeconds: 8, energy: 5 },
+    ];
+    const sections = [
+      { label: "Verse", startSeconds: 0, endSeconds: 4 },
+      { label: "Chorus", startSeconds: 4, endSeconds: 8 },
+    ];
+    const result = reportV2Render.calculateTransitionRetention(points, sections);
+    expect(result.transitions[0]?.retention).toBeLessThanOrEqual(1);
+    expect(result.transitions[0]?.energyChange).toBeGreaterThan(0);
+    expect(result.endRetention).toBeLessThanOrEqual(1);
+  });
+});
+
