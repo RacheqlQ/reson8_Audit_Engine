@@ -4,7 +4,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
+import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildCampaignIdentityDisclosure, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 describe("voting-backed confirmation and report consistency", () => {
@@ -71,7 +71,9 @@ describe("voting-backed confirmation and report consistency", () => {
     input.evidence.genre = "Afro-R&B";
     input.evidence.genreSource = null;
     const lines = buildPositioningLines(input).join(" ");
-    expect(lines).toContain("Recommended A&R lane: Afro-R&B");
+    expect(lines).toContain("Supplied genre tag: Afro-R&B");
+    expect(lines).not.toContain("Recommended A&R lane: Afro-R&B");
+    expect(lines).not.toContain("Campaign platform: Fixture Track");
     expect(lines).not.toContain("[working direction · platform source not supplied]");
     expect(sanitizePublicReportLine("Genre direction: Afro-R&B [working direction · platform source not supplied]"))
       .not.toContain("[working direction · platform source not supplied]");
@@ -271,3 +273,27 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(postResult.answers.slice(0, 4)).toEqual(preResult.answers.slice(0, 4));
   });
 });
+
+  it("does not describe a source-matched recording code as missing from catalogue coverage", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
+    input.evidence.sources = ["tidal", "musicbrainz"];
+    input.evidence.sourceProviders = ["tidal", "musicbrainz"];
+    input.evidence.artist = "Michael Jackson";
+    input.evidence.title = "Human Nature";
+    input.evidence.album = "Thriller";
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.isrc = "USSM19902992";
+    input.evidence.upc = "07464381152";
+    input.evidence.label = "Sony Music";
+    input.evidence.fieldProvenance = {
+      artist: "tidal", title: "tidal", album: "tidal", releaseDate: "tidal",
+      isrc: "musicbrainz", upc: "tidal", label: "tidal",
+    };
+    input.evidence.reconciliation = {
+      reconciledFields: ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"],
+      conflicts: [],
+    };
+    expect(buildCampaignIdentityDisclosure(input)).toBe("");
+  });
+
