@@ -1984,3 +1984,18 @@ describe("public report status language", () => {
   });
 });
 
+  it("preserves neutral canonical display labels when the semantic role abstains", () => {
+    const sections = normalizeArrangementSections([{
+      label: "Section",
+      displayLabel: "Section 2",
+      startSeconds: 12,
+      endSeconds: 24,
+      ruleFired: "LOW_SEMANTIC_CONFIDENCE",
+      reason: "A boundary was measured but a musical role was not assigned.",
+      confidence: 0.35,
+      status: "ABSTAINED",
+    }]);
+    expect(sections).toHaveLength(1);
+    expect(sections[0]?.label).toBe("Section 2");
+  });
+
