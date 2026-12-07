@@ -2367,8 +2367,8 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    ? "Energy: whole-master RMS is relative to this recording, not LUFS, perceived emotion or quality."
    : "Energy: no timestamped whole-master RMS series was available for this chart.",
   presence!==null
-   ? "Vocal band: "+presence.toFixed(1)+"% activity in 70–500 Hz; mixed-master harmonics may be instrumental."
-   : "Vocal band: no reportable 70–500 Hz activity coverage was available.",
+   ? "Mixed-master 70–500 Hz cue-band activity: "+presence.toFixed(1)+"% of analyzed windows; harmonics may be instrumental."
+   : "Mixed-master cue-band coverage was not available.",
   pitch!==null
    ? "Register: "+pitch.toFixed(1)+" Hz is a candidate pitch estimate, not proof of singer identity."
    : "Register: no reportable median pitch estimate was available."
