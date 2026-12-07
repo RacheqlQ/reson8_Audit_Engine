@@ -1288,8 +1288,8 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const hasCanonicalModel=typeof canonicalModel.status==="string";
  const canonicalCoverage=finite(canonicalSummary.coverageRatio)&&canonicalSummary.coverageRatio>=0&&canonicalSummary.coverageRatio<=1
   ?Number(canonicalSummary.coverageRatio)*100:null;
- const cueEvidenceAvailable=hasCanonicalModel?canonicalModel.status!=="UNAVAILABLE"&&canonicalCoverage!==null
-  :hasPersistedVocalCueEvidence(analysis)||(finite(analysis.vocalPresencePct)&&arr(analysis.vocalActivityIntervals).length>0);
+ const cueEvidenceAvailable=(hasCanonicalModel&&canonicalModel.status!=="UNAVAILABLE"&&canonicalCoverage!==null)||
+  hasPersistedVocalCueEvidence(analysis)||(finite(analysis.vocalPresencePct)&&arr(analysis.vocalActivityIntervals).length>0);
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))&&!cueEvidenceAvailable)
   return "MASTER AUDIO NOT SUPPLIED: mixed-master voice-like cues, register and arrangement metrics are unavailable.";
  const stemAssistedConfirmed=analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED";
