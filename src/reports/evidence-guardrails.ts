@@ -652,10 +652,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }
   if (zeroConfidence) {
     if (typeof mutable.executiveSummary === "string") {
-      mutable.executiveSummary = "The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and human review.";
+      mutable.executiveSummary = "The supplied evidence is insufficient; track-specific conclusions are withheld pending source reconciliation and rights checks. Machine-derived audio observations remain provisional.";
     }
     if (typeof mutable.creativeIdentity === "string") {
-      mutable.creativeIdentity = "Creative identity is unconfirmed because the supplied evidence is insufficient. Do not assign a genre, mood, vocal identity or audience position until source reconciliation and a human listening review are complete.";
+      mutable.creativeIdentity = "Creative identity is unconfirmed because the supplied evidence is insufficient. Do not assign a genre, mood, vocal identity or audience position until source reconciliation is complete; machine-only audio cues remain provisional.";
     }
     mutable.strengths = [];
     if (Array.isArray(mutable.risks)) {
@@ -677,7 +677,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
         case "releaseReadiness":
           return "Not scored: a release-readiness rating requires verified rights, delivery, release status and master approval."
         default:
-          return "Not scored: the available evidence cannot support a numeric rating for this dimension; complete the listed evidence and human-review steps before assigning a score.";
+          return "Not scored: the available evidence cannot support a numeric rating for this dimension; complete the listed source and rights checks before assigning a score.";
       }
     };
     if (!mutable.scorecard || typeof mutable.scorecard !== "object" || Array.isArray(mutable.scorecard)) {
@@ -714,24 +714,24 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (mutable.aAndRPositioning) {
       mutable.aAndRPositioning.primaryLane = "Unconfirmed — supporting evidence is incomplete";
       mutable.aAndRPositioning.adjacentLanes = [];
-      mutable.aAndRPositioning.rationale = "No track-specific genre or lane verdict is issued because supporting evidence is incomplete. Complete source reconciliation and a human listening review before assigning positioning.";
+      mutable.aAndRPositioning.rationale = "No track-specific genre or lane verdict is issued because supporting evidence is incomplete. Keep positioning provisional until source-backed identity and genre records are reconciled.";
     }
     if (typeof mutable.laneHypothesis === "string") {
-      mutable.laneHypothesis = "No comparable-lane hypothesis is issued because supporting evidence is incomplete. Verify identity and complete a human listening review before selecting references.";
+      mutable.laneHypothesis = "No comparable-lane hypothesis is issued because supporting evidence is incomplete. Reconcile identity and source-backed genre records before selecting references.";
     }
     if (mutable.releaseStrategy) {
-      mutable.releaseStrategy.recommendation = "No track-specific release recommendation is issued because supporting evidence is incomplete. Verify the recording identity, complete a human listening review, and obtain source-attributed release and audience evidence before selecting a release lane or campaign.";
+      mutable.releaseStrategy.recommendation = "No track-specific release recommendation is issued because supporting evidence is incomplete. Verify the recording identity and obtain source-attributed release and audience evidence before selecting a release lane or campaign.";
       mutable.releaseStrategy.priorities = [
         "Verify artist, title, release version and ISRC against an authoritative DSP or distributor source.",
-        "Complete a human listening review covering hook recall, arrangement, vocal presence, mix translation and creative differentiation.",
+        "Treat machine-provisional hook, voice-like and section observations as navigation hypotheses; do not infer hook recall, vocal identity, mix translation or creative differentiation from signal metrics alone.",
         "Confirm rights ownership, release status, master approval and distributor delivery with the rights holder.",
         "Collect source-attributed audience and campaign baselines with a defined reporting period before recommending spend."
       ];
     }
     if (mutable.promotionPlan) {
-      mutable.promotionPlan.preRelease = "No track-specific pre-release campaign is recommended until identity, genre, vocal status and release readiness have been verified.";
+      mutable.promotionPlan.preRelease = "No track-specific pre-release campaign is recommended until identity, source-backed genre context, rights and release readiness have been established; mixed-master voice-like cues remain provisional.";
       mutable.promotionPlan.releaseWindow = "No release window is recommended from the current evidence. Confirm the release date, distributor lead time, rights clearance and campaign capacity first.";
-      mutable.promotionPlan.postRelease = "No track-specific post-release sequence is recommended until the release is live and source-attributed performance data can establish a baseline.";
+      mutable.promotionPlan.postRelease = "A DSP destination was supplied. Confirm current catalogue availability, recording version and release date; complete rights and approved-master checks; then set a dated baseline from authenticated platform reporting before testing catalogue reactivation assets. No performance outcome is assumed.";
       mutable.promotionPlan.pitchingAngles = ["No track-specific pitching angle is approved until artist, title, recording version and identifiers are aligned across source records and rights status is established."];
       mutable.promotionPlan.playlistCategories = ["Use only DSP playlist candidates returned from verified genre and adjacent-lane searches."];
       mutable.promotionPlan.contentIdeas = ["Prepare a visual asset only after the artist confirms the creative identity and intended audience."];
