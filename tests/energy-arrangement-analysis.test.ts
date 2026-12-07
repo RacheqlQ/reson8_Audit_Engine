@@ -161,7 +161,7 @@ describe("energy-first arrangement analysis", () => {
     expect(result.transitions.every(item => item.fromSectionId.startsWith("S") &&
       item.toSectionId.startsWith("S") && Number.isFinite(item.energyDeltaDb) &&
       item.noveltyScore >= 0 && item.noveltyScore <= 1)).toBe(true);
-    expect(result.sections.every(section => section.confidence >= 0.25 && section.confidence <= 0.82)).toBe(true);
+    expect(result.sections.every(section => section.confidence >= 0.25 && section.confidence <= 0.82)).toBe(true);\n    expect(result.sections.every(section => section.similarityScore === null)).toBe(true);
     expect(result.sections.every(section =>
       Number.isFinite(section.meanRmsDbfs) &&
       section.relativeEnergy >= 0 && section.relativeEnergy <= 1 &&
