@@ -205,6 +205,19 @@ labelling, the three-listener panel, MSAF boundaries and the coordinator. A
 failure on one track is logged and does not stop the others. MSAF runs from the
 private local venv; no weights, audio or credentials are committed.
 
+Non-circular validation on synthetic signals (construction spec is the ground
+truth; **not** human accuracy and not a substitute for the human benchmark):
+
+```bash
+python scripts/arrangement-models/synthetic_fixture_generator.py \
+  --spec pop --output-dir ./private-reference/synthetic
+
+python scripts/arrangement-models/validate_synthetic_ground_truth.py \
+  --ground-truth ./private-reference/synthetic/synthetic-pop__ground-truth.json \
+  --predictions ./private-reference/synthetic/synthetic-pop__simulated-review.json \
+  --output ./private-reference/synthetic/synthetic-pop__validation.json
+```
+
 Benchmarking requires a human-approved corpus:
 
 ```bash

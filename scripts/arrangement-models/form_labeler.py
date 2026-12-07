@@ -172,9 +172,6 @@ def pop_labels(segments, groups, duration, forced):
     durations = [s["endSeconds"] - s["startSeconds"] for s in segments]
     median_duration = percentile(durations, 0.5)
     repeated = {group: entry for group, entry in groups.items() if entry["count"] >= 2}
-    ranked = sorted(repeated.items(), key=lambda item: item[1]["salience"], reverse=True)
-    chorus_group = ranked[0][0] if ranked else None
-    verse_groups = [group for group, _ in ranked[1:]]
     total = max(1e-6, duration)
 
     def confidence_for(value):
@@ -182,16 +179,22 @@ def pop_labels(segments, groups, duration, forced):
             return "very_low"
         return value
 
-    # Intro / outro: positional and short. A bookend group — material that occurs
-    # only at the very start and/or very end — is framing material even though it
-    # recurs, which is common when an outro restates the intro.
     group_positions = {}
     for index, segment in enumerate(segments):
         group_positions.setdefault(segment["repetitionGroup"], []).append(index)
 
+    # Intro / outro: positional and short. A bookend group — material that occurs
+    # only at the very start and/or very end — is framing material even though it
+    # recurs, which is common when an outro restates the intro. Such a group must
+    # not compete for "chorus": it is not an interior recurring section.
     def bookend_only(group):
         positions = group_positions.get(group, [])
         return bool(positions) and all(p == 0 or p == len(segments) - 1 for p in positions)
+
+    interior_repeated = {group: entry for group, entry in repeated.items() if not bookend_only(group)}
+    ranked = sorted(interior_repeated.items(), key=lambda item: item[1]["salience"], reverse=True)
+    chorus_group = ranked[0][0] if ranked else None
+    verse_groups = [group for group, _ in ranked[1:]]
 
     first, last = segments[0], segments[-1]
     first_is_frame = first["repetitionCount"] == 1 or bookend_only(first["repetitionGroup"])
@@ -224,7 +227,10 @@ def pop_labels(segments, groups, duration, forced):
     for index in range(1, len(segments)):
         if labels[index] and labels[index][0] == "chorus":
             previous = index - 1
-            if labels[previous] is None and durations[previous] < median_duration:
+            # A pre-chorus is a short approach, not merely any segment shorter
+            # than the median: a full-length bridge before the final chorus is
+            # a bridge, not a pre-chorus.
+            if labels[previous] is None and durations[previous] <= 0.6 * median_duration:
                 labels[previous] = ("pre_chorus", confidence_for("low"),
                                     "Short segment immediately preceding a chorus.")
 

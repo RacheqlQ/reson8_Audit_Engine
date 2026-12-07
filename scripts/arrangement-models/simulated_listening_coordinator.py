@@ -35,6 +35,21 @@ except ImportError:  # pragma: no cover - defensive for module-style imports
 
 
 BOUNDARY_TOLERANCE_SECONDS = 2.0
+# At section scale a 2 s cluster tolerance is tighter than our own 8-20 s
+# spacing, so two detectors can report the same section 3 s apart and be scored
+# as rivals. Merge candidates at 3 s before ranking; per-boundary concurrence
+# still uses the stricter +/-2 s rule.
+SECTION_CLUSTER_TOLERANCE_SECONDS = 3.0
+
+
+def cluster_candidates(times, tolerance=SECTION_CLUSTER_TOLERANCE_SECONDS):
+    clusters = []
+    for time in times:
+        if clusters and time - clusters[-1][-1] <= tolerance:
+            clusters[-1].append(time)
+        else:
+            clusters.append([time])
+    return [sum(cluster) / len(cluster) for cluster in clusters]
 
 
 def support_count(time, sources, duration):
@@ -54,7 +69,7 @@ def select_section_boundaries(boundaries, sources, duration):
     neighbour, and every surviving boundary keeps its concurrence value.
     """
     gap = section_gap(duration)
-    interior = [time for time in boundaries if 0.0 < time < duration]
+    interior = cluster_candidates([time for time in boundaries if 0.0 < time < duration])
     ranked = sorted(interior, key=lambda time: (-support_count(time, sources, duration), time))
     kept = []
     for time in ranked:
@@ -159,7 +174,11 @@ def main():
         msaf = json.loads(args.msaf_boundaries.read_text(encoding="utf-8"))
 
     sources = source_boundaries(predictions, msaf, structural, duration)
-    raw_boundaries = cluster_boundaries(predictions, duration)
+    # Every source's boundaries must be a candidate, not just the panels'. The
+    # structural detector and MSAF were previously used only for support
+    # scoring, so their section boundaries could never be selected.
+    candidate_times = sorted({time for times in sources.values() for time in times if 0 < time < duration})
+    raw_boundaries = [0.0] + candidate_times + [duration]
     boundaries = select_section_boundaries(raw_boundaries, sources, duration)
     form_segments = form.get("segments", []) if form else []
     structural_segments = structural.get("segments", []) if structural else []
