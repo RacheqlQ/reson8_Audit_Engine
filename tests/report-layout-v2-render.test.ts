@@ -33,6 +33,14 @@ describe("human-vocal report confirmation provenance", () => {
     }, true)).toBe("MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL");
   });
 
+  it("does not display a detected cue badge when mixed-master coverage is zero", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "MIXED_MASTER_ONLY",
+      vocalConfidenceStatus: "PROVISIONAL",
+      vocalPresencePct: 0,
+    }, true)).toBe("NO VOICE-LIKE CUES RETAINED");
+  });
+
   it("does not report vocal confirmation when no master audio was supplied", () => {
     expect(buildVocalConfirmationLabel({
       analysisMode: "STEM_ASSISTED",
