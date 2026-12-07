@@ -438,7 +438,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
   {label:"TONAL RESOLUTION DIAGNOSTICS",value:hasAudio&&tonalReasonText?tonalReasonText:null},
   {label:"TONAL WINDOW CONSENSUS",value:hasAudio&&typeof tonalResolution.windowAgreement==="number"?"Window agreement "+(tonalResolution.windowAgreement*100).toFixed(0)+"%; bootstrap share "+(typeof tonalResolution.bootstrapShare==="number"?(tonalResolution.bootstrapShare*100).toFixed(0)+"%":"not available"):null},
   {label:"KEY WINDOW CONSENSUS",value:hasAudio?windowConsensusSummary(harmonic.windowConsensus,harmonic.independentEstimator):null},
-  {label:"TUNING WINDOW LIMITATION",value:hasAudio&&hasMultipleTuningWindows(s)?"More than one tuning window was detected; a single tuning reference is not confirmed.":null},
+  {label:"TUNING WINDOW LIMITATION",value:hasAudio&&hasMultipleTuningWindows(s)?"Multiple tuning windows; no single tuning reference confirmed.":null},
   {label:"KEY CANDIDATE REASON",value:hasAudio&&!keyReliable?(tonalReasonText||"A single song key could not be confirmed from the supplied recording."):null},
  ...(tuningOffsetReportable?[{label:"TUNING OFFSET CANDIDATE CENTS",value:metric(s?.keyTuningCents,0)+" (multiple tonal windows; provisional)"}]:[]),
   {label:"INTEGRATED LOUDNESS LUFS",value:hasAudio?metric(s?.loudnessLufs,1):null},
@@ -646,6 +646,7 @@ function sections(i:AuditReportInput):Section[]{
  const vocalAnalysisPerformed=Boolean(vocalFeatures&&["analyzed","measured","completed"].includes(vocalStatus));
  const sonicDnaBody: string[] = [];
  if (hasAudio) {
+  if (hasMultipleTuningWindows(s)) sonicDnaBody.push("More than one tuning window was detected; a single tuning reference is not confirmed.");
   sonicDnaBody.push(e.fixture ? "FIXTURE VALUES — synthetic audio-profile test data" : "The Sonic DNA dashboard separates confirmed measurements from provisional findings and unavailable results. Only supported measurements are presented as confirmed.");
   sonicDnaBody.push(audioGenre.status==="PROVISIONAL"&&audioGenrePrimary
    ? "Audio-only genre hypothesis: "+audioGenrePrimary+" (provisional broad-family inference; heuristic compatibility score "+text(audioGenre.confidence)+"/100, not a calibrated probability). Supporting acoustic evidence: "+(audioGenreEvidence.join("; ")||"not recorded")+". DSP-matched genre evidence, when available, remains the primary metadata source."
