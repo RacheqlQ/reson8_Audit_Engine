@@ -340,8 +340,8 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const energyDisplay = loudnessMetrics.length
     ? loudnessMetrics.join(" · ") + (energyValue === null ? "" : " · Energy index " + Number(energyValue).toFixed(1))
     : energyValue === null ? null : energyValue;
-  const pageArrangement = record(record(input.vocalAndSectionPageData).arrangementAnalysis);
-  const audioArrangement = record(record(audio?.vocalArrangementAnalysis).arrangementAnalysis);
+  const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
+  const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
   const canonicalSections = Array.isArray(pageArrangement.sections) && pageArrangement.sections.length
     ? pageArrangement.sections
     : Array.isArray(audioArrangement.sections) && audioArrangement.sections.length
