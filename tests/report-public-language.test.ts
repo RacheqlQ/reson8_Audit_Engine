@@ -16,9 +16,11 @@ describe("public report language", () => {
   });
 
 
-  it("replaces stale unverified wording with a clear confirmation state", () => {
+  it("replaces stale verification and cross-check wording with direct reader language", () => {
     expect(sanitizePublicReportLine("Rights clearance remains unverified; release identity is unverified."))
       .toBe("Rights clearance remains pending; release identity is pending.");
+    expect(sanitizePublicReportLine("A cross-checked recording identifier is present and source-backed."))
+      .toBe("A matched recording identifier is present and source-backed.");
   });
 
 
