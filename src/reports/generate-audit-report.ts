@@ -302,7 +302,15 @@ function professionalEvidenceLanguage(value:string):string {
   .replace(/\bverification\b/gi,"review")
   .replace(/\breconciled\b/gi,"matched")
   .replace(/\breconciliation\b/gi,"source review")
-  .replace(/\bcross-checked\b/gi,"matched");
+  .replace(/\bcross-checked\b/gi,"matched")
+  // Final public-copy guard for arbitrary model-supplied prose.
+  .replace(/\bunverified\b/gi,"pending source review")
+  .replace(/\bverified\b/gi,"supported by the supplied source")
+  .replace(/\bnot reconciled\b/gi,"not yet matched across sources")
+  .replace(/\breconciled\b/gi,"matched across sources")
+  .replace(/\breconciliation\b/gi,"source matching")
+  .replace(/\bcross-checked\b/gi,"matched against another source")
+  .replace(/\bverification\b/gi,"source review");
 }
 function executiveDiagnosticMessage(code:string,message:string,metricName?:string):string {
  const known:Record<string,string>={
