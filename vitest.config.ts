@@ -8,10 +8,12 @@ export default defineConfig({
     // simultaneously spawned workers on hosted CI runners. This preserves
     // the normal per-test timeout and all assertions.
     maxWorkers: 4,
-    // Several fixtures analyse minutes of PCM synchronously in-process, which
-    // routinely exceeds the 5 s default on slower runners. The timeout guards
-    // against hangs only; every assertion still runs.
-    testTimeout: 30_000,
-    hookTimeout: 30_000,
+    // Several fixtures analyse minutes of PCM synchronously in-process and
+    // render multi-page PDFs. On a 4-CPU local runner the two heaviest files
+    // need up to ~25 s each when isolated and exceeded the 30 s guard under
+    // full-suite worker contention. This guard only prevents hangs; every
+    // assertion still runs unchanged.
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
   },
 });
