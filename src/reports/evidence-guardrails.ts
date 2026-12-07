@@ -731,7 +731,10 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     if (mutable.promotionPlan) {
       mutable.promotionPlan.preRelease = "No track-specific pre-release campaign is recommended until identity, source-backed genre context, rights and release readiness have been established; mixed-master voice-like cues remain provisional.";
       mutable.promotionPlan.releaseWindow = "No release window is recommended from the current evidence. Confirm the release date, distributor lead time, rights clearance and campaign capacity first.";
-      mutable.promotionPlan.postRelease = "A DSP destination was supplied. Confirm current catalogue availability, recording version and release date; complete rights and approved-master checks; then set a dated baseline from authenticated platform reporting before testing catalogue reactivation assets. No performance outcome is assumed.";
+      const hasDspDestination=[evidence.dspLink,evidence.dspUrl,evidence.platformUrl].some(value=>typeof value==="string"&&value.trim().length>0);
+      mutable.promotionPlan.postRelease = hasDspDestination
+        ? "A DSP destination was supplied. Confirm current catalogue availability, recording version and release date; complete rights and approved-master checks; then set a dated baseline from authenticated platform reporting before testing catalogue reactivation assets. No performance outcome is assumed."
+        : "No DSP destination was supplied. Prepare distributor delivery, rights and approved assets; establish a dated platform baseline only after the release is live.";
       mutable.promotionPlan.pitchingAngles = ["No track-specific pitching angle is approved until artist, title, recording version and identifiers are aligned across source records and rights status is established."];
       mutable.promotionPlan.playlistCategories = ["Use only DSP playlist candidates returned from verified genre and adjacent-lane searches."];
       mutable.promotionPlan.contentIdeas = ["Prepare a visual asset only after the artist confirms the creative identity and intended audience."];
