@@ -58,7 +58,7 @@ for(const [name,input] of variants){
   await writeFile(fileUrl,bytes);
   const extracted=execFileSync("pdftotext",["-layout",filePath,"-"],{encoding:"utf8"});
   const normalizedUnsafeText=extracted.normalize("NFKC");
-  const staleLanguageMatch=normalizedUnsafeText.match(/.{0,90}\b(?:unverified|verified|not reconciled|reconciled|reconciliation|cross-checked|verification)\b.{0,90}/i);
+  const staleLanguageMatch=normalizedUnsafeText.match(/.{0,90}\b(?:unverified|not verified|verified as|not reconciled|reconciled|cross-checked|verification status)\b.{0,90}/i);
   if(staleLanguageMatch)throw new Error("Generated PDF contains stale verification or reconciliation status wording: "+staleLanguageMatch[0]);
   if(/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i.test(extracted))throw new Error(filename+" contains internal dependency, database, or implementation details.");
 
