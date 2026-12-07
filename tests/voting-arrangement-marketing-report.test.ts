@@ -94,7 +94,7 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(result.smartActions[2].specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
     expect(result.smartActions[2].measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
     expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
-    expect(result.smartActions[3].measurable).toMatch(/do not activate or scale/i);
+    expect(result.smartActions[3].measurable).toMatch(/final go \/ hold decision|do not report campaign outcomes/i);
   });
 
   it("builds a lane-aligned proposed arrangement and renders it without changing either report tier page count", async () => {
@@ -331,5 +331,6 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(intelligence.smartActions[2]?.measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
     expect(intelligence.swot.find(item => item.category === "Opportunities")?.items.join(" "))
       .toMatch(/only after recording identity, release version and genre lane are corroborated/i);
+    expect(intelligence.smartActions[3]?.measurable).toMatch(/final go \/ hold decision/i);
   });
 
