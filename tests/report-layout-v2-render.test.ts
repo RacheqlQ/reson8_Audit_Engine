@@ -1949,3 +1949,31 @@ describe("comparable-lane genre evidence guard", () => {
     expect(reportV2Render.buildGenreReconciliationDisclosure(input)).toBe("");
   });
 });
+
+describe("tempo and timeline display consistency", () => {
+  it("labels a provisional review-pulse reading as a candidate rather than not analysed", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.bpm = 93;
+    input.sonicDna.tempoCandidateBpm = 93;
+    input.sonicDna.tempoConfidence = 0.72;
+    input.sonicDna.rhythmFeatures = {
+      ...(input.sonicDna.rhythmFeatures ?? {}),
+      tempoVerdict: {
+        primary_candidate_bpm: 93,
+        octave_alternatives: [47, 186],
+        confirmation_status: "CANDIDATE",
+        prominence_score: 0.72,
+        reason_codes: ["OCTAVE_METRICAL_AMBIGUITY"],
+      },
+    };
+    const tempo = metricBlock(adaptReportV2(input), input).find(block => block.label === "TEMPO");
+    expect(tempo?.value).toContain("93 BPM");
+    expect(tempo?.confidence).toBe("CANDIDATE");
+  });
+
+  it("uses the same rounded second for timeline and section-guide timestamps", () => {
+    expect(formatSnapshotTime(36.6)).toBe(formatArrangementTimelineTime(36.6));
+    expect(formatSnapshotTime(36.6)).toBe("0:37");
+  });
+});
+
