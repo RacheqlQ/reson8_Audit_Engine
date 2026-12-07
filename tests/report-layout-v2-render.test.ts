@@ -1971,9 +1971,9 @@ describe("tempo and timeline display consistency", () => {
     expect(tempo?.confidence).toBe("CANDIDATE");
   });
 
-  it("uses the same rounded second for timeline and section-guide timestamps", () => {
-    expect(formatSnapshotTime(36.6)).toBe(formatArrangementTimelineTime(36.6));
-    expect(formatSnapshotTime(36.6)).toBe("0:37");
+  it("uses rounded section-boundary time while preserving floor-formatted vocal intervals", () => {
+    expect(formatArrangementTimelineTime(36.6)).toBe("0:37");
+    expect(formatSnapshotTime(36.6)).toBe("0:36");
   });
 });
 
