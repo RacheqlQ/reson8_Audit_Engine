@@ -439,6 +439,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
   {label:"TONAL WINDOW CONSENSUS",value:hasAudio&&typeof tonalResolution.windowAgreement==="number"?"Window agreement "+(tonalResolution.windowAgreement*100).toFixed(0)+"%; bootstrap share "+(typeof tonalResolution.bootstrapShare==="number"?(tonalResolution.bootstrapShare*100).toFixed(0)+"%":"not available"):null},
   {label:"KEY WINDOW CONSENSUS",value:hasAudio?windowConsensusSummary(harmonic.windowConsensus,harmonic.independentEstimator):null},
   {label:"KEY CANDIDATE REASON",value:hasAudio&&!keyReliable?(tonalReasonText||"A single song key could not be confirmed from the supplied recording."):null},
+  {label:"TUNING WINDOW LIMITATION",value:hasAudio&&hasMultipleTuningWindows(s)?"More than one tuning window was detected; a single tuning reference is not confirmed.":null},
  ...(tuningOffsetReportable?[{label:"TUNING OFFSET CANDIDATE CENTS",value:metric(s?.keyTuningCents,0)+" (multiple tonal windows; provisional)"}]:[]),
   {label:"INTEGRATED LOUDNESS LUFS",value:hasAudio?metric(s?.loudnessLufs,1):null},
   {label:"LOUDNESS RANGE LRA",value:hasAudio?metric(s?.loudnessRangeLu,1):null},
