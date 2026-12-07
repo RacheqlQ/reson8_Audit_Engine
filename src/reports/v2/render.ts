@@ -1733,6 +1733,20 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
 }
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
+ const campaignIntelligence=buildArIntelligence(input),campaignActions=campaignIntelligence.smartActions;
+ const campaignReady=Boolean(campaignActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+ const rawPromotion=rec(a.promotionPlan);
+ const promotionPlan=campaignReady?rawPromotion:{
+  ...rawPromotion,
+  postRelease:"Research-only post-release work: verify the supplied DSP destination and recording identity; do not pitch or activate a campaign until release-version, rights and genre evidence are confirmed.",
+  contentIdeas:[
+   "Prepare an asset and rights checklist; do not publish track-specific history, lyrics or archival imagery until recording identity and usage rights are confirmed.",
+   "Select an excerpt only after a human listening review confirms the hook and its timestamps.",
+   "Document source-backed artwork, credits and release metadata before proposing catalogue presentation changes."
+  ],
+  pitchingAngles:["Do not issue track-specific pitches until recording identity, release version, genre lane and a human-reviewed excerpt are approved."],
+  industryPractice:"Verify current platform submission guidance, eligibility and intake routes only after the recording identity, rights and musical lane are supported."
+ };
  const notesContext=buildArNotesDecisionContext(input);
  const pages:PageSpec[]=[
   {title:"Cover and verdict",kind:"cover",blocks:metricBlock(data,input),lines:[
@@ -1761,15 +1775,15 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
    ...buildCommercialStrategyLines(input).slice(2,3),
-   "General guidance: "+str(rec(a.promotionPlan).industryPractice,"Verify current platform submission guidance, eligibility and intake routes before pitching."),
-   ...(arr(rec(a.promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(rec(a.promotionPlan).contentIdeas).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
-   ...(arr(rec(a.promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).length?["Playlist categories to investigate: "+arr(rec(a.promotionPlan).playlistCategories).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
+   "General guidance: "+str(promotionPlan.industryPractice,"Verify current platform submission guidance, eligibility and intake routes before pitching."),
+   ...(arr(promotionPlan.contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(promotionPlan.contentIdeas).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
+   ...(arr(promotionPlan.playlistCategories).map(v=>str(v,"")).filter(Boolean).length?["Playlist categories to investigate: "+arr(promotionPlan.playlistCategories).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
    ...buildPlaylistProviderStatusLines(input),
    ...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])
   ]},
  ];
  if(tier==="full"){
-  const rawAssessment=rec(input.assessment),promotion=rec(a.promotionPlan??rawAssessment.promotionPlan),execution=rec(a.executionPlan??rawAssessment.executionPlan);
+  const rawAssessment=rec(input.assessment),promotion=promotionPlan,execution=rec(a.executionPlan??rawAssessment.executionPlan);
   const releaseStatus=buildReleaseDateStatus(input),campaignLabels=buildReleaseCampaignLabels(input);
   const isPostRelease=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE";
   const paragraph=(label:string,value:unknown,fallback=""):Block=>{
@@ -1799,10 +1813,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    const historicalLabel=/historical; already passed/i.test(label)?label:label+" (historical; already passed)";
    return isPostRelease?{label:historicalLabel,value:"Historical context only; this is not an upcoming campaign action. "+block.value}:block;
   };
-  const campaignActions=buildArIntelligence(input).smartActions;
-  const campaignReady=Boolean(campaignActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   const days90Text=str(execution.days90,"");
-  const days90Plan=normalizeTempoKeyCopy(/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
+  const days90Plan=normalizeTempoKeyCopy(!campaignReady||/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
+  const days60Plan=campaignReady?execution.days60:[campaignActions[2]?.specific,campaignActions[2]?.measurable].filter(Boolean).join(" ");
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
@@ -1866,7 +1879,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
     postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
-    postReleasePhase(campaignLabels.days3160,execution.days60,executionFallback("run a controlled post-release reactivation with approved short-form excerpts, follow up on curator responses, refresh visual assets and record only source-attributed platform and campaign observations")),
+    postReleasePhase(campaignLabels.days3160,days60Plan,executionFallback("complete identity, rights, genre and listening-review gates; keep curator pitching and creator activation on hold until the go decision is documented")),
     postReleasePhase(campaignLabels.days6190,days90Plan,buildDays6190Plan(input)),
  
    ],kind:"narrative"}
