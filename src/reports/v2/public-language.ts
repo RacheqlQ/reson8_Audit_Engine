@@ -24,7 +24,7 @@ export function sanitizePublicReportLine(value: string): string {
   if (/\b(?:postgres(?:ql)?:\/\/|redis:\/\/|mysql:\/\/|mongodb(?:\+srv)?:\/\/|Bearer\s+[A-Za-z0-9._~+/-]{12,})/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
   if (/wikipedia\.org|\bwikipedia\b/i.test(line)) return "";
-  if (/\bHTTP\s+\d{3}\b/i.test(line)) return "A music-platform search could not be completed.";
+  if (/\bHTTP\s+\d{3}\b|credentials? (?:are|is) not configured|platform connection needs attention|connection needs authorization|authorization required/i.test(line)) return "A music-platform search could not be completed.";
   // Provider exceptions can contain endpoint URLs, account diagnostics and raw
   // response bodies. Keep the public report useful without exposing internals.
   if (/\b(?:API returned HTTP \d{3}|HTTP \d{3} (?:Forbidden|Unauthorized)|(?:Spotify|TIDAL|Apple Music|Deezer) message:|provider response body:|request failed with HTTP \d{3})\b/i.test(line) ||
