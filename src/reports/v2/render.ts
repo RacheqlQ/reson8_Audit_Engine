@@ -167,7 +167,7 @@ export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio
   return "MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL";
  if(analysis.vocalConfidenceStatus==="NOT_CALCULATED"||analysis.analysisMode==="NOT_RUN")
   return "VOCAL READING UNAVAILABLE";
- return "LISTENING REVIEW REQUIRED";
+ return "VOICE-LIKE READING UNAVAILABLE";
 }
 export function normalizeVocalPhrases(values:unknown[],sections:Array<Record<string,unknown>>,mergeGapSeconds=0.4):Array<{startSeconds:number;endSeconds:number;cueContributions?:Record<string,number>;ruleFired?:string}>{
  const source=values.map(value=>rec(value))
@@ -762,13 +762,10 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  }):[];
  const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
  const assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),lane=str(evidence.genre,str(position.primaryLane,"unassigned lane"));
- const tempoValue=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null;
- const tempo=tempoValue===null?"tempo candidate not established":tempoValue.toFixed(1).replace(/\.0$/,"")+" BPM candidate";
- const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
- const rawCandidates=arr(tonal.candidates).length?arr(tonal.candidates):arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
- const candidates=rawCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity));
- const firstKey=rec(candidates[0]);
- const key=tonal.status==="CONFIRMED"&&tonal.tonic?String(tonal.tonic)+" "+String(tonal.mode??"")+" confirmed":firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":"key candidate not established";
+ const tempoLabel=buildCoverTempoLabel(data,input);
+ const tempo=tempoLabel==="Tempo pending"?"tempo pending":tempoLabel==="Not measured"?"tempo not measured":tempoLabel;
+ const keyLabel=buildCoverKeyLabel(input,data);
+ const key=keyLabel==="Key pending"?"key pending":keyLabel==="Not measured"?"key not measured":keyLabel;
  const orderedNames=sections.map(section=>section.label);
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
   originX:0,originY:0,scaleX:1,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
@@ -1184,13 +1181,18 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const candidates=arr(resolution.candidates).map(value=>rec(value))
   .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
   .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const thresholds=rec(resolution.thresholds);
- const closeReadings=resolution.status==="PROVISIONAL"&&candidates.length>1&&finite(resolution.runnerUpMargin)
-  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
+ const thresholds=rec(resolution.thresholds),reasonCodes=arr(resolution.reasonCodes).map(value=>str(value,""));
+ const lowConsensusReasons=new Set(["LOW_WINDOW_CONSENSUS","LOW_BOOTSTRAP_CONSENSUS","LOW_RUNNER_UP_MARGIN","RELATIVE_MAJOR_MINOR_AMBIGUITY","ADJACENT_FIFTHS_AMBIGUITY","INSUFFICIENT_TONAL_EVIDENCE"]);
+ const closeReadings=resolution.status==="PROVISIONAL"&&(
+  reasonCodes.some(code=>lowConsensusReasons.has(code))||
+  (finite(resolution.windowAgreement)&&Number(resolution.windowAgreement)<(finite(thresholds.minWindowAgreement)?Number(thresholds.minWindowAgreement):.7))||
+  (finite(resolution.bootstrapShare)&&Number(resolution.bootstrapShare)<(finite(thresholds.minBootstrapShare)?Number(thresholds.minBootstrapShare):.8))||
+  (finite(resolution.runnerUpMargin)&&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):.025))
+ );
  if(closeReadings)
   return [
-   "Competing key readings: "+candidates.slice(0,2).join("; ")+".",
-   "These readings are too close to assign one key.",
+   candidates.length?"Competing key readings: "+candidates.slice(0,4).join("; ")+".":"Tonal readings did not meet the consensus threshold.",
+   "These readings are too close or unstable to assign one key.",
    "Action: keep key metadata unset; these candidate readings do not support key-dependent processing or a definitive arrangement claim.",
    ...tuningLimitation
   ];
@@ -1311,7 +1313,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
  const canonicalIntervals=arr(canonicalSummary.intervals).map(value=>rec(value))
   .map(item=>({startSeconds:Number(item.startSeconds??item.startSec),endSeconds:Number(item.endSeconds??item.endSec)}))
   .filter(item=>Number.isFinite(item.startSeconds)&&Number.isFinite(item.endSeconds)&&item.endSeconds>item.startSeconds);
- const activeIntervals=canonicalIntervals.length?canonicalIntervals:signal.vocalActivityIntervals;
+ const activeIntervals=canonicalIntervals.length?normalizeVocalIntervals(canonicalIntervals,.25):signal.vocalActivityIntervals;
  const phraseLine=activeIntervals.length
   ?"Signal activity intervals ("+activeIntervals.length+"): "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join(" · ")+"."
   :"";
@@ -1538,7 +1540,7 @@ export function buildIndustryPracticeCopy(input:AuditReportInput):string{
   ?"Align artist, title, recording version, ISRC/UPC, label and credits across distributor and DSP records; verify rights and approved-master status before partner outreach; use dated platform reporting to set baselines and measure attributable campaign response."
   :"Before delivery, align artist, title, version, identifiers, credits, rights, approved master and artwork; use currently eligible platform submission routes; establish a dated performance baseline only after the release is live.";
 }
-export function formatArrangementGuideLabel(section:Record<string,unknown>):string{
+export function formatArrangementGuideLabel(section:{label?:unknown;status?:unknown;abstained?:unknown}):string{
  const label=str(section.label,"Section");
  const abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
  return label+" · "+(abstained?"role not assigned":"provisional");
@@ -2121,7 +2123,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const x=M,width=W-2*M,height=SNAPSHOT_VOCAL_MODULE_HEIGHT,bottom=top-height,pad=10,left=x+pad,right=x+width-pad,barWidth=right-left;
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
- page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
+ page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND MIXED-MASTER CUES",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
  const status=buildVocalConfirmationLabel(analysis,hasMasterAudio,rec(input.assessment).humanVocalReview);
  page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,5.2)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
  page.drawText(status,{x:x+pad+5,y:top-28.5,size:5.2,font:fonts.bold,color:C.white});
@@ -2216,7 +2218,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const legendTypes=[
   {type:"intro",label:"Intro"},{type:"verse",label:"Verse"},{type:"preChorus",label:"Pre-chorus"},
   {type:"chorus",label:"Chorus"},{type:"bridge",label:"Bridge"},{type:"instrumental",label:"Instrumental/solo"},
-  {type:"breakdown",label:"Breakdown/drop"},{type:"outro",label:"Outro"},{type:"vocalActivity",label:"Vocal activity"}
+  {type:"breakdown",label:"Breakdown/drop"},{type:"outro",label:"Outro"},{type:"vocalActivity",label:"Voice-like cues"}
  ] as const;
  const presentTypes=new Set(sections.map(section=>sectionPaletteKey(String(section.label??"Section"))));
  if(intervals.length||bandProxyIntervals.length)presentTypes.add(SECTION_PALETTE.vocalActivity);
