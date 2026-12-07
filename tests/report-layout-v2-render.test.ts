@@ -29,6 +29,7 @@ describe("human-vocal report confirmation provenance", () => {
     expect(buildVocalConfirmationLabel({
       analysisMode: "MIXED_MASTER_ONLY",
       vocalConfidenceStatus: "PROVISIONAL",
+      vocalPresencePct: 84.2,
     }, true)).toBe("MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL");
   });
 
@@ -748,7 +749,7 @@ describe("v2 analysis provenance", () => {
 
 describe("v2 human-reviewed vocal confirmation", () => {
   it("separates user-reviewed human-vocal confirmation from provisional mixed-master detector status", () => {
-    const analysis = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL" };
+    const analysis = { analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL", vocalPresencePct: 84.2 };
     const review = { status: "CONFIRMED", scope: "human_vocal_presence", source: "USER_REVIEW" };
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true, review))
       .toBe("HUMAN VOCALS DETECTED · REVIEW CONFIRMED");
