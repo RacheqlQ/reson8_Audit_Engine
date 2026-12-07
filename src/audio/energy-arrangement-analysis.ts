@@ -306,9 +306,7 @@ export function analyzeEnergyFirstArrangement(
     if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
     if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
     if (repeats && segment.relativeEnergy < .72) scores.Verse = .57;
-    if (!first && !last && !repeats && segment.relativeEnergy >= .25 && segment.relativeEnergy < .68 && segment.slope < .08) scores.Verse = .56;
     if (repeats && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
-    if (!first && !last && !repeats && segment.relativeEnergy >= .78 && segment.slope >= -.05) scores.Chorus = .56;
     if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 && next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .62;
     if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
     if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .56;
@@ -355,7 +353,7 @@ export function analyzeEnergyFirstArrangement(
       recurrenceCluster: section.cluster, vocalLikeCoverage: Number(section.vocal.toFixed(3)),
       provisional: true, abstained: section.role === "Section",
       ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR",
-      confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: section.vector.length ? 1 : null,
+      confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: null,
       status: section.role === "Section" ? "ABSTAINED" : "PROVISIONAL",
       reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
         "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };

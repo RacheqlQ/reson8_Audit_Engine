@@ -231,3 +231,27 @@ describe("v2 read-only evidence adapters", () => {
   });
 
 });
+
+  it("uses canonical arrangement sections instead of a stale legacy structure array", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.structure = [
+      { label: "Verse 1", startSeconds: 0, endSeconds: 18 },
+      { label: "Chorus 1", startSeconds: 18, endSeconds: 36 },
+    ];
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [
+          { label: "Intro", displayLabel: "Intro", startSeconds: 0, endSeconds: 12, status: "PROVISIONAL" },
+          { label: "Section", displayLabel: "Section 2", startSeconds: 12, endSeconds: 36, status: "ABSTAINED", abstained: true },
+        ],
+      },
+    };
+
+    const data = adaptReportV2(input);
+    expect(data.structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual([
+      ["Intro", 0, 12],
+      ["Section 2", 12, 36],
+    ]);
+  });
+

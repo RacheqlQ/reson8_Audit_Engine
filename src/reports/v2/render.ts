@@ -467,7 +467,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
 }
 export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const audio=rec(input.sonicDna),evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,audio); const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??"")); const provenance=hasMasterAudio?"Measured from the uploaded recording":dspOnly?"Not measured — no uploaded master":"Not analysed",rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
- const tempoLabel=buildCoverTempoLabel(data,input); const tempoStatus=tempoLabel==="Not measured"?"NOT MEASURED":data.tempo.value!==null?"CONFIRMED":/CANDIDATE/i.test(tempoLabel)?"CANDIDATE":"NOT ANALYSED";
+ const tempoLabel=buildCoverTempoLabel(data,input); const tempoStatus=tempoLabel==="Not measured"?"NOT MEASURED":data.tempo.value!==null?"CONFIRMED":/(?:CANDIDATE|review pulse)/i.test(tempoLabel)?"CANDIDATE":"NOT ANALYSED";
  const tempoDisplayBase=tempoLabel==="Not determined"?(hasSubmittedMasterAudio(rec(input.evidence),audio)?"Not analysed":"Not measured"):tempoLabel;
  const tempoDisplay=tempoStatus==="CONFIRMED"?tempoDisplayBase+" · CONFIRMED":tempoDisplayBase; const resolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const keyRaw=buildCoverKeyLabel(input,data);
@@ -904,7 +904,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:10,depthOffset,ribbonDepth,terrainProfile:"valley"});
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:150,depthRows:6,depthOffset,ribbonDepth,terrainProfile:"valley"});
   const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
   for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
   // Painter's algorithm: rear depth rows first, then the front rows.
@@ -974,7 +974,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const a=project(start,0,0),b=project(end,0,0),swatch=C[sectionType(section.label) as keyof typeof C]??C.muted;
   page.drawRectangle({x:a.x,y:originY-15,width:Math.max(1,b.x-a.x),height:4,color:swatch,opacity:.95});
  }
- const labelItems=sections.map(section=>{
+ const contourLabelSections=sections.length>10
+  ?sections.filter((_,index)=>index%2===0||index===sections.length-1)
+  :sections;
+ const labelItems=contourLabelSections.map(section=>{
   const center=(section.startSeconds+section.endSeconds)/(2*duration);
   const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
   const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
@@ -1002,7 +1005,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.teal,opacity:.35,borderColor:C.teal,borderWidth:.8});
   page.drawText("Suggested section labels",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
  }
- page.drawText(normalizePdfText(model.provenance),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
+ page.drawText(normalizePdfText(model.provenance)+(sections.length>10?" · Selected section labels shown; complete guide on page 3.":""),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
  const sectionSummary=sections.length?sections.map(section=>section.label).join(" → "):"no reliable section labels were established";
  const explainer="FOR THIS TRACK ("+timeLabel(duration)+"): measured energy peaks near "+timeLabel(measuredPeak.timeSeconds??0)+". The pale terrain follows the uploaded master across the complete duration; ridge height is relative RMS energy. The darker contour, when present, connects the mean measured energy of the labelled sections ("+sectionSummary+"). Unlabelled spans remain unclassified; the proposed contour is not a genre template or an emotional judgement.";
@@ -1051,7 +1054,7 @@ function scoreChip(page:PDFPage,x:number,y:number,width:number,label:string,valu
  page.drawText(label.toUpperCase(),{x:x+24,y:y+28,size:6.5,font:fonts.bold,color:C.label});
  drawWrapped(page,readerFacingCopy(value),x+12,y+15,width-24,fonts.bold,8.2,color,10);
 }
-function readerFacingCopy(value:string):string{
+export function readerFacingCopy(value:string):string{
  return value
   .replace(/\bnot source-reconciled\b/gi,"pending")
   .replace(/\bindependent source reconciliation\b/gi,"independent source review")
@@ -1065,7 +1068,6 @@ function readerFacingCopy(value:string):string{
   .replace(/\breconcile\b/gi,"review")
   .replace(/\bunverified\b/gi,"pending")
   .replace(/\bunconfirmed\b/gi,"pending")
-  .replace(/\bPROPOSED\b/g,"RECOMMENDED")
   .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
   .replace(/\bPROVISIONAL\b/g,"FOR LISTENING REVIEW")
   .replace(/\bDETERMINED\b/g,"ESTABLISHED")
@@ -1291,7 +1293,9 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
  const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "Estimated register: "+formattedHz+" Hz ("+note+"). "+"This pitch estimate may include instrumental energy."})():"";
  const activeIntervals=signal.vocalActivityIntervals;
- const phraseLine=activeIntervals.length?"Detected activity intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
+ const phraseLine=activeIntervals.length
+  ?(activeIntervals.length>2?"First two of "+activeIntervals.length+" detected activity intervals: ":"Detected activity intervals: ")+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+"."
+  :"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
@@ -1373,7 +1377,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
  );
  const vocalSummary=buildVocalCadenceSummaryLine(input);
  const vocalCoverage=vocalSummary.match(/^Vocal-range activity detected across ([\d.]+)%/i);
- if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Vocal-range activity detected across "+vocalCoverage[1]+"%. Mixed-master vocal-band activity coverage is "+vocalCoverage[1]+"%. This full-mix estimate may include instruments.");
+ if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Full-mix vocal-band activity was detected across "+vocalCoverage[1]+"% of the recording; instruments may contribute to this estimate.");
  return [...swot, ...smart];
 }
 
@@ -1386,14 +1390,17 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const positioning=rec(assessment.aAndRPositioning),suppliedPositioning=rec(rec(input.assessment).aAndRPositioning);
  const lines:string[]=[];
  const positioningGenre=str(positioning.primaryLane??suppliedPositioning.primaryLane,"");
- const rawGenre=positioningGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(positioningGenre)?positioningGenre:str(evidence.genre,"");
- const genre=rawGenre&&!/unconfirmed|insufficient|no definitive|unknown|not supplied/i.test(rawGenre)?rawGenre:"";
+ const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
+ const genreMatched=genreRow!==undefined&&["Cross-checked","Matched"].includes(genreRow.status);
+ const suppliedGenre=str(evidence.genre,"")||positioningGenre;
+ const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
- if(!genre&&!hypotheses.length&&!adjacent.length)return [];
- if(genre)lines.push("Recommended A&R lane: "+genre);
+ if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
+ if(genre)lines.push("Proposed A&R lane to test: "+genre);
+ else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
- if(adjacent.length)lines.push("Adjacent audience lanes: "+adjacent.join("; "));
+ if(adjacent.length&&genre)lines.push("Adjacent audience lanes to test: "+adjacent.join("; "));
  const title=str(evidence.title,"");
  if(title&&genre){
   const secondary=adjacent.find(value=>value.toLowerCase()!==genre.toLowerCase());
@@ -1482,7 +1489,7 @@ const CAMPAIGN_IDENTITY_FIELDS = new Set(["Artist", "Track", "Album", "Release d
 
 export function sanitizeCampaignIdentityClaims(value: string, input: AuditReportInput): string {
  const unresolved=buildIdentityReconciliationRows(input).filter(row=>
-  CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
+  CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","Matched","DETERMINED"].includes(row.status)
  );
  if(!unresolved.length)return value;
  const unsafe=/(?:\b(?:reconciled|cross-checked|confirmed|verified)\b[^.!?]{0,100}\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b|\b(?:release details?|release date|metadata|recording identity|catalogue identity|ISRC|UPC|album|label)\b[^.!?]{0,100}\b(?:reconciled|cross-checked|confirmed|verified)\b)/i;
@@ -1658,12 +1665,18 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
  const coverageDetail=(recognizedSources.length?"Recognized: "+recognizedSources.join(", ")+". ":"Recognized: no music-platform record was returned. ")+ "Unchecked / pending: other platforms were not enumerated in this audit.";
+ const identityDifferences=buildIdentityReconciliationRows(input)
+  .filter(row=>["Conflict","Release variant"].includes(row.status))
+  .map(row=>row.field);
+ const identitySummary=identityDifferences.length
+  ? "Open identity / release differences: "+identityDifferences.join(", ")+". Resolve these before catalogue-level pitching."
+  : "No explicit identity or release-variant conflicts were returned in the checked fields; verify remaining release details with the distributor.";
  const summaryHeight=card(page,M,summaryTop,width,"MUSIC PLATFORM COVERAGE",[
   "Sources checked: "+checked,
   "Provider responses: "+providers,
   "Platform coverage: "+coverage,
   coverageDetail,
-  "Recording identity conflicts remain blocking; album, UPC, label and date differences are shown as release variants."
+  identitySummary
  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
@@ -1806,10 +1819,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph("Catalogue identity coverage",(()=>{
-      const identity=rec(input.evidence),isrc=str(identity.isrc,"").trim(),status=metadataFieldStatus(identity,"isrc");
-      const coverage=isrc&&status.startsWith("Cross-checked")
-       ?"A matched recording identifier is present in the supplied records; confirm its catalogue mapping before reactivation."
-       :"No matched recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching.";
+      const recordingCode=buildIdentityReconciliationRows(input).find(row=>row.field==="Recording code");
+      const matched=Boolean(recordingCode&&recordingCode.value!=="Unavailable"&&["Cross-checked","Matched"].includes(recordingCode.status));
+      const coverage=matched
+       ?"A matched recording code is present in the supplied records; confirm its catalogue and release-version mapping before reactivation."
+       :"No matched recording code is present in the supplied records; confirm the identifier and release-version mapping before catalogue-level pitching.";
       return [coverage,buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" ");
      })(),
       "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
@@ -1982,7 +1996,7 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  return height;
 }
 export function formatSnapshotTime(seconds:number):string{
- const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
+ const safe=Math.max(0,Math.round(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
 }
 export function formatArrangementTimelineTime(seconds:number):string{
