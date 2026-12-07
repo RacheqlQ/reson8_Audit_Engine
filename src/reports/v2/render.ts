@@ -163,8 +163,9 @@ export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio
  if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCALS DETECTED · REVIEW CONFIRMED";
  if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
   return "HUMAN VOCALS DETECTED · SIGNAL CONFIRMED";
- const cueCoverage=finite(analysis.vocalPresencePct)?Number(analysis.vocalPresencePct):null;
- const hasVoiceLikeCues=(cueCoverage!==null&&cueCoverage>0)||arr(analysis.vocalActivityIntervals).length>0;
+ const canonical=rec(analysis.arrangementAnalysis),vocalSummary=rec(canonical.vocalSummary);
+ const cueCoverage=finite(analysis.vocalPresencePct)?Number(analysis.vocalPresencePct):finite(vocalSummary.coverageRatio)?Number(vocalSummary.coverageRatio)*100:null;
+ const hasVoiceLikeCues=(cueCoverage!==null&&cueCoverage>0)||arr(analysis.vocalActivityIntervals).length>0||arr(vocalSummary.intervals).length>0;
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
   return hasVoiceLikeCues?"MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL":"NO VOICE-LIKE CUES RETAINED";
  if(analysis.vocalConfidenceStatus==="NOT_CALCULATED"||analysis.analysisMode==="NOT_RUN")
