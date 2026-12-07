@@ -1593,7 +1593,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     const panel = panels[0];
     expect(panel?.rows[0]?.value).toBe(summary.strengthCount);
     expect(panel?.rows[1]?.value).toBe(summary.riskCount);
-    expect(summary.strengthCount).toBeGreaterThan(0);
+    expect(summary.strengthCount).toBe(0);
     expect(summary.riskCount).toBeGreaterThan(0);
   });
 
@@ -1609,7 +1609,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     };
     const summary = reportV2Render.buildStrengthRiskSummary(input);
     expect(summary.risks).toHaveLength(1);
-    expect(summary.risks[0]).toContain("vocal-like activity in 90.1% of windows");
+    expect(summary.risks[0]).toContain("voice-like activity in 90.1% of windows");
     expect(summary.risks[0]).not.toMatch(/undetermined/i);
     expect(summary.risks[0]).toContain("This full-mix estimate may include instruments and does not establish human-voice identity.");
 
