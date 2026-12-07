@@ -559,7 +559,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
-    expect(swot).toContain("Vocal-range activity detected across 41.4%");
+    expect(swot).toContain("SIGNAL OBSERVATION: Voice-like signal cues span 41.4% of analyzed windows");
   });
 });
 
@@ -607,12 +607,12 @@ describe("Phillo report prose normalization", () => {
     const vocal = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect([...positioning, ...swot].join(" ")).not.toContain("...");
     expect(vocal).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate/i);
-    expect(vocal).toMatch(/Vocal-range activity detected across 41\.4%/i);
+    expect(vocal).toMatch(/Voice-like signal cues span 41\.4% of analyzed windows/i);
     expect(vocal).toMatch(/Estimated register: 174\.7 Hz \(F3\)/i);
     expect(vocal).not.toMatch(/stereo master|inferred from uploaded master/i);
     const humanized = reportV2Render.normalizePdfText("Vocal-band activity proxy: 41.4% of analyzed windows; inferred from 250-3500 Hz salience and spectral harmonicity, not proof of human vocals. F0 median 174.7 Hz is a periodicity candidate, not a validated singer pitch. [HEURISTIC_SIGNAL_DERIVED]");
-    expect(humanized).toContain("Vocal-like activity spans 41.4% of the arrangement.");
-    expect(humanized).toContain("Median register estimate: 174.7 Hz; confirm vocal identity by listening.");
+    expect(humanized).toContain("Voice-like signal cues span 41.4% of analyzed windows.");
+    expect(humanized).toContain("Median register estimate: 174.7 Hz; this estimate does not identify a human voice.");
     expect(humanized).not.toMatch(/HEURISTIC_SIGNAL_DERIVED|periodicity candidate|Vocal-band activity proxy/i);
   });
 });
@@ -800,7 +800,7 @@ describe("reader-facing A&R report editorial standard", () => {
     const input = structuredClone(humanNatureAuditInput) as any;
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
-    expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
+    expect(positioning).not.toMatch(/Provider-backed|verified|unverified|reconcil/i);
     expect(positioning).toContain("Proposed A&R lane to test: Pop");\n    expect(positioning).not.toContain("Campaign platform:");
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
@@ -1003,7 +1003,7 @@ describe("v2 report limitation disclosure", () => {
 });
 
 describe("v2 DSP playlist provider diagnostics", () => {
-  it("surfaces Spotify HTTP failures and exact credential variable names", () => {
+  it("keeps playlist-provider failures user-facing without exposing technical errors", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.playlistDiscovery = {
       status: "unavailable",
@@ -1013,9 +1013,9 @@ describe("v2 DSP playlist provider diagnostics", () => {
       ]
     };
     const lines = reportV2Render.buildPlaylistProviderStatusLines(input).join(" ");
-    expect(lines).toContain("Spotify playlist search unavailable:");
-    expect(lines).toContain("HTTP 403");
-    expect(lines).toContain("Apple Music playlist search unavailable:");
+    expect(lines).toContain("Spotify playlist research unavailable for this audit");
+    expect(lines).not.toMatch(/HTTP 403|developer token|credentials|authorization|platform connection/i);
+    expect(lines).toContain("Apple Music playlist research unavailable for this audit");
   });
 
   it("does not claim playlist discovery ran when no provider outcome was persisted", () => {
@@ -1055,7 +1055,7 @@ describe("v2 cover tempo label", () => {
       },
     };
     const data = adaptReportV2(input);
-    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM · review pulse");
+    expect(buildCoverTempoLabel(data, input)).toBe("92 BPM · candidate");
   });
 });
 
@@ -1338,7 +1338,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
     expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
-    expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
+    expect(vocalLine).toContain("Voice-like signal cues span 34.0% of analyzed windows");
     expect(vocalLine).toContain("218.5 Hz");
     expect(vocalLine).toContain("0:12–0:50");
     expect(vocalLine).not.toContain("95.0%");
