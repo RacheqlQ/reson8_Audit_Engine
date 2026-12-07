@@ -1997,7 +1997,7 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  return height;
 }
 export function formatSnapshotTime(seconds:number):string{
- const safe=Math.max(0,Math.round(Number.isFinite(seconds)?seconds:0));
+ const safe=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));
  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
 }
 export function formatArrangementTimelineTime(seconds:number):string{
