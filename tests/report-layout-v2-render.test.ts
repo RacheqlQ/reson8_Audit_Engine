@@ -1856,7 +1856,7 @@ describe("Page 3 canonical vocal and transition metric line", () => {
       medianRegisterHz: 214.6,
       activeIntervalsCount: 5,
       canonical: true,
-    })).toBe("Transitions 8 detected · Coverage 78.4% · Median register 214.6 Hz · 5 active intervals");
+    })).toBe("Transition cues 8 mapped · Coverage 78.4% · Median register 214.6 Hz · 5 active intervals");
   });
 
   it("does not invent unavailable coverage or register metrics", () => {
@@ -1866,7 +1866,7 @@ describe("Page 3 canonical vocal and transition metric line", () => {
       medianRegisterHz: null,
       activeIntervalsCount: 0,
       canonical: true,
-    })).toBe("Transitions 0 detected · Coverage not available · Median register not available · 0 active intervals");
+    })).toBe("Transition cues 0 mapped · Coverage not available · Median register not available · 0 active intervals");
   });
 });
 
