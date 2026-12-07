@@ -146,6 +146,14 @@ if(!humanNatureFullPage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VO
 if(!humanNatureFullPage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Full page 4 is missing the Lane Constellation chart.");
 if(!humanNatureFullPage2.includes("Genre")||!humanNatureFullPage2.includes("Pop")||!humanNatureFullPage2.includes("Apple Music")||!humanNatureFullPage2.includes("Catalogue records"))throw new Error("Page 2 must show source-returned catalogue fields and the provider-attributed genre without claiming a cross-check.");
 if(humanNatureFullPage5.includes("1982-11-29")||humanNatureFullPage5.includes("1982-11-30"))throw new Error("Page 5 must not repeat conflicting release-date claims while Page 2 leaves the date pending.");
+if(humanNatureFullPage5.includes("E minor.;")||humanNatureFullPage5.includes("upc."))throw new Error("Page 5 priorities and release-gap labels must use clean punctuation and reader-facing identifier names.");
+if(humanNatureFullPage6.includes("Quincy Jones")||humanNatureFullPage6.includes("Thriller album era")||humanNatureFullPage6.includes("historical production background"))throw new Error("Page 6 must not present track-specific historical campaign claims while recording identity remains unmatched.");
+if(!humanNatureFullPage6.includes("Last.fm community tags")||!humanNatureFullPage6.includes("qualitative discovery context"))throw new Error("Page 6 must retain Last.fm only as qualified qualitative context, not commercial performance evidence.");
+if(humanNatureFullPage9.includes("community platforms like Last.")||!humanNatureFullPage9.includes("Last.fm")||!humanNatureFullPage9.includes("After identity is matched and a human-reviewed excerpt is approved"))throw new Error("Page 9 must preserve complete Last.fm wording and keep playlist pitch copy conditional on identity and human review.");
+const retentionValues=[...humanNatureFullPage8.matchAll(/\\b(\\d+\\.\\d{2})\\s+(?:RETAINS|DROP|MID)\\b/g)].map(match=>Number(match[1]));
+if(!retentionValues.length||retentionValues.some(value=>value>1))throw new Error("Page 8 retention values must remain within the 0.00–1.00 range.");
+if(!humanNatureFullPage11.includes("Post-release hold:")||!humanNatureFullPage11.includes("do not activate or scale"))throw new Error("Page 11 must keep the 90-day campaign on hold until all evidence gates are closed.");
+
 if(humanNatureFullPage9.includes("PROPOSED continuation: re-frame the human-reviewed hook")||!humanNatureFullPage9.includes("HOLD: keep curator pitching"))throw new Error("Page 9 must hold campaign activation until identity, rights, genre and human-listening gates are cleared.");
 if((humanNatureFullPage11.match(/Post-release context follows the supplied DSP link/g)||[]).length>1)throw new Error("Page 11 must state the post-release evidence caveat once, not repeat it in every phase.");
 
