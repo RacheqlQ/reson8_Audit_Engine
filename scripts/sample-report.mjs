@@ -93,7 +93,7 @@ for(const [name,input] of variants){
   const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim()&& !value.trim().startsWith("Unconfirmed"));
   const normalizedExtracted=extracted.replace(/\s+/g," ");
   if(name==="ambiguous-audio-low-confidence"){
-   const expectedEvidence=["More than one tuning window was detected; a single tuning reference is not confirmed."];
+   const expectedEvidence=["Multiple tuning windows; no single tuning reference confirmed."];
    for(const expected of expectedEvidence){
     if(!normalizedExtracted.includes(expected))throw new Error(filename+" is missing the human-readable tuning limitation: "+expected);
    }
