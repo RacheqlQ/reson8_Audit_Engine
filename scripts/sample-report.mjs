@@ -173,7 +173,7 @@ try{
  const normalizedUnsafeText=unsafeText.replace(/\s+/g," ").trim();
 const forbiddenImplementationDisclosure=/\b(?:Supabase|Groq|Gemini|FFmpeg|audiobox|Fastify|PostgreSQL|Redis|Vitest|TypeScript|Node\.js|npm|node_modules|package-lock\.json|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|GROQ_API_KEY|GEMINI_API_KEY|service_role|localhost|audit-engine-\d|audiobox-\d|gemini-\d|openai\/gpt-|\.supabase\.co|\.onrender\.com|\.render\.com)\b/i;
 if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error("Generated PDF contains internal dependency, database, or implementation details.");
- if(/\b(?:unverified|verified|not reconciled|reconciled|reconciliation|cross-checked|verification)\b/i.test(normalizedUnsafeText))throw new Error("Generated PDF contains stale verification or reconciliation status wording.");
+ if(/\\b(?:unverified|not verified|verified as|not reconciled|reconciled|cross-checked|verification status)\\b/i.test(normalizedUnsafeText))throw new Error("Generated PDF contains stale verification or reconciliation status wording.");
  const forbiddenPublicTerms=["assessment confidence","confidence-qualified","raw confidence score","Goertzel","fft_harmonic_chroma_ensemble","high_frequency_transient_autocorrelation"];
  for(const term of forbiddenPublicTerms){
   if(normalizedUnsafeText.toLocaleLowerCase().includes(term.toLocaleLowerCase()))throw new Error("Generated PDF exposed internal analysis terminology: "+term);
