@@ -1067,9 +1067,7 @@ function readerFacingCopy(value:string):string{
   .replace(/\breconcile\b/gi,"review")
   .replace(/\bunverified\b/gi,"pending")
   .replace(/\bunconfirmed\b/gi,"pending")
-  .replace(/\bPROPOSED\b/g,"RECOMMENDED")
   .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
-  .replace(/\bPROVISIONAL\b/g,"FOR LISTENING REVIEW")
   .replace(/\bDETERMINED\b/g,"ESTABLISHED")
   .replace(/INFERRED\s*-\s*CANDIDATE LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
   .replace(/MIXED-MASTER ONLY/gi,"MIXED-MASTER ANALYSIS");
