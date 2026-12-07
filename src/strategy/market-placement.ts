@@ -184,7 +184,7 @@ function territoryPriorities(evidence: Record<string, unknown>): TerritoryPriori
 function shortFormHooks(sonicDna: Record<string, unknown> | null, executionMode: MarketPlacementInput["executionMode"]): ShortFormHooks {
   const unavailable = (reason: string): ShortFormHooks => ({
     status: "unavailable", method: "onset and signal-level review", segments: [],
-    limitations: [reason, "Candidates are edit suggestions, not confirmed musical hooks; human listening and rights review are required before publication."],
+    limitations: [reason, "Candidates are machine-generated edit hypotheses, not confirmed musical hooks; rights and asset approval are required before publication."],
   });
   if (executionMode === "dsp_link" || clean(sonicDna?.provenance) !== "uploaded_audio_master") {
     return unavailable("Timestamped excerpts require an uploaded master; catalogue metadata cannot establish audio peak locations.");
