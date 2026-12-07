@@ -1583,7 +1583,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const keyAction=confirmed
   ?"Use "+str(tonal.tonic,"")+" "+str(tonal.mode,"")+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
   :candidates.length
-   ?"Compare the key readings "+candidates.join(", ")+". Listen for melodic resolution and bass-root movement before locking the key in release metadata."
+   ?"Compare the key readings "+candidates.join(", ")+", and the independent pitch-frequency reading; listen for melodic resolution and bass-root movement before locking the key in release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
