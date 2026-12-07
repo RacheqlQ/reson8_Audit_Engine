@@ -1330,7 +1330,6 @@ function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  return outcomes.flatMap(outcome=>{
   const provider=outcome.provider==="spotify"?"Spotify":outcome.provider==="apple_music"?"Apple Music":str(outcome.provider,"DSP provider");
   const status=str(outcome.status,"unavailable");
-  const reason=safeProviderReason(outcome.reason);
   if(status==="not_configured"||status==="unavailable") {
    return [provider+" playlist research unavailable for this audit; no shortlist or placement is asserted."];
   }
