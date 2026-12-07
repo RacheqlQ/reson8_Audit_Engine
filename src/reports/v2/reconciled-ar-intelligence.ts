@@ -219,7 +219,8 @@ function releaseGaps(evidence: UnknownRecord): string[] {
   const conflicts = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : [];
   const gaps = ["isrc", "upc", "label", "album"].filter(key => !text(evidence[key]));
   const conflictFields = conflicts.map(value => text(record(value).field)).filter((value): value is string => Boolean(value));
-  return [...new Set([...gaps, ...conflictFields])];
+  const labels:Record<string,string>={isrc:"ISRC",upc:"UPC",label:"label",album:"album",releaseDate:"release date",artist:"artist",title:"track title",genre:"genre"};
+  return [...new Set([...gaps, ...conflictFields])].map(field=>labels[field]??field);
 }
 function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"], marketing: MarketingContext): SwotItem[] {
   const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
@@ -242,7 +243,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
     { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
       ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve source-backed catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — only after recording identity, release version and genre lane are corroborated and a human-reviewed excerpt is approved, test targeted re-pitch and creator cutdowns using attributable response evidence."]
       : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED] PRE-RELEASE — after rights, identity, genre and delivery gates are cleared and an excerpt is human-reviewed, test a limited creator/curator seeding plan."] },
-    { category: "Threats", items: [gaps.length ? "Release identity and delivery diligence remains open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Unverified audience demand or commercial performance must not be used to justify spend, partner claims or forecast outcomes."] }
+    { category: "Threats", items: [gaps.length ? "Release identity and delivery checks remain open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Unverified audience demand or commercial performance must not be used to justify spend, partner claims or forecast outcomes."] }
   ];
 }
 function buildSmartActions(
