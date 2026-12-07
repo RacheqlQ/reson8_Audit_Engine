@@ -71,12 +71,21 @@
     return Math.exp(-minDistSq / 0.0115);
   }
 
-  // Front-facing perspective projection (+z extrudes toward viewer).
+  // Full-bleed perspective projection: map the mesh grid to the complete
+  // intake canvas instead of using a fixed world-unit scale that leaves
+  // unused side bands on wide screens and clips the top/bottom on short ones.
+  // A restrained depth factor keeps the 3D relief without pulling the mesh
+  // outside the dropzone bounds.
   function project(x, y, z) {
-    var cameraDist = 2.6;
-    var fz = Math.max(0.8, cameraDist - z);
-    var scale = 470 / fz;
-    return { sx: W * 0.5 + x * scale, sy: H * 0.5 + y * scale };
+    var nx = x / (SPAN_X * 0.5);
+    var ny = y / (SPAN_Y * 0.5);
+    var depth = 1 + Math.max(-0.025, Math.min(0.035, z * 0.08));
+    var halfWidth = Math.max(1, W * 0.495);
+    var halfHeight = Math.max(1, H * 0.485);
+    return {
+      sx: W * 0.5 + nx * halfWidth * depth,
+      sy: H * 0.5 + ny * halfHeight * depth
+    };
   }
 
   function renderFrame(time) {
