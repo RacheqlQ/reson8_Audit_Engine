@@ -206,7 +206,7 @@ describe("Phillo evidence guardrails", () => {
     const serialized = JSON.stringify(result);
     expect(serialized).toContain("B minor");
     expect(serialized).toContain("E minor");
-    expect(serialized).toContain("These readings are too close to assign one key.");
+    expect(serialized).toContain("These readings are too close or unstable to assign one key.");
     expect(serialized).not.toContain("do not support assigning a single key");
     expect(serialized).not.toMatch(/legacy harmonic-window|pitch-frequency estimator|bootstrap|runner-up margin/i);
     expect(serialized).not.toContain("independent pitch-frequency estimator A major");
