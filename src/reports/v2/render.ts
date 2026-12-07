@@ -1945,6 +1945,8 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const namesUsed=names.length?drawWrapped(page,"Ranked candidate readings (none confirmed): "+names.join(" · "),x+174,top-52-statusUsed-6,width-190,fonts.bold,7,C.muted,9):0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
+  allKeyDiagnostics.find(line=>line.startsWith("Competing key readings:")),
+  allKeyDiagnostics.find(line=>line.startsWith("These readings are too close to assign one key.")),
   allKeyDiagnostics.find(line=>line.startsWith("Key stability:")),
   allKeyDiagnostics.find(line=>line.startsWith("Secondary harmonic-window reading:")),
   allKeyDiagnostics.find(line=>line.startsWith("Independent pitch-frequency reading:")),
@@ -1952,7 +1954,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   allKeyDiagnostics.find(line=>line.startsWith("More than one tuning window was detected;")),
  ].filter((line):line is string=>Boolean(line)):[];
  let diagnosticY=top-52-statusUsed-6-namesUsed-8;
- for(const line of diagnosticLines.slice(0,5)){
+ for(const line of diagnosticLines.slice(0,7)){
   const used=drawWrapped(page,line,x+174,diagnosticY,width-190,fonts.regular,5.8,C.muted,6.8);
   diagnosticY-=used;
  }
