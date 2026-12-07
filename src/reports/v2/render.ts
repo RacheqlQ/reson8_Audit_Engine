@@ -1290,7 +1290,9 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
  const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "Estimated register: "+formattedHz+" Hz ("+note+"). "+"This pitch estimate may include instrumental energy."})():"";
  const activeIntervals=signal.vocalActivityIntervals;
- const phraseLine=activeIntervals.length?"Detected activity intervals: "+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+".":"";
+ const phraseLine=activeIntervals.length
+  ?(activeIntervals.length>2?"First two of "+activeIntervals.length+" detected activity intervals: ":"Detected activity intervals: ")+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+"."
+  :"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
@@ -1372,7 +1374,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
  );
  const vocalSummary=buildVocalCadenceSummaryLine(input);
  const vocalCoverage=vocalSummary.match(/^Vocal-range activity detected across ([\d.]+)%/i);
- if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Vocal-range activity detected across "+vocalCoverage[1]+"%. Mixed-master vocal-band activity coverage is "+vocalCoverage[1]+"%. This full-mix estimate may include instruments.");
+ if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Full-mix vocal-band activity was detected across "+vocalCoverage[1]+"% of the recording; instruments may contribute to this estimate.");
  return [...swot, ...smart];
 }
 
