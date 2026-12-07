@@ -308,6 +308,6 @@ describe("cover signal availability labels", () => {
     const blocks=metricBlock(adaptReportV2(input),input);
     expect(blocks[2].value).toContain("LUFS not measured");
     expect(blocks[2].value).toContain("RMS -18.4 dBFS");
-    expect(blocks[2].status).toBe("MEASURED");
+    expect(blocks[2].provenance).toBe("Measured from the uploaded recording");
   });
 });
