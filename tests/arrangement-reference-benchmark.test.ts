@@ -60,4 +60,32 @@ describe("arrangement reference benchmark guard", () => {
     expect(result.metrics?.repeatedSectionMatch.matchedGroups).toBe(1);
     expect(result.metrics?.boundary[0]?.f1).toBeGreaterThan(0);
   });
+
+  it("counts unique interior boundaries and maximizes one-to-one matches", () => {
+    const result = benchmarkArrangementReferences(
+      {
+        audio: { sha256: "a".repeat(64), durationSeconds: 20 },
+        sections: [
+          { startSeconds: 0, endSeconds: 8.1, label: "A" },
+          { startSeconds: 8.1, endSeconds: 11, label: "B" },
+          { startSeconds: 11, endSeconds: 20, label: "C" },
+        ],
+      },
+      {
+        ...reference,
+        audio: { sha256: "a".repeat(64), durationSeconds: 20 },
+        sections: [
+          { startSeconds: 0, endSeconds: 10, label: "A" },
+          { startSeconds: 10, endSeconds: 12, label: "B" },
+          { startSeconds: 12, endSeconds: 20, label: "C" },
+        ],
+      },
+      [2],
+    );
+    expect(result.status).toBe("COMPUTED");
+    expect(result.metrics?.boundary[0]?.predictedBoundaries).toBe(2);
+    expect(result.metrics?.boundary[0]?.referenceBoundaries).toBe(2);
+    expect(result.metrics?.boundary[0]?.truePositives).toBe(2);
+  });
+
 });
