@@ -408,7 +408,7 @@ describe("evidence-led proposed arrangement contour", () => {
     };
     const proposal = reportV2Render.buildProposedArrangement(input, []);
     expect(proposal.segments.map(segment => segment.intensity)).toEqual([0.5,0.5,0.5,0.5,0.5,0.5]);
-    expect(proposal.segments.every(segment => segment.emotion === "Dynamics not measured; emotional intent requires human listening")).toBe(true);
+    expect(proposal.segments.every(segment => segment.emotion === "Dynamics not measured; emotional intent is not inferred from RMS")).toBe(true);
     expect(proposal.summary).toMatch(/not calculated because no timestamped measured master-energy series was supplied/i);
   });
 
