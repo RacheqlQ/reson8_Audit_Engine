@@ -559,7 +559,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
-    expect(swot).toContain("Vocal-range activity detected across 41.4%");
+    expect(swot).toContain("Full-mix vocal-band activity was detected across 41.4%");
   });
 });
 
@@ -801,7 +801,8 @@ describe("reader-facing A&R report editorial standard", () => {
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
-    expect(positioning).toContain("Campaign platform: Human Nature — The Timeless Pop & R&B Story.");
+    expect(positioning).toContain("Assessment lane working direction: Pop · not corroborated by platform records; hold curator targeting until reviewed.");
+    expect(positioning).not.toContain("Campaign platform: Human Nature — The Timeless Pop & R&B Story.");
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
 });
@@ -1279,7 +1280,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swotSmart).not.toContain("0:18");
     expect(swotSmart).not.toContain("T1 0:18");
-    expect(swotSmart).toContain("Mixed-master vocal-band activity coverage is 34.2%");
+    expect(swotSmart).toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
     expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro.");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
