@@ -1828,8 +1828,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       const recordingCode=buildIdentityReconciliationRows(input).find(row=>row.field==="Recording code");
       const matched=Boolean(recordingCode&&recordingCode.value!=="Unavailable"&&["Cross-checked","Matched"].includes(recordingCode.status));
       const coverage=matched
-       ?"A matched recording code is present in the supplied records; confirm its catalogue and release-version mapping before reactivation."
-       :"No matched recording code is present in the supplied records; confirm the identifier and release-version mapping before catalogue-level pitching.";
+       ?"A matched recording identifier is present in the supplied records; confirm its catalogue and release-version mapping before reactivation."
+       :"No matched recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.";
       return [coverage,buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" ");
      })(),
       "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
