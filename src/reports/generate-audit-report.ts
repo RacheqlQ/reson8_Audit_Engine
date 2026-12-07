@@ -362,6 +362,17 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
  const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
  if(reconciled.includes(field))return "Matched across independent sources";
+ const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
+ const fieldSource=text(fieldProvenance[field])?.toLowerCase()??"";
+ const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...(Array.isArray(e.sources)?e.sources:[])]
+  .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
+ const hasAttributedCatalogueRecord=Boolean(fieldSource)&&catalogueRecords.some(source=>{
+  const status=String(source.status??source.evidenceClass??"").toLowerCase();
+  const provider=String(source.platform??source.provider??"").toLowerCase();
+  const recognized=["recognized","matched","cross_checked"].includes(status);
+  return recognized&&(fieldSource==="reconciled_tracks"||provider===fieldSource);
+ });
+ if(hasAttributedCatalogueRecord)return "Returned by an identification or catalog source";
  const providers=Array.isArray(e.sourceProviders)?e.sourceProviders:[];
  if(providers.length&&providers.every((provider)=>provider==="id3"))return "Read from embedded audio tags";
  if(providers.length||e.evidenceClass==="RECOGNIZED")return "Returned by an identification or catalog source";
@@ -374,7 +385,7 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
 export function metadataFieldSource(e:Record<string,unknown>,field:string):string{
  const provenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const provider=provenance[field];
- const labels:Record<string,string>={spotify:"Spotify",musicbrainz:"MusicBrainz",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD recognition",id3:"Embedded audio tags",filename:"Uploaded filename"};
+ const labels:Record<string,string>={spotify:"Spotify",musicbrainz:"MusicBrainz",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD recognition",id3:"Embedded audio tags",filename:"Uploaded filename",reconciled_tracks:"Catalogue records"};
  return typeof provider==="string"&&labels[provider]? "Field source: "+labels[provider] : "Field source: unavailable";
 }
 function windowConsensusSummary(value:unknown,_independent?:unknown):string|null {
