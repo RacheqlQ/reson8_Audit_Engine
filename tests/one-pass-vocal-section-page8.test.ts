@@ -298,4 +298,17 @@ describe("conservative vocal cue-family fusion", () => {
     expect(result.verdict).toBe("NON_VOCAL");
     expect(result.status).toBe("PROVISIONAL");
   });
+
+  it("keeps pitch-plus-syllabic mixed-master ambiguity from being re-promoted by Viterbi smoothing", () => {
+    const windows=Array.from({length:48},(_,index)=>({
+      index,startSec:index*.1,endSec:(index+1)*.1,vocalScore:.9,score:.9,
+      verdict:"ambiguous_instrument" as const,classification:"ambiguous_instrument" as const,instrumentOverlapRisk:true,
+      activeCueFamilies:["f0","syllabic"],cueContributions:{f0:.9,formant:0,syllabic:.9,consonant:0,stem:0,stereo:0,instrumentCounterEvidence:.1},
+      confidenceStatus:"PROVISIONAL" as const,
+      components:{bandAndHarmonic:.5,syllabicModulation:.9,pitchContourMotion:.9,spectralShape:.5,spectralShapeMotion:0,spectralBandMotion:0,instrumentPenalty:.1,f0Smoothness:.9,harmonicFormantScore:.5},
+      evidence:{f0InRegister:true,f0Smoothness:.9,syllabicScore:.9,harmonicFormantScore:.5,instrumentPenalty:.1,silencePenalty:0,vibratoHz:null}
+    }));
+    const smoothed=smoothVocalStates(windows);
+    expect(smoothed.every(item=>item.verdict==="ambiguous_instrument")).toBe(true);
+  });
 });
