@@ -48,8 +48,8 @@ describe("v2 read-only evidence adapters", () => {
     };
     const data = adaptReportV2(input);
     expect(data.key.value).toBeNull();
-    expect(buildCoverKeyLabel(input, data)).toBe("B minor · candidate");
-    expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor · candidate");
+    expect(buildCoverKeyLabel(input, data)).toBe("Key pending");
+    expect(buildRecordingOverviewKeyLabel(data)).toBe("Key pending");
   });
 
 
