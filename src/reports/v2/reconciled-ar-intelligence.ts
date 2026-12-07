@@ -248,7 +248,6 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
 function buildSmartActions(
   release: ReleaseDateStatus,
   evidence: UnknownRecord,
-  signal: ReconciledArIntelligence["vocalCadence"],
   marketing: MarketingContext,
   gates: { humanReviewConfirmed: boolean; genreMatched: boolean }
 ): SmartAction[] {
@@ -319,7 +318,9 @@ function buildSmartActions(
           : "Do not activate or scale the campaign while " + campaignBlockers.join(", ") + " remain open; close the evidence gates and document a go / hold decision."
         : "Execute the release-window campaign when delivery and rights gates are cleared: coordinate launch assets, creator activation and follow-up pitching; otherwise hold the release plan and close remaining blockers.",
       measurable: postRelease
-        ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable."
+        ? campaignReady
+          ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable."
+          : "Do not activate or scale while " + campaignBlockers.join(", ") + " remain open; record a go / hold decision and the evidence needed to reopen the campaign."
         : "Record delivery confirmation, pitch outcomes and campaign execution evidence; establish a dated post-release baseline only after provider data becomes available.",
       achievable: "Use platform-native exports and approved campaign assets; do not estimate missing results.",
       relevant: "Keeps pre-release work focused on a controlled launch and post-release work focused on verified catalogue growth.",
@@ -386,5 +387,5 @@ export function buildReconciledArIntelligence(input: {
       ? "Proceed to distribution and pre-release pitching when recording identity, rights, delivery and approved-master checks are evidenced; then establish a provider-backed baseline after release."
       : "Proceed with catalogue-specific promotion only to the extent supported by verified DSP identity and source evidence; keep unresolved identity, playlist placement and commercial metrics explicitly unverified." }
   ];
-  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal, marketingContext), smartActions: buildSmartActions(release, evidence, signal, marketingContext, { humanReviewConfirmed, genreMatched }) };
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal, marketingContext), smartActions: buildSmartActions(release, evidence, marketingContext, { humanReviewConfirmed, genreMatched }) };
 }
