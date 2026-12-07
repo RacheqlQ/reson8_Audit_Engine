@@ -279,7 +279,7 @@ function positioning(sonicDna: Record<string, unknown> | null, evidence: Record<
   const approved = evidence.masterApproved === true;
   const sync: PositioningRecommendation = rightsCleared && approved
     ? { status: "review_required", reason: "Rights and master-approval fields are marked complete; a human sync brief, edit/version review and chain-of-title check are still required.", basis: ["Rights status: " + rights, "Master approval: confirmed"], limitations: ["This is not a sync match or clearance; no brief, usage, territory, term, media or fee has been supplied."] }
-    : { status: "blocked", reason: "Sync outreach remains on hold until rights clearance and approved master approval are confirmed.", basis: [], limitations: ["No sync suitability or clearance is inferred from audio features, ISRC or catalogue presence."] };
+    : { status: "blocked", reason: "Sync outreach remains on hold until rights clearance and an approved master are in place.", basis: [], limitations: ["No sync suitability or clearance is inferred from audio features, ISRC or catalogue presence."] };
   return { dj, club, sync };
 }
 
