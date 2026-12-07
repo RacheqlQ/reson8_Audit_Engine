@@ -552,7 +552,9 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   // Keep the matrix evidence class aligned with its actual source. The rows
   // are assessment-derived hypotheses; do not attach a marketPlacement
   // reference to an illustrative template or claim external verification.
-  const rows=categories.slice(0,3).map(category=>({label:category,value:"Use source-returned artist/title context and a human-reviewed hook.",rationale:"Verify current editorial fit and submission route; no playlist placement or curator relationship is asserted."}));
+  const rows=categories.length
+   ?categories.slice(0,3).map(category=>({label:category,value:"Use source-attributed artist/title context and a rights-approved excerpt.",rationale:"Verify current editorial fit and submission route; no playlist placement or curator relationship is asserted."}))
+   :[{label:"Research pending",value:"No source-backed playlist shortlist was returned; no placement is implied.",rationale:"Complete identity and genre reconciliation, then investigate current eligible playlist archetypes."}];
   return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed playlist archetypes paired with pitch angles and review gates.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
