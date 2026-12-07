@@ -1392,13 +1392,14 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const positioningGenre=str(positioning.primaryLane??suppliedPositioning.primaryLane,"");
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
  const genreMatched=genreRow!==undefined&&["Cross-checked","Matched"].includes(genreRow.status);
- const suppliedGenre=str(evidence.genre,"")||positioningGenre;
+ const suppliedGenre=str(evidence.genre,"");
  const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
  if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
  if(genre)lines.push("Proposed A&R lane to test: "+genre);
  else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
+ else if(positioningGenre)lines.push("Assessment lane hypothesis: "+positioningGenre+" · not corroborated by platform records; hold curator targeting until reviewed.");
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
  if(adjacent.length&&genre)lines.push("Adjacent audience lanes to test: "+adjacent.join("; "));
  const title=str(evidence.title,"");
