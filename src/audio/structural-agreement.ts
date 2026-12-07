@@ -46,27 +46,27 @@ export function interiorBoundaries(set: DetectorBoundarySet): number[] {
 }
 
 function matchAtTolerance(reference: number[], candidate: number[], tolerance: number) {
-  const used = new Set<number>();
-  let matched = 0;
+  // For points on a line and one shared tolerance, sorted two-pointer matching
+  // maximizes the number of one-to-one pairs. Greedy nearest-neighbour matching
+  // can consume a candidate needed by a later reference boundary.
+  const left = [...reference].sort((a, b) => a - b);
+  const right = [...candidate].sort((a, b) => a - b);
   const errors: number[] = [];
-  for (const time of reference) {
-    let bestIndex = -1;
-    let bestDistance = tolerance + 1;
-    for (let index = 0; index < candidate.length; index += 1) {
-      if (used.has(index)) continue;
-      const distance = Math.abs(candidate[index]! - time);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = index;
-      }
-    }
-    if (bestIndex >= 0 && bestDistance <= tolerance) {
-      used.add(bestIndex);
-      matched += 1;
-      errors.push(bestDistance);
+  let i = 0;
+  let j = 0;
+  while (i < left.length && j < right.length) {
+    const delta = right[j]! - left[i]!;
+    if (Math.abs(delta) <= tolerance) {
+      errors.push(Math.abs(delta));
+      i += 1;
+      j += 1;
+    } else if (delta < -tolerance) {
+      j += 1;
+    } else {
+      i += 1;
     }
   }
-  return { matched, errors };
+  return { matched: errors.length, errors };
 }
 
 function quantile(sorted: number[], q: number): number | null {
