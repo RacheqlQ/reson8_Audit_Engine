@@ -121,7 +121,7 @@ const humanNatureSamplePages=humanNatureSampleText.split("\f").filter(page=>page
 if(humanNatureSamplePages.length!==6)throw new Error("Human Nature Sample PDF expected 6 pages; got "+humanNatureSamplePages.length);
 const humanNatureSamplePage3=(humanNatureSamplePages[2]??"").replace(/\s+/g," "),humanNatureSamplePage4=humanNatureSamplePages[3]??"";
 if(/\uFFFD/.test(humanNatureSampleText)||/\w\.\.\.\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
-if(!humanNatureSamplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY")||!humanNatureSamplePage3.includes("HUMAN VOCALS DETECTED · REVIEW CONFIRMED")||!humanNatureSamplePage3.includes("78.4%"))throw new Error("Human Nature Sample page 3 is missing its provisional cue-evidence status or vocal-like coverage.");
+if(!/SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY/i.test(humanNatureSamplePage3)||!/HUMAN VOCALS DETECTED\\s*[·•]\\s*REVIEW CONFIRMED/i.test(humanNatureSamplePage3)||!/78\\.4\\s*%/.test(humanNatureSamplePage3))throw new Error("Human Nature Sample page 3 is missing its provisional cue-evidence status or vocal-like coverage.");
 if(!humanNatureSamplePage4.includes("LANE CONSTELLATION"))throw new Error("Human Nature Sample page 4 is missing the Lane Constellation chart.");
 const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
