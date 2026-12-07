@@ -646,13 +646,13 @@ export function calculateTransitionRetention(
  const sectionMeans=sections.map(section=>meanIn(section.startSeconds,section.endSeconds)).filter((value):value is number=>value!==null);
  const highestSectionMean=sectionMeans.length?Math.max(...sectionMeans):0;
  const tailMean=meanIn(duration*.8,duration);
- const endRetention=tailMean!==null&&highestSectionMean>1e-9?tailMean/highestSectionMean:null;
+ const endRetention=tailMean!==null&&highestSectionMean>1e-9?Math.min(1,Math.max(0,tailMean/highestSectionMean)):null;
  const transitions:TransitionRetentionRow[]=sections.slice(1).map((section,index)=>{
   const previous=sections[index]!,adjacentLength=Math.min(previous.endSeconds-previous.startSeconds,section.endSeconds-section.startSeconds);
   const windowSeconds=Math.min(16,Math.max(0,adjacentLength/2)),timestampSeconds=section.startSeconds;
   const beforeMean=meanIn(Math.max(0,timestampSeconds-windowSeconds),timestampSeconds);
   const afterMean=meanIn(timestampSeconds,Math.min(duration,timestampSeconds+windowSeconds));
-  const retention=beforeMean!==null&&beforeMean>1e-9&&afterMean!==null?afterMean/beforeMean:null;
+  const retention=beforeMean!==null&&beforeMean>1e-9&&afterMean!==null?Math.min(1,Math.max(0,afterMean/beforeMean)):null;
   return {
    id:"T"+(index+1),fromLabel:previous.label,toLabel:section.label,timestampSeconds,windowSeconds,
    beforeMean:beforeMean??0,afterMean:afterMean??0,energyChange:afterMean!==null&&beforeMean!==null?afterMean-beforeMean:0,
