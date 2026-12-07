@@ -2099,7 +2099,7 @@ export function buildVocalActivityMetricLine(input:{
 }):string{
  const coverage=input.coveragePct===null?"not available":input.coveragePct.toFixed(1)+"%";
  const register=input.medianRegisterHz===null?"not available":(Number.isInteger(input.medianRegisterHz)?String(input.medianRegisterHz):input.medianRegisterHz.toFixed(1))+" Hz";
- return "Transition cues "+Math.max(0,Math.floor(input.transitionsCount))+" mapped · Coverage "+coverage+" · Median register "+register+" · "+Math.max(0,Math.floor(input.activeIntervalsCount))+" active intervals";
+ return "Transition cues "+Math.max(0,Math.floor(input.transitionsCount))+" mapped · Coverage "+coverage+" · Median register "+register+" · "+Math.max(0,Math.floor(input.activeIntervalsCount))+" section-clipped spans";
 }
 function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const audio=rec(input.sonicDna),analysis=mergedVocalArrangementSource(input),evidence=rec(input.evidence);
