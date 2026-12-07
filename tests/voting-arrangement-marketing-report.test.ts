@@ -296,6 +296,6 @@ describe("provisional A&R and audio labels", () => {
     input.assessment.humanVocalReview={status:"UNREVIEWED"};
     const strengths=buildReconciledArIntelligence(input).swot.find(item=>item.category==="Strengths")?.items.join(" ")??"";
     expect(strengths).not.toMatch(/vocal-range activity|vocal-band activity|96\.3%/i);
-    expect(strengths).toMatch(/No human-reviewed creative strength/i);
+    expect(strengths).toMatch(/No track-specific creative strength can be established from machine-derived evidence alone/i);
   });
 });
