@@ -2032,3 +2032,25 @@ describe("v2 transition energy retention bounds", () => {
   });
 });
 
+describe("v2 field-level catalogue provenance", () => {
+  it("labels field provenance as source-returned without claiming an independent cross-check", () => {
+    const input = {
+      evidence: {
+        artist: "Artist",
+        title: "Track",
+        isrc: "USAAA2500001",
+        fieldProvenance: { artist: "reconciled_tracks", title: "reconciled_tracks", isrc: "reconciled_tracks" },
+        catalogSources: [{ status: "recognized", platform: "apple_music" }, { status: "recognized", platform: "tidal" }],
+      },
+      sonicDna: {},
+    } as any;
+    const rows = buildIdentityReconciliationRows(input);
+    for (const field of ["Artist", "Track", "Recording code"]) {
+      const row = rows.find(item => item.field === field);
+      expect(row?.status).toBe("Source-returned");
+      expect(row?.source).toBe("Catalogue records");
+    }
+    expect(rows.find(item => item.field === "Recording code")?.status).not.toBe("Cross-checked");
+  });
+});
+
