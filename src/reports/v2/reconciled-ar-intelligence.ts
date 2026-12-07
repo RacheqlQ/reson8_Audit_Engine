@@ -227,29 +227,21 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const gaps = releaseGaps(evidence);
   const humanReview=record(assessment.humanVocalReview);
   const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
-  const vocalActivitySummary = signal.vocalPresencePct !== null
-    ? humanReviewConfirmed
-      ? "Human-vocal presence is confirmed by listening review; measured activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording, while performer identity and singer count remain unassessed."
-      : "Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording; confirm by listening whether the activity is human voice or instrumentation."
-    : null;
-  const measuredSignal = [vocalActivitySummary, ...signal.findings.filter(line =>
-    !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|F0 candidates:|Signal-active intervals:|Provisional arrangement:|Detected transition markers:/i.test(line)
-  )].filter((line): line is string => Boolean(line));
   const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
   const signalRisks = hasSignalCues
-    ? [humanReviewConfirmed
-      ? "Review phrase timing and section changes by listening; performer identity and singer count remain unassessed."
-      : "Review the vocal-range activity and section changes by listening before assigning vocal or section roles."]
+    ? ["Mixed-master voice-like cues and section labels remain provisional; they do not establish human-vocal identity or canonical song-form roles."]
     : [];
   const fixture = evidence.fixture === true;
-  const safeStrengths = fixture ? [] : strengths;
+  // Audio heuristics are observations, not creative strengths. Do not promote
+  // them into SWOT strengths unless a human review explicitly supplied that evidence.
+  const safeStrengths = fixture || !humanReviewConfirmed ? [] : strengths;
   const safeRisks = fixture ? [] : risks;
   return [
-    { category: "Strengths", items: safeStrengths.length ? [...safeStrengths, ...measuredSignal].slice(0, 4) : measuredSignal.length ? measuredSignal.slice(0, 3) : ["No track-specific strength is asserted beyond the supplied, source-attributed evidence."] },
-    { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...signalRisks].slice(0, 4) },
+    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["No human-reviewed creative strength is documented; signal observations are reported separately."] },
+    { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["Hook recall, creative impact, vocal performance and mix translation are not established by signal analysis alone."]), ...signalRisks].slice(0, 4) },
     { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
-      ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve verified catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test targeted re-pitch and creator cutdowns using attributable response evidence."]
-      : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED] PRE-RELEASE — review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test a limited pre-release creator/curator seeding plan."] },
+      ? ["[PROPOSED] POST-RELEASE — align source-backed catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — use machine-provisional section and voice-like cue windows as navigation hypotheses for rights-approved cutdowns; test re-pitch and creator assets using attributable response evidence."]
+      : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before published submission deadlines.", "[PROPOSED] PRE-RELEASE — use machine-provisional section and voice-like cue windows as navigation hypotheses; publish only rights-approved excerpts and record attributable response." ] },
     { category: "Threats", items: [gaps.length ? "Release identity and delivery diligence remains open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Unverified audience demand or commercial performance must not be used to justify spend, partner claims or forecast outcomes."] }
   ];
 }
@@ -266,7 +258,7 @@ function buildSmartActions(
   const postRelease = marketing.lifecycle === "POST_RELEASE";
   const identityGate = marketing.identityConfidence === "MATCHED"
     ? "Use the matched DSP/ISRC record as the catalogue anchor; independently verify remaining fields."
-    : "Keep catalogue identity, ISRC mapping, version and release details visibly UNVERIFIED until reconciled.";
+    : "Do not pitch until artist/title/ISRC mapping and release-version details are confirmed against distributor and provider records.";
   return [
     {
       window: "Days 1–14",
@@ -302,10 +294,10 @@ function buildSmartActions(
         ? "Re-frame the strongest human-confirmed hook moment, produce rights-approved short-form and visual cutdowns, and re-pitch best-fit curator/lane targets using verified metadata and human-reviewed vocal/section windows."
         : "Complete the pre-release pitch and creator-seeding plan, confirm eligible submission routes and deadlines, and human-review inferred vocal-activity windows and provisional section changes before approving campaign excerpts.",
       measurable: postRelease
-        ? "Prepare 3 distinct hook-led cutdowns, verify available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 lane-matched targets; record responses and attributable results only."
-        : "Document eligible submissions and deadlines for 5 lane-matched targets where available; record a human-listening decision for each proposed excerpt and track pitch/asset readiness.",
+        ? "Prepare 3 candidate cutdowns from provisional hook windows, verify available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 lane-matched targets; record responses and attributable results only."
+        : "Document eligible submissions and deadlines for 5 lane-matched targets where available; record rights/asset approval and pitch readiness for each proposed excerpt.",
       achievable: "Use the submitted master and existing analysis; no stem-separation service or paid tooling is required.",
-      relevant: "Turns provisional signal observations into human-approved creative and evidence-led campaign actions.",
+      relevant: "Turns provisional signal observations into rights-approved, testable campaign assets and evidence-led actions.",
       timeBound: "Complete the campaign-readiness or post-release test log by day 60."
     },
     {
