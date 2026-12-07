@@ -29,7 +29,7 @@ describe("human-vocal report confirmation provenance", () => {
     expect(buildVocalConfirmationLabel({
       analysisMode: "MIXED_MASTER_ONLY",
       vocalConfidenceStatus: "PROVISIONAL",
-    }, true)).toBe("VOCAL-RANGE ACTIVITY DETECTED");
+    }, true)).toBe("MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL");
   });
 
   it("does not report vocal confirmation when no master audio was supplied", () => {
@@ -753,7 +753,7 @@ describe("v2 human-reviewed vocal confirmation", () => {
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true, review))
       .toBe("HUMAN VOCALS DETECTED · REVIEW CONFIRMED");
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true))
-      .toBe("VOCAL-RANGE ACTIVITY DETECTED");
+      .toBe("MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL");
   });
 
   it("does not ask for identity confirmation again after explicit user review", () => {
@@ -783,7 +783,7 @@ describe("reader-facing A&R report editorial standard", () => {
     expect(framing).not.toMatch(/verified|unverified|reconcil|determined/i);
   });
 
-  it("describes vocal-band activity and the practical listening action without diagnostic labels", () => {
+  it("describes mixed-master voice-like activity without requiring human review", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
       analysisMode: "MIXED_MASTER_ONLY", vocalConfidenceStatus: "PROVISIONAL",
