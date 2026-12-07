@@ -1251,7 +1251,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
   ?" Human-vocal presence is confirmed by user review; performer identity and singer count remain unassessed."
   :" Voice-like signal cues are present in the full mix; they may include instruments and do not establish human-voice identity.");
  if(zeroConfidence){
-  const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld. A&R decision: the available material does not support a track-specific recommendation. Complete source metadata and rights checks before approving positioning, release strategy or campaign investment; creative and vocal conclusions remain provisional.";
+  const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld. A&R decision: The available material does not support a track-specific recommendation. Complete source metadata and rights checks before approving positioning, release strategy or campaign investment; creative and vocal conclusions remain provisional.";
   return machineOnlyReviewCopy(normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data),input);
  }
  // Build the cover summary from canonical report inputs. Provider narrative is
