@@ -91,6 +91,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/not cleared/gi, "pending rights checks")
     .replace(/\bunverified\b/gi, "pending")
     .replace(/\bverified\b/gi, "source-backed")
+    .replace(/\bcross-checked\b/gi, "matched")
     .replace(/\bverification\b/gi, "review")
     .replace(/\bverify\b/gi, match => /^[A-Z]/.test(match) ? "Check" : "check")
     .replace(/\breconcile\b/gi, "review")
