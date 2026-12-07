@@ -2561,18 +2561,13 @@ function drawArNotesPage(page:PDFPage,input:AuditReportInput,data:ReportV2Data,f
  data.decisionDimensions.forEach((dimension,index)=>{
   scoreChip(page,M+index*(chipWidth+chipGap),chipY,chipWidth,dimension.name.toUpperCase(),dimension.status,colors[index]??C.gold,fonts);
  });
- const assessment=rec(input.assessment);
- const checklist=arr(assessment.humanListeningChecklist)
-  .map(value=>str(value,"")).filter(value=>value&&value!=="Not supplied");
- const reviewItems=checklist.length?checklist:[
-  "Confirm the lead vocal performance, intelligibility and emotional delivery.",
-  "Listen for timing, groove and the intended half-time or double-time feel.",
-  "Check arrangement transitions, hook impact and section balance.",
-  "Review mix translation, clipping, distortion and low-frequency control.",
-  "Confirm the strongest excerpt and any edit points by listening to the master."
+ const reviewItems=buildDerivedListeningChecks(input).length?buildDerivedListeningChecks(input):[
+  "Mixed-master voice-like cues may include instruments and do not establish human-vocal identity.",
+  "Section and transition labels are machine-provisional navigation cues, not validated song-form roles.",
+  "RMS and spectral descriptors do not certify mastering quality, delivery compliance or emotional intent."
  ];
  const reviewTop=690,reviewHeight=94;
- card(page,M,reviewTop,W-2*M,"Human listening review",[],fonts,{height:reviewHeight,accent:C.label});
+ card(page,M,reviewTop,W-2*M,"Machine-only interpretation limits",[],fonts,{height:reviewHeight,accent:C.label});
  const columns=reviewItems.length>3?2:1,rows=Math.ceil(reviewItems.length/columns),rowGap=50/Math.max(1,rows-1);
  reviewItems.forEach((item,index)=>{
   const col=columns===2?Math.floor(index/rows):0,row=columns===2?index%rows:index;
@@ -2741,7 +2736,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const rawTimeline=Array.isArray(release.executionTimeline)?release.executionTimeline:Array.isArray(assessment.executionTimeline)?assessment.executionTimeline:[];
    const timelineLines=rawTimeline.map(value=>{const row=rec(value);return [str(row.label??row.phase??row.title,""),str(row.timing??row.when??row.window,""),str(row.action??row.description??row.task,"")].filter(value=>value&&value!=="Not supplied").join(" · ");}).filter(Boolean);
    card(page,M,H-245,W-2*M,"Execution timeline · PLAN",timelineLines.length?["ILLUSTRATIVE PLAN — proposed guidance, not a completed campaign outcome.",...timelineLines]:["NOT SUPPLIED: no execution timeline was included in the persisted assessment."],fonts,{accent:C.amber});
-   drawExecutionMilestoneTrack(page,H-340,fonts,["Prepare assets, metadata and initial pitches","Review response signals and refine creative","Re-pitch qualified lanes and document next cycle"]);   card(page,M,H-430,W-2*M,"Playback note",["Measurements describe the supplied recording only. A final mastering decision requires a dedicated listening review."],fonts,{accent:C.gold});
+   drawExecutionMilestoneTrack(page,H-340,fonts,["Prepare assets, metadata and initial pitches","Review response signals and refine creative","Re-pitch qualified lanes and document next cycle"]);   card(page,M,H-430,W-2*M,"Playback note",["Measurements describe the supplied recording only; they do not certify mastering quality or delivery compliance. Compare the approved master against the destination specification."],fonts,{accent:C.gold});
   }else if(spec.kind==="axes"){
    drawSonicAxes(page,data,fonts);
   }else if(spec.kind==="comparables"){
