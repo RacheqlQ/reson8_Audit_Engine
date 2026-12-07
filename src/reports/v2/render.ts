@@ -1742,9 +1742,9 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const audio=rec(input.sonicDna),vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
  if(hasPersistedVocalCueEvidence(vocal)){
   const presence=typeof vocal.vocalPresencePct==="number"&&Number.isFinite(vocal.vocalPresencePct)?Number(vocal.vocalPresencePct).toFixed(1):null;
-  const reconciled=presence
+  const reconciled=presence&&Number(presence)>0
    ?"Mixed-master cue evidence reports voice-like activity in "+presence+"% of windows. This full-mix estimate may include instruments and does not establish human-voice identity."
-   :"Mixed-master cue evidence is provisional and may include instruments; it does not establish human-voice identity.";
+   :"No voice-like cue activity was retained; no human-vocal conclusion is made.";
   for(let index=0;index<risks.length;index++){
    if(/vocal presence (?:is|remains) undetermined/i.test(risks[index]!))risks[index]=reconciled;
   }
