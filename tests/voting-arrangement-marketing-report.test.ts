@@ -91,10 +91,10 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(result.releaseDate.verdict).toBe("DETERMINED");
     expect(result.releaseDate.context).toBe("POST-RELEASE");
     expect(result.marketVerdict).toBe("PROPOSED");
-    expect(result.smartActions[2].specific).toMatch(/hook moment|short-form|re-pitch/i);
-    expect(result.smartActions[2].measurable).toContain("3 distinct hook-led cutdowns");
-    expect(result.smartActions[3].specific).toMatch(/catalyst drop/i);
-    expect(result.smartActions[3].measurable).toContain("1 approved catalyst activation");
+    expect(result.smartActions[2].specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
+    expect(result.smartActions[2].measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
+    expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
+    expect(result.smartActions[3].measurable).toMatch(/do not activate or scale/i);
   });
 
   it("builds a lane-aligned proposed arrangement and renders it without changing either report tier page count", async () => {
@@ -176,8 +176,8 @@ describe("DSP-driven release lifecycle decision tree", () => {
     const result = buildReconciledArIntelligence(input);
     expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
     expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
-    expect(result.smartActions[2].specific).toMatch(/re-pitch|post-release|hook moment/i);
-    expect(result.smartActions[3].specific).toMatch(/catalog momentum|catalyst/i);
+    expect(result.smartActions[2].specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
+    expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
     expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
