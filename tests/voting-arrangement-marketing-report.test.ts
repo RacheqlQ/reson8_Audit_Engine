@@ -299,3 +299,15 @@ describe("provisional A&R and audio labels", () => {
     expect(strengths).toMatch(/No track-specific creative strength can be established from machine-derived evidence alone/i);
   });
 });
+
+
+describe("cover signal availability labels", () => {
+  it("does not mark the whole loudness card unanalysed when RMS is measured but LUFS is unavailable", () => {
+    const input=structuredClone(fullAudioFixture) as any;
+    input.sonicDna={...input.sonicDna,integratedLoudnessLufs:null,loudnessLufs:null,rmsLevelDbfs:-18.4};
+    const blocks=metricBlock(adaptReportV2(input),input);
+    expect(blocks[2].value).toContain("LUFS not measured");
+    expect(blocks[2].value).toContain("RMS -18.4 dBFS");
+    expect(blocks[2].status).toBe("MEASURED");
+  });
+});
