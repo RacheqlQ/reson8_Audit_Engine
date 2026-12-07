@@ -1624,14 +1624,20 @@ function identityStatusLabel(status:string):string{
 }
 export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{field:string;value:string;status:string;source:string}>{
  const e=rec(input.evidence),reconciliation=rec(e.reconciliation);
+ const genreClassification=rec(rec(input.sonicDna).genreClassification);
+ const providerGenre=arr(genreClassification.genres).map(value=>rec(value)).find(item=>str(item.label,"").trim()&&arr(item.sources).some(source=>typeof source==="string"));
+ const genreEvidence=providerGenre&&!str(e.genre??e.genres,"").trim()?{
+  ...e,genre:providerGenre.label,
+  fieldProvenance:{...rec(e.fieldProvenance),genre:arr(providerGenre.sources).find(source=>typeof source==="string")}
+ }:e;
  const conflicts=arr(reconciliation.conflicts).map(v=>rec(v));
  const releaseDifferences=arr(reconciliation.releaseContextDifferences).map(v=>rec(v));
  const fields:[string,string][]=[["artist","Artist"],["title","Track"],["album","Album"],["genre","Genre"],["releaseDate","Release date"],["isrc","Recording code"],["upc","Release code"],["label","Label"]];
  return fields.map(([key,label])=>{
   const conflict=conflicts.find(item=>item.field===key);
-  const releaseDifference=releaseDifferences.find(item=>item.field===key);  const raw=key==="genre"?(e.genre??e.genres):e[key];
+  const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
   const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
-  const sourceLabel=metadataFieldSource(e,key),source=sourceLabel.replace("Field source: ","");  const fieldStatus=metadataFieldStatus(e,key);
+  const sourceLabel=metadataFieldSource(sourceEvidence,key),source=sourceLabel.replace("Field source: ","");  const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
