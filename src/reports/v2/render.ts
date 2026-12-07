@@ -163,8 +163,10 @@ export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio
  if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCALS DETECTED · REVIEW CONFIRMED";
  if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
   return "HUMAN VOCALS DETECTED · SIGNAL CONFIRMED";
+ const cueCoverage=finite(analysis.vocalPresencePct)?Number(analysis.vocalPresencePct):null;
+ const hasVoiceLikeCues=(cueCoverage!==null&&cueCoverage>0)||arr(analysis.vocalActivityIntervals).length>0;
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
-  return "MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL";
+  return hasVoiceLikeCues?"MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL":"NO VOICE-LIKE CUES RETAINED";
  if(analysis.vocalConfidenceStatus==="NOT_CALCULATED"||analysis.analysisMode==="NOT_RUN")
   return "VOCAL READING UNAVAILABLE";
  return "VOICE-LIKE READING UNAVAILABLE";
@@ -1297,7 +1299,9 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
   :stemAssistedConfirmed
    ?"Human-vocal presence is supported by separated-vocal analysis; performer identity and singer count remain unassessed."
    :cueEvidenceAvailable&&presencePct!==null
-    ?"Voice-like signal cues span "+presencePct.toFixed(1)+"% of analyzed windows; this mixed-master estimate may include instruments and does not establish human-voice identity."
+    ?presencePct>0
+     ?"Voice-like signal cues span "+presencePct.toFixed(1)+"% of analyzed windows; this mixed-master estimate may include instruments and does not establish human-voice identity."
+     :"No voice-like cue activity was retained (0.0% of analyzed windows); no human-vocal conclusion is made."
     :"No voice-like cue coverage was available; no human-vocal conclusion is made.";
  const canonicalRegister=canonicalSummary.medianRegisterHz;
  const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500;
@@ -2350,7 +2354,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   ?"HUMAN VOCALS DETECTED · REVIEW CONFIRMED. Timing and register remain estimates; performer identity and singer count are not assessed."
   :stemAssistedConfirmed
    ?"HUMAN VOCALS DETECTED · CONFIRMED. Timing and register remain estimates; performer identity and singer count are not assessed."
-   :"MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL. Activity may include instruments and does not identify human vocals.",
+   :vocalLabel==="MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL"
+    ?"MIXED-MASTER VOICE-LIKE CUES · PROVISIONAL. Activity may include instruments and does not identify human vocals."
+    :"NO VOICE-LIKE CUES RETAINED. No human-vocal conclusion is made.",
   {x:left,y:laneY-16,size:4.0,font:fonts.italic,color:C.muted});
  const legendY=laneY-30;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
