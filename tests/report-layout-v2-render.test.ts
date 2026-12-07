@@ -2000,3 +2000,15 @@ describe("public report status language", () => {
     expect(sections[0]?.label).toBe("Section 2");
   });
 
+  it("shows measured RMS when integrated loudness is unavailable", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.rmsLevelDbfs = -18.4;
+    input.sonicDna.loudnessLufs = null;
+    input.sonicDna.truePeakDbfs = null;
+    input.sonicDna.loudnessRangeLu = null;
+    const loudness = metricBlock(adaptReportV2(input), input).find(block => block.label === "LOUDNESS / SIGNAL");
+    expect(loudness?.value).toMatch(/^RMS -18\.4 dBFS/);
+    expect(loudness?.value).toContain("Integrated loudness not determined");
+    expect(loudness?.value).not.toMatch(/^NOT ANALYSED/);
+  });
+
