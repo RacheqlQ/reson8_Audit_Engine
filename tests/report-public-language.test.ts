@@ -104,7 +104,7 @@ describe("public report language", () => {
       "Integrated loudness measures -12.4 LUFS."
     ]);
     expect(lines).toEqual([
-      "No cross-checked ISRC is present in the supplied records.",
+      "No recording identifier is present in the supplied records.",
       "Song key not confirmed. The recording did not provide a consistent tonal centre.",
       "No uploaded master audio was supplied; master-derived measurements are unavailable."
     ]);
