@@ -27,12 +27,14 @@ import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
-STRUCTURAL_VERSION = "structural-ssm-v1"
+STRUCTURAL_VERSION = "structural-ssm-v2"
 TARGET_RATE = 16000
 HOP_SECONDS = 0.25
 KERNEL_HALF_WIDTHS = (4, 8, 16)  # frames -> 1 s, 2 s, 4 s at 0.25 s hop
 PRIMARY_KERNEL = 8
-MIN_BOUNDARY_SECONDS = 4.0
+MIN_BOUNDARY_SECONDS = 8.0   # section scale floor; phrase scale is ~2-4 s
+MAX_SECTION_SECONDS = 20.0   # cap so long tracks are not reduced to a few blocks
+SECTIONS_PER_TRACK = 16      # duration / this gives the target section length
 EDGE_GUARD_SECONDS = 2.0
 STABILITY_TOLERANCE_SECONDS = 2.0
 CLUSTER_DISTANCE = 0.12
@@ -188,13 +190,25 @@ def percentile(values, p):
     return ordered[index]
 
 
+def section_gap(duration):
+    """Minimum spacing between section boundaries.
+
+    Phrase-level novelty peaks sit 2-4 s apart, which is below section scale for
+    any recorded song. A fixed floor alone still over-segments long pieces, so the
+    floor grows with duration up to a cap: a 200 s piece targets ~13 s sections,
+    a 60 s piece keeps the 8 s floor. This is a resolution choice, not a claim
+    that the piece has that many sections.
+    """
+    return max(MIN_BOUNDARY_SECONDS, min(MAX_SECTION_SECONDS, duration / SECTIONS_PER_TRACK))
+
+
 def pick_peaks(curve, duration):
     if not curve:
         return []
     threshold = max(percentile(curve, PEAK_PERCENTILE), 1e-9)
     guard = max(1, int(EDGE_GUARD_SECONDS / HOP_SECONDS))
     # `time` below is in seconds, so the minimum gap must also be in seconds.
-    min_gap = MIN_BOUNDARY_SECONDS
+    min_gap = section_gap(duration)
     peaks = []
     for index in range(1, len(curve) - 1):
         if index < guard or index > len(curve) - guard:
@@ -249,6 +263,28 @@ def cluster_segments(vectors):
     return labels
 
 
+def merge_adjacent_groups(boundaries, labels):
+    """Collapse adjacent segments that the clustering placed in one group.
+
+    A boundary between two segments of identical material is a phrase boundary
+    inside one section, not a section boundary. Left in place it produces
+    sequences like chorus-chorus-chorus, which no form contains. Merging is
+    conservative: it only removes boundaries the clustering itself says are
+    between the same material.
+    """
+    if len(labels) < 2:
+        return boundaries, labels
+    merged_boundaries = [boundaries[0]]
+    merged_labels = [labels[0]]
+    for index in range(1, len(labels)):
+        if labels[index] == merged_labels[-1]:
+            continue
+        merged_boundaries.append(boundaries[index])
+        merged_labels.append(labels[index])
+    merged_boundaries.append(boundaries[-1])
+    return merged_boundaries, merged_labels
+
+
 def assign_roles(boundaries, labels, duration):
     """Structural roles from position, repetition and duration only."""
     durations = [end - start for start, end in zip(boundaries, boundaries[1:])]
@@ -295,21 +331,23 @@ def analyse(audio_path: Path):
     boundaries = [0.0] + [round(time, 3) for time, _ in peaks] + [round(duration, 3)]
 
     peak_values = [value for _, value in peaks]
-    strength_percentiles = [
-        round(100.0 * sum(1 for other in peak_values if other <= value) / max(1, len(peak_values)), 1)
-        for _, value in peaks
-    ]
+    strength_by_time = {}
+    for time, value in peaks:
+        rank = 100.0 * sum(1 for other in peak_values if other <= value) / max(1, len(peak_values))
+        strength_by_time[round(time, 3)] = round(rank, 1)
 
-    stability = []
-    for time, _ in peaks:
+    labels = cluster_segments(segment_vectors(features, boundaries))
+    boundaries, labels = merge_adjacent_groups(boundaries, labels)
+
+    stability = {}
+    for time in boundaries[1:-1]:
         support = 0
         for width in KERNEL_HALF_WIDTHS:
             others = [t for t, _ in pick_peaks(curves[width], duration)]
             if any(abs(time - other) <= STABILITY_TOLERANCE_SECONDS for other in others):
                 support += 1
-        stability.append(round(support / len(KERNEL_HALF_WIDTHS), 3))
+        stability[round(time, 3)] = round(support / len(KERNEL_HALF_WIDTHS), 3)
 
-    labels = cluster_segments(segment_vectors(features, boundaries))
     roles, counts, core = assign_roles(boundaries, labels, duration)
 
     segments = []
@@ -331,8 +369,8 @@ def analyse(audio_path: Path):
             "meanRmsDb": round(mean_rms, 2),
             "midBandRatio": round(mid_ratio, 4),
             "highBandRatio": round(high_ratio, 4),
-            "boundaryStrengthPercentile": strength_percentiles[index] if index < len(strength_percentiles) else None,
-            "boundaryStability": stability[index] if index < len(stability) else None,
+            "boundaryStrengthPercentile": strength_by_time.get(boundaries[index]),
+            "boundaryStability": stability.get(boundaries[index]),
             "semanticLabel": None,
         })
 
@@ -349,7 +387,7 @@ def analyse(audio_path: Path):
             "hop_seconds": HOP_SECONDS,
             "kernel_half_widths_frames": list(KERNEL_HALF_WIDTHS),
             "primary_kernel_frames": PRIMARY_KERNEL,
-            "min_boundary_seconds": MIN_BOUNDARY_SECONDS,
+            "min_boundary_seconds": round(section_gap(duration), 3),
             "cluster_distance": CLUSTER_DISTANCE,
             "peak_percentile": PEAK_PERCENTILE,
         },

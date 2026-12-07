@@ -59,6 +59,14 @@ novelty), standard library only:
 - greedy repetition clustering, then positional roles: `opening`, `closing`,
   `repeated_core`, `recurring`, `transitional`, `unique_passage`.
 
+Boundary spacing is **section scale**, not phrase scale: the minimum gap is
+`max(8 s, min(20 s, duration/16))`. A fixed 4 s floor produced 3–4 s "sections"
+and labels such as 15 choruses in a three-minute piece. Adjacent segments that
+clustering assigns to the same group are merged, because a boundary inside one
+block of material is a phrase boundary, not a section boundary; this is what
+turned a gusle recording into `opening – A – B – A – closing` instead of
+`chorus – chorus – chorus`. `modelVersion` is `structural-ssm-v2`.
+
 `--self-test` asserts that a synthetic A-B-A-C signal recovers boundaries at 8/16/24 s
 and pairs the two A sections into one repetition group.
 
@@ -75,12 +83,21 @@ Maps structural evidence to conventional section labels using documented rules:
 - `breakdown`: sharp energy drop versus the preceding segment.
 - `interlude`: remaining segments.
 
+`intro` / `outro` also accept a **bookend group**: material heard only at the two
+ends of the track is framing material even when it recurs, so an outro that
+restates the intro is still labelled `outro`.
+
 A **form-fit gate** decides whether pop vocabulary applies at all. It requires
-recurring material to cover ≥ 50 % of the track, a dominant group ≥ 20 %, and a
-non-trivial proportion of recurring groups. Otherwise the labeler refuses pop labels
-and emits neutral structural labels, recording `refusalReason`. `--self-test` covers a
-pop fixture (expects intro/verse/chorus/bridge/outro) and a through-composed fixture
-(expects neutral labels, and `--force-pop` marked `very_low`).
+recurring material to cover ≥ 50 % of the track, a dominant group ≥ 20 %, a
+non-trivial proportion of recurring groups, **and** section-scale segments
+(median ≥ 8 s, segment count ≤ duration/8). Otherwise the labeler refuses pop
+labels and emits neutral labels, recording `refusalReason`. Neutral labels are
+`opening` / `closing` plus `section_a`..`section_z`, assigned by first appearance
+of the repetition group: A/B/C naming states which passages are the same
+material without asserting a culture-specific function. `--self-test` covers a
+pop fixture (expects intro/verse/chorus/verse/chorus/bridge/chorus/outro) and a
+through-composed fixture (expects neutral labels, and `--force-pop` marked
+`very_low`). `labelerVersion` is `form-labeler-v2`.
 
 ### `scripts/arrangement-models/simulated_listening_coordinator.py`
 
@@ -92,9 +109,16 @@ detector, and MSAF/Foote boundaries. Per segment it reports:
 - `evidenceConcurrence` = fraction of sources placing a boundary within ±2 s,
   with `supportingSources` listed.
 
-The packet sets `consensusClaim: false`, `semanticConsensusClaim: false`,
+The union of all source boundaries is reduced to a section-scale grid before
+segments are built: interior boundaries are accepted by support count subject to
+the same `max(8 s, min(20 s, duration/16))` spacing, so phrase peaks from one
+listener cannot inflate a three-minute piece into 54 "sections". The
+`sectionGrid` block records the raw and kept boundary counts and the spacing
+used. The packet sets `consensusClaim: false`, `semanticConsensusClaim: false`,
 `humanGroundTruthClaim: false`, `humanReviewRequired: true`, and carries a
 `formHypothesis` block including `popLabelsApplied` and `refusalReason`.
+Review segments can subdivide one form section where other listeners heard a
+boundary; the label is repeated in that case.
 
 ### `src/audio/structural-agreement.ts`
 
@@ -163,6 +187,23 @@ npm run arrangement:reference:agreement -- \
 
 On Windows, prefer direct `node scripts/...mjs` invocation: passing paths with spaces
 through `npm run ... --` can be mangled by the shell.
+
+Whole-library run and corpus index (local library paths are positional arguments):
+
+```bash
+bash scripts/arrangement-models/library_listening_cycle.sh \
+  ../Reson8-Reference-Library . [TRACK_ID ...]
+
+python scripts/arrangement-models/library_cycle_summary.py \
+  --predictions-dir ../Reson8-Reference-Library/03_ANALYSIS/genre_predictions/simulated \
+  --json-output ../Reson8-Reference-Library/03_ANALYSIS/genre_predictions/simulated/LIBRARY_CYCLE_SUMMARY.json \
+  --markdown-output ../Reson8-Reference-Library/07_REPORTS/maintenance/2026-12-07_library_cycle_table.md
+```
+
+The batch script runs all seven recordings through structural analysis, form
+labelling, the three-listener panel, MSAF boundaries and the coordinator. A
+failure on one track is logged and does not stop the others. MSAF runs from the
+private local venv; no weights, audio or credentials are committed.
 
 Benchmarking requires a human-approved corpus:
 

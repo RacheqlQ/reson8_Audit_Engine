@@ -12,7 +12,7 @@ Two rules govern this module:
    reference the output is a hypothesis and is marked as such.
 2. It refuses to force Western pop vocabulary onto material whose structure
    does not support it. When structural fit is low it emits neutral structural
-   labels instead (opening / passage / closing) unless the caller explicitly
+   labels instead (opening / closing plus section_a..section_z) unless the caller explicitly
    forces the pop convention, in which case every label is marked forced and
    very_low confidence.
 
@@ -26,16 +26,17 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import statistics
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-LABELER_VERSION = "form-labeler-v1"
+LABELER_VERSION = "form-labeler-v2"
 POP_VOCABULARY = [
     "intro", "verse", "pre_chorus", "chorus", "bridge",
     "instrumental", "breakdown", "interlude", "outro",
 ]
-NEUTRAL_VOCABULARY = ["opening", "passage", "closing"]
+NEUTRAL_VOCABULARY = ["opening", "closing", "section_a..section_z"]
 FIT_THRESHOLD = 0.66
 
 
@@ -90,10 +91,20 @@ def form_fit(segments, groups, duration):
     checks["closes_with_unique"] = segments[-1]["repetitionCount"] == 1
     stability = [s.get("boundaryStability") or 0.0 for s in segments]
     checks["boundaries_stable"] = (sum(stability) / len(stability)) >= 0.6 if stability else False
+    # Scale gate. A 4 s "segment" is a phrase, not a section: verse/chorus
+    # vocabulary applied at phrase scale produces claims like "15 choruses in a
+    # 3-minute anthem". Sections must be at section scale before the vocabulary
+    # is even considered, however repetitive the material looks.
+    durations = [s["endSeconds"] - s["startSeconds"] for s in segments]
+    median_section = statistics.median(durations) if durations else 0.0
+    checks["sections_are_section_scale"] = median_section >= 8.0
+    checks["section_count_is_plausible"] = len(segments) <= max(4.0, duration / 8.0)
     score = sum(1 for value in checks.values() if value) / len(checks)
     # Hard gates: without recurring, repetition-dominant material there is no
     # basis for verse/chorus at all, regardless of positional checks.
-    if not checks["has_repeated_material"] or not checks["repetition_covers_half"]:
+    if not checks["sections_are_section_scale"] or not checks["section_count_is_plausible"]:
+        band = "very_low"
+    elif not checks["has_repeated_material"] or not checks["repetition_covers_half"]:
         band = "very_low"
     elif not checks["structure_is_not_mostly_unique"]:
         band = "low"
@@ -106,25 +117,41 @@ def form_fit(segments, groups, duration):
     else:
         band = "very_low"
     return {"score": round(score, 3), "band": band, "checks": checks,
+            "medianSectionSeconds": round(median_section, 3),
             "repeatedGroupCount": len(repeated),
             "repeatedDurationShare": round(repeated_duration / total, 3)}
 
 
 def neutral_labels(segments):
+    """Letter-name the material instead of claiming a function.
+
+    A/B/C section naming is ordinary music analysis: it states which passages are
+    the same material and which are new, without asserting verse, chorus or any
+    other culture-specific role. "passage" said nothing; "section_b" says this is
+    the second distinct block of material and shows where it returns.
+    """
+    letters = {}
+    for segment in segments:
+        group = segment["repetitionGroup"]
+        if group not in letters:
+            letters[group] = chr(ord("a") + len(letters) % 26)
+
     labels = []
     for index, segment in enumerate(segments):
+        letter = letters[segment["repetitionGroup"]]
         if index == 0:
             label, confidence = "opening", "medium"
-            rationale = "First segment; position only, no form claim."
+            rationale = "First segment; position only, no form claim. Material {0}.".format(letter)
         elif index == len(segments) - 1:
             label, confidence = "closing", "medium"
-            rationale = "Final segment; position only, no form claim."
+            rationale = "Final segment; position only, no form claim. Material {0}.".format(letter)
         elif segment["repetitionCount"] >= 2:
-            label, confidence = "passage", "low"
-            rationale = "Recurs {0}x within this track; structural repetition only.".format(segment["repetitionCount"])
+            label, confidence = "section_" + letter, "low"
+            rationale = "Material {0}; recurs {1}x within this track. Structural repetition only.".format(
+                letter, segment["repetitionCount"])
         else:
-            label, confidence = "passage", "low"
-            rationale = "Non-recurring passage; structural evidence only."
+            label, confidence = "section_" + letter, "low"
+            rationale = "Material {0}; occurs once. Structural evidence only.".format(letter)
         labels.append({
             "startSeconds": segment["startSeconds"],
             "endSeconds": segment["endSeconds"],
@@ -155,21 +182,33 @@ def pop_labels(segments, groups, duration, forced):
             return "very_low"
         return value
 
-    # Intro / outro: positional, short, non-recurring.
+    # Intro / outro: positional and short. A bookend group — material that occurs
+    # only at the very start and/or very end — is framing material even though it
+    # recurs, which is common when an outro restates the intro.
+    group_positions = {}
+    for index, segment in enumerate(segments):
+        group_positions.setdefault(segment["repetitionGroup"], []).append(index)
+
+    def bookend_only(group):
+        positions = group_positions.get(group, [])
+        return bool(positions) and all(p == 0 or p == len(segments) - 1 for p in positions)
+
     first, last = segments[0], segments[-1]
-    if first["repetitionCount"] == 1 and durations[0] <= 0.25 * total:
+    first_is_frame = first["repetitionCount"] == 1 or bookend_only(first["repetitionGroup"])
+    last_is_frame = last["repetitionCount"] == 1 or bookend_only(last["repetitionGroup"])
+    if first_is_frame and durations[0] <= 0.25 * total:
         labels[0] = ("intro", confidence_for("medium"),
-                     "First segment, non-recurring, {0:.1f}s ({1:.0f}% of track).".format(
+                     "First segment, framing material, {0:.1f}s ({1:.0f}% of track).".format(
                          durations[0], 100 * durations[0] / total))
-    if last["repetitionCount"] == 1 and durations[-1] <= 0.30 * total and len(segments) > 2:
+    if last_is_frame and durations[-1] <= 0.30 * total and len(segments) > 2:
         labels[-1] = ("outro", confidence_for("medium"),
-                      "Final segment, non-recurring, {0:.1f}s ({1:.0f}% of track).".format(
+                      "Final segment, framing material, {0:.1f}s ({1:.0f}% of track).".format(
                           durations[-1], 100 * durations[-1] / total))
 
     # Chorus: most salient recurring group, appearing more than once.
     if chorus_group is not None:
         for index, segment in enumerate(segments):
-            if segment["repetitionGroup"] == chorus_group:
+            if segment["repetitionGroup"] == chorus_group and labels[index] is None:
                 labels[index] = ("chorus", confidence_for("medium" if groups[chorus_group]["count"] >= 3 else "low"),
                                  "Most salient recurring group ({0}x, salience {1:.2f}).".format(
                                      groups[chorus_group]["count"], groups[chorus_group]["salience"]))
@@ -263,11 +302,23 @@ def build(structural, force_pop=False):
     else:
         convention = "structural_neutral"
         labels = neutral_labels(segments)
-        refusal = (
-            "Structural fit for Western pop form is {0} ({1:.2f}). Pop labels were NOT applied; "
-            "neutral structural labels are emitted instead. Use --force-pop only if you accept "
-            "unverified, forced labels.".format(fit["band"], fit["score"])
+        scale_failed = (
+            not fit["checks"]["sections_are_section_scale"]
+            or not fit["checks"]["section_count_is_plausible"]
         )
+        if scale_failed:
+            refusal = (
+                "Segmentation is not at section scale: median segment {0:.1f}s, {1} segments over "
+                "{2:.1f}s. Verse/chorus labels describe sections, so applying them to phrase-length "
+                "segments would misrepresent the arrangement. Neutral structural labels are emitted "
+                "instead.".format(fit["medianSectionSeconds"], len(segments), duration)
+            )
+        else:
+            refusal = (
+                "Structural fit for Western pop form is {0} ({1:.2f}). Pop labels were NOT applied; "
+                "neutral structural labels are emitted instead. Use --force-pop only if you accept "
+                "unverified, forced labels.".format(fit["band"], fit["score"])
+            )
     return {
         "schema": "reson8.form-hypothesis",
         "schema_version": "1.0.0",

@@ -27,7 +27,40 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # same directory when run as a script; keeps the resolution rule in one place
+    from structural_analysis import section_gap
+except ImportError:  # pragma: no cover - defensive for module-style imports
+    def section_gap(duration):
+        return max(8.0, min(20.0, duration / 16.0))
+
+
 BOUNDARY_TOLERANCE_SECONDS = 2.0
+
+
+def support_count(time, sources, duration):
+    if time <= 0.05 or time >= duration - 0.05:
+        return len(sources)
+    return sum(1 for times in sources.values() if any(abs(time - other) <= BOUNDARY_TOLERANCE_SECONDS for other in times))
+
+
+def select_section_boundaries(boundaries, sources, duration):
+    """Reduce the union of all source boundaries to a section-scale grid.
+
+    Each source contributes boundaries at its own resolution; taking the union
+    verbatim reproduces phrase-level peaks (a 3-minute piece yielded 54
+    "sections"). Boundaries are therefore accepted in order of how many sources
+    support them, subject to a minimum section spacing. A boundary only one
+    listener heard survives only where it does not crowd out a better-supported
+    neighbour, and every surviving boundary keeps its concurrence value.
+    """
+    gap = section_gap(duration)
+    interior = [time for time in boundaries if 0.0 < time < duration]
+    ranked = sorted(interior, key=lambda time: (-support_count(time, sources, duration), time))
+    kept = []
+    for time in ranked:
+        if all(abs(time - other) >= gap for other in kept):
+            kept.append(time)
+    return [0.0] + sorted(kept) + [duration]
 
 
 def cluster_boundaries(predictions, duration):
@@ -125,8 +158,9 @@ def main():
     if args.msaf_boundaries and args.msaf_boundaries.exists():
         msaf = json.loads(args.msaf_boundaries.read_text(encoding="utf-8"))
 
-    boundaries = cluster_boundaries(predictions, duration)
     sources = source_boundaries(predictions, msaf, structural, duration)
+    raw_boundaries = cluster_boundaries(predictions, duration)
+    boundaries = select_section_boundaries(raw_boundaries, sources, duration)
     form_segments = form.get("segments", []) if form else []
     structural_segments = structural.get("segments", []) if structural else []
 
@@ -170,7 +204,7 @@ def main():
 
     packet = {
         "schema": "reson8.simulated-listening-review-packet",
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "audioSha256": digest,
         "status": "SINGLE_MODEL_PROVISIONAL" if len(predictions) < 2 else "SIMULATED_MULTI_LISTENER_PROVISIONAL",
         "consensusClaim": False,
@@ -180,6 +214,12 @@ def main():
         "generatedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sourceCount": len(sources),
         "sources": sorted(sources),
+        "sectionGrid": {
+            "minSpacingSeconds": round(section_gap(duration), 3),
+            "rawBoundaryCount": len(raw_boundaries) - 2,
+            "keptBoundaryCount": len(boundaries) - 2,
+            "note": "Union of all sources reduced to section scale by support; dropped boundaries remain in evidenceConcurrence counts.",
+        },
         "formHypothesis": None if not form else {
             "conventionAssumed": form.get("conventionAssumed"),
             "formFit": form.get("formFit"),
@@ -221,7 +261,7 @@ def main():
                 "annotation_method": "simulated_listening_machine",
                 "human_listing_performed": False,
                 "ground_truth_claim": False,
-                "panel_version": "coordinator-v1.1.0+form-labeler-v1",
+                "panel_version": "coordinator-v1.2.0+form-labeler-v2",
                 "generated_at_utc": packet["generatedAtUtc"],
             },
             "disclosure": (
@@ -231,7 +271,7 @@ def main():
             ),
             "predictions": [{
                 "detectorId": "sim-coordinated-form",
-                "modelVersion": "coordinator-v1.1.0+form-labeler-v1",
+                "modelVersion": "coordinator-v1.2.0+form-labeler-v2",
                 "nativeLabelPolicy": "semantic hypotheses preserved; unknown stays Section",
                 "sections": [{
                     "startSeconds": segment["startSeconds"],
