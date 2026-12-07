@@ -2054,3 +2054,26 @@ describe("v2 field-level catalogue provenance", () => {
   });
 });
 
+describe("v2 provider-derived genre identity row", () => {
+  it("shows a single-provider genre as source-returned without implying platform consensus", () => {
+    const input = {
+      evidence: {
+        artist: "Artist",
+        title: "Track",
+        catalogSources: [{ status: "recognized", platform: "apple_music" }],
+      },
+      sonicDna: {
+        genreClassification: {
+          primaryGenre: "Pop",
+          abstained: false,
+          genres: [{ label: "Pop", sources: ["apple_music"], confidence: 1 }],
+        },
+      },
+    } as any;
+    const genre = buildIdentityReconciliationRows(input).find(item => item.field === "Genre");
+    expect(genre).toEqual({ field: "Genre", value: "Pop", status: "Source-returned", source: "Apple Music" });
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input))
+      .toBe("Page 2 does not show matching platform genre records; no platform genre consensus is asserted.");
+  });
+});
+
