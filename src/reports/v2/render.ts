@@ -92,8 +92,8 @@ export function normalizePdfText(value:string):string {
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
-  .replace(/Vocal-band activity proxy:\s*([\d.]+)% of analyzed windows; inferred from [^.]+/gi,"Vocal-like activity spans $1% of the arrangement.")
-  .replace(/F0 median\s*([\d.]+)\s*Hz\s*is a periodicity candidate, not a validated singer pitch/gi,"Median register estimate: $1 Hz; confirm vocal identity by listening.")
+  .replace(/Vocal-band activity proxy:\s*([\d.]+)% of analyzed windows; inferred from [^.]+/gi,"Voice-like signal cues span $1% of analyzed windows.")
+  .replace(/F0 median\s*([\d.]+)\s*Hz\s*is a periodicity candidate, not a validated singer pitch/gi,"Median register estimate: $1 Hz; this estimate does not identify a human voice.")
   .replace(/HEURISTIC_SIGNAL_DERIVED/gi,"Signal-derived estimate")
   .replace(/F0 candidate range/gi,"register estimate range")
   .replace(/periodicity candidate/gi,"register estimate")
@@ -1798,12 +1798,12 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const paragraph=(label:string,value:unknown,fallback=""):Block=>{
    const rendered=str(value,fallback);
    const guarded=sanitizeCampaignIdentityClaims(rendered,input);
-   const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:normalizeTempoKeyCopy(sanitizePublicReportLine(guarded),input,data);
+   const candidate=/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(rendered)?fallback:machineOnlyReviewCopy(normalizeTempoKeyCopy(sanitizePublicReportLine(guarded),input,data),input);
    return {label,value:candidate||fallback};
   };
-  const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
+  const compact=(value:unknown,max=220):string=>completeCardCopy(machineOnlyReviewCopy(str(value,""),input),max);
   const list=(label:string,value:unknown[],fallback=""):Block=>{
-   const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
+   const items=value.map(item=>machineOnlyReviewCopy(normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data),input)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
    return {label,value:items.join("\n\n")||fallback};
   };
   const executionFallback=(phase:string)=>isPostRelease?"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.":"Pre-release action: "+phase+". Build a release-ready asset and delivery checklist; confirm distributor deadlines, DSP pitch eligibility, rights and metadata before scheduling.";
