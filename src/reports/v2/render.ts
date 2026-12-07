@@ -1040,7 +1040,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const footerY=rowStart-Math.max(1,rows.length)*8-4;
  page.drawText(endText+" "+pathText,{x,y:footerY,size:4.7,font:fonts.italic,color:C.muted});
  const vocalReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
-  const vocalFootnote=vocalReviewConfirmed?"Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.":"Vocal-range activity is signal-based; confirm human-vocal identity by listening. Transition values use the measured master series.";
+  const vocalFootnote=vocalReviewConfirmed?"Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.":"Mixed-master voice-like cues may include instruments and do not establish human-voice identity. Transition values use the measured master series.";
   page.drawText(vocalFootnote,{x,y:footerY-8,size:4.4,font:fonts.italic,color:C.muted});
  return Math.max(260,top-(footerY-14));
 }
@@ -1317,23 +1317,7 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
   :"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
-function safeProviderReason(value:unknown):string {
- const reason=typeof value==="string"?value.toLowerCase():"";
- const status=reason.match(/\bhttp\s*(\d{3})\b/)?.[1];
- const disclosure="A music-platform search could not be completed.";
- if(status==="401"||status==="403")return disclosure+" HTTP "+status+": the provider connection needs authorization.";
- if(status==="429"||/rate.?limit|too many requests/.test(reason))return disclosure+(status?" HTTP "+status+": ":" ")+ "the provider rate limit was reached.";
- if(status&&Number(status)>=500)return disclosure+" HTTP "+status+": the provider service returned an error.";
- if(/music.platform search could not be completed/.test(reason))return disclosure;
- if(/not configured|missing.{0,24}(?:credential|api key)|api key.{0,24}missing/.test(reason))return "provider credentials are not configured.";
- if(/timeout|timed out|deadline exceeded/.test(reason))return "the provider did not respond in time.";
- if(/unauthori[sz]ed|\b401\b|\b403\b|invalid.{0,16}credential/.test(reason))return "the provider connection needs authorization.";
- if(/\b5\d\d\b|server error|service unavailable/.test(reason))return "the provider service returned an error.";
- if(/network|fetch failed|econn|enotfound|connection refused/.test(reason))return "the provider could not be reached.";
- return "the provider did not return a usable availability result.";
-}
-
-export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
+function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
  if(!outcomes.length) {
@@ -1729,8 +1713,8 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  if(hasPersistedVocalCueEvidence(vocal)){
   const presence=typeof vocal.vocalPresencePct==="number"&&Number.isFinite(vocal.vocalPresencePct)?Number(vocal.vocalPresencePct).toFixed(1):null;
   const reconciled=presence
-   ?"Mixed-master cue evidence reports vocal-like activity in "+presence+"% of windows. Vocal-range activity is a full-mix audio estimate and may include instruments; human-vocal identity requires listening review."
-   :"Mixed-master cue evidence reports vocal-like activity; voice identity is not confirmed without stem separation or a human listening review.";
+   ?"Mixed-master cue evidence reports voice-like activity in "+presence+"% of windows. This full-mix estimate may include instruments and does not establish human-voice identity."
+   :"Mixed-master cue evidence is provisional and may include instruments; it does not establish human-voice identity.";
   for(let index=0;index<risks.length;index++){
    if(/vocal presence (?:is|remains) undetermined/i.test(risks[index]!))risks[index]=reconciled;
   }
