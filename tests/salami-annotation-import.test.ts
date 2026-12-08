@@ -4,14 +4,14 @@ import { parseSalamiAnnotation, parseSalamiMetadataCsv, buildSalamiImportRecord 
 describe("SALAMI annotation import", () => {
   it("preserves timestamps, case-coded hierarchy, semantic labels and raw event text", () => {
     const parsed = parseSalamiAnnotation([
-      "0.000000000\\tSilence",
-      "0.223492063\\tA, a, Intro",
-      "53.162222222\\tB, c, Verse, (voice",
-      "66.339727891\\tc",
-      "79.588526077\\td, voice)",
-      "92.820453514\\tC, b', Interlude",
-      "314.269342403\\tEnd",
-    ].join("\\n"), 314);
+      "0.000000000\tSilence",
+      "0.223492063\tA, a, Intro",
+      "53.162222222\tB, c, Verse, (voice",
+      "66.339727891\tc",
+      "79.588526077\td, voice)",
+      "92.820453514\tC, b', Interlude",
+      "314.269342403\tEnd",
+    ].join("\n"), 314);
     expect(parsed.events).toHaveLength(7);
     expect(parsed.events[1]).toMatchObject({
       timestampSeconds: 0.223492063,
@@ -29,14 +29,14 @@ describe("SALAMI annotation import", () => {
   });
 
   it("rejects malformed, non-finite, negative and out-of-duration timestamps", () => {
-    expect(() => parseSalamiAnnotation("not-a-time\\tVerse", 100)).toThrow(/timestamp/i);
-    expect(() => parseSalamiAnnotation("-1\\tVerse", 100)).toThrow(/timestamp/i);
-    expect(() => parseSalamiAnnotation("101\\tVerse", 100)).toThrow(/duration/i);
-    expect(() => parseSalamiAnnotation("NaN\\tVerse", 100)).toThrow(/timestamp/i);
+    expect(() => parseSalamiAnnotation("not-a-time\tVerse", 100)).toThrow(/timestamp/i);
+    expect(() => parseSalamiAnnotation("-1\tVerse", 100)).toThrow(/timestamp/i);
+    expect(() => parseSalamiAnnotation("101\tVerse", 100)).toThrow(/duration/i);
+    expect(() => parseSalamiAnnotation("NaN\tVerse", 100)).toThrow(/timestamp/i);
   });
 
   it("parses quoted metadata CSV fields without splitting embedded commas", () => {
-    const rows = parseSalamiMetadataCsv('SONG_ID,SONG_TITLE,ARTIST,GENRE,SONG_DURATION\\n10,"How Beautiful You Are","The Cure","Alternative_Pop___Rock",314');
+    const rows = parseSalamiMetadataCsv('SONG_ID,SONG_TITLE,ARTIST,GENRE,SONG_DURATION\n10,"How Beautiful You Are","The Cure","Alternative_Pop___Rock",314');
     expect(rows).toEqual([{
       songId: "10", title: "How Beautiful You Are", artist: "The Cure",
       genre: "Alternative_Pop___Rock", durationSeconds: 314,
@@ -47,8 +47,8 @@ describe("SALAMI annotation import", () => {
     const record = buildSalamiImportRecord({
       metadata: { songId: "10", title: "How Beautiful You Are", artist: "The Cure", genre: "Alternative_Pop___Rock", durationSeconds: 314 },
       annotations: {
-        textfile1: parseSalamiAnnotation("0\\tIntro\\n10\\tVerse\\n20\\tChorus", 314),
-        textfile2: parseSalamiAnnotation("0\\tIntro\\n12\\tBridge\\n22\\tChorus", 314),
+        textfile1: parseSalamiAnnotation("0\tIntro\n10\tVerse\n20\tChorus", 314),
+        textfile2: parseSalamiAnnotation("0\tIntro\n12\tBridge\n22\tChorus", 314),
       },
     });
     expect(record.annotators).toHaveLength(2);
