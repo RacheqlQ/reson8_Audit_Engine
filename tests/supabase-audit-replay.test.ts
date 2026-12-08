@@ -45,7 +45,7 @@ function completedMaster(overrides: Record<string, unknown> = {}) {
     original_filename: "master.mp3",
     sha256: digest("expected master"),
     catalog_url: null,
-    catalog_metadata: {},
+    catalog_metadata: { submittedLinks: ["https://music.example/track"] },
     ...overrides,
   };
 }
