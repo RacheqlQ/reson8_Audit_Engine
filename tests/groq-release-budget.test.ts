@@ -158,6 +158,8 @@ describe("Groq release prompt budget regression", () => {
     expect(positioningAttempts[1].body.response_format.type).toBe("json_object");
     const positioning = positioningAttempts[1];
     expect(positioning?.payload.sonicDna).toBeNull();
+    expect(positioning?.payload.evidence).not.toHaveProperty("reconciliation");
+    expect(positioning?.payload.evidence).not.toHaveProperty("fieldProvenance");
     expect(positioning?.payload.evidence.artistMarketContext).toMatchObject({
       positioningStatement: "Independent artist with a distinct local scene identity.",
       audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }],
