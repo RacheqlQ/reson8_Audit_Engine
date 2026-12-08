@@ -1877,15 +1877,15 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Industry practice",compact(promotion.industryPractice,360))
    ],kind:"narrative"},
-   {title:"Audio findings and listening notes",blocks:[],lines:[
-    "Audio source: "+(hasSubmittedMasterAudio(e,sonic)
+   {title:"Audio findings and listening notes",blocks:[
+    paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
       ?(data.sonicAxes?"Uploaded master recording; available measurements are summarized below.":"Uploaded master recording; some audio measurements are unavailable.")
       :"No uploaded master recording was supplied; audio measurements are unavailable."),
-    ...buildTempoDiagnosticLines(input),
-    ...buildKeyDiagnosticLines(input),
-    ...buildConfirmedAudioEvidenceLines(data),
-    ...(hasSubmittedMasterAudio(e,sonic)&&hasAssessmentCopy(buildArrangementGuidanceSummary(input))
-      ?["Vocal and arrangement observations: "+buildArrangementGuidanceSummary(input)]:[])
+    paragraph("Tempo and pulse diagnostics",buildTempoDiagnosticLines(input).join(" ")),
+    paragraph("Song key and tuning diagnostics",buildKeyDiagnosticLines(input).join(" ")),
+    paragraph("Vocal and arrangement observations",hasSubmittedMasterAudio(e,sonic)?buildArrangementGuidanceSummary(input):"No uploaded master was supplied; vocal and arrangement observations are unavailable."),
+    list("Human listening actions",buildHumanListeningChecks(input)),
+    ...(buildConfirmedAudioEvidenceLines(data).length?[paragraph("Measured audio findings",buildConfirmedAudioEvidenceLines(data).join(" "))]:[])
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
     postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
