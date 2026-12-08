@@ -291,6 +291,17 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
   return merged;
 }
 
+/** A Pre-Chorus is only labelled as such when it leads directly into a Chorus. */
+export function normalizePreChorusSequence<T extends { role: string; confidence: number }>(sections: T[]): T[] {
+  return sections.map((section, index) => {
+    const nextRole = sections[index + 1]?.role;
+    if (section.role === "Pre-Chorus" && nextRole !== "Chorus" && nextRole !== "Final Chorus") {
+      return { ...section, role: "Section", confidence: 0.25 } as T;
+    }
+    return section;
+  });
+}
+
 export function analyzeEnergyFirstArrangement(
   inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), genreHint?: string
 ): EnergyArrangementResult {
@@ -408,14 +419,7 @@ export function analyzeEnergyFirstArrangement(
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
     return { ...segment, role: role[1] >= .55 ? role[0] : "Section" as const, confidence: role[1] >= .55 ? clamp(role[1], .55, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
-  for (let index = 0; index < scored.length; index++) {
-    const section = scored[index]!;
-    const nextRole = scored[index + 1]?.role;
-    if (section.role === "Pre-Chorus" && nextRole !== "Chorus" && nextRole !== "Final Chorus") {
-      section.role = "Section";
-      section.confidence = 0.25;
-    }
-  }
+  scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
   const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
   if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
