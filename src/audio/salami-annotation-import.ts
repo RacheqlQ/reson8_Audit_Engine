@@ -162,10 +162,8 @@ export function buildSalamiImportRecord(input: {
   annotations: { textfile1: SalamiParsedAnnotation; textfile2?: SalamiParsedAnnotation; textfile3?: SalamiParsedAnnotation };
   importedAt?: string | null;
 }): SalamiImportRecord {
-  for (const [name, annotation] of Object.entries(input.annotations)) {\n    if (annotation === undefined) continue;
-    if (!annotation || !Array.isArray(annotation.events)) {
-      throw new Error("Missing SALAMI annotator submission: " + name);
-    }
+  for (const [name, annotation] of Object.entries(input.annotations)) {
+    if (!annotation) continue;
     const last = annotation.events.at(-1)?.timestampSeconds ?? 0;
     if (last > input.metadata.durationSeconds) {
       throw new Error("SALAMI annotation exceeds metadata duration: " + name);
@@ -178,15 +176,21 @@ export function buildSalamiImportRecord(input: {
       dataset: "SALAMI",
       repository: "https://github.com/DDMAL/salami-data-public",
       annotationLicense: "CC0-1.0",
-      attribution: "SALAMI dataset; cite the SALAMI dataset paper and DDMAL SALAMI project when using these annotations.",
+      attribution: "SALAMI dataset; cite Smith et al. (2011), Design and creation of a large-scale database of structural annotations, ISMIR, pp. 555–560.",
       citationRequested: true,
       importedAt: input.importedAt ?? null,
     },
     metadata: input.metadata,
     annotators: [
       { annotatorIndex: 1, sourceFile: "textfile1.txt", sourceSha256: input.annotations.textfile1.sourceSha256, events: input.annotations.textfile1.events },
-      { annotatorIndex: 2, sourceFile: "textfile2.txt", sourceSha256: input.annotations.textfile2.sourceSha256, events: input.annotations.textfile2.events },
+      ...(input.annotations.textfile2 ? [{ annotatorIndex: 2 as const, sourceFile: "textfile2.txt", sourceSha256: input.annotations.textfile2.sourceSha256, events: input.annotations.textfile2.events }] : []),
     ],
+    additionalAnnotationLayers: input.annotations.textfile3 ? [{
+      sourceFile: "textfile3.txt",
+      sourceSha256: input.annotations.textfile3.sourceSha256,
+      events: input.annotations.textfile3.events,
+      annotatorIdentity: "unknown",
+    }] : [],
     audio: {
       included: false,
       rightsStatus: "separate_and_unverified",
