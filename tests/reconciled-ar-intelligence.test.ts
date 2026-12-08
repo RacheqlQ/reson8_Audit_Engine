@@ -10,7 +10,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.answers).toHaveLength(8);
     expect(result.answers.every(item => item.question.trim() && item.answer.trim())).toBe(true);
     expect(result.answers.find(item => /release status/i.test(item.question))?.answer).toMatch(/DETERMINED|UNVERIFIED/);
-    expect(result.answers.find(item => /market|territor/i.test(item.question))?.answer).toMatch(/PROPOSED|VERIFIED/);
+    expect(result.answers.find(item => /market|territor/i.test(item.question))?.answer).toMatch(/PRE_RELEASE|POST_RELEASE/);
   });
 
   it("does not promote low-confidence tempo or key fields into confirmed A&R findings", () => {
