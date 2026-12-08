@@ -564,7 +564,21 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     };
     const selected = Object.fromEntries(keys[group].filter(key => evidence[key] !== undefined)
       .map(key => [key, evidence[key]]));
-    return compactEvidenceScoreValue(selected, 0, 48, 3) as Record<string, unknown>;
+    const compacted = compactEvidenceScoreValue(selected, 0, 48, 3) as Record<string, unknown>;
+    if (selected.artistMarketContext && typeof selected.artistMarketContext === "object" && !Array.isArray(selected.artistMarketContext)) {
+      const market = selected.artistMarketContext as Record<string, unknown>;
+      compacted.artistMarketContext = {
+        ...(typeof market.positioningStatement === "string" ? { positioningStatement: market.positioningStatement.slice(0, 240) } : {}),
+        ...(Array.isArray(market.audienceSegments) ? { audienceSegments: market.audienceSegments.slice(0, 4).map(value => {
+          const item = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+          return Object.fromEntries(["label", "segment", "status", "source", "territory"].filter(key => item[key] !== undefined).map(key => [key, item[key]]));
+        }) } : {}),
+        ...(Array.isArray(market.differentiators) ? { differentiators: market.differentiators.slice(0, 4).map(value => typeof value === "string" ? value.slice(0, 180) : value) } : {}),
+        ...(Array.isArray(market.territoryResearch) ? { territoryResearch: market.territoryResearch.slice(0, 4) } : {}),
+        ...(Array.isArray(market.goals) ? { goals: market.goals.slice(0, 4) } : Array.isArray(market.objectives) ? { goals: market.objectives.slice(0, 4) } : {}),
+      };
+    }
+    return compacted;
   }
   const allowed = new Set([...common, ...(groupFields[group] ?? [])]);
   // Evidence-score already receives canonical identity and source provenance.
