@@ -1471,7 +1471,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
  const withoutSignalTimes = (value: string) => value
   .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
   .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(normalizeTempoKeyCopy(withoutSignalTimes(value),input),max));
- const outOfScope=/(?:\\bBPM\\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|release date|ISRC|UPC|rights clearance|territory demand|playlist placement|DSP pitch|campaign budget|stream(?:s|ing)? count|listener count|revenue|marketability|commercial performance)/i;
+ const outOfScope=/(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|release date|ISRC|UPC|rights clearance|territory demand|playlist placement|DSP pitch|campaign budget|stream(?:s|ing)? count|listener count|revenue|marketability|commercial performance)/i;
  const swot = intelligence.swot.map(group =>
   group.category.toUpperCase() + ": " + group.items.filter(item=>!outOfScope.test(item)).map(item => compact(item, 112)).join(" ")
  ).filter(line=>line.split(": ").slice(1).join(": ").trim().length>0);
