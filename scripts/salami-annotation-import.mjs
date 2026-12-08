@@ -29,27 +29,26 @@ const outputRoot = resolve(args["output-dir"]);
 if (!existsSync(metadataPath)) throw new Error("SALAMI metadata CSV not found.");
 const metadataRows = parseSalamiMetadataCsv(readFileSync(metadataPath, "utf8"));
 mkdirSync(outputRoot, { recursive: true });
-const summary = { imported: 0, alreadyImported: 0, missingAnnotatorFiles: [], records: [] };
+const summary = { imported: 0, alreadyImported: 0, missingAllAnnotations: [], records: [] };
 
 for (const metadata of metadataRows) {
   const directory = join(annotationRoot, metadata.songId);
-  const firstPath = join(directory, "textfile1.txt");
-  const secondPath = join(directory, "textfile2.txt");
-  if (!existsSync(firstPath) || !existsSync(secondPath)) {
-    summary.missingAnnotatorFiles.push({
-      songId: metadata.songId,
-      missing: [!existsSync(firstPath) ? "textfile1.txt" : null, !existsSync(secondPath) ? "textfile2.txt" : null].filter(Boolean),
-    });
+  const files = [1, 2, 3].map(index => join(directory, "textfile" + index + ".txt"));
+  if (!existsSync(files[0])) {
+    summary.missingAllAnnotations.push(metadata.songId);
     continue;
   }
-  const record = buildSalamiImportRecord({
-    metadata,
-    annotations: {
-      textfile1: parseSalamiAnnotation(readFileSync(firstPath, "utf8"), metadata.durationSeconds),
-      textfile2: parseSalamiAnnotation(readFileSync(secondPath, "utf8"), metadata.durationSeconds),
-    },
-  });
-  const fingerprint = record.annotators.map(item => item.sourceSha256).join("-").slice(0, 20);
+  const annotations = {
+    textfile1: parseSalamiAnnotation(readFileSync(files[0], "utf8"), metadata.durationSeconds),
+  };
+  if (existsSync(files[1])) annotations.textfile2 = parseSalamiAnnotation(readFileSync(files[1], "utf8"), metadata.durationSeconds);
+  if (existsSync(files[2])) annotations.textfile3 = parseSalamiAnnotation(readFileSync(files[2], "utf8"), metadata.durationSeconds);
+  const record = buildSalamiImportRecord({ metadata, annotations });
+  const hashes = [
+    ...record.annotators.map(item => item.sourceSha256),
+    ...record.additionalAnnotationLayers.map(item => item.sourceSha256),
+  ];
+  const fingerprint = hashes.join("-").slice(0, 24);
   const target = join(outputRoot, metadata.songId + "__" + fingerprint + ".salami-import.json");
   if (existsSync(target)) {
     summary.alreadyImported += 1;
@@ -70,6 +69,6 @@ writeFileSync(reportPath, JSON.stringify({
 process.stdout.write(JSON.stringify({
   imported: summary.imported,
   alreadyImported: summary.alreadyImported,
-  missingAnnotatorFiles: summary.missingAnnotatorFiles.length,
+  missingAllAnnotations: summary.missingAllAnnotations.length,
   report: reportPath,
 }) + "\n");
