@@ -1594,18 +1594,18 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
 }
 
 export function buildPositioningLines(input: AuditReportInput): string[] {
- const evidence=rec(input.evidence),assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
- const positioning=rec(assessment.aAndRPositioning),suppliedPositioning=rec(rec(input.assessment).aAndRPositioning);
+ const evidence=rec(input.evidence),rawAssessment=rec(input.assessment);
+ const suppliedPositioning=rec(rawAssessment.aAndRPositioning),positioning=suppliedPositioning;
  const lines:string[]=[];
- const positioningGenre=str(positioning.primaryLane??suppliedPositioning.primaryLane,"");
+ const positioningGenre=str(positioning.primaryLane,"");
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
  const genreMatched=genreRow!==undefined&&["Cross-checked","Matched"].includes(genreRow.status);
  const suppliedGenre=str(evidence.genre,"");
  const providerGenre=genreRow&&genreRow.status==="Source-returned"?genreRow.value:"";
  const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const singleProviderGenre=Boolean(providerGenre&&!genreMatched);
- const hypotheses=singleProviderGenre?[]:[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
- const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
+ const hypotheses=singleProviderGenre?[]:[...arr(rawAssessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(rawAssessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
+ const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
  if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
  if(genre)lines.push("Proposed A&R lane to test: "+genre);
  else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
@@ -1620,7 +1620,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
   const laneName=secondary?genre+" & "+secondary:genre;
   lines.push("Campaign platform: "+title+" — The Timeless "+laneName+" Story.");
  }
- const basis=str(positioning.rationale??assessment.positioningBasis??assessment.positioningRationale,"");
+ const basis=str(positioning.rationale??rawAssessment.positioningBasis??rawAssessment.positioningRationale,"");
  if(basis&&!singleProviderGenre&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line))).filter(Boolean);
 }
