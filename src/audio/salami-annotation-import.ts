@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 export interface SalamiMetadataRow {
   songId: string;
   title: string;
@@ -15,6 +16,7 @@ export interface SalamiAnnotationEvent {
 }
 
 export interface SalamiParsedAnnotation {
+  sourceSha256: string;
   events: SalamiAnnotationEvent[];
 }
 
@@ -27,12 +29,13 @@ export interface SalamiImportRecord {
     annotationLicense: "CC0-1.0";
     attribution: string;
     citationRequested: true;
-    importedAt: string;
+    importedAt: string | null;
   };
   metadata: SalamiMetadataRow;
   annotators: Array<{
     annotatorIndex: 1 | 2;
     sourceFile: string;
+    sourceSha256: string;
     events: SalamiAnnotationEvent[];
   }>;
   audio: {
@@ -141,13 +144,13 @@ export function parseSalamiAnnotation(text: string, durationSeconds: number): Sa
       throw new Error("SALAMI events are not chronologically ordered at event " + (index + 1) + ".");
     }
   }
-  return { events };
+  return { sourceSha256: createHash("sha256").update(text, "utf8").digest("hex"), events };
 }
 
 export function buildSalamiImportRecord(input: {
   metadata: SalamiMetadataRow;
   annotations: { textfile1: SalamiParsedAnnotation; textfile2: SalamiParsedAnnotation };
-  importedAt?: string;
+  importedAt?: string | null;
 }): SalamiImportRecord {
   for (const [name, annotation] of Object.entries(input.annotations)) {
     if (!annotation || !Array.isArray(annotation.events)) {
@@ -167,12 +170,12 @@ export function buildSalamiImportRecord(input: {
       annotationLicense: "CC0-1.0",
       attribution: "SALAMI dataset; cite the SALAMI dataset paper and DDMAL SALAMI project when using these annotations.",
       citationRequested: true,
-      importedAt: input.importedAt ?? new Date().toISOString(),
+      importedAt: input.importedAt ?? null,
     },
     metadata: input.metadata,
     annotators: [
-      { annotatorIndex: 1, sourceFile: "textfile1.txt", events: input.annotations.textfile1.events },
-      { annotatorIndex: 2, sourceFile: "textfile2.txt", events: input.annotations.textfile2.events },
+      { annotatorIndex: 1, sourceFile: "textfile1.txt", sourceSha256: input.annotations.textfile1.sourceSha256, events: input.annotations.textfile1.events },
+      { annotatorIndex: 2, sourceFile: "textfile2.txt", sourceSha256: input.annotations.textfile2.sourceSha256, events: input.annotations.textfile2.events },
     ],
     audio: {
       included: false,
