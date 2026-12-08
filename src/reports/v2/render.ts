@@ -1495,8 +1495,62 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
  return [...swot, ...smart];
 }
 
-export function buildCommercialStrategyLines(_input: AuditReportInput): string[] {
- return [];
+export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
+ const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
+ if(!Object.keys(strategy).length)return [];
+ const lifecycle=str(strategy.releaseLifecycle,"PRE_RELEASE").replace(/_/g," ");
+ const releaseDateStatus=str(strategy.releaseDateVerdict,"UNDETERMINED")==="DETERMINED"
+  ?"supported by supplied catalogue evidence":"still requires independent confirmation";
+ const primary=rec(strategy.primaryLane),primaryLabel=str(primary.label,"Unclassified creative lane");
+ const adjacent=arr(strategy.adjacentLanes).map(value=>str(rec(value).label,"")).filter(Boolean).slice(0,2);
+ const artist=rec(strategy.artistMarketPositioning);
+ const positioningStatus=str(artist.status,"not_supplied");
+ const positioningLabel=positioningStatus==="observed"?"artist-context supplied":positioningStatus==="proposed"?"working hypothesis":"not supplied";
+ const positioningStatement=completeCardCopy(str(artist.statement,"Build the artist proposition from story, repertoire, career stage and audience research."),145);
+ const audienceSegments=arr(artist.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
+ const audienceLabel=audienceSegments.length
+  ?(positioningStatus==="observed"?"artist-context segments: ":"audience hypotheses to validate: ")+audienceSegments.join(", ")
+  :"no audience segments supplied; validate through artist-owned or platform-native research";
+ const territory=rec(plan.territoryPriorities);
+ const territoryTop=arr(territory.territories).map(value=>rec(value)).slice(0,3)
+  .map(value=>str(value.countryCode,"")+" "+(finite(value.value)??0).toLocaleString("en-US")).filter(Boolean);
+ const territoryLine=territory.status==="available"
+  ?"Territory evidence ("+str(territory.provider,"provider")+", "+str(territory.metric,"metric")+", "+str(territory.reportingPeriod,"period")+"): "+territoryTop.join("; ")+"."
+  :"Territory ranking withheld: "+completeCardCopy(str(territory.reason, "No dated provider-attributed audience telemetry was supplied."),150);
+ const presence=arr(plan.playlistPresence).slice(0,2).map(value=>{
+  const item=rec(value);return str(item.name,"")+" ("+str(item.provider,"provider")+", ISRC present in provider result)";
+ }).filter(Boolean);
+ const targets=arr(plan.playlistTargets).slice(0,2).map(value=>{
+  const item=rec(value);const status=str(item.matchStatus,"membership_unverified").replace(/_/g," ");
+  return str(item.name,"")+" ("+str(item.provider,"provider")+", "+status+")";
+ }).filter(Boolean);
+ const coverage=rec(plan.isrcCoverage);
+ const playlistLine=[
+  presence.length?"Catalogue playlist records: "+presence.join("; "):"",
+  targets.length?"Research leads only: "+targets.join("; "):"",
+  !presence.length&&!targets.length?"No provider playlist leads supplied":"",
+  str(coverage.boundaryNote,"Catalogue presence is not proof of audience demand or editorial placement."),
+ ].filter(Boolean).join(" ");
+ const partnerCriteria=arr(strategy.partnerFitCriteria).map(value=>str(value,"")).filter(Boolean).slice(0,1);
+ const rightsGates=arr(strategy.catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean).slice(0,2);
+ const sync=rec(strategy.syncFit);
+ const partnerLine="Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.")+
+  " Rights gates: "+(rightsGates.join(" ")||"confirm master/composition ownership, splits and sample clearance.")+
+  " Sync: "+(str(sync.status,"REVIEW_REQUIRED")==="BLOCKED"?"hold pending rights clearance.":"human review and rights clearance required.");
+ const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
+  const status=str(item.status,"awaiting_telemetry");
+  return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
+ }).filter(Boolean);
+ const lines=[
+  "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+". Marketability and campaign performance are not scored without attributable telemetry.",
+  "Creative lane to research: "+primaryLabel+(adjacent.length?" · adjacent lanes: "+adjacent.join(", "):"")+". This is a repertoire/genre hypothesis, not an audience-demand claim.",
+  "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
+  territoryLine,
+  playlistLine,
+  partnerLine,
+  "Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
+ ];
+ return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
 
 export function buildPositioningLines(input: AuditReportInput): string[] {
@@ -1905,13 +1959,12 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
 
    "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const tempoAction=buildTempoDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");const keyAction=buildKeyDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");if(tempoAction)items.unshift("Confirm tempo: "+tempoAction.replace(/[.; ]+$/,""));if(keyAction)items.unshift("Confirm key: "+keyAction.replace(/[.; ]+$/,""));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and an independently matching music-platform record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
    "Readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
-   ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line)),
    ...(data.moments??[]).map(m=>"Flagged moment "+m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note)
   ]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
-   ...buildCommercialStrategyLines(input).slice(2,3),
+   ...buildCommercialStrategyLines(input),
    "General guidance: "+str(promotionPlan.industryPractice,"Verify current platform submission guidance, eligibility and intake routes before pitching."),
    ...(arr(promotionPlan.contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(promotionPlan.contentIdeas).map(v=>str(v,"").replace(/[.;\\s]+$/,"")).filter(Boolean).join("; ")+". "]:[]),
    ...(arr(promotionPlan.playlistCategories).map(v=>str(v,"")).filter(Boolean).length?["Playlist categories to investigate: "+arr(promotionPlan.playlistCategories).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
