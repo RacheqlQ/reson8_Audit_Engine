@@ -52,7 +52,7 @@ describe("SALAMI annotation import", () => {
       },
     });
     expect(record.annotators).toHaveLength(2);
-    expect(record.annotators[0]?.events[1]?.semanticLabels).toEqual(["Verse"]);
+    expect(record.annotators[0]?.annotatorId).toBe("4");\n    expect(record.annotators[1]?.annotatorId).toBe("5");\n    expect(record.annotators[0]?.events[1]?.semanticLabels).toEqual(["Verse"]);
     expect(record.annotators[1]?.events[1]?.semanticLabels).toEqual(["Bridge"]);
     expect(record.review.status).toBe("unreviewed");
     expect(record.evaluation.eligibleForStrictBenchmark).toBe(false);
