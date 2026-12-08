@@ -125,7 +125,7 @@ describe("Groq release prompt budget regression", () => {
           teamContext: ["Independent manager"],
           rightsContext: ["Master ownership supplied; publishing splits pending"],
         },
-        artistMarketContext: { positioningStatement: expect.stringMatching(/^Independent artist with a distinct local scene i/), audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }] }
+        artistMarketContext: { positioningStatement: "Independent artist with a distinct local scene identity.", audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }] }
       }, sonicDna });
 
     expect(result.assessmentVersion).toBe("3.0");
