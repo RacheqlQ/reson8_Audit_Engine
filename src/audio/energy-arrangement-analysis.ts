@@ -251,14 +251,23 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
   for (const fragment of fragments) {
     const previous = merged[merged.length - 1];
     const gap = previous ? fragment.start - previous.end : Number.POSITIVE_INFINITY;
+    const leftDuration = previous ? Math.max(0, previous.end - previous.start) : 0;
+    const rightDuration = Math.max(0, fragment.end - fragment.start);
+    const featureSimilarity = previous ? similarity(previous.vector, fragment.vector) : 0;
+    const sameCluster = previous?.cluster === fragment.cluster;
+    const roleDurationLimit = fragment.role === "Verse" ? 48 : fragment.role === "Chorus" ? 64 : 32;
+    const safeContinuation = !!previous && !sameCluster && fragment.role === previous.role &&
+      Math.min(leftDuration, rightDuration) <= 12 &&
+      leftDuration + rightDuration <= roleDurationLimit &&
+      featureSimilarity >= 0.72 &&
+      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= (fragment.role === "Verse" ? 0.5 : 0.35) &&
+      (fragment.boundaryNovelty ?? 1) <= 0.9;
+    const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
-      fragment.cluster !== previous.cluster || gap < -0.05 || gap > maxGapSeconds ||
-      similarity(previous.vector, fragment.vector) < minimumSimilarity) {
+      gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
       merged.push({ ...fragment });
       continue;
     }
-    const leftDuration = Math.max(0, previous.end - previous.start);
-    const rightDuration = Math.max(0, fragment.end - fragment.start);
     const totalDuration = Math.max(1e-9, leftDuration + rightDuration);
     const weighted = (left: number, right: number) => (left * leftDuration + right * rightDuration) / totalDuration;
     const vector = previous.vector.map((value, index) => weighted(value, fragment.vector[index] ?? 0));
@@ -338,7 +347,9 @@ export function analyzeEnergyFirstArrangement(
   const raw = merged.slice(0, -1).map((start, index) => {
     const end = merged[index + 1]!, profile = segmentEnergy(windows, start, end, smooth);
     const segmentWindows = windows.filter(window => window.startSeconds < end && window.endSeconds > start);
-    return { start, end, ...profile, vector: frameVector(segmentWindows), relativeEnergy: 0, cluster: -1 };
+    const boundaryIndex = windows.findIndex(window => Math.abs(window.startSeconds - start) <= step * 0.25);
+    const boundaryNovelty = index === 0 ? 0 : boundaryIndex >= 0 ? novelty[boundaryIndex] ?? 1 : 1;
+    return { start, end, ...profile, vector: frameVector(segmentWindows), relativeEnergy: 0, cluster: -1, boundaryNovelty };
   });
   raw.forEach(segment => { segment.relativeEnergy = raw.length <= 1 ? .5 : (raw.filter(other => other.meanDb <= segment.meanDb).length - 1) / (raw.length - 1); });
   let nextCluster = 0;
@@ -394,6 +405,14 @@ export function analyzeEnergyFirstArrangement(
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
     return { ...segment, role: role[1] >= .55 ? role[0] : "Section" as const, confidence: role[1] >= .55 ? clamp(role[1], .55, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
+  for (let index = 0; index < scored.length; index++) {
+    const section = scored[index]!;
+    const nextRole = scored[index + 1]?.role;
+    if (section.role === "Pre-Chorus" && nextRole !== "Chorus" && nextRole !== "Final Chorus") {
+      section.role = "Section";
+      section.confidence = 0.25;
+    }
+  }
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
   const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
   if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
