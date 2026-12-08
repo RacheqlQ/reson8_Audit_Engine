@@ -2019,8 +2019,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   postRelease:"Research-only post-release work: verify the supplied DSP destination and recording identity; do not pitch or activate a campaign until release-version, rights and genre evidence are confirmed.",
   contentIdeas:[
    "Prepare an asset and rights checklist; do not publish track-specific history, lyrics or archival imagery until recording identity and usage rights are confirmed.",
-   "Select an excerpt after human listening review; no approved hook is asserted.",
-   "Up to 3 proposed cutdowns, only after hook, rights and asset approval."
+   "Select an excerpt only after a human listening review confirms the hook and its timestamps.",
+   "Document source-backed artwork, credits and release metadata before proposing catalogue presentation changes."
   ],
   pitchingAngles:["Do not issue track-specific pitches until recording identity, release version, genre lane and a human-reviewed excerpt are approved."],
   playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(value=>value&&!/quincy jones|thriller|human nature/i.test(value)).slice(0,3),
