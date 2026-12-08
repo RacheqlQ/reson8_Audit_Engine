@@ -52,6 +52,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/INFERRED\s*-\s*PROVISIONAL(?:\s+LABELS)?/gi, "Listening guide")
     .replace(/\bMIXED-MASTER ONLY\b/gi, "Full-mix audio estimate")
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
+    .replace(/\bnot established by the supplied evidence\b/gi, "not supported by the supplied evidence")
     .replace(/\bNOT ESTABLISHED\b/gi, "PROPOSED")
     .replace(/Market evidence:\s*Insufficient[^.]*\.?/gi, "Market proposition: PROPOSED; no historical commercial performance is asserted.")
     .replace(/\b(?:high|medium|low)[-\s]+confidence\b/gi, "")
