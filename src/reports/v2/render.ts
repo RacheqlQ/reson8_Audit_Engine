@@ -763,7 +763,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   return normalized.reduce((best,point)=>Math.abs(point.timeSeconds-center)<Math.abs(best.timeSeconds-center)?point:best,normalized[0]??{timeSeconds:center,energy:0}).energy;
  };
  const roleFor=(label:string):string=>{
-  const normalized=label.trim().toLowerCase().replace(/\\s+\\d+$/,"");
+  const normalized=label.trim().toLowerCase().replace(/\s+\d+$/,"");
   if(normalized==="final chorus")return "Final Chorus";
   if(normalized==="pre-chorus")return "Pre-Chorus";
   if(normalized==="chorus")return "Chorus";
