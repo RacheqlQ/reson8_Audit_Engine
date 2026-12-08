@@ -316,7 +316,7 @@ function completeSummaryCopy(value:string,max=380):string{
 function boundedCardCopy(value:string,max=220):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
- const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+(?=\s|$)/g)??[];
+ const sentences=clean.split(/(?<=[.!?])\s+/).map(sentence=>sentence.trim()).filter(Boolean);
  const complete=sentences.find(sentence=>sentence.trim().length<=max);
  if(complete)return complete.trim();
  const prefix=clean.slice(0,Math.max(1,max-1));
