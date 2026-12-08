@@ -73,7 +73,7 @@ export interface CommercialStrategy {
   partnerFitCriteria: string[];
   industryPractice: string[];
   syncFit: { status: "REVIEW_REQUIRED" | "BLOCKED"; rationale: string };
-  readinessActions: string[];
+  catalogueAndRightsGates: string[];
   kpis: Array<{ metric: string; target: string; verification: string; status: "actionable" | "awaiting_telemetry" | "verify_source" }>;
   limitations: string[];
 }
@@ -418,22 +418,22 @@ function commercialStrategy(
     : "No territory ranking is supplied. Build a research shortlist and validate it with dated artist-owned or platform-native audience, ticketing or sales evidence.";
   const reconciliation = record(evidence.reconciliation);
   const conflicts = Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : [];
-  const readinessActions: string[] = [];
+  const catalogueAndRightsGates: string[] = [];
   if (lifecycle === "POST_RELEASE") {
-    if (coverage.status !== "RESOLVED") readinessActions.push("Verify the exact artist, title, ISRC and release-version mapping against the supplied DSP link before making catalogue-specific claims.");
-    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) readinessActions.push("Audit UPC/EAN and release-version metadata against the current DSP catalogue record; record missing fields for correction.");
-    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) readinessActions.push("Verify label or self-releasing imprint attribution against the live catalogue and distributor record.");
-    readinessActions.push("Audit current artwork, credits, metadata parity and confirmed playlist/catalogue presence; distinguish catalogue presence from playlist placement and engagement.");
-    readinessActions.push("Re-pitch only to qualified curators and partners using confirmed identity, documented prior outcomes and current eligibility rules.");
-    readinessActions.push("Collect provider-attributed streams, listeners, saves and territory metrics with a named reporting period before making growth claims.");
+    if (coverage.status !== "RESOLVED") catalogueAndRightsGates.push("Verify the exact artist, title, ISRC and release-version mapping against the supplied DSP link before making catalogue-specific claims.");
+    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) catalogueAndRightsGates.push("Audit UPC/EAN and release-version metadata against the current DSP catalogue record; record missing fields for correction.");
+    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) catalogueAndRightsGates.push("Verify label or self-releasing imprint attribution against the live catalogue and distributor record.");
+    catalogueAndRightsGates.push("Audit current artwork, credits, metadata parity and confirmed playlist/catalogue presence; distinguish catalogue presence from playlist placement and engagement.");
+    catalogueAndRightsGates.push("Re-pitch only to qualified curators and partners using confirmed identity, documented prior outcomes and current eligibility rules.");
+    catalogueAndRightsGates.push("Collect provider-attributed streams, listeners, saves and territory metrics with a named reporting period before making growth claims.");
   } else {
-    if (!coverage.isrc) readinessActions.push("Resolve and register the recording ISRC; verify it against the final master and distributor delivery.");
-    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) readinessActions.push("Confirm the release UPC/EAN with the distributor and align it across delivery records.");
-    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) readinessActions.push("Confirm the label or self-releasing imprint and ensure label metadata is consistent across delivery records.");
-    readinessActions.push("Prepare distributor delivery, rights and master-clearance checks, approved artwork, credits, EPK and creator assets; submit only eligible pre-release DSP pitches.");
+    if (!coverage.isrc) catalogueAndRightsGates.push("Resolve and register the recording ISRC; verify it against the final master and distributor delivery.");
+    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) catalogueAndRightsGates.push("Confirm the release UPC/EAN with the distributor and align it across delivery records.");
+    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) catalogueAndRightsGates.push("Confirm the label or self-releasing imprint and ensure label metadata is consistent across delivery records.");
+    catalogueAndRightsGates.push("Prepare distributor delivery, rights and master-clearance checks, approved artwork, credits, EPK and creator assets; submit only eligible pre-release DSP pitches.");
   }
-  if (conflicts.length) readinessActions.push("Resolve release-edition metadata differences ("+conflicts.map(item => clean(record(item).field)).filter(Boolean).join(", ")+") before external claims or partner pitching.");
-  if (!clean(evidence.rightsStatus) || !["cleared","rights_cleared"].includes(clean(evidence.rightsStatus).toLowerCase())) readinessActions.push("Document master ownership, writer/publisher splits, sample/interpolation clearance and authorized contact before commercial outreach.");
+  if (conflicts.length) catalogueAndRightsGates.push("Resolve release-edition metadata differences ("+conflicts.map(item => clean(record(item).field)).filter(Boolean).join(", ")+") before external claims or partner pitching.");
+  if (!clean(evidence.rightsStatus) || !["cleared","rights_cleared"].includes(clean(evidence.rightsStatus).toLowerCase())) catalogueAndRightsGates.push("Document master ownership, writer/publisher splits, sample/interpolation clearance and authorized contact before commercial outreach.");
   const artistPositioning = {
     status: positioningStatus,
     statement: positioningStatement || "Positioning hypothesis pending artist story, career-stage, repertoire, audience and competitive research. Do not infer a market position from the recording's signal profile or catalogue metadata.",
@@ -482,7 +482,7 @@ function commercialStrategy(
       "Separate catalogue availability from performance: record streams, saves, listeners and territory metrics only from authenticated DSP/distributor reporting.",
     ],
     syncFit:{status:syncBlocked?"BLOCKED":"REVIEW_REQUIRED",rationale:fit.sync.reason+" Audio and catalogue descriptors do not constitute a sync match or rights clearance."},
-    readinessActions,
+    catalogueAndRightsGates,
     kpis,
     limitations:["Artist market positioning, audience segmentation and territory priorities must come from artist context, market research and attributable audience evidence, not audio measurements or catalogue reconciliation.","Audio-derived mood, cadence, tempo, key and excerpt cues are confined to creative description and human-reviewed content editing; they are not audience, demand or commercial evidence.","Marketing lifecycle is selected by submitted DSP-link presence (POST_RELEASE when supplied; PRE_RELEASE when absent); release-date review qualifies date claims but never overrides that branch.","Catalogue identity and metadata checks create operational delivery/pitching dependencies only; they do not constitute market positioning or audience evidence.","No stream, listener, chart, revenue, conversion or campaign-success values are generated from ISRC or catalogue matches."],
   };
