@@ -38,6 +38,7 @@ const philloLaneDebugBefore={
  evidenceGenre:phillo.evidence?.genre??null,
  marketStrategyLines:buildMarketStrategyAnswerLines(phillo)
 };
+process.stdout.write("PHILLO_LANE_DEBUG_BEFORE "+JSON.stringify(philloLaneDebugBefore)+"\\n");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
@@ -94,6 +95,7 @@ for(const [name,input,expected] of [
    before:philloLaneDebugBefore,
    after:{assessmentPositioning:phillo.assessment?.aAndRPositioning??null,marketStrategyLines:buildMarketStrategyAnswerLines(phillo)}
   },null,2)+"\\n");
+  process.stdout.write("PHILLO_LANE_DEBUG_AFTER "+JSON.stringify({assessmentPositioning:phillo.assessment?.aAndRPositioning??null,marketStrategyLines:buildMarketStrategyAnswerLines(phillo)})+"\\n");
  }
  const pdf=await PDFDocument.load(bytes);
  if(pdf.getPageCount()!==expected)throw new Error(name+" expected "+expected+" pages; got "+pdf.getPageCount());
