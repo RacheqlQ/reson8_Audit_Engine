@@ -113,7 +113,7 @@ describe("Groq release prompt budget regression", () => {
     });
 
     const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: { auditType: "MASTER-BASED AUDIT", artist: "Budget Fixture", title: "Long Evidence Track" }, sonicDna });
+      .assess({ evidence: { auditType: "MASTER-BASED AUDIT", artist: "Budget Fixture", title: "Long Evidence Track", artistMarketContext: { positioningStatement: "Independent artist with a distinct local scene identity.", audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }] } }, sonicDna });
 
     expect(result.assessmentVersion).toBe("3.0");
     expect(requests.map(request => request.group).sort()).toEqual([...groups, "positioning"].sort());
@@ -157,15 +157,12 @@ describe("Groq release prompt budget regression", () => {
     expect(positioningAttempts[0].body.response_format.type).toBe("json_schema");
     expect(positioningAttempts[1].body.response_format.type).toBe("json_object");
     const positioning = positioningAttempts[1];
-    expect(positioning?.payload.sonicDna.acousticFeatureProfile.descriptors.descriptor11)
-      .toEqual({ median: 11.125, unit: "measured_unit_11", method: "windowed_fft_descriptor_11" });
-    expect(positioning?.payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("predictions");
-    expect(positioning?.body.max_completion_tokens).toBeGreaterThanOrEqual(256);
-    expect(positioning?.payload.sonicDna).toMatchObject({
-      provenance: "uploaded_audio_master",
-      bpm: 96,
-      key: "A minor",
+    expect(positioning?.payload.sonicDna).toBeNull();
+    expect(positioning?.payload.evidence.artistMarketContext).toMatchObject({
+      positioningStatement: "Independent artist with a distinct local scene identity.",
+      audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }],
     });
+    expect(positioning?.body.max_completion_tokens).toBeGreaterThanOrEqual(256);
     const evidenceScore = requests.find(request => request.group === "evidence-score");
     expect(evidenceScore?.payload.sonicDna).toHaveProperty("rhythmFeatures");
     expect(evidenceScore?.payload.sonicDna).toHaveProperty("harmonicFeatures");
