@@ -1950,9 +1950,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),buildVocalCadenceSummaryLine(input),...buildPositioningLines(input)]},
+  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),...buildPositioningLines(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
-   ...buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line))
+   ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
   ]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
@@ -2053,6 +2053,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :"No uploaded master recording was supplied; audio measurements are unavailable."),
     paragraph("Tempo and pulse diagnostics",buildTempoDiagnosticLines(input).join(" ")),
     paragraph("Song key and tuning diagnostics",buildKeyDiagnosticLines(input).join(" ")),
+    paragraph("Vocal cadence analysis",hasSubmittedMasterAudio(e,sonic)?buildVocalCadenceSummaryLine(input):"No uploaded master was supplied; vocal cadence analysis is unavailable."),
     paragraph("Vocal and arrangement observations",hasSubmittedMasterAudio(e,sonic)?buildArrangementGuidanceSummary(input):"No uploaded master was supplied; vocal and arrangement observations are unavailable."),
     list("Human listening actions",buildHumanListeningChecks(input)),
     ...(data.moments?.length?[list("Flagged audio moments",data.moments.slice(0,8).map(m=>m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note))]:[]),
