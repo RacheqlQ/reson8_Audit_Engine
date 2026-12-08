@@ -2084,7 +2084,7 @@ describe("v2 provider-derived genre identity row", () => {
     const genre = buildIdentityReconciliationRows(input).find(item => item.field === "Genre");
     expect(genre).toEqual({ field: "Genre", value: "Pop", status: "Source-returned", source: "Apple Music" });
     expect(reportV2Render.buildGenreReconciliationDisclosure(input))
-      .toBe("Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is proposed.");
+      .toBe("Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is not established.");
   });
 });
 
