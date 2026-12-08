@@ -1586,8 +1586,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
  const genreMatched=genreRow!==undefined&&["Cross-checked","Matched"].includes(genreRow.status);
  const suppliedGenre=str(evidence.genre,"");
- const genreClassification=rec(rec(input.sonicDna).genreClassification);
- const providerGenre=genreRow&&genreRow.status==="Source-returned"?genreRow.value:str(genreClassification.primaryGenre,arr(genreClassification.genres).map(value=>str(rec(value).label,"")).find(Boolean)??"");
+ const providerGenre=genreRow&&genreRow.status==="Source-returned"?genreRow.value:"";
  const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const singleProviderGenre=Boolean(providerGenre&&!genreMatched);
  const hypotheses=singleProviderGenre?[]:[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
