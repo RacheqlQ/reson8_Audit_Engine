@@ -155,6 +155,19 @@ const A_AND_R_DEVELOPMENT_CONTEXT = [
   "Use supplied artistDevelopmentContext, artistGoals and repertoire evidence where present. Missing information becomes a question or proposed action, never an invented biography, credit, right, achievement or audience fact.",
   "Industry context: IFPI Global Music Report 2026 (A&R, creative development, marketing, distribution and rights roles) and Berklee music-business education. These are frameworks, not proof about the audited artist."
 ].join("\n");
+const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire and songwriting, artistic identity, live/performance capability, career stage, team and rights. Separate development potential from commercial/deal readiness; turn missing facts into human-review tasks, never invented claims.";
+function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
+  if (!evidence) return false;
+  const context = evidence.artistDevelopmentContext;
+  if (context && typeof context === "object" && !Array.isArray(context) && Object.keys(context).length > 0) return true;
+  return ["artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext"]
+    .some(key => {
+      const value = evidence[key];
+      return Array.isArray(value) ? value.length > 0
+        : typeof value === "string" ? value.trim().length > 0
+        : value !== null && value !== undefined;
+    });
+}
 const NARRATIVE_SYSTEM_PROMPT = SYSTEM_PROMPT + " Return exactly 3 distinct evidence-grounded strengths and exactly 2 distinct evidence-grounded risks; each must be specific, evidence-linked and non-repetitive. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Use one concise sentence per strength and risk; omit preambles, repetition and commentary outside the requested JSON fields.";
 const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. aAndRPositioning.rationale and commercialRead.rationale must each contain at least 40 words. Name evidence gaps plainly; never pad or infer demand.";
 
@@ -1842,16 +1855,22 @@ export class GroqClient implements GroqAssessmentClient {
       ...input,
       sonicDna: input.sonicDna,
     };
+    // Load the full A&R playbook only when artist-development inputs exist.
+    // Sparse audits retain a concise rule so the 8,000-token provider budget
+    // is preserved while still producing useful research questions.
+    const aAndRContext = hasArtistDevelopmentContext(promptInput.evidence)
+      ? A_AND_R_DEVELOPMENT_CONTEXT
+      : A_AND_R_DEVELOPMENT_SUMMARY;
     const tasks=[
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return exactly 3 strengths and 2 risks, one concise sentence each, with no preamble or repeated points.\n" + A_AND_R_DEVELOPMENT_CONTEXT,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return exactly 3 strengths and 2 risks, one concise sentence each, with no preamble or repeated points.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\\n" + MARKET_PRACTICE_CONTEXT,PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + A_AND_R_DEVELOPMENT_CONTEXT,ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + aAndRContext,ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + MARKET_PRACTICE_CONTEXT,ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Build a positioning-led campaign plan from artist story, intended audience, territory evidence, objectives and confirmed resources. Provide platform-specific actions, pitch narrative, content pillars and measurement. Do not derive audience or positioning from audio or metadata. Each playlist category must be a descriptive phrase of at least three words. Include INDUSTRY PRACTICE separately.\\n" + MARKET_PRACTICE_CONTEXT,PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + A_AND_R_DEVELOPMENT_CONTEXT + "\n" + MARKET_PRACTICE_CONTEXT,LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline","Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance.\n" + A_AND_R_DEVELOPMENT_CONTEXT + "\n" + MARKET_PRACTICE_CONTEXT,TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName)
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + aAndRContext + "\n" + MARKET_PRACTICE_CONTEXT,LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline","Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance.\n" + aAndRContext + "\n" + MARKET_PRACTICE_CONTEXT,TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName)
     ];
     const groups:unknown[]=new Array(tasks.length);let cursor=0;
     const settled=await Promise.allSettled(Array.from({length:1},async()=>{while(cursor<tasks.length){const index=cursor++;groups[index]=await tasks[index]();}}));
