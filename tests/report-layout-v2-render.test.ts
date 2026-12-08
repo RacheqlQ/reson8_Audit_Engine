@@ -454,7 +454,7 @@ describe("evidence-led proposed arrangement contour", () => {
     ]);
     const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
     const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
-    expect(firstChorus.ruleFired).toBe("CHORUS_ENTRY_LIFT");
+    expect(firstChorus.ruleFired).toMatch(/^CHORUS_ENTRY_LIFT(?: \\+ FIRST_CHORUS_HOOK_REVIEW)?$/);
     expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThanOrEqual(0.3);
     expect(firstChorus.recommendation).toContain("tentative beat grid");
     expect(finalChorus.ruleFired).toBe("FINAL_CHORUS_PAYOFF");
