@@ -65,7 +65,8 @@ describe("Phillo evidence guardrails", () => {
     });
     expect(sanitized.aAndRPositioning.primaryLane).toBe("Afro Soul");
     expect(sanitized.aAndRPositioning.adjacentLanes).toEqual(["Afro-R&B", "Highlife", "R&B"]);
-    expect(sanitized.aAndRPositioning.rationale).toMatch(/source-returned.*adjacent.*research hypotheses/i);
+    expect(sanitized.aAndRPositioning.rationale).toMatch(/keep the primary lane and adjacent lanes provisional/i);
+    expect(sanitized.aAndRPositioning.rationale).not.toMatch(/confirmed audience position|commercial performance is established/i);
   });
 
   it("keeps user-reviewed human-vocal presence separate from mixed-master stem limitations", () => {
