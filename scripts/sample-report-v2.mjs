@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
+import { generateAuditReportV2, buildMarketStrategyAnswerLines, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
@@ -33,6 +33,11 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+const philloLaneDebugBefore={
+ assessmentPositioning:phillo.assessment?.aAndRPositioning??null,
+ evidenceGenre:phillo.evidence?.genre??null,
+ marketStrategyLines:buildMarketStrategyAnswerLines(phillo)
+};
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
@@ -84,6 +89,12 @@ for(const [name,input,expected] of [
  ["v2-minimal-audio-only",minimal,6],
 ]){
  const bytes=await generateAuditReportV2({...input,generatedAt:"2026-11-29T00:00:00.000Z"});
+ if(name==="v2-phillo-stunixx-reference"){
+  await writeFile(new URL("../artifacts/phillo-page6-debug.json",import.meta.url),JSON.stringify({
+   before:philloLaneDebugBefore,
+   after:{assessmentPositioning:phillo.assessment?.aAndRPositioning??null,marketStrategyLines:buildMarketStrategyAnswerLines(phillo)}
+  },null,2)+"\\n");
+ }
  const pdf=await PDFDocument.load(bytes);
  if(pdf.getPageCount()!==expected)throw new Error(name+" expected "+expected+" pages; got "+pdf.getPageCount());
  const file=new URL(name+".pdf",out);
