@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, readerFacingCopy, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, readerFacingCopy, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -2085,6 +2085,23 @@ describe("v2 provider-derived genre identity row", () => {
     expect(genre).toEqual({ field: "Genre", value: "Pop", status: "Source-returned", source: "Apple Music" });
     expect(reportV2Render.buildGenreReconciliationDisclosure(input))
       .toBe("Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is proposed.");
+  });
+});
+
+describe("reader-facing report copy boundaries", () => {
+  it("does not split the Last.fm domain at its internal period", () => {
+    expect(completeCardCopy("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners. Verify current submission guidance.", 200))
+      .toBe("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners.");
+  });
+
+  it("keeps unsupported market claims as explicit evidence limitations", () => {
+    expect(readerFacingCopy("Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend."))
+      .toBe("Audience demand and commercial performance are not supported by the supplied evidence; do not use them to justify spend.");
+  });
+
+  it("uses a plain listening-guide label instead of an internal signal status", () => {
+    expect(readerFacingCopy("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse, Chorus."))
+      .toBe("Listening guide: Normalized macro arrangement: Intro, Verse, Chorus.");
   });
 });
 
