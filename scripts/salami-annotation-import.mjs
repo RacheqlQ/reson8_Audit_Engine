@@ -49,10 +49,16 @@ for (const metadata of metadataRows) {
       textfile2: parseSalamiAnnotation(readFileSync(secondPath, "utf8"), metadata.durationSeconds),
     },
   });
-  const target = join(outputRoot, metadata.songId + ".salami-import.json");
-  writeFileSync(target, JSON.stringify(record, null, 2) + "\n", "utf8");
+  const fingerprint = record.annotators.map(item => item.sourceSha256).join("-").slice(0, 20);
+  const target = join(outputRoot, metadata.songId + "__" + fingerprint + ".salami-import.json");
+  if (existsSync(target)) {
+    summary.alreadyImported += 1;
+    summary.records.push({ songId: metadata.songId, status: "already_imported", output: target });
+    continue;
+  }
+  writeFileSync(target, JSON.stringify(record, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
   summary.imported += 1;
-  summary.records.push({ songId: metadata.songId, output: target });
+  summary.records.push({ songId: metadata.songId, status: "imported", output: target });
 }
 
 const reportPath = join(outputRoot, "import-summary.json");
