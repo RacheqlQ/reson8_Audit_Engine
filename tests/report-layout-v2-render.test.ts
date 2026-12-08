@@ -273,6 +273,39 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
+  it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 180,
+      energyOverTime: Array.from({ length: 361 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: -30 + 8 * Math.sin(index / 18) + 2 * Math.sin(index / 5),
+      })),
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        beatGridStatus: "tentative",
+        beatTimesSeconds: [59, 60, 61, 62, 63],
+      },
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 15, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 15, endSeconds: 60, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Chorus 7", startSeconds: 60, endSeconds: 90, provisional: true, ...testSectionEvidence },
+        { index: 4, label: "Verse 8", startSeconds: 90, endSeconds: 120, provisional: true, ...testSectionEvidence },
+      ],
+      transitions: [{ timestampSeconds: 60, noveltyScore: 0.9 }],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.suggested.available).toBe(false);
+    expect(model.summary).toContain("First chorus arrives at 60.00s");
+    expect(model.summary).toContain("Nearest tentative beat-grid anchor: 60.00s");
+    expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+    ]);
+  });
+
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
