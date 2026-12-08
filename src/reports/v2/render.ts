@@ -717,7 +717,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  durationSeconds:number;
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
  diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null;projectedYRange:[number,number]|null};
- suggested:{available:boolean;recommendations:string[];sections:Array<{label:string;progress:number;energy:number;measuredEnergy:number;adjustment:number;recommendation:string;ruleFired:string;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
+ suggested:{available:boolean;rhythmBasis:"TENTATIVE_BEAT_GRID"|"NO_RELIABLE_BEAT_GRID";recommendations:string[];sections:Array<{label:string;progress:number;energy:number;measuredEnergy:number;adjustment:number;recommendation:string;ruleFired:string;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
  summary:string;provenance:string;
  transitions:{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]};
 }{
@@ -783,6 +783,13 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   ruleFired:"MEASURED_ENERGY_PRESERVED",
   recommendation:""
  }));
+ const rhythm=rec(audio.rhythmFeatures);
+ const beatTimes=arr(rhythm.beatTimesSeconds);
+ const beatGridAvailable=String(rhythm.beatGridStatus??"").toLowerCase()==="tentative"&&beatTimes.filter(finite).length>=4;
+ const canonicalTransitions=arrangementTransitionsFrom(vocalPage);
+ const transitionAt=(section:{startSeconds:number})=>canonicalTransitions.find(transition=>
+  finite(transition.timestampSeconds)&&Math.abs(Number(transition.timestampSeconds)-section.startSeconds)<=1.5
+ );
  const recommendations:string[]=[];
  for(let index=0;index<proposedSections.length;index++){
   const section=proposedSections[index]!;
@@ -790,16 +797,22 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   const previous=proposedSections[index-1],next=proposedSections[index+1];
   const previousRole=previous?roleFor(previous.label):"";
   const nextRole=next?roleFor(next.label):"";
+  const transition=transitionAt(section);
+  const novelty=finite(transition?.noveltyScore)?Number(transition!.noveltyScore):null;
+  const noveltyAlreadyStrong=novelty!==null&&novelty>=.6;
+  const timingNote=beatGridAvailable
+   ?" Align the pickup to the tentative beat grid, then confirm the phrase boundary by listening."
+   :" No reliable beat grid is established; place the edit by ear and confirm the phrase boundary.";
   let adjustment=0,ruleFired="MEASURED_ENERGY_PRESERVED",recommendation="";
-  if(role==="Pre-Chorus"&&nextRole==="Chorus"&&section.measuredEnergy<next!.measuredEnergy){
+  if(role==="Pre-Chorus"&&nextRole==="Chorus"&&section.measuredEnergy<next!.measuredEnergy&&!noveltyAlreadyStrong){
    adjustment=Math.min(.22,5-section.measuredEnergy);
    ruleFired="PRECHORUS_TO_CHORUS_LIFT";
    recommendation="Build a modest pre-chorus lift into the next chorus with a rhythmic pickup or one added layer; preserve the established groove.";
-  }else if(role==="Chorus"&&previousRole==="Verse"&&section.measuredEnergy<=previous!.measuredEnergy+.3){
+  }else if(role==="Chorus"&&previousRole==="Verse"&&section.measuredEnergy<=previous!.measuredEnergy+.3&&!noveltyAlreadyStrong){
    adjustment=Math.min(.32,5-section.measuredEnergy);
    ruleFired="CHORUS_ENTRY_LIFT";
    recommendation="Strengthen the chorus arrival with a clear rhythmic or bass entry; keep the hook and section boundary intact.";
-  }else if(role==="Final Chorus"&&previousRole==="Chorus"&&section.measuredEnergy<=previous!.measuredEnergy+.3){
+  }else if(role==="Final Chorus"&&previousRole==="Chorus"&&section.measuredEnergy<=previous!.measuredEnergy+.3&&!noveltyAlreadyStrong){
    adjustment=Math.min(.38,5-section.measuredEnergy);
    ruleFired="FINAL_CHORUS_PAYOFF";
    recommendation="Test one additional payoff layer on the final chorus return, such as a vocal stack, counter-line or percussion lift, without crowding the lead.";
@@ -807,7 +820,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    adjustment=-.14;
    ruleFired="RESERVE_CHORUS_HEADROOM";
    recommendation="If the chorus currently feels flat, reserve one high-energy layer in the verse so the next chorus can arrive with clearer contrast.";
-  }else if(role==="Bridge"&&previousRole==="Chorus"&&section.measuredEnergy>=previous!.measuredEnergy-.2){
+  }else if(role==="Bridge"&&previousRole==="Chorus"&&section.measuredEnergy>=previous!.measuredEnergy-.2&&!noveltyAlreadyStrong){
    adjustment=-.18;
    ruleFired="BRIDGE_CONTRAST";
    recommendation="Create bridge contrast through texture or density rather than a sudden master-level drop; retain a rhythmic thread into the return.";
@@ -816,6 +829,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    ruleFired="OUTRO_RESOLUTION";
    recommendation="Shape the close with a controlled layer reduction or motif resolution instead of an abrupt energy cliff.";
   }
+  if(recommendation)recommendation+=timingNote;
   section.adjustment=Number(adjustment.toFixed(2));
   section.energy=Math.max(0,Math.min(5,section.measuredEnergy+section.adjustment));
   section.ruleFired=ruleFired;
@@ -864,7 +878,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    projectedHeightVariance:projectedYVariance,
    projectedYRange:projectedY.length?[Math.min(...projectedY),Math.max(...projectedY)]:null
   },
-  suggested:{available:suggestedAvailable,recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
+  suggested:{available:suggestedAvailable,rhythmBasis:beatGridAvailable?"TENTATIVE_BEAT_GRID":"NO_RELIABLE_BEAT_GRID",recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
    ?"Measured timestamped energy from the uploaded master; any violet target is a separate, bounded editorial hypothesis. "+
