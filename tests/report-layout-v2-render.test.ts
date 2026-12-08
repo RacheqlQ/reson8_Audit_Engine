@@ -1940,6 +1940,14 @@ describe("comparable-lane genre evidence guard", () => {
     );
   });
 
+  it("describes a single-provider genre tag without implying there are no source records", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input))
+      .toContain("Page 2 shows a source-returned genre tag (Pop)");
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input))
+      .toContain("a cross-platform genre match is not established");
+  });
+
   it("does not add the unavailable-genre disclosure when Page 2 has a cross-checked genre", () => {
     const input = {
       evidence: {
