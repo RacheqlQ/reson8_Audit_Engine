@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+import { createHash } from "node:crypto";\n#!/usr/bin/env node
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
@@ -48,7 +48,7 @@ for (const metadata of metadataRows) {
     ...record.annotators.map(item => item.sourceSha256),
     ...record.additionalAnnotationLayers.map(item => item.sourceSha256),
   ];
-  const fingerprint = hashes.join("-").slice(0, 24);
+  const fingerprint = createHash("sha256").update(JSON.stringify({ metadata, hashes })).digest("hex").slice(0, 24);
   const target = join(outputRoot, metadata.songId + "__" + fingerprint + ".salami-import.json");
   if (existsSync(target)) {
     summary.alreadyImported += 1;
