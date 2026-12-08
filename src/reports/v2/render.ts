@@ -277,8 +277,19 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    item.label="Chorus "+chorusNumber;
   }
  }
+ // Rebuild occurrence numbers from chronological order. Upstream labels can be
+ // stale (for example Verse 2, Verse 7, Verse 9); their numeric suffixes are
+ // never trusted as occurrence IDs. Final Chorus remains a singular terminal role.
+ let verseOccurrence=0,chorusOccurrence=0;
+ for(const item of merged){
+  const label=String(item.label??"");
+  if(/^verse(?:\\s+\\d+)?$/i.test(label))item.label="Verse "+(++verseOccurrence);
+  else if(/^chorus(?:\\s+\\d+)?$/i.test(label))item.label="Chorus "+(++chorusOccurrence);
+ }
  // Preserve all measured structural intervals, including short fills and turnarounds.
- return merged.map((item,index)=>({...item,index:index+1}));
+ // Keep both public label fields synchronized so the timeline, Page 8 and prose
+ // cannot reintroduce a stale displayLabel after canonical numbering.
+ return merged.map((item,index)=>({...item,index:index+1,displayLabel:String(item.label??"Section "+(index+1))}));
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
