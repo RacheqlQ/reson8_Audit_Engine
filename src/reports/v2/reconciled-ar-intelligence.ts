@@ -224,7 +224,7 @@ function releaseGaps(evidence: UnknownRecord): string[] {
 }
 function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"], marketing: MarketingContext, audio: UnknownRecord): SwotItem[] {
   const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
-  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value=>!/(?:competing key readings|key reading|tonal centre|\\bBPM\\b|tempo candidate)/i.test(value)).slice(0, 3);
+  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(value)).slice(0, 3);
   const audioRisks:string[]=[];
   if(!isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]))audioRisks.push("Tempo remains provisional; confirm the pulse against the main drum pattern before setting release metadata.");
   if(!isReliableKey(audio))audioRisks.push("Song-key candidates remain provisional; confirm the tonal centre by listening before assigning a key.");
