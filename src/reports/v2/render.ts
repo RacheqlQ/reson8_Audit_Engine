@@ -1527,12 +1527,17 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
 }
 
 export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
- return [
+ const lines=[
   formatAssessmentAnswer(input,3,"Creative lane",170),
   formatAssessmentAnswer(input,4,"Audience and territory",170),
   formatAssessmentAnswer(input,6,"Campaign strategy",170),
   formatAssessmentAnswer(input,7,"Next market decision",170),
- ].filter((line):line is string=>Boolean(line)).map(line=>readerFacingCopy(sanitizePublicReportLine(line)));
+ ].filter((line):line is string=>Boolean(line));
+ const positioning=rec(rec(input.assessment).aAndRPositioning);
+ const primary=str(positioning.primaryLane,"").trim();
+ const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
+ if(primary)lines.push("LANE CONSTELLATION — Primary lane: "+primary+(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")+". These are repertoire and listening hypotheses, not audience-demand evidence.");
+ return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line)));
 }
 
 export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
