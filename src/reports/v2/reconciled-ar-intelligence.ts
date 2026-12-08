@@ -222,9 +222,12 @@ function releaseGaps(evidence: UnknownRecord): string[] {
   const labels:Record<string,string>={isrc:"ISRC",upc:"UPC",label:"label",album:"album",releaseDate:"release date",artist:"artist",title:"track title",genre:"genre"};
   return [...new Set([...gaps, ...conflictFields])].map(field=>labels[field]??field);
 }
-function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"], marketing: MarketingContext): SwotItem[] {
+function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"], marketing: MarketingContext, audio: UnknownRecord): SwotItem[] {
   const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
-  const risks = list(assessment.risks).filter(cleanPlaceholder).slice(0, 3);
+  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value=>!/(?:competing key readings|key reading|tonal centre|\\bBPM\\b|tempo candidate)/i.test(value)).slice(0, 3);
+  const audioRisks:string[]=[];
+  if(!isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]))audioRisks.push("Tempo remains provisional; confirm the pulse against the main drum pattern before setting release metadata.");
+  if(!isReliableKey(audio))audioRisks.push("Song-key candidates remain provisional; confirm the tonal centre by listening before assigning a key.");
   const gaps = releaseGaps(evidence);
   const humanReview=record(assessment.humanVocalReview);
   const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
@@ -239,7 +242,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const safeRisks = fixture ? [] : risks;
   return [
     { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["No track-specific creative strength is documented in the supplied assessment."] },
-    { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...signalRisks].slice(0, 4) },
+    { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...audioRisks, ...signalRisks].slice(0, 4) },
     { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
       ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve source-backed catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — only after recording identity, release version and genre lane are corroborated and a human-reviewed excerpt is approved, test targeted re-pitch and creator cutdowns using attributable response evidence."]
       : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED] PRE-RELEASE — after rights, identity, genre and delivery gates are cleared and an excerpt is human-reviewed, test a limited creator/curator seeding plan."] },
@@ -349,7 +352,9 @@ export function buildReconciledArIntelligence(input: {
     const values = Array.isArray(item.values) ? item.values.map(text).filter(Boolean).join(" vs ") : "conflicting source values";
     return field + ": " + values;
   }).filter(Boolean);
-  const genre = text(evidence.genre) ?? text(record(assessment.aAndRPositioning).primaryLane) ?? list(audio.genreContext)[0] ?? "a lane hypothesis to validate";
+  const genreClassification=record(audio.genreClassification);
+  const providerGenre=text(genreClassification.primaryGenre)??(Array.isArray(genreClassification.genres)?text(record(genreClassification.genres[0]).label):null);
+  const genre = text(evidence.genre) ?? providerGenre ?? text(record(assessment.aAndRPositioning).primaryLane) ?? list(audio.genreContext)[0] ?? "a lane hypothesis to validate";
   const reconciliation = record(evidence.reconciliation);
   const reconciledGenreFields = Array.isArray(reconciliation.reconciledRecordingFields)
     ? reconciliation.reconciledRecordingFields
@@ -376,7 +381,9 @@ export function buildReconciledArIntelligence(input: {
       ? "PROPOSED lane to test: " + genre + ". The supplied genre field is cross-checked; confirm the musical fit against the recording and verified references before pitching."
       : text(evidence.genre)
         ? "Supplied genre tag: " + genre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
-        : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
+        : providerGenre
+          ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
+          : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
     { question: "5. Which audience and territories should be targeted?", answer: marketingContext.lifecycle === "PRE_RELEASE"
       ? "No audience or territory demand is established by audio descriptors alone. PRE-RELEASE · PROPOSED: define audience hypotheses from artist-owned data, comparable verified releases and human research; prepare a small creator/curator seeding test and mark unknown territories unverified."
       : "No audience or territory demand is established by a DSP link alone. POST-RELEASE · PROPOSED: use source-attributed listener geography and artist-owned audience data where available; otherwise keep territory and audience segments as hypotheses and test a limited curator/creator shortlist." },
@@ -388,5 +395,5 @@ export function buildReconciledArIntelligence(input: {
       ? "Proceed to distribution and pre-release pitching when recording identity, rights, delivery and approved-master checks are evidenced; then establish a provider-backed baseline after release."
       : "Proceed with catalogue-specific promotion only to the extent supported by verified DSP identity and source evidence; keep unresolved identity, playlist placement and commercial metrics explicitly unverified." }
   ];
-  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal, marketingContext), smartActions: buildSmartActions(release, evidence, marketingContext, { humanReviewConfirmed, genreMatched }) };
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal, marketingContext, audio), smartActions: buildSmartActions(release, evidence, marketingContext, { humanReviewConfirmed, genreMatched }) };
 }
