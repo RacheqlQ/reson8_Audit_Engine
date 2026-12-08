@@ -1952,16 +1952,12 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   ]},
   {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),buildVocalCadenceSummaryLine(input),...buildPositioningLines(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
-
-
-
-   "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const tempoAction=buildTempoDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");const keyAction=buildKeyDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");if(tempoAction)items.unshift("Confirm tempo: "+tempoAction.replace(/[.; ]+$/,""));if(keyAction)items.unshift("Confirm key: "+keyAction.replace(/[.; ]+$/,""));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and an independently matching music-platform record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
-   "Readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
-   ...buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line)),
-   ...(data.moments??[]).map(m=>"Flagged moment "+m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note)
+   ...buildSwotSmartLines(input).filter(line=>!/^Days\\s+\\d+/i.test(line))
   ]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
+   "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),160),input).replace(/[.;\\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\\.?$/i.test(v));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
+   "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
    ...buildCommercialStrategyLines(input),
    "General guidance: "+str(promotionPlan.industryPractice,"Verify current platform submission guidance, eligibility and intake routes before pitching."),
    ...(arr(promotionPlan.contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(promotionPlan.contentIdeas).map(v=>str(v,"").replace(/[.;\\s]+$/,"")).filter(Boolean).join("; ")+". "]:[]),
@@ -2059,6 +2055,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Song key and tuning diagnostics",buildKeyDiagnosticLines(input).join(" ")),
     paragraph("Vocal and arrangement observations",hasSubmittedMasterAudio(e,sonic)?buildArrangementGuidanceSummary(input):"No uploaded master was supplied; vocal and arrangement observations are unavailable."),
     list("Human listening actions",buildHumanListeningChecks(input)),
+    ...(data.moments?.length?[list("Flagged audio moments",data.moments.slice(0,8).map(m=>m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note))]:[]),
     ...(buildConfirmedAudioEvidenceLines(data).length?[paragraph("Measured audio findings",buildConfirmedAudioEvidenceLines(data).join(" "))]:[])
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
