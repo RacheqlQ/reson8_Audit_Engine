@@ -1013,6 +1013,7 @@ describe("market positioning evidence boundaries", () => {
     input.evidence.providerResponses = [];
     input.evidence.catalogSources = [];
     input.evidence.fieldProvenance = {};
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
     input.assessment.aAndRPositioning = { primaryLane: "", adjacentLanes: [], rationale: "" };
     input.assessment.laneHypotheses = [];
     input.assessment.laneHypothesis = "";
