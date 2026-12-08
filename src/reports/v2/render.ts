@@ -1022,10 +1022,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:labelColor});
  });
  const legendY=originY-27;
- page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
+ page.drawRectangle({x,y:legendY,width:8,height:5,color:C.page8Measured});
  page.drawText("01  MASTER ENERGY",{x:x+12,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
  if(hasProposed){
-  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.charcoal,opacity:.9,borderColor:C.charcoal,borderWidth:.5});
+  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.page8Proposed,opacity:.96,borderColor:C.page8Proposed,borderWidth:.5});
   page.drawText("02  PROPOSED SECTION ARC",{x:x+167,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
  }
  page.drawCircle({x:x+324,y:legendY+2.5,size:2.7,color:C.gold});
