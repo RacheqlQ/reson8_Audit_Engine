@@ -116,7 +116,7 @@ export function parseSalamiMetadataCsv(csv: string): SalamiMetadataRow[] {
     if (!/^\d+$/.test(songId) || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
       throw new Error("Invalid SALAMI metadata row " + (rowIndex + 2) + ".");
     }
-    return { songId, title, artist, genre, durationSeconds, annotator1Id: cells[index("ANNOTATOR1")]?.trim() || null, annotator2Id: cells[index("ANNOTATOR2")]?.trim() || null };
+    const annotator1Column = index("ANNOTATOR1");\n    const annotator2Column = index("ANNOTATOR2");\n    return { songId, title, artist, genre, durationSeconds, annotator1Id: annotator1Column >= 0 ? cells[annotator1Column]?.trim() || null : null, annotator2Id: annotator2Column >= 0 ? cells[annotator2Column]?.trim() || null : null };
   });
 }
 
