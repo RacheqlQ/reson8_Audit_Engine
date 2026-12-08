@@ -609,18 +609,18 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       };
     }
   }
-  if (hasProviderGenre && result.aAndRPositioning) {
-    const classifiedLane = genre && typeof genre.primaryGenre === "string" ? findGenre(genre.primaryGenre)?.label : null;
-    const sourceLane = hasSourceReturnedGenre ? (findGenre(sourceGenre)?.label ?? sourceGenre) : null;
-    const primaryLane = classifiedLane ?? sourceLane;
-    if (primaryLane) result.aAndRPositioning.primaryLane = primaryLane;
+  if (hasProviderGenre && result.aAndRPositioning && genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true) {
+    const primaryLane = findGenre(genre.primaryGenre)?.label ?? "Unconfirmed — no taxonomy-backed genre label";
+    result.aAndRPositioning.primaryLane = primaryLane;
+    result.aAndRPositioning.adjacentLanes = adjacentGenresFor(primaryLane);
+  } else if (hasSourceReturnedGenre && result.aAndRPositioning) {
+    const primaryLane = findGenre(sourceGenre)?.label ?? sourceGenre;
+    result.aAndRPositioning.primaryLane = primaryLane;
     const suppliedAdjacent = Array.isArray(result.aAndRPositioning.adjacentLanes)
       ? result.aAndRPositioning.adjacentLanes.filter((value: unknown): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
     result.aAndRPositioning.adjacentLanes = suppliedAdjacent.length ? suppliedAdjacent : adjacentGenresFor(primaryLane);
-    if (hasSourceReturnedGenre) {
-      result.aAndRPositioning.rationale = "Primary lane is a source-returned genre tag from " + genreProvider + "; it is not a confirmed audience position. Adjacent lanes are proposed creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance.";
-    }
+    result.aAndRPositioning.rationale = "Primary lane is a source-returned genre tag from " + genreProvider + "; it is not a confirmed audience position. Adjacent lanes are proposed creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance.";
   }
   if (!reliableTempo && Array.isArray(mutable.risks)) {
     mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk !== "string" || !/tempo and groove consistency require review|tempo confidence.*(?:low|below)|tempo estimate.*(?:unreliable|uncertain)/i.test(risk));
