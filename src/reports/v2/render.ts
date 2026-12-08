@@ -1566,7 +1566,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const adjacent=arr(strategy.adjacentLanes).map(value=>str(rec(value).label,"")).filter(Boolean).slice(0,2);
  const positioningSummary=buildPositioningLines(input).slice(0,2).join(" ");
  const commercialLaneSummary=primaryLabel!=="Unclassified creative lane"
-  ?"LANE CONSTELLATION — Primary lane to research: "+primaryLabel+(adjacent.length+"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")+". Treat this as a repertoire hypothesis, not audience-demand evidence."
+  ?"LANE CONSTELLATION — Primary lane to research: "+primaryLabel+(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")+". Treat this as a repertoire hypothesis, not audience-demand evidence."
   :positioningSummary||"No source-backed creative lane is available; keep positioning research open.";
  const artist=rec(strategy.artistMarketPositioning);
  const positioningStatus=str(artist.status,"not_supplied");
