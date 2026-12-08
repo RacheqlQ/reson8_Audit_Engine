@@ -633,6 +633,21 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     // Narrative receives the same bounded string/array envelope as evidence-score;
     // source identities and normalized values above remain intact.
     const compacted = compactEvidenceScoreValue(projected, 0, ["evidence-score", "production", "narrative"].includes(group) ? 48 : 72, ["evidence-score", "production", "narrative"].includes(group) ? 2 : 3) as Record<string, unknown>;
+    // Preserve the short, decision-critical artist proposition and observed audience labels.
+    // Generic deep compaction can otherwise discard scalar strings at nested depth.
+    if (projected.artistMarketContext && typeof projected.artistMarketContext === "object") {
+      const market = projected.artistMarketContext as Record<string, unknown>;
+      compacted.artistMarketContext = {
+        ...(typeof market.positioningStatement === "string" ? { positioningStatement: market.positioningStatement.slice(0, 240) } : {}),
+        ...(Array.isArray(market.audienceSegments) ? { audienceSegments: market.audienceSegments.slice(0, 4).map(value => {
+          const item = value && typeof value === "object" ? value as Record<string, unknown> : {};
+          return Object.fromEntries(["label", "segment", "status", "source", "territory"].filter(key => item[key] !== undefined).map(key => [key, item[key]]));
+        }) } : {}),
+        ...(Array.isArray(market.differentiators) ? { differentiators: market.differentiators.slice(0, 4).map(value => typeof value === "string" ? value.slice(0, 180) : value) } : {}),
+        ...(Array.isArray(market.territoryResearch) ? { territoryResearch: market.territoryResearch.slice(0, 4) } : {}),
+        ...(Array.isArray(market.goals ?? market.objectives) ? { goals: (market.goals ?? market.objectives as unknown[]).slice(0, 4) } : {}),
+      };
+    }
     if (compacted.fieldProvenance && typeof compacted.fieldProvenance === "object") {
       compacted.fieldProvenance = Object.fromEntries(Object.entries(compacted.fieldProvenance as Record<string, unknown>).slice(0, 12));
     }
