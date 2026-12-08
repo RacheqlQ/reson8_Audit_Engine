@@ -1127,6 +1127,14 @@ describe("v2 evidence-led commercial strategy separation", () => {
   });
 });
 
+describe("commercial strategy fallback", () => {
+  it("keeps the telemetry boundary visible when no structured commercial strategy was supplied", () => {
+    const input = { evidence: {}, assessment: { commercialRead: { marketability: "undetermined" } } } as any;
+    const lines = buildCommercialStrategyLines(input);
+    expect(lines.join(" ")).toContain("Marketability and campaign performance are not scored without attributable telemetry.");
+  });
+});
+
 describe("v2 identity reconciliation table data", () => {
   it("keeps conflicts visible and uses only supplied field provenance", () => {
     const input = structuredClone(fullAudioFixture) as any;
