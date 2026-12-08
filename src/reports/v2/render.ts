@@ -280,18 +280,9 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    item.label="Chorus "+chorusNumber;
   }
  }
- // Rebuild Verse occurrences from chronological order through the shared
- // canonical label helper. For explicit numbered Chorus labels, also repair
- // stale suffixes locally; an unnumbered Chorus remains unnumbered.
- let chorusOccurrence=0;
- const chorusNormalized=merged.map(item=>{
-  if(/^chorus\s+\d+$/i.test(String(item.label))){
-   const label="Chorus "+(++chorusOccurrence);
-   return {...item,label,displayLabel:label};
-  }
-  return item;
- });
- const canonical=renumberArrangementSectionLabels(chorusNormalized);
+ // Rebuild Verse occurrences from chronological order; retain the
+ // source's Chorus numbering because only verse numbering is being repaired.
+ const canonical=renumberArrangementSectionLabels(merged);
  // Preserve all measured structural intervals, including short fills and turnarounds.
  return canonical.map((item,index)=>({...item,index:index+1}));
 }
