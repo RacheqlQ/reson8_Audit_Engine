@@ -805,8 +805,8 @@ export function formatProposedArrangementContourLabel(label:string):string{
  const section=label.trim().match(/^Section\s+(\d+)$/i);
  return section?"Section "+section[1]:label;
 }
-export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number}{
- return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4};
+export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number;meshSamples:number;depthRows:number}{
+ return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4,meshSamples:90,depthRows:4};
 }
 export function distributeContourLabelPositions(items:Array<{center:number;width:number}>,left:number,right:number,gap=3,rowCount=8):Array<{x:number;row:number}>{
  const rows:Array<Array<{left:number;right:number}>>=Array.from({length:Math.max(1,rowCount)},()=>[]);
@@ -907,7 +907,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:150,depthRows:6,depthOffset,ribbonDepth,terrainProfile:"valley"});
+  const contourStyle=getProposedArrangementContourStyle();
+   const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:contourStyle.meshSamples,depthRows:contourStyle.depthRows,depthOffset,ribbonDepth,terrainProfile:"valley"});
   const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
   for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
   // Painter's algorithm: rear depth rows first, then the front rows.
@@ -931,7 +932,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
       :rgb((150+62*(1-shadeFactor))/255,(163+58*(1-shadeFactor))/255,(160+55*(1-shadeFactor))/255);
     drawPath([a,b,c,d],{
      color:shade,opacity:opacity,
-     borderColor:fill,borderOpacity:suggested?.2:.45,borderWidth:suggested?.22:.16
+     borderColor:fill,borderOpacity:suggested?.14:.26,borderWidth:suggested?.16:.12
     });
    }
   }
