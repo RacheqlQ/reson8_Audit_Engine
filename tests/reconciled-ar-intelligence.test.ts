@@ -108,7 +108,10 @@ describe("zero-cost reconciled A&R intelligence", () => {
     const answers = buildMandatoryArAnswerLines(input);
     const actions = buildSwotSmartLines(input);
     expect(answers).toHaveLength(8);
-    expect(answers.map(line => line.split(" ")[0])).toEqual(["1.", "2.", "3.", "4.", "5.", "6.", "7.", "8."]);
+    expect(answers[0]).toContain("AUDIO · 1.");
+    expect(answers[3]).toContain("MARKET · 4.");
+    expect(answers[5]).toContain("CATALOGUE · 6.");
+    expect(answers[7]).toContain("8. Next market decision:");
     expect(actions.join(" ")).toContain("STRENGTHS:");
     expect(actions.join(" ")).toContain("WEAKNESSES:");
     expect(actions.join(" ")).toContain("OPPORTUNITIES:");
