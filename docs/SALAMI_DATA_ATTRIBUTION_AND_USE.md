@@ -5,6 +5,18 @@ The adapter targets parsed annotation files from SALAMI v2. For benchmark prepar
 
 The annotation licence does not grant rights to the underlying recordings. SALAMI recordings originate from multiple sources; Reson8 must not assume a recording is redistributable or commercially reusable merely because its annotation is CC0.
 
+## Reson8 internal-library integration contract
+
+The importer writes normalized JSONL by default to `fixtures/genre-library/annotations/salami-v2/import.jsonl`. This is the internal arrangement-knowledge library's SALAMI source area; the output contains annotation metadata and timestamp layers, not audio.
+
+The three downstream responsibilities are intentionally separate:
+
+1. **Library / evidence store:** preserve source song ID, annotator identity, raw function/coarse/fine layers, licence and attribution, and eligibility status. Do not collapse annotator disagreements into a synthetic consensus.
+2. **Detection layer:** SALAMI may be used to build offline evaluation cohorts, measure boundary/role performance, and calibrate conservative heuristics after lawful audio matching and approval. The production detector must not copy a SALAMI role onto a different recording. Existing curated reference-arrangement priors remain a distinct source; detector output exposes the SALAMI policy as `VALIDATION_ONLY` and marks it as not applied to section roles.
+3. **Report layer:** when detector provenance is present, the report explains that SALAMI human annotations inform structural validation/calibration, not the section labels assigned to the uploaded master. Reported boundaries and labels remain derived from that master’s measured signal evidence and remain provisional.
+
+An imported record remains `benchmarkEligible: false` until its exact recording has lawful internal-evaluation rights, a matching SHA-256, and explicit human-reference approval. The presence of an annotation file alone must never activate it as a detector prior or benchmark truth.
+
 ## Requested citation
 Jordan B. L. Smith, J. Ashley Burgoyne, Ichiro Fujinaga, David De Roure, and J. Stephen Downie. 2011. "Design and creation of a large-scale database of structural annotations." Proceedings of the International Society for Music Information Retrieval Conference (ISMIR), Miami, 555–560.
 
