@@ -865,7 +865,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained editorial target informed by the measured section levels and recognized section roles. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?recommendations.slice(0,2).join(" "):recommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+recommendations.slice(0,2).join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?recommendations.slice(0,2).join(" "):recommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+recommendations.slice(0,2).join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -1554,6 +1554,9 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const primary=rec(strategy.primaryLane),primaryLabel=str(primary.label,"Unclassified creative lane");
  const adjacent=arr(strategy.adjacentLanes).map(value=>str(rec(value).label,"")).filter(Boolean).slice(0,2);
  const positioningSummary=buildPositioningLines(input).slice(0,2).join(" ");
+ const commercialLaneSummary=primaryLabel!=="Unclassified creative lane"
+  ?"Creative lane to research: "+primaryLabel+(adjacent.length?" · adjacent lanes to test: "+adjacent.join(", "):"")+". Treat this as a repertoire hypothesis, not audience-demand evidence."
+  :positioningSummary||"No source-backed creative lane is available; keep positioning research open.";
  const artist=rec(strategy.artistMarketPositioning);
  const positioningStatus=str(artist.status,"not_supplied");
  const positioningLabel=positioningStatus==="observed"?"artist-context supplied":positioningStatus==="proposed"?"working hypothesis":"not supplied";
@@ -1594,7 +1597,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  }).filter(Boolean);
  const lines=[
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+". Marketability and campaign performance are not scored without attributable telemetry.",
-  positioningSummary||("Creative lane to research: "+primaryLabel+(adjacent.length?" · adjacent: "+adjacent.join(", "):"")+". This is a repertoire/genre hypothesis, not a demand claim."),
+  commercialLaneSummary,
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
   territoryLine+" "+playlistLine,
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
