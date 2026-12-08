@@ -160,8 +160,8 @@ if(!humanNatureFullPage9.includes("Last.fm community tags")||!humanNatureFullPag
 const normalizedHumanNatureFullPage9=humanNatureFullPage9.replace(/\s+/g," ");
 const normalizedHumanNatureFullPage9Raw=execFileSync("pdftotext",["-f","9","-l","9","-raw",humanNatureFullFile.pathname,"-"],{encoding:"utf8"}).replace(/\s+/g," ");
 if(normalizedHumanNatureFullPage9.includes("community platforms like Last.")||!normalizedHumanNatureFullPage9.includes("Last.fm")||!normalizedHumanNatureFullPage9Raw.includes("After identity and hook review, adapt verified artist/title context to this playlist archetype."))throw new Error("Page 9 must preserve complete Last.fm wording and keep playlist pitch copy conditional on identity and human review.");
-const retentionValues=[...humanNatureFullPage8.matchAll(/([0-9]+[.][0-9]{2})[ ]+(?:STRONG|LOW|MID)/g)].map(match=>Number(match[1]));
-if(!retentionValues.length||retentionValues.some(value=>value>1))throw new Error("Page 8 retention values must remain within the 0.00–1.00 range.");
+const energyContinuityValues=[...humanNatureFullPage8.matchAll(/([0-9]+[.][0-9]{2})[ ]+(?:STRONG|LOW|MID)/g)].map(match=>Number(match[1]));
+if(!energyContinuityValues.length||energyContinuityValues.some(value=>value>1))throw new Error("Page 8 energy-continuity values must remain within the 0.00–1.00 range.");
 const normalizedHumanNatureFullPage10Text=humanNatureFullPage10.toLowerCase();
 if(!normalizedHumanNatureFullPage10Text.includes("tempo and pulse diagnostics")||!normalizedHumanNatureFullPage10Text.includes("song key and tuning diagnostics")||!normalizedHumanNatureFullPage10Text.includes("human listening actions"))throw new Error("Page 10 must separate tempo, key, arrangement and listening actions into readable sections.");
 if(!humanNatureFullPage11.includes("Post-release hold:")||!humanNatureFullPage11.toLowerCase().includes("do not activate or scale")||!humanNatureFullPage11.includes("Close identity, rights and listening gates")||humanNatureFullPage11.includes("Prepare approved assets and delivery"))throw new Error("Page 11 narrative and timeline must both hold campaign activation until all evidence gates are closed.");
