@@ -1401,7 +1401,8 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const genreClassification=rec(rec(input.sonicDna).genreClassification);
  const providerGenre=genreRow&&genreRow.status==="Source-returned"?genreRow.value:str(genreClassification.primaryGenre,arr(genreClassification.genres).map(value=>str(rec(value).label,"")).find(Boolean)??"");
  const genre=genreMatched?(positioningGenre||suppliedGenre):"";
- const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
+ const singleProviderGenre=Boolean(providerGenre&&!genreMatched);
+ const hypotheses=singleProviderGenre?[]:[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
  if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
  if(genre)lines.push("Proposed A&R lane to test: "+genre);
@@ -1418,7 +1419,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
   lines.push("Campaign platform: "+title+" — The Timeless "+laneName+" Story.");
  }
  const basis=str(positioning.rationale??assessment.positioningBasis??assessment.positioningRationale,"");
- if(basis&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
+ if(basis&&!singleProviderGenre&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line))).filter(Boolean);
 }
 
