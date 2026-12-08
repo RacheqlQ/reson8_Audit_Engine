@@ -1840,6 +1840,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const days90Text=str(execution.days90,"");
   const days90Plan=normalizeTempoKeyCopy(!campaignReady||/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
   const days60Plan=campaignReady?execution.days60:[campaignActions[2]?.specific,campaignActions[2]?.measurable].filter(Boolean).join(" ");
+  const days30Plan=isPostRelease&&!campaignReady
+   ? "Post-release hold: reconcile the recording identity, release version, rights and source-backed genre; keep asset preparation, curator pitching, creator cutdowns and campaign activation in research/preparation until the human listening review and all evidence gates are complete. Record the go/hold decision and remaining blockers."
+   : execution.days30;
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
@@ -1895,7 +1898,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ...(buildConfirmedAudioEvidenceLines(data).length?[paragraph("Measured audio findings",buildConfirmedAudioEvidenceLines(data).join(" "))]:[])
    ],kind:"narrative"},
    {title:"30 / 60 / 90-day execution plan",blocks:[
-    postReleasePhase(campaignLabels.first30,execution.days30,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
+    postReleasePhase(campaignLabels.first30,days30Plan,executionFallback("reconcile ISRC, UPC, artist/title spelling, EP-versus-album release mapping, rights splits and approved master; prepare a post-release positioning brief and verify the first curator/creator target list")),
     postReleasePhase(campaignLabels.days3160,days60Plan,executionFallback("complete identity, rights, genre and listening-review gates; keep curator pitching and creator activation on hold until the go decision is documented")),
     postReleasePhase(campaignLabels.days6190,days90Plan,buildDays6190Plan(input)),
  
