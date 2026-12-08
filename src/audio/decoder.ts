@@ -1,4 +1,5 @@
 import { decode as decodeAudio } from "audiobox";
+import { measureEbuR128 } from "./loudness.js";
 
 export interface DecodedAudio {
   samples: Float32Array;
@@ -13,7 +14,7 @@ export interface AudioDecoder {
   decode(bytes: Uint8Array, signal?: AbortSignal): Promise<DecodedAudio>;
 }
 
-export const AUDIO_DECODER_VERSION = "audiobox-1.1.0";
+export const AUDIO_DECODER_VERSION = "audiobox-1.1.0+ebu-r128-v1";
 export const MAX_DECODED_PCM_BYTES = 192 * 1024 * 1024;
 
 export function validateDecodedPcmSize(pcmBytes: number): void {
@@ -31,7 +32,8 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
         signal?.throwIfAborted();
         const samples = await floatDecoder(bytes, signal);
         signal?.throwIfAborted();
-        return { samples, sampleRate: 44100, channels: 1, loudnessLufs: null, loudnessRangeLu: null, truePeakDbfs: null };
+        const loudness = measureEbuR128(samples, 44100, 1);
+        return { samples, sampleRate: 44100, channels: 1, loudnessLufs: loudness.integratedLufs, loudnessRangeLu: loudness.loudnessRangeLu, truePeakDbfs: null };
       },
     };
   }
@@ -46,12 +48,14 @@ export function createAudioDecoder(floatDecoder?: FloatDecoder): AudioDecoder {
       const samples = decoded.toInterleaved();
       validateDecodedPcmSize(samples.byteLength);
       signal?.throwIfAborted();
+      const loudness = measureEbuR128(samples, decoded.sampleRate, decoded.channels);
+      signal?.throwIfAborted();
       return {
         samples,
         sampleRate: decoded.sampleRate,
         channels: decoded.channels,
-        loudnessLufs: null,
-        loudnessRangeLu: null,
+        loudnessLufs: loudness.integratedLufs,
+        loudnessRangeLu: loudness.loudnessRangeLu,
         truePeakDbfs: null,
       };
     },
