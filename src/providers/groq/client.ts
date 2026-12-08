@@ -493,7 +493,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
   ];
   const groupFields: Record<string, string[]> = {
     narrative: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
-    positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity"],
+    positioning: ["externalResearch", "commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "catalogPopularity", "artistMarketContext", "marketResearch", "artistGoals", "resources"],
     release: ["externalResearch", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     "evidence-score": ["commercialEvidence", "commercialPerformance", "commercialMetrics", "audienceTelemetry", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     production: [],
@@ -966,7 +966,7 @@ function compactCatalogMetadataForGroup(
   group: string,
   evidence: Record<string, unknown>,
 ): Record<string, unknown> | null {
-  if (!value || !["narrative", "positioning", "evidence-score", "label-fit"].includes(group)) return null;
+  if (!value || !["narrative", "evidence-score", "label-fit"].includes(group)) return null;
   if (["evidence-score", "narrative", "positioning"].includes(group)) {
     const hasNormalizedCatalogEvidence = Boolean(
       evidence.identity && typeof evidence.identity === "object"
