@@ -1075,6 +1075,19 @@ describe("report domain separation", () => {
   });
 });
 
+describe("Phillo Page 6 lane constellation", () => {
+  it("puts every proposed creative lane in the first visible market-strategy line", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const lines = reportV2Render.buildMarketStrategyAnswerLines(input);
+    expect(lines[0]).toContain("LANE CONSTELLATION");
+    expect(lines[0]).toContain("Afro Soul");
+    expect(lines[0]).toContain("Afro-R&B");
+    expect(lines[0]).toContain("Highlife");
+    expect(lines[0]).toContain("R&B");
+    expect(lines[0]).toMatch(/hypotheses.*not evidence of audience demand or commercial performance/i);
+  });
+});
+
 describe("v2 evidence-led commercial strategy separation", () => {
   it("renders only supported business evidence and keeps signal measurements out of commercial strategy", async () => {
     const input = structuredClone(fullAudioFixture) as any;
