@@ -1512,11 +1512,18 @@ function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string
 }
 
 export function buildAandRCreativeLines(input:AuditReportInput):string[]{
- return [
+ const lines=[
   formatAssessmentAnswer(input,0,"Sonic and groove assessment",180),
   formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
   formatAssessmentAnswer(input,2,"Production craft assessment",180),
  ].filter((line):line is string=>Boolean(line));
+ const positioning=rec(rec(input.assessment).aAndRPositioning);
+ const hasPositioning=Boolean(str(positioning.primaryLane,"").trim()||arr(positioning.adjacentLanes).some(value=>str(value,"").trim()));
+ if(!hasPositioning){
+  const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+  if(genre?.value)lines.push("LANE CONSTELLATION — Source-returned genre cue: "+genre.value+". Adjacent lanes are not established; use this as a listening and research cue, not audience-demand evidence.");
+ }
+ return lines;
 }
 
 export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
