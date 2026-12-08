@@ -16,12 +16,15 @@ describe("SALAMI annotation import", () => {
     expect(parsed.events[1]).toMatchObject({
       timestampSeconds: 0.223492063,
       hierarchyCodes: ["A", "a"],
+      upperLayerCodes: ["A"],
+      lowerLayerCodes: ["a"],
       semanticLabels: ["Intro"],
       rawPayload: "A, a, Intro",
     });
     expect(parsed.events[2]?.semanticLabels).toEqual(["Verse"]);
     expect(parsed.events[2]?.rawPayload).toContain("(voice");
     expect(parsed.events[3]?.hierarchyCodes).toEqual(["c"]);
+    expect(parsed.events[3]?.lowerLayerCodes).toEqual(["c"]);
     expect(parsed.events[5]?.semanticLabels).toEqual(["Interlude"]);
   });
 
