@@ -308,3 +308,60 @@ describe("Phase 5 market placement strategy", () => {
   });
 
 });
+
+
+describe("market strategy and signal separation", () => {
+  it("does not turn BPM, key, mood or loudness measurements into audience or market positioning", () => {
+    const plan = buildMarketPlacementPlan({
+      executionMode: "master",
+      evidence: {
+        artistMarketContext: {
+          positioningStatement: "Independent Port Harcourt alté-soul artist making reflective songs for young urban listeners.",
+          audienceSegments: [{ label: "Existing engaged listeners", source: "artist-owned mailing list", status: "observed" }],
+          differentiators: ["Distinctive lyric perspective", "Strong live performance identity"],
+          territoryResearch: [{ territory: "Nigeria", basis: "artist-owned ticketing and audience records", status: "observed" }],
+        },
+      },
+      sonicDna: {
+        ...master,
+        bpm: 173,
+        key: "F#",
+        mode: "major",
+        loudnessLufs: -5.1,
+        truePeakDbfs: 0.4,
+        loudnessRangeLu: 2.1,
+        vocalFeatures: { cadence: "rapid-fire" },
+        acousticFeatureProfile: {
+          ...master.acousticFeatureProfile,
+          predictions: {
+            energy: { status: "provisional", label: "high" },
+            mood: { status: "provisional", labels: ["aggressive", "euphoric"] },
+          },
+        },
+      },
+    });
+
+    const strategyText = JSON.stringify(plan.commercialStrategy);
+    expect(strategyText).toContain("Independent Port Harcourt alté-soul artist");
+    expect(strategyText).toContain("Existing engaged listeners");
+    expect(strategyText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|rapid-fire|-5\.1 LUFS|true-peak/i);
+    expect(plan.commercialStrategy.kpis.some((kpi) => /loudness|true-peak|dBTP/i.test(kpi.metric))).toBe(false);
+  });
+
+  it("keeps artist-market positioning stable when only audio measurements change", () => {
+    const evidence = {
+      artistMarketContext: {
+        positioningStatement: "Independent Port Harcourt alté-soul artist making reflective songs for young urban listeners.",
+        audienceSegments: [{ label: "Existing engaged listeners", source: "artist-owned mailing list", status: "observed" }],
+        differentiators: ["Distinctive lyric perspective"],
+      },
+    };
+    const first = buildMarketPlacementPlan({ executionMode: "master", evidence, sonicDna: master });
+    const changed = buildMarketPlacementPlan({
+      executionMode: "master",
+      evidence,
+      sonicDna: { ...master, bpm: 173, key: "F#", mode: "major", acousticFeatureProfile: { predictions: { mood: { status: "provisional", labels: ["aggressive"] } } } },
+    });
+    expect(changed.commercialStrategy).toEqual(first.commercialStrategy);
+  });
+});
