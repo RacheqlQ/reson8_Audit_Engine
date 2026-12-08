@@ -1467,6 +1467,43 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
  });
 }
 
+function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
+ const item=buildArIntelligence(input).answers[index];
+ if(!item)return null;
+ let answer=String(item.answer??"").replace(/\\s+/g," ").trim();
+ answer=sanitizeCampaignIdentityClaims(answer,input);
+ answer=answer
+  .replace(/\\b\\d{2,3}(?:\\.\\d+)?\\s*BPM\\b/gi,"the measured pulse")
+  .replace(/\\b[A-G](?:#|b)?\\s+(?:major|minor)\\b/gi,"the tonal character")
+  .replace(/-?\\d+(?:\\.\\d+)?\\s*(?:LUFS|dBFS|LU)\\b/gi,"the measured level")
+  .replace(/\\b(?:RMS|true peak|spectral centroid|sample rate)\\b/gi,"audio measurements")
+  .replace(/\\b(?:Verse|Chorus|Pre-Chorus)\\s+\\d+\\b/gi,match=>match.replace(/\\s+\\d+$/,""));
+ const safe=readerFacingCopy(completeCardCopy(answer,max));
+ return safe?label+": "+safe:null;
+}
+
+export function buildAandRCreativeLines(input:AuditReportInput):string[]{
+ return [
+  formatAssessmentAnswer(input,0,"Sonic and groove assessment",180),
+  formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
+  formatAssessmentAnswer(input,2,"Production craft assessment",180),
+ ].filter((line):line is string=>Boolean(line));
+}
+
+export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
+ return [
+  formatAssessmentAnswer(input,3,"Creative lane",170),
+  formatAssessmentAnswer(input,4,"Audience and territory",170),
+  formatAssessmentAnswer(input,6,"Campaign strategy",170),
+  formatAssessmentAnswer(input,7,"Next market decision",170),
+ ].filter((line):line is string=>Boolean(line)).map(line=>readerFacingCopy(sanitizePublicReportLine(line)));
+}
+
+export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
+ const line=formatAssessmentAnswer(input,5,"Release context",170);
+ return line?[readerFacingCopy(sanitizePublicReportLine(line))]:[];
+}
+
 export function buildSwotSmartLines(input: AuditReportInput): string[] { const intelligence = buildArIntelligence(input); // SWOT and SMART cards are action summaries, not signal timelines. Keep all // timestamped listening cues on the dedicated vocal/arrangement page.
  const withoutSignalTimes = (value: string) => value
   .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
