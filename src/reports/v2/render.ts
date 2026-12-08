@@ -793,8 +793,11 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   const transition=transitionAt(section);
   const novelty=finite(transition?.noveltyScore)?Number(transition.noveltyScore):null;
   const noveltyAlreadyStrong=novelty!==null&&novelty>=.6;
-  const timingNote=beatGridAvailable
-   ?" Align the pickup to the tentative beat grid, then confirm the phrase boundary by listening."
+  const validBeatTimes=beatGridAvailable?beatTimes.filter(finite).map(Number):[];
+  const nearestBeat=validBeatTimes.length?validBeatTimes.reduce((best,time)=>Math.abs(time-section.startSeconds)<Math.abs(best-section.startSeconds)?time:best,validBeatTimes[0]!):null;
+  const beatOffset=nearestBeat===null?null:nearestBeat-section.startSeconds;
+  const timingNote=nearestBeat!==null
+   ?" Nearest tentative beat-grid anchor: "+nearestBeat.toFixed(2)+"s ("+Math.abs(beatOffset??0).toFixed(2)+"s "+((beatOffset??0)>=0?"after":"before")+" this section boundary); audition the pickup there."
    :" No reliable beat grid is established; place the edit by ear and confirm the phrase boundary.";
   let adjustment=0,ruleFired="MEASURED_ENERGY_PRESERVED",recommendation="";
   if(role==="Pre-Chorus"&&nextRole==="Chorus"&&section.measuredEnergy<next!.measuredEnergy&&!noveltyAlreadyStrong){
@@ -821,6 +824,13 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    adjustment=-.18;
    ruleFired="OUTRO_RESOLUTION";
    recommendation="Shape the close with a controlled layer reduction or motif resolution instead of an abrupt energy cliff.";
+  }
+  const isFirstChorus=role==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus");
+  if(isFirstChorus&&section.startSeconds>Math.min(45,duration*.30)){
+   const hookReview="First chorus arrives at "+section.startSeconds.toFixed(2)+"s ("+(100*section.startSeconds/duration).toFixed(1)+"% of the track). If the hook is not introduced earlier, test a brief hook/motif preview or trim only the setup that delays it; preserve the verse narrative and groove.";
+   recommendation=recommendation?recommendation+" "+hookReview:hookReview;
+   if(!adjustment)ruleFired="FIRST_CHORUS_HOOK_REVIEW";
+   else ruleFired+=" + FIRST_CHORUS_HOOK_REVIEW";
   }
   if(recommendation)recommendation+=timingNote;
   section.adjustment=Number(adjustment.toFixed(2));
@@ -855,7 +865,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained editorial target informed by the measured section levels and recognized section roles. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?recommendations.slice(0,2).join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained editorial target informed by the measured section levels and recognized section roles. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?recommendations.slice(0,2).join(" "):recommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+recommendations.slice(0,2).join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
