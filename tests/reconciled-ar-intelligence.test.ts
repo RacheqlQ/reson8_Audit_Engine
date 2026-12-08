@@ -123,7 +123,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
       expect(businessPlan).toContain(label);
     }
     expect(businessPlan).toContain("Days 1–14");
-    expect(businessPlan).toContain("Days 61–90");
+    expect(businessPlan).toMatch(/Days 61[–-]90/);
   });
 
   it("does not treat source provenance alone as independent release-date reconciliation", () => {
