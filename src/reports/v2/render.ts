@@ -1542,11 +1542,9 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
  }).filter(Boolean);
  const lines=[
-  "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+". Marketability and campaign performance are not scored without attributable telemetry.",
-  "Creative lane to research: "+primaryLabel+(adjacent.length?" · adjacent lanes: "+adjacent.join(", "):"")+". This is a repertoire/genre hypothesis, not an audience-demand claim.",
+  "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+". Creative lane to research: "+primaryLabel+(adjacent.length?" · adjacent: "+adjacent.join(", "):"")+". This is a repertoire/genre hypothesis, not a demand claim; performance remains unscored without attributable telemetry.",
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
-  territoryLine,
-  playlistLine,
+  territoryLine+" "+playlistLine,
   partnerLine,
   "Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
  ];
