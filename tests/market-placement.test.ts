@@ -240,7 +240,7 @@ describe("Phase 5 market placement strategy", () => {
       releaseDateVerdict: "DETERMINED",
       releaseLifecycle: "PRE_RELEASE",
     });
-    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/distributor|launch|pitch/i);
+    expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/distributor|launch|pitch/i);
     expect(plan.rollout[0].actions.join(" ")).toMatch(/Complete distributor delivery/i);
     expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Audit the original distributor delivery/i);
   });
@@ -281,7 +281,7 @@ describe("Phase 5 market placement strategy", () => {
       releaseDateVerdict: "DETERMINED",
       releaseLifecycle: "POST_RELEASE",
     });
-    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
+    expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
     expect(plan.rollout[0].actions.join(" ")).toMatch(/Audit the original distributor delivery/i);
     expect(plan.rollout[2].actions.join(" ")).toMatch(/Re-pitch only to qualified curators/i);
   });
@@ -294,7 +294,7 @@ describe("Phase 5 market placement strategy", () => {
     });
     expect(plan.isrcCoverage).toMatchObject({ status: "ISRC_UNRESOLVED", isrc: "NGABC2600001", resolvedVia: "unresolved", matchedPlatforms: [], linkedReleasesCount: 0 });
     expect(plan.commercialStrategy).toMatchObject({ marketVerdict: "PROPOSED", releaseDateVerdict: "DETERMINED", releaseLifecycle: "PRE_RELEASE" });
-    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/ISRC|UPC|label/i);
+    expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/ISRC|UPC|label/i);
   });
 
   it("combines provider mood tags with provisional master mood while retaining both sources", () => {
