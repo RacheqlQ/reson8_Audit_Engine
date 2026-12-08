@@ -805,8 +805,16 @@ export function formatProposedArrangementContourLabel(label:string):string{
  const section=label.trim().match(/^Section\s+(\d+)$/i);
  return section?"Section "+section[1]:label;
 }
-export function getProposedArrangementContourStyle():{chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number;meshSamples:number;depthRows:number}{
- return {chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,labelRows:4,labelSize:5,surfaceDepth:4,meshSamples:90,depthRows:4};
+export function getProposedArrangementContourStyle():{
+ chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number;meshSamples:number;depthRows:number;
+ measuredSurfaceOpacity:number;suggestedSurfaceOpacity:number;measuredRidgeOpacity:number;suggestedRidgeOpacity:number;gridOpacity:number;
+}{
+ return {
+  chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,
+  labelRows:6,labelSize:5.8,surfaceDepth:4,meshSamples:144,depthRows:7,
+  measuredSurfaceOpacity:.46,suggestedSurfaceOpacity:.82,
+  measuredRidgeOpacity:.66,suggestedRidgeOpacity:.96,gridOpacity:.58
+ };
 }
 export function distributeContourLabelPositions(items:Array<{center:number;width:number}>,left:number,right:number,gap=3,rowCount=8):Array<{x:number;row:number}>{
  const rows:Array<Array<{left:number;right:number}>>=Array.from({length:Math.max(1,rowCount)},()=>[]);
@@ -880,25 +888,25 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
  for(let tick=0;tick<=5;tick++){
   const left=project(0,tick,.525),right=project(1,tick,.525);
-  page.drawLine({start:left,end:right,color:C.line,thickness:.38,opacity:.9});
+  page.drawLine({start:left,end:right,color:C.line,thickness:.42,opacity:contourStyle.gridOpacity});
   const axis=project(0,tick,0);
   page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
   page.drawText(String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
  }
  for(let tick=0;tick<=10;tick++){
   const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.05);
-  page.drawLine({start:a,end:b,color:C.line,thickness:.32,opacity:.75});
+  page.drawLine({start:a,end:b,color:C.line,thickness:.36,opacity:contourStyle.gridOpacity*.86});
  }
  for(let tick=0;tick<=4;tick++){
   const depth=tick/4*1.05,a=project(0,0,depth),b=project(1,0,depth);
-  page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.7:.32,opacity:tick===0?.9:.65});
+  page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.8:.36,opacity:tick===0?.82:contourStyle.gridOpacity});
  }
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("RMS (0-5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-18,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Surface depth",{x:bl.x-30,y:bl.y+18,size:5.3,font:fonts.bold,color:C.muted});
+ page.drawText("RELATIVE RMS ENERGY · 0–5",{x:M+1,y:flTop.y+22,size:5.5,font:fonts.bold,color:C.muted});
+ page.drawText("TRACK TIME · mm:ss",{x:originX+scaleX/2-31,y:originY-18,size:5.5,font:fonts.bold,color:C.muted});
+ page.drawText("SECTION FLOW / DEPTH",{x:bl.x-34,y:bl.y+18,size:5.1,font:fonts.bold,color:C.muted});
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -938,7 +946,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   }
   // Silhouette outlines and a soft floor shadow keep the smooth ridge legible.
   const ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
-  drawPath(ridge,{borderColor:suggested?C.charcoal:fill,borderOpacity:suggested?.9:.55,borderWidth:suggested?1.5:.8},false);
+  drawPath(ridge,{borderColor:suggested?C.charcoal:fill,borderOpacity:suggested?contourStyle.suggestedRidgeOpacity:contourStyle.measuredRidgeOpacity,borderWidth:suggested?1.65:1.0},false);
   if(!suggested){
    const frontFloor=mesh.rows[0]!.map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
    const rearFloor=mesh.rows[mesh.rows.length-1]!.slice().reverse().map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
@@ -950,17 +958,21 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // The measured master surface is the primary evidence: draw it first at full
  // clarity. A proposed contour is only drawn when a reliable section sequence
  // exists, and is layered on top darker so it cannot be mistaken for measured.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,rgb(150/255,163/255,160/255),.82,false);
+ if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,rgb(150/255,163/255,160/255),contourStyle.measuredSurfaceOpacity,false);
  const hasProposed=sections.length>=2&&model.suggested.points.length>=2;
- if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.charcoal,.34,true);
+ if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.charcoal,contourStyle.suggestedSurfaceOpacity,true);
  // Direct layer labels distinguish the measured envelope from the proposed contour.
- const originalTag={x:originX+scaleX-46,y:originY+scaleY*.32};
- page.drawText("MEASURED",{x:originalTag.x,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
- page.drawLine({start:{x:originalTag.x+25,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.45,opacity:.7});
+ const originalTag={x:originX+scaleX-58,y:originY+scaleY*.30};
+ page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:58,height:10,color:C.white,opacity:.94,borderColor:C.line,borderWidth:.45});
+ page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:rgb(150/255,163/255,160/255)});
+ page.drawText("01 MASTER",{x:originalTag.x+7,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
+ page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.55,opacity:.78});
  if(hasProposed){
-  const suggestedTag={x:originX+scaleX-48,y:originY+scaleY*.72};
-  page.drawText("SUGGESTED",{x:suggestedTag.x,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
-  page.drawLine({start:{x:suggestedTag.x+30,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.55,opacity:.8});
+  const suggestedTag={x:originX+scaleX-58,y:originY+scaleY*.72};
+  page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:58,height:10,color:C.white,opacity:.96,borderColor:C.line,borderWidth:.45});
+  page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.charcoal});
+  page.drawText("02 PROPOSED",{x:suggestedTag.x+7,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
+  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.65,opacity:.9});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
@@ -989,12 +1001,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const label=section.label;
   const sectionWidth=Math.max(8,(section.endSeconds-section.startSeconds)/duration*scaleX);
   const naturalWidth=fonts.bold.widthOfTextAtSize(label,6.1);
-  const fontSize=Math.max(3.25,Math.min(6.1,6.1*sectionWidth/Math.max(1,naturalWidth)));
+  const fontSize=Math.max(4.5,Math.min(contourStyle.labelSize,contourStyle.labelSize*sectionWidth/Math.max(1,naturalWidth)));
   return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,fontSize),fontSize,anchor};
  });
- const labelRows=Math.min(10,Math.max(4,Math.ceil(labelItems.length/4)));
- const labelRowGap=Math.min(9,Math.max(5.8,58/Math.max(1,labelRows-1)));
- const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,2,labelRows);
+ const labelRows=Math.max(contourStyle.labelRows,Math.min(10,Math.ceil(labelItems.length/4)));
+ const labelRowGap=Math.min(10,Math.max(6.2,60/Math.max(1,labelRows-1)));
+ const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,4,labelRows);
  labelItems.forEach((item,index)=>{
   const placed=placements[index]!,labelY=flTop.y+10-placed.row*labelRowGap;
   const labelColor=C[getArrangementIdentityColor(item.label,index)];
@@ -1004,15 +1016,17 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  });
  const legendY=originY-27;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
- page.drawText("Measured from the master",{x:x+12,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
+ page.drawText("01  MASTER ENERGY",{x:x+12,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
  if(hasProposed){
-  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.teal,opacity:.35,borderColor:C.teal,borderWidth:.8});
-  page.drawText("Suggested section labels",{x:x+167,y:legendY+1,size:5.5,font:fonts.regular,color:C.ink});
+  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.charcoal,opacity:.9,borderColor:C.charcoal,borderWidth:.5});
+  page.drawText("02  PROPOSED SECTION ARC",{x:x+167,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
  }
+ page.drawCircle({x:x+324,y:legendY+2.5,size:2.7,color:C.gold});
+ page.drawText("03  RETENTION PATH",{x:x+333,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
  page.drawText(normalizePdfText(model.provenance)+(sections.length>10?" · Selected section labels shown; complete guide on page 3.":""),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
  const sectionSummary=sections.length?sections.map(section=>section.label).join(" → "):"no reliable section labels were established";
- const explainer="FOR THIS TRACK ("+timeLabel(duration)+"): measured energy peaks near "+timeLabel(measuredPeak.timeSeconds??0)+". The pale terrain follows the uploaded master across the complete duration; ridge height is relative RMS energy. The darker contour, when present, connects the mean measured energy of the labelled sections ("+sectionSummary+"). Unlabelled spans remain unclassified; the proposed contour is not a genre template or an emotional judgement.";
+ const explainer="HOW TO READ THIS VIEW · 01 Pale terrain tracks the uploaded master’s measured relative RMS energy over time. 02 Dark terrain connects measured section means to make the proposed arrangement easier to compare; it remains provisional. 03 Gold markers identify transitions that meet the retention guide. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
  const explainerLines=wrap(explainer,fonts.regular,5.8,width);
  const explainerY=legendY-23,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width,height:explainerHeight,color:rgb(239/255,244/255,242/255),borderColor:C.line,borderWidth:.35});
