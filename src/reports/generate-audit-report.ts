@@ -837,7 +837,7 @@ const curatorCampaignBody=[
   "Method: "+i.marketPlacement.shortFormHooks.method,
   ...i.marketPlacement.shortFormHooks.limitations
  ]},
- {title:"DJ, club and sync positioning",accent:"coral" as const,body:[
+ {title:"DJ, club and sync channel feasibility",accent:"coral" as const,body:[
   "DJ — "+i.marketPlacement.positioning.dj.status.toUpperCase()+" — "+i.marketPlacement.positioning.dj.reason,
   ...i.marketPlacement.positioning.dj.basis.map((item)=>"DJ evidence: "+item),
   ...i.marketPlacement.positioning.dj.limitations,
