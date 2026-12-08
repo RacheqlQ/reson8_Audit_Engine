@@ -384,7 +384,7 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
   };
 }
 function commercialStrategy(
-  evidence: Record<string, unknown>, sonicDna: Record<string, unknown> | null,
+  evidence: Record<string, unknown>, _sonicDna: Record<string, unknown> | null,
   executionMode: MarketPlacementInput["executionMode"],
   coverage: IsrcCoverageSummary, hooks: ShortFormHooks, fit: MarketPlacementPlan["positioning"],
 ): CommercialStrategy {
@@ -458,17 +458,6 @@ function commercialStrategy(
     ...(differentiators.length ? ["Support the pitch with documented differentiators: " + differentiators.join("; ") + "."] : []),
     "Describe the recording accurately after human listening; do not use signal measurements as audience or market evidence.",
   ];
-  const metadataSources = metadataRecords(evidence);
-  const fields = ["title","artist","isrc","upc","label","releaseDate","album"];
-  const sourceValues = fields.map(field => metadataSources.map(item=>clean(item[field])).filter(Boolean));
-  const comparableFields = sourceValues.filter(values=>values.length>=2);
-  const parity = comparableFields.length
-    ? comparableFields.reduce((total, values) => {
-        const counts = new Map<string, number>();
-        for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-        return total + Math.max(...counts.values()) / values.length * 100;
-      }, 0) / comparableFields.length
-    : 0;
   const kpis: CommercialStrategy["kpis"] = [
     { metric:"Qualified audience engagement", target:"Set a baseline for active listeners, repeat engagement, saves, follows or direct fan actions using the artist's available platform-native/owned data", verification:"Record provider, metric definition, territory and reporting period; do not infer results from audio or catalogue presence.", status:"awaiting_telemetry" },
     { metric:"Campaign asset outputs", target:"Prepare a rights-cleared artist story, visual identity pack and a small set of platform-native content assets matched to the campaign objective", verification:"Count completed and approved deliverables in the campaign log; no output count is presumed.", status:"actionable" },
