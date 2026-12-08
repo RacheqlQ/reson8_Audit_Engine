@@ -259,12 +259,19 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
     const featureSimilarity = previous ? similarity(previous.vector, fragment.vector) : 0;
     const sameCluster = previous?.cluster === fragment.cluster;
     const roleDurationLimit = fragment.role === "Verse" ? 48 : fragment.role === "Chorus" ? 64 : 32;
+    const measuredEnergyDeltaDb = previous ? Math.abs(previous.meanDb - fragment.meanDb) : Number.POSITIVE_INFINITY;
+    // A spectral/novelty change inside a verse is not automatically a new verse.
+    // Keep adjacent same-role fragments together when energy remains continuous;
+    // reserve a genuinely strong novelty boundary or material level jump as a
+    // macro-section split. This prevents phrase-sized verse fragments becoming
+    // Verse 1 ... Verse 6 in the report.
     const safeContinuation = !!previous && !sameCluster && fragment.role === previous.role &&
       Math.min(leftDuration, rightDuration) <= 12 &&
       leftDuration + rightDuration <= roleDurationLimit &&
-      featureSimilarity >= 0.72 &&
+      featureSimilarity >= 0.5 &&
+      measuredEnergyDeltaDb <= 2.0 &&
       Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= (fragment.role === "Verse" ? 0.5 : 0.35) &&
-      (fragment.boundaryNovelty ?? 1) <= 0.9;
+      (fragment.boundaryNovelty ?? 1) < 0.9;
     const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
       gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
