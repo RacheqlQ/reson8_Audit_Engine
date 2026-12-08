@@ -47,6 +47,27 @@ describe("Phillo evidence guardrails", () => {
   });
 
 
+  it("preserves a source-returned genre cue and adjacent research lanes without upgrading them to confirmed audience positioning", () => {
+    const assessment = {
+      ...baseAssessment,
+      aAndRPositioning: {
+        primaryLane: "Afro Soul",
+        adjacentLanes: ["Afro-R&B", "Highlife", "R&B"],
+        rationale: "Primary genre is source-returned; adjacent styles are proposed listening and repertoire research lanes.",
+      },
+    };
+    const sanitized = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+    }, {
+      genre: "Afro Soul",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [{ provider: "apple_music", evidenceClass: "RECOGNIZED" }],
+    });
+    expect(sanitized.aAndRPositioning.primaryLane).toBe("Afro Soul");
+    expect(sanitized.aAndRPositioning.adjacentLanes).toEqual(["Afro-R&B", "Highlife", "R&B"]);
+    expect(sanitized.aAndRPositioning.rationale).toMatch(/source-returned.*adjacent.*research hypotheses/i);
+  });
+
   it("keeps user-reviewed human-vocal presence separate from mixed-master stem limitations", () => {
     const review = {
       status: "CONFIRMED",
