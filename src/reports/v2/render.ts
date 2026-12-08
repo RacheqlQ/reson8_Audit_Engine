@@ -1523,9 +1523,10 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
   .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
   .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(withoutSignalTimes(value),max));
  const outOfScope=/(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|release|ISRC|UPC|rights|audience|market|territory|playlist|DSP|campaign|label|partner|stream(?:s|ing)? count|listener count|revenue|commercial)/i;
- const swot = intelligence.swot.map(group =>
-  group.category.toUpperCase() + ": " + group.items.filter(item=>!outOfScope.test(item)).map(item => compact(item, 112)).join(" ")
- ).filter(line=>line.split(": ").slice(1).join(": ").trim().length>0);
+ const swot = intelligence.swot.map(group => {
+  const items=group.items.filter(item=>!outOfScope.test(item)).map(item=>compact(item,112)).filter(Boolean);
+  return group.category.toUpperCase()+": "+(items.join(" ")||"No distinct evidence-backed item was supplied for this category; reviewer confirmation is required.");
+ });
  const smart = intelligence.smartActions.filter(action=>!outOfScope.test([action.specific,action.measurable,action.achievable,action.relevant,action.timeBound].join(" "))).map(action =>
   action.window + " — Specific: " + compact(action.specific, 54)
   + " Measurable: " + compact(action.measurable, 54)
@@ -1576,9 +1577,9 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const partnerCriteria=arr(strategy.partnerFitCriteria).map(value=>str(value,"")).filter(Boolean).slice(0,1);
  const rightsGates=arr(strategy.catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean).slice(0,2);
  const sync=rec(strategy.syncFit);
- const partnerLine="Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.")+
-  " Rights gates: "+(rightsGates.join(" ")||"confirm master/composition ownership, splits and sample clearance.")+
-  " Sync: "+(str(sync.status,"REVIEW_REQUIRED")==="BLOCKED"?"hold pending rights clearance.":"human review and rights clearance required.");
+ const partnerLine="Sync fit: "+(str(sync.status,"REVIEW_REQUIRED")==="BLOCKED"?"BLOCKED — hold sync pitching pending rights clearance.":"REVIEW REQUIRED — human review and rights clearance before pitching.")+
+  " Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.")+
+  " Rights gates: "+(rightsGates.join(" ")||"confirm master/composition ownership, splits and sample clearance.");
  const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
@@ -3045,7 +3046,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(spec.title==="Audio findings and listening notes"&&spec.lines?.length){
     const body=spec.lines.filter(line=>line.trim());
     if(body.length){
-     const h=card(page,M,y,W-2*M,"Audio findings and listening notes",body,fonts,{accent:C.gold,compact:true});
+     const compactBody=body.map(line=>completeCardCopy(line,190));
+     const h=card(page,M,y,W-2*M,"Audio findings and listening notes",compactBody,fonts,{accent:C.gold,compact:true,bodyFontSize:6.0,bodyLineHeight:7.0,bodyGap:1.0});
      y-=h+6;
     }
    }
