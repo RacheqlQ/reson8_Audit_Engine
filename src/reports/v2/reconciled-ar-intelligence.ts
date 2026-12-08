@@ -282,9 +282,9 @@ function buildSmartActions(
     {
       window: "Days 31–60",
       specific: postRelease
-        ? "Run a focused post-release positioning test: activate the strongest approved narrative and platform-native content, re-engage existing listeners, and test a small number of researched creator, media, live or curator relationships. Before any pitching or cutdown approval, complete recording-identity, release-version, genre-lane and human-listening review."
+        ? "Run a focused post-release positioning test: activate the strongest approved narrative and platform-native content, re-engage existing listeners, and test a small number of researched creator, media, live or curator relationships. Before any pitching or cutdown approval, complete recording identity, release version, genre lane and human listening review."
         : "Execute the pre-release and release-window campaign: sequence artist-story content, platform-native assets, eligible DSP submissions, press/creator outreach and direct fan communication around " + releaseAnchor + ".",
-      measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "VERIFIED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human-listening review are complete." : ""),
+      measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "VERIFIED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
       achievable: "Use approved assets, existing channels and confirmed team capacity; expand only when a relevant audience response is documented.",
       relevant: "Tests whether the positioning and campaign message connect with the intended audience, rather than treating signal measurements or metadata matches as evidence of demand.",
       timeBound: "Complete the first campaign learning review by day 60."
@@ -292,7 +292,7 @@ function buildSmartActions(
     {
       window: "Days 61–90",
       specific: postRelease && marketing.identityConfidence !== "VERIFIED"
-        ? "Do not activate or scale external pitching, cutdowns or partner outreach until recording identity, release version, genre lane and human-listening review are complete; continue only low-risk audience and positioning research."
+        ? "Do not activate or scale external pitching, cutdowns or partner outreach until recording identity, release version, genre lane and human listening review are complete; continue only low-risk audience and positioning research."
         : "Review campaign and audience evidence, refine the artist proposition and channel mix, deepen the strongest fan/community relationships, and pursue only the partner or territory opportunities supported by the results.",
       measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Keep missing metrics unavailable.",
       achievable: "Use platform-native analytics, artist-owned records and documented partner responses; do not estimate missing results or assume commercial conversion.",
@@ -362,7 +362,7 @@ export function buildReconciledArIntelligence(input: {
           ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
           : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
     { question: "5. Who is the intended audience and where is the market opportunity?", answer: [
-      marketingContext.lifecycle + " market opportunity: ",
+      marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
       artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning has not yet been supplied; develop it from the artist's story, repertoire, point of view, goals and competitive context.",
       audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "Audience segments are not yet defined. Research fan communities and use artist-owned or platform-native analytics to distinguish observed listeners from hypotheses.",
       differentiators.length ? "Differentiators: " + differentiators.join("; ") + "." : "Differentiation needs to be articulated against researched comparable artists; do not infer it from BPM, key or spectral descriptors.",
@@ -370,7 +370,7 @@ export function buildReconciledArIntelligence(input: {
     ].join(" ") },
     { question: "6. What is the catalogue and release status?", answer: "Marketing lifecycle: " + marketingContext.lifecycle + " (DSP link " + (marketingContext.dspLinkSupplied ? "supplied" : "not supplied") + "; identity " + marketingContext.identityConfidence + "). Release date: " + release.verdict + " — " + release.date + " (" + release.context + "). " + (gaps.length ? "Open catalogue fields: " + gaps.join(", ") + "." : "No missing core catalogue fields were identified in the supplied record; verify all values against distributor records.") + (conflictText.length ? " Conflicts: " + conflictText.join("; ") + "." : "") },
     { question: "7. What is the positioning-led marketing plan?", answer: [
-      marketingContext.lifecycle + " campaign: ",
+      marketingContext.lifecycle.replace("_", "-") + " campaign: ",
       artistPosition ? "Use the approved artist proposition as the campaign's central narrative: " + artistPosition : "First establish the artist proposition and the audience problem, need or cultural context the release is intended to serve.",
       differentiators.length ? "Build press, DSP and creator narratives around these differentiators: " + differentiators.join("; ") + "." : "Develop distinct narrative pillars, visual direction and platform-native content from the artist's story and repertoire.",
       audienceSegments.length ? "Prioritize the supplied audience segments and match each to channels and calls to action: " + audienceSegments.join("; ") + "." : "Research audience segments before choosing channels or promotional spend.",
