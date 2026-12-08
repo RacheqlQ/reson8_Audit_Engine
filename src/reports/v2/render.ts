@@ -327,7 +327,7 @@ function boundedCardCopy(value:string,max=220):string{
 export function completeCardCopy(value:string,max=150):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
- const sentences=clean.match(/(?:[^.!?]|\.(?=[A-Za-z0-9]))+[.!?]+(?=\s|$)/g)??[];
+  const sentences=clean.split(/(?<=[!?])\s+|(?<=\.)\s+(?=[A-Z0-9])/).map(sentence=>sentence.trim()).filter(Boolean);
  const complete=sentences.map(sentence=>sentence.trim()).find(sentence=>sentence.length<=max);
  if(complete)return complete;
  // Never manufacture an ellipsis or cut a sentence mid-word; allow the card's
