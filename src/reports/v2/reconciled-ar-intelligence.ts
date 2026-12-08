@@ -226,8 +226,8 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
   const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(value)).slice(0, 3);
   const audioRisks:string[]=[];
-  if(!isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]))audioRisks.push("Tempo remains provisional; confirm the pulse against the main drum pattern before setting release metadata.");
-  if(!isReliableKey(audio))audioRisks.push("Song-key candidates remain provisional; confirm the tonal centre by listening before assigning a key.");
+  if(!isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]))audioRisks.push("Tempo remains a candidate; confirm the pulse against the main drum pattern before setting release metadata.");
+  if(!isReliableKey(audio))audioRisks.push("The song-key readings are candidates; confirm the tonal centre by listening before assigning a key.");
   const gaps = releaseGaps(evidence);
   const humanReview=record(assessment.humanVocalReview);
   const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
