@@ -27,7 +27,7 @@ export function renumberArrangementSectionLabels<T extends object>(
     const item = section as Record<string, unknown>;
     const label = typeof item.label === "string" ? item.label.trim() : "";
     const displayLabel = typeof item.displayLabel === "string" ? item.displayLabel.trim() : "";
-    const generic = !label || /^section\s+\d+$/i.test(label) || /^unknown(?:\s+\d+)?$/i.test(label);
+    const generic = !label || /^section(?:\s+\d+)?$/i.test(label) || /^unknown(?:\s+\d+)?$/i.test(label);
     const source = generic ? (displayLabel || label) : label;
     const canonical = canonicalArrangementOccurrenceLabel(source, counters);
     return { ...item, label: canonical, displayLabel: canonical } as T & { label: string; displayLabel: string };
