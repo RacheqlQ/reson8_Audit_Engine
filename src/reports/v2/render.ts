@@ -1861,7 +1861,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       ?"Human-vocal presence is confirmed by listening review; performer identity and singer count are not assessed; section labels and transition timings remain listening guides."
       :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
-       :"Vocal-range activity was measured in the full mix and may include instruments. Confirm human vocals and section labels by listening before assigning vocal roles or making arrangement changes.";})()),
+       :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established by this measurement; performer identity and singer count are not assessed. Section labels and transition timings remain listening guides; confirm human vocals and section roles by listening before making vocal or arrangement changes.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     paragraph("Transition retention",(()=>{const model=buildPage8EnergyContourModel(input);const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);return model.original.available&&model.transitions.transitions.length
