@@ -183,7 +183,7 @@ describe("Groq release prompt budget regression", () => {
     const labelFit = requests.find(request => request.group === "label-fit");
     for (const request of [narrative, developmentRelease, labelFit]) {
       expect(request).toBeDefined();
-      expect(request?.body.messages[0].content).toMatch(/A\\s*&\\s*R DEVELOPMENT PLAYBOOK/i);
+      expect(request?.body.messages[0].content).toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
       expect(request?.body.messages[0].content).toMatch(/songwriting|repertoire/i);
       expect(request?.payload.evidence).toHaveProperty("artistDevelopmentContext");
       expect(request?.payload.evidence.artistDevelopmentContext).toMatchObject({
