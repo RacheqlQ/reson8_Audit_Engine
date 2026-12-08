@@ -866,6 +866,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   return minutes+":"+String(remaining).padStart(2,"0");
  };
  const sections=model.suggested.sections;
+ const contourStyle=getProposedArrangementContourStyle();
  const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
  page.drawText(sections.length>=2?"SUGGESTED ARRANGEMENT & ENERGY CONTOUR":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
  let summaryY=top-23;
@@ -915,7 +916,6 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-  const contourStyle=getProposedArrangementContourStyle();
    const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:contourStyle.meshSamples,depthRows:contourStyle.depthRows,depthOffset,ribbonDepth,terrainProfile:"valley"});
   const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
   for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
