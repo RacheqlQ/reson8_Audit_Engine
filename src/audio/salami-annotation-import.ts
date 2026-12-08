@@ -61,16 +61,15 @@ export function importSalamiTrack(input: {
   if (!m.songId.trim() || !m.title.trim() || !m.artist.trim()) throw new Error("SALAMI metadata requires songId, title and artist.");
   if (!Number.isFinite(m.durationSeconds) || m.durationSeconds <= 0) throw new Error("SALAMI metadata requires a positive duration.");
   if (!input.annotators.length) throw new Error("At least one SALAMI annotator file is required.");
-  const withoutSilence = (items: SalamiSegment[]) => items.filter(s => s.label.toLowerCase() !== "silence" && s.label.trim() !== "");
   return {
     source: "SALAMI", sourceVersion: "2.0", license: "CC0-1.0", attributionRequested: true,
     metadata: m,
     annotators: input.annotators.map(a => ({
       songId: m.songId, annotatorId: a.annotatorId, annotatorFile: a.annotatorFile,
       segments: {
-        functions: withoutSilence(parseSalamiLayer(a.functions, m.durationSeconds, "functions")),
-        uppercase: withoutSilence(parseSalamiLayer(a.uppercase, m.durationSeconds, "uppercase")),
-        lowercase: withoutSilence(parseSalamiLayer(a.lowercase, m.durationSeconds, "lowercase")),
+        functions: parseSalamiLayer(a.functions, m.durationSeconds, "functions"),
+        uppercase: parseSalamiLayer(a.uppercase, m.durationSeconds, "uppercase"),
+        lowercase: parseSalamiLayer(a.lowercase, m.durationSeconds, "lowercase"),
       },
     })),
     benchmarkEligible: false,
