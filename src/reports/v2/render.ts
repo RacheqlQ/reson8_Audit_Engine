@@ -1471,19 +1471,17 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
  const withoutSignalTimes = (value: string) => value
   .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
   .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(normalizeTempoKeyCopy(withoutSignalTimes(value),input),max));
+ const outOfScope=/(?:\\bBPM\\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|release date|ISRC|UPC|rights clearance|territory demand|playlist placement|DSP pitch|campaign budget|stream(?:s|ing)? count|listener count|revenue|marketability|commercial performance)/i;
  const swot = intelligence.swot.map(group =>
-  group.category.toUpperCase() + ": " + group.items.map(item => compact(item, 112)).join(" ")
- );
- const smart = intelligence.smartActions.map(action =>
+  group.category.toUpperCase() + ": " + group.items.filter(item=>!outOfScope.test(item)).map(item => compact(item, 112)).join(" ")
+ ).filter(line=>line.split(": ").slice(1).join(": ").trim().length>0);
+ const smart = intelligence.smartActions.filter(action=>!outOfScope.test([action.specific,action.measurable,action.achievable,action.relevant,action.timeBound].join(" "))).map(action =>
   action.window + " — Specific: " + compact(action.specific, 54)
   + " Measurable: " + compact(action.measurable, 54)
   + " Achievable: " + compact(action.achievable, 38)
   + " Relevant: " + compact(action.relevant, 38)
   + " Time-bound: " + compact(action.timeBound, 38)
  );
- const vocalSummary=buildVocalCadenceSummaryLine(input);
- const vocalCoverage=vocalSummary.match(/^Vocal-range activity detected across ([\d.]+)%/i);
- if(vocalCoverage)swot.push("SIGNAL OBSERVATION: Full-mix vocal-band activity was detected across "+vocalCoverage[1]+"% of the recording; instruments may contribute to this estimate.");
  return [...swot, ...smart];
 }
 
@@ -1494,7 +1492,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const releaseDateStatus=str(strategy.releaseDateVerdict,"UNDETERMINED")==="DETERMINED"
   ?"supported by supplied catalogue evidence":"still requires independent confirmation";
  const primary=rec(strategy.primaryLane),primaryLabel=str(primary.label,"Unclassified creative lane");
- const adjacent=arr(strategy.adjacentLanes).map(value=>str(rec(value).label,"")).filter(Boolean).slice(0,2);
+ const positioningSummary=buildPositioningLines(input).slice(0,2).join(" ");
  const artist=rec(strategy.artistMarketPositioning);
  const positioningStatus=str(artist.status,"not_supplied");
  const positioningLabel=positioningStatus==="observed"?"artist-context supplied":positioningStatus==="proposed"?"working hypothesis":"not supplied";
@@ -1942,7 +1940,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),...buildPositioningLines(input)]},
+  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
    ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
   ]},
