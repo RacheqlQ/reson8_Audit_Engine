@@ -29,7 +29,7 @@ const outputRoot = resolve(args["output-dir"]);
 if (!existsSync(metadataPath)) throw new Error("SALAMI metadata CSV not found.");
 const metadataRows = parseSalamiMetadataCsv(readFileSync(metadataPath, "utf8"));
 mkdirSync(outputRoot, { recursive: true });
-const summary = { imported: 0, missingAnnotatorFiles: [], records: [] };
+const summary = { imported: 0, alreadyImported: 0, missingAnnotatorFiles: [], records: [] };
 
 for (const metadata of metadataRows) {
   const directory = join(annotationRoot, metadata.songId);
@@ -63,6 +63,7 @@ writeFileSync(reportPath, JSON.stringify({
 }, null, 2) + "\n", "utf8");
 process.stdout.write(JSON.stringify({
   imported: summary.imported,
+  alreadyImported: summary.alreadyImported,
   missingAnnotatorFiles: summary.missingAnnotatorFiles.length,
   report: reportPath,
 }) + "\n");
