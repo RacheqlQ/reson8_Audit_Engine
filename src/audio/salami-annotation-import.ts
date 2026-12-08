@@ -4,7 +4,7 @@ export interface SalamiMetadataRow {
   title: string;
   artist: string;
   genre: string;
-  durationSeconds: number;
+  durationSeconds: number | null;
   annotator1Id: string | null;
   annotator2Id: string | null;
 }
@@ -52,7 +52,7 @@ export interface SalamiImportRecord {
   audio: {
     included: false;
     rightsStatus: "separate_and_unverified";
-    durationSeconds: number;
+    durationSeconds: number | null;
     exactRecordingMatched: false;
   };
   review: {
@@ -139,7 +139,7 @@ export function parseSalamiAnnotation(text: string, durationSeconds: number): Sa
       throw new Error("Invalid SALAMI timestamp at line " + (lineIndex + 1) + ".");
     }
     if (timestampSeconds < 0) throw new Error("Negative SALAMI timestamp at line " + (lineIndex + 1) + ".");
-    if (timestampSeconds > durationSeconds + 2) {
+    if (durationSeconds !== null && timestampSeconds > durationSeconds + 2) {
       throw new Error("SALAMI timestamp exceeds metadata duration at line " + (lineIndex + 1) + ".");
     }
     const rawPayload = line.slice(separator + 1).trim();
@@ -170,7 +170,7 @@ export function buildSalamiImportRecord(input: {
   for (const [name, annotation] of Object.entries(input.annotations)) {
     if (!annotation) continue;
     const last = annotation.events.at(-1)?.timestampSeconds ?? 0;
-    if (last > input.metadata.durationSeconds + 2) {
+    if (input.metadata.durationSeconds !== null && last > input.metadata.durationSeconds + 2) {
       throw new Error("SALAMI annotation exceeds metadata duration: " + name);
     }
   }
