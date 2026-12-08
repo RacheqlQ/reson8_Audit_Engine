@@ -4,7 +4,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildCampaignIdentityDisclosure, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildStrengthRiskSummary, buildSwotSmartLines, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
+import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildCampaignIdentityDisclosure, buildRecordingIdentityCoverageLine, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildStrengthRiskSummary, buildSwotSmartLines, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 describe("voting-backed confirmation and report consistency", () => {
@@ -274,6 +274,17 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(postResult.answers.slice(0, 4)).toEqual(preResult.answers.slice(0, 4));
   });
 });
+
+  it("distinguishes a source-returned recording code from a cross-source match", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.isrc = "USSM19902992";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), isrc: "musicbrainz" };
+    input.evidence.catalogSources = [{ status: "recognized", platform: "musicbrainz" }];
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    expect(buildRecordingIdentityCoverageLine(input)).toBe(
+      "A recording identifier was returned by a catalogue source; an independent cross-source match is not established. Confirm the recording code and release-version mapping before catalogue-level pitching.",
+    );
+  });
 
   it("does not describe a source-matched recording code as missing from catalogue coverage", () => {
     const input = structuredClone(fullAudioFixture) as any;
