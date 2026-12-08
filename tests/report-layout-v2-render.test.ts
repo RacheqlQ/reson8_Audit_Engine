@@ -274,7 +274,7 @@ describe("Page 8 dual energy contour model", () => {
   });
 
   it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target", () => {
-    const input = structuredClone(philloAuditInput) as any;
+    const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
       ...input.sonicDna,
       durationSeconds: 180,
