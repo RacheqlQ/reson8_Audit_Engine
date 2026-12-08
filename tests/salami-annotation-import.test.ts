@@ -18,7 +18,7 @@ describe("SALAMI annotation import", () => {
       hierarchyCodes: ["A", "a"],
       upperLayerCodes: ["A"],
       lowerLayerCodes: ["a"],
-      semanticLabels: ["Intro"],
+      semanticLabels: ["intro"],
       rawPayload: "A, a, Intro",
     });
     expect(parsed.events[2]?.semanticLabels).toEqual(["Verse"]);
