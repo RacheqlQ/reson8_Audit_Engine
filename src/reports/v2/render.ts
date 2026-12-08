@@ -1538,9 +1538,14 @@ export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
  const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean)
   .filter(value=>value.toLowerCase()!==primary.toLowerCase()).slice(0,3);
  if(primary){
+  const sourceGenre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+  const sourceGenreCaveat=sourceGenre?.value&&sourceGenre.value.toLowerCase()===primary.toLowerCase()
+   ?" A music-platform source returned the genre tag: "+sourceGenre.value+"; it is not corroborated across platform records and remains a research cue, not a confirmed lane."
+   :"";
   const constellation="LANE CONSTELLATION — Primary proposed lane: "+primary
    +(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")
-   +". Creative-positioning hypotheses for repertoire and listening research only; not evidence of audience demand or commercial performance.";
+   +". Creative-positioning hypotheses for repertoire and listening research only; not evidence of audience demand or commercial performance."
+   +sourceGenreCaveat;
   // This must be the first strategy line: the Sample report intentionally
   // renders only two market-strategy answers on Page 6.
   lines.unshift(constellation);
