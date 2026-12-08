@@ -12,11 +12,16 @@ import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
+export const PAGE8_CONTOUR_PALETTE={
+ measured:[67,145,177] as const,
+ proposed:[126,94,176] as const,
+ transition:[176,141,87] as const
+};
 const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
  charcoal:rgb(15/255,23/255,42/255),gold:rgb(176/255,141/255,87/255),
- page8Measured:rgb(67/255,145/255,177/255),page8Proposed:rgb(126/255,94/255,176/255),
+ page8Measured:rgb(PAGE8_CONTOUR_PALETTE.measured[0]/255,PAGE8_CONTOUR_PALETTE.measured[1]/255,PAGE8_CONTOUR_PALETTE.measured[2]/255),page8Proposed:rgb(PAGE8_CONTOUR_PALETTE.proposed[0]/255,PAGE8_CONTOUR_PALETTE.proposed[1]/255,PAGE8_CONTOUR_PALETTE.proposed[2]/255),
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(194/255,139/255,52/255),coral:rgb(216/255,90/255,78/255),violet:rgb(99/255,107/255,184/255),
  intro:rgb(83/255,89/255,105/255),verse:rgb(96/255,122/255,122/255),chorus:rgb(198/255,160/255,83/255),bridge:rgb(137/255,129/255,95/255),outro:rgb(79/255,86/255,104/255),preChorus:rgb(113/255,142/255,139/255),finalChorus:rgb(184/255,145/255,67/255),instrumental:rgb(43/255,156/255,136/255),breakdown:rgb(129/255,153/255,146/255),vocal:rgb(25/255,153/255,126/255),
  blue:rgb(38/255,132/255,232/255),purple:rgb(151/255,58/255,214/255),orange:rgb(239/255,139/255,31/255),cyan:rgb(27/255,184/255,199/255),magenta:rgb(205/255,57/255,190/255)
