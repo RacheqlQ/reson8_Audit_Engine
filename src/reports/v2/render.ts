@@ -1555,7 +1555,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   :"no audience segments supplied; validate through artist-owned or platform-native research";
  const territory=rec(plan.territoryPriorities);
  const territoryTop=arr(territory.territories).map(value=>rec(value)).slice(0,3)
-  .map(value=>str(value.countryCode,"")+" "+(finite(value.value)??0).toLocaleString("en-US")).filter(Boolean);
+  .map(value=>str(value.countryCode,"")+" "+(typeof value.value==="number"&&Number.isFinite(value.value)?value.value:0).toLocaleString("en-US")).filter(Boolean);
  const territoryLine=territory.status==="available"
   ?"Territory evidence ("+str(territory.provider,"provider")+", "+str(territory.metric,"metric")+", "+str(territory.reportingPeriod,"period")+"): "+territoryTop.join("; ")+"."
   :"Territory ranking withheld: "+completeCardCopy(str(territory.reason, "No dated provider-attributed audience telemetry was supplied."),150);
