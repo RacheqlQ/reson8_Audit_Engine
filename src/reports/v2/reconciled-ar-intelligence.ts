@@ -240,7 +240,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
         ? "[PROPOSED] POST-RELEASE — develop the positioning-led catalogue campaign only after recording identity, release version and genre lane are corroborated and the recording has received human listening review; keep pitching and cutdown approvals on hold until those gates close."
         : "[PROPOSED] POST-RELEASE — develop a positioning-led catalogue campaign around the artist's differentiators, audience relationship and documented response; select channels after audience and territory research."]
       : ["[PROPOSED] PRE-RELEASE — define the artist proposition, target audience, competitive lane and campaign objective before choosing channels, creative assets or promotional spend."] },
-    { category: "Threats", items: threats.length ? threats : ["Competitive conditions, territory demand and partner fit have not yet been researched; do not treat genre labels or audio descriptors as proof of market demand."] }
+    { category: "Threats", items: threats.length ? threats : ["Competitive conditions, territory demand and partner fit have not yet been researched; do not treat genre labels or audio descriptors as proof of market demand.", "Audience demand and commercial performance are not supported by the supplied evidence."] }
   ];
 }
 function buildSmartActions(
