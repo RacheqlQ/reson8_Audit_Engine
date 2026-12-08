@@ -293,6 +293,40 @@ describe("canonical section occurrence normalization", () => {
     expect(result).toHaveLength(2);
   });
 
+  it("normalizes a real-job-like fragmented sequence into three verse occurrences", async () => {
+    const { mergeAdjacentSameRoleFragments, normalizePreChorusSequence } = await import("../src/audio/energy-arrangement-analysis.js");
+    const { renumberArrangementSectionLabels } = await import("../src/audio/arrangement-labels.js");
+    const section = (start: number, end: number, role: string, cluster: number, relativeEnergy: number, boundaryNovelty = 0) => ({
+      start, end, role, cluster, relativeEnergy, boundaryNovelty, vector: [1, 0],
+      meanDb: -20, slope: 0.1, lowBand: 0.2, flux: 0.3, vocal: 0.8, confidence: 0.7,
+    });
+    const measured = [
+      section(0, 36.87, "Intro", 0, 0.3),
+      section(36.87, 53.17, "Chorus", 1, 0.8, 0.606),
+      section(53.17, 60.74, "Pre-Chorus", 2, 0.133, 0.7),
+      section(60.74, 68.68, "Verse", 3, 0.6, 0.606),
+      section(68.68, 84.24, "Verse", 1, 0.4, 0.606),
+      section(84.24, 94.23, "Chorus", 3, 0.8, 0.9),
+      section(94.23, 102.03, "Verse", 2, 0.6, 0.858),
+      section(102.03, 112.52, "Verse", 1, 0.466, 0.858),
+      section(112.52, 155.76, "Chorus", 1, 0.832, 0.7),
+      section(155.76, 163.98, "Verse", 2, 0.2, 0.7),
+      section(163.98, 197.79, "Verse", 1, 0.615, 0.7),
+      section(197.79, 215.39, "Bridge", 4, 0.5, 0.8),
+      section(215.39, 237.22, "Final Chorus", 1, 0.867, 0.8),
+      section(237.22, 247.59, "Outro", 2, 0.2, 0.8),
+    ]);
+    const merged = normalizePreChorusSequence(mergeAdjacentSameRoleFragments(measured));
+    const numbered = renumberArrangementSectionLabels(merged.map(item => ({ ...item, label: item.role })));
+    expect(numbered.filter(item => item.label.startsWith("Verse")).map(item => item.label)).toEqual([
+      "Verse 1", "Verse 2", "Verse 3",
+    ]);
+    expect(numbered.find(item => item.start === 53.17)?.label).toBe("Section");
+    expect(numbered.filter(item => item.label.startsWith("Chorus")).map(item => item.label)).toEqual([
+      "Chorus 1", "Chorus 2", "Chorus 3", "Final Chorus",
+    ]);
+  });
+
   it("only labels a pre-chorus when it leads into a chorus", async () => {
     const { normalizePreChorusSequence } = await import("../src/audio/energy-arrangement-analysis.js");
     const result = normalizePreChorusSequence([
