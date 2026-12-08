@@ -34,7 +34,7 @@ const GROUP_RULES: Record<MarketPracticeGroup, string[]> = {
     "COMPARABLES RULE — use public repertoire and career-stage evidence; do not claim audience overlap, market size or commercial similarity without matching data.",
   ],
   promotion: [
-    "DSP AND PLAYLIST STRATEGY — treat playlist candidates as research leads, not placements or curator interest.",
+    "DSP and playlist strategy — treat playlist candidates as research leads, not placements or curator interest.",
     "Platform-native content should follow current Spotify for Artists and TikTok for Artists guidance, with release-window timing and measurable outcomes.",
   ],
   "label-fit": [
