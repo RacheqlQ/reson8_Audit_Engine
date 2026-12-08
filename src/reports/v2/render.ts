@@ -2016,9 +2016,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
-    paragraph("Transition retention",(()=>{const model=buildPage8EnergyContourModel(input);const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);return model.original.available&&model.transitions.transitions.length
-      ? (carried.length?"Best energy-carrying transitions: "+carried.join(", ")+". End retention "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean).":"No transition met both provisional retention and end-of-track guide thresholds; no winning path is shown.")
-      : "Not calculated: timestamped measured master-energy data is unavailable, so no transition-retention outcome is asserted.";})()),
+    paragraph("Transition energy continuity",(()=>{const model=buildPage8EnergyContourModel(input);const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);return model.original.available&&model.transitions.transitions.length
+      ? (carried.length?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean).":"No transition met both provisional energy-continuity and end-of-track guide thresholds; no strong continuity path is shown.")
+      : "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";})()),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
