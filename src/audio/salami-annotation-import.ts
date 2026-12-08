@@ -5,6 +5,8 @@ export interface SalamiMetadataRow {
   artist: string;
   genre: string;
   durationSeconds: number;
+  annotator1Id: string | null;
+  annotator2Id: string | null;
 }
 
 export interface SalamiAnnotationEvent {
@@ -36,6 +38,7 @@ export interface SalamiImportRecord {
   metadata: SalamiMetadataRow;
   annotators: Array<{
     annotatorIndex: 1 | 2;
+    annotatorId: string | null;
     sourceFile: string;
     sourceSha256: string;
     events: SalamiAnnotationEvent[];
@@ -113,7 +116,7 @@ export function parseSalamiMetadataCsv(csv: string): SalamiMetadataRow[] {
     if (!/^\d+$/.test(songId) || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
       throw new Error("Invalid SALAMI metadata row " + (rowIndex + 2) + ".");
     }
-    return { songId, title, artist, genre, durationSeconds };
+    return { songId, title, artist, genre, durationSeconds, annotator1Id: cells[index("ANNOTATOR1")]?.trim() || null, annotator2Id: cells[index("ANNOTATOR2")]?.trim() || null };
   });
 }
 
@@ -182,8 +185,8 @@ export function buildSalamiImportRecord(input: {
     },
     metadata: input.metadata,
     annotators: [
-      { annotatorIndex: 1, sourceFile: "textfile1.txt", sourceSha256: input.annotations.textfile1.sourceSha256, events: input.annotations.textfile1.events },
-      ...(input.annotations.textfile2 ? [{ annotatorIndex: 2 as const, sourceFile: "textfile2.txt", sourceSha256: input.annotations.textfile2.sourceSha256, events: input.annotations.textfile2.events }] : []),
+      { annotatorIndex: 1, annotatorId: input.metadata.annotator1Id, sourceFile: "textfile1.txt", sourceSha256: input.annotations.textfile1.sourceSha256, events: input.annotations.textfile1.events },
+      ...(input.annotations.textfile2 ? [{ annotatorIndex: 2 as const, annotatorId: input.metadata.annotator2Id, sourceFile: "textfile2.txt", sourceSha256: input.annotations.textfile2.sourceSha256, events: input.annotations.textfile2.events }] : []),
     ],
     additionalAnnotationLayers: input.annotations.textfile3 ? [{
       sourceFile: "textfile3.txt",
