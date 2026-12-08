@@ -801,8 +801,7 @@ describe("reader-facing A&R report editorial standard", () => {
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
-    expect(positioning).toContain("Assessment lane working direction: Pop · not corroborated by platform records; hold curator targeting until reviewed.");
-    expect(positioning).not.toContain("Campaign platform: Human Nature — The Timeless Pop & R&B Story.");
+    expect(positioning).not.toMatch(/Assessment lane working direction|Proposed A&R lane|Campaign platform:/i);
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
 });
@@ -1479,7 +1478,9 @@ describe("v2 report structure and release framing regressions", () => {
     expect(plan).toMatch(/curator|playlist/i);
     expect(plan).toMatch(/creator|UGC/i);
     expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/day-90 performance review/i);
+    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
+    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
+    expect(plan).not.toMatch(/performance review|compare.*baseline/i);
     expect(plan).not.toMatch(/not supplied/i);
   });
 
