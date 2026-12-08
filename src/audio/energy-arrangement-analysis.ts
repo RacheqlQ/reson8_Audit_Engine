@@ -62,6 +62,8 @@ export interface EnergyArrangementResult {
     provenanceNote: string;
   };
   contourPoints: Array<{ timeSeconds: number; normalizedEnergy: number; sectionId: string; displayLabel: string }>;
+  /** Internal library provenance: SALAMI is a validation corpus, never a direct label source for another recording. */
+  referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
 const MIN_SECTION_SECONDS = 6;
@@ -438,5 +440,6 @@ export function analyzeEnergyFirstArrangement(
   }
   return { status: sections.some(section => section.status === "PROVISIONAL") ? "INFERRED_PROVISIONAL" : "ABSTAINED",
     provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: Number(duration.toFixed(2)),
-    dynamicRangeDb, sections, transitions, vocalSummary, contourPoints };
+    dynamicRangeDb, sections, transitions, vocalSummary, contourPoints,
+    referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false } };
 }

@@ -140,6 +140,7 @@ describe("energy-first arrangement analysis", () => {
     );
     expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.provenanceLabel).toBe("INFERRED - PROVISIONAL LABELS");
+    expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false });
     expect(result.durationSec).toBe(72);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections[0]).toMatchObject({ id: "S1", displayLabel: result.sections[0]?.label, role: expect.any(String) });
