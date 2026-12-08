@@ -183,3 +183,37 @@ describe("DSP-aware marketing lifecycle decision tree", () => {
     expect(result.marketingContext.nextGate).toMatch(/identity|ISRC/i);
   });
 });
+
+
+describe("artist-led market strategy separation", () => {
+  it("builds audience, territory and campaign recommendations from artist-market context, not Sonic DNA or reconciliation", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.artistMarketContext = {
+      positioningStatement: "Independent Port Harcourt alté-soul artist making reflective songs for young urban listeners.",
+      audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }, { label: "Alté-soul discovery communities", status: "hypothesis" }],
+      differentiators: ["Distinctive lyric perspective", "Strong live performance identity"],
+      territoryResearch: [{ territory: "Nigeria", basis: "artist-owned ticketing records", status: "observed" }],
+      opportunities: ["Build a live-session series around the artist's storytelling."],
+      threats: ["Local scene competition is increasing; differentiation needs consistent creative execution."],
+    };
+    input.evidence.reconciliation = { conflicts: [{ field: "releaseDate", values: ["2025-01-01", "2025-01-02"] }] };
+    input.sonicDna = {
+      bpm: 173, key: "F#", mode: "major", loudnessLufs: -5.1, truePeakDbfs: 0.4,
+      acousticFeatureProfile: { predictions: { mood: { status: "provisional", labels: ["aggressive", "euphoric"] } } },
+      vocalArrangementAnalysis: { arrangementAnalysis: { status: "INFERRED_PROVISIONAL", vocalSummary: { coverageRatio: 0.9, intervalCount: 3 } } },
+    };
+    const result = buildReconciledArIntelligence(input);
+    const audienceAnswer = result.answers.find(item => /intended audience/i.test(item.question))?.answer ?? "";
+    const campaignAnswer = result.answers.find(item => /positioning-led marketing plan/i.test(item.question))?.answer ?? "";
+    const swotText = JSON.stringify(result.swot);
+
+    expect(audienceAnswer).toContain("Independent Port Harcourt alté-soul artist");
+    expect(audienceAnswer).toContain("Existing engaged listeners");
+    expect(audienceAnswer).toContain("Nigeria");
+    expect(campaignAnswer).toContain("artist proposition");
+    expect(campaignAnswer).toContain("audience segments");
+    expect(swotText).toContain("live-session series");
+    expect(swotText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|loudness|truePeak|vocal-band|releaseDate|ISRC|metadata/i);
+    expect(campaignAnswer).not.toMatch(/BPM|key|spectral|vocal activity|ISRC|metadata conflict|reconciliation/i);
+  });
+});
