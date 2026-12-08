@@ -10,7 +10,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Final Chorus", displayLabel: "Final Chorus" },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Verse 1", "Chorus 1", "Verse 2", "Final Chorus",
+      "Verse 1", "Chorus", "Verse 2", "Final Chorus",
     ]);
     expect(sections.map(section => section.displayLabel)).toEqual(sections.map(section => section.label));
   });
@@ -21,7 +21,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Section 2", displayLabel: "Chorus 4" },
       { label: "Section 3", displayLabel: "Verse 9" },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Verse 2"]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus", "Verse 2"]);
   });
 
   it("uses a role-bearing display label when the primary label is only Section", () => {
@@ -37,7 +37,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Chorus" }, { label: "Bridge" }, { label: "Final Chorus" },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Pre-Chorus", "Chorus 1", "Bridge", "Final Chorus",
+      "Intro", "Verse 1", "Pre-Chorus", "Chorus", "Bridge", "Final Chorus",
     ]);
   });
 });
