@@ -22,6 +22,31 @@ const AREAS_BY_GROUP: Record<MarketPracticeGroup, string[]> = {
   timeline: ["release-and-campaign-planning", "measurement-and-learning"],
 };
 
+const GROUP_RULES: Record<MarketPracticeGroup, string[]> = {
+  positioning: [
+    "POSITIONING RULE — build the artist proposition from artist story, repertoire, career stage and audience research; separate observed segments from hypotheses.",
+    "Never treat BPM, key, spectral features, vocal activity or arrangement labels as proof of audience demand or commercial positioning.",
+  ],
+  release: [
+    "RELEASE RULE — distinguish pre-release, release-window and post-release actions; state the release-date source and keep operational readiness separate from market performance.",
+  ],
+  comparables: [
+    "COMPARABLES RULE — use public repertoire and career-stage evidence; do not claim audience overlap, market size or commercial similarity without matching data.",
+  ],
+  promotion: [
+    "DSP AND PLAYLIST STRATEGY — treat playlist candidates as research leads, not placements or curator interest.",
+    "Platform-native content should follow current Spotify for Artists and TikTok for Artists guidance, with release-window timing and measurable outcomes.",
+  ],
+  "label-fit": [
+    "LABEL AND PARTNER READINESS — confirm master and composition ownership separately, splits, sample clearances, term, territory, exclusivity and rights reversion.",
+    "Commercial readiness is a diligence status, not evidence of label or partner interest.",
+  ],
+  timeline: [
+    "MEASUREMENT RULE — define each KPI, baseline, source, reporting window and decision threshold before launch.",
+    "Do not invent streams, listeners, revenue, conversion or territory results; use explicit 30/60/90-day review gates.",
+  ],
+};
+
 let cachedLibrary: PracticeLibrary | null | undefined;
 
 function loadPracticeLibrary(): PracticeLibrary | null {
@@ -56,6 +81,7 @@ export function buildMarketPracticeContext(group: MarketPracticeGroup): string {
   const sources = sourceIds.map(id => library.sources.find(source => source.id === id)).filter((source): source is PracticeSource => Boolean(source));
   return [
     "MARKET STRATEGY PLAYBOOK — " + library.version + " (reviewed " + library.reviewedAt + "). General industry practice, not artist-specific evidence.",
+    ...GROUP_RULES[group],
     ...library.usageRules.map(rule => "- " + rule),
     ...selected.map(area => "PRACTICE AREA — " + area.name + "\n" + area.principles.map(principle => "- " + principle).join("\n")),
     "SOURCE REGISTER — " + sources.map(source => source.title + " (" + source.publisher + ")" + (source.url ? " " + source.url : "")).join("; "),
