@@ -236,7 +236,9 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
     { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["Artist-specific strengths require a documented review of the artist's story, repertoire, identity and audience response."] },
     { category: "Weaknesses", items: safeRisks.length ? safeRisks : ["Artist-development priorities have not yet been established from the artist profile, repertoire and career goals."] },
     { category: "Opportunities", items: opportunities.length ? opportunities : marketing.lifecycle === "POST_RELEASE"
-      ? ["[PROPOSED] POST-RELEASE — develop a positioning-led catalogue campaign around the artist's differentiators, audience relationship and documented response; select channels after audience and territory research."]
+      ? [marketing.identityConfidence !== "VERIFIED"
+        ? "[PROPOSED] POST-RELEASE — develop the positioning-led catalogue campaign only after recording identity, release version and genre lane are corroborated and the recording has received human listening review; keep pitching and cutdown approvals on hold until those gates close."
+        : "[PROPOSED] POST-RELEASE — develop a positioning-led catalogue campaign around the artist's differentiators, audience relationship and documented response; select channels after audience and territory research."]
       : ["[PROPOSED] PRE-RELEASE — define the artist proposition, target audience, competitive lane and campaign objective before choosing channels, creative assets or promotional spend."] },
     { category: "Threats", items: threats.length ? threats : ["Competitive conditions, territory demand and partner fit have not yet been researched; do not treat genre labels or audio descriptors as proof of market demand."] }
   ];
