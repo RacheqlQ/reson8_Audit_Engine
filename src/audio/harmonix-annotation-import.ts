@@ -135,7 +135,7 @@ export function parseHarmonixSegments(text: string, durationSeconds: number | nu
     if (!Number.isFinite(timestampSeconds) || timestampSeconds < 0 || !labelRaw) {
       throw new Error("Invalid Harmonix boundary at line " + (index + 1) + ".");
     }
-    if (durationSeconds !== null && timestampSeconds > durationSeconds + 2) {
+    if (durationSeconds !== null && timestampSeconds > durationSeconds) {
       throw new Error("Harmonix boundary exceeds metadata duration at line " + (index + 1) + ".");
     }
     if (boundaries.length && timestampSeconds < boundaries[boundaries.length - 1]!.timestampSeconds) {
