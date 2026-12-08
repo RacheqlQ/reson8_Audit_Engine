@@ -760,7 +760,6 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   return {progress,energy:Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction))};
  }):[];
  const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
- const assessment=rec(input.assessment);
  const tempoValue=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null;
  const tempo=tempoValue===null?"tempo candidate not established":tempoValue.toFixed(1).replace(/\.0$/,"")+" BPM candidate";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
