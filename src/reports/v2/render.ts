@@ -1541,6 +1541,9 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
 export function buildSwotSmartLines(input: AuditReportInput): string[] { const intelligence = buildArIntelligence(input); // SWOT and SMART cards are action summaries, not signal timelines. Keep all // timestamped listening cues on the dedicated vocal/arrangement page.
  const withoutSignalTimes = (value: string) => value
   .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
+  .replace(/Tempo and confidence metrics could not be fully determined\.?/gi,"")
+  .replace(/Tempo could not be determined definitively\.?/gi,"")
+  .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
   .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(withoutSignalTimes(value),max));
  const outOfScope=/(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|release|ISRC|UPC|rights|audience|market|territory|playlist|DSP|campaign|label|partner|stream(?:s|ing)? count|listener count|revenue|commercial)/i;
  const swot = intelligence.swot.map(group => {
@@ -1609,11 +1612,11 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
  ];
  const smartActions=buildArIntelligence(input).smartActions.map(action =>
-  action.window+" — Specific: "+completeCardCopy(action.specific,32)
-  +" Measurable: "+completeCardCopy(action.measurable,32)
-  +" Achievable: "+completeCardCopy(action.achievable,24)
-  +" Relevant: "+completeCardCopy(action.relevant,24)
-  +" Time-bound: "+completeCardCopy(action.timeBound,24)
+  action.window+" — Specific: "+completeCardCopy(action.specific,20)
+  +" Measurable: "+completeCardCopy(action.measurable,20)
+  +" Achievable: "+completeCardCopy(action.achievable,16)
+  +" Relevant: "+completeCardCopy(action.relevant,16)
+  +" Time-bound: "+completeCardCopy(action.timeBound,16)
  );
  return [...lines,...smartActions].map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
