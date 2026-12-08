@@ -116,7 +116,7 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  const normalized=canonical.map((value,index)=>{
   const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
   return {...section,
-   label:str(section.displayLabel,str(section.label,str(section.role,"Section "+(index+1)))),
+   label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
    endSeconds:section.endSeconds??section.endSec,
    provisional:true,
@@ -1619,7 +1619,7 @@ function buildArIntelligence(input: AuditReportInput) {
  if(canonicalSections.length&&!arr(vocalArrangementAnalysis.inferredSections).length){
   vocalArrangementAnalysis.inferredSections=canonicalSections.map(value=>{
    const section=rec(value);
-   return {...section,label:str(section.displayLabel, str(section.label,"Section"))};
+   return {...section,label:str(section.label, str(section.displayLabel,"Section"))};
   });
  }
  if(canonicalTransitions.length&&!arr(vocalArrangementAnalysis.detectedTransitions).length){
