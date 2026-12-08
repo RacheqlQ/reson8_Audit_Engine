@@ -32,7 +32,7 @@ describe("Phase 5 report integration", () => {
     expect(text).toContain("Territory prioritization");
     expect(text).toContain("No territory-level audience telemetry is available");
     expect(text).toContain("Timestamped short-form edit candidates");
-    expect(text).toContain("DJ, club and sync positioning");
+    expect(text).toContain("DJ, club and sync channel feasibility");
     expect(text).toContain("360-degree marketing rollout");
     expect(text).toContain("Rights and identity confirmed");
     expect(text).not.toMatch(/guaranteed playlist placement|guaranteed audience growth/i);
