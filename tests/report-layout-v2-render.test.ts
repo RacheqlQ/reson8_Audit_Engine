@@ -1085,6 +1085,8 @@ describe("Phillo Page 6 lane constellation", () => {
     expect(lines[0]).toContain("Highlife");
     expect(lines[0]).toContain("R&B");
     expect(lines[0]).toMatch(/hypotheses.*not evidence of audience demand or commercial performance/i);
+    expect(lines[0]).toContain("not corroborated across platform records");
+    expect(lines[0]).toContain("research cue, not a confirmed lane");
   });
 });
 
