@@ -258,13 +258,14 @@ export function createSupabaseAuditStore(
         throw new Error("Stored audio checksum mismatch");
       }
 
-      return createAuditJob({
+      const replay = await createAuditJob({
         ownerId: original.owner_id as string | null,
         filename: String(original.original_filename),
         mimeType: String(original.mime_type),
         bytes: master,
         ...(catalogUrls.length ? { catalogUrls } : {}),
       }, this.createJobDependencies());
+      return { jobId: replay.jobId, sha256: replay.sha256, reportAccessToken: replay.reportAccessToken };
     },
     async checkDatabaseReadiness() {
       const { error } = await admin.from("audit_jobs").select("id").limit(1)
