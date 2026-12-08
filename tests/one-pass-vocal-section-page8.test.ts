@@ -6,11 +6,25 @@ import {
   buildPage8EnergyContourModel,
   projectEnergySurface,
   calculateTransitionRetention,
+  getProposedArrangementContourStyle,
 } from "../src/reports/v2/render.js";
 import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries, computeArrangementPerturbationAgreement, smoothVocalStates, refineVocalPhrases } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
+  it("uses a premium, clearly differentiated 3D surface presentation without changing the measured data contract", () => {
+    const style = getProposedArrangementContourStyle();
+    expect(style.meshSamples).toBeGreaterThanOrEqual(120);
+    expect(style.depthRows).toBeGreaterThanOrEqual(6);
+    expect(style.measuredSurfaceOpacity).toBeGreaterThanOrEqual(.38);
+    expect(style.measuredSurfaceOpacity).toBeLessThan(style.suggestedSurfaceOpacity);
+    expect(style.suggestedSurfaceOpacity).toBeGreaterThanOrEqual(.76);
+    expect(style.measuredRidgeOpacity).toBeGreaterThan(.5);
+    expect(style.suggestedRidgeOpacity).toBeGreaterThan(.85);
+    expect(style.labelSize).toBeGreaterThanOrEqual(5.6);
+    expect(style.labelRows).toBeGreaterThanOrEqual(5);
+    expect(style.gridOpacity).toBeGreaterThan(.35);
+  });
   it("binds smoothing provenance to the selected source instead of a stale higher-priority method flag", () => {
     const baseline=buildPage8EnergyContourModel(humanNaturePage8ContractInput);
     const input=structuredClone(humanNaturePage8ContractInput);
