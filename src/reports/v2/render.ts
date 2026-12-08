@@ -1099,12 +1099,14 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  }
  page.drawCircle({x:x+324,y:legendY+2.5,size:2.7,color:C.gold});
  page.drawText("03  ENERGY CONTINUITY",{x:x+333,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
- page.drawText(normalizePdfText(model.provenance)+(sections.length>10?" · Selected section labels shown; complete guide on page 3.":""),{x,y:legendY-9,size:4.8,font:fonts.italic,color:C.muted});
+ const provenanceText=normalizePdfText(model.provenance)+(sections.length>10?" · Selected section labels shown; complete guide on page 3.":"");
+ const provenanceLines=wrap(provenanceText,fonts.italic,4.8,width);
+ const provenanceY=legendY-9,provenanceLineGap=6;
+ provenanceLines.forEach((line,index)=>page.drawText(line,{x,y:provenanceY-index*provenanceLineGap,size:4.8,font:fonts.italic,color:C.muted}));
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
- const sectionSummary=sections.length?sections.map(section=>section.label).join(" → "):"no reliable section labels were established";
  const explainer="HOW TO READ THIS VIEW · 01 Blue terrain tracks the uploaded master’s measured relative RMS energy over time. 02 Violet terrain is a role-aware editorial energy target, not a new audio render. 03 Gold markers show stronger measured energy carry-through between sections; this is not listener retention. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
  const explainerLines=wrap(explainer,fonts.regular,5.8,width);
- const explainerY=legendY-23,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
+ const explainerY=provenanceY-provenanceLines.length*provenanceLineGap-8,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width,height:explainerHeight,color:rgb(239/255,244/255,242/255),borderColor:C.line,borderWidth:.35});
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
  explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
@@ -1129,11 +1131,14 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const endText=model.transitions.endRetention===null?"End energy carry-through not calculated":("End energy carry-through "+model.transitions.endRetention.toFixed(2)+" (last 20% / highest section mean).");
  const pathText=best.length?"Strongest energy-continuity transitions: "+best.join(", ")+".":"No transition met both provisional energy-continuity and end-of-track guide thresholds; no continuity path is shown.";
  const footerY=rowStart-Math.max(1,rows.length)*8-4;
- page.drawText(endText+" "+pathText,{x,y:footerY,size:4.7,font:fonts.italic,color:C.muted});
+ const footerLines=wrap(endText+" "+pathText,fonts.italic,4.7,width);
+ const footerLineGap=6;
+ footerLines.forEach((line,index)=>page.drawText(line,{x,y:footerY-index*footerLineGap,size:4.7,font:fonts.italic,color:C.muted}));
  const vocalReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
-  const vocalFootnote=vocalReviewConfirmed?"Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.":"Vocal-range activity is signal-based; confirm human-vocal identity by listening. Transition values use the measured master series.";
-  page.drawText(vocalFootnote,{x,y:footerY-8,size:4.4,font:fonts.italic,color:C.muted});
- return Math.max(260,top-(footerY-14));
+ const vocalFootnote=vocalReviewConfirmed?"Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.":"Vocal-range activity is signal-based; confirm human-vocal identity by listening. Transition values use the measured master series.";
+ const vocalFootnoteY=footerY-footerLines.length*footerLineGap-2;
+ page.drawText(vocalFootnote,{x,y:vocalFootnoteY,size:4.4,font:fonts.italic,color:C.muted});
+ return Math.max(260,top-(vocalFootnoteY-14));
 }
 
 export function buildConfirmedAudioEvidenceLines(data:ReportV2Data):string[]{
