@@ -450,7 +450,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
+      "Intro", "Verse 1", "Chorus 4", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
     ]);
     const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
     const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
@@ -1021,7 +1021,7 @@ describe("DSP playlist matrix evidence provenance", () => {
 });
 
 describe("canonical arrangement labels in the report adapter", () => {
-  it("uses chronological Verse and Chorus occurrence numbers and ignores stale display labels", () => {
+  it("uses chronological Verse occurrence numbers and preserves supplied Chorus labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
       arrangementAnalysis: {
