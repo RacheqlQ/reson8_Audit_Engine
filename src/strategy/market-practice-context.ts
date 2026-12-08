@@ -46,7 +46,7 @@ export function buildMarketPracticeContext(group: MarketPracticeGroup): string {
   const library = loadPracticeLibrary();
   if (!library) {
     return [
-      "MARKET STRATEGY PRACTICE CONTEXT unavailable. Do not invent artist facts, audience demand, commercial performance, territory demand, partner interest or campaign results.",
+      "MARKET STRATEGY PLAYBOOK — reviewed practice context unavailable. Do not invent artist facts, audience demand, commercial performance, territory demand, partner interest or campaign results.",
       "Keep artist/market strategy separate from audio measurement, recording identity and metadata reconciliation.",
       "Distinguish observed audience evidence from hypotheses; label proposed tactics and define a measurable review method.",
     ].join("\n");
@@ -55,7 +55,7 @@ export function buildMarketPracticeContext(group: MarketPracticeGroup): string {
   const sourceIds = [...new Set(selected.flatMap(area => area.sourceIds))];
   const sources = sourceIds.map(id => library.sources.find(source => source.id === id)).filter((source): source is PracticeSource => Boolean(source));
   return [
-    "MARKET STRATEGY PRACTICE CONTEXT — " + library.version + " (reviewed " + library.reviewedAt + "). General industry practice, not artist-specific evidence.",
+    "MARKET STRATEGY PLAYBOOK — " + library.version + " (reviewed " + library.reviewedAt + "). General industry practice, not artist-specific evidence.",
     ...library.usageRules.map(rule => "- " + rule),
     ...selected.map(area => "PRACTICE AREA — " + area.name + "\n" + area.principles.map(principle => "- " + principle).join("\n")),
     "SOURCE REGISTER — " + sources.map(source => source.title + " (" + source.publisher + ")" + (source.url ? " " + source.url : "")).join("; "),
