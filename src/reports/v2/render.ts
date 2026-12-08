@@ -1466,7 +1466,15 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const tempo=finite(audio.tempoCandidateBpm)&&audio.tempoCandidateBpm>=40&&audio.tempoCandidateBpm<=220&&Number(audio.tempoConfidence??rhythm.confidence??1)>0?Number(audio.tempoCandidateBpm)+" BPM candidate tempo":null;
    const resolution=rec(input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
    const key=resolution.tonic&&resolution.mode&&["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())?"provisional "+resolution.tonic+" "+resolution.mode+" tonal centre ("+(Number(resolution.windowAgreement??audio.keySegmentAgreement??0)*100).toFixed(0)+"% window agreement)":null;
-   const candidates=[tempo,key].filter(Boolean);if(candidates.length)answer=candidates.join("; ")+". "+answer;
+   const candidates=[tempo,key].filter(Boolean);
+   if(candidates.length){
+    answer=answer
+     .replace(/Tempo and confidence metrics could not be fully determined\.?/gi,"")
+     .replace(/Tempo could not be determined definitively\.?/gi,"")
+     .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
+     .replace(/\s+/g," ").trim();
+    answer=candidates.join("; ")+". "+answer;
+   }
   }
   if(index===1){
    const arrangementSource=mergedVocalArrangementSource(input);
