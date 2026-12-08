@@ -57,7 +57,7 @@ export interface SalamiImportRecord {
   };
   review: {
     status: "unreviewed";
-    independentAnnotatorCount: number;
+    independentAnnotatorCount: number | null;
     disagreementsPreserved: true;
   };
   evaluation: {
@@ -206,7 +206,7 @@ export function buildSalamiImportRecord(input: {
     },
     review: {
       status: "unreviewed",
-      independentAnnotatorCount: input.annotations.textfile2 ? 2 : 1,
+      independentAnnotatorCount,
       disagreementsPreserved: true,
     },
     evaluation: {
