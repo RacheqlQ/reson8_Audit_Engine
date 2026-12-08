@@ -1538,14 +1538,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
   const items=group.items.filter(item=>!outOfScope.test(item)).map(item=>compact(item,112)).filter(Boolean);
   return group.category.toUpperCase()+": "+(items.join(" ")||"No distinct evidence-backed item was supplied for this category; reviewer confirmation is required.");
  });
- const smart = intelligence.smartActions.filter(action=>!outOfScope.test([action.specific,action.measurable,action.achievable,action.relevant,action.timeBound].join(" "))).map(action =>
-  action.window + " — Specific: " + compact(action.specific, 54)
-  + " Measurable: " + compact(action.measurable, 54)
-  + " Achievable: " + compact(action.achievable, 38)
-  + " Relevant: " + compact(action.relevant, 38)
-  + " Time-bound: " + compact(action.timeBound, 38)
- );
- return [...swot, ...smart];
+ // SMART execution actions are commercial planning content and are rendered with the business strategy, not the A&R SWOT panel.
+ return swot;
 }
 
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
@@ -1605,7 +1599,14 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   territoryLine+" "+playlistLine,
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
  ];
- return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
+ const smartActions=buildArIntelligence(input).smartActions.map(action =>
+  action.window+" — Specific: "+completeCardCopy(action.specific,32)
+  +" Measurable: "+completeCardCopy(action.measurable,32)
+  +" Achievable: "+completeCardCopy(action.achievable,24)
+  +" Relevant: "+completeCardCopy(action.relevant,24)
+  +" Time-bound: "+completeCardCopy(action.timeBound,24)
+ );
+ return [...lines,...smartActions].map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
 
 export function buildPositioningLines(input: AuditReportInput): string[] {
@@ -1623,7 +1624,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const singleProviderGenre=Boolean(providerGenre&&!genreMatched);
  const hypotheses=singleProviderGenre||syntheticPositioning?[]:[...arr(rawAssessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete|synthetic|fixture|exercise|not be treated as/i.test(value)),str(rawAssessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete|synthetic|fixture|exercise|not be treated as/i.test(value));
- const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
+ const adjacent=syntheticPositioning?[]:arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(value=>Boolean(value)&&!/synthetic|fixture|exercise|not be treated as/i.test(value));
  if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
  if(genre)lines.push("Proposed A&R lane to test: "+genre);
  else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
