@@ -38,17 +38,20 @@ export function parseSalamiLayer(text: string, durationSeconds: number, layer: S
     points.push({ time, label, line: index + 1 });
   }
   points.sort((a, b) => a.time - b.time || a.line - b.line);
-  const unique: typeof points = [];
-  for (const point of points) {
-    if (unique.at(-1)?.time === point.time) unique[unique.length - 1] = point;
-    else unique.push(point);
-  }
   const segments: SalamiSegment[] = [];
-  for (let i = 0; i < unique.length; i += 1) {
-    const point = unique[i]!;
-    const endSeconds = Math.min(unique[i + 1]?.time ?? durationSeconds, durationSeconds);
-    if (point.label.toLowerCase() === "end" || endSeconds <= point.time) continue;
-    segments.push({ startSeconds: point.time, endSeconds, label: point.label, layer });
+  for (let i = 0; i < points.length;) {
+    const time = points[i]!.time;
+    let groupEnd = i + 1;
+    while (groupEnd < points.length && points[groupEnd]!.time === time) groupEnd += 1;
+    const endSeconds = Math.min(points[groupEnd]?.time ?? durationSeconds, durationSeconds);
+    if (endSeconds > time) {
+      for (let j = i; j < groupEnd; j += 1) {
+        const point = points[j]!;
+        if (point.label.toLowerCase() === "end") continue;
+        segments.push({ startSeconds: time, endSeconds, label: point.label, layer });
+      }
+    }
+    i = groupEnd;
   }
   return segments;
 }
