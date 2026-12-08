@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { CreateAuditJobDependencies } from "../jobs/create-audit-job.js";
+import { createAuditJob, type CreateAuditJobDependencies } from "../jobs/create-audit-job.js";
 import type { AuditFailureCode, AuditJobRecord } from "../jobs/process-audit-job.js";
 import type { AuditRecognition } from "../providers/audd/normalize.js";
 import { type CatalogMetadata } from "../providers/dsp/catalog.js";
@@ -49,6 +49,7 @@ export function isReusableAssessmentSectionCheckpoint(
 export interface SupabaseAuditStore {
   admin: SupabaseClient;
   checkDatabaseReadiness(): Promise<void>;
+  replayAuditJob(jobId: string): Promise<{ jobId: string; sha256: string; reportAccessToken: string }>;
   createJobDependencies(): CreateAuditJobDependencies;
   claimNextQueuedJob(): Promise<AuditJobRecord | null>;
   failExpiredProcessingJobs(): Promise<number>;
@@ -209,6 +210,62 @@ export function createSupabaseAuditStore(
 
   return {
     admin,
+    async replayAuditJob(jobId: string) {
+      const { data: original, error: jobError } = await admin.from("audit_jobs")
+        .select("id,owner_id,status,source_type,source_audio_path,mime_type,original_filename,sha256,catalog_url,catalog_metadata")
+        .eq("id", jobId)
+        .maybeSingle();
+      if (jobError) throw new Error("Unable to load original audit for replay");
+      if (!original) throw new Error("Audit job not found");
+      if (!["completed", "failed"].includes(String(original.status))) {
+        throw new Error("Audit replay is not allowed for this job");
+      }
+      if (!original.source_audio_path || !original.mime_type || !original.original_filename
+        || !/^[a-f0-9]{64}$/i.test(String(original.sha256 ?? ""))
+        || original.source_type === "dsp_link") {
+        throw new Error("Stored audio master is unavailable");
+      }
+
+      let catalogUrls: string[] = [];
+      const metadata = original.catalog_metadata && typeof original.catalog_metadata === "object"
+        ? original.catalog_metadata as Record<string, unknown> : {};
+      if (Array.isArray(metadata.submittedLinks)) {
+        catalogUrls = metadata.submittedLinks.filter((value): value is string => typeof value === "string");
+      }
+      if (!catalogUrls.length) {
+        const { data: linkEvent, error: linkError } = await admin.from("audit_events")
+          .select("payload")
+          .eq("audit_job_id", jobId)
+          .eq("event_type", "catalog_links_submitted")
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        if (linkError) throw new Error("Unable to load original DSP links");
+        const payload = linkEvent?.payload as Record<string, unknown> | null;
+        if (Array.isArray(payload?.submittedLinks)) {
+          catalogUrls = payload.submittedLinks.filter((value): value is string => typeof value === "string");
+        }
+      }
+
+      let master: Uint8Array;
+      try {
+        master = await this.downloadMaster(String(original.source_audio_path));
+      } catch {
+        throw new Error("Stored audio master is unavailable");
+      }
+      const digest = await sha256(master);
+      if (digest.toLowerCase() !== String(original.sha256).toLowerCase()) {
+        throw new Error("Stored audio checksum mismatch");
+      }
+
+      return createAuditJob({
+        ownerId: original.owner_id as string | null,
+        filename: String(original.original_filename),
+        mimeType: String(original.mime_type),
+        bytes: master,
+        ...(catalogUrls.length ? { catalogUrls } : {}),
+      }, this.createJobDependencies());
+    },
     async checkDatabaseReadiness() {
       const { error } = await admin.from("audit_jobs").select("id").limit(1)
         .abortSignal(AbortSignal.timeout(5_000));
