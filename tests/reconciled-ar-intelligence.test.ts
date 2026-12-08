@@ -126,7 +126,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     }
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
-    expect(businessPlan).toContain("Marketability and campaign performance are not scored");
+    expect(businessPlan).toContain("marketability and campaign performance are not scored");
     expect(businessPlan).not.toContain("Specific:");
   });
 
