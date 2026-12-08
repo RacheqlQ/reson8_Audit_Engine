@@ -7,11 +7,20 @@ import {
   projectEnergySurface,
   calculateTransitionRetention,
   getProposedArrangementContourStyle,
+  PAGE8_CONTOUR_PALETTE,
 } from "../src/reports/v2/render.js";
 import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries, computeArrangementPerturbationAgreement, smoothVocalStates, refineVocalPhrases } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
+  it("uses distinct cool-blue measured and violet proposed terrain colors", () => {
+    expect(PAGE8_CONTOUR_PALETTE.measured).not.toEqual(PAGE8_CONTOUR_PALETTE.proposed);
+    expect(PAGE8_CONTOUR_PALETTE.measured[2]).toBeGreaterThan(PAGE8_CONTOUR_PALETTE.measured[0]);
+    expect(PAGE8_CONTOUR_PALETTE.proposed[0]).toBeGreaterThan(PAGE8_CONTOUR_PALETTE.proposed[1]);
+    expect(PAGE8_CONTOUR_PALETTE.transition).not.toEqual(PAGE8_CONTOUR_PALETTE.measured);
+    expect(PAGE8_CONTOUR_PALETTE.transition).not.toEqual(PAGE8_CONTOUR_PALETTE.proposed);
+  });
+
   it("uses a premium, clearly differentiated 3D surface presentation without changing the measured data contract", () => {
     const style = getProposedArrangementContourStyle();
     expect(style.meshSamples).toBeGreaterThanOrEqual(120);
