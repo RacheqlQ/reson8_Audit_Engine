@@ -286,6 +286,17 @@ describe("DSP-driven release lifecycle decision tree", () => {
     );
   });
 
+  it("does not call a missing recording code source-returned", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.isrc = null;
+    input.evidence.fieldProvenance = {};
+    input.evidence.catalogSources = [];
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    expect(buildRecordingIdentityCoverageLine(input)).toBe(
+      "No recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.",
+    );
+  });
+
   it("does not describe a source-matched recording code as missing from catalogue coverage", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.fixture = false;
