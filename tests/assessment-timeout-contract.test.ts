@@ -9,9 +9,9 @@ describe("AI assessment deadline contract", () => {
 
   it("reserves a substantial fallback window after the Groq primary window", () => {
     expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6 * 60_000);
-    expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(9 * 60_000);
+    expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(8 * 60_000);
     expect(GROQ_ASSESSMENT_TIMEOUT_MS + GEMINI_ASSESSMENT_TIMEOUT_MS)
-      .toBe(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
+      .toBe(AI_ASSESSMENT_STAGE_TIMEOUT_MS - 60_000);
   });
 
   it("keeps each provider window bounded by the shared assessment-stage deadline", () => {
