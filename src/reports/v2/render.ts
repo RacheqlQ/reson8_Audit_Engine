@@ -826,7 +826,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    recommendation="Shape the close with a controlled layer reduction or motif resolution instead of an abrupt energy cliff.";
   }
   const isFirstChorus=role==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus");
-  if(isFirstChorus&&section.startSeconds>Math.min(45,duration*.30)){
+  if(isFirstChorus&&section.startSeconds>Math.min(30,duration*.18)){
    const hookReview="First chorus arrives at "+section.startSeconds.toFixed(2)+"s ("+(100*section.startSeconds/duration).toFixed(1)+"% of the track). If the hook is not introduced earlier, test a brief hook/motif preview or trim only the setup that delays it; preserve the verse narrative and groove.";
    recommendation=recommendation?recommendation+" "+hookReview:hookReview;
    if(!adjustment)ruleFired="FIRST_CHORUS_HOOK_REVIEW";
