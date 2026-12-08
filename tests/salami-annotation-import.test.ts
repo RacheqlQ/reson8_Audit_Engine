@@ -32,7 +32,7 @@ describe("SALAMI annotation importer", () => {
     expect(result.attributionRequested).toBe(true);
   });
   it("preserves multiple functional labels that begin at the same timestamp", () => {
-    const result = parseSalamiLayer("0\\tIntro\\n5\\tVerse\\n5\\tChorus\\n10\\tBridge\\n20\\tEnd", 20, "functions");
+    const result = parseSalamiLayer("0\tIntro\n5\tVerse\n5\tChorus\n10\tBridge\n20\tEnd", 20, "functions");
     expect(result.filter(segment => segment.startSeconds === 5).map(segment => segment.label)).toEqual(["Verse", "Chorus"]);
     expect(result.filter(segment => segment.startSeconds === 5).every(segment => segment.endSeconds === 10)).toBe(true);
   });
