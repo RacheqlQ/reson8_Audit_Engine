@@ -236,12 +236,15 @@ export interface MergeableArrangementFragment {
   vocal: number;
   relativeEnergy: number;
   confidence: number;
+  /** Measured novelty at this fragment's leading boundary; used only for safe continuation merges. */
+  boundaryNovelty?: number;
 }
 
 /**
- * Merge adjacent detector fragments only when they share the same functional
- * role, recurrence identity and near-identical feature profile. This removes
- * false extra Verse/Chorus occurrences without merging a later reprise.
+ * Merge adjacent same-role detector fragments when either recurrence identity
+ * and feature similarity agree, or a short fragment has a measured, moderate
+ * boundary and compatible features. Strong transitions and dissimilar profiles
+ * remain separate.
  */
 export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFragment>(
   fragments: T[], maxGapSeconds = 0.15, minimumSimilarity = 0.9,
