@@ -717,7 +717,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  durationSeconds:number;
  original:{available:boolean;points:Array<{progress:number;energy:number;timeSeconds?:number}>};
  diagnostics:{sourceField:string|null;sourceMethod:string;rawPointCount:number;rawMin:number|null;rawMax:number|null;normalizedPointCount:number;normalizedMin:number|null;normalizedMax:number|null;normalizedVariance:number|null;projectedSamples:number;projectedDepthRows:number;projectedHeightVariance:number|null;projectedYRange:[number,number]|null};
- suggested:{sections:Array<{label:string;progress:number;energy:number;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
+ suggested:{available:boolean;recommendations:string[];sections:Array<{label:string;progress:number;energy:number;measuredEnergy:number;adjustment:number;recommendation:string;ruleFired:string;startSeconds:number;endSeconds:number}>;points:Array<{progress:number;energy:number}>};
  summary:string;provenance:string;
  transitions:{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]};
 }{
