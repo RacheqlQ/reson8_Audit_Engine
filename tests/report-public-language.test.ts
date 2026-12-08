@@ -24,6 +24,22 @@ describe("public report language", () => {
   });
 
 
+  it("preserves explicit evidence gaps instead of rewriting them as positive proposals", () => {
+    expect(sanitizePublicReportLine(
+      "Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is not established.",
+    )).toBe(
+      "Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is not established.",
+    );
+  });
+
+  it("does not turn an absence of commercial evidence into a proposed positive claim", () => {
+    expect(sanitizePublicReportLine(
+      "Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend.",
+    )).toBe(
+      "Audience demand and commercial performance are not supported by the supplied evidence; do not use them to justify spend.",
+    );
+  });
+
   it("removes confidence labels without changing the underlying measurement", () => {
     expect(sanitizePublicReportLine("100 BPM · Medium confidence · Uploaded-master tempo evidence"))
       .toBe("100 BPM · Measured from the uploaded recording");
@@ -130,3 +146,15 @@ describe("public report language", () => {
   });
 
 });
+
+  it("removes unsupported Wikipedia citations and provider authorization diagnostics", () => {
+    expect(sanitizePublicReportLine("General guidance: Standard industry practice is described here (https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song), retrieved 2026-12-07).")).toBe("");
+    expect(sanitizePublicReportLine("Spotify playlist search unavailable: HTTP 403: the platform connection needs authorization.")).toBe("A music-platform search could not be completed.");
+    expect(sanitizePublicReportLine("Apple Music playlist search unavailable: platform credentials are not configured. The platform connection needs attention.")).toBe("A music-platform search could not be completed.");
+  });
+
+  it("removes adjacent duplicated words from public report copy", () => {
+    expect(sanitizePublicReportLine("Release date and catalogue identity are pending independent source source review."))
+      .toBe("Release date and catalogue identity are pending independent source review.");
+  });
+

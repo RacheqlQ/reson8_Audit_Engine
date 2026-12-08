@@ -231,3 +231,42 @@ describe("v2 read-only evidence adapters", () => {
   });
 
 });
+
+  it("uses canonical arrangement sections instead of a stale legacy structure array", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.structure = [
+      { label: "Verse 1", startSeconds: 0, endSeconds: 18 },
+      { label: "Chorus 1", startSeconds: 18, endSeconds: 36 },
+    ];
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [
+          { label: "Intro", displayLabel: "Intro", startSeconds: 0, endSeconds: 12, status: "PROVISIONAL" },
+          { label: "Section", displayLabel: "Section 2", startSeconds: 12, endSeconds: 36, status: "ABSTAINED", abstained: true },
+        ],
+      },
+    };
+
+    const data = adaptReportV2(input);
+    expect(data.structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual([
+      ["Intro", 0, 12],
+      ["Section 2", 12, 36],
+    ]);
+  });
+
+  it("keeps release-date variants visible in the overall identity decision", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.reconciliation = {
+      reconciledFields: ["artist", "title", "isrc"],
+      conflicts: [],
+      releaseContextDifferences: [{
+        field: "releaseDate",
+        values: ["1982-11-30", "1982-11-29"],
+      }],
+    };
+    const identity = buildDecisionDimensions(input).find(item => item.name === "Identity");
+    expect(identity?.status).toBe("CONFLICTS OPEN");
+    expect(identity?.basis).toMatch(/release-variant difference/i);
+  });
+

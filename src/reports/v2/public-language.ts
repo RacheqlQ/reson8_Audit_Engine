@@ -23,6 +23,8 @@ export function sanitizePublicReportLine(value: string): string {
   if (/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[^\s/]+\.(?:internal|onrender\.com|render\.com|supabase\.co))(?:[/:?#\s]|$)/i.test(line)) return "";
   if (/\b(?:postgres(?:ql)?:\/\/|redis:\/\/|mysql:\/\/|mongodb(?:\+srv)?:\/\/|Bearer\s+[A-Za-z0-9._~+/-]{12,})/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
+  if (/wikipedia\.org|\bwikipedia\b/i.test(line)) return "";
+  if (/\bHTTP\s+\d{3}\b|credentials? (?:are|is) not configured|platform connection needs attention|connection needs authorization|authorization required/i.test(line)) return "A music-platform search could not be completed.";
   // Provider exceptions can contain endpoint URLs, account diagnostics and raw
   // response bodies. Keep the public report useful without exposing internals.
   if (/\b(?:API returned HTTP \d{3}|HTTP \d{3} (?:Forbidden|Unauthorized)|(?:Spotify|TIDAL|Apple Music|Deezer) message:|provider response body:|request failed with HTTP \d{3})\b/i.test(line) ||
@@ -50,7 +52,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/INFERRED\s*-\s*PROVISIONAL(?:\s+LABELS)?/gi, "Listening guide")
     .replace(/\bMIXED-MASTER ONLY\b/gi, "Full-mix audio estimate")
     .replace(/\bINSUFFICIENT EVIDENCE\b/gi, "PROPOSED REVIEW")
-    .replace(/\bNOT ESTABLISHED\b/gi, "PROPOSED")
+    .replace(/\bnot established by the supplied evidence\b/gi, "not supported by the supplied evidence")
     .replace(/Market evidence:\s*Insufficient[^.]*\.?/gi, "Market proposition: PROPOSED; no historical commercial performance is asserted.")
     .replace(/\b(?:high|medium|low)[-\s]+confidence\b/gi, "")
     .replace(/\bconfidence[- ]qualified\b/gi, "")
@@ -103,6 +105,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bconfidence\b/gi, "")
     .replace(/\buploaded-master\b/gi, "uploaded recording")
     .replace(/\s*[·•]\s*/g, " · ")
+    .replace(/\b(source|review|identity|release|the|a|an)\s+\1\b/gi, "$1")
     .replace(/\s{2,}/g, " ")
     .replace(/^(?:Not yet measured|Not measured):/i, "Not available:")
     .replace(/\s*·\s*(?:·\s*)+/g, " · ")

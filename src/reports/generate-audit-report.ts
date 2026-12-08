@@ -9,6 +9,7 @@ import type { MarketPlacementPlan } from "../strategy/market-placement.js";
 import type { TonalResolution } from "../audio/tonal-resolution.js";
 import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analysis.js";
 import { sanitizePublicReportLine } from "./v2/public-language.js";
+import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
@@ -362,6 +363,17 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
  const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
  if(reconciled.includes(field))return "Matched across independent sources";
+ const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
+ const fieldSource=text(fieldProvenance[field])?.toLowerCase()??"";
+ const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...(Array.isArray(e.sources)?e.sources:[])]
+  .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
+ const hasAttributedCatalogueRecord=Boolean(fieldSource)&&catalogueRecords.some(source=>{
+  const status=String(source.status??source.evidenceClass??"").toLowerCase();
+  const provider=String(source.platform??source.provider??"").toLowerCase();
+  const recognized=["recognized","matched","cross_checked"].includes(status);
+  return recognized&&(fieldSource==="reconciled_tracks"||provider===fieldSource);
+ });
+ if(hasAttributedCatalogueRecord)return "Returned by an identification or catalog source";
  const providers=Array.isArray(e.sourceProviders)?e.sourceProviders:[];
  if(providers.length&&providers.every((provider)=>provider==="id3"))return "Read from embedded audio tags";
  if(providers.length||e.evidenceClass==="RECOGNIZED")return "Returned by an identification or catalog source";
@@ -374,7 +386,7 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
 export function metadataFieldSource(e:Record<string,unknown>,field:string):string{
  const provenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const provider=provenance[field];
- const labels:Record<string,string>={spotify:"Spotify",musicbrainz:"MusicBrainz",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD recognition",id3:"Embedded audio tags",filename:"Uploaded filename"};
+ const labels:Record<string,string>={spotify:"Spotify",musicbrainz:"MusicBrainz",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD recognition",id3:"Embedded audio tags",filename:"Uploaded filename",reconciled_tracks:"Catalogue records"};
  return typeof provider==="string"&&labels[provider]? "Field source: "+labels[provider] : "Field source: unavailable";
 }
 function windowConsensusSummary(value:unknown,_independent?:unknown):string|null {
@@ -528,7 +540,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"True peak",value:hasAudio?signed(s?.truePeakDbfs,"dBFS")+" vs. -1.0 dBTP target":"Not measured",rationale:"Review delivery ceiling against partner specification"},
    {label:"RMS",value:hasAudio?signed(s?.rmsLevelDbfs,"dBFS"):"Not measured",rationale:"Measured signal level"},
    {label:"Loudness range",value:hasAudio?signed(s?.loudnessRangeLu,"LU"):"Not measured",rationale:"Measured programme variation"},
-   {label:"Vocal-band energy",value:hasAudio?signed(vocal.vocalBandEnergyDbfs,"dBFS"):"Not measured",rationale:"Signal-derived proxy; not proof of human vocals"}
+   {label:"Vocal-band energy",value:hasAudio?signed(typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:s?.vocalBandEnergyDbfs,"dBFS"):"Not measured",rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
  if(title==="Creative identity and A&R positioning"){
@@ -545,27 +557,40 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean));
    return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of all reportable strengths and risks; displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
   }
- if(title==="Promotion plan")return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[{label:"Content",value:"Approved short-form excerpt"},{label:"Discovery",value:"Research proposed DSP playlist archetypes; no provider shortlist or placement is implied."},{label:"Listener action",value:"Review attributable source-reported responses when reporting becomes available."},{label:"3 short-form edits",value:"Three approved cutdowns, subject to rights and asset approval."},{label:"Clean instrumental",value:"One instrumental version if rights and production permit."},{label:"Artwork & metadata pack",value:"Approved artwork and final artist, title, version, album and release details."}],shows:"An illustrative content-to-discovery-to-response pathway and proposed post-release deliverables.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["reportTemplates.discoveryPathway.v1"]}];
+ if(title==="Promotion plan"){
+  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,generatedAt:i.generatedAt});
+  const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+  return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[
+   {label:"Content",value:campaignReady?"Human-reviewed excerpt, approved for use":"Select an excerpt after human listening review; no approved hook is asserted."},
+   {label:"Discovery",value:"Research proposed DSP playlist archetypes; no provider shortlist or placement is implied."},
+   {label:"Listener action",value:"Review attributable source-reported responses when reporting becomes available."},
+   {label:"3 short-form edits",value:campaignReady?"Up to 3 cutdowns after rights and asset approval.":"Up to 3 proposed cutdowns, only after hook, rights and asset approval."},
+   {label:"Clean instrumental",value:"One instrumental version if rights and production permit."},
+   {label:"Artwork & metadata pack",value:campaignReady?"Approved artwork and final artist, title, version, album and release details.":"Prepare a source-checklist; finalize artwork and release fields only after identity and rights checks."}
+  ],shows:"An illustrative content-to-discovery-to-response pathway and proposed post-release deliverables.",cantShow:"Conversion, playlist placement or audience growth.",evidenceRefs:["reportTemplates.discoveryPathway.v1"]}];
+ }
  if(title==="Promotion and campaign strategy"){
   const rawPromotion=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).promotionPlan as Record<string,unknown>|undefined):undefined)??{};
   const categories=Array.isArray(rawPromotion.playlistCategories)?rawPromotion.playlistCategories.map(value=>String(value)).filter(Boolean):Array.isArray(a.promotionPlan?.playlistCategories)?a.promotionPlan.playlistCategories.map(value=>String(value)).filter(Boolean):[];
   // Keep the matrix evidence class aligned with its actual source. The rows
   // are assessment-derived hypotheses; do not attach a marketPlacement
   // reference to an illustrative template or claim external verification.
-  const rows=categories.slice(0,3).map(category=>({label:category,value:"Use source-returned artist/title context and a human-reviewed hook.",rationale:"Verify current editorial fit and submission route; no playlist placement or curator relationship is asserted."}));
+  const rows=categories.slice(0,3).map(category=>({label:category,value:"After identity and hook review, adapt verified artist/title context to this playlist archetype.",rationale:"Verify current editorial fit and submission route; no playlist placement or curator relationship is asserted."}));
   return [{title:"DSP playlist & pitch matrix",kind:"matrix",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed playlist archetypes paired with pitch angles and review gates.",cantShow:"Playlist placement, curator acceptance, listener demand or campaign performance.",evidenceRefs:["assessment.promotionPlan.playlistCategories"]}];
  }
  if(title==="30 / 60 / 90-day execution plan"){
   // This is a proposed execution template, not a record of completed KPIs.
-  // Keep every row template-backed so the evidence class and references agree.
+  // Keep its campaign milestone language aligned with the same evidence gates as the narrative plan.
+  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,generatedAt:i.generatedAt});
+  const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
    {label:"Days 1–30",value:"Verify master, rights and identity"},
-   {label:"Days 31–60",value:"Prepare approved assets and delivery"},
-   {label:"Days 61–90",value:"Review evidence and decide next step"},
+   {label:"Days 31–60",value:campaignReady?"Prepare approved assets and delivery":"Close identity, rights and listening gates"},
+   {label:"Days 61–90",value:campaignReady?"Review evidence and decide next step":"Document go / hold decision; keep activation on hold"},
    {label:"Release details parity",value:"Match populated identifiers across two source records."},
    {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target."},
-   {label:"Campaign deliverables",value:"Log approved assets; do not presume completion."},
-   {label:"Partner outreach",value:"Record each pitch's source, date and response."}
+   {label:"Campaign deliverables",value:campaignReady?"Log approved assets; do not presume completion.":"Keep cutdowns and publishing on hold until human review and rights approval."},
+   {label:"Partner outreach",value:campaignReady?"Record each pitch's source, date and response.":"Do not pitch curators until identity, genre and listening gates are cleared."}
   ],shows:"Proposed milestones and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];

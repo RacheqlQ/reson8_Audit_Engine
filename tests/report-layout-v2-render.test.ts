@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatVocalActivityInterval, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -559,7 +559,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
-    expect(swot).toContain("Vocal-range activity detected across 41.4%");
+    expect(swot).toContain("Full-mix vocal-band activity was detected across 41.4%");
   });
 });
 
@@ -801,7 +801,9 @@ describe("reader-facing A&R report editorial standard", () => {
     const positioning = buildPositioningLines(input).join(" ");
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
-    expect(positioning).toContain("Campaign platform: Human Nature — The Timeless Pop & R&B Story.");
+    expect(positioning).not.toMatch(/Assessment lane working direction|Proposed A&R lane|Campaign platform:/i);
+    expect(positioning).toContain("A music-platform source returned the genre tag: Pop");
+    expect(positioning).not.toMatch(/Tidal and Apple Music confirms|Tidal also supplying the same classification/i);
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
 });
@@ -1279,7 +1281,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swotSmart).not.toContain("0:18");
     expect(swotSmart).not.toContain("T1 0:18");
-    expect(swotSmart).toContain("Mixed-master vocal-band activity coverage is 34.2%");
+    expect(swotSmart).toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
     expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro.");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
@@ -1478,7 +1480,9 @@ describe("v2 report structure and release framing regressions", () => {
     expect(plan).toMatch(/curator|playlist/i);
     expect(plan).toMatch(/creator|UGC/i);
     expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/day-90 performance review/i);
+    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
+    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
+    expect(plan).not.toMatch(/performance review|compare.*baseline/i);
     expect(plan).not.toMatch(/not supplied/i);
   });
 
@@ -1806,6 +1810,8 @@ describe("proposed arrangement contour visual hierarchy", () => {
     expect(style.labelRows).toBeGreaterThanOrEqual(4);
     expect(style.labelSize).toBeGreaterThanOrEqual(4.8);
     expect(style.surfaceDepth).toBeGreaterThanOrEqual(3);
+    expect(style.meshSamples).toBeLessThanOrEqual(100);
+    expect(style.depthRows).toBeLessThanOrEqual(4);
   });
 });
 
@@ -1856,7 +1862,7 @@ describe("Page 3 canonical vocal and transition metric line", () => {
       medianRegisterHz: 214.6,
       activeIntervalsCount: 5,
       canonical: true,
-    })).toBe("Transitions 8 detected · Coverage 78.4% · Median register 214.6 Hz · 5 active intervals");
+    })).toBe("Transition cues 8 mapped · Coverage 78.4% · Median register 214.6 Hz · 5 section-clipped spans");
   });
 
   it("does not invent unavailable coverage or register metrics", () => {
@@ -1866,7 +1872,7 @@ describe("Page 3 canonical vocal and transition metric line", () => {
       medianRegisterHz: null,
       activeIntervalsCount: 0,
       canonical: true,
-    })).toBe("Transitions 0 detected · Coverage not available · Median register not available · 0 active intervals");
+    })).toBe("Transition cues 0 mapped · Coverage not available · Median register not available · 0 section-clipped spans");
   });
 });
 
@@ -1936,6 +1942,14 @@ describe("comparable-lane genre evidence guard", () => {
     );
   });
 
+  it("describes a single-provider genre tag without implying there are no source records", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input))
+      .toContain("Page 2 shows a source-returned genre tag (Pop)");
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input))
+      .toContain("a cross-platform genre match is not established");
+  });
+
   it("does not add the unavailable-genre disclosure when Page 2 has a cross-checked genre", () => {
     const input = {
       evidence: {
@@ -1949,3 +1963,147 @@ describe("comparable-lane genre evidence guard", () => {
     expect(reportV2Render.buildGenreReconciliationDisclosure(input)).toBe("");
   });
 });
+
+describe("tempo and timeline display consistency", () => {
+  it("labels a provisional review-pulse reading as a candidate rather than not analysed", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.bpm = 93;
+    input.sonicDna.tempoCandidateBpm = 93;
+    input.sonicDna.tempoConfidence = 0.72;
+    input.sonicDna.rhythmFeatures = {
+      ...(input.sonicDna.rhythmFeatures ?? {}),
+      tempoVerdict: {
+        primary_candidate_bpm: 93,
+        octave_alternatives: [47, 186],
+        confirmation_status: "CANDIDATE",
+        prominence_score: 0.72,
+        reason_codes: ["OCTAVE_METRICAL_AMBIGUITY"],
+      },
+    };
+    const tempo = metricBlock(adaptReportV2(input), input).find(block => block.label === "TEMPO");
+    expect(tempo?.value).toContain("93 BPM");
+    expect(tempo?.confidence).toBe("CANDIDATE");
+  });
+
+  it("uses rounded section-boundary time while preserving floor-formatted vocal intervals", () => {
+    expect(formatArrangementTimelineTime(36.6)).toBe("0:37");
+    expect(formatSnapshotTime(36.6)).toBe("0:36");
+  });
+});
+
+describe("public report status language", () => {
+  it("preserves PROPOSED as a recommendation status rather than upgrading it to RECOMMENDED", () => {
+    expect(readerFacingCopy("PROPOSED")).toBe("PROPOSED");
+    expect(readerFacingCopy("PROVISIONAL")).toBe("FOR LISTENING REVIEW");
+  });
+});
+
+  it("preserves neutral canonical display labels when the semantic role abstains", () => {
+    const sections = normalizeArrangementSections([{
+      label: "Section",
+      displayLabel: "Section 2",
+      startSeconds: 12,
+      endSeconds: 24,
+      ruleFired: "LOW_SEMANTIC_CONFIDENCE",
+      reason: "A boundary was measured but a musical role was not assigned.",
+      confidence: 0.35,
+      status: "ABSTAINED",
+    }]);
+    expect(sections).toHaveLength(1);
+    expect(sections[0]?.label).toBe("Section 2");
+  });
+
+  it("shows measured RMS when integrated loudness is unavailable", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.rmsLevelDbfs = -18.4;
+    input.sonicDna.loudnessLufs = null;
+    input.sonicDna.truePeakDbfs = null;
+    input.sonicDna.loudnessRangeLu = null;
+    const loudness = metricBlock(adaptReportV2(input), input).find(block => block.label === "LOUDNESS / SIGNAL");
+    expect(loudness?.value).toMatch(/^RMS -18\.4 dBFS/);
+    expect(loudness?.value).toContain("Integrated loudness not determined");
+    expect(loudness?.value).not.toMatch(/^NOT ANALYSED/);
+  });
+
+describe("v2 transition energy retention bounds", () => {
+  it("caps retention ratios at 1.0 while preserving the signed energy change", () => {
+    const points = [
+      { timeSeconds: 0, energy: 1 }, { timeSeconds: 1, energy: 1 },
+      { timeSeconds: 2, energy: 1 }, { timeSeconds: 3, energy: 1 },
+      { timeSeconds: 4, energy: 5 }, { timeSeconds: 5, energy: 5 },
+      { timeSeconds: 6, energy: 5 }, { timeSeconds: 7, energy: 5 },
+      { timeSeconds: 8, energy: 5 },
+    ];
+    const sections = [
+      { label: "Verse", startSeconds: 0, endSeconds: 4 },
+      { label: "Chorus", startSeconds: 4, endSeconds: 8 },
+    ];
+    const result = reportV2Render.calculateTransitionRetention(points, sections);
+    expect(result.transitions[0]?.retention).toBeLessThanOrEqual(1);
+    expect(result.transitions[0]?.energyChange).toBeGreaterThan(0);
+    expect(result.endRetention).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("v2 field-level catalogue provenance", () => {
+  it("labels field provenance as source-returned without claiming an independent cross-check", () => {
+    const input = {
+      evidence: {
+        artist: "Artist",
+        title: "Track",
+        isrc: "USAAA2500001",
+        fieldProvenance: { artist: "reconciled_tracks", title: "reconciled_tracks", isrc: "reconciled_tracks" },
+        catalogSources: [{ status: "recognized", platform: "apple_music" }, { status: "recognized", platform: "tidal" }],
+      },
+      sonicDna: {},
+    } as any;
+    const rows = buildIdentityReconciliationRows(input);
+    for (const field of ["Artist", "Track", "Recording code"]) {
+      const row = rows.find(item => item.field === field);
+      expect(row?.status).toBe("Source-returned");
+      expect(row?.source).toBe("Catalogue records");
+    }
+    expect(rows.find(item => item.field === "Recording code")?.status).not.toBe("Cross-checked");
+  });
+});
+
+describe("v2 provider-derived genre identity row", () => {
+  it("shows a single-provider genre as source-returned without implying platform consensus", () => {
+    const input = {
+      evidence: {
+        artist: "Artist",
+        title: "Track",
+        catalogSources: [{ status: "recognized", platform: "apple_music" }],
+      },
+      sonicDna: {
+        genreClassification: {
+          primaryGenre: "Pop",
+          abstained: false,
+          genres: [{ label: "Pop", sources: ["apple_music"], confidence: 1 }],
+        },
+      },
+    } as any;
+    const genre = buildIdentityReconciliationRows(input).find(item => item.field === "Genre");
+    expect(genre).toEqual({ field: "Genre", value: "Pop", status: "Source-returned", source: "Apple Music" });
+    expect(reportV2Render.buildGenreReconciliationDisclosure(input))
+      .toBe("Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is not established.");
+  });
+});
+
+describe("reader-facing report copy boundaries", () => {
+  it("does not split the Last.fm domain at its internal period", () => {
+    expect(completeCardCopy("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners. Verify current submission guidance.", 200))
+      .toBe("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners.");
+  });
+
+  it("keeps unsupported market claims as explicit evidence limitations", () => {
+    expect(readerFacingCopy("Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend."))
+      .toBe("Audience demand and commercial performance are not supported by the supplied evidence; do not use them to justify spend.");
+  });
+
+  it("uses a plain listening-guide label instead of an internal signal status", () => {
+    expect(readerFacingCopy("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse, Chorus."))
+      .toBe("Listening guide: Normalized macro arrangement: Intro, Verse, Chorus.");
+  });
+});
+

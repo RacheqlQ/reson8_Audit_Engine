@@ -158,6 +158,14 @@ describe("A4 report layout and fixture coverage",()=>{
   const coverage=chartsForSection(input,"Recording identity and source details")[0];
   expect(coverage?.rows.map(row=>row.label)).toEqual(["Recognized · Apple Music","Unchecked / pending · total not enumerated"]);
  });
+ it("uses the persisted master vocal-band measurement when the page projection omits it",()=>{
+  const input=structuredClone(fullAudioFixture) as AuditReportInput;
+  input.vocalAndSectionPageData={} as any;
+  input.sonicDna={...(input.sonicDna??{}),vocalBandEnergyDbfs:-23.5};
+  const panel=chartsForSection(input,"Production and arrangement guidance")[0];
+  const vocalBand=panel?.rows.find(row=>row.label==="Vocal-band energy");
+  expect(vocalBand?.value).toBe("-23.5 dBFS");
+ });
  it("keeps automatic ISRC lookup attempts out of submitted DSP coverage and the evidence chain",()=>{
    const input=structuredClone(fullAudioFixture) as AuditReportInput;
    input.evidence={

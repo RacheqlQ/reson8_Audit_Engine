@@ -4,7 +4,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
+import { buildConfirmedAudioEvidenceLines, buildCoverKeyLabel, buildCoverTempoLabel, buildCampaignIdentityDisclosure, buildRecordingIdentityCoverageLine, buildDays6190Plan, buildExecutiveSummary, buildNextActionLine, buildKeyDiagnosticLines, buildPositioningLines, buildProposedArrangement, buildStrengthRiskSummary, buildSwotSmartLines, buildReleaseCampaignLabels, buildReleaseFramingLine, buildTempoDiagnosticLines, generateAuditReportV2, metricBlock } from "../src/reports/v2/render.js";
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 describe("voting-backed confirmation and report consistency", () => {
@@ -71,7 +71,9 @@ describe("voting-backed confirmation and report consistency", () => {
     input.evidence.genre = "Afro-R&B";
     input.evidence.genreSource = null;
     const lines = buildPositioningLines(input).join(" ");
-    expect(lines).toContain("Recommended A&R lane: Afro-R&B");
+    expect(lines).toContain("Supplied genre tag: Afro-R&B");
+    expect(lines).not.toContain("Recommended A&R lane: Afro-R&B");
+    expect(lines).not.toContain("Campaign platform: Fixture Track");
     expect(lines).not.toContain("[working direction · platform source not supplied]");
     expect(sanitizePublicReportLine("Genre direction: Afro-R&B [working direction · platform source not supplied]"))
       .not.toContain("[working direction · platform source not supplied]");
@@ -89,10 +91,10 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(result.releaseDate.verdict).toBe("DETERMINED");
     expect(result.releaseDate.context).toBe("POST-RELEASE");
     expect(result.marketVerdict).toBe("PROPOSED");
-    expect(result.smartActions[2].specific).toMatch(/hook moment|short-form|re-pitch/i);
-    expect(result.smartActions[2].measurable).toContain("3 distinct hook-led cutdowns");
-    expect(result.smartActions[3].specific).toMatch(/catalyst drop/i);
-    expect(result.smartActions[3].measurable).toContain("1 approved catalyst activation");
+    expect(result.smartActions[2].specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
+    expect(result.smartActions[2].measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
+    expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
+    expect(result.smartActions[3].measurable).toMatch(/final go \/ hold decision|do not report campaign outcomes/i);
   });
 
   it("builds a lane-aligned proposed arrangement and renders it without changing either report tier page count", async () => {
@@ -174,13 +176,14 @@ describe("DSP-driven release lifecycle decision tree", () => {
     const result = buildReconciledArIntelligence(input);
     expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
     expect(result.marketingContext.identityConfidence).toBe("UNVERIFIED");
-    expect(result.smartActions[2].specific).toMatch(/re-pitch|post-release|hook moment/i);
-    expect(result.smartActions[3].specific).toMatch(/catalog momentum|catalyst/i);
+    expect(result.smartActions[2].specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
+    expect(result.smartActions[3].specific).toMatch(/do not activate or scale/i);
     expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
-    expect(buildDays6190Plan(input)).toMatch(/Post-release catalog momentum/i);
+    expect(buildDays6190Plan(input)).toMatch(/Post-release hold/i);
+    expect(buildReleaseFramingLine(input)).toMatch(/campaign baseline and curator follow-up on hold/i);
   });
 
   it("uses an explicit DSP link as the sole lifecycle selector even when the release date is upcoming", () => {
@@ -271,3 +274,105 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(postResult.answers.slice(0, 4)).toEqual(preResult.answers.slice(0, 4));
   });
 });
+
+  it("distinguishes a source-returned recording code from a cross-source match", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.isrc = "USSM19902992";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), isrc: "musicbrainz" };
+    input.evidence.catalogSources = [{ status: "recognized", platform: "musicbrainz" }];
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    expect(buildRecordingIdentityCoverageLine(input)).toBe(
+      "A recording identifier was returned by a catalogue source; an independent cross-source match is not established. Confirm the recording code and release-version mapping before catalogue-level pitching.",
+    );
+  });
+
+  it("does not call a missing recording code source-returned", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.isrc = null;
+    input.evidence.fieldProvenance = {};
+    input.evidence.catalogSources = [];
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    expect(buildRecordingIdentityCoverageLine(input)).toBe(
+      "No recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.",
+    );
+  });
+
+  it("does not describe a source-matched recording code as missing from catalogue coverage", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.fixture = false;
+    input.evidence.sources = ["tidal", "musicbrainz"];
+    input.evidence.sourceProviders = ["tidal", "musicbrainz"];
+    input.evidence.artist = "Michael Jackson";
+    input.evidence.title = "Human Nature";
+    input.evidence.album = "Thriller";
+    input.evidence.releaseDate = "1982-11-30";
+    input.evidence.isrc = "USSM19902992";
+    input.evidence.upc = "07464381152";
+    input.evidence.label = "Sony Music";
+    input.evidence.fieldProvenance = {
+      artist: "tidal", title: "tidal", album: "tidal", releaseDate: "tidal",
+      isrc: "musicbrainz", upc: "tidal", label: "tidal",
+    };
+    input.evidence.reconciliation = {
+      reconciledFields: ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"],
+      conflicts: [],
+    };
+    expect(buildCampaignIdentityDisclosure(input)).toBe("");
+  });
+
+  it("keeps mixed-master signal observations out of the documented-strength count", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment.strengths = [];
+    input.assessment.risks = [];
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [],
+        transitions: [],
+        vocalSummary: {
+          coverageRatio: 0.963,
+          medianRegisterHz: 114.7,
+          intervals: [{ startSeconds: 1, endSeconds: 26, medianF0Hz: 114.7 }],
+        },
+      },
+    };
+    const summary = buildStrengthRiskSummary(input);
+    const lines = buildSwotSmartLines(input);
+    expect(summary.strengthCount).toBe(0);
+    expect(lines.some(line => /^STRENGTHS: Vocal-range activity/i.test(line))).toBe(false);
+    expect(lines.some(line => line.startsWith("SIGNAL OBSERVATION: Full-mix vocal-band activity"))).toBe(true);
+  });
+
+  it("holds post-release cutdown and pitching actions until identity, lane and listening gates are closed", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/gated-fixture";
+    input.evidence.isrc = null;
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    const intelligence = buildReconciledArIntelligence(input);
+    expect(intelligence.marketingContext.lifecycle).toBe("POST_RELEASE");
+    expect(intelligence.smartActions[2]?.specific).toMatch(/recording identity|human listening review|genre and curator-lane corroboration/i);
+    expect(intelligence.smartActions[2]?.measurable).toMatch(/keep pitches and cutdown approvals on hold/i);
+    expect(intelligence.swot.find(item => item.category === "Opportunities")?.items.join(" "))
+      .toMatch(/only after recording identity, release version and genre lane are corroborated/i);
+    expect(intelligence.smartActions[3]?.measurable).toMatch(/final go \/ hold decision/i);
+  });
+
+describe("provider-returned genre without platform consensus", () => {
+  it("uses the single-provider genre as a research cue instead of claiming no source-backed genre", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.genre = null;
+    input.evidence.catalogSources = [{ status: "recognized", platform: "apple_music" }];
+    input.evidence.reconciliation = { reconciledFields: [], reconciledRecordingFields: [], conflicts: [] };
+    input.sonicDna.genreClassification = {
+      primaryGenre: "Pop",
+      abstained: false,
+      genres: [{ label: "Pop", sources: ["apple_music"], confidence: 1 }],
+    };
+    input.assessment.aAndRPositioning = { ...(input.assessment.aAndRPositioning ?? {}), primaryLane: "Pop" };
+    const intelligence = buildReconciledArIntelligence(input);
+    expect(intelligence.answers[3].answer).toMatch(/music-platform source returned the genre tag: Pop/i);
+    expect(intelligence.answers[3].answer).toMatch(/not corroborated across platform records/i);
+    expect(buildPositioningLines(input).join(" ")).not.toMatch(/No source-backed primary genre is available/i);
+  });
+});
+

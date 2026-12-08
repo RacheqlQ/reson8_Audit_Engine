@@ -219,22 +219,18 @@ function releaseGaps(evidence: UnknownRecord): string[] {
   const conflicts = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : [];
   const gaps = ["isrc", "upc", "label", "album"].filter(key => !text(evidence[key]));
   const conflictFields = conflicts.map(value => text(record(value).field)).filter((value): value is string => Boolean(value));
-  return [...new Set([...gaps, ...conflictFields])];
+  const labels:Record<string,string>={isrc:"ISRC",upc:"UPC",label:"label",album:"album",releaseDate:"release date",artist:"artist",title:"track title",genre:"genre"};
+  return [...new Set([...gaps, ...conflictFields])].map(field=>labels[field]??field);
 }
-function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"], marketing: MarketingContext): SwotItem[] {
+function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"], marketing: MarketingContext, audio: UnknownRecord): SwotItem[] {
   const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
-  const risks = list(assessment.risks).filter(cleanPlaceholder).slice(0, 3);
+  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(value)).slice(0, 3);
+  const audioRisks:string[]=[];
+  if(!isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]))audioRisks.push("Tempo remains a candidate; confirm the pulse against the main drum pattern before setting release metadata.");
+  if(!isReliableKey(audio))audioRisks.push("The song-key readings are candidates; confirm the tonal centre by listening before assigning a key.");
   const gaps = releaseGaps(evidence);
   const humanReview=record(assessment.humanVocalReview);
   const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
-  const vocalActivitySummary = signal.vocalPresencePct !== null
-    ? humanReviewConfirmed
-      ? "Human-vocal presence is confirmed by listening review; measured activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording, while performer identity and singer count remain unassessed."
-      : "Vocal-range activity covers "+signal.vocalPresencePct.toFixed(1)+"% of the recording; confirm by listening whether the activity is human voice or instrumentation."
-    : null;
-  const measuredSignal = [vocalActivitySummary, ...signal.findings.filter(line =>
-    !/Insufficient measured descriptors|HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|F0 candidates:|Signal-active intervals:|Provisional arrangement:|Detected transition markers:/i.test(line)
-  )].filter((line): line is string => Boolean(line));
   const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
   const signalRisks = hasSignalCues
     ? [humanReviewConfirmed
@@ -245,19 +241,19 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: R
   const safeStrengths = fixture ? [] : strengths;
   const safeRisks = fixture ? [] : risks;
   return [
-    { category: "Strengths", items: safeStrengths.length ? [...safeStrengths, ...measuredSignal].slice(0, 4) : measuredSignal.length ? measuredSignal.slice(0, 3) : ["No track-specific strength is asserted beyond the supplied, source-attributed evidence."] },
-    { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...signalRisks].slice(0, 4) },
+    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["No track-specific creative strength is documented in the supplied assessment."] },
+    { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...audioRisks, ...signalRisks].slice(0, 4) },
     { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
-      ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve verified catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test targeted re-pitch and creator cutdowns using attributable response evidence."]
-      : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED] PRE-RELEASE — review inferred vocal intervals and T-markers, approve a human-confirmed excerpt, then test a limited pre-release creator/curator seeding plan."] },
-    { category: "Threats", items: [gaps.length ? "Release identity and delivery diligence remains open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Unverified audience demand or commercial performance must not be used to justify spend, partner claims or forecast outcomes."] }
+      ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve source-backed catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — only after recording identity, release version and genre lane are corroborated and a human-reviewed excerpt is approved, test targeted re-pitch and creator cutdowns using attributable response evidence."]
+      : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED] PRE-RELEASE — after rights, identity, genre and delivery gates are cleared and an excerpt is human-reviewed, test a limited creator/curator seeding plan."] },
+    { category: "Threats", items: [gaps.length ? "Release identity and delivery checks remain open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend, partner claims or forecasts."] }
   ];
 }
 function buildSmartActions(
   release: ReleaseDateStatus,
   evidence: UnknownRecord,
-  signal: ReconciledArIntelligence["vocalCadence"],
-  marketing: MarketingContext
+  marketing: MarketingContext,
+  gates: { humanReviewConfirmed: boolean; genreMatched: boolean }
 ): SmartAction[] {
   const releaseAnchor = release.verdict === "DETERMINED"
     ? "the reconciled " + release.date + " release"
@@ -265,8 +261,14 @@ function buildSmartActions(
   const gaps = releaseGaps(evidence);
   const postRelease = marketing.lifecycle === "POST_RELEASE";
   const identityGate = marketing.identityConfidence === "MATCHED"
-    ? "Use the matched DSP/ISRC record as the catalogue anchor; independently verify remaining fields."
-    : "Keep catalogue identity, ISRC mapping, version and release details visibly UNVERIFIED until reconciled.";
+    ? "Use the matched DSP/ISRC record as the catalogue anchor; independently check remaining fields."
+    : "Keep catalogue identity, recording-code mapping, version and release details pending until reconciled.";
+  const campaignBlockers = [
+    marketing.identityConfidence !== "MATCHED" ? "recording identity and release-version mapping" : "",
+    !gates.genreMatched ? "genre and curator-lane corroboration" : "",
+    !gates.humanReviewConfirmed ? "human listening review of the hook, vocal presence and section labels" : "",
+  ].filter(Boolean);
+  const campaignReady = campaignBlockers.length === 0;
   return [
     {
       window: "Days 1–14",
@@ -299,11 +301,15 @@ function buildSmartActions(
     {
       window: "Days 31–60",
       specific: postRelease
-        ? "Re-frame the strongest human-confirmed hook moment, produce rights-approved short-form and visual cutdowns, and re-pitch best-fit curator/lane targets using verified metadata and human-reviewed vocal/section windows."
-        : "Complete the pre-release pitch and creator-seeding plan, confirm eligible submission routes and deadlines, and human-review inferred vocal-activity windows and provisional section changes before approving campaign excerpts.",
+        ? campaignReady
+          ? "Select the strongest human-reviewed hook, produce rights-approved short-form and visual cutdowns, and re-pitch best-fit curator/lane targets using matched catalogue metadata."
+          : "Resolve " + campaignBlockers.join(", ") + " before approving excerpts, cutdowns or curator pitching; keep the campaign in research and preparation."
+        : "Complete the pre-release pitch and creator-seeding plan only after rights, identity and delivery gates are cleared; human-review inferred vocal activity and section changes before approving excerpts.",
       measurable: postRelease
-        ? "Prepare 3 distinct hook-led cutdowns, verify available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 lane-matched targets; record responses and attributable results only."
-        : "Document eligible submissions and deadlines for 5 lane-matched targets where available; record a human-listening decision for each proposed excerpt and track pitch/asset readiness.",
+        ? campaignReady
+          ? "Prepare 3 distinct hook-led cutdowns, verify available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 corroborated lane-matched targets; record attributable responses only."
+          : "Record the identity, genre and listening-review decisions with their sources; keep pitches and cutdown approvals on hold until every blocker is closed."
+        : "Document eligible submission routes and deadlines only after the recording identity and musical lane are supported; record a human-listening decision for every proposed excerpt.",
       achievable: "Use the submitted master and existing analysis; no stem-separation service or paid tooling is required.",
       relevant: "Turns provisional signal observations into human-approved creative and evidence-led campaign actions.",
       timeBound: "Complete the campaign-readiness or post-release test log by day 60."
@@ -311,10 +317,14 @@ function buildSmartActions(
     {
       window: "Days 61–90",
       specific: postRelease
-        ? "Compound documented catalogue momentum with one approved catalyst drop (alternate visual, live/acoustic excerpt, remix/feature or creator activation), then re-pitch only lanes showing documented response."
+        ? campaignReady
+          ? "Compound documented catalogue momentum with one approved catalyst drop (alternate visual, live/acoustic excerpt, remix/feature or creator activation), then re-pitch only lanes showing documented response."
+          : "Do not activate or scale the campaign while " + campaignBlockers.join(", ") + " remain open; close the evidence gates and document a go / hold decision."
         : "Execute the release-window campaign when delivery and rights gates are cleared: coordinate launch assets, creator activation and follow-up pitching; otherwise hold the release plan and close remaining blockers.",
       measurable: postRelease
-        ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable."
+        ? campaignReady
+          ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable."
+          : "Record the final go / hold decision, owner, source evidence and each outstanding blocker; do not report campaign outcomes unless activation is approved."
         : "Record delivery confirmation, pitch outcomes and campaign execution evidence; establish a dated post-release baseline only after provider data becomes available.",
       achievable: "Use platform-native exports and approved campaign assets; do not estimate missing results.",
       relevant: "Keeps pre-release work focused on a controlled launch and post-release work focused on verified catalogue growth.",
@@ -342,7 +352,17 @@ export function buildReconciledArIntelligence(input: {
     const values = Array.isArray(item.values) ? item.values.map(text).filter(Boolean).join(" vs ") : "conflicting source values";
     return field + ": " + values;
   }).filter(Boolean);
-  const genre = text(evidence.genre) ?? text(record(assessment.aAndRPositioning).primaryLane) ?? list(audio.genreContext)[0] ?? "a lane hypothesis to validate";
+  const genreClassification=record(audio.genreClassification);
+  const providerGenre=text(genreClassification.primaryGenre)??(Array.isArray(genreClassification.genres)?text(record(genreClassification.genres[0]).label):null);
+  const genre = text(evidence.genre) ?? providerGenre ?? text(record(assessment.aAndRPositioning).primaryLane) ?? list(audio.genreContext)[0] ?? "a lane hypothesis to validate";
+  const reconciliation = record(evidence.reconciliation);
+  const reconciledGenreFields = Array.isArray(reconciliation.reconciledRecordingFields)
+    ? reconciliation.reconciledRecordingFields
+    : Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
+  const genreMatched = reconciledGenreFields.includes("genre");
+  const humanReview = record(assessment.humanVocalReview);
+  const humanReviewConfirmed = humanReview.status === "CONFIRMED"
+    && humanReview.scope === "human_vocal_presence" && humanReview.source === "USER_REVIEW";
   const structureSource = Array.isArray(audio.vocalArrangementAnalysis) ? audio.vocalArrangementAnalysis : record(audio.vocalArrangementAnalysis).inferredSections;
   const structure = Array.isArray(structureSource) ? structureSource.map(value => {
     const item = record(value);
@@ -357,17 +377,23 @@ export function buildReconciledArIntelligence(input: {
     { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + audio.bpm + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + text(audio.key) + " " + text(audio.mode) + "." : "Key is not confirmed.", signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
     { question: "2. What is the hook and arrangement arc?", answer: signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
     { question: "3. Is the mix/master release-ready?", answer: "Technical descriptors can describe the submitted signal, but they do not certify mastering quality. Check clipping, translation, balance, distortion and destination delivery specifications with a human engineer; rights and approved-master gates remain separate." },
-    { question: "4. Which primary and adjacent genre lanes should be tested?", answer: "PROPOSED primary lane: " + genre + ". Treat this as a positioning hypothesis unless a provider-backed genre classification is present; test adjacent lanes against verified references rather than inventing taxonomy labels." },
+    { question: "4. Which primary and adjacent genre lanes should be tested?", answer: genreMatched
+      ? "PROPOSED lane to test: " + genre + ". The supplied genre field is cross-checked; confirm the musical fit against the recording and verified references before pitching."
+      : text(evidence.genre)
+        ? "Supplied genre tag: " + genre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
+        : providerGenre
+          ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
+          : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
     { question: "5. Which audience and territories should be targeted?", answer: marketingContext.lifecycle === "PRE_RELEASE"
       ? "No audience or territory demand is established by audio descriptors alone. PRE-RELEASE · PROPOSED: define audience hypotheses from artist-owned data, comparable verified releases and human research; prepare a small creator/curator seeding test and mark unknown territories unverified."
       : "No audience or territory demand is established by a DSP link alone. POST-RELEASE · PROPOSED: use source-attributed listener geography and artist-owned audience data where available; otherwise keep territory and audience segments as hypotheses and test a limited curator/creator shortlist." },
     { question: "6. What is the catalogue and release status?", answer: "Marketing lifecycle: " + marketingContext.lifecycle + " (DSP link " + (marketingContext.dspLinkSupplied ? "supplied" : "not supplied") + "; identity " + marketingContext.identityConfidence + "). Release date: " + release.verdict + " — " + release.date + " (" + release.context + "). " + (gaps.length ? "Open catalogue fields: " + gaps.join(", ") + "." : "No missing core catalogue fields were identified in the supplied record; verify all values against distributor records.") + (conflictText.length ? " Conflicts: " + conflictText.join("; ") + "." : "") },
     { question: "7. What is the marketing and rollout proposition?", answer: marketingContext.lifecycle === "PRE_RELEASE"
       ? "PRE-RELEASE · PROPOSED: prepare the distributor delivery plan, EPK, platform-specific pitch pack, eligible playlist submissions and launch creative. Anchor scheduling to a release date only when independently reconciled; no live catalogue or performance is assumed from audio alone."
-      : "POST-RELEASE · PROPOSED: audit the supplied DSP destination, correct verified catalogue metadata, strengthen live release presentation and test evidence-led playlist, creator and short-form growth opportunities. " + marketingContext.nextGate + " Report only attributable outcomes." },
+      : "POST-RELEASE · PROPOSED: audit the supplied DSP destination and source-returned catalogue fields; keep track-specific pitching and campaign activation on hold until recording identity, release version, rights and genre gates are cleared. Confirm release timing with distributor records and report only attributable outcomes." },
     { question: "8. What is the next decision trigger?", answer: marketingContext.lifecycle === "PRE_RELEASE"
       ? "Proceed to distribution and pre-release pitching when recording identity, rights, delivery and approved-master checks are evidenced; then establish a provider-backed baseline after release."
-      : "Proceed with catalogue-specific promotion only to the extent supported by verified DSP identity and source evidence; keep unresolved identity, playlist placement and commercial metrics explicitly unverified." }
+      : "Proceed with catalogue-specific promotion only after the recording identity and release version are supported by matching source records; keep open identity fields, playlist placement and commercial metrics out of campaign claims." }
   ];
-  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal, marketingContext), smartActions: buildSmartActions(release, evidence, signal, marketingContext) };
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal, marketingContext, audio), smartActions: buildSmartActions(release, evidence, marketingContext, { humanReviewConfirmed, genreMatched }) };
 }
