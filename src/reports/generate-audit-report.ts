@@ -543,7 +543,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"Vocal-band energy",value:hasAudio?signed(typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:s?.vocalBandEnergyDbfs,"dBFS"):"Not measured",rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
- if(title==="Promotion and campaign strategy"){
+ if(title==="Release and promotion plan"){
   const rawPositioning=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).aAndRPositioning as Record<string,unknown>|undefined):undefined)??{};
   const primaryLane=String(rawPositioning.primaryLane??a.aAndRPositioning.primaryLane??"").trim();
   const adjacentLanes=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes.map(value=>String(value).trim()).filter(Boolean):a.aAndRPositioning.adjacentLanes;
