@@ -210,7 +210,7 @@ const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.voc
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
 const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
 const macroCount=expectedSections.filter(section=>sectionGuide.includes(String(section.label))).length;
-const activityIntervalCount=Number(page3.match(/(\d+)\s+(?:active intervals|activity interval\(s\))/i)?.[1]??0);
+const activityIntervalCount=Number(page3.match(/(\d+)\s+(?:active intervals|activity interval\(s\)|section-clipped spans)/i)?.[1]??0);
 const everySectionPrinted=expectedSections.every(section=>sectionGuide.includes(String(section.label)));
 if(macroCount!==expectedSections.length||!everySectionPrinted||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 fixture mismatch: macroCount="+macroCount+"/"+expectedSections.length+", everySectionPrinted="+everySectionPrinted+", activityIntervals="+activityIntervalCount+"/"+expectedIntervals.length+", transitions="+expectedTransitions.length+"/"+(expectedSections.length-1)+", TnPresent="+page3.includes("T"+expectedTransitions.length)+", tempo="+page3.includes("100 BPM")+", key="+page3.includes("F# major")+".");
 
