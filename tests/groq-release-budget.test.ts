@@ -191,6 +191,8 @@ describe("Groq release prompt budget regression", () => {
         creativePriorities: ["Songwriting development", "Live performance development"],
       });
     }
+    expect(labelFit?.body.messages[0].content).toMatch(/neighbouring rights|mechanical and performance royalties/i);
+    expect(labelFit?.body.messages[0].content).toMatch(/recoupment|royalty base|rights reversion/i);
     const positioningRequest = requests.find(request => request.group === "positioning");
     expect(positioningRequest?.body.messages[0].content).toMatch(/MARKET STRATEGY PLAYBOOK/i);
     expect(positioningRequest?.payload.evidence).toHaveProperty("artistMarketContext");
