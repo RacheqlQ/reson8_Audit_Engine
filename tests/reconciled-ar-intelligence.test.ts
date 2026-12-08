@@ -215,5 +215,8 @@ describe("artist-led market strategy separation", () => {
     expect(swotText).toContain("live-session series");
     expect(swotText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|loudness|truePeak|vocal-band|releaseDate|ISRC|metadata/i);
     expect(campaignAnswer).not.toMatch(/BPM|key|spectral|vocal activity|ISRC|metadata conflict|reconciliation/i);
+    expect(JSON.stringify(result.smartActions)).not.toMatch(/BPM|key reading|spectral|vocal-band|ISRC|UPC|metadata reconciliation/i);
+    expect(result.smartActions[0].specific).toMatch(/artist proposition|artist's story/i);
+    expect(result.smartActions[2].specific).toMatch(/positioning test|campaign/i);
   });
 });
