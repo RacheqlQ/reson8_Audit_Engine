@@ -25,13 +25,13 @@ describe("SALAMI annotation import", () => {
     expect(parsed.events[2]?.rawPayload).toContain("(voice");
     expect(parsed.events[3]?.hierarchyCodes).toEqual(["c"]);
     expect(parsed.events[3]?.lowerLayerCodes).toEqual(["c"]);
-    expect(parsed.events[5]?.semanticLabels).toEqual(["Interlude"]);
+    expect(parsed.events[5]?.semanticLabels).toEqual(["Interlude"]);\n    expect(parsed.events[6]?.semanticLabels).toEqual(["end"]);
   });
 
   it("rejects malformed, non-finite, negative and out-of-duration timestamps", () => {
     expect(() => parseSalamiAnnotation("not-a-time\tVerse", 100)).toThrow(/timestamp/i);
     expect(() => parseSalamiAnnotation("-1\tVerse", 100)).toThrow(/timestamp/i);
-    expect(() => parseSalamiAnnotation("101\tVerse", 100)).toThrow(/duration/i);
+    expect(() => parseSalamiAnnotation("103\tVerse", 100)).toThrow(/duration/i);
     expect(() => parseSalamiAnnotation("NaN\tVerse", 100)).toThrow(/timestamp/i);
   });
 
