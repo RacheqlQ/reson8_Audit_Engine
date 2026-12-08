@@ -20,7 +20,8 @@
     "evaluate:reference-wavs": "npm run build && node scripts/evaluate-reference-wavs.mjs",
     "arrangement:reference:import": "npm run build && node scripts/arrangement-reference-batch.mjs",
     "arrangement:reference:benchmark": "npm run build && node scripts/arrangement-reference-benchmark.mjs",
-    "arrangement:reference:agreement": "npm run build && node scripts/structural-agreement.mjs"
+    "arrangement:reference:agreement": "npm run build && node scripts/structural-agreement.mjs",
+    "arrangement:salami:import": "npm run build && node scripts/import-salami.mjs"
   },
   "dependencies": {
     "fastify": "^5.12.5",
