@@ -269,4 +269,42 @@ describe("canonical section occurrence normalization", () => {
     ]);
     expect(result).toHaveLength(3);
   });
+
+  it("merges adjacent short verse fragments across recurrence IDs when measured evidence supports continuation", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = { role: "Verse" as const, vector: [1, 0], meanDb: -20,
+      slope: 0, lowBand: 0.2, flux: 0.2, vocal: 0.5, confidence: 0.6 };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 3, relativeEnergy: 0.4, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 24, cluster: 1, relativeEnergy: 0.5, boundaryNovelty: 0.606 },
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ start: 0, end: 24, role: "Verse", cluster: 3 });
+  });
+
+  it("does not merge cross-cluster fragments across a strong measured boundary", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = { role: "Verse" as const, vector: [1, 0], meanDb: -20,
+      slope: 0, lowBand: 0.2, flux: 0.2, vocal: 0.5, confidence: 0.6 };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 3, relativeEnergy: 0.4, boundaryNovelty: 0 },
+      { ...base, start: 8, end: 24, cluster: 1, relativeEnergy: 0.5, boundaryNovelty: 0.95 },
+    ]);
+    expect(result).toHaveLength(2);
+  });
+
+  it("only labels a pre-chorus when it leads into a chorus", async () => {
+    const { normalizePreChorusSequence } = await import("../src/audio/energy-arrangement-analysis.js");
+    const result = normalizePreChorusSequence([
+      { role: "Chorus", confidence: 0.8 },
+      { role: "Pre-Chorus", confidence: 0.6 },
+      { role: "Verse", confidence: 0.6 },
+      { role: "Pre-Chorus", confidence: 0.6 },
+      { role: "Chorus", confidence: 0.8 },
+    ]);
+    expect(result.map(section => section.role)).toEqual([
+      "Chorus", "Section", "Verse", "Pre-Chorus", "Chorus",
+    ]);
+    expect(result[1]?.confidence).toBe(0.25);
+  });
 });
