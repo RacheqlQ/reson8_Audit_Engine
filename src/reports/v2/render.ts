@@ -1470,14 +1470,14 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
 function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
  const item=buildArIntelligence(input).answers[index];
  if(!item)return null;
- let answer=String(item.answer??"").replace(/\\s+/g," ").trim();
+ let answer=String(item.answer??"").replace(/\s+/g," ").trim();
  answer=sanitizeCampaignIdentityClaims(answer,input);
  answer=answer
-  .replace(/\\b\\d{2,3}(?:\\.\\d+)?\\s*BPM\\b/gi,"the measured pulse")
-  .replace(/\\b[A-G](?:#|b)?\\s+(?:major|minor)\\b/gi,"the tonal character")
-  .replace(/-?\\d+(?:\\.\\d+)?\\s*(?:LUFS|dBFS|LU)\\b/gi,"the measured level")
-  .replace(/\\b(?:RMS|true peak|spectral centroid|sample rate)\\b/gi,"audio measurements")
-  .replace(/\\b(?:Verse|Chorus|Pre-Chorus)\\s+\\d+\\b/gi,match=>match.replace(/\\s+\\d+$/,""));
+  .replace(/\b\d{2,3}(?:\.\d+)?\s*BPM\b/gi,"the measured pulse")
+  .replace(/\b[A-G](?:#|b)?\s+(?:major|minor)\b/gi,"the tonal character")
+  .replace(/-?\d+(?:\.\d+)?\s*(?:LUFS|dBFS|LU)\b/gi,"the measured level")
+  .replace(/\b(?:RMS|true peak|spectral centroid|sample rate)\b/gi,"audio measurements")
+  .replace(/\b(?:Verse|Chorus|Pre-Chorus)\s+\d+\b/gi,match=>match.replace(/\s+\d+$/,""));
  const safe=readerFacingCopy(completeCardCopy(answer,max));
  return safe?label+": "+safe:null;
 }
