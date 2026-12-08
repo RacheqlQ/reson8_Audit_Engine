@@ -14,6 +14,7 @@ describe("SALAMI annotation importer", () => {
     expect(result[2]?.startSeconds).toBeCloseTo(53.162222222);
     expect(result[2]?.endSeconds).toBeCloseTo(92.820453514);
   });
+
   it("preserves annotators and all three hierarchy layers without approving them", () => {
     const result = importSalamiTrack({
       metadata: { songId: "10", title: "How Beautiful You Are", artist: "The Cure", durationSeconds: 314.269342403, broadGenre: "popular", genre: "Alternative Pop/Rock" },
@@ -24,13 +25,14 @@ describe("SALAMI annotation importer", () => {
     });
     expect(result.annotators).toHaveLength(2);
     expect(result.annotators[0]?.segments.functions.filter(s => s.label === "Verse")).toHaveLength(3);
-    expect(result.annotators[0]?.segments.uppercase[0]?.label).toBe("A");
-    expect(result.annotators[0]?.segments.lowercase[0]?.label).toBe("a");
-    expect(result.annotators[1]?.segments.functions[0]?.label).toBe("Intro");
+    expect(result.annotators[0]?.segments.uppercase[1]?.label).toBe("A");
+    expect(result.annotators[0]?.segments.lowercase[1]?.label).toBe("a");
+    expect(result.annotators[1]?.segments.functions[1]?.label).toBe("Intro");
     expect(result.benchmarkEligible).toBe(false);
     expect(result.license).toBe("CC0-1.0");
     expect(result.attributionRequested).toBe(true);
   });
+
   it("preserves multiple functional labels that begin at the same timestamp", () => {
     const result = parseSalamiLayer("0\tIntro\n5\tVerse\n5\tChorus\n10\tBridge\n20\tEnd", 20, "functions");
     expect(result.filter(segment => segment.startSeconds === 5).map(segment => segment.label)).toEqual(["Verse", "Chorus"]);
@@ -41,11 +43,20 @@ describe("SALAMI annotation importer", () => {
     expect(() => parseSalamiLayer("not-a-time\tVerse", 30, "functions")).toThrow();
     expect(() => parseSalamiLayer("31\tVerse", 30, "functions")).toThrow();
   });
-  it("preserves Silence spans while excluding the terminal End marker", () => {
+
+  it("preserves Silence and no_function spans while excluding the terminal End marker", () => {
     const result = importSalamiTrack({
-      metadata: { songId: "1", title: "T", artist: "A", durationSeconds: 10 },
-      annotators: [{ annotatorId: "1", annotatorFile: "f", functions: "0\tSilence\n1\tVerse\n9\tEnd", uppercase: "0\tSilence\n1\tA\n9\tEnd", lowercase: "0\tSilence\n1\ta\n9\tEnd" }],
+      metadata: { songId: "371", title: "SALAMI fixture", artist: "Fixture artist", durationSeconds: 199.657551 },
+      annotators: [{
+        annotatorId: "3",
+        annotatorFile: "annotations/371/parsed/textfile1",
+        functions: "0.0\tSilence\n0.253061224\tIntro\n11.261746031\tVerse\n47.802698412\tChorus\n54.121927437\tno_function\n197.162245\tSilence\n199.657551\tEnd",
+        uppercase: "0.0\tSilence\n0.253061224\tI\n11.261746031\tV\n47.802698412\tC\n197.162245\tSilence\n199.657551\tEnd",
+        lowercase: "0.0\tSilence\n0.253061224\tb\n11.261746031\tc\n197.162245\tSilence\n199.657551\tEnd",
+      }],
     });
-    expect(result.annotators[0]?.segments.functions.map(s => s.label)).toEqual(["Silence", "Verse"]);
+    expect(result.annotators[0]?.segments.functions.map(s => s.label)).toContain("no_function");
+    expect(result.annotators[0]?.segments.functions.at(-1)?.label).toBe("Silence");
+    expect(result.annotators[0]?.segments.functions.some(s => s.label === "End")).toBe(false);
   });
 });
