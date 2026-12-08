@@ -316,7 +316,7 @@ function completeSummaryCopy(value:string,max=380):string{
 function boundedCardCopy(value:string,max=220):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
- const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+/g)??[];
+ const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+(?=\s|$)/g)??[];
  const complete=sentences.find(sentence=>sentence.trim().length<=max);
  if(complete)return complete.trim();
  const prefix=clean.slice(0,Math.max(1,max-1));
@@ -324,7 +324,7 @@ function boundedCardCopy(value:string,max=220):string{
  const safe=boundary>max*.65?prefix.slice(0,boundary):prefix;
  return safe.trim().replace(/[,:;—-]+$/,"")+"…";
 }
-function completeCardCopy(value:string,max=150):string{
+export function completeCardCopy(value:string,max=150):string{
  const clean=normalizePdfText(value).replace(/\s+/g," ").trim();
  if(clean.length<=max)return clean;
  const sentences=clean.match(/(?:[^.!?]|\.(?=\d))+[.!?]+/g)??[];
@@ -1066,16 +1066,17 @@ export function readerFacingCopy(value:string):string{
   .replace(/\bnot reconciled\b/gi,"pending")
   .replace(/\bunreconciled\b/gi,"pending")
   .replace(/\breconciled\b/gi,"matched")
+  .replace(/\bnot established by the supplied evidence\b/gi,"not supported by the supplied evidence")
   .replace(/\bverified matches\b/gi,"matched records")  .replace(/\bverified\b/gi,"source-attributed")
   .replace(/\bverification\b/gi,"review")
   .replace(/\bverify\b/gi,"check")
   .replace(/\breconcile\b/gi,"review")
   .replace(/\bunverified\b/gi,"pending")
   .replace(/\bunconfirmed\b/gi,"pending")
-  .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
+  .replace(/INFERRED\s*-\s*PROVISIONAL LABELS/gi,"Listening guide")
   .replace(/\bPROVISIONAL\b/g,"FOR LISTENING REVIEW")
   .replace(/\bDETERMINED\b/g,"ESTABLISHED")
-  .replace(/INFERRED\s*-\s*CANDIDATE LABELS/gi,"SIGNAL-BASED OBSERVATIONS")
+  .replace(/INFERRED\s*-\s*CANDIDATE LABELS/gi,"Listening guide")
   .replace(/MIXED-MASTER ONLY/gi,"MIXED-MASTER ANALYSIS");
 }
 function publicIdentityStatusLabel(status:string):string{
@@ -1851,8 +1852,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
     paragraph("Transition retention",(()=>{const model=buildPage8EnergyContourModel(input);const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);return model.original.available&&model.transitions.transitions.length
-      ? "TRANSITION RETENTION. "+(carried.length?"Best energy-carrying transitions: "+carried.join(", ")+". End retention "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean).":"No transition met both provisional retention and end-of-track guide thresholds; no winning path is shown.")
-      : "TRANSITION RETENTION. Not calculated: timestamped measured master-energy data is unavailable, so no transition-retention outcome is asserted.";})()),
+      ? (carried.length?"Best energy-carrying transitions: "+carried.join(", ")+". End retention "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean).":"No transition met both provisional retention and end-of-track guide thresholds; no winning path is shown.")
+      : "Not calculated: timestamped measured master-energy data is unavailable, so no transition-retention outcome is asserted.";})()),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
