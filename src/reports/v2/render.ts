@@ -760,7 +760,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   return {progress,energy:Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction))};
  }):[];
  const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
- const assessment=rec(input.assessment),position=rec(assessment.aAndRPositioning),lane=str(evidence.genre,str(position.primaryLane,"unassigned lane"));
+ const assessment=rec(input.assessment);
  const tempoValue=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null;
  const tempo=tempoValue===null?"tempo candidate not established":tempoValue.toFixed(1).replace(/\.0$/,"")+" BPM candidate";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
@@ -775,7 +775,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary="PROPOSED. "+lane+" arrangement hypothesis. Context: "+tempo+"; "+key+". The pale terrain is the uploaded master's measured RMS energy across the full track; its height is relative energy, not loudness in LUFS. The darker proposed surface connects the measured mean energy inside each detected section: it is a provisional reading of this song's own arrangement, not an independent target or genre template. Compare ridges and dips against the section strip to see where this recording builds, settles or changes level. A higher ridge means greater measured energy; it does not prove emotion, quality or audience response. Emotional intent is not inferred from RMS. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
+ const summary="PROPOSED. Recording-specific arrangement contour. Context: "+tempo+"; "+key+". The pale terrain is the uploaded master's measured RMS energy across the full track; its height is relative energy, not loudness in LUFS. The darker proposed surface connects the measured mean energy inside each detected section: it is a provisional reading of this song's own arrangement, not an independent target or genre template. Compare ridges and dips against the section strip to see where this recording builds, settles or changes level. A higher ridge means greater measured energy; it does not prove emotion, quality or audience response. Emotional intent is not inferred from RMS. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
