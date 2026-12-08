@@ -11,6 +11,8 @@ export interface SalamiAnnotationEvent {
   timestampSeconds: number;
   rawPayload: string;
   hierarchyCodes: string[];
+  upperLayerCodes: string[];
+  lowerLayerCodes: string[];
   semanticLabels: string[];
   detailTokens: string[];
 }
@@ -131,13 +133,15 @@ export function parseSalamiAnnotation(text: string, durationSeconds: number): Sa
     }
     const rawPayload = line.slice(separator + 1).trim();
     const tokens = rawPayload.split(",").map(token => token.trim()).filter(Boolean);
-    const hierarchyCodes = tokens.filter(token => /^[A-Z]$/.test(token) || /^[a-z](?:['′])?$/.test(token));
+    const upperLayerCodes = tokens.filter(token => /^[A-Z]$/.test(token));
+    const lowerLayerCodes = tokens.filter(token => /^[a-z](?:['′])?$/.test(token));
+    const hierarchyCodes = [...upperLayerCodes, ...lowerLayerCodes];
     const semanticLabels = tokens
       .map(token => token.toLowerCase())
       .filter(token => SEMANTIC_LABELS.has(token));
     const detailTokens = tokens.filter(token =>
       !hierarchyCodes.includes(token) && !SEMANTIC_LABELS.has(token.toLowerCase()));
-    events.push({ timestampSeconds, rawPayload, hierarchyCodes, semanticLabels, detailTokens });
+    events.push({ timestampSeconds, rawPayload, hierarchyCodes, upperLayerCodes, lowerLayerCodes, semanticLabels, detailTokens });
   }
   for (let index = 1; index < events.length; index += 1) {
     if (events[index]!.timestampSeconds < events[index - 1]!.timestampSeconds) {
