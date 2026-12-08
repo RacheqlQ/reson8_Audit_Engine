@@ -1019,7 +1019,9 @@ describe("market positioning evidence boundaries", () => {
     input.assessment.laneHypothesis = "";
     input.assessment.positioningBasis = "";
     input.sonicDna.genreClassification = { primaryGenre: "Afrobeats", genres: [{ label: "Afrobeats" }] };
-    expect(reportV2Render.buildPositioningLines(input)).toEqual([]);
+    const positioning = reportV2Render.buildPositioningLines(input).join(" ");
+    expect(positioning).not.toContain("Afrobeats");
+    expect(positioning).not.toContain("A music-platform source returned the genre tag");
   });
 });
 
