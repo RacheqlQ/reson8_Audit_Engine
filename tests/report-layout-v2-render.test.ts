@@ -1005,6 +1005,23 @@ describe("canonical arrangement labels in the report adapter", () => {
   });
 });
 
+describe("market positioning evidence boundaries", () => {
+  it("does not turn audio-only genre inference into a platform or market positioning claim", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.genre = null;
+    input.evidence.metadataSourcesChecked = [];
+    input.evidence.providerResponses = [];
+    input.evidence.catalogSources = [];
+    input.evidence.fieldProvenance = {};
+    input.assessment.aAndRPositioning = { primaryLane: "", adjacentLanes: [], rationale: "" };
+    input.assessment.laneHypotheses = [];
+    input.assessment.laneHypothesis = "";
+    input.assessment.positioningBasis = "";
+    input.sonicDna.genreClassification = { primaryGenre: "Afrobeats", genres: [{ label: "Afrobeats" }] };
+    expect(reportV2Render.buildPositioningLines(input)).toEqual([]);
+  });
+});
+
 describe("report domain separation", () => {
   it("keeps creative A&R, market strategy and catalogue context in distinct answer groups", () => {
     const input = structuredClone(fullAudioFixture) as any;
