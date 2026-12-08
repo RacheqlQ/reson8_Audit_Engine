@@ -762,11 +762,69 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   const center=(section.startSeconds+section.endSeconds)/2;
   return normalized.reduce((best,point)=>Math.abs(point.timeSeconds-center)<Math.abs(best.timeSeconds-center)?point:best,normalized[0]??{timeSeconds:center,energy:0}).energy;
  };
- const proposedSections=sections.map(section=>({...section,progress:(section.startSeconds+section.endSeconds)/(2*duration),energy:meanForSection(section)}));
- const arcRules=new Map<number,string>();
- for(let index=0;index<proposedSections.length;index++)arcRules.set(index,"MEASURED_SECTION_MEAN");
+ const roleFor=(label:string):string=>{
+  const normalized=label.trim().toLowerCase().replace(/\\s+\\d+$/,"");
+  if(normalized==="final chorus")return "Final Chorus";
+  if(normalized==="pre-chorus")return "Pre-Chorus";
+  if(normalized==="chorus")return "Chorus";
+  if(normalized==="verse")return "Verse";
+  if(normalized==="bridge")return "Bridge";
+  if(normalized==="breakdown")return "Breakdown";
+  if(normalized==="intro")return "Intro";
+  if(normalized==="outro")return "Outro";
+  return "Section";
+ };
+ const proposedSections=sections.map(section=>({
+  ...section,
+  progress:(section.startSeconds+section.endSeconds)/(2*duration),
+  measuredEnergy:meanForSection(section),
+  energy:meanForSection(section),
+  adjustment:0,
+  ruleFired:"MEASURED_ENERGY_PRESERVED",
+  recommendation:""
+ }));
+ const recommendations:string[]=[];
+ for(let index=0;index<proposedSections.length;index++){
+  const section=proposedSections[index]!;
+  const role=roleFor(section.label);
+  const previous=proposedSections[index-1],next=proposedSections[index+1];
+  const previousRole=previous?roleFor(previous.label):"";
+  const nextRole=next?roleFor(next.label):"";
+  let adjustment=0,ruleFired="MEASURED_ENERGY_PRESERVED",recommendation="";
+  if(role==="Pre-Chorus"&&nextRole==="Chorus"&&section.measuredEnergy<next!.measuredEnergy){
+   adjustment=Math.min(.22,5-section.measuredEnergy);
+   ruleFired="PRECHORUS_TO_CHORUS_LIFT";
+   recommendation="Build a modest pre-chorus lift into the next chorus with a rhythmic pickup or one added layer; preserve the established groove.";
+  }else if(role==="Chorus"&&previousRole==="Verse"&&section.measuredEnergy<=previous!.measuredEnergy+.3){
+   adjustment=Math.min(.32,5-section.measuredEnergy);
+   ruleFired="CHORUS_ENTRY_LIFT";
+   recommendation="Strengthen the chorus arrival with a clear rhythmic or bass entry; keep the hook and section boundary intact.";
+  }else if(role==="Final Chorus"&&previousRole==="Chorus"&&section.measuredEnergy<=previous!.measuredEnergy+.3){
+   adjustment=Math.min(.38,5-section.measuredEnergy);
+   ruleFired="FINAL_CHORUS_PAYOFF";
+   recommendation="Test one additional payoff layer on the final chorus return, such as a vocal stack, counter-line or percussion lift, without crowding the lead.";
+  }else if(role==="Verse"&&nextRole==="Chorus"&&section.measuredEnergy>3.7){
+   adjustment=-.14;
+   ruleFired="RESERVE_CHORUS_HEADROOM";
+   recommendation="If the chorus currently feels flat, reserve one high-energy layer in the verse so the next chorus can arrive with clearer contrast.";
+  }else if(role==="Bridge"&&previousRole==="Chorus"&&section.measuredEnergy>=previous!.measuredEnergy-.2){
+   adjustment=-.18;
+   ruleFired="BRIDGE_CONTRAST";
+   recommendation="Create bridge contrast through texture or density rather than a sudden master-level drop; retain a rhythmic thread into the return.";
+  }else if(role==="Outro"&&section.measuredEnergy>3.8){
+   adjustment=-.18;
+   ruleFired="OUTRO_RESOLUTION";
+   recommendation="Shape the close with a controlled layer reduction or motif resolution instead of an abrupt energy cliff.";
+  }
+  section.adjustment=Number(adjustment.toFixed(2));
+  section.energy=Math.max(0,Math.min(5,section.measuredEnergy+section.adjustment));
+  section.ruleFired=ruleFired;
+  section.recommendation=recommendation;
+  if(recommendation)recommendations.push(section.label+": "+recommendation);
+ }
+ const suggestedAvailable=proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
- const suggestedPoints=originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
+ const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
   let left=anchors[0]!,right=anchors[anchors.length-1]!;
   if(progress<=left.progress)right=left;
@@ -790,7 +848,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary="PROPOSED. Recording-specific arrangement contour. Context: "+tempo+"; "+key+". The pale terrain is the uploaded master's measured RMS energy across the full track; its height is relative energy, not loudness in LUFS. The darker proposed surface connects the measured mean energy inside each detected section: it is a provisional reading of this song's own arrangement, not an independent target or genre template. Compare ridges and dips against the section strip to see where this recording builds, settles or changes level. A higher ridge means greater measured energy; it does not prove emotion, quality or audience response. Emotional intent is not inferred from RMS. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained editorial target informed by the measured section levels and recognized section roles. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?recommendations.slice(0,2).join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -806,13 +864,13 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    projectedHeightVariance:projectedYVariance,
    projectedYRange:projectedY.length?[Math.min(...projectedY),Math.max(...projectedY)]:null
   },
-  suggested:{sections:proposedSections.map((section,index)=>({label:section.label,progress:section.progress,energy:section.energy,startSeconds:section.startSeconds,endSeconds:section.endSeconds,ruleFired:arcRules.get(index)??"MEASURED_SECTION_MEAN"})),points:suggestedPoints},
+  suggested:{available:suggestedAvailable,recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
-   ?"Measured timestamped energy from the uploaded master; proposed arc remains a separate provisional hypothesis. "+
+   ?"Measured timestamped energy from the uploaded master; any violet target is a separate, bounded editorial hypothesis. "+
     (sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
-     ?"3 s RMS window · 0.5 s hop · RMS-normalised to -18 dBFS · p5 -> 0 / p95 -> 5 (clipped). Proposed contour interpolates measured section means only; no role-based energy template is imposed; emotional intent is not inferred from RMS."
-     :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 -> 0 / p95 -> 5 (clipped); not reprocessed from source PCM.")
+     ?"3 s RMS window · 0.5 s hop · RMS-normalised to -18 dBFS · p5 -> 0 / p95 -> 5 (clipped). Proposed contour applies modest role-aware adjustments only where the measured section sequence supports a testable transition edit; no sections are reordered or fabricated."
+     :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 -> 0 / p95 -> 5 (clipped); proposed edits remain provisional and are not reprocessed from source PCM.")
    :"No persisted timestamped measured master-energy series.",
   transitions
  };
