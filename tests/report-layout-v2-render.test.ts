@@ -984,6 +984,26 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
+describe("canonical arrangement labels in the report adapter", () => {
+  it("uses chronological Verse and Chorus occurrence numbers and ignores stale display labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {
+      arrangementAnalysis: {
+        sections: [
+          { label: "Verse 2", displayLabel: "Verse 7", startSeconds: 8, endSeconds: 16 },
+          { label: "Intro", displayLabel: "Intro", startSeconds: 0, endSeconds: 8 },
+          { label: "Chorus 4", displayLabel: "Chorus 9", startSeconds: 16, endSeconds: 24 },
+          { label: "Verse 8", displayLabel: "Verse 12", startSeconds: 24, endSeconds: 32 },
+        ],
+      },
+    };
+    const adapted = adaptReportV2(input);
+    expect(adapted.structure?.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+    ]);
+  });
+});
+
 describe("v2 evidence-led commercial strategy separation", () => {
   it("renders only supported business evidence and keeps signal measurements out of commercial strategy", async () => {
     const input = structuredClone(fullAudioFixture) as any;
