@@ -221,6 +221,62 @@ export function attachPerturbationDiagnostic(
   return result;
 }
 
+export interface MergeableArrangementFragment {
+  start: number;
+  end: number;
+  role: string;
+  cluster: number;
+  vector: number[];
+  meanDb: number;
+  slope: number;
+  lowBand: number;
+  flux: number;
+  vocal: number;
+  relativeEnergy: number;
+  confidence: number;
+}
+
+/**
+ * Merge adjacent detector fragments only when they share the same functional
+ * role, recurrence identity and near-identical feature profile. This removes
+ * false extra Verse/Chorus occurrences without merging a later reprise.
+ */
+export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFragment>(
+  fragments: T[], maxGapSeconds = 0.15, minimumSimilarity = 0.9,
+): T[] {
+  const mergeableRoles = new Set(["Verse", "Pre-Chorus", "Chorus", "Bridge", "Instrumental", "Breakdown"]);
+  const merged: T[] = [];
+  for (const fragment of fragments) {
+    const previous = merged[merged.length - 1];
+    const gap = previous ? fragment.start - previous.end : Number.POSITIVE_INFINITY;
+    if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
+      fragment.cluster !== previous.cluster || gap < -0.05 || gap > maxGapSeconds ||
+      similarity(previous.vector, fragment.vector) < minimumSimilarity) {
+      merged.push({ ...fragment });
+      continue;
+    }
+    const leftDuration = Math.max(0, previous.end - previous.start);
+    const rightDuration = Math.max(0, fragment.end - fragment.start);
+    const totalDuration = Math.max(1e-9, leftDuration + rightDuration);
+    const weighted = (left: number, right: number) => (left * leftDuration + right * rightDuration) / totalDuration;
+    const vector = previous.vector.map((value, index) => weighted(value, fragment.vector[index] ?? 0));
+    const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+    merged[merged.length - 1] = {
+      ...previous,
+      end: fragment.end,
+      meanDb: weighted(previous.meanDb, fragment.meanDb),
+      slope: weighted(previous.slope, fragment.slope),
+      lowBand: weighted(previous.lowBand, fragment.lowBand),
+      flux: weighted(previous.flux, fragment.flux),
+      vocal: weighted(previous.vocal, fragment.vocal),
+      relativeEnergy: weighted(previous.relativeEnergy, fragment.relativeEnergy),
+      confidence: Math.max(previous.confidence, fragment.confidence),
+      vector: norm > 1e-9 ? vector.map(value => value / norm) : vector,
+    };
+  }
+  return merged;
+}
+
 export function analyzeEnergyFirstArrangement(
   inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), genreHint?: string
 ): EnergyArrangementResult {
@@ -298,7 +354,7 @@ export function analyzeEnergyFirstArrangement(
   }
   const clusterCounts = new Map<number, number>();
   raw.forEach(segment => clusterCounts.set(segment.cluster, (clusterCounts.get(segment.cluster) ?? 0) + 1));
-  const scored = raw.map((segment, index) => {
+  const scored = mergeAdjacentSameRoleFragments(raw.map((segment, index) => {
     const first = index === 0, last = index === raw.length - 1, ratio = segment.start / duration;
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
     const scores: Record<ReferenceSectionRole, number> = { Intro: 0, Verse: 0, "Pre-Chorus": 0, Chorus: 0, Bridge: 0, Breakdown: 0, Instrumental: 0, "Final Chorus": 0, Outro: 0 };
@@ -335,7 +391,7 @@ export function analyzeEnergyFirstArrangement(
     }
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
     return { ...segment, role: role[1] >= .55 ? role[0] : "Section" as const, confidence: role[1] >= .55 ? clamp(role[1], .55, .82) : .25 };
-  });
+  }), Math.max(0.15, step * 1.5), 0.9);
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
   const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
   if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";

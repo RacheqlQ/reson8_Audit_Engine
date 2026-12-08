@@ -236,3 +236,36 @@ describe("energy-first arrangement analysis", () => {
     expect(result.sections.every(section => section.similarityScore === null)).toBe(true);
   });
 
+
+
+describe("canonical section occurrence normalization", () => {
+  it("merges adjacent fragments of the same recurring role before occurrence numbering", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const fragment = (start: number, end: number, meanDb: number) => ({
+      start, end, role: "Verse" as const, cluster: 4, vector: [1, 0], meanDb,
+      slope: 0.1, lowBand: 0.2, flux: 0.3, vocal: 0.8, relativeEnergy: 0.4, confidence: 0.6,
+    });
+    const result = mergeAdjacentSameRoleFragments([
+      fragment(0, 8, -20), fragment(8, 16, -18), fragment(16, 24, -19),
+      { ...fragment(24, 32, -16), role: "Chorus" as const, cluster: 9, vector: [0, 1] },
+      { ...fragment(32, 40, -20), start: 32, role: "Verse" as const, cluster: 4 },
+    ]);
+    expect(result).toHaveLength(3);
+    expect(result[0]).toMatchObject({ start: 0, end: 24, role: "Verse", cluster: 4 });
+    expect(result[0]?.meanDb).toBeCloseTo(-19);
+    expect(result[1]?.role).toBe("Chorus");
+    expect(result[2]).toMatchObject({ start: 32, end: 40, role: "Verse" });
+  });
+
+  it("does not merge same-role sections with different recurrence identities or dissimilar features", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = { role: "Verse" as const, cluster: 1, vector: [1, 0], meanDb: -20,
+      slope: 0, lowBand: 0.2, flux: 0.2, vocal: 0.5, relativeEnergy: 0.4, confidence: 0.6 };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8 },
+      { ...base, start: 8, end: 16, cluster: 2 },
+      { ...base, start: 16, end: 24, cluster: 2, vector: [0, 1] },
+    ]);
+    expect(result).toHaveLength(3);
+  });
+});
