@@ -253,9 +253,6 @@ function buildSmartActions(
   const differentiators = list(artistMarket.differentiators).filter(cleanPlaceholder).slice(0, 5);
   const goals = list(artistMarket.goals ?? artistMarket.objectives).filter(cleanPlaceholder).slice(0, 4);
   const resources = text(artistMarket.resources) ?? "Use only confirmed team capacity, approved assets and available campaign resources; do not assume a budget.";
-  const research = record(evidence.marketResearch);
-  const comparableResearch = Array.isArray(research.comparables) ? research.comparables.length : 0;
-  const territoryResearch = Array.isArray(artistMarket.territoryResearch) ? artistMarket.territoryResearch.length : 0;
   const postRelease = marketing.lifecycle === "POST_RELEASE";
   const releaseAnchor = release.verdict === "DETERMINED" ? "the documented release schedule" : "the release schedule once confirmed";
   return [
@@ -263,7 +260,7 @@ function buildSmartActions(
       window: "Days 1–14",
       specific: positioning
         ? "Validate the supplied artist proposition against repertoire, artist goals, audience evidence and the competitive scene; sharpen the differentiators and agree the campaign objective."
-        : "Develop the artist proposition from the artist's story, repertoire, point of view, career goals and cultural/scene context; define primary and secondary audience hypotheses before choosing campaign tactics.",
+        : "Develop the artist proposition from the artist's story, repertoire, point of view, career goals and cultural/scene context; define primary and secondary audience hypotheses before choosing campaign tactics." + (goals.length ? " Align the proposition to these stated goals: " + goals.join("; ") + "." : ""),
       measurable: "Produce one approved positioning statement, 2–3 audience segments labelled observed or hypothesis, 3–5 researched comparables with a reason for each comparison, and one measurable campaign objective.",
       achievable: resources,
       relevant: "Creates the strategic foundation for channel, content, press, DSP and partnership choices instead of deriving a market position from audio measurements or catalogue fields.",
@@ -325,9 +322,6 @@ export function buildReconciledArIntelligence(input: {
     ? reconciliation.reconciledRecordingFields
     : Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const genreMatched = reconciledGenreFields.includes("genre");
-  const humanReview = record(assessment.humanVocalReview);
-  const humanReviewConfirmed = humanReview.status === "CONFIRMED"
-    && humanReview.scope === "human_vocal_presence" && humanReview.source === "USER_REVIEW";
   const structureSource = Array.isArray(audio.vocalArrangementAnalysis) ? audio.vocalArrangementAnalysis : record(audio.vocalArrangementAnalysis).inferredSections;
   const structure = Array.isArray(structureSource) ? structureSource.map(value => {
     const item = record(value);
