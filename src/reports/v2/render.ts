@@ -16,6 +16,7 @@ const C={
  paper:rgb(246/255,244/255,239/255),white:rgb(1,1,1),ink:rgb(15/255,23/255,42/255),
  muted:rgb(108/255,116/255,128/255),line:rgb(226/255,219/255,207/255),
  charcoal:rgb(15/255,23/255,42/255),gold:rgb(176/255,141/255,87/255),
+ page8Measured:rgb(67/255,145/255,177/255),page8Proposed:rgb(126/255,94/255,176/255),
  teal:rgb(29/255,158/255,117/255),label:rgb(138/255,106/255,48/255),amber:rgb(194/255,139/255,52/255),coral:rgb(216/255,90/255,78/255),violet:rgb(99/255,107/255,184/255),
  intro:rgb(83/255,89/255,105/255),verse:rgb(96/255,122/255,122/255),chorus:rgb(198/255,160/255,83/255),bridge:rgb(137/255,129/255,95/255),outro:rgb(79/255,86/255,104/255),preChorus:rgb(113/255,142/255,139/255),finalChorus:rgb(184/255,145/255,67/255),instrumental:rgb(43/255,156/255,136/255),breakdown:rgb(129/255,153/255,146/255),vocal:rgb(25/255,153/255,126/255),
  blue:rgb(38/255,132/255,232/255),purple:rgb(151/255,58/255,214/255),orange:rgb(239/255,139/255,31/255),cyan:rgb(27/255,184/255,199/255),magenta:rgb(205/255,57/255,190/255)
@@ -935,18 +936,19 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
     const normalLength=Math.sqrt(normal.reduce((sum,value)=>sum+value*value,0))||1;
     const lightVector=[.38,.72,.58],lambert=Math.max(0,normal.reduce((sum,value,index)=>sum+(value/normalLength)*lightVector[index]!,0));
     const light=.92-.48*peak,shadeFactor=light*(.52+.48*lambert);
+    // Keep the two terrain layers chromatically distinct under the same lighting model.
     const shade=suggested
-      ?rgb((30+64*(1-shadeFactor))/255,(41+66*(1-shadeFactor))/255,(59+70*(1-shadeFactor))/255)
-      :rgb((150+62*(1-shadeFactor))/255,(163+58*(1-shadeFactor))/255,(160+55*(1-shadeFactor))/255);
+      ?rgb((126+58*(1-shadeFactor))/255,(94+64*(1-shadeFactor))/255,(176+58*(1-shadeFactor))/255)
+      :rgb((67+68*(1-shadeFactor))/255,(145+66*(1-shadeFactor))/255,(177+62*(1-shadeFactor))/255);
     drawPath([a,b,c,d],{
      color:shade,opacity:opacity,
-     borderColor:fill,borderOpacity:suggested?.14:.26,borderWidth:suggested?.16:.12
+     borderColor:suggested?C.page8Proposed:C.page8Measured,borderOpacity:suggested?.32:.42,borderWidth:suggested?.2:.18
     });
    }
   }
   // Silhouette outlines and a soft floor shadow keep the smooth ridge legible.
   const ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
-  drawPath(ridge,{borderColor:suggested?C.charcoal:fill,borderOpacity:suggested?contourStyle.suggestedRidgeOpacity:contourStyle.measuredRidgeOpacity,borderWidth:suggested?1.65:1.0},false);
+  drawPath(ridge,{borderColor:suggested?C.page8Proposed:C.page8Measured,borderOpacity:suggested?contourStyle.suggestedRidgeOpacity:contourStyle.measuredRidgeOpacity,borderWidth:suggested?1.65:1.0},false);
   if(!suggested){
    const frontFloor=mesh.rows[0]!.map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
    const rearFloor=mesh.rows[mesh.rows.length-1]!.slice().reverse().map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
@@ -958,21 +960,21 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  // The measured master surface is the primary evidence: draw it first at full
  // clarity. A proposed contour is only drawn when a reliable section sequence
  // exists, and is layered on top darker so it cannot be mistaken for measured.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,rgb(150/255,163/255,160/255),contourStyle.measuredSurfaceOpacity,false);
+ if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,C.page8Measured,contourStyle.measuredSurfaceOpacity,false);
  const hasProposed=sections.length>=2&&model.suggested.points.length>=2;
- if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.charcoal,contourStyle.suggestedSurfaceOpacity,true);
+ if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.page8Proposed,contourStyle.suggestedSurfaceOpacity,true);
  // Direct layer labels distinguish the measured envelope from the proposed contour.
  const originalTag={x:originX+scaleX-58,y:originY+scaleY*.30};
  page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:58,height:10,color:C.white,opacity:.94,borderColor:C.line,borderWidth:.45});
- page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:rgb(150/255,163/255,160/255)});
+ page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:C.page8Measured});
  page.drawText("01 MASTER",{x:originalTag.x+7,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
  page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.55,opacity:.78});
  if(hasProposed){
   const suggestedTag={x:originX+scaleX-58,y:originY+scaleY*.72};
   page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:58,height:10,color:C.white,opacity:.96,borderColor:C.line,borderWidth:.45});
-  page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.charcoal});
-  page.drawText("02 PROPOSED",{x:suggestedTag.x+7,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.charcoal});
-  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.charcoal,thickness:.65,opacity:.9});
+  page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.page8Proposed});
+  page.drawText("02 PROPOSED",{x:suggestedTag.x+7,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.page8Proposed});
+  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.page8Proposed,thickness:.65,opacity:.9});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
  const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
