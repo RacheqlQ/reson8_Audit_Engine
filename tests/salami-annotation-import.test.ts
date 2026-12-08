@@ -25,7 +25,8 @@ describe("SALAMI annotation import", () => {
     expect(parsed.events[2]?.rawPayload).toContain("(voice");
     expect(parsed.events[3]?.hierarchyCodes).toEqual(["c"]);
     expect(parsed.events[3]?.lowerLayerCodes).toEqual(["c"]);
-    expect(parsed.events[5]?.semanticLabels).toEqual(["Interlude"]);\n    expect(parsed.events[6]?.semanticLabels).toEqual(["end"]);
+    expect(parsed.events[5]?.semanticLabels).toEqual(["interlude"]);
+    expect(parsed.events[6]?.semanticLabels).toEqual(["end"]);
   });
 
   it("rejects malformed, non-finite, negative and out-of-duration timestamps", () => {
@@ -36,31 +37,35 @@ describe("SALAMI annotation import", () => {
   });
 
   it("parses quoted metadata CSV fields without splitting embedded commas", () => {
-    const rows = parseSalamiMetadataCsv('SONG_ID,SONG_TITLE,ARTIST,GENRE,SONG_DURATION\n10,"How Beautiful You Are","The Cure","Alternative_Pop___Rock",314');
+    const rows = parseSalamiMetadataCsv('SONG_ID,SONG_TITLE,ARTIST,GENRE,SONG_DURATION,ANNOTATOR1,ANNOTATOR2\n10,"How Beautiful You Are","The Cure","Alternative_Pop___Rock",314,4,5');
     expect(rows).toEqual([{
       songId: "10", title: "How Beautiful You Are", artist: "The Cure",
       genre: "Alternative_Pop___Rock", durationSeconds: 314,
+      annotator1Id: "4", annotator2Id: "5",
     }]);
   });
 
   it("keeps annotators independent and blocks any claim of human-approved ground truth", () => {
     const record = buildSalamiImportRecord({
-      metadata: { songId: "10", title: "How Beautiful You Are", artist: "The Cure", genre: "Alternative_Pop___Rock", durationSeconds: 314 },
+      metadata: { songId: "10", title: "How Beautiful You Are", artist: "The Cure", genre: "Alternative_Pop___Rock", durationSeconds: 314, annotator1Id: "4", annotator2Id: "5" },
       annotations: {
         textfile1: parseSalamiAnnotation("0\tIntro\n10\tVerse\n20\tChorus", 314),
         textfile2: parseSalamiAnnotation("0\tIntro\n12\tBridge\n22\tChorus", 314),
       },
     });
     expect(record.annotators).toHaveLength(2);
-    expect(record.annotators[0]?.annotatorId).toBe("4");\n    expect(record.annotators[1]?.annotatorId).toBe("5");\n    expect(record.annotators[0]?.events[1]?.semanticLabels).toEqual(["Verse"]);
-    expect(record.annotators[1]?.events[1]?.semanticLabels).toEqual(["Bridge"]);
+    expect(record.annotators[0]?.annotatorId).toBe("4");
+    expect(record.annotators[1]?.annotatorId).toBe("5");
+    expect(record.annotators[0]?.events[1]?.semanticLabels).toEqual(["verse"]);
+    expect(record.annotators[1]?.events[1]?.semanticLabels).toEqual(["bridge"]);
     expect(record.review.status).toBe("unreviewed");
     expect(record.evaluation.eligibleForStrictBenchmark).toBe(false);
     expect(record.audio.rightsStatus).toBe("separate_and_unverified");
   });
+
   it("supports a single annotator and preserves a third annotation layer without inventing a third annotator", () => {
     const record = buildSalamiImportRecord({
-      metadata: { songId: "78", title: "Layered Piece", artist: "Unknown", genre: "", durationSeconds: 120 },
+      metadata: { songId: "78", title: "Layered Piece", artist: "Unknown", genre: "", durationSeconds: 120, annotator1Id: "3", annotator2Id: null },
       annotations: {
         textfile1: parseSalamiAnnotation("0\tIntro\n20\tVerse", 120),
         textfile3: parseSalamiAnnotation("0\tA\n20\ta", 120),
@@ -71,5 +76,4 @@ describe("SALAMI annotation import", () => {
     expect(record.additionalAnnotationLayers[0]?.annotatorIdentity).toBe("unknown");
     expect(record.review.independentAnnotatorCount).toBe(1);
   });
-
 });
