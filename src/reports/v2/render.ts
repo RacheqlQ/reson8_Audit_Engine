@@ -237,7 +237,7 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted:Array<Record<string,unknown>>=values.map(value=>rec(value)).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
-  const rawLabel=String(item.displayLabel??item.label??"");
+  const rawLabel=String(item.label??item.displayLabel??"");
   const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section\s+\d+$/i.test(rawLabel.trim());
   const recognized=isRecognizedArrangementLabel(rawLabel)||neutralSection;
   const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
@@ -255,7 +255,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  })).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
-  const label=normalizeArrangementLabel(str(item.displayLabel??item.label,""),merged.length),previous=merged[merged.length-1];
+  const label=normalizeArrangementLabel(str(item.label??item.displayLabel,""),merged.length),previous=merged[merged.length-1];
   const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
   // Source section estimates can overlap. Clip the later block to the prior
   // block's end and discard any interval that no longer has positive length.
@@ -277,19 +277,11 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    item.label="Chorus "+chorusNumber;
   }
  }
- // Rebuild occurrence numbers from chronological order. Upstream labels can be
- // stale (for example Verse 2, Verse 7, Verse 9); their numeric suffixes are
- // never trusted as occurrence IDs. Final Chorus remains a singular terminal role.
- let verseOccurrence=0,chorusOccurrence=0;
- for(const item of merged){
-  const label=String(item.label??"");
-  if(/^verse(?:\\s+\\d+)?$/i.test(label))item.label="Verse "+(++verseOccurrence);
-  else if(/^chorus(?:\\s+\\d+)?$/i.test(label))item.label="Chorus "+(++chorusOccurrence);
- }
+ // Rebuild occurrence numbers from chronological order through the shared
+ // canonical label helper; never trust upstream numeric suffixes.
+ const canonical=renumberArrangementSectionLabels(merged);
  // Preserve all measured structural intervals, including short fills and turnarounds.
- // Keep both public label fields synchronized so the timeline, Page 8 and prose
- // cannot reintroduce a stale displayLabel after canonical numbering.
- return merged.map((item,index)=>({...item,index:index+1,displayLabel:String(item.label??"Section "+(index+1))}));
+ return canonical.map((item,index)=>({...item,index:index+1}));
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
