@@ -1521,7 +1521,9 @@ export function buildCampaignIdentityDisclosure(input: AuditReportInput): string
 export function buildGenreReconciliationDisclosure(input: AuditReportInput): string {
  const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
  if(!genre||genre.status==="Unavailable")return "Page 2 records genre as unavailable; no platform genre consensus is asserted.";
- if(genre.status!=="Cross-checked")return "Page 2 does not show matching platform genre records; no platform genre consensus is asserted.";
+ if(genre.status!=="Cross-checked")return genre.value!=="Unavailable"
+  ?"Page 2 shows a source-returned genre tag ("+genre.value+"); a cross-platform genre match is not established."
+  :"Page 2 does not show a source-returned genre tag; no platform genre consensus is asserted.";
  return "";
 }
 
