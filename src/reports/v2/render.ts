@@ -1111,7 +1111,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const provenanceY=legendY-9,provenanceLineGap=6;
  provenanceLines.forEach((line,index)=>page.drawText(line,{x,y:provenanceY-index*provenanceLineGap,size:4.8,font:fonts.italic,color:C.muted}));
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
- const explainer="HOW TO READ THIS VIEW · 01 Blue terrain tracks the uploaded master’s measured relative RMS energy over time. 02 Violet terrain is a role-aware editorial energy target, not a new audio render. 03 Gold markers show stronger measured energy carry-through between sections; this is not listener retention. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
+ const targetExplanation=model.suggested.available
+  ?"02 Violet terrain is a role-aware editorial energy target, not a new audio render."
+  :"02 No violet target is drawn because the measured section evidence does not support a defensible role-aware adjustment.";
+ const explainer="HOW TO READ THIS VIEW · 01 Blue terrain tracks the uploaded master’s measured relative RMS energy over time. "+targetExplanation+" 03 Gold markers show stronger measured energy carry-through between sections; this is not listener retention. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
  const explainerLines=wrap(explainer,fonts.regular,5.8,width);
  const explainerY=provenanceY-provenanceLines.length*provenanceLineGap-8,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width,height:explainerHeight,color:rgb(239/255,244/255,242/255),borderColor:C.line,borderWidth:.35});
