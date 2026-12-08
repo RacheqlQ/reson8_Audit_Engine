@@ -38,6 +38,7 @@ Output is one JSON record per source submission set plus an import summary. The 
 - Recognized semantic labels are extracted only when explicitly present. The importer does not infer an interval end from the next event, assign missing section names, or manufacture a consensus between annotators.
 - Dataset duration metadata is rounded; timestamps up to two seconds beyond the metadata duration are retained rather than clipped. This is not proof of exact audio alignment.
 - Missing artist/title/genre metadata is retained as empty text rather than guessed.
+- Missing duration metadata is retained as `null`; the importer does not invent a duration or reject the entire dataset row. Such a record still requires an independently matched audio duration before benchmark use.
 - SALAMI's genre metadata is a cohort descriptor, not a verified DSP genre for the Reson8 user's uploaded master.
 
 ## Promotion into the strict benchmark
