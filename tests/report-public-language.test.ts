@@ -24,6 +24,14 @@ describe("public report language", () => {
   });
 
 
+  it("preserves explicit evidence gaps instead of rewriting them as positive proposals", () => {
+    expect(sanitizePublicReportLine(
+      "Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is not established.",
+    )).toBe(
+      "Page 2 shows a source-returned genre tag (Pop); a cross-platform genre match is not established.",
+    );
+  });
+
   it("does not turn an absence of commercial evidence into a proposed positive claim", () => {
     expect(sanitizePublicReportLine(
       "Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend.",
