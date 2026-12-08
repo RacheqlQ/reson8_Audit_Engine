@@ -90,10 +90,12 @@ const MAX_ENERGY_CHART_POINTS = 256;
 function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
   const raw = source?.structure ?? source?.sections;
   if (!Array.isArray(raw) || raw.length === 0) return null;
-  const chronological: Array<Record<string, unknown>> = raw.map(value => {
+  const chronological = raw.map((value): Record<string, unknown> => {
     const item = record(value) ?? {};
     return { ...item, label: nonEmpty(item.label) ?? nonEmpty(item.displayLabel) ?? nonEmpty(item.name) ?? "" };
-  }).sort((left, right) => Number(left.startSeconds ?? left.start) - Number(right.startSeconds ?? right.start));
+  }).sort((left: Record<string, unknown>, right: Record<string, unknown>) =>
+    Number(left.startSeconds ?? left.start) - Number(right.startSeconds ?? right.start)
+  );
   const normalized = renumberArrangementSectionLabels(chronological);
   const result: TrackSection[] = [];
   for (let i = 0; i < Math.min(normalized.length, MAX_REPORT_SECTIONS); i++) {
