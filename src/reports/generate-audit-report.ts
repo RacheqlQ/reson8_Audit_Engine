@@ -9,6 +9,7 @@ import type { MarketPlacementPlan } from "../strategy/market-placement.js";
 import type { TonalResolution } from "../audio/tonal-resolution.js";
 import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analysis.js";
 import { sanitizePublicReportLine } from "./v2/public-language.js";
+import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
@@ -568,15 +569,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  }
  if(title==="30 / 60 / 90-day execution plan"){
   // This is a proposed execution template, not a record of completed KPIs.
-  // Keep every row template-backed so the evidence class and references agree.
+  // Keep its campaign milestone language aligned with the same evidence gates as the narrative plan.
+  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,generatedAt:i.generatedAt});
+  const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
    {label:"Days 1–30",value:"Verify master, rights and identity"},
-   {label:"Days 31–60",value:"Prepare approved assets and delivery"},
-   {label:"Days 61–90",value:"Review evidence and decide next step"},
+   {label:"Days 31–60",value:campaignReady?"Prepare approved assets and delivery":"Close identity, rights and listening gates"},
+   {label:"Days 61–90",value:campaignReady?"Review evidence and decide next step":"Document go / hold decision; keep activation on hold"},
    {label:"Release details parity",value:"Match populated identifiers across two source records."},
    {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target."},
-   {label:"Campaign deliverables",value:"Log approved assets; do not presume completion."},
-   {label:"Partner outreach",value:"Record each pitch's source, date and response."}
+   {label:"Campaign deliverables",value:campaignReady?"Log approved assets; do not presume completion.":"Keep cutdowns and publishing on hold until human review and rights approval."},
+   {label:"Partner outreach",value:campaignReady?"Record each pitch's source, date and response.":"Do not pitch curators until identity, genre and listening gates are cleared."}
   ],shows:"Proposed milestones and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
