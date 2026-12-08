@@ -387,6 +387,46 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/i);
   });
 
+  it("proposes bounded chorus lifts from measured section transitions without reordering sections", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const levels = [-26, -20, -20.1, -20.2, -20.25, -20.3, -22];
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 61 }, (_, index) => {
+        const timeSeconds = index * 0.5;
+        return { timeSeconds, value: levels[Math.min(6, Math.floor(timeSeconds / 4))]! };
+      }),
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 4, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 4, endSeconds: 8, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 8, endSeconds: 12, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 12, endSeconds: 16, ...testSectionEvidence },
+        { label: "Chorus 2", startSeconds: 16, endSeconds: 20, ...testSectionEvidence },
+        { label: "Final Chorus", startSeconds: 20, endSeconds: 26, ...testSectionEvidence },
+        { label: "Outro", startSeconds: 26, endSeconds: 30, ...testSectionEvidence },
+      ],
+      vocalActivityIntervals: [],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.sections.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
+    ]);
+    const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
+    const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
+    expect(firstChorus.ruleFired).toBe("CHORUS_ENTRY_LIFT");
+    expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThanOrEqual(0.3);
+    expect(finalChorus.ruleFired).toBe("FINAL_CHORUS_PAYOFF");
+    expect(finalChorus.energy - finalChorus.measuredEnergy).toBeGreaterThanOrEqual(0.35);
+    expect(model.summary).toContain("Chorus 1:");
+    expect(model.summary).toContain("Final Chorus:");
+  });
+
   it("uses a neutral flat contour when no measured RMS series is available", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
