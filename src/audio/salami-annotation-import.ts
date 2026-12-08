@@ -176,6 +176,10 @@ export function buildSalamiImportRecord(input: {
       throw new Error("SALAMI annotation exceeds metadata duration: " + name);
     }
   }
+  const knownAnnotatorIds = [input.metadata.annotator1Id, input.metadata.annotator2Id].filter((id): id is string => !!id);
+  const independentAnnotatorCount = input.annotations.textfile2
+    ? (knownAnnotatorIds.length === 2 ? new Set(knownAnnotatorIds).size : null)
+    : (input.metadata.annotator1Id ? 1 : null);
   return {
     schema: "reson8.salami-annotation-import",
     schema_version: "1.0.0",
