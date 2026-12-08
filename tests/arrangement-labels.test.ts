@@ -24,6 +24,13 @@ describe("canonical arrangement occurrence labels", () => {
     expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Verse 2"]);
   });
 
+  it("uses a role-bearing display label when the primary label is only Section", () => {
+    const sections = renumberArrangementSectionLabels([
+      { label: "Section", displayLabel: "Section 2" },
+    ]);
+    expect(sections[0]?.label).toBe("Section 2");
+  });
+
   it("preserves non-numbered roles and does not treat Final Chorus as a regular chorus", () => {
     const sections = renumberArrangementSectionLabels([
       { label: "Intro" }, { label: "Verse" }, { label: "Pre-Chorus" },
