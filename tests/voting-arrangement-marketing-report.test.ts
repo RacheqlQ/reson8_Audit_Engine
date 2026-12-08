@@ -183,7 +183,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
     expect(buildDays6190Plan(input)).toMatch(/Post-release hold/i);
-    expect(buildReleaseFramingLine(input)).toMatch(/keep curator outreach and campaign baseline on hold/i);
+    expect(buildReleaseFramingLine(input)).toMatch(/campaign baseline and curator follow-up on hold/i);
   });
 
   it("uses an explicit DSP link as the sole lifecycle selector even when the release date is upcoming", () => {
