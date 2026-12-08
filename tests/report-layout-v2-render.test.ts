@@ -393,6 +393,7 @@ describe("evidence-led proposed arrangement contour", () => {
     input.sonicDna = {
       ...input.sonicDna,
       durationSeconds: 30,
+      rhythmFeatures: { ...input.sonicDna.rhythmFeatures, beatGridStatus: "tentative", beatTimesSeconds: [0, 0.5, 1, 1.5, 2] },
       energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
       energyOverTime: Array.from({ length: 61 }, (_, index) => {
         const timeSeconds = index * 0.5;
@@ -413,6 +414,7 @@ describe("evidence-led proposed arrangement contour", () => {
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.suggested.available).toBe(true);
+    expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.map(section => section.label)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
@@ -421,6 +423,7 @@ describe("evidence-led proposed arrangement contour", () => {
     const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
     expect(firstChorus.ruleFired).toBe("CHORUS_ENTRY_LIFT");
     expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThanOrEqual(0.3);
+    expect(firstChorus.recommendation).toContain("tentative beat grid");
     expect(finalChorus.ruleFired).toBe("FINAL_CHORUS_PAYOFF");
     expect(finalChorus.energy - finalChorus.measuredEnergy).toBeGreaterThanOrEqual(0.35);
     expect(model.summary).toContain("Chorus 1:");
