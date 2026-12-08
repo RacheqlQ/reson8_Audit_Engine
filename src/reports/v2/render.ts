@@ -1516,7 +1516,7 @@ export function buildRecordingIdentityCoverageLine(input: AuditReportInput): str
  const matched=Boolean(available&&["Cross-checked","Matched","DETERMINED"].includes(recordingCode!.status));
  if(recordingCode&&["Conflict","Release variant"].includes(recordingCode.status))return "Catalogue records returned conflicting recording-code values; resolve the release-version mapping before catalogue-level pitching.";
  if(matched)return "A matched recording identifier is present in the supplied records; confirm its catalogue and release-version mapping before reactivation.";
- if(available&&recordingCode&&["Source-returned"].includes(recordingCode.status))return "A recording identifier was returned by a catalogue source; an independent cross-source match is not established. Confirm the recording code and release-version mapping before catalogue-level pitching.";
+ if(available&&recordingCode&&!["Unavailable","Not supplied","Conflict","Release variant"].includes(recordingCode.status))return "A recording identifier was returned by a catalogue source; an independent cross-source match is not established. Confirm the recording code and release-version mapping before catalogue-level pitching.";
  return "No recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.";
 }
 
