@@ -302,7 +302,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).toContain("First chorus arrives at 60.00s");
     expect(model.summary).toContain("Nearest tentative beat-grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+      "Intro", "Verse 1", "Chorus 7", "Verse 2",
     ]);
   });
 
@@ -661,7 +661,7 @@ describe("arrangement section normalization", () => {
     )).toBe(true);
   });
 
-  it("renumbers verse and chorus occurrences from the first chronological occurrence", () => {
+  it("renumbers Verse occurrences chronologically while preserving supplied Chorus labels", () => {
     const sections = normalizeArrangementSections([
       { label: "Intro", startSeconds: 0, endSeconds: 8, provisional: true, ...testSectionEvidence },
       { label: "Verse 2", startSeconds: 8, endSeconds: 24, provisional: true, ...testSectionEvidence },
@@ -672,7 +672,7 @@ describe("arrangement section normalization", () => {
       { label: "Final Chorus", startSeconds: 88, endSeconds: 104, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Final Chorus",
+      "Intro", "Verse 1", "Chorus 3", "Verse 2", "Chorus 8", "Verse 3", "Final Chorus",
     ]);
   });
 });
