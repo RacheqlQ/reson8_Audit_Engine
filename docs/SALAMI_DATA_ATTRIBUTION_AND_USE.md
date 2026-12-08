@@ -13,9 +13,8 @@ Jordan B. L. Smith, J. Ashley Burgoyne, Ichiro Fujinaga, David De Roure, and J. 
 - Preserve annotators separately; do not manufacture a consensus from disagreements.
 - Preserve functions, uppercase (coarse structure) and lowercase (fine phrase) levels separately.
 - Do not relabel uppercase/lowercase symbols as Verse or Chorus. Functional labels are the semantic source.
-- Preserve `no_function` and `Silence` as source annotations, but exclude them from semantic section-role scoring; they are not Verse/Chorus/etc.
+- Preserve `no_function` and `Silence` as source annotations, but exclude them from semantic section-role scoring; they are not Verse/Chorus/etc. The importer retains both for provenance and omits terminal `End` intervals.
 - Keep source labels and timestamps. Any role mapping must be a separate derived field.
-- Exclude `Silence`, `no_function`, and terminal `End` markers from semantic function scoring. The importer retains `Silence` and `no_function` for provenance; it omits terminal `End` intervals.
 - Import alone never makes a reference benchmark-eligible. Require lawful internal-evaluation audio rights, matching audio SHA-256 and explicit human-reference approval.
 - Do not bundle SALAMI audio, third-party recordings or derived audio features without separate rights clearance.
 
