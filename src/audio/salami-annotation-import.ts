@@ -110,7 +110,7 @@ export function parseSalamiMetadataCsv(csv: string): SalamiMetadataRow[] {
     const artist = cells[index("ARTIST")]?.trim() ?? "";
     const genre = cells[index("GENRE")]?.trim() ?? "";
     const durationSeconds = Number(cells[index("SONG_DURATION")]);
-    if (!/^\d+$/.test(songId) || !title || !artist || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    if (!/^\d+$/.test(songId) || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
       throw new Error("Invalid SALAMI metadata row " + (rowIndex + 2) + ".");
     }
     return { songId, title, artist, genre, durationSeconds };
@@ -134,7 +134,7 @@ export function parseSalamiAnnotation(text: string, durationSeconds: number): Sa
       throw new Error("Invalid SALAMI timestamp at line " + (lineIndex + 1) + ".");
     }
     if (timestampSeconds < 0) throw new Error("Negative SALAMI timestamp at line " + (lineIndex + 1) + ".");
-    if (timestampSeconds > durationSeconds) {
+    if (timestampSeconds > durationSeconds + 2) {
       throw new Error("SALAMI timestamp exceeds metadata duration at line " + (lineIndex + 1) + ".");
     }
     const rawPayload = line.slice(separator + 1).trim();
@@ -165,7 +165,7 @@ export function buildSalamiImportRecord(input: {
   for (const [name, annotation] of Object.entries(input.annotations)) {
     if (!annotation) continue;
     const last = annotation.events.at(-1)?.timestampSeconds ?? 0;
-    if (last > input.metadata.durationSeconds) {
+    if (last > input.metadata.durationSeconds + 2) {
       throw new Error("SALAMI annotation exceeds metadata duration: " + name);
     }
   }
