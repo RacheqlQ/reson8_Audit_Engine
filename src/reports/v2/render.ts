@@ -1977,7 +1977,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input)]},
+  {title:"A&R positioning",blocks:[],lines:[...buildAandRCreativeLines(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
    ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
   ]},
@@ -1985,12 +1985,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    buildReleaseFramingLine(input),
    "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),160),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
    "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
-   ...buildCommercialStrategyLines(input),
-   "General guidance: "+str(promotionPlan.industryPractice,"Verify current platform submission guidance, eligibility and intake routes before pitching."),
-   ...(arr(promotionPlan.contentIdeas).map(v=>str(v,"")).filter(Boolean).length?["Content concepts: "+arr(promotionPlan.contentIdeas).map(v=>str(v,"").replace(/[.;\\s]+$/,"")).filter(Boolean).join("; ")+". "]:[]),
-   ...(arr(promotionPlan.playlistCategories).map(v=>str(v,"")).filter(Boolean).length?["Playlist categories to investigate: "+arr(promotionPlan.playlistCategories).map(v=>str(v,"")).filter(Boolean).join("; ")]:[]),
-   ...buildPlaylistProviderStatusLines(input),
-   ...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])
+   ...buildCommercialStrategyLines(input)
   ]},
  ];
  if(tier==="full"){
@@ -2061,19 +2056,17 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ?["Comparator status: NOT CALCULATED — no source-backed comparable-lane hypothesis or reference was supplied; no match is asserted."]:[]
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
-    paragraph("Catalogue identity coverage",[buildRecordingIdentityCoverageLine(input),buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" "),
-      "No recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching."),
-     
-         paragraph(campaignLabels.postRelease,isPostRelease
-          ?[compact(promotion.postRelease,360),campaignReady
-            ?"PROPOSED continuation: prepare rights-approved cutdowns from a human-reviewed excerpt; verify identity and genre gates before curator outreach; measure attributable response only."
-            :"HOLD: keep curator pitching, creator cutdowns and hook-led activation in research/preparation until recording identity, release version, genre lane, rights and human listening review are cleared."]
-             .filter(Boolean).join(" ")
-          :compact(promotion.postRelease,360),"Post-release reactivation: verify identity and rights before preparing approved assets or contacting curators."),
+    paragraph(campaignLabels.postRelease,isPostRelease
+      ?[compact(promotion.postRelease,360),campaignReady
+        ?"PROPOSED continuation: prepare rights-approved cutdowns from a human-reviewed excerpt; verify identity and genre gates before curator outreach; measure attributable response only."
+        :"HOLD: keep curator pitching, creator cutdowns and hook-led activation in research/preparation until recording identity, release version, genre lane, rights and human listening review are cleared."]
+         .filter(Boolean).join(" ")
+      :compact(promotion.postRelease,360),"Post-release reactivation: verify identity and rights before preparing approved assets or contacting curators."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
-    list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
+    list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
+    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Industry practice",str(promotion.industryPractice,"Verify current platform submission guidance and eligibility before pitching."))
-   ],kind:"narrative"},
+   ],lines:[...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
       ?(data.sonicAxes?"Uploaded master recording; available measurements are summarized below.":"Uploaded master recording; some audio measurements are unavailable.")
