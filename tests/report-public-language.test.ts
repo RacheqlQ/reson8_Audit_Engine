@@ -24,6 +24,14 @@ describe("public report language", () => {
   });
 
 
+  it("does not turn an absence of commercial evidence into a proposed positive claim", () => {
+    expect(sanitizePublicReportLine(
+      "Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend.",
+    )).toBe(
+      "Audience demand and commercial performance are not supported by the supplied evidence; do not use them to justify spend.",
+    );
+  });
+
   it("removes confidence labels without changing the underlying measurement", () => {
     expect(sanitizePublicReportLine("100 BPM · Medium confidence · Uploaded-master tempo evidence"))
       .toBe("100 BPM · Measured from the uploaded recording");
