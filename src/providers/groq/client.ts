@@ -645,7 +645,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
         }) } : {}),
         ...(Array.isArray(market.differentiators) ? { differentiators: market.differentiators.slice(0, 4).map(value => typeof value === "string" ? value.slice(0, 180) : value) } : {}),
         ...(Array.isArray(market.territoryResearch) ? { territoryResearch: market.territoryResearch.slice(0, 4) } : {}),
-        ...(Array.isArray(market.goals ?? market.objectives) ? { goals: (market.goals ?? market.objectives as unknown[]).slice(0, 4) } : {}),
+        ...(Array.isArray(market.goals) ? { goals: market.goals.slice(0, 4) } : Array.isArray(market.objectives) ? { goals: market.objectives.slice(0, 4) } : {}),
       };
     }
     if (compacted.fieldProvenance && typeof compacted.fieldProvenance === "object") {
