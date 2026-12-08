@@ -45,6 +45,12 @@ describe("SALAMI annotation import", () => {
     }]);
   });
 
+  it("preserves missing metadata duration without inventing an audio length", () => {
+    const [row] = parseSalamiMetadataCsv("SONG_ID,SONG_TITLE,ARTIST,GENRE,SONG_DURATION\n11,Unknown,Unknown,,");
+    expect(row?.durationSeconds).toBeNull();
+    expect(parseSalamiAnnotation("0\tIntro\n300\tVerse", row!.durationSeconds).events).toHaveLength(2);
+  });
+
   it("keeps annotators independent and blocks any claim of human-approved ground truth", () => {
     const record = buildSalamiImportRecord({
       metadata: { songId: "10", title: "How Beautiful You Are", artist: "The Cure", genre: "Alternative_Pop___Rock", durationSeconds: 314, annotator1Id: "4", annotator2Id: "5" },
