@@ -540,7 +540,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    {label:"True peak",value:hasAudio?signed(s?.truePeakDbfs,"dBFS")+" vs. -1.0 dBTP target":"Not measured",rationale:"Review delivery ceiling against partner specification"},
    {label:"RMS",value:hasAudio?signed(s?.rmsLevelDbfs,"dBFS"):"Not measured",rationale:"Measured signal level"},
    {label:"Loudness range",value:hasAudio?signed(s?.loudnessRangeLu,"LU"):"Not measured",rationale:"Measured programme variation"},
-   {label:"Vocal-band energy",value:hasAudio?signed(vocal.vocalBandEnergyDbfs,"dBFS"):"Not measured",rationale:"Signal-derived proxy; not proof of human vocals"}
+   {label:"Vocal-band energy",value:hasAudio?signed(typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:s?.vocalBandEnergyDbfs,"dBFS"):"Not measured",rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
  if(title==="Creative identity and A&R positioning"){
