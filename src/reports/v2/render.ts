@@ -239,7 +239,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  const sorted:Array<Record<string,unknown>>=values.map(value=>rec(value)).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
   const rawLabel=String(item.label??item.displayLabel??"");
-  const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section\s+\d+$/i.test(rawLabel.trim());
+  const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section(?:\s+\d+)?$/i.test(rawLabel.trim());
   const recognized=isRecognizedArrangementLabel(rawLabel)||neutralSection;
   const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
   // Older persisted signal payloads contain explicit provisional labels and
@@ -256,7 +256,9 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  })).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
-  const label=normalizeArrangementLabel(str(item.label??item.displayLabel,""),merged.length),previous=merged[merged.length-1];
+  const rawLabel=str(item.label,""),displayLabel=str(item.displayLabel,"");
+  const genericLabel=!rawLabel||/^section(?:\s+\d+)?$/i.test(rawLabel)||/^unknown(?:\s+\d+)?$/i.test(rawLabel);
+  const label=normalizeArrangementLabel(genericLabel?(displayLabel||rawLabel):rawLabel,merged.length),previous=merged[merged.length-1];
   const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
   // Source section estimates can overlap. Clip the later block to the prior
   // block's end and discard any interval that no longer has positive length.
@@ -1493,6 +1495,7 @@ function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string
  const item=buildArIntelligence(input).answers[index];
  if(!item)return null;
  let answer=String(item.answer??"").replace(/\s+/g," ").trim();
+ answer=normalizeTempoKeyCopy(answer,input);
  answer=sanitizeCampaignIdentityClaims(answer,input);
  answer=answer
   .replace(/\b\d{2,3}(?:\.\d+)?\s*BPM\b/gi,"the measured pulse")
