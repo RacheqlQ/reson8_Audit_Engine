@@ -1535,11 +1535,15 @@ export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
  ].filter((line):line is string=>Boolean(line));
  const positioning=rec(rec(input.assessment).aAndRPositioning);
  const primary=str(positioning.primaryLane,"").trim();
- const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
+ const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean)
+  .filter(value=>value.toLowerCase()!==primary.toLowerCase()).slice(0,3);
  if(primary){
-  const constellation="LANE CONSTELLATION — Primary lane: "+primary+(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")+". These are repertoire and listening hypotheses, not audience-demand evidence.";
-  if(lines.length)lines[0]=lines[0]+" "+constellation;
-  else lines.push(constellation);
+  const constellation="LANE CONSTELLATION — Primary proposed lane: "+primary
+   +(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")
+   +". Creative-positioning hypotheses for repertoire and listening research only; not evidence of audience demand or commercial performance.";
+  // This must be the first strategy line: the Sample report intentionally
+  // renders only two market-strategy answers on Page 6.
+  lines.unshift(constellation);
  }
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line)));
 }
