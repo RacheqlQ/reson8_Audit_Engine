@@ -117,13 +117,17 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).toContain("OPPORTUNITIES:");
     expect(actions.join(" ")).toContain("THREATS:");
     expect(actions.join(" ")).not.toContain("Specific:");
+    const intelligence = buildReconciledArIntelligence(input);
+    expect(intelligence.smartActions.map(action => action.window)).toEqual(["Days 1–14", "Days 15–30", "Days 31–60", "Days 61–90"]);
+    for (const action of intelligence.smartActions) {
+      for (const field of ["specific", "measurable", "achievable", "relevant", "timeBound"] as const) {
+        expect(action[field].trim().length).toBeGreaterThan(0);
+      }
+    }
     input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
     const businessPlan = buildCommercialStrategyLines(input).join(" ");
-    for (const label of ["Specific:", "Measurable:", "Achievable:", "Relevant:", "Time-bound:"]) {
-      expect(businessPlan).toContain(label);
-    }
-    expect(businessPlan).toContain("Days 1–14");
-    expect(businessPlan).toMatch(/Days 61[–-]90/);
+    expect(businessPlan).toContain("Marketability and campaign performance are not scored");
+    expect(businessPlan).not.toContain("Specific:");
   });
 
   it("does not treat source provenance alone as independent release-date reconciliation", () => {
