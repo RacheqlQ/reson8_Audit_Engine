@@ -1637,7 +1637,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const singleProviderGenre=Boolean(providerGenre&&!genreMatched);
  const hypotheses=singleProviderGenre||syntheticPositioning?[]:[...arr(rawAssessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete|synthetic|fixture|exercise|not be treated as/i.test(value)),str(rawAssessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete|synthetic|fixture|exercise|not be treated as/i.test(value));
  const adjacent=syntheticPositioning?[]:arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(value=>Boolean(value)&&!/synthetic|fixture|exercise|not be treated as/i.test(value));
- if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
+ if(!genre&&!suppliedGenre&&!providerGenre&&!hypotheses.length&&!adjacent.length)return [];
  if(genre)lines.push("Proposed A&R lane to test: "+genre);
  else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
  else if(providerGenre)lines.push("A music-platform source returned the genre tag: "+providerGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
@@ -1652,7 +1652,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
   lines.push("Campaign platform: "+title+" — The Timeless "+laneName+" Story.");
  }
  const basis=str(positioning.rationale??rawAssessment.positioningBasis??rawAssessment.positioningRationale,"");
- if(basis&&!singleProviderGenre&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
+ if(basis&&!singleProviderGenre&&!syntheticPositioning&&!/no definitive|unconfirmed|insufficient provider/i.test(basis))lines.push("A&R rationale: "+basis);
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line))).filter(Boolean);
 }
 
