@@ -802,6 +802,8 @@ describe("reader-facing A&R report editorial standard", () => {
     const lifecycle = buildReleaseFramingLine(input);
     expect(positioning).not.toMatch(/PROPOSED|Provider-backed|verified|unverified|reconcil/i);
     expect(positioning).not.toMatch(/Assessment lane working direction|Proposed A&R lane|Campaign platform:/i);
+    expect(positioning).toContain("A music-platform source returned the genre tag: Pop");
+    expect(positioning).not.toMatch(/Tidal and Apple Music confirms|Tidal also supplying the same classification/i);
     expect(lifecycle).not.toMatch(/verified|unverified|reconcil|DETERMINED/i);
   });
 });
