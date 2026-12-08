@@ -1903,7 +1903,8 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   "Provider responses: "+providers,
   "Platform coverage: "+coverage,
   coverageDetail,
-  identitySummary
+  identitySummary,
+  ...buildCatalogueAnswerLines(input)
  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
