@@ -799,7 +799,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   const nearestBeat=validBeatTimes.length?validBeatTimes.reduce((best,time)=>Math.abs(time-section.startSeconds)<Math.abs(best-section.startSeconds)?time:best,validBeatTimes[0]!):null;
   const beatOffset=nearestBeat===null?null:nearestBeat-section.startSeconds;
   const timingNote=nearestBeat!==null
-   ?" Nearest tentative beat-grid anchor: "+nearestBeat.toFixed(2)+"s ("+Math.abs(beatOffset??0).toFixed(2)+"s "+((beatOffset??0)>=0?"after":"before")+" this section boundary); audition the pickup there."
+   ?" Nearest tentative beat grid anchor: "+nearestBeat.toFixed(2)+"s ("+Math.abs(beatOffset??0).toFixed(2)+"s "+((beatOffset??0)>=0?"after":"before")+" this section boundary); audition the pickup there."
    :" No reliable beat grid is established; place the edit by ear and confirm the phrase boundary.";
   let adjustment=0,ruleFired="MEASURED_ENERGY_PRESERVED",recommendation="";
   if(role==="Pre-Chorus"&&nextRole==="Chorus"&&section.measuredEnergy<next!.measuredEnergy&&!noveltyAlreadyStrong){
@@ -1602,14 +1602,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   territoryLine+" "+playlistLine,
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
  ];
- const smartActions=buildArIntelligence(input).smartActions.map(action =>
-  action.window+" — Specific: "+completeCardCopy(action.specific,20)
-  +" Measurable: "+completeCardCopy(action.measurable,20)
-  +" Achievable: "+completeCardCopy(action.achievable,16)
-  +" Relevant: "+completeCardCopy(action.relevant,16)
-  +" Time-bound: "+completeCardCopy(action.timeBound,16)
- );
- return [...lines,...smartActions].map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
+ return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
 
 export function buildPositioningLines(input: AuditReportInput): string[] {
