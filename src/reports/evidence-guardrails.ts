@@ -784,7 +784,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const wordCount = (value: unknown): number => typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean).length : 0;
   if (mutable.aAndRPositioning && wordCount(mutable.aAndRPositioning.rationale) < 40) {
     mutable.aAndRPositioning.rationale = hasSourceReturnedGenre
-      ? "The primary lane remains a source-returned genre cue; this tag does not establish listener alignment or demand. Keep the primary lane and adjacent lanes provisional: adjacent lanes are creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance. Reconcile recording identity, named provider records and human listening before making a definitive track-specific positioning decision."
+      ? "The primary lane remains a source-returned genre cue; it is not a confirmed audience position and does not establish listener alignment or demand. Keep the primary lane and adjacent lanes provisional: adjacent lanes are creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance. Reconcile recording identity, named provider records and human listening before making a definitive track-specific positioning decision."
       : "The available evidence does not justify a definitive track-specific lane verdict. Keep the primary lane and adjacent lanes provisional, and make no stronger positioning claim until identity, genre sources and the uploaded recording have been reconciled and reviewed by a human listener against explicit audible evidence.";
   }
   if (mutable.commercialRead && wordCount(mutable.commercialRead.rationale) < 40) {
