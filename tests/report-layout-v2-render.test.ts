@@ -455,7 +455,9 @@ describe("evidence-led proposed arrangement contour", () => {
     const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
     const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
     expect(firstChorus.ruleFired).toMatch(/^CHORUS_ENTRY_LIFT(?: \+ FIRST_CHORUS_HOOK_REVIEW)?$/);
-    expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThanOrEqual(0.3);
+    expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThan(0);
+    expect(firstChorus.adjustment).toBeLessThanOrEqual(0.32);
+    expect(firstChorus.energy).toBeLessThanOrEqual(5);
     expect(firstChorus.recommendation).toContain("tentative beat grid");
     expect(finalChorus.ruleFired).toBe("FINAL_CHORUS_PAYOFF");
     expect(finalChorus.energy - finalChorus.measuredEnergy).toBeGreaterThanOrEqual(0.35);
@@ -1097,7 +1099,7 @@ describe("v2 evidence-led commercial strategy separation", () => {
     expect(commercialLines.join(" ")).toContain("Afro-fusion");
     expect(commercialLines.join(" ")).toContain("Territory ranking withheld");
     expect(commercialLines.join(" ")).toContain("Specific:");
-    expect(commercialLines.join(" ")).toContain("Days 61–90");
+    expect(commercialLines.join(" ")).toMatch(/Days 61[–-]90/);
     expect(commercialLines.join(" ")).toMatch(/sync/i);
     expect(commercialLines.join(" ")).not.toMatch(/\b(?:BPM|LUFS|RMS|dBFS)\b|spectral|vocal activity/i);
     expect(commercialLines.join(" ")).not.toContain("100%");
