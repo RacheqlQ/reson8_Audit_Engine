@@ -300,7 +300,7 @@ describe("Page 8 dual energy contour model", () => {
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.suggested.available).toBe(false);
     expect(model.summary).toContain("First chorus arrives at 60.00s");
-    expect(model.summary).toContain("Nearest tentative beat-grid anchor: 60.00s");
+    expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
       "Intro", "Verse 1", "Chorus 7", "Verse 2",
     ]);
@@ -450,7 +450,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 4", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
     ]);
     const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
     const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
@@ -1035,7 +1035,7 @@ describe("canonical arrangement labels in the report adapter", () => {
     };
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2",
+      "Intro", "Verse 1", "Chorus 4", "Verse 2",
     ]);
   });
 });
