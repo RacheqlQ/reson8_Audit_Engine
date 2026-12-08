@@ -862,7 +862,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const key=tonal.status==="CONFIRMED"&&tonal.tonic?String(tonal.tonic)+" "+String(tonal.mode??"")+" confirmed":firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":"key candidate not established";
  const orderedNames=sections.map(section=>section.label);
  const summaryRecommendations=[
-  recommendations.find(value=>/^Chorus(?:\s+1)?:/i.test(value)),
+  recommendations.find(value=>/^Chorus(?:\s+\d+)?:/i.test(value)),
   recommendations.find(value=>/^Final Chorus:/i.test(value)),
  ].filter((value):value is string=>Boolean(value));
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
