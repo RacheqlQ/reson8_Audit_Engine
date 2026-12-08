@@ -1406,7 +1406,8 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
  if(genre)lines.push("Proposed A&R lane to test: "+genre);
  else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
- else if(providerGenre&&positioningGenre&&providerGenre.toLowerCase()!==positioningGenre.toLowerCase())lines.push("Assessment lane hypothesis: "+positioningGenre+" · differs from the single-provider "+providerGenre+" tag; hold curator targeting until reviewed.");
+ else if(providerGenre)lines.push("A music-platform source returned the genre tag: "+providerGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
+ else if(positioningGenre)lines.push("Assessment lane hypothesis: "+positioningGenre+" · not corroborated by platform records; hold curator targeting until reviewed.");
  else if(positioningGenre&&!providerGenre)lines.push("Assessment lane hypothesis: "+positioningGenre+" · not corroborated by platform records; hold curator targeting until reviewed.");
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
  if(adjacent.length&&genre)lines.push("Adjacent audience lanes to test: "+adjacent.join("; "));
