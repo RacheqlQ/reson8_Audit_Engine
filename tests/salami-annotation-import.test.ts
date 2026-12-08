@@ -35,11 +35,11 @@ describe("SALAMI annotation importer", () => {
     expect(() => parseSalamiLayer("not-a-time\tVerse", 30, "functions")).toThrow();
     expect(() => parseSalamiLayer("31\tVerse", 30, "functions")).toThrow();
   });
-  it("removes Silence and End from semantic function segments", () => {
+  it("preserves Silence spans while excluding the terminal End marker", () => {
     const result = importSalamiTrack({
       metadata: { songId: "1", title: "T", artist: "A", durationSeconds: 10 },
       annotators: [{ annotatorId: "1", annotatorFile: "f", functions: "0\tSilence\n1\tVerse\n9\tEnd", uppercase: "0\tSilence\n1\tA\n9\tEnd", lowercase: "0\tSilence\n1\ta\n9\tEnd" }],
     });
-    expect(result.annotators[0]?.segments.functions.map(s => s.label)).toEqual(["Verse"]);
+    expect(result.annotators[0]?.segments.functions.map(s => s.label)).toEqual(["Silence", "Verse"]);
   });
 });
