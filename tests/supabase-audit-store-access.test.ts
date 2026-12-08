@@ -400,14 +400,14 @@ describe("Sonic DNA diagnostic event persistence", () => {
     expect(requestBody.p_operation).toBe("sonic_dna");
     expect(requestBody.p_payload).toMatchObject({
       analysisVersion: "audit-engine-0.3.0",
-      decoderVersion: "audiobox-1.1.0",
+      decoderVersion: "audiobox-1.1.0+ebu-r128-v1",
       rawFeatures: {
         analysisVersion: "audit-engine-0.3.0",
-        decoderVersion: "audiobox-1.1.0",
+        decoderVersion: "audiobox-1.1.0+ebu-r128-v1",
       },
       eventPayload: {
         analysisVersion: "audit-engine-0.3.0",
-        decoderVersion: "audiobox-1.1.0",
+        decoderVersion: "audiobox-1.1.0+ebu-r128-v1",
       },
     });
     expect(requestBody.p_payload.rawFeatures.acousticFeatureProfile).toMatchObject({
