@@ -236,7 +236,7 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
     { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["Artist-specific strengths require a documented review of the artist's story, repertoire, identity and audience response."] },
     { category: "Weaknesses", items: safeRisks.length ? safeRisks : ["Artist-development priorities have not yet been established from the artist profile, repertoire and career goals."] },
     { category: "Opportunities", items: opportunities.length ? opportunities : marketing.lifecycle === "POST_RELEASE"
-      ? [marketing.identityConfidence !== "VERIFIED"
+      ? [marketing.identityConfidence !== "MATCHED"
         ? "[PROPOSED] POST-RELEASE — develop the positioning-led catalogue campaign only after recording identity, release version and genre lane are corroborated and the recording has received human listening review; keep pitching and cutdown approvals on hold until those gates close."
         : "[PROPOSED] POST-RELEASE — develop a positioning-led catalogue campaign around the artist's differentiators, audience relationship and documented response; select channels after audience and territory research."]
       : ["[PROPOSED] PRE-RELEASE — define the artist proposition, target audience, competitive lane and campaign objective before choosing channels, creative assets or promotional spend."] },
@@ -282,16 +282,16 @@ function buildSmartActions(
     {
       window: "Days 31–60",
       specific: postRelease
-        ? "Run a focused post-release positioning test: activate the strongest approved narrative and platform-native content, re-engage existing listeners, and test a small number of researched creator, media, live or curator relationships. Before any pitching or cutdown approval, complete recording identity, release version, genre lane and human listening review."
+        ? "Run a focused post-release positioning test: activate the strongest approved narrative and platform-native content, re-engage existing listeners, and test a small number of researched creator, media, live or curator relationships. Before any pitching or cutdown approval, complete recording identity review, release-version review, genre-lane corroboration and human listening review."
         : "Execute the pre-release and release-window campaign: sequence artist-story content, platform-native assets, eligible DSP submissions, press/creator outreach and direct fan communication around " + releaseAnchor + ".",
-      measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "VERIFIED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
+      measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "MATCHED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
       achievable: "Use approved assets, existing channels and confirmed team capacity; expand only when a relevant audience response is documented.",
       relevant: "Tests whether the positioning and campaign message connect with the intended audience, rather than treating signal measurements or metadata matches as evidence of demand.",
       timeBound: "Complete the first campaign learning review by day 60."
     },
     {
       window: "Days 61–90",
-      specific: postRelease && marketing.identityConfidence !== "VERIFIED"
+      specific: postRelease && marketing.identityConfidence !== "MATCHED"
         ? "Do not activate or scale external pitching, cutdowns or partner outreach until recording identity, release version, genre lane and human listening review are complete; continue only low-risk audience and positioning research."
         : "Review campaign and audience evidence, refine the artist proposition and channel mix, deepen the strongest fan/community relationships, and pursue only the partner or territory opportunities supported by the results.",
       measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Keep missing metrics unavailable.",
