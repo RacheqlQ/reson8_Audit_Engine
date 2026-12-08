@@ -861,13 +861,17 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const firstKey=rec(candidates[0]);
  const key=tonal.status==="CONFIRMED"&&tonal.tonic?String(tonal.tonic)+" "+String(tonal.mode??"")+" confirmed":firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":"key candidate not established";
  const orderedNames=sections.map(section=>section.label);
+ const summaryRecommendations=[
+  recommendations.find(value=>/^Chorus(?:\s+1)?:/i.test(value)),
+  recommendations.find(value=>/^Final Chorus:/i.test(value)),
+ ].filter((value):value is string=>Boolean(value));
  const diagnosticMesh=normalized.length?projectEnergySurface(normalized.map(point=>({progress:point.progress,energy:point.energy})),{
   originX:0,originY:0,scaleX:1,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
  }):null;
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?recommendations.slice(0,2).join(" "):recommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+recommendations.slice(0,2).join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
