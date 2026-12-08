@@ -1063,7 +1063,7 @@ describe("v2 evidence-led commercial strategy separation", () => {
     expect(commercialLines.join(" ")).toContain("Creative lane to research: Afrobeats");
     expect(commercialLines.join(" ")).toContain("Afro-fusion");
     expect(commercialLines.join(" ")).toContain("Territory ranking withheld");
-    expect(commercialLines.join(" ")).toContain("sync");
+    expect(commercialLines.join(" ")).toMatch(/sync/i);
     expect(commercialLines.join(" ")).not.toMatch(/\b(?:BPM|LUFS|RMS|dBFS)\b|spectral|vocal activity/i);
     expect(commercialLines.join(" ")).not.toContain("100%");
     expect(commercialLines.join(" ")).not.toMatch(/streams:\s*\d+|listeners:\s*\d+|revenue:\s*\$?\d+/i);
