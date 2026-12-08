@@ -341,14 +341,13 @@ export function buildReconciledArIntelligence(input: {
     .map(value => record(value)).map(item => [text(item.territory), text(item.basis ?? item.status)].filter(Boolean).join(" — "))
     .filter(Boolean).slice(0, 5);
   const differentiators = list(artistMarket.differentiators).filter(cleanPlaceholder).slice(0, 5);
-  const market = commercial ? "PERFORMANCE VERIFIED — a source and reporting-period backed commercial metric is present; interpret only the metric actually supplied." : "PROPOSED — no verified commercial telemetry supports a performance verdict, audience-demand claim or forecast.";
   const tempoConfirmed = isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]);
   const keyConfirmed = isReliableKey(audio);
   const answers = [
     { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + audio.bpm + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + text(audio.key) + " " + text(audio.mode) + "." : "Key is not confirmed.", signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
     { question: "2. What is the hook and arrangement arc?", answer: signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
     { question: "3. Is the mix/master release-ready?", answer: "Technical descriptors can describe the submitted signal, but they do not certify mastering quality. Check clipping, translation, balance, distortion and destination delivery specifications with a human engineer; rights and approved-master gates remain separate." },
-    { question: "4. Which primary and adjacent genre lanes should be tested?", answer: genreMatched
+    { question: "4. Which musical genre descriptors should be tested?", answer: genreMatched
       ? "PROPOSED lane to test: " + genre + ". The supplied genre field is cross-checked; confirm the musical fit against the recording and verified references before pitching."
       : text(evidence.genre)
         ? "Supplied genre tag: " + genre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
@@ -370,9 +369,9 @@ export function buildReconciledArIntelligence(input: {
       territoryResearch.length ? "Use this territory research as a starting point, not an unsupported market ranking: " + territoryResearch.join("; ") + "." : "Research territories using source-attributed audience, ticketing, media and scene evidence.",
       "Set objectives and KPIs before activation; report campaign outcomes only from attributable sources."
     ].join(" ") },
-    { question: "8. What is the next decision trigger?", answer: marketingContext.lifecycle === "PRE_RELEASE"
-      ? "Proceed to distribution and pre-release pitching when recording identity, rights, delivery and approved-master checks are evidenced; then establish a provider-backed baseline after release."
-      : "Proceed with catalogue-specific promotion only after the recording identity and release version are supported by matching source records; keep open identity fields, playlist placement and commercial metrics out of campaign claims." }
+    { question: "8. What is the next market-strategy decision?", answer: artistPosition && audienceSegments.length
+      ? "Approve a focused campaign test against the stated positioning and audience segments; define the baseline, channel, creative asset, owner and decision threshold before activation. Expand only when attributable response supports it."
+      : "Complete the artist positioning statement, audience hypotheses and competitive/territory research before choosing campaign channels, promotional spend or commercial partners." }
   ];
   return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, marketingContext), smartActions: buildSmartActions(release, evidence, marketingContext) };
 }
