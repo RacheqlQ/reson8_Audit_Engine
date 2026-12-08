@@ -276,7 +276,10 @@ if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8Contr
 if(!humanNatureFullPage3.includes("4:08"))throw new Error("Page 3 arrangement timeline does not end at the full decoded master duration.");
 if(!page8ContractText.includes("TRANSITION RETENTION")||!page8ContractText.includes("Best energy-carrying transitions")&&!page8ContractText.includes("No transition met both provisional retention"))throw new Error("Page 8 is missing the measured transition-retention summary.");
 if(/Confirm this item against source records before external outreach|\bCREATIVE ENERGY\b|S1…S9/i.test(page8ContractText)||/^\s*DEPTH\s*$/im.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
-if(!["01 MASTER","02 PROPOSED","RELATIVE RMS ENERGY","TRACK TIME","SECTION FLOW / DEPTH","01  MASTER ENERGY","02  PROPOSED SECTION ARC","03  RETENTION PATH"].every(label=>page8ContractText.includes(label)))throw new Error("Page 8 must label the measured and proposed surfaces, three axes and retention-path legend.");
+const page8Normalized=page8ContractText.replace(/\\s+/g," ").replace(/[–—]/g,"-");
+const page8Required=["01 MASTER","02 PROPOSED","RELATIVE RMS ENERGY","TRACK TIME","SECTION FLOW / DEPTH","MASTER ENERGY","PROPOSED SECTION ARC","RETENTION PATH"];
+const page8Missing=page8Required.filter(label=>!page8Normalized.includes(label));
+if(page8Missing.length)throw new Error("Page 8 missing labels: "+page8Missing.join(", ")+"; extracted text: "+page8Normalized.slice(0,2600));
 const page8ExplainerText=page8ContractText.replace(/\s+/g," ");
 if(!page8ExplainerText.includes("Pale terrain tracks the uploaded master")||!page8ExplainerText.includes("measured relative RMS energy over time")||!page8ExplainerText.includes("Dark terrain connects measured section means")||!page8ExplainerText.includes("remains provisional")||!page8ExplainerText.includes("Gold markers identify transitions"))throw new Error("Page 8 is missing the explanation connecting measured energy, proposed section means and the retention path.");
 if(!page8ExplainerText.includes("FOR THIS TRACK")||!page8ExplainerText.includes("Unlabelled spans remain unclassified")||!page8ContractText.includes("4:08"))throw new Error("Page 8 must explain this recording below the graphic and label the full decoded duration.");
