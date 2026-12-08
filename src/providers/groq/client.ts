@@ -372,14 +372,11 @@ let groqDailyCapUntil = 0;
 const MAX_NETWORK_ATTEMPTS = 3;
 const MAX_GEMINI_NETWORK_ATTEMPTS = 5;
 export const GROQ_REQUEST_TIMEOUT_MS = 55_000;
-// One Groq client owns the complete bounded retry/calibration sequence. The former
-// 7-minute primary + 4-minute reconstructed client repeated the same group and lost
-// its adaptive retry state; 11 minutes is the same combined allowance, not extra budget.
-export const GROQ_ASSESSMENT_TIMEOUT_MS = 11 * 60_000;
-// Gemini may need to finish several remaining section groups after Groq yields.
-// The enclosing 15-minute assessment-stage deadline remains the hard combined
-// limit, so this larger fallback window only uses time Groq did not consume.
-export const GEMINI_ASSESSMENT_TIMEOUT_MS = 9 * 60_000;
+// Keep the primary window deliberately shorter so fallback has time to finish
+// remaining section groups. The outer stage deadline is 15 minutes; reserve one
+// minute for provider handoff, final assembly and persistence.
+export const GROQ_ASSESSMENT_TIMEOUT_MS = 6 * 60_000;
+export const GEMINI_ASSESSMENT_TIMEOUT_MS = 8 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;
 const MAX_GROQ_COMPLETION_TOKENS = 2000; // Bounded output ceiling; the 8,000-token default leaves the rest for input.
