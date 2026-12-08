@@ -40,6 +40,12 @@ export interface SalamiImportRecord {
     sourceSha256: string;
     events: SalamiAnnotationEvent[];
   }>;
+  additionalAnnotationLayers: Array<{
+    sourceFile: "textfile3.txt";
+    sourceSha256: string;
+    events: SalamiAnnotationEvent[];
+    annotatorIdentity: "unknown";
+  }>;
   audio: {
     included: false;
     rightsStatus: "separate_and_unverified";
@@ -153,10 +159,10 @@ export function parseSalamiAnnotation(text: string, durationSeconds: number): Sa
 
 export function buildSalamiImportRecord(input: {
   metadata: SalamiMetadataRow;
-  annotations: { textfile1: SalamiParsedAnnotation; textfile2: SalamiParsedAnnotation };
+  annotations: { textfile1: SalamiParsedAnnotation; textfile2?: SalamiParsedAnnotation; textfile3?: SalamiParsedAnnotation };
   importedAt?: string | null;
 }): SalamiImportRecord {
-  for (const [name, annotation] of Object.entries(input.annotations)) {
+  for (const [name, annotation] of Object.entries(input.annotations)) {\n    if (annotation === undefined) continue;
     if (!annotation || !Array.isArray(annotation.events)) {
       throw new Error("Missing SALAMI annotator submission: " + name);
     }
@@ -189,7 +195,7 @@ export function buildSalamiImportRecord(input: {
     },
     review: {
       status: "unreviewed",
-      independentAnnotatorCount: 2,
+      independentAnnotatorCount: input.annotations.textfile2 ? 2 : 1,
       disagreementsPreserved: true,
     },
     evaluation: {
