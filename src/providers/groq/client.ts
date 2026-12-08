@@ -525,11 +525,12 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
       fixture: evidence.fixture,
     }) as Record<string, unknown>;
   }
-  if (["promotion", "comparables", "label-fit", "timeline"].includes(group)) {
+  if (["positioning", "promotion", "comparables", "label-fit", "timeline"].includes(group)) {
     // These modules need only their task-specific release/genre context. The
     // full 12-field provider provenance and identity reconciliation are used
     // by narrative and evidence-score, not repeated across every section.
     const keys: Record<string, string[]> = {
+      positioning: ["auditType", "artist", "genres", "genreClassification", "externalResearch", "artistMarketContext", "marketResearch", "audienceTelemetry", "commercialEvidence", "commercialPerformance", "commercialMetrics", "catalogPopularity", "artistGoals", "resources", "evidenceClass", "fixture"],
       promotion: ["auditType", "artist", "title", "releaseDate", "sourceProviders", "genres", "genreClassification", "externalResearch", "artistMarketContext", "marketResearch", "audienceTelemetry", "commercialEvidence", "commercialPerformance", "commercialMetrics", "catalogPopularity", "artistGoals", "resources", "releaseStatus", "evidenceClass", "fixture"],
       comparables: ["auditType", "genres", "genreClassification", "sourceProviders", "externalResearch", "artistMarketContext", "marketResearch", "audienceTelemetry", "evidenceClass", "fixture"],
       "label-fit": ["auditType", "artist", "title", "genres", "genreClassification", "sourceProviders", "externalResearch", "artistMarketContext", "marketResearch", "audienceTelemetry", "artistGoals", "resources", "rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved", "evidenceClass", "fixture"],
