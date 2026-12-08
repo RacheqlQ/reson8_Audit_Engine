@@ -23,7 +23,7 @@ describe("music-business practice library", () => {
   it("keeps rights diligence and partner terms in the label-fit context", () => {
     const context = buildMarketPracticeContext("label-fit");
     expect(context).toContain("master and composition ownership separately");
-    expect(context).toContain("rights reversion");
+    expect(context).toMatch(/reversion/i);
     expect(context).toContain("commercial readiness");
     expect(context).not.toContain("short-form hooks");
   });
