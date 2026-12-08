@@ -58,4 +58,18 @@ describe("SALAMI annotation import", () => {
     expect(record.evaluation.eligibleForStrictBenchmark).toBe(false);
     expect(record.audio.rightsStatus).toBe("separate_and_unverified");
   });
+  it("supports a single annotator and preserves a third annotation layer without inventing a third annotator", () => {
+    const record = buildSalamiImportRecord({
+      metadata: { songId: "78", title: "Layered Piece", artist: "Unknown", genre: "", durationSeconds: 120 },
+      annotations: {
+        textfile1: parseSalamiAnnotation("0\tIntro\n20\tVerse", 120),
+        textfile3: parseSalamiAnnotation("0\tA\n20\ta", 120),
+      },
+    });
+    expect(record.annotators).toHaveLength(1);
+    expect(record.additionalAnnotationLayers).toHaveLength(1);
+    expect(record.additionalAnnotationLayers[0]?.annotatorIdentity).toBe("unknown");
+    expect(record.review.independentAnnotatorCount).toBe(1);
+  });
+
 });
