@@ -7,15 +7,16 @@ describe("AI assessment deadline contract", () => {
     expect(AI_ASSESSMENT_STAGE_TIMEOUT_MS).toBe(15 * 60_000);
   });
 
-  it("keeps the Groq provider deadline below the outer stage deadline", () => {
-    expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBeLessThan(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
-    expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(11 * 60_000);
+  it("reserves a substantial fallback window after the Groq primary window", () => {
+    expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6 * 60_000);
+    expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(9 * 60_000);
+    expect(GROQ_ASSESSMENT_TIMEOUT_MS + GEMINI_ASSESSMENT_TIMEOUT_MS)
+      .toBe(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
   });
 
   it("keeps each provider window bounded by the shared assessment-stage deadline", () => {
-    expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBeLessThanOrEqual(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
+    expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBeLessThan(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
     expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBeLessThanOrEqual(AI_ASSESSMENT_STAGE_TIMEOUT_MS);
-    expect(AI_ASSESSMENT_STAGE_TIMEOUT_MS).toBe(15 * 60_000);
   });
 
   it("classifies exhausted Groq JSON validation responses as malformed output", () => {
