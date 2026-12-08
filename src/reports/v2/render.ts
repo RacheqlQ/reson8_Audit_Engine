@@ -1536,7 +1536,11 @@ export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
  const positioning=rec(rec(input.assessment).aAndRPositioning);
  const primary=str(positioning.primaryLane,"").trim();
  const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
- if(primary)lines.push("LANE CONSTELLATION — Primary lane: "+primary+(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")+". These are repertoire and listening hypotheses, not audience-demand evidence.");
+ if(primary){
+  const constellation="LANE CONSTELLATION — Primary lane: "+primary+(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")+". These are repertoire and listening hypotheses, not audience-demand evidence.";
+  if(lines.length)lines[0]=lines[0]+" "+constellation;
+  else lines.push(constellation);
+ }
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line)));
 }
 
