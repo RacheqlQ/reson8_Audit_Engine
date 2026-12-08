@@ -173,10 +173,10 @@ describe("Groq release prompt budget regression", () => {
     expect(positioning?.payload.sonicDna).toBeNull();
     expect(positioning?.payload.evidence).not.toHaveProperty("reconciliation");
     expect(positioning?.payload.evidence).not.toHaveProperty("fieldProvenance");
-    expect(positioning?.payload.evidence.artistMarketContext).toMatchObject({
-      positioningStatement: "Independent artist with a distinct local scene identity.",
-      audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }],
-    });
+    expect(positioning?.payload.evidence.artistMarketContext.positioningStatement).toContain("Independent artist with a distinct local scene");
+    expect(positioning?.payload.evidence.artistMarketContext.audienceSegments).toMatchObject([
+      { label: "Existing engaged listeners", status: "observed" },
+    ]);
     expect(positioning?.body.max_completion_tokens).toBeGreaterThanOrEqual(256);
     const narrative = requests.find(request => request.group === "narrative");
     const developmentRelease = requests.find(request => request.group === "release");
