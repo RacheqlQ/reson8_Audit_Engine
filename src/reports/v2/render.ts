@@ -1587,6 +1587,10 @@ function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(vocalLine)parts.push(vocalLine);
  const arrangementSource=mergedVocalArrangementSource(input);
  const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
+ const canonical=rec(rec(arrangementSource.arrangementAnalysis));
+ const referenceKnowledge=rec(canonical.referenceKnowledge);
+ if(referenceKnowledge.salamiPolicy==="VALIDATION_ONLY"&&referenceKnowledge.salamiAppliedToSectionRoles===false)
+  parts.push("Internal reference library: SALAMI human annotations are reserved for structural validation and calibration; they do not assign section labels to this recording.");
  if(hasUsableArrangementSequence(sections))
   parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
  else
