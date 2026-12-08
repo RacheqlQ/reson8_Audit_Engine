@@ -280,7 +280,7 @@ describe("Page 8 dual energy contour model", () => {
       durationSeconds: 180,
       energyOverTime: Array.from({ length: 361 }, (_, index) => ({
         timeSeconds: index * 0.5,
-        value: -30 + 8 * Math.sin(index / 18) + 2 * Math.sin(index / 5),
+        value: index * 0.5 >= 60 && index * 0.5 < 90 ? -15 : -30,
       })),
       rhythmFeatures: {
         ...input.sonicDna.rhythmFeatures,
