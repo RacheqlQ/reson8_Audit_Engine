@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildReconciledArIntelligence } from "../src/reports/v2/reconciled-ar-intelligence.js";
-import { buildMandatoryArAnswerLines, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildCommercialStrategyLines, buildMandatoryArAnswerLines, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 
 describe("zero-cost reconciled A&R intelligence", () => {
@@ -116,9 +116,14 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(actions.join(" ")).toContain("WEAKNESSES:");
     expect(actions.join(" ")).toContain("OPPORTUNITIES:");
     expect(actions.join(" ")).toContain("THREATS:");
+    expect(actions.join(" ")).not.toContain("Specific:");
+    input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "PRE_RELEASE" } };
+    const businessPlan = buildCommercialStrategyLines(input).join(" ");
     for (const label of ["Specific:", "Measurable:", "Achievable:", "Relevant:", "Time-bound:"]) {
-      expect(actions.join(" ")).toContain(label);
+      expect(businessPlan).toContain(label);
     }
+    expect(businessPlan).toContain("Days 1–14");
+    expect(businessPlan).toContain("Days 61–90");
   });
 
   it("does not treat source provenance alone as independent release-date reconciliation", () => {
