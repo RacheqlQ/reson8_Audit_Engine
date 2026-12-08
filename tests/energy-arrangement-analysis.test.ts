@@ -293,6 +293,17 @@ describe("canonical section occurrence normalization", () => {
     expect(result).toHaveLength(2);
   });
 
+  it("merges adjacent verse phrases when spectral novelty changes but measured energy remains continuous", async () => {
+    const { mergeAdjacentSameRoleFragments } = await import("../src/audio/energy-arrangement-analysis.js");
+    const base = { role: "Verse" as const, meanDb: -20, slope: 0, lowBand: 0.2, flux: 0.2, vocal: 0.8, confidence: 0.7 };
+    const result = mergeAdjacentSameRoleFragments([
+      { ...base, start: 0, end: 8, cluster: 3, vector: [1, 0], relativeEnergy: 0.4, boundaryNovelty: 0 },
+      { ...base, meanDb: -20.6, start: 8, end: 24, cluster: 1, vector: [0.6, 0.8], relativeEnergy: 0.45, boundaryNovelty: 0.85 },
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ start: 0, end: 24, role: "Verse" });
+  });
+
   it("normalizes a real-job-like fragmented sequence into three verse occurrences", async () => {
     const { mergeAdjacentSameRoleFragments, normalizePreChorusSequence } = await import("../src/audio/energy-arrangement-analysis.js");
     const { renumberArrangementSectionLabels } = await import("../src/audio/arrangement-labels.js");
