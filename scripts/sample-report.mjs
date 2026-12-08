@@ -190,10 +190,12 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- for(const required of ["A music-platform search could not be completed."]){
-  if(!normalizedUnsafeText.includes(required)){
-   throw new Error("Generated PDF is missing provider availability evidence: "+required);
-  }
+ if(!normalizedUnsafeText.includes("Provider responses: No provider response was recorded.")||
+    !normalizedUnsafeText.includes("Platform coverage: No provider coverage result was recorded.")){
+  throw new Error("Generated fixture PDF must explicitly distinguish an unattempted provider lookup from a failed search.");
+ }
+ if(normalizedUnsafeText.includes("A music-platform search could not be completed.")){
+  throw new Error("Generated fixture PDF must not claim a provider search failed when no provider lookup was attempted.");
  }
  const forbiddenClaims=[
   "The recording is a 128 BPM high-energy Afrobeats release.",
