@@ -10,7 +10,10 @@ export function canonicalArrangementOccurrenceLabel(
 ): string {
   const label = rawLabel.trim();
   if (/^verse(?:\s+\d+)?$/i.test(label)) return "Verse " + (++counters.verse);
-  if (/^chorus(?:\s+\d+)?$/i.test(label)) return "Chorus " + (++counters.chorus);
+  if (/^chorus(?:\s+\d+)?$/i.test(label)) {
+    counters.chorus++;
+    return counters.chorus === 1 ? "Chorus" : "Chorus " + counters.chorus;
+  }
   return label;
 }
 
