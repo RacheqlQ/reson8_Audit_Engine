@@ -342,6 +342,14 @@ describe("market strategy and signal separation", () => {
     });
 
     const strategyText = JSON.stringify(plan.commercialStrategy);
+    const practiceText = plan.commercialStrategy.industryPractice.join(" ");
+    expect(practiceText).toMatch(/artist proposition|positioning/i);
+    expect(practiceText).toMatch(/audience segments|audience research/i);
+    expect(practiceText).toMatch(/territor/i);
+    expect(practiceText).toMatch(/platform-native|content pillars/i);
+    expect(practiceText).toMatch(/pre-release.*release-window.*post-release/i);
+    expect(practiceText).toMatch(/baseline.*metric/i);
+    expect(practiceText).toMatch(/never promise.*editorial placement|no guaranteed.*placement/i);
     expect(strategyText).toContain("Independent Port Harcourt alté-soul artist");
     expect(strategyText).toContain("Existing engaged listeners");
     expect(strategyText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|rapid-fire|-5\.1 LUFS|true-peak/i);
