@@ -1399,7 +1399,7 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const genreMatched=genreRow!==undefined&&["Cross-checked","Matched"].includes(genreRow.status);
  const suppliedGenre=str(evidence.genre,"");
  const genreClassification=rec(rec(input.sonicDna).genreClassification);
- const providerGenre=str(genreClassification.primaryGenre,arr(genreClassification.genres).map(value=>str(rec(value).label,"")).find(Boolean)??"");
+ const providerGenre=genreRow&&genreRow.status==="Source-returned"?genreRow.value:str(genreClassification.primaryGenre,arr(genreClassification.genres).map(value=>str(rec(value).label,"")).find(Boolean)??"");
  const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
@@ -1559,7 +1559,7 @@ export function buildDays6190Plan(input: AuditReportInput): string {
  }
  const campaignActions=buildArIntelligence(input).smartActions;
  const campaignReady=Boolean(campaignActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
- if(!campaignReady)return "Post-release hold: keep curator pitching, creator cutdowns, hook-led content and campaign activation in research/preparation until recording identity, release-version mapping, rights, genre/curator-lane corroboration and human listening review are complete. Record the go/hold decision, owner, source evidence and remaining blockers by day 90; do not report campaign outcomes before approval.";
+ if(!campaignReady)return "Post-release hold: resolve the ISRC, UPC and source-backed metadata fields; keep curator pitching, creator cutdowns, hook-led content and campaign activation in research/preparation until recording identity, release-version mapping, rights, genre/curator-lane corroboration and human listening review are complete. Record the go/hold decision, owner, source evidence and remaining blockers by day 90; do not report campaign outcomes before approval.";
  const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date and recording version supplied by the distributor";
  return "Post-release catalog momentum, anchored to "+anchor+": review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around listener-reviewed hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
@@ -1776,7 +1776,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
 
 
 
-   "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const tempoAction=buildTempoDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");const keyAction=buildKeyDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");if(tempoAction)items.unshift("Confirm tempo: "+tempoAction);if(keyAction)items.unshift("Confirm key: "+keyAction);if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and an independently matching music-platform record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
+   "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const tempoAction=buildTempoDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");const keyAction=buildKeyDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");if(tempoAction)items.unshift("Confirm tempo: "+tempoAction.replace(/[.;\\s]+$/,""));if(keyAction)items.unshift("Confirm key: "+keyAction.replace(/[.;\\s]+$/,""));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and an independently matching music-platform record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
    "Readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
    ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input),
@@ -1875,7 +1875,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
           :compact(promotion.postRelease,360),"Post-release reactivation: verify identity and rights before preparing approved assets or contacting curators."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
-    paragraph("Industry practice",compact(promotion.industryPractice,360))
+    paragraph("Industry practice",str(promotion.industryPractice,"Verify current platform submission guidance and eligibility before pitching."))
    ],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
