@@ -112,19 +112,24 @@ export function parseSalamiMetadataCsv(csv: string): SalamiMetadataRow[] {
     const title = cells[index("SONG_TITLE")]?.trim() ?? "";
     const artist = cells[index("ARTIST")]?.trim() ?? "";
     const genre = cells[index("GENRE")]?.trim() ?? "";
-    const durationSeconds = Number(cells[index("SONG_DURATION")]);
-    if (!/^\d+$/.test(songId) || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    const durationRaw = cells[index("SONG_DURATION")]?.trim() ?? "";
+    const durationSeconds = durationRaw ? Number(durationRaw) : null;
+    if (!/^\d+$/.test(songId) || (durationSeconds !== null && (!Number.isFinite(durationSeconds) || durationSeconds <= 0))) {
       throw new Error("Invalid SALAMI metadata row " + (rowIndex + 2) + ".");
     }
     const annotator1Column = index("ANNOTATOR1");
     const annotator2Column = index("ANNOTATOR2");
-    return { songId, title, artist, genre, durationSeconds, annotator1Id: annotator1Column >= 0 ? cells[annotator1Column]?.trim() || null : null, annotator2Id: annotator2Column >= 0 ? cells[annotator2Column]?.trim() || null : null };
+    return {
+      songId, title, artist, genre, durationSeconds,
+      annotator1Id: annotator1Column >= 0 ? cells[annotator1Column]?.trim() || null : null,
+      annotator2Id: annotator2Column >= 0 ? cells[annotator2Column]?.trim() || null : null,
+    };
   });
 }
 
-export function parseSalamiAnnotation(text: string, durationSeconds: number): SalamiParsedAnnotation {
-  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-    throw new Error("SALAMI duration must be positive and finite.");
+export function parseSalamiAnnotation(text: string, durationSeconds: number | null): SalamiParsedAnnotation {
+  if (durationSeconds !== null && (!Number.isFinite(durationSeconds) || durationSeconds <= 0)) {
+    throw new Error("SALAMI duration must be positive and finite when supplied.");
   }
   const events: SalamiAnnotationEvent[] = [];
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
@@ -147,11 +152,8 @@ export function parseSalamiAnnotation(text: string, durationSeconds: number): Sa
     const upperLayerCodes = tokens.filter(token => /^[A-Z]$/.test(token));
     const lowerLayerCodes = tokens.filter(token => /^[a-z](?:['′])?$/.test(token));
     const hierarchyCodes = [...upperLayerCodes, ...lowerLayerCodes];
-    const semanticLabels = tokens
-      .map(token => token.toLowerCase())
-      .filter(token => SEMANTIC_LABELS.has(token));
-    const detailTokens = tokens.filter(token =>
-      !hierarchyCodes.includes(token) && !SEMANTIC_LABELS.has(token.toLowerCase()));
+    const semanticLabels = tokens.map(token => token.toLowerCase()).filter(token => SEMANTIC_LABELS.has(token));
+    const detailTokens = tokens.filter(token => !hierarchyCodes.includes(token) && !SEMANTIC_LABELS.has(token.toLowerCase()));
     events.push({ timestampSeconds, rawPayload, hierarchyCodes, upperLayerCodes, lowerLayerCodes, semanticLabels, detailTokens });
   }
   for (let index = 1; index < events.length; index += 1) {
