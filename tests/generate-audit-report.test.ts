@@ -160,7 +160,7 @@ describe("A4 report layout and fixture coverage",()=>{
  });
  it("uses the persisted master vocal-band measurement when the page projection omits it",()=>{
   const input=structuredClone(fullAudioFixture) as AuditReportInput;
-  input.vocalAndSectionPageData={};
+  input.vocalAndSectionPageData={} as any;
   input.sonicDna={...(input.sonicDna??{}),vocalBandEnergyDbfs:-23.5};
   const panel=chartsForSection(input,"Production and arrangement guidance")[0];
   const vocalBand=panel?.rows.find(row=>row.label==="Vocal-band energy");
