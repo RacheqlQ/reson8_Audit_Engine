@@ -1510,6 +1510,15 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
  }).join(" ").trim();
 }
 
+export function buildRecordingIdentityCoverageLine(input: AuditReportInput): string {
+ const recordingCode=buildIdentityReconciliationRows(input).find(row=>row.field==="Recording code");
+ const hasReturnedCode=Boolean(recordingCode&&recordingCode.value!=="Unavailable"&&recordingCode.status!=="Unavailable");
+ const matched=Boolean(hasReturnedCode&&["Cross-checked","Matched"].includes(recordingCode!.status));
+ if(matched)return "A matched recording identifier is present in the supplied records; confirm its catalogue and release-version mapping before reactivation.";
+ if(hasReturnedCode)return "A recording identifier was returned by a catalogue source; an independent cross-source match is not established. Confirm the recording code and release-version mapping before catalogue-level pitching.";
+ return "No recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.";
+}
+
 export function buildCampaignIdentityDisclosure(input: AuditReportInput): string {
  const unresolved=buildIdentityReconciliationRows(input).filter(row=>
   CAMPAIGN_IDENTITY_FIELDS.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status)
@@ -1860,15 +1869,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     ?["Comparator status: NOT CALCULATED — no source-backed comparable-lane hypothesis or reference was supplied; no match is asserted."]:[]
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
-    paragraph("Catalogue identity coverage",(()=>{
-      const recordingCode=buildIdentityReconciliationRows(input).find(row=>row.field==="Recording code");
-      const matched=Boolean(recordingCode&&recordingCode.value!=="Unavailable"&&["Cross-checked","Matched"].includes(recordingCode.status));
-      const coverage=matched
-       ?"A matched recording identifier is present in the supplied records; confirm its catalogue and release-version mapping before reactivation."
-       :"No matched recording identifier is present in the supplied records; confirm the recording code and release-version mapping before catalogue-level pitching.";
-      return [coverage,buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" ");
-     })(),
-      "No cross-checked ISRC is present in the supplied records; confirm the recording code before catalogue-level pitching."),
+    paragraph("Catalogue identity coverage",[buildRecordingIdentityCoverageLine(input),buildCampaignIdentityDisclosure(input)].filter(Boolean).join(" "),
+      "No recording identifier is present in the supplied records; confirm the recording code before catalogue-level pitching."),
      
          paragraph(campaignLabels.postRelease,isPostRelease
           ?[compact(promotion.postRelease,360),campaignReady
