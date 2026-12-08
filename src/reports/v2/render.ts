@@ -1398,13 +1398,16 @@ export function buildPositioningLines(input: AuditReportInput): string[] {
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
  const genreMatched=genreRow!==undefined&&["Cross-checked","Matched"].includes(genreRow.status);
  const suppliedGenre=str(evidence.genre,"");
+ const genreClassification=rec(rec(input.sonicDna).genreClassification);
+ const providerGenre=str(genreClassification.primaryGenre,arr(genreClassification.genres).map(value=>str(rec(value).label,"")).find(Boolean)??"");
  const genre=genreMatched?(positioningGenre||suppliedGenre):"";
  const hypotheses=[...arr(assessment.laneHypotheses).map(value=>str(value,"")).filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value)),str(assessment.laneHypothesis,"")].filter(value=>!/no definitive|unconfirmed|insufficient provider|no comparable-lane working direction|supporting evidence is incomplete/i.test(value));
  const adjacent=arr(positioning.adjacentLanes).length?arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean):arr(assessment.adjacentLanes).map(value=>str(value,"")).filter(Boolean);
  if(!genre&&!suppliedGenre&&!hypotheses.length&&!adjacent.length)return [];
  if(genre)lines.push("Proposed A&R lane to test: "+genre);
  else if(suppliedGenre)lines.push("Supplied genre tag: "+suppliedGenre+" · not corroborated across platform records; use as a research cue, not a confirmed lane.");
- else if(positioningGenre&&!suppliedGenre)lines.push("Assessment lane hypothesis: "+positioningGenre+" · not corroborated by platform records; hold curator targeting until reviewed.");
+ else if(providerGenre)lines.push("Provider-returned genre tag: "+providerGenre+" · single-provider result; not corroborated across platform records.");
+ else if(positioningGenre)lines.push("Assessment lane hypothesis: "+positioningGenre+" · not corroborated by platform records; hold curator targeting until reviewed.");
  if(hypotheses.length)lines.push("Positioning direction: "+hypotheses.join("; "));
  if(adjacent.length&&genre)lines.push("Adjacent audience lanes to test: "+adjacent.join("; "));
  const title=str(evidence.title,"");
@@ -1540,9 +1543,12 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
   if(status.verdict==="DETERMINED")return "PRE-RELEASE PLAN — Target release date: "+status.date+". Confirm current distributor status before scheduling the campaign.";
   return "PRE-RELEASE PLAN — Prepare distributor delivery, metadata, rights documentation, artwork, credits and eligible DSP/editorial pitches. Confirm the release date with the distributor before scheduling the campaign.";
  }
+ const campaignActions=buildArIntelligence(input).smartActions;
+ const campaignReady=Boolean(campaignActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+ if(!campaignReady)return "POST-RELEASE REVIEW — Confirm the recording version and release date against distributor and music-platform records; keep the campaign baseline and curator follow-up on hold until recording identity, rights, genre lane and human-listening gates are cleared.";
  return status.verdict==="DETERMINED"
   ? "POST-RELEASE PLAN — Release date: "+status.date+". "+marketing.nextGate
-  : "POST-RELEASE REVIEW — Confirm the recording version and release date against the distributor and DSP catalogue, then set the campaign baseline and curator follow-up schedule.";
+  : "POST-RELEASE REVIEW — Confirm the recording version and release date against the distributor and DSP catalogue before setting the campaign baseline and curator follow-up schedule.";
 }
 export function buildDays6190Plan(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
@@ -1748,6 +1754,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    "Document source-backed artwork, credits and release metadata before proposing catalogue presentation changes."
   ],
   pitchingAngles:["Do not issue track-specific pitches until recording identity, release version, genre lane and a human-reviewed excerpt are approved."],
+  playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(value=>value&&!/quincy jones|thriller|human nature/i.test(value)).slice(0,3),
   industryPractice:"Last.fm community tags may be reviewed as qualitative discovery context only after the recording identity is matched; they are not evidence of streams, listeners or commercial performance. Verify current platform submission guidance and eligibility before pitching."
  };
  const notesContext=buildArNotesDecisionContext(input);
@@ -1769,7 +1776,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
 
 
 
-   "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and matched DSP record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
+   "Priorities: "+(()=>{const release=buildReleaseDateStatus(input);const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),180),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const tempoAction=buildTempoDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");const keyAction=buildKeyDiagnosticLines(input).find(line=>/^Action:/i.test(line))?.replace(/^Action:\s*/i,"");if(tempoAction)items.unshift("Confirm tempo: "+tempoAction);if(keyAction)items.unshift("Confirm key: "+keyAction);if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and an independently matching music-platform record before finalizing release metadata.");return items.join("; ")||"Confirm recording identity and rights, approve campaign assets, then validate the proposed musical lane against source records.";})(),
    "Readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":str(a.releaseReadiness)),
    ...buildCommercialStrategyLines(input).slice(3,5),
    ...buildSwotSmartLines(input),
@@ -1868,7 +1875,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
           :compact(promotion.postRelease,360),"Post-release reactivation: verify identity and rights before preparing approved assets or contacting curators."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
-    paragraph("Industry practice",compact(promotion.industryPractice,260))
+    paragraph("Industry practice",compact(promotion.industryPractice,360))
    ],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[],lines:[
     "Audio source: "+(hasSubmittedMasterAudio(e,sonic)
