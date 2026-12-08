@@ -220,7 +220,7 @@ describe("Phase 5 market placement strategy", () => {
       primaryLane: expect.objectContaining({ label: "Afrobeats", verdict: "PROPOSED" }),
       adjacentLanes: expect.arrayContaining([expect.objectContaining({ label: "Afro-fusion" })]),
     });
-    expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(true);
+    expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(false);
     expect(plan.commercialStrategy.kpis.some((kpi) => /streams|listeners/i.test(kpi.metric) && kpi.status === "awaiting_telemetry")).toBe(true);
     expect(JSON.stringify(plan.commercialStrategy)).not.toMatch(/streamCount|monthlyListeners|conversionRate/i);
   });
@@ -240,7 +240,7 @@ describe("Phase 5 market placement strategy", () => {
       releaseDateVerdict: "DETERMINED",
       releaseLifecycle: "PRE_RELEASE",
     });
-    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/distributor|launch|pitch/i);
+    expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/distributor|launch|pitch/i);
     expect(plan.rollout[0].actions.join(" ")).toMatch(/Complete distributor delivery/i);
     expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Audit the original distributor delivery/i);
   });
@@ -281,7 +281,7 @@ describe("Phase 5 market placement strategy", () => {
       releaseDateVerdict: "DETERMINED",
       releaseLifecycle: "POST_RELEASE",
     });
-    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
+    expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/catalog|identity|re-pitch|metadata/i);
     expect(plan.rollout[0].actions.join(" ")).toMatch(/Audit the original distributor delivery/i);
     expect(plan.rollout[2].actions.join(" ")).toMatch(/Re-pitch only to qualified curators/i);
   });
@@ -294,7 +294,7 @@ describe("Phase 5 market placement strategy", () => {
     });
     expect(plan.isrcCoverage).toMatchObject({ status: "ISRC_UNRESOLVED", isrc: "NGABC2600001", resolvedVia: "unresolved", matchedPlatforms: [], linkedReleasesCount: 0 });
     expect(plan.commercialStrategy).toMatchObject({ marketVerdict: "PROPOSED", releaseDateVerdict: "DETERMINED", releaseLifecycle: "PRE_RELEASE" });
-    expect(plan.commercialStrategy.readinessActions.join(" ")).toMatch(/ISRC|UPC|label/i);
+    expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/ISRC|UPC|label/i);
   });
 
   it("combines provider mood tags with provisional master mood while retaining both sources", () => {
@@ -307,4 +307,72 @@ describe("Phase 5 market placement strategy", () => {
     expect(context.moodSource).toContain("uploaded-master provisional audio_feature_heuristics_v1");
   });
 
+});
+
+
+describe("market strategy and signal separation", () => {
+  it("does not turn BPM, key, mood or loudness measurements into audience or market positioning", () => {
+    const plan = buildMarketPlacementPlan({
+      executionMode: "master",
+      evidence: {
+        artistMarketContext: {
+          positioningStatement: "Independent Port Harcourt alté-soul artist making reflective songs for young urban listeners.",
+          audienceSegments: [{ label: "Existing engaged listeners", source: "artist-owned mailing list", status: "observed" }],
+          differentiators: ["Distinctive lyric perspective", "Strong live performance identity"],
+          territoryResearch: [{ territory: "Nigeria", basis: "artist-owned ticketing and audience records", status: "observed" }],
+        },
+      },
+      sonicDna: {
+        ...master,
+        bpm: 173,
+        key: "F#",
+        mode: "major",
+        loudnessLufs: -5.1,
+        truePeakDbfs: 0.4,
+        loudnessRangeLu: 2.1,
+        vocalFeatures: { cadence: "rapid-fire" },
+        acousticFeatureProfile: {
+          ...master.acousticFeatureProfile,
+          predictions: {
+            energy: { status: "provisional", label: "high" },
+            mood: { status: "provisional", labels: ["aggressive", "euphoric"] },
+          },
+        },
+      },
+    });
+
+    const strategyText = JSON.stringify(plan.commercialStrategy);
+    const practiceText = plan.commercialStrategy.industryPractice.join(" ");
+    expect(practiceText).toMatch(/artist proposition|positioning/i);
+    expect(practiceText).toMatch(/audience segments|audience research/i);
+    expect(practiceText).toMatch(/territor/i);
+    expect(practiceText).toMatch(/platform-native|content pillars/i);
+    expect(practiceText).toMatch(/pre-release.*release-window.*post-release/i);
+    expect(practiceText).toMatch(/baseline.*metric/i);
+    expect(practiceText).toMatch(/never promise.*editorial placement|no guaranteed.*placement/i);
+    expect(strategyText).toContain("Independent Port Harcourt alté-soul artist");
+    expect(strategyText).toContain("Existing engaged listeners");
+    expect(strategyText).not.toMatch(/173 BPM|F# major|aggressive|euphoric|rapid-fire|-5\.1 LUFS|true-peak/i);
+    expect(plan.commercialStrategy.kpis.some((kpi) => /loudness|true-peak|dBTP/i.test(kpi.metric))).toBe(false);
+  });
+
+  it("keeps artist-market positioning stable when only audio measurements change", () => {
+    const evidence = {
+      artistMarketContext: {
+        positioningStatement: "Independent Port Harcourt alté-soul artist making reflective songs for young urban listeners.",
+        audienceSegments: [{ label: "Existing engaged listeners", source: "artist-owned mailing list", status: "observed" }],
+        differentiators: ["Distinctive lyric perspective"],
+      },
+    };
+    const first = buildMarketPlacementPlan({ executionMode: "master", evidence, sonicDna: master });
+    const changed = buildMarketPlacementPlan({
+      executionMode: "master",
+      evidence,
+      sonicDna: { ...master, bpm: 173, key: "F#", mode: "major", acousticFeatureProfile: { predictions: { mood: { status: "provisional", labels: ["aggressive"] } } } },
+    });
+    expect(changed.commercialStrategy.artistMarketPositioning).toEqual(first.commercialStrategy.artistMarketPositioning);
+    expect(changed.commercialStrategy.audienceContexts).toEqual(first.commercialStrategy.audienceContexts);
+    expect(changed.commercialStrategy.playlistPitchHooks).toEqual(first.commercialStrategy.playlistPitchHooks);
+    expect(changed.commercialStrategy.industryPractice).toEqual(first.commercialStrategy.industryPractice);
+  });
 });

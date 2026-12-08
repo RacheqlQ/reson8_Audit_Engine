@@ -113,7 +113,20 @@ describe("Groq release prompt budget regression", () => {
     });
 
     const result = await new GroqClient("test-key", "test-model", mock as typeof fetch, async () => {})
-      .assess({ evidence: { auditType: "MASTER-BASED AUDIT", artist: "Budget Fixture", title: "Long Evidence Track" }, sonicDna });
+      .assess({ evidence: {
+        auditType: "MASTER-BASED AUDIT",
+        artist: "Budget Fixture",
+        title: "Long Evidence Track",
+        artistGoals: ["Build a sustainable independent career"],
+        artistDevelopmentContext: {
+          careerStage: "emerging independent artist",
+          repertoire: ["Three released singles", "One unreleased collaboration"],
+          creativePriorities: ["Songwriting development", "Live performance development"],
+          teamContext: ["Independent manager"],
+          rightsContext: ["Master ownership supplied; publishing splits pending"],
+        },
+        artistMarketContext: { positioningStatement: "Independent artist with a distinct local scene identity.", audienceSegments: [{ label: "Existing engaged listeners", status: "observed" }] }
+      }, sonicDna });
 
     expect(result.assessmentVersion).toBe("3.0");
     expect(requests.map(request => request.group).sort()).toEqual([...groups, "positioning"].sort());
@@ -157,15 +170,34 @@ describe("Groq release prompt budget regression", () => {
     expect(positioningAttempts[0].body.response_format.type).toBe("json_schema");
     expect(positioningAttempts[1].body.response_format.type).toBe("json_object");
     const positioning = positioningAttempts[1];
-    expect(positioning?.payload.sonicDna.acousticFeatureProfile.descriptors.descriptor11)
-      .toEqual({ median: 11.125, unit: "measured_unit_11", method: "windowed_fft_descriptor_11" });
-    expect(positioning?.payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("predictions");
+    expect(positioning?.payload.sonicDna).toBeNull();
+    expect(positioning?.payload.evidence).not.toHaveProperty("reconciliation");
+    expect(positioning?.payload.evidence).not.toHaveProperty("fieldProvenance");
+    expect(positioning?.payload.evidence.artistMarketContext.positioningStatement).toContain("Independent artist with a distinct local scene");
+    expect(positioning?.payload.evidence.artistMarketContext.audienceSegments).toMatchObject([
+      { label: "Existing engaged listeners", status: "observed" },
+    ]);
     expect(positioning?.body.max_completion_tokens).toBeGreaterThanOrEqual(256);
-    expect(positioning?.payload.sonicDna).toMatchObject({
-      provenance: "uploaded_audio_master",
-      bpm: 96,
-      key: "A minor",
-    });
+    const narrative = requests.find(request => request.group === "narrative");
+    const developmentRelease = requests.find(request => request.group === "release");
+    const labelFit = requests.find(request => request.group === "label-fit");
+    for (const request of [narrative, developmentRelease, labelFit]) {
+      expect(request).toBeDefined();
+      expect(request?.body.messages[0].content).toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
+      expect(request?.body.messages[0].content).toMatch(/songwriting|repertoire/i);
+      expect(request?.payload.evidence).toHaveProperty("artistDevelopmentContext");
+      expect(request?.payload.evidence.artistDevelopmentContext).toMatchObject({
+        careerStage: "emerging independent artist",
+        creativePriorities: ["Songwriting development", "Live performance development"],
+      });
+    }
+    expect(labelFit?.body.messages[0].content).toMatch(/neighbouring rights|mechanical and performance royalties/i);
+    expect(labelFit?.body.messages[0].content).toMatch(/recoupment|royalty base|rights reversion/i);
+    const positioningRequest = requests.find(request => request.group === "positioning");
+    expect(positioningRequest?.body.messages[0].content).toMatch(/MARKET STRATEGY PLAYBOOK/i);
+    expect(positioningRequest?.payload.evidence).toHaveProperty("artistMarketContext");
+    expect(positioningRequest?.payload.evidence).not.toHaveProperty("artistDevelopmentContext");
+
     const evidenceScore = requests.find(request => request.group === "evidence-score");
     expect(evidenceScore?.payload.sonicDna).toHaveProperty("rhythmFeatures");
     expect(evidenceScore?.payload.sonicDna).toHaveProperty("harmonicFeatures");

@@ -1,0 +1,129 @@
+{
+  "version": "music-business-ar-practice-v1",
+  "reviewedAt": "2026-12-08",
+  "purpose": "A compact, source-attributed practice library for artist development, A&R, market positioning and release strategy. These are industry-practice principles, not facts about an audited artist or recording.",
+  "usageRules": [
+    "Keep artist/market strategy separate from audio measurement, recording identity and metadata reconciliation.",
+    "Use recording characteristics only as creative inputs (for example, describing a sound or proposing a visual/editorial treatment); never treat BPM, key, spectral features, vocal activity or arrangement measurements as audience segments, market demand, commercial viability or territory evidence.",
+    "Ground market claims in dated, source-attributed market research or artist-owned/platform-native analytics. Label unsupported audience, territory and comparable-artist conclusions as hypotheses to test.",
+    "Do not invent streams, listeners, saves, revenue, chart positions, playlist placements, press coverage, partner interest, budgets, conversion rates or campaign outcomes.",
+    "Tailor recommendations to career stage, artist goals, resources, rights position, territory, language, cultural context, existing audience and release lifecycle when those inputs are available.",
+    "Treat platform tools, eligibility rules and campaign guidance as time-sensitive; re-check official platform documentation before producing operational deadlines.",
+    "Use the source list as retrieval context and a citation index. Do not reproduce copyrighted books, articles or reports in customer-facing output."
+  ],
+  "practiceAreas": [
+    {
+      "id": "artist-positioning",
+      "name": "Artist positioning and differentiation",
+      "principles": [
+        "Define the artist proposition before selecting campaign tactics: who the artist is, what they stand for, the musical and cultural lane they occupy, the audience they intend to serve, and what differentiates them from credible peers.",
+        "Build positioning from artist story, repertoire, point of view, visual identity, cultural context, live presentation, collaborations and audience response; do not derive it from technical audio metrics alone.",
+        "Use comparable artists to clarify a lane and identify whitespace, not to imply equivalent popularity, audience overlap, commercial outcomes or guaranteed access.",
+        "Translate the positioning into a concise artist statement, proof points, narrative pillars, visual direction and consistent language for press, DSP pitches, social content and partner outreach."
+      ],
+      "sourceIds": ["berklee-market-framework", "youthmusic-global-audience", "ifpi-label-role"]
+    },
+    {
+      "id": "audience-and-market-research",
+      "name": "Audience, territory and competitive research",
+      "principles": [
+        "Separate an intended audience hypothesis from an observed audience segment. Prefer artist-owned CRM, ticketing, direct-to-fan records and authenticated platform analytics for observed behavior.",
+        "Segment audiences by meaningful behaviors and relationship stage (discovery, casual listening, active engagement, repeat listening, direct support), then map each segment to an appropriate message and channel.",
+        "Rank territories only from comparable, dated listener, engagement, ticketing or sales evidence. Artist location, genre popularity and cultural familiarity are not substitutes for territory demand.",
+        "Research local scenes, language, cultural context, media, radio, DSP availability, creator ecosystems, live infrastructure and relevant competitors before recommending market entry.",
+        "Record source, metric, geography, reporting period and retrieval date for every quantitative market claim."
+      ],
+      "sourceIds": ["spotify-analytics", "spotify-campaign-kit", "ifpi-gmr-2026", "ndmr-2025"]
+    },
+    {
+      "id": "release-and-campaign-planning",
+      "name": "Release strategy and campaign execution",
+      "principles": [
+        "Start with a measurable artist objective (for example, qualified discovery, repeat listening, direct fan conversion, ticket demand or catalogue reactivation); choose tactics only after the objective and audience are clear.",
+        "Build a coordinated pre-release, release-window and post-release plan with approved assets, owners, dependencies, platform-specific actions and review gates.",
+        "Treat release day as one campaign milestone, not the end of the campaign. Continue testing creative, community and catalogue opportunities using observed response.",
+        "Match campaign scale to the artist's resources and current audience. Prefer a small, well-targeted and measurable test over unsupported large-scale spend.",
+        "Distinguish proposed targets from measured results; define each KPI, source, reporting window and decision threshold before launch."
+      ],
+      "sourceIds": ["berklee-music-marketing-2025", "music-ally-release-campaign", "youtube-artist-resources", "spotify-release-guide"]
+    },
+    {
+      "id": "dsp-and-playlist-pitching",
+      "name": "DSP pitching and playlist strategy",
+      "principles": [
+        "Use the platform's official artist tools and current submission windows; never promise editorial placement.",
+        "Make pitches specific: artist context, release story, accurate genre and mood, collaborators, release schedule, planned promotion and the audience/community the track is intended to reach.",
+        "Research relevant editorial, personalized, independent and artist-curated playlist contexts separately; do not treat a search result or catalogue match as playlist membership or curator interest.",
+        "Track submission status and actual outcomes separately from playlist adds, listeners, saves and downstream fan engagement.",
+        "Reject pay-for-placement schemes and services that promise guaranteed editorial inclusion or artificial engagement."
+      ],
+      "sourceIds": ["spotify-playlisting", "spotify-editorial-pitching", "spotify-new-releases", "spotify-playlist-policy"]
+    },
+    {
+      "id": "platform-and-content-strategy",
+      "name": "Platform-native content and fan development",
+      "principles": [
+        "Adapt creative formats and calls to action to each platform instead of duplicating identical posts everywhere.",
+        "Use YouTube as a durable artist destination with an Official Artist Channel, music videos, Shorts, release storytelling and post-release discovery.",
+        "Use TikTok for Artists insights, trend discovery and fan-video/community activation; treat platform trends as timely context, not proof of durable demand.",
+        "Build repeatable content pillars around performance, artist story, process, community, collaborations and the wider interests that authentically connect with intended fans.",
+        "Measure meaningful engagement and movement toward owned or repeat relationships, not reach or follower counts in isolation."
+      ],
+      "sourceIds": ["youtube-artist-resources", "tiktok-for-artists", "berklee-music-marketing-2025", "spotify-analytics"]
+    },
+    {
+      "id": "artist-development-and-label-readiness",
+      "name": "A&R development and commercial readiness",
+      "principles": [
+        "Assess repertoire selection and depth, songwriting craft and development, lyrical and melodic identity, catalogue consistency, performance and live capability, collaboration potential, artist story, visual world, team capability and long-term development needs. Evaluate consistency across supplied catalogue/live evidence, not from a single track.",
+        "Separate creative-development potential from commercial readiness and deal readiness; an artist can merit development without being ready for a label deal.",
+        "Evaluate label recording deals, distribution, label services, licensing, publishing administration, management and independent routes against the artist's goals, stage, rights, needs, territory, resources and actual services offered.",
+        "Review master and composition ownership separately; writer/publisher splits, neighbouring rights, mechanical and performance royalties, samples, interpolations, producer/featured-performer/session agreements, clearances and chain of title require separate diligence.",
+        "Before outreach, prepare an accurate artist biography, selected repertoire, approved assets, rights and splits information, current release plan and evidence-backed audience story.",
+        "For partner terms, identify term, territory, exclusivity, rights granted and reversion, advance/recoupment, royalty base and deductions, options, accounting/audit, cross-collateralisation and 360 participation; flag legal interpretation for qualified counsel.",
+        "Do not infer label interest, deal readiness or likely revenue from a track's audio profile."
+      ],
+      "sourceIds": ["ifpi-label-role", "youthmusic-global-audience", "berklee-market-framework"]
+    },
+    {
+      "id": "commercial-diversification-and-rights",
+      "name": "Rights, partnerships and revenue development",
+      "principles": [
+        "Consider recorded music, publishing, live performance, merchandise, brand partnerships, sync and direct-to-fan opportunities only where the artist's catalogue, rights and audience context support them.",
+        "Treat master ownership, composition ownership, splits, samples, interpolations, clearances, territory, term and usage as separate diligence questions.",
+        "A sync opportunity requires a real brief and chain-of-title review; audio similarity or a genre label is not a sync match or clearance.",
+        "Model commercial scenarios only from supplied or sourced rates, costs, terms and performance inputs; state assumptions and ranges explicitly."
+      ],
+      "sourceIds": ["ifpi-label-role", "ifpi-gmr-2026"]
+    },
+    {
+      "id": "measurement-and-learning",
+      "name": "Campaign measurement and iteration",
+      "principles": [
+        "Establish a dated baseline before a campaign and retain provider, metric definition, territory, reporting window and attribution method.",
+        "Track discovery, active engagement, repeat listening, saves, playlist adds, direct follows, email/SMS signups, ticket actions and revenue as distinct outcomes.",
+        "Do not equate streams with unique fans, playlist inclusion with conversion, impressions with intent or correlation with campaign causation.",
+        "Use post-campaign results to update audience hypotheses, creative choices, channel mix and the next release plan."
+      ],
+      "sourceIds": ["spotify-analytics", "spotify-campaign-kit", "berklee-market-framework"]
+    }
+  ],
+  "sources": [
+    {"id":"ifpi-gmr-2026","title":"IFPI Global Music Report 2026: State of the Industry","publisher":"IFPI","url":"https://www.ifpi.org/wp-content/uploads/2026/03/GMR2026_SOTI.pdf","sourceType":"industry-association-primary","scope":"Global and regional recorded-music market context; label value-chain and artist-development functions","rightsNote":"Use factual summaries and citations; do not reproduce report text or premium datasets."},
+    {"id":"ifpi-label-role","title":"Role of a Record Label / Artist Partnership, Creative Development and Commercial Success","publisher":"IFPI","url":"https://www.ifpi.org/wp-content/uploads/2024/03/GMR2026_SOTI2.pdf","sourceType":"industry-association-primary","scope":"A&R development, repertoire, creative services, marketing, audience development, distribution, rights, partnerships and sync"},
+    {"id":"berklee-music-marketing-2025","title":"Music Marketing: 5 Practical Strategies for Independent Artists","publisher":"Berklee","publishedAt":"2025-05-21","url":"https://www.berklee.edu/berklee-now/news/music-marketing-strategies","sourceType":"music-business-education","scope":"Artist identity, content rhythm, platform adaptation, fan engagement and playlist strategy"},
+    {"id":"berklee-market-framework","title":"How to Market Your Music","publisher":"Berklee Online","url":"https://online.berklee.edu/takenote/how-to-market-your-music/","sourceType":"music-business-education","scope":"Goals, market research, competitive analysis, strategy, tactics and measurement"},
+    {"id":"youthmusic-global-audience","title":"Developing a Global Audience as an Artist","publisher":"Youth Music","url":"https://www.youthmusic.org.uk/resources/developing-global-audience-artist-youth-music-x-empire-event","sourceType":"music-industry-charity-education","scope":"Artist identity, positioning, differentiation, storytelling and audience development"},
+    {"id":"music-ally-release-campaign","title":"Release / Campaign Strategy Knowledge Hub","publisher":"Music Ally","url":"https://pro.musically.com/knowledge-hub-release-campaign-strategy/","sourceType":"music-industry-specialist","scope":"Release planning, campaign design and ongoing audience development"},
+    {"id":"spotify-analytics","title":"Analytics","publisher":"Spotify for Artists","url":"https://artists.spotify.com/en/analytics","sourceType":"platform-primary","scope":"Audience, music, playlist and listener-segment analytics"},
+    {"id":"spotify-campaign-kit","title":"How to Meet Your Music Goals with Campaign Kit","publisher":"Spotify for Artists","publishedAt":"2025-01-29","url":"https://artists.spotify.com/blog/how-to-meet-your-music-goals-with-campaign-kit","sourceType":"platform-primary","scope":"Growth, reactivation, engagement, playlist pitching and campaign tools"},
+    {"id":"spotify-playlisting","title":"Playlisting","publisher":"Spotify for Artists","url":"https://artists.spotify.com/playlisting","sourceType":"platform-primary","scope":"Official playlist pitching workflow, playlist types and pitch context"},
+    {"id":"spotify-editorial-pitching","title":"Behind the Playlists: Your Questions Answered by Our Playlist Editors","publisher":"Spotify for Artists","url":"https://artists.spotify.com/blog/behind-the-playlists-your-questions-answered-by-our-playlist-editors","sourceType":"platform-primary","scope":"Editorial pitch context, artist story, local relevance, listening and playlist policy"},
+    {"id":"spotify-new-releases","title":"New Releases","publisher":"Spotify for Artists","url":"https://artists.spotify.com/en/new-releases","sourceType":"platform-primary","scope":"Current release preparation and editorial pitch guidance; re-check timing rules before use"},
+    {"id":"spotify-release-guide","title":"Preparing for Release Day and Beyond","publisher":"Spotify for Artists","url":"https://artists.spotify.com/en/blog/release-guide-preparing-for-release-day","sourceType":"platform-primary","scope":"Release campaigns, pre-release pitching and long-tail release activity"},
+    {"id":"spotify-playlist-policy","title":"Behind the Playlists / Playlist Promotion Policy Guidance","publisher":"Spotify for Artists","url":"https://artists.spotify.com/blog/behind-the-playlists-your-questions-answered-by-our-playlist-editors","sourceType":"platform-primary","scope":"No payment for official playlist placement; avoid manipulation and guaranteed-placement schemes"},
+    {"id":"youtube-artist-resources","title":"YouTube for Artists — Artist Resources","publisher":"YouTube","url":"https://artists.youtube.com/charts/","sourceType":"platform-primary","scope":"Official Artist Channels, Shorts, analytics and pre-, release-day and post-release planning"},
+    {"id":"tiktok-for-artists","title":"TikTok for Artists","publisher":"TikTok","url":"https://artists.tiktok.com/home","sourceType":"platform-primary","scope":"Artist performance insights, follower insights, fan videos, trends and campaigns"},
+    {"id":"ndmr-2025","title":"Nigeria Digital Music Report 2025","publisher":"InterSpace Distribution","url":"https://ndmr.interspacemusic.com/ndmr-2025-report","sourceType":"regional-industry-secondary","scope":"Nigeria digital music ecosystem and distribution context; verify headline figures against underlying primary sources before using quantitatively"}
+  ]
+}

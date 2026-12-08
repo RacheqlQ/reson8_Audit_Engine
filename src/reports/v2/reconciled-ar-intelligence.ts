@@ -222,113 +222,82 @@ function releaseGaps(evidence: UnknownRecord): string[] {
   const labels:Record<string,string>={isrc:"ISRC",upc:"UPC",label:"label",album:"album",releaseDate:"release date",artist:"artist",title:"track title",genre:"genre"};
   return [...new Set([...gaps, ...conflictFields])].map(field=>labels[field]??field);
 }
-function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, signal: ReconciledArIntelligence["vocalCadence"], marketing: MarketingContext, audio: UnknownRecord): SwotItem[] {
-  const strengths = list(assessment.strengths).filter(cleanPlaceholder).slice(0, 3);
-  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(value)).slice(0, 3);
-  const audioRisks:string[]=[];
-  if(!isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]))audioRisks.push("Tempo remains a candidate; confirm the pulse against the main drum pattern before setting release metadata.");
-  if(!isReliableKey(audio))audioRisks.push("The song-key readings are candidates; confirm the tonal centre by listening before assigning a key.");
-  const gaps = releaseGaps(evidence);
-  const humanReview=record(assessment.humanVocalReview);
-  const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
-  const hasSignalCues = signal.vocalActivityIntervals.length > 0 || signal.vocalMedianF0Hz !== null || signal.detectedTransitions.length > 0;
-  const signalRisks = hasSignalCues
-    ? [humanReviewConfirmed
-      ? "Review phrase timing and section changes by listening; performer identity and singer count remain unassessed."
-      : "Review the vocal-range activity and section changes by listening before assigning vocal or section roles."]
-    : [];
+function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing: MarketingContext): SwotItem[] {
+  const technicalOrIdentity = /(?:\bBPM\b|tempo|tonal centre|key reading|spectral|loudness|RMS|vocal-band|signal-derived|ISRC|UPC|metadata parity|reconciliation|release date conflict)/i;
+  const strengths = list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)).slice(0, 3);
+  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)).slice(0, 3);
+  const market = record(evidence.artistMarketContext);
+  const opportunities = list(market.opportunities).filter(cleanPlaceholder).slice(0, 4);
+  const threats = list(market.threats).filter(cleanPlaceholder).slice(0, 4);
   const fixture = evidence.fixture === true;
   const safeStrengths = fixture ? [] : strengths;
   const safeRisks = fixture ? [] : risks;
   return [
-    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["No track-specific creative strength is documented in the supplied assessment."] },
-    { category: "Weaknesses", items: [...(safeRisks.length ? safeRisks : ["A human listening review is still required for hook recall, arrangement impact, vocal performance and mix translation."]), ...audioRisks, ...signalRisks].slice(0, 4) },
-    { category: "Opportunities", items: marketing.lifecycle === "POST_RELEASE"
-      ? ["[PROPOSED] POST-RELEASE — audit the supplied DSP destination and improve source-backed catalogue metadata, artwork, credits and release presentation; do not infer playlist placement from catalogue presence.", "[PROPOSED] POST-RELEASE — only after recording identity, release version and genre lane are corroborated and a human-reviewed excerpt is approved, test targeted re-pitch and creator cutdowns using attributable response evidence."]
-      : ["[PROPOSED] PRE-RELEASE — complete distributor delivery readiness, EPK assets and platform-specific pitch materials before the confirmed submission deadlines.", "[PROPOSED] PRE-RELEASE — after rights, identity, genre and delivery gates are cleared and an excerpt is human-reviewed, test a limited creator/curator seeding plan."] },
-    { category: "Threats", items: [gaps.length ? "Release identity and delivery checks remain open for: " + gaps.join(", ") + "." : "Rights, delivery and master approval must remain source-verified before external pitching.", "Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend, partner claims or forecasts."] }
+    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["Artist-specific strengths require a documented review of the artist's story, repertoire, identity and audience response."] },
+    { category: "Weaknesses", items: safeRisks.length ? safeRisks : ["Artist-development priorities have not yet been established from the artist profile, repertoire and career goals."] },
+    { category: "Opportunities", items: opportunities.length ? opportunities : marketing.lifecycle === "POST_RELEASE"
+      ? [marketing.identityConfidence !== "MATCHED"
+        ? "[PROPOSED] POST-RELEASE — develop the positioning-led catalogue campaign only after recording identity, release version and genre lane are corroborated and the recording has received human listening review; keep pitching and cutdown approvals on hold until those gates close."
+        : "[PROPOSED] POST-RELEASE — develop a positioning-led catalogue campaign around the artist's differentiators, audience relationship and documented response; select channels after audience and territory research."]
+      : ["[PROPOSED] PRE-RELEASE — define the artist proposition, target audience, competitive lane and campaign objective before choosing channels, creative assets or promotional spend."] },
+    { category: "Threats", items: threats.length ? threats : ["Competitive conditions, territory demand and partner fit have not yet been researched; do not treat genre labels or audio descriptors as proof of market demand.", "Audience demand and commercial performance are not supported by the supplied evidence."] }
   ];
 }
 function buildSmartActions(
   release: ReleaseDateStatus,
   evidence: UnknownRecord,
   marketing: MarketingContext,
-  gates: { humanReviewConfirmed: boolean; genreMatched: boolean }
 ): SmartAction[] {
-  const releaseAnchor = release.verdict === "DETERMINED"
-    ? "the reconciled " + release.date + " release"
-    : "the release date once independently reconciled";
-  const gaps = releaseGaps(evidence);
+  const artistMarket = record(evidence.artistMarketContext);
+  const positioning = text(artistMarket.positioningStatement);
+  const audienceSegments = (Array.isArray(artistMarket.audienceSegments) ? artistMarket.audienceSegments : [])
+    .map(value => record(value)).map(item => text(item.label ?? item.segment)).filter((value): value is string => Boolean(value)).slice(0, 5);
+  const differentiators = list(artistMarket.differentiators).filter(cleanPlaceholder).slice(0, 5);
+  const goals = list(artistMarket.goals ?? artistMarket.objectives).filter(cleanPlaceholder).slice(0, 4);
+  const resources = text(artistMarket.resources) ?? "Use only confirmed team capacity, approved assets and available campaign resources; do not assume a budget.";
   const postRelease = marketing.lifecycle === "POST_RELEASE";
-  const identityGate = marketing.identityConfidence === "MATCHED"
-    ? "Use the matched DSP/ISRC record as the catalogue anchor; independently check remaining fields."
-    : "Keep catalogue identity, recording-code mapping, version and release details pending until reconciled.";
-  const campaignBlockers = [
-    marketing.identityConfidence !== "MATCHED" ? "recording identity and release-version mapping" : "",
-    !gates.genreMatched ? "genre and curator-lane corroboration" : "",
-    !gates.humanReviewConfirmed ? "human listening review of the hook, vocal presence and section labels" : "",
-  ].filter(Boolean);
-  const campaignReady = campaignBlockers.length === 0;
+  const releaseAnchor = release.verdict === "DETERMINED" ? "the documented release schedule" : "the release schedule once confirmed";
   return [
     {
       window: "Days 1–14",
-      specific: postRelease
-        ? "Audit the supplied DSP destination, catalogue availability, recording/version mapping and source-backed metadata. " + identityGate
-        : "Prepare the release record for distribution: confirm artist, track/version, ISRC, UPC, label, rights, approved master and target release date before delivery.",
-      measurable: postRelease
-        ? "Log the supplied DSP URL, lookup outcome and source for every identity field; record catalogue availability and any missing or conflicting fields without inferring performance."
-        : "Create a delivery checklist with a named source and owner for every required metadata and rights field; leave unknown values pending rather than inventing them.",
-      achievable: "Use the submitted master, supplied links and available provider/distributor records; do not require paid tooling or external audio workers.",
-      relevant: postRelease
-        ? "Establishes what is actually live and which catalogue facts can safely support post-release decisions."
-        : "Makes the recording release-ready without treating an absent DSP link as proof of online non-existence.",
-      timeBound: "Complete the relevant identity and readiness register by day 14; open fields: " + (gaps.join(", ") || "none recorded") + "."
+      specific: (positioning
+        ? "Validate the supplied artist proposition against repertoire, artist goals, audience evidence and the competitive scene; sharpen the differentiators and agree the campaign objective."
+        : "Develop the artist proposition from the artist's story, repertoire, point of view, career goals and cultural/scene context; define primary and secondary audience hypotheses before choosing campaign tactics.")
+        + (audienceSegments.length ? " Validate these audience segments and their evidence status: " + audienceSegments.join("; ") + "." : "")
+        + (differentiators.length ? " Test these proposed differentiators against researched peers: " + differentiators.join("; ") + "." : "")
+        + (goals.length ? " Align the proposition to these stated goals: " + goals.join("; ") + "." : ""),
+      measurable: "Produce one approved positioning statement, 2–3 audience segments labelled observed or hypothesis, 3–5 researched comparables with a reason for each comparison, and one measurable campaign objective.",
+      achievable: resources,
+      relevant: "Creates the strategic foundation for channel, content, press, DSP and partnership choices instead of deriving a market position from audio measurements or catalogue fields.",
+      timeBound: "Complete the positioning and research brief within the first 14 days."
     },
     {
       window: "Days 15–30",
-      specific: postRelease
-        ? "Review live DSP presentation, metadata accuracy, approved artwork, credits, links and available source-attributed performance baselines; correct documented catalogue gaps."
-        : "Complete rights, ownership, approved-master, artwork, distributor delivery and metadata checks for " + releaseAnchor + "; prepare the EPK and platform-specific pitch materials.",
-      measurable: postRelease
-        ? "Record verified platform destinations and metadata corrections; capture dated baseline metrics only where provider reports are available and mark unavailable telemetry explicitly."
-        : "Attach dated evidence for each required gate, prepare platform-specific pitch copy and record submission deadlines; do not claim delivery or pitching is complete without evidence.",
-      achievable: "Assign one owner per missing document or correction and escalate only unresolved items.",
-      relevant: postRelease
-        ? "Improves the accuracy and discoverability of an existing catalogue entry without inventing placement or engagement."
-        : "Prevents premature pitching or spend against an uncleared or incorrectly mapped release.",
-      timeBound: "Close or formally hold each gate by day 30."
+      specific: "Translate the positioning into a channel plan: artist biography and EPK, visual direction, content pillars, DSP/press pitch narrative, creator/community targets and relevant live or partner opportunities. Confirm rights and approvals before external use.",
+      measurable: "Prepare an approved EPK and visual brief, 3 repeatable content pillars, a researched and individually qualified partner/media/creator shortlist, platform-specific pitch copy and a KPI baseline plan.",
+      achievable: resources,
+      relevant: "Connects the artist's differentiators to the audiences and channels most likely to understand the proposition; campaign scale must match confirmed capacity.",
+      timeBound: "Complete the campaign toolkit and activation decision by day 30, aligned to " + releaseAnchor + "."
     },
     {
       window: "Days 31–60",
       specific: postRelease
-        ? campaignReady
-          ? "Select the strongest human-reviewed hook, produce rights-approved short-form and visual cutdowns, and re-pitch best-fit curator/lane targets using matched catalogue metadata."
-          : "Resolve " + campaignBlockers.join(", ") + " before approving excerpts, cutdowns or curator pitching; keep the campaign in research and preparation."
-        : "Complete the pre-release pitch and creator-seeding plan only after rights, identity and delivery gates are cleared; human-review inferred vocal activity and section changes before approving excerpts.",
-      measurable: postRelease
-        ? campaignReady
-          ? "Prepare 3 distinct hook-led cutdowns, verify available ISRC/UPC and release metadata fields, and submit a documented re-pitch to 5 corroborated lane-matched targets; record attributable responses only."
-          : "Record the identity, genre and listening-review decisions with their sources; keep pitches and cutdown approvals on hold until every blocker is closed."
-        : "Document eligible submission routes and deadlines only after the recording identity and musical lane are supported; record a human-listening decision for every proposed excerpt.",
-      achievable: "Use the submitted master and existing analysis; no stem-separation service or paid tooling is required.",
-      relevant: "Turns provisional signal observations into human-approved creative and evidence-led campaign actions.",
-      timeBound: "Complete the campaign-readiness or post-release test log by day 60."
+        ? "Run a focused post-release positioning test: activate the strongest approved narrative and platform-native content, re-engage existing listeners, and test a small number of researched creator, media, live or curator relationships. Before any pitching or cutdown approval, complete recording identity review, release-version review, genre-lane corroboration and human listening review."
+        : "Execute the pre-release and release-window campaign: sequence artist-story content, platform-native assets, eligible DSP submissions, press/creator outreach and direct fan communication around " + releaseAnchor + ".",
+      measurable: "Log each activation, audience segment, channel, asset, cost if supplied, partner response and attributable outcome. Compare observed engagement with the dated baseline; do not report reach or placement as conversion." + (postRelease && marketing.identityConfidence !== "MATCHED" ? " Keep pitches and cutdown approvals on hold until recording identity, release version, genre lane and human listening review are complete." : ""),
+      achievable: "Use approved assets, existing channels and confirmed team capacity; expand only when a relevant audience response is documented.",
+      relevant: "Tests whether the positioning and campaign message connect with the intended audience, rather than treating signal measurements or metadata matches as evidence of demand.",
+      timeBound: "Complete the first campaign learning review by day 60."
     },
     {
       window: "Days 61–90",
-      specific: postRelease
-        ? campaignReady
-          ? "Compound documented catalogue momentum with one approved catalyst drop (alternate visual, live/acoustic excerpt, remix/feature or creator activation), then re-pitch only lanes showing documented response."
-          : "Do not activate or scale the campaign while " + campaignBlockers.join(", ") + " remain open; close the evidence gates and document a go / hold decision."
-        : "Execute the release-window campaign when delivery and rights gates are cleared: coordinate launch assets, creator activation and follow-up pitching; otherwise hold the release plan and close remaining blockers.",
-      measurable: postRelease
-        ? campaignReady
-          ? "Run 1 approved catalyst activation, complete 2 evidence-led follow-up rounds, and compare source-attributed saves, listeners, streams or conversions against a dated baseline; mark missing telemetry unavailable."
-          : "Record the final go / hold decision, owner, source evidence and each outstanding blocker; do not report campaign outcomes unless activation is approved."
-        : "Record delivery confirmation, pitch outcomes and campaign execution evidence; establish a dated post-release baseline only after provider data becomes available.",
-      achievable: "Use platform-native exports and approved campaign assets; do not estimate missing results.",
-      relevant: "Keeps pre-release work focused on a controlled launch and post-release work focused on verified catalogue growth.",
-      timeBound: "Document the decision, owner and evidence still required by day 90."
+      specific: postRelease && marketing.identityConfidence !== "MATCHED"
+        ? "Do not activate or scale external pitching, cutdowns or partner outreach until recording identity, release version, genre lane and human listening review are complete; continue only low-risk audience and positioning research."
+        : "Review campaign and audience evidence, refine the artist proposition and channel mix, deepen the strongest fan/community relationships, and pursue only the partner or territory opportunities supported by the results.",
+      measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Record a final go / hold decision before expanding any external activity; keep missing metrics unavailable.",
+      achievable: "Use platform-native analytics, artist-owned records and documented partner responses; do not estimate missing results or assume commercial conversion.",
+      relevant: "Turns campaign learning into a repeatable artist-development and market-entry plan, with decisions tied to observed audience behaviour and the artist's goals.",
+      timeBound: "Document the next-cycle strategy, owners and evidence gaps by day 90."
     }
   ];
 }
@@ -360,9 +329,6 @@ export function buildReconciledArIntelligence(input: {
     ? reconciliation.reconciledRecordingFields
     : Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const genreMatched = reconciledGenreFields.includes("genre");
-  const humanReview = record(assessment.humanVocalReview);
-  const humanReviewConfirmed = humanReview.status === "CONFIRMED"
-    && humanReview.scope === "human_vocal_presence" && humanReview.source === "USER_REVIEW";
   const structureSource = Array.isArray(audio.vocalArrangementAnalysis) ? audio.vocalArrangementAnalysis : record(audio.vocalArrangementAnalysis).inferredSections;
   const structure = Array.isArray(structureSource) ? structureSource.map(value => {
     const item = record(value);
@@ -370,30 +336,50 @@ export function buildReconciledArIntelligence(input: {
   }).filter(Boolean) : [];
   const hookEvidence = list(audio.flaggedMoments).length > 0 || Array.isArray(audio.flaggedMoments) && audio.flaggedMoments.length > 0 || signal.detectedTransitions.length > 0;
   const gaps = releaseGaps(evidence);
-  const market = commercial ? "PERFORMANCE VERIFIED — a source and reporting-period backed commercial metric is present; interpret only the metric actually supplied." : "PROPOSED — no verified commercial telemetry supports a performance verdict, audience-demand claim or forecast.";
+  const artistMarket = record(evidence.artistMarketContext);
+  const artistPosition = text(artistMarket.positioningStatement);
+  const audienceSegments = (Array.isArray(artistMarket.audienceSegments) ? artistMarket.audienceSegments : [])
+    .map(value => record(value)).map(item => {
+      const label = text(item.label ?? item.segment);
+      const status = text(item.status) ?? "hypothesis";
+      return label ? label + " (" + status + ")" : null;
+    }).filter((value): value is string => Boolean(value)).slice(0, 5);
+  const territoryResearch = (Array.isArray(artistMarket.territoryResearch) ? artistMarket.territoryResearch : [])
+    .map(value => record(value)).map(item => [text(item.territory), text(item.basis ?? item.status)].filter(Boolean).join(" — "))
+    .filter(Boolean).slice(0, 5);
+  const differentiators = list(artistMarket.differentiators).filter(cleanPlaceholder).slice(0, 5);
   const tempoConfirmed = isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]);
   const keyConfirmed = isReliableKey(audio);
   const answers = [
     { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + audio.bpm + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + text(audio.key) + " " + text(audio.mode) + "." : "Key is not confirmed.", signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
     { question: "2. What is the hook and arrangement arc?", answer: signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
     { question: "3. Is the mix/master release-ready?", answer: "Technical descriptors can describe the submitted signal, but they do not certify mastering quality. Check clipping, translation, balance, distortion and destination delivery specifications with a human engineer; rights and approved-master gates remain separate." },
-    { question: "4. Which primary and adjacent genre lanes should be tested?", answer: genreMatched
+    { question: "4. Which musical genre descriptors should be tested?", answer: genreMatched
       ? "PROPOSED lane to test: " + genre + ". The supplied genre field is cross-checked; confirm the musical fit against the recording and verified references before pitching."
       : text(evidence.genre)
         ? "Supplied genre tag: " + genre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
         : providerGenre
           ? "A music-platform source returned the genre tag: " + providerGenre + ". It is not corroborated across platform records, so use it only as a research cue; do not present it as a confirmed primary lane or audience classification."
           : "No source-backed primary genre is available. Keep lane selection open until provider records and listening review support a working direction." },
-    { question: "5. Which audience and territories should be targeted?", answer: marketingContext.lifecycle === "PRE_RELEASE"
-      ? "No audience or territory demand is established by audio descriptors alone. PRE-RELEASE · PROPOSED: define audience hypotheses from artist-owned data, comparable verified releases and human research; prepare a small creator/curator seeding test and mark unknown territories unverified."
-      : "No audience or territory demand is established by a DSP link alone. POST-RELEASE · PROPOSED: use source-attributed listener geography and artist-owned audience data where available; otherwise keep territory and audience segments as hypotheses and test a limited curator/creator shortlist." },
+    { question: "5. Who is the intended audience and where is the market opportunity?", answer: [
+      marketingContext.lifecycle.replace("_", "-") + " market opportunity: ",
+      artistPosition ? "Artist positioning: " + artistPosition : "Artist positioning has not yet been supplied; develop it from the artist's story, repertoire, point of view, goals and competitive context.",
+      audienceSegments.length ? "Audience segments: " + audienceSegments.join("; ") + "." : "Audience segments are not yet defined. Research fan communities and use artist-owned or platform-native analytics to distinguish observed listeners from hypotheses.",
+      differentiators.length ? "Differentiators: " + differentiators.join("; ") + "." : "Differentiation needs to be articulated against researched comparable artists; do not infer it from BPM, key or spectral descriptors.",
+      territoryResearch.length ? "Territory research: " + territoryResearch.join("; ") + "." : "Territory priorities remain a research question until comparable listener, ticketing, sales or community evidence is available."
+    ].join(" ") },
     { question: "6. What is the catalogue and release status?", answer: "Marketing lifecycle: " + marketingContext.lifecycle + " (DSP link " + (marketingContext.dspLinkSupplied ? "supplied" : "not supplied") + "; identity " + marketingContext.identityConfidence + "). Release date: " + release.verdict + " — " + release.date + " (" + release.context + "). " + (gaps.length ? "Open catalogue fields: " + gaps.join(", ") + "." : "No missing core catalogue fields were identified in the supplied record; verify all values against distributor records.") + (conflictText.length ? " Conflicts: " + conflictText.join("; ") + "." : "") },
-    { question: "7. What is the marketing and rollout proposition?", answer: marketingContext.lifecycle === "PRE_RELEASE"
-      ? "PRE-RELEASE · PROPOSED: prepare the distributor delivery plan, EPK, platform-specific pitch pack, eligible playlist submissions and launch creative. Anchor scheduling to a release date only when independently reconciled; no live catalogue or performance is assumed from audio alone."
-      : "POST-RELEASE · PROPOSED: audit the supplied DSP destination and source-returned catalogue fields; keep track-specific pitching and campaign activation on hold until recording identity, release version, rights and genre gates are cleared. Confirm release timing with distributor records and report only attributable outcomes." },
-    { question: "8. What is the next decision trigger?", answer: marketingContext.lifecycle === "PRE_RELEASE"
-      ? "Proceed to distribution and pre-release pitching when recording identity, rights, delivery and approved-master checks are evidenced; then establish a provider-backed baseline after release."
-      : "Proceed with catalogue-specific promotion only after the recording identity and release version are supported by matching source records; keep open identity fields, playlist placement and commercial metrics out of campaign claims." }
+    { question: "7. What is the positioning-led marketing plan?", answer: [
+      marketingContext.lifecycle.replace("_", "-") + " campaign: ",
+      artistPosition ? "Use the approved artist proposition as the campaign's central narrative: " + artistPosition : "First establish the artist proposition and the audience problem, need or cultural context the release is intended to serve.",
+      differentiators.length ? "Build press, DSP and creator narratives around these differentiators: " + differentiators.join("; ") + "." : "Develop distinct narrative pillars, visual direction and platform-native content from the artist's story and repertoire.",
+      audienceSegments.length ? "Prioritize the supplied audience segments and match each to channels and calls to action: " + audienceSegments.join("; ") + "." : "Research audience segments before choosing channels or promotional spend.",
+      territoryResearch.length ? "Use this territory research as a starting point, not an unsupported market ranking: " + territoryResearch.join("; ") + "." : "Research territories using source-attributed audience, ticketing, media and scene evidence.",
+      "Set objectives and KPIs before activation; report campaign outcomes only from attributable sources."
+    ].join(" ") },
+    { question: "8. What is the next market-strategy decision?", answer: artistPosition && audienceSegments.length
+      ? "Approve a focused campaign test against the stated positioning and audience segments; define the baseline, channel, creative asset, owner and decision threshold before activation. Expand only when attributable response supports it."
+      : "Complete the artist positioning statement, audience hypotheses and competitive/territory research before choosing campaign channels, promotional spend or commercial partners." }
   ];
-  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, signal, marketingContext, audio), smartActions: buildSmartActions(release, evidence, marketingContext, { humanReviewConfirmed, genreMatched }) };
+  return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, marketingContext), smartActions: buildSmartActions(release, evidence, marketingContext) };
 }

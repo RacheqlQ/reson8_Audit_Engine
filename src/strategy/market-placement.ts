@@ -66,13 +66,14 @@ export interface CommercialStrategy {
   releaseLifecycle: "POST_RELEASE" | "PRE_RELEASE";
   primaryLane: { label: string; rationale: string; verdict: "PROPOSED" };
   adjacentLanes: Array<{ label: string; rationale: string; verdict: "PROPOSED" }>;
+  artistMarketPositioning: { status: "observed" | "proposed" | "not_supplied"; statement: string; audienceSegments: string[]; differentiators: string[]; territoryApproach: string };
   audienceContexts: string[];
   shortFormAngles: string[];
   playlistPitchHooks: string[];
   partnerFitCriteria: string[];
   industryPractice: string[];
   syncFit: { status: "REVIEW_REQUIRED" | "BLOCKED"; rationale: string };
-  readinessActions: string[];
+  catalogueAndRightsGates: string[];
   kpis: Array<{ metric: string; target: string; verification: string; status: "actionable" | "awaiting_telemetry" | "verify_source" }>;
   limitations: string[];
 }
@@ -383,7 +384,7 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
   };
 }
 function commercialStrategy(
-  evidence: Record<string, unknown>, sonicDna: Record<string, unknown> | null,
+  evidence: Record<string, unknown>, _sonicDna: Record<string, unknown> | null,
   executionMode: MarketPlacementInput["executionMode"],
   coverage: IsrcCoverageSummary, hooks: ShortFormHooks, fit: MarketPlacementPlan["positioning"],
 ): CommercialStrategy {
@@ -400,73 +401,76 @@ function commercialStrategy(
   const genre = record(evidence.genreClassification);
   const primary = clean(genre.primaryGenre) || clean(evidence.genre) || "Unclassified sonic lane";
   const adjacent = Array.isArray(genre.adjacentLanes) ? genre.adjacentLanes.filter((v): v is string => typeof v === "string" && v.trim().length > 0).slice(0,3) : [];
-  const tempo = finite(sonicDna?.bpm), key = clean(sonicDna?.key), mode = clean(sonicDna?.mode);
-  const profile = record(sonicDna?.acousticFeatureProfile), predictions = record(profile.predictions);
-  const mood = record(predictions.mood), energy = record(predictions.energy);
-  const moodTags = Array.isArray(mood.labels) ? mood.labels.filter((v): v is string => typeof v === "string").slice(0,3) : [];
-  const vocal = record(sonicDna?.vocalFeatures);
-  const cadence = clean(vocal.cadence) || clean(vocal.cadenceCue);
-  const loudness = finite(sonicDna?.loudnessLufs), peak = finite(sonicDna?.truePeakDbfs), lra = finite(sonicDna?.loudnessRangeLu);
+  const artistMarket = record(evidence.artistMarketContext);
+  const rawAudienceSegments = Array.isArray(artistMarket.audienceSegments) ? artistMarket.audienceSegments : [];
+  const audienceSegments = rawAudienceSegments.map(value => record(value))
+    .map(item => clean(item.label) || clean(item.segment))
+    .filter(Boolean).slice(0, 5);
+  const differentiators = (Array.isArray(artistMarket.differentiators) ? artistMarket.differentiators : [])
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0).slice(0, 5);
+  const positioningStatement = clean(artistMarket.positioningStatement);
+  const positioningStatus = positioningStatement
+    ? (artistMarket.positioningSource || artistMarket.verified === true ? "observed" as const : "proposed" as const)
+    : "not_supplied" as const;
+  const territoryResearch = Array.isArray(artistMarket.territoryResearch) ? artistMarket.territoryResearch.map(value => record(value)) : [];
+  const territoryApproach = territoryResearch.length
+    ? territoryResearch.slice(0, 4).map(item => clean(item.territory) + " — " + clean(item.basis || item.status)).filter(Boolean).join("; ")
+    : "No territory ranking is supplied. Build a research shortlist and validate it with dated artist-owned or platform-native audience, ticketing or sales evidence.";
   const reconciliation = record(evidence.reconciliation);
   const conflicts = Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : [];
-  const readinessActions: string[] = [];
+  const catalogueAndRightsGates: string[] = [];
   if (lifecycle === "POST_RELEASE") {
-    if (coverage.status !== "RESOLVED") readinessActions.push("Verify the exact artist, title, ISRC and release-version mapping against the supplied DSP link before making catalogue-specific claims.");
-    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) readinessActions.push("Audit UPC/EAN and release-version metadata against the current DSP catalogue record; record missing fields for correction.");
-    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) readinessActions.push("Verify label or self-releasing imprint attribution against the live catalogue and distributor record.");
-    readinessActions.push("Audit current artwork, credits, metadata parity and confirmed playlist/catalogue presence; distinguish catalogue presence from playlist placement and engagement.");
-    readinessActions.push("Re-pitch only to qualified curators and partners using confirmed identity, documented prior outcomes and current eligibility rules.");
-    readinessActions.push("Collect provider-attributed streams, listeners, saves and territory metrics with a named reporting period before making growth claims.");
+    if (coverage.status !== "RESOLVED") catalogueAndRightsGates.push("Verify the exact artist, title, ISRC and release-version mapping against the supplied DSP link before making catalogue-specific claims.");
+    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) catalogueAndRightsGates.push("Audit UPC/EAN and release-version metadata against the current DSP catalogue record; record missing fields for correction.");
+    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) catalogueAndRightsGates.push("Verify label or self-releasing imprint attribution against the live catalogue and distributor record.");
+    catalogueAndRightsGates.push("Audit current artwork, credits, metadata parity and confirmed playlist/catalogue presence; distinguish catalogue presence from playlist placement and engagement.");
+    catalogueAndRightsGates.push("Re-pitch only to qualified curators and partners using confirmed identity, documented prior outcomes and current eligibility rules.");
+    catalogueAndRightsGates.push("Collect provider-attributed streams, listeners, saves and territory metrics with a named reporting period before making growth claims.");
   } else {
-    if (!coverage.isrc) readinessActions.push("Resolve and register the recording ISRC; verify it against the final master and distributor delivery.");
-    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) readinessActions.push("Confirm the release UPC/EAN with the distributor and align it across delivery records.");
-    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) readinessActions.push("Confirm the label or self-releasing imprint and ensure label metadata is consistent across delivery records.");
-    readinessActions.push("Prepare distributor delivery, rights and master-clearance checks, approved artwork, credits, EPK and creator assets; submit only eligible pre-release DSP pitches.");
+    if (!coverage.isrc) catalogueAndRightsGates.push("Resolve and register the recording ISRC; verify it against the final master and distributor delivery.");
+    if (!clean(evidence.upc) && !recordsHaveField(evidence, "upc")) catalogueAndRightsGates.push("Confirm the release UPC/EAN with the distributor and align it across delivery records.");
+    if (!clean(evidence.label) && !recordsHaveField(evidence, "label")) catalogueAndRightsGates.push("Confirm the label or self-releasing imprint and ensure label metadata is consistent across delivery records.");
+    catalogueAndRightsGates.push("Prepare distributor delivery, rights and master-clearance checks, approved artwork, credits, EPK and creator assets; submit only eligible pre-release DSP pitches.");
   }
-  if (conflicts.length) readinessActions.push("Resolve release-edition metadata differences ("+conflicts.map(item => clean(record(item).field)).filter(Boolean).join(", ")+") before external claims or partner pitching.");
-  if (!clean(evidence.rightsStatus) || !["cleared","rights_cleared"].includes(clean(evidence.rightsStatus).toLowerCase())) readinessActions.push("Document master ownership, writer/publisher splits, sample/interpolation clearance and authorized contact before commercial outreach.");
-  const daypart = /warm|laid.?back|mellow|intimate|reflective/i.test(moodTags.join(" ")) ? "late-evening, reflective listening"
-    : /energetic|driving|upbeat|bright|aggressive/i.test(moodTags.join(" ")) ? "commute, movement or high-energy short-form contexts"
-    : "test daytime discovery and focused listening contexts";
+  if (conflicts.length) catalogueAndRightsGates.push("Resolve release-edition metadata differences ("+conflicts.map(item => clean(record(item).field)).filter(Boolean).join(", ")+") before external claims or partner pitching.");
+  if (!clean(evidence.rightsStatus) || !["cleared","rights_cleared"].includes(clean(evidence.rightsStatus).toLowerCase())) catalogueAndRightsGates.push("Document master ownership, writer/publisher splits, sample/interpolation clearance and authorized contact before commercial outreach.");
+  const artistPositioning = {
+    status: positioningStatus,
+    statement: positioningStatement || "Positioning hypothesis pending artist story, career-stage, repertoire, audience and competitive research. Do not infer a market position from the recording's signal profile or catalogue metadata.",
+    audienceSegments,
+    differentiators,
+    territoryApproach,
+  };
   const contexts = [
-    ...(moodTags.length ? [(dspLinkSupplied ? "Post-release audience test hypothesis: " : "Pre-release audience-context hypothesis: ")+"test "+daypart+" around provisional cues "+moodTags.join(", ")+"; these are editorial contexts, not measured audience segments."] : [dspLinkSupplied ? "Review provider-attributed listener and territory evidence when available; no audience segment is inferred from catalogue presence." : "Build pre-release mood/daypart hypotheses from a human listening pass; no calibrated mood model is configured."]),
-    ...(tempo !== null ? ["Use "+tempo+" BPM as an editorial tempo descriptor, not a demand or danceability prediction."] : []),
-    ...(key ? ["Use "+key+(mode ? " "+mode : "")+" only as a provisional harmonic descriptor for pitch notes."] : []),
+    ...(audienceSegments.length
+      ? audienceSegments.map((segment, index) => "Audience " + (index + 1) + " — " + segment + (positioningStatus === "observed" ? " (artist-context supplied)" : " (hypothesis to validate)"))
+      : ["Audience segmentation is not yet supported by artist-owned or platform-native audience evidence. Define primary and secondary segments through artist interviews, fan/community research and attributable analytics."]),
+    ...(differentiators.length ? ["Artist differentiation to develop: " + differentiators.join("; ") + "."] : ["Identify differentiators through the artist's story, repertoire, point of view, live presentation, collaborations and verified audience response."]),
+    territoryApproach,
   ];
   const shortFormAngles = hooks.status === "available"
-    ? hooks.segments.map((segment,index)=>"Audition excerpt "+(index+1)+" ("+Math.round(segment.startSeconds)+"–"+Math.round(segment.endSeconds)+"s); test a lyric/motif, performance or visual narrative only after human selection.")
-    : ["Select a human-approved 8–15 second motif or performance moment; no signal-derived edit candidate is available."];
+    ? hooks.segments.map((segment,index)=>"Audition excerpt "+(index+1)+" ("+Math.round(segment.startSeconds)+"–"+Math.round(segment.endSeconds)+"s); human-select the story, performance or visual treatment that best expresses the artist's positioning.")
+    : ["Select a human-approved performance or story moment that expresses the artist's positioning; no master-derived edit candidate is available."];
   const pitchHooks = [
-    dspLinkSupplied
-      ? "Re-pitch the confirmed catalogue entry in the selected primary lane ("+primary+") using current provider eligibility, documented prior outcomes and a concise sonic description."
-      : "Prepare an eligible pre-release DSP pitch for the proposed primary lane ("+primary+") using confirmed recording identity, delivery date and a concise sonic description.",
-    ...(moodTags.length ? ["Frame mood context as a provisional listening cue ("+moodTags.join(", ")+"), not a listener profile."] : []),
-    ...(tempo !== null ? ["Include the measured "+tempo+" BPM and any confirmed edit/version details in curator notes."] : []),
+    positioningStatement
+      ? "Lead with the artist's approved positioning: " + positioningStatement
+      : "Build the pitch around a verified artist story, a clear audience proposition and a specific reason this release matters now; the positioning statement is not yet supplied.",
+    ...(differentiators.length ? ["Support the pitch with documented differentiators: " + differentiators.join("; ") + "."] : []),
+    "Describe the recording accurately after human listening; do not use signal measurements as audience or market evidence.",
   ];
-  const metadataSources = metadataRecords(evidence);
-  const fields = ["title","artist","isrc","upc","label","releaseDate","album"];
-  const sourceValues = fields.map(field => metadataSources.map(item=>clean(item[field])).filter(Boolean));
-  const comparableFields = sourceValues.filter(values=>values.length>=2);
-  const parity = comparableFields.length
-    ? comparableFields.reduce((total, values) => {
-        const counts = new Map<string, number>();
-        for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-        return total + Math.max(...counts.values()) / values.length * 100;
-      }, 0) / comparableFields.length
-    : 0;
   const kpis: CommercialStrategy["kpis"] = [
-    { metric:"Metadata parity across title/artist/ISRC/UPC/label/release date/album", target:"100% of populated identifiers and release fields agree or have documented edition-level differences", verification:comparableFields.length ? "Compare distributor delivery sheet with each returned DSP/catalogue record; the majority-match parity is "+Math.round(parity)+"% across "+comparableFields.length+" fields with at least two source claims.":"Insufficient cross-source field overlap to calculate parity; reconcile the delivery sheet against at least two independent catalogue records.", status:"verify_source" },
-    { metric:"True-peak delivery headroom", target:"At or below -1.0 dBTP unless the delivery specification states otherwise", verification:peak===null?"Measure final approved master true peak; no value supplied.":"Uploaded-master true peak "+peak.toFixed(1)+" dBFS; compare against distributor/partner delivery specification.", status:peak===null?"actionable":"verify_source" },
-    { metric:"Campaign asset outputs", target:"3 approved short-form edits, 1 clean instrumental if rights/production permit, 1 artwork/metadata pack", verification:"Count completed and approved deliverables in the campaign log; no output count is presumed.", status:"actionable" },
-    { metric:"Partner outreach", target:"10 individually qualified curator/partner pitches with source, date and response logged", verification:"Maintain a dated outreach register; target count is an action plan, not existing reach.", status:"actionable" },
-    { metric:"Streams, listeners and DSP performance telemetry", target:"Log streams, unique listeners, saves, playlist adds and territory data by provider and reporting period", verification:"Await platform-native analytics or distributor statements; no values are inferred from catalogue presence.", status:"awaiting_telemetry" },
+    { metric:"Streams and unique listeners", target:"Establish a dated baseline only when artist-owned or authenticated platform reporting is supplied; never estimate missing counts", verification:"Record provider, metric definition, territory and reporting period. Streams are not unique listeners or proof of conversion.", status:"awaiting_telemetry" },
+    { metric:"Qualified audience engagement", target:"Set a baseline for active listeners, repeat engagement, saves, follows or direct fan actions using the artist's available platform-native/owned data", verification:"Record provider, metric definition, territory and reporting period; do not infer results from audio or catalogue presence.", status:"awaiting_telemetry" },
+    { metric:"Campaign asset outputs", target:"Prepare a rights-cleared artist story, visual identity pack and a small set of platform-native content assets matched to the campaign objective", verification:"Count completed and approved deliverables in the campaign log; no output count is presumed.", status:"actionable" },
+    { metric:"Qualified partner outreach", target:"Build a researched shortlist of relevant curators, media, creators, live and commercial partners; contact only where artist fit and rights are clear", verification:"Maintain a dated outreach register with source, rationale, deliverable, terms and response; target list is not existing interest.", status:"actionable" },
+    { metric:"Audience and territory learning", target:"Test one or two priority audience/territory hypotheses against comparable, dated engagement or ticketing evidence", verification:"Use artist-owned or platform-native reporting with provider, metric and period; keep unsupported territories as research hypotheses.", status:"awaiting_telemetry" },
   ];
-  if (loudness !== null || lra !== null) kpis.push({metric:"Master loudness / dynamics reference",target:"Compare against the intended platform, format and creative brief; no universal loudness target asserted",verification:"Uploaded master: "+(loudness===null?"LUFS unavailable":loudness.toFixed(1)+" LUFS")+(lra===null?"":"; LRA "+lra.toFixed(1)+" LU"),status:"verify_source"});
   const syncBlocked = fit.sync.status === "blocked";
   return {
     marketVerdict:"PROPOSED",releaseDateVerdict,releaseLifecycle:lifecycle,
-    primaryLane:{label:primary,rationale:"Proposed from supplied genre metadata"+(tempo!==null?", measured "+tempo+" BPM":"")+(moodTags.length?", provisional mood cues "+moodTags.join(", "):"")+(cadence?", heuristic cadence cue "+cadence:"")+". Validate with human listening and response data.",verdict:"PROPOSED"},
-    adjacentLanes:adjacent.map(label=>({label,rationale:"Adjacent discovery test only; validate against the full recording, release identity and curator feedback.",verdict:"PROPOSED" as const})),
+    primaryLane:{label:primary,rationale:"Working creative/catalogue lane from supplied genre context only; this is not an artist market position, audience segment or demand claim.",verdict:"PROPOSED"},
+    adjacentLanes:adjacent.map(label=>({label,rationale:"Adjacent creative-lane hypothesis only; validate through artist repertoire, scene research and audience response rather than popularity assumptions.",verdict:"PROPOSED" as const})),
+    artistMarketPositioning:artistPositioning,
     audienceContexts:contexts,shortFormAngles,playlistPitchHooks:pitchHooks,
     partnerFitCriteria:[
       "Partner roster and campaign remit align with the proposed primary/adjacent lanes and the actual release stage.",
@@ -474,14 +478,20 @@ function commercialStrategy(
       "Any playlist, creator, sync or distribution claim is supported by a dated source record and written terms; no placement or reach guarantee is accepted.",
     ],
     industryPractice:[
-      "Prioritize identifier and rights hygiene before royalty-bearing distribution, playlist pitching or licensing outreach.",
-      "Use a small, individually qualified pitch batch with approved assets and logged responses; expand only after evidence of relevant partner engagement.",
-      "Separate catalogue availability from performance: record streams, saves, listeners and territory metrics only from authenticated DSP/distributor reporting.",
+      "Define the artist proposition before tactics: story, repertoire, point of view, cultural context, intended audience and credible differentiators; use comparable artists to test positioning, not to imply equal popularity.",
+      "Separate observed audience segments from hypotheses. Use authenticated artist-owned or platform-native analytics, CRM, ticketing and direct-to-fan evidence; match each segment to a channel and action.",
+      "Research territories through dated listener, engagement, ticketing or sales evidence plus local scene, language, media, radio, DSP, creator and live infrastructure; do not rank markets from genre popularity or artist location alone.",
+      "Plan coordinated pre-release, release-window and post-release activity around a measurable objective, approved assets, named owners, dependencies and confirmed resources; release day is one milestone, not the end of the campaign.",
+      "Use accurate, artist-specific DSP pitches through official tools and current submission windows. Include the artist/release story, collaborators, cultural context and planned promotion; never promise or pay for editorial placement.",
+      "Build platform-native content pillars around performance, artist story, creative process, community and collaborations; adapt formats to each platform and measure meaningful engagement rather than reach alone.",
+      "Prioritize identifier, master/composition rights, splits, sample clearance and written terms before royalty-bearing distribution, playlist pitching, sync or partnership outreach.",
+      "Set a dated baseline and define each KPI, provider, metric definition, territory, reporting window and decision threshold before activation. Streams, unique listeners, saves, playlist adds, follows, ticket actions and revenue are distinct outcomes.",
+      "Use a small, individually qualified pitch and partner batch with approved assets and logged responses; expand only after evidence of relevant engagement. Catalogue availability is not proof of performance or demand.",
     ],
     syncFit:{status:syncBlocked?"BLOCKED":"REVIEW_REQUIRED",rationale:fit.sync.reason+" Audio and catalogue descriptors do not constitute a sync match or rights clearance."},
-    readinessActions,
+    catalogueAndRightsGates,
     kpis,
-    limitations:["No stream, listener, chart, revenue, conversion or campaign-success values are generated from ISRC or catalogue matches.","Sonic mood, cadence and energy cues are provisional signal descriptors; they are not demographic or audience measurements.","Marketing lifecycle is selected by submitted DSP-link presence (POST_RELEASE when supplied; PRE_RELEASE when absent); release-date review qualifies date claims but never overrides that branch.","MusicBrainz catalogue details are internal evaluation evidence only until commercial-use and retention permissions are confirmed."],
+    limitations:["Artist market positioning, audience segmentation and territory priorities must come from artist context, market research and attributable audience evidence, not audio measurements or catalogue reconciliation.","Audio-derived mood, cadence, tempo, key and excerpt cues are confined to creative description and human-reviewed content editing; they are not audience, demand or commercial evidence.","Marketing lifecycle is selected by submitted DSP-link presence (POST_RELEASE when supplied; PRE_RELEASE when absent); release-date review qualifies date claims but never overrides that branch.","Catalogue identity and metadata checks create operational delivery/pitching dependencies only; they do not constitute market positioning or audience evidence.","No stream, listener, chart, revenue, conversion or campaign-success values are generated from ISRC or catalogue matches."],
   };
 }
 function recordsHaveField(evidence: Record<string, unknown>, field: string): boolean {
