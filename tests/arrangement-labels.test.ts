@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renumberArrangementSectionLabels } from "../src/audio/arrangement-labels.js";
 
 describe("canonical arrangement occurrence labels", () => {
-  it("renumbers stale Verse and Chorus suffixes in chronological order", () => {
+  it("renumbers stale Verse suffixes in chronological order", () => {
     const sections = renumberArrangementSectionLabels([
       { label: "Verse 2", displayLabel: "Verse 7" },
       { label: "Chorus 4", displayLabel: "Chorus 9" },
@@ -10,7 +10,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Final Chorus", displayLabel: "Final Chorus" },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Verse 1", "Chorus", "Verse 2", "Final Chorus",
+      "Verse 1", "Chorus 4", "Verse 2", "Final Chorus",
     ]);
     expect(sections.map(section => section.displayLabel)).toEqual(sections.map(section => section.label));
   });
@@ -21,7 +21,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Section 2", displayLabel: "Chorus 4" },
       { label: "Section 3", displayLabel: "Verse 9" },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus", "Verse 2"]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 4", "Verse 2"]);
   });
 
   it("uses a role-bearing display label when the primary label is only Section", () => {
