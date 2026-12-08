@@ -5,6 +5,7 @@ import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, dr
 import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../chart-reconciliation.js";
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
+import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
@@ -1529,6 +1530,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const releaseDateStatus=str(strategy.releaseDateVerdict,"UNDETERMINED")==="DETERMINED"
   ?"supported by supplied catalogue evidence":"still requires independent confirmation";
  const primary=rec(strategy.primaryLane),primaryLabel=str(primary.label,"Unclassified creative lane");
+ const adjacent=arr(strategy.adjacentLanes).map(value=>str(rec(value).label,"")).filter(Boolean).slice(0,2);
  const positioningSummary=buildPositioningLines(input).slice(0,2).join(" ");
  const artist=rec(strategy.artistMarketPositioning);
  const positioningStatus=str(artist.status,"not_supplied");
@@ -1570,7 +1572,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  }).filter(Boolean);
  const lines=[
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+". Marketability and campaign performance are not scored without attributable telemetry.",
-  positioningSummary||("Creative lane to research: "+primaryLabel+". This is a repertoire/genre hypothesis, not a demand claim."),
+  positioningSummary||("Creative lane to research: "+primaryLabel+(adjacent.length?" · adjacent: "+adjacent.join(", "):"")+". This is a repertoire/genre hypothesis, not a demand claim."),
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
   territoryLine+" "+playlistLine,
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
