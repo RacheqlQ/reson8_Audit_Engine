@@ -294,7 +294,7 @@ function buildSmartActions(
       specific: postRelease && marketing.identityConfidence !== "MATCHED"
         ? "Do not activate or scale external pitching, cutdowns or partner outreach until recording identity, release version, genre lane and human listening review are complete; continue only low-risk audience and positioning research."
         : "Review campaign and audience evidence, refine the artist proposition and channel mix, deepen the strongest fan/community relationships, and pursue only the partner or territory opportunities supported by the results.",
-      measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Keep missing metrics unavailable.",
+      measurable: "Deliver a post-campaign review covering audience growth and engagement by source, content performance, partner responses, territory evidence, rights/asset status and the next-cycle decisions. Record a final go / hold decision before expanding any external activity; keep missing metrics unavailable.",
       achievable: "Use platform-native analytics, artist-owned records and documented partner responses; do not estimate missing results or assume commercial conversion.",
       relevant: "Turns campaign learning into a repeatable artist-development and market-entry plan, with decisions tied to observed audience behaviour and the artist's goals.",
       timeBound: "Document the next-cycle strategy, owners and evidence gaps by day 90."
