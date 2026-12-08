@@ -1008,9 +1008,9 @@ describe("v2 evidence-led commercial strategy separation", () => {
     expect(commercialLines.join(" ")).toContain("Afro-fusion");
     expect(commercialLines.join(" ")).toContain("Territory ranking withheld");
     expect(commercialLines.join(" ")).toContain("sync");
-    expect(commercialLines.join(" ")).not.toMatch(/\\b(?:BPM|LUFS|RMS|dBFS)\\b|spectral|vocal activity/i);
+    expect(commercialLines.join(" ")).not.toMatch(/\b(?:BPM|LUFS|RMS|dBFS)\b|spectral|vocal activity/i);
     expect(commercialLines.join(" ")).not.toContain("100%");
-    expect(commercialLines.join(" ")).not.toMatch(/streams:\\s*\\d+|listeners:\\s*\\d+|revenue:\\s*\\$?\\d+/i);
+    expect(commercialLines.join(" ")).not.toMatch(/streams:\s*\d+|listeners:\s*\d+|revenue:\s*\$?\d+/i);
     expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
     expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Audio findings and listening notes");
     const sample = await generateAuditReportV2(input, "sample");
