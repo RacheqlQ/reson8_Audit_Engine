@@ -581,6 +581,21 @@ describe("arrangement section normalization", () => {
       && (index === 0 || Number(section.startSeconds) >= Number(sections[index - 1]!.endSeconds))
     )).toBe(true);
   });
+
+  it("renumbers verse and chorus occurrences from the first chronological occurrence", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 8, provisional: true, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 8, endSeconds: 24, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 3", startSeconds: 24, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      { label: "Verse 7", startSeconds: 40, endSeconds: 56, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 8", startSeconds: 56, endSeconds: 72, provisional: true, ...testSectionEvidence },
+      { label: "Verse 9", startSeconds: 72, endSeconds: 88, provisional: true, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 88, endSeconds: 104, provisional: true, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Final Chorus",
+    ]);
+  });
 });
 
 import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
