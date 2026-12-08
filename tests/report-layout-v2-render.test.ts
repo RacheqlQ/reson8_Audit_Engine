@@ -1005,6 +1005,21 @@ describe("canonical arrangement labels in the report adapter", () => {
   });
 });
 
+describe("report domain separation", () => {
+  it("keeps creative A&R, market strategy and catalogue context in distinct answer groups", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const creative = reportV2Render.buildAandRCreativeLines(input).join(" ");
+    const market = reportV2Render.buildMarketStrategyAnswerLines(input).join(" ");
+    const catalogue = reportV2Render.buildCatalogueAnswerLines(input).join(" ");
+    expect(creative).toMatch(/Sonic and groove assessment|Arrangement development assessment|Production craft assessment/);
+    expect(creative).not.toMatch(/\\b\\d{2,3}\\s*BPM\\b|\\bLUFS\\b|\\bRMS\\b|release date|playlist|territory|campaign budget/i);
+    expect(market).toMatch(/Creative lane|Audience and territory|Campaign strategy|Next market decision/);
+    expect(market).not.toMatch(/\\b\\d{2,3}\\s*BPM\\b|\\bLUFS\\b|\\bRMS\\b|dBFS|spectral centroid/i);
+    expect(catalogue).toMatch(/Release context/);
+    expect(catalogue).not.toMatch(/\\b\\d{2,3}\\s*BPM\\b|\\bLUFS\\b|\\bRMS\\b|dBFS/i);
+  });
+});
+
 describe("v2 evidence-led commercial strategy separation", () => {
   it("renders only supported business evidence and keeps signal measurements out of commercial strategy", async () => {
     const input = structuredClone(fullAudioFixture) as any;
