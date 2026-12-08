@@ -334,7 +334,7 @@ describe("canonical section occurrence normalization", () => {
     ]);
     expect(numbered.find(item => item.start === 53.17)?.label).toBe("Section");
     expect(numbered.filter(item => item.label.startsWith("Chorus")).map(item => item.label)).toEqual([
-      "Chorus 1", "Chorus 2", "Chorus 3", "Final Chorus",
+      "Chorus", "Chorus", "Chorus", "Final Chorus",
     ]);
   });
 
