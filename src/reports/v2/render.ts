@@ -2022,7 +2022,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    "Select an excerpt only after a human listening review confirms the hook and its timestamps.",
    "Document source-backed artwork, credits and release metadata before proposing catalogue presentation changes."
   ],
-  pitchingAngles:["Do not issue track-specific pitches until recording identity, release version, genre lane and a human-reviewed excerpt are approved."],
+  pitchingAngles:["After identity and hook review, adapt verified artist/title context to this playlist archetype."],
   playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(value=>value&&!/quincy jones|thriller|human nature/i.test(value)).slice(0,3),
   industryPractice:"Last.fm community tags may be reviewed as qualitative discovery context only after the recording identity is matched; they are not evidence of streams, listeners or commercial performance. Verify current platform submission guidance and eligibility before pitching."
  };
