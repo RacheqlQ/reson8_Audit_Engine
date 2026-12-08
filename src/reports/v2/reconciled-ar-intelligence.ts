@@ -258,9 +258,12 @@ function buildSmartActions(
   return [
     {
       window: "Days 1–14",
-      specific: positioning
+      specific: (positioning
         ? "Validate the supplied artist proposition against repertoire, artist goals, audience evidence and the competitive scene; sharpen the differentiators and agree the campaign objective."
-        : "Develop the artist proposition from the artist's story, repertoire, point of view, career goals and cultural/scene context; define primary and secondary audience hypotheses before choosing campaign tactics." + (goals.length ? " Align the proposition to these stated goals: " + goals.join("; ") + "." : ""),
+        : "Develop the artist proposition from the artist's story, repertoire, point of view, career goals and cultural/scene context; define primary and secondary audience hypotheses before choosing campaign tactics.")
+        + (audienceSegments.length ? " Validate these audience segments and their evidence status: " + audienceSegments.join("; ") + "." : "")
+        + (differentiators.length ? " Test these proposed differentiators against researched peers: " + differentiators.join("; ") + "." : "")
+        + (goals.length ? " Align the proposition to these stated goals: " + goals.join("; ") + "." : ""),
       measurable: "Produce one approved positioning statement, 2–3 audience segments labelled observed or hypothesis, 3–5 researched comparables with a reason for each comparison, and one measurable campaign objective.",
       achievable: resources,
       relevant: "Creates the strategic foundation for channel, content, press, DSP and partnership choices instead of deriving a market position from audio measurements or catalogue fields.",
