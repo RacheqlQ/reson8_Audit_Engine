@@ -205,8 +205,8 @@ describe("GroqClient section groups",()=>{
   expect(result.strengths).toHaveLength(3);
  });
  it("gives Gemini a larger fallback window while the shared stage deadline remains authoritative",()=>{
-  expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(11*60_000);
-  expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(9*60_000);
+  expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6*60_000);
+  expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(8*60_000);
   expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBeGreaterThan(3*60_000);
   expect(OLLAMA_ASSESSMENT_TIMEOUT_MS).toBe(2*60_000);
   // Provider windows are per-provider ceilings, not additive stage allowances.
