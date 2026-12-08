@@ -786,7 +786,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const rhythm=rec(audio.rhythmFeatures);
  const beatTimes=arr(rhythm.beatTimesSeconds);
  const beatGridAvailable=String(rhythm.beatGridStatus??"").toLowerCase()==="tentative"&&beatTimes.filter(finite).length>=4;
- const canonicalTransitions=arrangementTransitionsFrom(vocalPage);
+ const canonicalTransitions=arrangementTransitionsFrom(vocalPage).map(value=>rec(value));
  const transitionAt=(section:{startSeconds:number})=>canonicalTransitions.find(transition=>
   finite(transition.timestampSeconds)&&Math.abs(Number(transition.timestampSeconds)-section.startSeconds)<=1.5
  );
@@ -798,7 +798,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   const previousRole=previous?roleFor(previous.label):"";
   const nextRole=next?roleFor(next.label):"";
   const transition=transitionAt(section);
-  const novelty=finite(transition?.noveltyScore)?Number(transition!.noveltyScore):null;
+  const novelty=finite(transition?.noveltyScore)?Number(transition.noveltyScore):null;
   const noveltyAlreadyStrong=novelty!==null&&novelty>=.6;
   const timingNote=beatGridAvailable
    ?" Align the pickup to the tentative beat grid, then confirm the phrase boundary by listening."
