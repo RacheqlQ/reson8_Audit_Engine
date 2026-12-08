@@ -1810,8 +1810,8 @@ describe("proposed arrangement contour visual hierarchy", () => {
     expect(style.labelRows).toBeGreaterThanOrEqual(4);
     expect(style.labelSize).toBeGreaterThanOrEqual(4.8);
     expect(style.surfaceDepth).toBeGreaterThanOrEqual(3);
-    expect(style.meshSamples).toBeLessThanOrEqual(100);
-    expect(style.depthRows).toBeLessThanOrEqual(4);
+    expect(style.meshSamples).toBeGreaterThanOrEqual(120);
+    expect(style.depthRows).toBeGreaterThanOrEqual(6);
   });
 });
 
