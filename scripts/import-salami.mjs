@@ -30,7 +30,7 @@ async function readOptional(file) {
 
 async function main() {
   const root = path.resolve(process.argv[2] ?? "");
-  const output = path.resolve(process.argv[3] ?? "artifacts/salami-import.jsonl");
+  const output = path.resolve(process.argv[3] ?? "fixtures/genre-library/annotations/salami-v2/import.jsonl");
   if (!process.argv[2]) throw new Error("Usage: node scripts/import-salami.mjs <salami-data-public-root> [output.jsonl]");
   const rows = parseCsv(await readFile(path.join(root, "metadata", "metadata.csv"), "utf8"));
   const records = [];
