@@ -205,7 +205,7 @@ function sanitizeAlbumConflictClaims(value:unknown):unknown {
  return value;
 }
 
-function hasVerifiedCommercialMetrics(evidence:Record<string,unknown>|null|undefined):boolean {
+export function hasVerifiedCommercialMetrics(evidence:Record<string,unknown>|null|undefined):boolean {
  if(!evidence)return false;
  const candidates=[evidence.commercialEvidence,evidence.commercialPerformance,evidence.commercialMetrics];
  const metricKeys=["streams","monthlyListeners","listeners","saves","sales","revenue","playlistAdds","conversions","completionRate"];
