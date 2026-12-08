@@ -1340,9 +1340,9 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
 export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
  const intelligence = buildArIntelligence(input);
  const labels = [
-  "1. Sonic/groove identity: ", "2. Hook/arrangement arc: ", "3. Mix/master readiness: ",
-  "4. Primary/adjacent lanes: ", "5. Audience/territories: ", "6. Catalogue/release status: ",
-  "7. Marketing/rollout: ", "8. Next decision trigger: "
+  "AUDIO · 1. Sonic/groove: ", "2. Arrangement: ", "3. Mix/master: ",
+  "MARKET · 4. Creative lane: ", "5. Audience/territory: ", "CATALOGUE · 6. Release context: ",
+  "7. Campaign strategy: ", "8. Next market decision: "
  ];
  return intelligence.answers.map((item,index) => {
   let answer=item.answer.replace(/\s+/g," ").trim();
