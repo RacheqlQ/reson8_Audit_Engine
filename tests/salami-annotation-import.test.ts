@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { parseSalamiAnnotation, parseSalamiMetadataCsv, buildSalamiImportRecord } from "../src/audio/salami-annotation-import.js";
+
+describe("SALAMI annotation import", () => {
+  it("preserves timestamps, case-coded hierarchy, semantic labels and raw event text", () => {
+    const parsed = parseSalamiAnnotation([
+      "0.000000000\\tSilence",
+      "0.223492063\\tA, a, Intro",
+      "53.162222222\\tB, c, Verse, (voice",
+      "66.339727891\\tc",
+      "79.588526077\\td, voice)",
+      "92.820453514\\tC, b', Interlude",
+      "314.269342403\\tEnd",
+    ].join("\\n"), 314);
+    expect(parsed.events).toHaveLength(7);
+    expect(parsed.events[1]).toMatchObject({
+      timestampSeconds: 0.223492063,
+      hierarchyCodes: ["A", "a"],
+      semanticLabels: ["Intro"],
+      rawPayload: "A, a, Intro",
+    });
+    expect(parsed.events[2]?.semanticLabels).toEqual(["Verse"]);
+    expect(parsed.events[2]?.rawPayload).toContain("(voice");
+    expect(parsed.events[3]?.hierarchyCodes).toEqual(["c"]);
+    expect(parsed.events[5]?.semanticLabels).toEqual(["Interlude"]);
+  });
+
+  it("rejects malformed, non-finite, negative and out-of-duration timestamps", () => {
+    expect(() => parseSalamiAnnotation("not-a-time\\tVerse", 100)).toThrow(/timestamp/i);
+    expect(() => parseSalamiAnnotation("-1\\tVerse", 100)).toThrow(/timestamp/i);
+    expect(() => parseSalamiAnnotation("101\\tVerse", 100)).toThrow(/duration/i);
+    expect(() => parseSalamiAnnotation("NaN\\tVerse", 100)).toThrow(/timestamp/i);
+  });
+
+  it("parses quoted metadata CSV fields without splitting embedded commas", () => {
+    const rows = parseSalamiMetadataCsv('SONG_ID,SONG_TITLE,ARTIST,GENRE,SONG_DURATION\\n10,"How Beautiful You Are","The Cure","Alternative_Pop___Rock",314');
+    expect(rows).toEqual([{
+      songId: "10", title: "How Beautiful You Are", artist: "The Cure",
+      genre: "Alternative_Pop___Rock", durationSeconds: 314,
+    }]);
+  });
+
+  it("keeps annotators independent and blocks any claim of human-approved ground truth", () => {
+    const record = buildSalamiImportRecord({
+      metadata: { songId: "10", title: "How Beautiful You Are", artist: "The Cure", genre: "Alternative_Pop___Rock", durationSeconds: 314 },
+      annotations: {
+        textfile1: parseSalamiAnnotation("0\\tIntro\\n10\\tVerse\\n20\\tChorus", 314),
+        textfile2: parseSalamiAnnotation("0\\tIntro\\n12\\tBridge\\n22\\tChorus", 314),
+      },
+    });
+    expect(record.annotators).toHaveLength(2);
+    expect(record.annotators[0]?.events[1]?.semanticLabels).toEqual(["Verse"]);
+    expect(record.annotators[1]?.events[1]?.semanticLabels).toEqual(["Bridge"]);
+    expect(record.review.status).toBe("unreviewed");
+    expect(record.evaluation.eligibleForStrictBenchmark).toBe(false);
+    expect(record.audio.rightsStatus).toBe("separate_and_unverified");
+  });
+});
