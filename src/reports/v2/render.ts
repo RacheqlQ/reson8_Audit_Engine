@@ -2129,7 +2129,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
-    paragraph("Industry practice",str(promotion.industryPractice,"Verify current platform submission guidance and eligibility before pitching."))
+    paragraph("Catalogue identity coverage · Industry practice",[
+      buildRecordingIdentityCoverageLine(input),
+      buildCampaignIdentityDisclosure(input),
+      str(promotion.industryPractice,"Verify current platform submission guidance and eligibility before pitching.")
+    ].filter(Boolean).join(" "))
    ],lines:[...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
