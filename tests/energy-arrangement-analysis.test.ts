@@ -315,7 +315,7 @@ describe("canonical section occurrence normalization", () => {
       section(197.79, 215.39, "Bridge", 4, 0.5, 0.8),
       section(215.39, 237.22, "Final Chorus", 1, 0.867, 0.8),
       section(237.22, 247.59, "Outro", 2, 0.2, 0.8),
-    ]);
+    ];
     const merged = normalizePreChorusSequence(mergeAdjacentSameRoleFragments(measured));
     const numbered = renumberArrangementSectionLabels(merged.map(item => ({ ...item, label: item.role })));
     expect(numbered.filter(item => item.label.startsWith("Verse")).map(item => item.label)).toEqual([
