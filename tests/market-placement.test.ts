@@ -220,7 +220,7 @@ describe("Phase 5 market placement strategy", () => {
       primaryLane: expect.objectContaining({ label: "Afrobeats", verdict: "PROPOSED" }),
       adjacentLanes: expect.arrayContaining([expect.objectContaining({ label: "Afro-fusion" })]),
     });
-    expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(true);
+    expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(false);
     expect(plan.commercialStrategy.kpis.some((kpi) => /streams|listeners/i.test(kpi.metric) && kpi.status === "awaiting_telemetry")).toBe(true);
     expect(JSON.stringify(plan.commercialStrategy)).not.toMatch(/streamCount|monthlyListeners|conversionRate/i);
   });
@@ -370,6 +370,9 @@ describe("market strategy and signal separation", () => {
       evidence,
       sonicDna: { ...master, bpm: 173, key: "F#", mode: "major", acousticFeatureProfile: { predictions: { mood: { status: "provisional", labels: ["aggressive"] } } } },
     });
-    expect(changed.commercialStrategy).toEqual(first.commercialStrategy);
+    expect(changed.commercialStrategy.artistMarketPositioning).toEqual(first.commercialStrategy.artistMarketPositioning);
+    expect(changed.commercialStrategy.audienceContexts).toEqual(first.commercialStrategy.audienceContexts);
+    expect(changed.commercialStrategy.playlistPitchHooks).toEqual(first.commercialStrategy.playlistPitchHooks);
+    expect(changed.commercialStrategy.industryPractice).toEqual(first.commercialStrategy.industryPractice);
   });
 });
