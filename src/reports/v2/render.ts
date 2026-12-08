@@ -6,7 +6,7 @@ import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../cha
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
-import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
+import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
@@ -1576,7 +1576,11 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
 
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
- if(!Object.keys(strategy).length)return [];
+ if(!Object.keys(strategy).length){
+  return hasVerifiedCommercialMetrics(rec(input.evidence))
+   ?["Source-attributed commercial metrics were supplied; assess them only within their named provider and reporting period."]
+   :["Marketability and campaign performance are not scored without attributable telemetry."];
+ }
  const lifecycle=str(strategy.releaseLifecycle,"PRE_RELEASE").replace(/_/g," ");
  const releaseDateStatus=str(strategy.releaseDateVerdict,"UNDETERMINED")==="DETERMINED"
   ?"supported by supplied catalogue evidence":"still requires independent confirmation";
