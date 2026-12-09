@@ -1132,7 +1132,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const legendY=originY-42;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:C.page8Measured});
  page.drawText("01  UPLOADED MASTER",{x:x+12,y:legendY+1,size:5.3,font:fonts.bold,color:C.page8Measured});
- page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.page8Proposed,opacity:hasProposed?.96:.28,borderColor:C.page8Proposed,borderWidth:.5});
+ page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.page8Proposed,opacity:hasProposed ? 0.96 : 0.28,borderColor:C.page8Proposed,borderWidth:.5});
  page.drawText(hasProposed?"02  PROPOSED EDITORIAL ARC":"02  PROPOSED ARC · NOT DRAWN",{x:x+167,y:legendY+1,size:5.1,font:fonts.bold,color:hasProposed?C.page8Proposed:C.muted});
  page.drawCircle({x:x+324,y:legendY+2.5,size:2.7,color:C.gold});
  page.drawText("03  ENERGY CONTINUITY",{x:x+333,y:legendY+1,size:5.3,font:fonts.bold,color:C.gold});
