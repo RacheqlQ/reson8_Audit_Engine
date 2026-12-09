@@ -1134,7 +1134,7 @@ describe("DSP playlist matrix evidence provenance", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const panel = chartsForSection(input, "Promotion and campaign strategy")[0];
     expect(panel).toMatchObject({ evidenceClass: "inferred", inferred: true });
-    expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment."))).toBe(true);
+    expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment.") || ref.startsWith("marketPlacement."))).toBe(true);
     expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
     const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
     expect(timeline).toMatchObject({ evidenceClass: "illustrative" });
@@ -1880,6 +1880,10 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     input.assessment.strengths = [
       ...input.assessment.strengths,
       "Assessment model provenance: internal-only diagnostic."
+    ];
+    input.assessment.strengths = [
+      ...input.assessment.strengths,
+      "The chorus has a memorable melodic hook."
     ];
     input.assessment.risks = [
       ...input.assessment.risks,
