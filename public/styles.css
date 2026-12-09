@@ -239,3 +239,78 @@ h3 { font-size:16px; }
 .assessment-diagnostics p { margin: 6px 0 10px; }
 .assessment-diagnostics ol { margin: 0; padding-left: 18px; }
 .assessment-diagnostics li { margin: 7px 0; }
+
+
+/* Compact disclosures for the result panel: playback stays outside the collapsed tools. */
+.listening-review-details,
+.assessment-diagnostics-disclosure {
+  border: 1px solid var(--line-strong, #343c45);
+  border-radius: 10px;
+  background: var(--panel-2, #12161b);
+  overflow: clip;
+}
+.listening-review-details { margin-top: 10px; }
+.listening-review-details > summary,
+.assessment-diagnostics-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 11px 13px;
+  color: var(--text, #f2f4f5);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .02em;
+  cursor: pointer;
+  list-style: none;
+}
+.listening-review-details > summary::-webkit-details-marker,
+.assessment-diagnostics-disclosure > summary::-webkit-details-marker { display: none; }
+.listening-review-details > summary::after,
+.assessment-diagnostics-disclosure > summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  color: var(--accent, #d9ff4f);
+  font: 700 17px/1 ui-monospace, monospace;
+}
+.listening-review-details[open] > summary::after,
+.assessment-diagnostics-disclosure[open] > summary::after { content: "−"; }
+.listening-review-details > summary:focus-visible,
+.assessment-diagnostics-disclosure > summary:focus-visible {
+  outline: 2px solid var(--accent, #d9ff4f);
+  outline-offset: -3px;
+}
+.details-hint {
+  margin-left: auto;
+  color: var(--muted-2, #626c77);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: right;
+}
+.listening-review-details-content {
+  padding: 0 13px 14px;
+  border-top: 1px solid var(--line, #262c33);
+}
+.listening-review-details-content .listening-review-intro { margin-top: 12px; }
+.listening-review-details-content .listening-waveform { margin-top: 5px; }
+.assessment-diagnostics-disclosure { margin: 18px 0; }
+.assessment-diagnostics-disclosure > summary { min-height: 40px; }
+.assessment-diagnostics-disclosure .assessment-diagnostics {
+  margin: 0;
+  padding: 12px 13px 14px;
+  border: 0;
+  border-top: 1px solid var(--line, #262c33);
+  border-radius: 0;
+  background: transparent;
+}
+@media (max-width: 620px) {
+  .listening-review-details > summary,
+  .assessment-diagnostics-disclosure > summary { align-items: flex-start; }
+  .details-hint { max-width: 48%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .listening-review-details > summary,
+  .assessment-diagnostics-disclosure > summary { scroll-behavior: auto; }
+}

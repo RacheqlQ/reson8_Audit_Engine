@@ -131,26 +131,34 @@
               <div><span>STATUS</span><strong class="queued" id="auditStatus">QUEUED</strong></div>
             </div>
             <p id="resultMessage">Your recording is now in the processing queue. Recognition, measurement and reconciliation run as separate evidence stages.</p>
-            <section class="listening-review hidden" id="listeningReviewPanel" aria-labelledby="listeningReviewTitle">
-              <div class="listening-review-heading"><div><p class="kicker">HUMAN + SYSTEM REVIEW</p><h3 id="listeningReviewTitle">Listen to the uploaded master</h3></div><span id="listeningReviewState" role="status">Review available</span></div>
-              <p class="listening-review-intro">Listen to the exact uploaded file alongside the analysis. Add timestamped confirmations, corrections or rejections. Your decisions are stored separately from the original measurements and included in a new report revision.</p>
+            <section class="listening-review hidden" id="listeningReviewPanel" aria-label="Uploaded master playback and optional listening review">
               <audio id="reviewPlayer" controls preload="metadata" aria-label="Uploaded master audio playback"></audio>
-              <canvas id="listeningWaveform" class="listening-waveform" role="img" aria-label="Waveform timeline. Select a point to seek."></canvas>
-              <p id="waveformStatus" class="waveform-status">Waveform will be generated from the uploaded master.</p>
-              <div class="listening-review-form">
-                <label for="reviewTime">Timestamp (seconds)</label><div class="review-time-row"><input id="reviewTime" type="number" min="0" step="0.01" placeholder="0.00"><button class="ghost-btn" id="useCurrentTime" type="button">Use playback time</button></div>
-                <label for="reviewCategory">What are you reviewing?</label><select id="reviewCategory"><option value="vocal">Vocal / voice presence</option><option value="key">Tonal centre / key</option><option value="tempo">Tempo / pulse</option><option value="section">Arrangement section</option><option value="transition">Section transition</option><option value="mix">Mix / production detail</option><option value="other">Other listening observation</option></select>
-                <label for="reviewDecision">Your decision</label><select id="reviewDecision"><option value="confirm">Confirm the system reading</option><option value="correct">Correct the system reading</option><option value="reject">Reject the system reading</option></select>
-                <label for="reviewAutomatedLabel">System label (if applicable)</label><input id="reviewAutomatedLabel" type="text" maxlength="100" placeholder="e.g. instrumental texture">
-                <label for="reviewCorrectedLabel">Your corrected label</label><input id="reviewCorrectedLabel" type="text" maxlength="100" placeholder="Required when correcting">
-                <label for="reviewNote">Listening note</label><textarea id="reviewNote" rows="2" maxlength="500" placeholder="Describe what you hear at this point in the recording"></textarea>
-                <button class="ghost-btn" id="addReviewDecision" type="button">Add timestamped marker</button>
-              </div>
-              <ol class="listening-review-decisions" id="listeningReviewDecisions" aria-live="polite"></ol>
-              <label for="reviewOverallNotes">Overall listening notes</label><textarea id="reviewOverallNotes" rows="3" maxlength="1500" placeholder="Summarise any important differences between the automated analysis and your listening."></textarea>
-              <button class="primary-btn" id="saveListeningReview" type="button" disabled>Save review + regenerate reports</button><p id="listeningReviewMessage" role="status"></p>
+              <details class="listening-review-details" id="listeningReviewDetails">
+                <summary><span>Open listening review tools</span><span class="details-hint">Waveform · timestamp markers · labels · notes</span></summary>
+                <div class="listening-review-details-content">
+                  <div class="listening-review-heading"><div><p class="kicker">HUMAN + SYSTEM REVIEW</p><h3 id="listeningReviewTitle">Listen to the uploaded master</h3></div><span id="listeningReviewState" role="status">Playback ready · review tools collapsed</span></div>
+                  <p class="listening-review-intro">Listen to the exact uploaded file alongside the analysis. Add timestamped confirmations, corrections or rejections. Your decisions are stored separately from the original measurements and included in a new report revision.</p>
+                  <canvas id="listeningWaveform" class="listening-waveform" role="img" aria-label="Waveform timeline. Select a point to seek."></canvas>
+                  <p id="waveformStatus" class="waveform-status">Waveform will be generated from the uploaded master.</p>
+                  <div class="listening-review-form">
+                    <label for="reviewTime">Timestamp (seconds)</label><div class="review-time-row"><input id="reviewTime" type="number" min="0" step="0.01" placeholder="0.00"><button class="ghost-btn" id="useCurrentTime" type="button">Use playback time</button></div>
+                    <label for="reviewCategory">What are you reviewing?</label><select id="reviewCategory"><option value="vocal">Vocal / voice presence</option><option value="key">Tonal centre / key</option><option value="tempo">Tempo / pulse</option><option value="section">Arrangement section</option><option value="transition">Section transition</option><option value="mix">Mix / production detail</option><option value="other">Other listening observation</option></select>
+                    <label for="reviewDecision">Your decision</label><select id="reviewDecision"><option value="confirm">Confirm the system reading</option><option value="correct">Correct the system reading</option><option value="reject">Reject the system reading</option></select>
+                    <label for="reviewAutomatedLabel">System label (if applicable)</label><input id="reviewAutomatedLabel" type="text" maxlength="100" placeholder="e.g. instrumental texture">
+                    <label for="reviewCorrectedLabel">Your corrected label</label><input id="reviewCorrectedLabel" type="text" maxlength="100" placeholder="Required when correcting">
+                    <label for="reviewNote">Listening note</label><textarea id="reviewNote" rows="2" maxlength="500" placeholder="Describe what you hear at this point in the recording"></textarea>
+                    <button class="ghost-btn" id="addReviewDecision" type="button">Add timestamped marker</button>
+                  </div>
+                  <ol class="listening-review-decisions" id="listeningReviewDecisions" aria-live="polite"></ol>
+                  <label for="reviewOverallNotes">Overall listening notes</label><textarea id="reviewOverallNotes" rows="3" maxlength="1500" placeholder="Summarise any important differences between the automated analysis and your listening."></textarea>
+                  <button class="primary-btn" id="saveListeningReview" type="button" disabled>Save review + regenerate reports</button><p id="listeningReviewMessage" role="status"></p>
+                </div>
+              </details>
             </section>
-            <div class="assessment-diagnostics hidden" id="assessmentDiagnostics" aria-live="polite" aria-label="Technical assessment diagnostics"></div>
+            <details class="assessment-diagnostics-disclosure hidden" id="assessmentDiagnosticsDetails">
+              <summary><span>Assessment diagnostics</span><span class="details-hint">Section completion · provider attempts</span></summary>
+              <div class="assessment-diagnostics hidden" id="assessmentDiagnostics" aria-live="polite" aria-label="Technical assessment diagnostics"></div>
+            </details>
             <div class="capability-save">
               <p>Your private audit key is shown masked. Reveal it only when needed, or copy it securely. It is held in this page's memory only; closing or reloading the page loses it.</p>
               <div class="access-key-display">

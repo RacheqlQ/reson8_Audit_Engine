@@ -169,12 +169,14 @@ function renderEvidenceChain(progress,currentStepIndex=0){
 }
 function renderAssessmentDiagnostics(payload){
   const panel=document.querySelector("#assessmentDiagnostics");
+  const disclosure=document.querySelector("#assessmentDiagnosticsDetails");
   if(!panel)return;
   const diagnostics=payload.assessmentDiagnostics||{};
   const attempts=Array.isArray(diagnostics.providerAttempts)?diagnostics.providerAttempts:[];
   const completed=Array.isArray(diagnostics.completedSections)?diagnostics.completedSections:[];
   panel.replaceChildren();
-  if(!attempts.length&&!completed.length){panel.classList.add("hidden");return;}
+  if(!attempts.length&&!completed.length){panel.classList.add("hidden");disclosure?.classList.add("hidden");return;}
+  disclosure?.classList.remove("hidden");
   const heading=document.createElement("strong");
   heading.textContent="Assessment diagnostics · "+completed.length+"/9 sections completed";
   panel.appendChild(heading);
@@ -240,7 +242,10 @@ const auditPoller=createAuditPoller({onPayload:applyAuditPayload,onMessage:messa
 async function pollAudit(job,token){await auditPoller.poll(job,token);}
 
 async function submitAudit(){
-  stopPolling();reportAccessToken=null;currentAuditPayload=null;tokenRevealed=false;accessTokenDisplay.textContent="••••••••••••••••••••••••••••••••";revealAccessTokenButton.disabled=true;copyAccessTokenButton.disabled=true;fullReportAccessKey.value="";tokenSaveMessage.textContent="";
+  stopPolling();
+  document.querySelector("#listeningReviewDetails")?.removeAttribute("open");
+  document.querySelector("#assessmentDiagnosticsDetails")?.removeAttribute("open");
+  reportAccessToken=null;currentAuditPayload=null;tokenRevealed=false;accessTokenDisplay.textContent="••••••••••••••••••••••••••••••••";revealAccessTokenButton.disabled=true;copyAccessTokenButton.disabled=true;fullReportAccessKey.value="";tokenSaveMessage.textContent="";
   submit.disabled=true;submit.querySelector("span").textContent="Submitting…";
   try{
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
@@ -316,6 +321,7 @@ async function downloadReport(tier,accessToken=reportAccessToken){
     reportDownloadMessage.textContent=tier+" PDF downloaded successfully.";
   }catch(error){reportDownloadMessage.textContent=error instanceof Error?error.message:"Report retrieval failed.";}
 }
+document.querySelector("#listeningReviewDetails")?.addEventListener("toggle",event=>{if(event.currentTarget.open)requestAnimationFrame(drawReviewWaveform);});
 input.addEventListener("change",()=>input.files?.[0]&&inspect(input.files[0]));removeFile.addEventListener("click",clearFile);detectCatalog.addEventListener("click",previewCatalog);catalogUrl.addEventListener("input",()=>{
   catalogReady=false;setCheck(catalogCheck,"","—");
   const urls=getCatalogUrls();
