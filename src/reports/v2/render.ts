@@ -1817,7 +1817,7 @@ function buildArIntelligence(input: AuditReportInput) {
   });
  }
  const sonicDna={...audio,vocalArrangementAnalysis};
- const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),generatedAt:input.generatedAt});
+ const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),tonalResolution:input.tonalResolution,generatedAt:input.generatedAt});
  const hasCanonicalBandProxy=canonical.status!=="UNAVAILABLE"&&finite(vocalSummary.coverageRatio)&&vocalSummary.coverageRatio>=0&&vocalSummary.coverageRatio<=1;
  if(!hasPersistedVocalCueEvidence(vocalArrangementAnalysis)&&!hasCanonicalBandProxy){
   return {...result,vocalCadence:{...result.vocalCadence,vocalPresencePct:null,vocalMedianF0Hz:null}};
