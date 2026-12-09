@@ -1533,13 +1533,31 @@ function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string
 }
 
 export function buildAandRCreativeLines(input:AuditReportInput):string[]{
- return [
+ const lines=[
   formatAssessmentAnswer(input,0,"Sonic and groove assessment",180),
   formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
   formatAssessmentAnswer(input,2,"Production craft assessment",180),
  ].filter((line):line is string=>Boolean(line));
+ const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
+ if(zeroConfidence){
+  const releaseRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Release date");
+  const releaseGate=releaseRow&&["Conflict","Release variant"].includes(releaseRow.status)
+   ?"resolve the conflicting release dates"
+   :"confirm the distributor release date";
+  const gates=[
+   ...(hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))?["complete a human listening review of the hook, vocal identity and provisional section boundaries"]:["complete a human listening review of the supplied recording"]),
+   releaseGate,
+   "verify rights ownership and approved-master clearance"
+  ];
+  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+  const genreCaveat=genreRow?.value
+   ?" The source-returned "+genreRow.value+" genre tag is a discovery cue only, not a confirmed audience position."
+   :" Do not finalize audience positioning or external pitch copy yet.";
+  lines.push("A&R disposition: Research hold — "+gates.join("; ")+". "+genreCaveat);
+ }
+ return lines;
 }
-
 export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
  const lines=[
   formatAssessmentAnswer(input,3,"Creative lane",170),
@@ -2137,7 +2155,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
-    paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
+    paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input),"No reliable structural signal analysis was available."),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
