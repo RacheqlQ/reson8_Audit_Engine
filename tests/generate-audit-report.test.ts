@@ -44,7 +44,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment={...input.assessment,confidence:0.8,
    strengths:["The chorus has a memorable melodic hook."],
-   risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored."]};
+   risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain."]};
   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
   expect(panel?.rows[0]?.value).toBe(1);
   expect(panel?.rows[1]?.value).toBe(1);
