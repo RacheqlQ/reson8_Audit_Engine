@@ -90,7 +90,7 @@ function assertLeaseActive(deps: AuditProcessorDependencies): void {
 export const AI_ASSESSMENT_STAGE_TIMEOUT_MS = 15 * 60_000;
 export const AUDIT_JOB_DEADLINE_MS = 20 * 60_000;
 
-export type AuditFailureCode = "capacity" | "auth" | "malformed_output" | "timeout" | "provider_unavailable" | "processing_error";
+export type AuditFailureCode = "prompt_budget_exceeded" | "capacity" | "auth" | "malformed_output" | "timeout" | "provider_unavailable" | "processing_error";
 
 export interface AuditStageFailureDiagnostic {
   stage: string;
@@ -179,6 +179,7 @@ export function buildAuditStageFailureDiagnostic(stage: string, error: unknown, 
 
 export function classifyAuditFailure(error: unknown): AuditFailureCode {
   const message = error instanceof Error ? error.message : String(error);
+  if (/preflight_budget|prompt_budget_exceeded|PROVIDER_PROMPT_BUDGET_EXCEEDED|GROQ_PROMPT_BUDGET_EXCEEDED/i.test(message)) return "prompt_budget_exceeded";
   if (/AI_PROVIDERS_UNAVAILABLE|provider unavailable|provider_error|HTTP 402|payment required|insufficient credits|billing required|HTTP 5\d\d|service unavailable|bad gateway|gateway timeout|not configured|fetch failed|ECONNRESET|ENOTFOUND|EHOSTUNREACH/i.test(message)) return "provider_unavailable";
   if (/HTTP 401|HTTP 403|unauthorized|forbidden|authentication/i.test(message)) return "auth";
   if (/preflight_budget|PROVIDER_PROMPT_BUDGET_EXCEEDED|capacity|HTTP 413|HTTP 429|TPD|tokens per day|GROQ_REQUEST_TOO_LARGE/i.test(message)) return "capacity";
@@ -209,6 +210,7 @@ function userSafeFailureMessage(error: unknown): string {
     };
     return messages[stage] ?? "Audit processing: the " + stage.replace(/_/g, " ") + " stage exceeded its time limit. Please retry.";
   }
+  if (/preflight_budget|prompt_budget_exceeded|PROVIDER_PROMPT_BUDGET_EXCEEDED|GROQ_PROMPT_BUDGET_EXCEEDED/i.test(raw)) return "AI assessment: the section context exceeded the provider prompt budget. The audit stopped before report generation; retry after the updated assessment build is available.";
   if (raw === "GROQ_ASSESSMENT_TIMEOUT") return "AI assessment: one provider reached its allocated time limit; the configured fallback chain could not complete the assessment.";
   if (/HTTP 402|payment required|insufficient credits|billing required/i.test(raw)) return "AI assessment: a configured provider rejected the request because its account requires billing or has insufficient credits. The fallback chain was exhausted; retry after provider availability is restored.";
   if (raw.startsWith("Combined audit is missing its uploaded master")) return "Audio intake: the combined audit is missing its uploaded master audio. Upload the master file and retry.";

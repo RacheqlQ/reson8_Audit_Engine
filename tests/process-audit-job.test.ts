@@ -43,6 +43,10 @@ describe("audit failure classification", () => {
     expect(AUDIT_JOB_DEADLINE_MS).toBe(20 * 60_000);
   });
 
+  it("classifies prompt-budget preflight rejection separately from provider capacity exhaustion", () => {
+    expect(classifyAuditFailure(new Error("ASSESSMENT_PROVIDER_CHAIN_FAILED: release prompt_budget_exceeded preflight_budget estimatedInputTokens=8726"))).toBe("prompt_budget_exceeded");
+  });
+
   it("classifies malformed provider JSON as malformed output", () => {
     expect(classifyAuditFailure(new Error("json_validate_failed: Groq evidence-score response failed"))).toBe("malformed_output");
   });
