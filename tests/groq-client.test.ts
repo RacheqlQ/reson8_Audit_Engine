@@ -292,7 +292,7 @@ describe("GroqClient section groups",()=>{
   const catalogMetadata={apple_music:{title:"Track",isrc:"USAAA2600001"},spotify:{artist:"Artist"}};
   const {mock}=fetchMock();
   const client=new GroqClient("test-key","test-model",mock as typeof fetch);
-  await client.assess({evidence:{artist:"Artist",title:"Track"},sonicDna,catalogMetadata});
+  await client.assess({evidence:{artist:"Artist",title:"Track",releaseDate:"1982-11-30",sourceProviders:["musicbrainz","tidal"],fieldProvenance:{releaseDate:{source:"tidal",status:"recognized"}},rightsStatus:{status:"unverified"},releaseStatus:{status:"released",releaseDate:"1982-11-30"}},sonicDna,catalogMetadata});
   const payloads=mock.mock.calls.map(call=>{
    const body=JSON.parse(String(call[1]?.body));
    return JSON.parse(body.messages[1].content);
