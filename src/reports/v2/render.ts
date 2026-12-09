@@ -2110,7 +2110,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    "Document source-backed artwork, credits and release metadata before proposing catalogue presentation changes."
   ],
   pitchingAngles:["After identity and hook review, adapt verified artist/title context to this playlist archetype."],
-  playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(value=>value&&!/quincy jones|thriller|human nature/i.test(value)).slice(0,3),
+  playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(Boolean).slice(0,3),
   industryPractice:"Last.fm community tags may be reviewed as qualitative discovery context only after the recording identity is matched; they are not evidence of streams, listeners or commercial performance. Verify current platform submission guidance and eligibility before pitching."
  };
  const notesContext=buildArNotesDecisionContext(input);
