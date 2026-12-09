@@ -1,0 +1,21 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+
+describe("intake result disclosures", () => {
+  it("keeps the audio player visible while review labels and decisions are collapsed by default", () => {
+    const review = html.match(/<section class="listening-review[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(review).toContain('<audio id="reviewPlayer"');
+    expect(review).toMatch(/<details[^>]*class="[^"]*review-controls-disclosure[^"]*"[^>]*>/);
+    expect(review).toMatch(/<details[^>]*class="[^"]*review-controls-disclosure[^"]*"[^>]*>[\s\S]*?<summary[^>]*>[\s\S]*?<\/summary>[\s\S]*?listening-review-form[\s\S]*?<\/details>/);
+    expect(review).not.toMatch(/<details[^>]*open(?:[ =>])/);
+    expect(review.indexOf('<audio id="reviewPlayer"')).toBeLessThan(review.indexOf('<details'));
+    expect(review).toContain('id="saveListeningReview"');
+  });
+
+  it("keeps technical diagnostics inside a closed disclosure without changing its render target", () => {
+    expect(html).toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*>[\s\S]*?<summary[^>]*>[\s\S]*?<\/summary>[\s\S]*?<div class="assessment-diagnostics hidden" id="assessmentDiagnostics"/);
+    expect(html).not.toMatch(/<details[^>]*class="[^"]*diagnostics-disclosure[^"]*"[^>]*open/);
+  });
+});

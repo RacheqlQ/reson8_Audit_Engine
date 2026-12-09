@@ -174,7 +174,8 @@ function renderAssessmentDiagnostics(payload){
   const attempts=Array.isArray(diagnostics.providerAttempts)?diagnostics.providerAttempts:[];
   const completed=Array.isArray(diagnostics.completedSections)?diagnostics.completedSections:[];
   panel.replaceChildren();
-  if(!attempts.length&&!completed.length){panel.classList.add("hidden");return;}
+  const disclosure=panel.closest("details");
+  if(!attempts.length&&!completed.length){panel.classList.add("hidden");disclosure?.classList.add("hidden");return;}
   const heading=document.createElement("strong");
   heading.textContent="Assessment diagnostics · "+completed.length+"/9 sections completed";
   panel.appendChild(heading);
@@ -210,6 +211,7 @@ function renderAssessmentDiagnostics(payload){
     panel.appendChild(list);
   }
   panel.classList.remove("hidden");
+  disclosure?.classList.remove("hidden");
 }
 function stopPolling(){auditPoller.stop();}
 function applyAuditPayload(payload){
@@ -322,7 +324,7 @@ input.addEventListener("change",()=>input.files?.[0]&&inspect(input.files[0]));r
   const complete=urls.length>0&&urls.every(value=>/^https:\/\/\S+$/i.test(value.trim())||/^\[[^\]]+\]\(https:\/\/[^)\s]+\)$/i.test(value.trim())||/^<https:\/\/[^<>]+>$/i.test(value.trim()));
   if(complete)previewCatalog();else updateSubmit();
 });catalogUrl.addEventListener("blur",previewCatalog);submit.addEventListener("click",submitAudit);
-addReviewDecision.addEventListener("click",addListeningDecision);listeningWaveform.addEventListener("click",event=>{const rect=listeningWaveform.getBoundingClientRect(),duration=waveformDuration||reviewPlayer.duration;if(!Number.isFinite(duration)||duration<=0||rect.width<=0)return;const ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));reviewPlayer.currentTime=ratio*duration;});reviewPlayer.addEventListener("timeupdate",drawReviewWaveform);reviewPlayer.addEventListener("loadedmetadata",drawReviewWaveform);window.addEventListener("resize",drawReviewWaveform);saveListeningReviewButton.addEventListener("click",saveListeningReview);useCurrentTime.addEventListener("click",()=>{if(Number.isFinite(reviewPlayer.currentTime))reviewTime.value=reviewPlayer.currentTime.toFixed(2);});
+addReviewDecision.addEventListener("click",addListeningDecision);document.querySelector(".review-controls-disclosure")?.addEventListener("toggle",event=>{if(event.currentTarget.open)requestAnimationFrame(drawReviewWaveform);});listeningWaveform.addEventListener("click",event=>{const rect=listeningWaveform.getBoundingClientRect(),duration=waveformDuration||reviewPlayer.duration;if(!Number.isFinite(duration)||duration<=0||rect.width<=0)return;const ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));reviewPlayer.currentTime=ratio*duration;});reviewPlayer.addEventListener("timeupdate",drawReviewWaveform);reviewPlayer.addEventListener("loadedmetadata",drawReviewWaveform);window.addEventListener("resize",drawReviewWaveform);saveListeningReviewButton.addEventListener("click",saveListeningReview);useCurrentTime.addEventListener("click",()=>{if(Number.isFinite(reviewPlayer.currentTime))reviewTime.value=reviewPlayer.currentTime.toFixed(2);});
 sampleReportButton.addEventListener("click",()=>downloadReport("sample"));
 revealAccessTokenButton.addEventListener("click",revealAccessToken);
 copyAccessTokenButton.addEventListener("click",copyAccessToken);

@@ -239,3 +239,85 @@ h3 { font-size:16px; }
 .assessment-diagnostics p { margin: 6px 0 10px; }
 .assessment-diagnostics ol { margin: 0; padding-left: 18px; }
 .assessment-diagnostics li { margin: 7px 0; }
+
+/* Result disclosures: native details keeps the playback surface immediately available. */
+.review-controls-disclosure,
+.diagnostics-disclosure {
+  margin-top: 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255,255,255,.018);
+}
+.review-controls-disclosure > summary,
+.diagnostics-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 11px 13px;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .045em;
+  cursor: pointer;
+  list-style: none;
+}
+.review-controls-disclosure > summary::-webkit-details-marker,
+.diagnostics-disclosure > summary::-webkit-details-marker { display: none; }
+.review-controls-disclosure > summary::after,
+.diagnostics-disclosure > summary::after {
+  content: "+";
+  color: var(--accent);
+  font-size: 17px;
+  line-height: 1;
+}
+.review-controls-disclosure[open] > summary::after,
+.diagnostics-disclosure[open] > summary::after { content: "−"; }
+.review-controls-disclosure > summary span,
+.diagnostics-disclosure > summary span {
+  margin-left: auto;
+  color: var(--muted-2);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: right;
+}
+.review-controls-content { padding: 0 13px 14px; }
+.review-controls-content .listening-review-intro { margin-top: 4px; }
+.review-controls-content .listening-waveform { margin-top: 12px; }
+.diagnostics-disclosure { margin-top: 14px; }
+.diagnostics-disclosure .assessment-diagnostics {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.review-controls-disclosure > summary:focus-visible,
+.diagnostics-disclosure > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+@media (max-width:620px) {
+  .review-controls-disclosure > summary,
+  .diagnostics-disclosure > summary { align-items: flex-start; flex-wrap: wrap; }
+  .review-controls-disclosure > summary span,
+  .diagnostics-disclosure > summary span { width: 100%; margin-left: 0; text-align: left; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .review-controls-disclosure, .diagnostics-disclosure { scroll-behavior: auto; }
+}
+
+/* The overall-notes controls move into the disclosure content with the marker form. */
+.review-controls-content > label { display:block; margin-top:12px; color:var(--muted-2); font-size:10px; }
+.review-controls-content > textarea {
+  display:block;
+  width:100%;
+  min-width:0;
+  margin:7px 0 12px;
+  padding:9px;
+  border:1px solid var(--line);
+  background:var(--panel);
+  color:var(--text);
+  font:inherit;
+  font-size:11px;
+}
