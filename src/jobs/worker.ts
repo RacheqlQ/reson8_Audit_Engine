@@ -166,9 +166,10 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       const providers = [
         // Keep the complete Groq retry/escalation sequence inside one client so
         // calibrated prompt usage, completion escalation and the TPM wait state
-        // survive until the next dispatch. The six-minute Groq window and eight-minute Gemini fallback window share
-        // the 15-minute assessment-stage envelope, leaving one minute for
-        // provider handoff, final assembly and persistence.
+        // survive until the next dispatch. Each provider window is bounded
+        // (Groq six minutes, Gemini eight minutes) inside the shared 15-minute
+        // assessment-stage deadline. A Gemini 503 exits immediately, allowing
+        // the cached Groq recovery pass to use the remaining stage budget.
         { provider: "groq" as const, model: groqModel, client: groq },
         // Gemini remains the first fallback after Groq exhausts its bounded window.
         { provider: "gemini" as const, model: readiness.find((item) => item.provider === "gemini")?.model ?? "gemini-3.5-flash-lite", client: gemini },
