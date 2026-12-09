@@ -1442,15 +1442,10 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
  const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "Estimated register: "+formattedHz+" Hz ("+note+"). "+"This pitch estimate may include instrumental energy."})():"";
  const activeIntervals=signal.vocalActivityIntervals;
- const sections=normalizeArrangementSections(arrangementSectionsFrom(vocalForCues)).filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED");
- const clippedCount=sections.length?normalizeVocalPhrases(activeIntervals,sections,0.55).length:null;
  const phraseLine=activeIntervals.length
   ?(activeIntervals.length>2?"First two of "+activeIntervals.length+" detected activity intervals: ":"Detected activity intervals: ")+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+"."
   :"";
- const clippingNote=clippedCount!==null&&clippedCount!==activeIntervals.length
-  ?" Page 3 shows "+clippedCount+" spans clipped to provisional section boundaries; this is a display count, not the raw interval count."
-  :"";
- return [activity,register,phraseLine+clippingNote].filter(Boolean).join(" ");
+ return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
  const reason=typeof value==="string"?value.toLowerCase():"";
