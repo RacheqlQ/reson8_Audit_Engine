@@ -2150,10 +2150,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Discovery context","Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.")
    ],lines:[...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
-    paragraph("Signal measurement timestamp (UTC)",buildSignalMeasurementTimestampLine(input)),
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
-      ?(data.sonicAxes?"Uploaded master recording; available measurements are summarized below.":"Uploaded master recording; some audio measurements are unavailable.")
-      :"No uploaded master recording was supplied; audio measurements are unavailable."),
+      ?("Uploaded master; "+buildSignalMeasurementTimestampLine(input))
+      :"No uploaded master recording was supplied; audio measurements and their timestamp are unavailable."),
     paragraph("Tempo and pulse diagnostics",buildTempoDiagnosticLines(input).join(" ")),
     paragraph("Song key and tuning diagnostics",buildKeyDiagnosticLines(input).join(" ")),
     paragraph("Vocal cadence analysis",hasSubmittedMasterAudio(e,sonic)?buildVocalCadenceSummaryLine(input):"No uploaded master was supplied; vocal cadence analysis is unavailable."),
