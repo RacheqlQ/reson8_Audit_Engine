@@ -510,7 +510,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const loudness=[primarySignal,...sub].join(" · ");
  return [
   {label:"TEMPO",value:tempoDisplay,confidence:tempoStatus,provenance},
-  {label:"SONG KEY",value:keyDisplay,confidence:keyStatus,provenance},
+  {label:keyStatus==="CANDIDATE"?"KEY CANDIDATE":"SONG KEY",value:keyDisplay,confidence:keyStatus,provenance},
   {label:"LOUDNESS / SIGNAL",value:loudness,provenance}
  ];
 }
