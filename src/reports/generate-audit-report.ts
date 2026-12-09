@@ -548,8 +548,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const marketStrategy=((i.marketPlacement as Record<string,unknown>|undefined)?.commercialStrategy as Record<string,unknown>|undefined)??{};
   const usable=(value:unknown)=>typeof value==="string"&&value.trim()&&!/^(?:unconfirmed|unclassified|pending|not supplied|not established)/i.test(value.trim());
   const strategyPrimary=(marketStrategy.primaryLane as Record<string,unknown>|undefined)?.label;
-  const sourceGenre=typeof e.genre==="string"?e.genre:"";
-  const primaryLane=[rawPositioning.primaryLane,strategyPrimary,sourceGenre,a.aAndRPositioning.primaryLane].find(usable);
+  const primaryLane=[rawPositioning.primaryLane,strategyPrimary,a.aAndRPositioning.primaryLane].find(usable);
   const rawAdjacent=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes:[];
   const strategyAdjacent=Array.isArray(marketStrategy.adjacentLanes)?marketStrategy.adjacentLanes.map(value=>(value as Record<string,unknown>)?.label):[];
   const adjacentLanes=(rawAdjacent.length?rawAdjacent:strategyAdjacent).filter(usable);
