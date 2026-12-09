@@ -1270,12 +1270,13 @@ function detectorNumber(value: unknown, digits = 3): string | null {
 }
 export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
- const confirmed=verdict.confirmation_status==="CONFIRMED"||isReliableTempo(audio);
+ const canonicalTempo=adaptReportV2(input).tempo;
+ const confirmed=finite(canonicalTempo.value);
  const zeroProminence=!confirmed&&((finite(audio.tempoConfidence)&&audio.tempoConfidence<=0)||(finite(verdict.prominence_score)&&verdict.prominence_score<=0));
  const rawCandidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:
   finite(rhythm.tempoCandidateBpm)?rhythm.tempoCandidateBpm:
   finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(audio.bpm)?audio.bpm:null;
- const candidate=zeroProminence||rawCandidate===null||rawCandidate<40||rawCandidate>220?null:rawCandidate;
+ const candidate=confirmed?Number(canonicalTempo.value):zeroProminence||rawCandidate===null||rawCandidate<40||rawCandidate>220?null:rawCandidate;
  const lines:string[]=[];
  if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
  else lines.push("A stable tempo reading could not be established from the recording.");
