@@ -37,6 +37,25 @@ describe("report download contract", () => {
     expect(response.body).toContain(exportedSymbol);
     await app.close();
   });
+  it("serves the Mastersource Venus–Earth 8:13 design while preserving the existing upload intake", async () => {
+    const app = buildServer(store() as any);
+    const page = await app.inject({ method: "GET", url: "/" });
+    const animation = await app.inject({ method: "GET", url: "/wave-mesh.js" });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('id="dropzone"');
+    expect(page.body).toContain('id="audioFile"');
+    expect(page.body).toContain('id="wave-canvas"');
+    expect(page.body).toContain('/app.js?');
+    expect(page.body).toContain('/wave-mesh.js?');
+    expect(animation.statusCode).toBe(200);
+    expect(animation.body).toContain("const PHI = (1 + Math.sqrt(5)) / 2");
+    expect(animation.body).toContain("const TOTAL_ORBITS = 5.0");
+    expect(animation.body).toContain("prefers-reduced-motion");
+    expect(animation.body).toContain("fileInput.click()");
+    expect(animation.body).toContain("function handleFile(file)");
+    expect(animation.body).toContain("filePanel.classList.contains");
+    await app.close();
+  });
   it("does not reveal report existence without a matching capability token", async () => {
     process.env.RESON8_OPERATOR_KEY = OPERATOR_KEY;
     const app = buildServer(store() as any);
