@@ -2431,3 +2431,67 @@ describe("signal measurement timestamp reporting", () => {
       .toBe("No uploaded-master signal measurement timestamp is available.");
   });
 });
+
+
+describe("Human Nature report correction regressions", () => {
+  it("keeps the cover key reading aligned to the canonical unresolved tonal resolver", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "E",
+      mode: "minor",
+      candidates: [
+        { tonic: "E", mode: "minor", score: 1.20, bootstrapShare: 0.492188, windowAgreement: 0.125 },
+        { tonic: "D", mode: "major", score: 1.09, bootstrapShare: 0, windowAgreement: 0 },
+      ],
+      bootstrapShare: 0.492188,
+      windowAgreement: 0.125,
+      runnerUpMargin: 0.019746,
+      thresholds: { minBootstrapShare: 0.8, minWindowAgreement: 0.7, minRunnerUpMargin: 0.025 },
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      key: "A",
+      mode: "minor",
+      harmonicFeatures: {
+        topCandidates: [{ key: "A", mode: "minor", score: 9 }],
+      },
+    };
+    const data = adaptReportV2(input);
+    expect(buildCoverKeyLabel(input, data)).toBe("Key pending");
+    expect(metricBlock(data, input).find(block => block.label === "SONG KEY")?.value).toBe("Key pending");
+  });
+
+  it("keeps internal structural-validation corpus names out of client-facing arrangement guidance", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        referenceKnowledge: {
+          salamiPolicy: "VALIDATION_ONLY",
+          salamiAppliedToSectionRoles: false,
+        },
+        sections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 20, provisional: true },
+          { label: "Verse 1", startSeconds: 20, endSeconds: 60, provisional: true },
+        ],
+      },
+    };
+    const summary = buildArrangementGuidanceSummary(input);
+    expect(summary).not.toMatch(/SALAMI|internal reference library|validation corpus/i);
+    expect(summary).toMatch(/arrangement|section/i);
+  });
+
+  it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.marketPlacement = {
+      commercialStrategy: {
+        syncFit: { status: "BLOCKED", rationale: "Rights clearance is not supplied." },
+        catalogueAndRightsGates: ["Confirm master ownership and composition splits."],
+      },
+    };
+    const lines = buildCommercialStrategyLines(input).join(" ");
+    expect(lines).not.toMatch(/Sync fit: BLOCKED/i);
+    expect(lines).toMatch(/sync (?:suitability|fit).{0,100}(?:review|assessment)/i);
+    expect(lines).toMatch(/rights clearance|master ownership|composition splits/i);
+  });
+});
