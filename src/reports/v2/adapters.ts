@@ -328,7 +328,11 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const harmonic = record(audio?.harmonicFeatures);
   // AuditReportInput is the persisted report boundary; prefer its explicit
   // resolver payload, then fall back to the Sonic DNA compatibility fields.
-  const resolutionValue = record(input.tonalResolution) ?? record(harmonic?.tonalResolution) ?? record(audio?.tonalResolution);
+  const explicitResolution = record(input.tonalResolution);
+  const harmonicResolution = record(harmonic?.tonalResolution);
+  const audioResolution = record(audio?.tonalResolution);
+  const resolutionValue = Object.keys(explicitResolution).length ? explicitResolution
+    : Object.keys(harmonicResolution).length ? harmonicResolution : audioResolution;
   const audioWithResolution = withCanonicalTonalKey(audio, resolutionValue);
   const legacyKeyMatchesResolution = !resolutionValue || resolutionValue.status !== "CONFIRMED"
     || (audio?.key === resolutionValue.tonic && audio?.mode === resolutionValue.mode);
