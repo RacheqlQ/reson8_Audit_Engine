@@ -13,8 +13,9 @@ import { createResumableAssessmentSectionCache, runAssessmentProviderChain } fro
 import { runQueueWorkerLoop } from "./worker-loop.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 import { startRenderFreeServiceKeepalive } from "./render-free-service-keepalive.js";
+import { AUDIT_QUEUE_POLL_INTERVAL_MS } from "./queue-timing.js";
 
-const POLL_INTERVAL_MS = 15_000;
+const POLL_INTERVAL_MS = AUDIT_QUEUE_POLL_INTERVAL_MS;
 const HEARTBEAT_INTERVAL_MS = 45_000;
 const HEARTBEAT_TIMEOUT_MS = 10_000;
 const SHUTDOWN_JOB_ABORT_TIMEOUT_MS = 18_000;
@@ -165,9 +166,9 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       const providers = [
         // Keep the complete Groq retry/escalation sequence inside one client so
         // calibrated prompt usage, completion escalation and the TPM wait state
-        // survive until the next dispatch. The 11-minute Groq window is the
-        // former 7-minute primary plus 4-minute recovery allowance combined;
-        // it does not extend the existing 15-minute assessment-stage envelope.
+        // survive until the next dispatch. The six-minute Groq window and eight-minute Gemini fallback window share
+        // the 15-minute assessment-stage envelope, leaving one minute for
+        // provider handoff, final assembly and persistence.
         { provider: "groq" as const, model: groqModel, client: groq },
         // Gemini remains a last-resort fallback after Groq exhausts its bounded window.
         { provider: "gemini" as const, model: readiness.find((item) => item.provider === "gemini")?.model ?? "gemini-3.5-flash-lite", client: gemini },
