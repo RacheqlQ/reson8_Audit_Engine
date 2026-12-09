@@ -540,7 +540,8 @@ describe("evidence-led proposed arrangement contour", () => {
     const proposal = reportV2Render.buildProposedArrangement(input);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
-    expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/i);
+    expect(proposal.summary).toMatch(/measured energy pattern across the recording/i);
+    expect(proposal.summary).not.toMatch(/3 s RMS windows|0.5 s hops|p5\/p95/i);
   });
 
   it("proposes bounded chorus lifts from measured section transitions without reordering sections", () => {
@@ -640,7 +641,8 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(proposal.segments[1]!.emotion).toMatch(/Measured energy rises/);
     expect(proposal.segments[2]!.emotion).toMatch(/Measured energy falls/);
     expect(proposal.segments.every(segment => !/Peak energy|Release|Building anticipation|payoff/i.test(segment.emotion))).toBe(true);
-    expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/);
+    expect(proposal.summary).toMatch(/measured energy pattern across the recording/);
+    expect(proposal.summary).not.toMatch(/3 s RMS windows|0.5 s hops|p5\/p95/);
     expect(proposal.summary).toMatch(/not automated emotion recognition/);
   });
 });
@@ -2478,6 +2480,19 @@ describe("Human Nature report correction regressions", () => {
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Bridge",
     ]);
     expect(sections.find(section => section.label === "Verse 3")?.endSeconds).toBe(70);
+  });
+
+  it("does not promote a provisional key to confirmed in the arrangement proposal", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "A",
+      mode: "minor",
+      candidates: [{ tonic: "A", mode: "minor", score: 1.1 }],
+    };
+    const proposal = reportV2Render.buildProposedArrangement(input);
+    expect(proposal.summary).toMatch(/A minor/i);
+    expect(proposal.summary).not.toMatch(/A minor\s*·\s*CONFIRMED/i);
   });
 
   it("keeps internal structural-validation corpus names out of client-facing arrangement guidance", () => {
