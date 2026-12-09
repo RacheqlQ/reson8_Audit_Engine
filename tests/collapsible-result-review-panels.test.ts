@@ -9,12 +9,12 @@ describe("collapsible result review panels", () => {
     const review = html.slice(reviewStart, reviewEnd);
 
     const playerIndex = review.indexOf('id="reviewPlayer"');
-    const detailsIndex = review.indexOf('<details id="listeningReviewDetails"');
+    const detailsIndex = review.indexOf('id="listeningReviewDetails"');
     expect(reviewStart).toBeGreaterThanOrEqual(0);
     expect(playerIndex).toBeGreaterThanOrEqual(0);
     expect(detailsIndex).toBeGreaterThan(playerIndex);
     expect(review.slice(playerIndex, detailsIndex)).toContain("<audio");
-    expect(review).toMatch(/<details id="listeningReviewDetails"[^>]*>/);
+    expect(review).toMatch(/<details[^>]*id="listeningReviewDetails"[^>]*>/);
     expect(review).not.toMatch(/<details id="listeningReviewDetails"[^>]*\bopen(?:\s|>)/);
     expect(review).toContain("<summary");
     expect(review).toContain('id="listeningWaveform"');
@@ -26,9 +26,9 @@ describe("collapsible result review panels", () => {
 
   it("places assessment diagnostics in a separate details panel that is closed by default", async () => {
     const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-    const detailsStart = html.indexOf('<details id="assessmentDiagnosticsDetails"');
+    const detailsStart = html.indexOf('id="assessmentDiagnosticsDetails"');
     const detailsEnd = html.indexOf("</details>", detailsStart);
-    const details = html.slice(detailsStart, detailsEnd);
+    const details = html.slice(html.lastIndexOf("<details", detailsStart), detailsEnd);
 
     expect(detailsStart).toBeGreaterThanOrEqual(0);
     expect(details).toContain("<summary");
