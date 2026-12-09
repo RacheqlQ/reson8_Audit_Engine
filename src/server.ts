@@ -321,7 +321,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to save listening review";
-      if (/completed|uploaded master|DSP-link-only|timestamp|decision|category|review|100|characters|duration/i.test(message)) {
+      if (/completed|uploaded master|DSP-link-only|timestamp|decision|category|at most 100|characters|duration|At least one/i.test(message)) {
         return reply.code(400).send({ error: "LISTENING_REVIEW_INVALID", message });
       }
       request.log.error({ err: error }, "human listening review save failed");
