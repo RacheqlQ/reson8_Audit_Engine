@@ -50,6 +50,8 @@ describe("collapsible result review panels", () => {
     expect(renderer).toContain('document.querySelector("#assessmentDiagnosticsDetails")');
     expect(renderer).toContain('disclosure?.classList.remove("hidden")');
     expect(renderer).not.toContain(".open =");
+    expect(app).toContain('document.querySelector("#listeningReviewDetails")?.addEventListener("toggle"');
+    expect(app).toContain("requestAnimationFrame(drawReviewWaveform)");
     const submitStart = app.indexOf("async function submitAudit");
     const submitEnd = app.indexOf("function renderAccessToken", submitStart);
     const submit = app.slice(submitStart, submitEnd);
