@@ -1018,9 +1018,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("RELATIVE RMS ENERGY · 0–5",{x:M+1,y:flTop.y+22,size:5.5,font:fonts.bold,color:C.muted});
- page.drawText("TRACK TIME · mm:ss",{x:originX+scaleX/2-31,y:originY-18,size:5.5,font:fonts.bold,color:C.muted});
- page.drawText("SECTION FLOW / DEPTH",{x:bl.x-34,y:bl.y+18,size:5.1,font:fonts.bold,color:C.muted});
+ page.drawText("MASTER ENERGY · RELATIVE RMS (0–5)",{x:M+1,y:flTop.y+22,size:5.5,font:fonts.bold,color:C.muted});
+ page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-24,size:5.5,font:fonts.bold,color:C.muted});
+ // The depth dimension is section order, not a numeric axis; section order is
+ // communicated by the coloured strip and labels rather than a misleading axis title.
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -1076,16 +1077,16 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const hasProposed=model.suggested.available&&model.suggested.points.length>=2;
  if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.page8Proposed,contourStyle.suggestedSurfaceOpacity,true);
  // Direct layer labels distinguish the measured envelope from the proposed contour.
- const originalTag={x:originX+scaleX-58,y:originY+scaleY*.30};
- page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:58,height:10,color:C.white,opacity:.94,borderColor:C.line,borderWidth:.45});
+ const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30};
+ page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:82,height:10,color:C.white,opacity:.96,borderColor:C.page8Measured,borderWidth:.55});
  page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:C.page8Measured});
- page.drawText("01 MASTER",{x:originalTag.x+7,y:originalTag.y,size:5.2,font:fonts.bold,color:C.muted});
+ page.drawText("01 UPLOADED MASTER",{x:originalTag.x+7,y:originalTag.y,size:4.9,font:fonts.bold,color:C.page8Measured});
  page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.55,opacity:.78});
  if(hasProposed){
-  const suggestedTag={x:originX+scaleX-58,y:originY+scaleY*.72};
-  page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:58,height:10,color:C.white,opacity:.96,borderColor:C.line,borderWidth:.45});
+  const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72};
+  page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:82,height:10,color:C.white,opacity:.97,borderColor:C.page8Proposed,borderWidth:.55});
   page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.page8Proposed});
-  page.drawText("02 PROPOSED",{x:suggestedTag.x+7,y:suggestedTag.y,size:5.2,font:fonts.bold,color:C.page8Proposed});
+  page.drawText("02 PROPOSED ARC",{x:suggestedTag.x+7,y:suggestedTag.y,size:4.9,font:fonts.bold,color:C.page8Proposed});
   page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.page8Proposed,thickness:.65,opacity:.9});
  }
  // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
@@ -1128,15 +1129,13 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawRectangle({x:placed.x-2,y:labelY-2,width:item.width+4,height:8,color:C.white,opacity:.94,borderColor:labelColor,borderWidth:.45});
   page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:labelColor});
  });
- const legendY=originY-27;
+ const legendY=originY-42;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:C.page8Measured});
- page.drawText("01  MASTER ENERGY",{x:x+12,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
- if(hasProposed){
-  page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.page8Proposed,opacity:.96,borderColor:C.page8Proposed,borderWidth:.5});
-  page.drawText("02  EDITORIAL ENERGY TARGET",{x:x+167,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
- }
+ page.drawText("01  UPLOADED MASTER",{x:x+12,y:legendY+1,size:5.3,font:fonts.bold,color:C.page8Measured});
+ page.drawRectangle({x:x+155,y:legendY,width:8,height:5,color:C.page8Proposed,opacity:hasProposed?.96:.28,borderColor:C.page8Proposed,borderWidth:.5});
+ page.drawText(hasProposed?"02  PROPOSED EDITORIAL ARC":"02  PROPOSED ARC · NOT DRAWN",{x:x+167,y:legendY+1,size:5.1,font:fonts.bold,color:hasProposed?C.page8Proposed:C.muted});
  page.drawCircle({x:x+324,y:legendY+2.5,size:2.7,color:C.gold});
- page.drawText("03  ENERGY CONTINUITY",{x:x+333,y:legendY+1,size:5.5,font:fonts.bold,color:C.ink});
+ page.drawText("03  ENERGY CONTINUITY",{x:x+333,y:legendY+1,size:5.3,font:fonts.bold,color:C.gold});
  const provenanceText=normalizePdfText(model.provenance)+(sections.length>10?" · Selected section labels shown; complete guide on page 3.":"");
  const provenanceLines=wrap(provenanceText,fonts.italic,4.8,width);
  const provenanceY=legendY-9,provenanceLineGap=6;
