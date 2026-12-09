@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -259,6 +259,21 @@ describe("Page 8 dual energy contour model", () => {
     const summary = buildArrangementGuidanceSummary(input);
     expect(summary.match(/Vocal-range activity detected/g) ?? []).toHaveLength(0);
     expect(summary).toMatch(/arrangement sequence|provisional arrangement blocks/i);
+  });
+
+  it("turns a zero-confidence creative assessment into a concrete research hold", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = { ...input.assessment, confidence: 0 };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      releaseContextDifferences: [
+        { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
+      ],
+    };
+    const lines = buildAandRCreativeLines(input).join(" ");
+    expect(lines).toContain("A&R disposition: Research hold");
+    expect(lines).toContain("resolve the conflicting release dates");
+    expect(lines).toContain("verify rights ownership");
   });
 
   it("labels an unresolved release-date disagreement as a conflict on the cover", () => {
