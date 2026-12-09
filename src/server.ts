@@ -33,6 +33,8 @@ export interface AuditStore {
   }>;
   getAuditReportPayload?(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<unknown | null>;
   verifyAuditAccessToken?(jobId: string, token: string): Promise<boolean>;
+  getMasterAudio?(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
+  saveListeningReview?(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
   checkDatabaseReadiness?(): Promise<void>;
 }
@@ -257,6 +259,73 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       }
       request.log.error({ err: error }, "audit status lookup failed");
       return reply.code(500).send({ error: "AUDIT_STATUS_FAILED", message: "Unable to read audit status" });
+    }
+  });
+
+  app.get<{
+    Params: { jobId: string };
+    Headers: { "x-reson8-report-token"?: string; range?: string };
+  }>("/v1/audits/:jobId/master", async (request, reply) => {
+    const token = request.headers["x-reson8-report-token"];
+    if (!token || !store.verifyAuditAccessToken || !store.getMasterAudio) {
+      return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
+    }
+    try {
+      if (!await store.verifyAuditAccessToken(request.params.jobId, token)) {
+        return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
+      }
+      const master = await store.getMasterAudio(request.params.jobId);
+      if (!master) return reply.code(404).send({ error: "MASTER_NOT_FOUND", message: "Uploaded master not found" });
+      const bytes = Buffer.from(master.bytes);
+      const range = request.headers.range;
+      const safeFilename = master.filename.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 100) || "uploaded-master";
+      reply.header("accept-ranges", "bytes").header("cache-control", "private, no-store")
+        .header("content-disposition", `inline; filename="${safeFilename}"`);
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!match) return reply.code(416).header("content-range", `bytes */${bytes.length}`).send();
+        const start = match[1] ? Number(match[1]) : Math.max(0, bytes.length - Number(match[2]));
+        const end = match[2] && match[1] ? Math.min(bytes.length - 1, Number(match[2])) : bytes.length - 1;
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= bytes.length) {
+          return reply.code(416).header("content-range", `bytes */${bytes.length}`).send();
+        }
+        const chunk = bytes.subarray(start, end + 1);
+        return reply.code(206).type(master.mimeType).header("content-length", String(chunk.length))
+          .header("content-range", `bytes ${start}-${end}/${bytes.length}`).send(chunk);
+      }
+      return reply.type(master.mimeType).header("content-length", String(bytes.length)).send(bytes);
+    } catch (error) {
+      request.log.error({ err: error }, "private master playback failed");
+      return reply.code(500).send({ error: "MASTER_RETRIEVAL_FAILED", message: "Unable to retrieve uploaded master" });
+    }
+  });
+
+  app.post<{
+    Params: { jobId: string };
+    Headers: { "x-reson8-report-token"?: string };
+    Body: unknown;
+  }>("/v1/audits/:jobId/listening-review", async (request, reply) => {
+    const token = request.headers["x-reson8-report-token"];
+    if (!token || !store.verifyAuditAccessToken || !store.saveListeningReview) {
+      return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+    }
+    try {
+      if (!await store.verifyAuditAccessToken(request.params.jobId, token)) {
+        return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+      }
+      const result = await store.saveListeningReview(request.params.jobId, request.body);
+      return reply.header("cache-control", "no-store").send({
+        status: "saved",
+        message: "Human listening decisions were saved and both report tiers were regenerated.",
+        ...result,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save listening review";
+      if (/completed|uploaded master|DSP-link-only|timestamp|decision|category|review|100|characters|duration/i.test(message)) {
+        return reply.code(400).send({ error: "LISTENING_REVIEW_INVALID", message });
+      }
+      request.log.error({ err: error }, "human listening review save failed");
+      return reply.code(500).send({ error: "LISTENING_REVIEW_FAILED", message: "Unable to save the review and regenerate reports" });
     }
   });
 
