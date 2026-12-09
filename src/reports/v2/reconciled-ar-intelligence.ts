@@ -308,7 +308,7 @@ export function buildReconciledArIntelligence(input: {
   evidence?: Record<string, unknown>;
   sonicDna?: Record<string, unknown> | null;
   assessment?: Record<string, unknown>;
-  tonalResolution?: Record<string, unknown> | null;
+  tonalResolution?: unknown;
   tempoResolution?: { value?: unknown } | null;
   generatedAt?: string;
 }): ReconciledArIntelligence {
@@ -355,7 +355,7 @@ export function buildReconciledArIntelligence(input: {
     .filter(Boolean).slice(0, 5);
   const differentiators = list(artistMarket.differentiators).filter(cleanPlaceholder).slice(0, 5);
   const hasCanonicalTempoResolution = input.tempoResolution !== undefined && input.tempoResolution !== null;
-  const canonicalTempoBpm = hasCanonicalTempoResolution && finite(input.tempoResolution.value) ? Number(input.tempoResolution.value) : null;
+  const canonicalTempoBpm = hasCanonicalTempoResolution && finite(input.tempoResolution?.value) ? Number(input.tempoResolution?.value) : null;
   const tempoConfirmed = hasCanonicalTempoResolution ? canonicalTempoBpm !== null : isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]);
   const tempoReading = hasCanonicalTempoResolution ? canonicalTempoBpm : finite(audio.bpm) ? Number(audio.bpm) : null;
   const keyConfirmed = canonicalKeyConfirmed || (!hasCanonicalTonalResolution && isReliableKey(audio));
