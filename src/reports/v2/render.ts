@@ -907,7 +907,8 @@ export function buildTransitionEnergyContinuityLine(input:AuditReportInput):stri
  const model=buildPage8EnergyContourModel(input);
  const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
  if(!model.original.available)return "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";
- if(!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
+ const sections=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
+ if(sections.length<2||!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
  return carried.length
   ?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean)."
   :"No transition met both provisional energy-continuity and end-of-track guide thresholds; no strong continuity path is shown.";
