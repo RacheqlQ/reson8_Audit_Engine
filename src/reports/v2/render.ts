@@ -1310,7 +1310,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))
   return ["Key analysis requires an uploaded master recording."];
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
- const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
+ const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
  const tuningLimitation=hasMultipleTuningWindows(audio)?["More than one tuning window was detected; a single tuning reference is not confirmed."]:[];
@@ -2318,7 +2318,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const audio=rec(input.sonicDna),evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const harmonic=rec(audio.harmonicFeatures);
- const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
+ const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonalAudio={...audio,tonalResolution:resolution};
  const rawCandidates=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
  const candidates=hasMasterAudio&&hasReportableKeyCandidates(tonalAudio)
