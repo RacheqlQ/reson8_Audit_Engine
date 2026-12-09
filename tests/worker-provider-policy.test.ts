@@ -6,6 +6,7 @@ vi.mock("../src/integrations/supabase-audit-store.js", () => ({
   createSupabaseAuditStore: () => ({ claimNextQueuedJob: mocks.claimNextQueuedJob }),
 }));
 vi.mock("../src/providers/groq/client.js", () => ({
+  GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS: 8 * 60_000,
   GroqClient: class { assess = vi.fn(); },
   // worker.ts imports these named bindings as well; Vitest throws when a
   // mocked module is missing an export that the importing module accesses.
