@@ -174,7 +174,8 @@ function renderAssessmentDiagnostics(payload){
   const attempts=Array.isArray(diagnostics.providerAttempts)?diagnostics.providerAttempts:[];
   const completed=Array.isArray(diagnostics.completedSections)?diagnostics.completedSections:[];
   panel.replaceChildren();
-  if(!attempts.length&&!completed.length){panel.classList.add("hidden");return;}
+  const disclosure=panel.closest("details");
+  if(!attempts.length&&!completed.length){panel.classList.add("hidden");disclosure?.classList.add("hidden");return;}
   const heading=document.createElement("strong");
   heading.textContent="Assessment diagnostics · "+completed.length+"/9 sections completed";
   panel.appendChild(heading);
@@ -210,6 +211,7 @@ function renderAssessmentDiagnostics(payload){
     panel.appendChild(list);
   }
   panel.classList.remove("hidden");
+  disclosure?.classList.remove("hidden");
 }
 function stopPolling(){auditPoller.stop();}
 function applyAuditPayload(payload){
