@@ -560,7 +560,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    // Match the exact public-facing item set used by the report summary. The
    // renderer intentionally removes internal diagnostics and confidence-only
    // lines; chart counts must be computed after that same sanitization.
-   const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??""))).filter(isReportableSwotItem));
+   const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??"")).replace(/\\b(a|an|the)\\s+\\1\\b/gi,"$1")).filter(Boolean)).filter(isReportableSwotItem);
    return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of all reportable strengths and risks; displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
   }
  if(title==="Promotion plan"){
