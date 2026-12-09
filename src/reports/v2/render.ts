@@ -1661,9 +1661,12 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const partnerCriteria=arr(strategy.partnerFitCriteria).map(value=>str(value,"")).filter(Boolean).slice(0,1);
  const rightsGates=arr(strategy.catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean).slice(0,2);
  const sync=rec(strategy.syncFit);
- const partnerLine="Sync fit: "+(str(sync.status,"REVIEW_REQUIRED")==="BLOCKED"?"BLOCKED — hold sync pitching pending rights clearance.":"REVIEW REQUIRED — human review and rights clearance before pitching.")+
-  " Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.")+
-  " Rights gates: "+(rightsGates.join(" ")||"confirm master/composition ownership, splits and sample clearance.");
+ const syncStatus=str(sync.status,"REVIEW_REQUIRED");
+ const syncLine=syncStatus==="BLOCKED"
+  ?"Creative sync suitability: not yet assessed against a specific picture, brief or usage; complete an A&R review before proposing a placement."
+  :"Creative sync suitability: review against the picture, brief, lyrical context and usage requirements before proposing a placement.";
+ const partnerLine=syncLine+" Licensing clearance: "+(rightsGates.join(" ")||"confirm master and composition ownership, splits and sample clearance before any licensing approach.")+
+  " Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.");
  const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
@@ -1878,9 +1881,8 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const arrangementSource=mergedVocalArrangementSource(input);
  const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
  const canonical=rec(rec(arrangementSource.arrangementAnalysis));
- const referenceKnowledge=rec(canonical.referenceKnowledge);
- if(referenceKnowledge.salamiPolicy==="VALIDATION_ONLY"&&referenceKnowledge.salamiAppliedToSectionRoles===false)
-  parts.push("Internal reference library: SALAMI human annotations are reserved for structural validation and calibration; they do not assign section labels to this recording.");
+ // Reference-corpus provenance is internal calibration metadata and must never
+ // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
   parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
