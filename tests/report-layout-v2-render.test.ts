@@ -318,7 +318,7 @@ describe("Page 8 dual energy contour model", () => {
         { label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
       ],
     };
-    expect(buildVocalCadenceSummaryLine(input)).toContain("display count, not the raw interval count");
+    expect(buildVocalCadenceSummaryLine(input)).not.toMatch(/spans clipped|display count|raw interval count/i);
   });
 
   it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
