@@ -919,7 +919,7 @@ export function buildTransitionEnergyContinuityLine(input:AuditReportInput):stri
  if(sections.length<2||!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
  return carried.length
   ?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean)."
-  :"No transition met both provisional energy-continuity and end-of-track guide thresholds; no strong continuity path is shown.";
+  :"Individual transitions may show strong local energy carry-through, but no sequence meets both the continuity and end-of-track criteria for a supported path.";
 }
 
 export function formatProposedArrangementContourLabel(label:string):string{
