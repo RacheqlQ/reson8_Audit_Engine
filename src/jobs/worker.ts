@@ -13,8 +13,9 @@ import { createResumableAssessmentSectionCache, runAssessmentProviderChain } fro
 import { runQueueWorkerLoop } from "./worker-loop.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 import { startRenderFreeServiceKeepalive } from "./render-free-service-keepalive.js";
+import { AUDIT_QUEUE_POLL_INTERVAL_MS } from "./queue-timing.js";
 
-const POLL_INTERVAL_MS = 15_000;
+const POLL_INTERVAL_MS = AUDIT_QUEUE_POLL_INTERVAL_MS;
 const HEARTBEAT_INTERVAL_MS = 45_000;
 const HEARTBEAT_TIMEOUT_MS = 10_000;
 const SHUTDOWN_JOB_ABORT_TIMEOUT_MS = 18_000;
@@ -165,12 +166,23 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       const providers = [
         // Keep the complete Groq retry/escalation sequence inside one client so
         // calibrated prompt usage, completion escalation and the TPM wait state
-        // survive until the next dispatch. The 11-minute Groq window is the
-        // former 7-minute primary plus 4-minute recovery allowance combined;
-        // it does not extend the existing 15-minute assessment-stage envelope.
+        // survive until the next dispatch. Each provider window is bounded
+        // (Groq six minutes, Gemini eight minutes) inside the shared 15-minute
+        // assessment-stage deadline. A Gemini 503 exits immediately, allowing
+        // the cached Groq recovery pass to use the remaining stage budget.
         { provider: "groq" as const, model: groqModel, client: groq },
-        // Gemini remains a last-resort fallback after Groq exhausts its bounded window.
+        // Gemini remains the first fallback after Groq exhausts its bounded window.
         { provider: "gemini" as const, model: readiness.find((item) => item.provider === "gemini")?.model ?? "gemini-3.5-flash-lite", client: gemini },
+        // If Gemini is capacity-unavailable (503), its client fails fast. Re-enter
+        // Groq with the same validated section cache so only unfinished groups run.
+        // Each assess() call gets a fresh bounded provider window; the enclosing
+        // 15-minute stage deadline remains authoritative.
+        {
+          provider: "groq" as const,
+          model: groqModel,
+          client: groq,
+          shouldAttempt: (previousError: unknown) => previousError instanceof Error && /HTTP 503/.test(previousError.message),
+        },
       ];
       const assessment = await runAssessmentProviderChain(providers, assessmentInput, signal, {
         onSkipped: async (candidate) => {

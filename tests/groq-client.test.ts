@@ -1310,30 +1310,18 @@ describe("positioning contract and provider recovery regressions", () => {
     },
   );
 
-  it.each(["narrative", "positioning"])(
-    "recovers the %s section after transient Gemini HTTP 503 responses",
-    async (targetGroup) => {
-      let calls = 0;
-      const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-        const body = JSON.parse(String(init?.body));
-        const payload = JSON.parse(body.messages[1].content);
-        if (payload.sectionGroup === targetGroup && calls++ < 2) {
-          return new Response(JSON.stringify({ error: { message: "temporarily unavailable" } }), { status: 503 });
-        }
-        return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(p(payload.sectionGroup)) } }] }), { status: 200 });
-      });
-      const attempts: Array<Record<string, unknown>> = [];
-      const result = await new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
-        .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } });
-      expect(result.assessmentVersion).toBe("3.0");
-      expect(result.generationProvenance.fieldGroups).toHaveProperty("executionPlan", "timeline");
-      expect(new Set(mock.mock.calls.map(call => JSON.parse(String(call[1]?.body)).messages[1].content)
-        .map(content => JSON.parse(content).sectionGroup))).toHaveProperty("size", 9);
-      expect(calls).toBe(3);
-      expect(attempts.filter(attempt => attempt.group === targetGroup && attempt.status === 503)).toHaveLength(2);
-      expect(mock.mock.calls.filter(call => JSON.parse(String(call[1]?.body)).messages[1].content.includes('"sectionGroup":"' + targetGroup + '"'))).toHaveLength(3);
-    },
-  );
+  it("fails fast on a Gemini HTTP 503 capacity response instead of retrying the unavailable service", async () => {
+    const mock = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { message: "temporarily unavailable" } }), { status: 503 }),
+    );
+    const attempts: Array<Record<string, unknown>> = [];
+    await expect(new GeminiClient("test-gemini-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: {}, sonicDna: null, recordProviderAttempt: async attempt => { attempts.push(attempt as unknown as Record<string, unknown>); } }))
+      .rejects.toThrow("Gemini narrative assessment failed with HTTP 503");
+    expect(mock).toHaveBeenCalledOnce();
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({ provider: "gemini", status: 503, retryable: false, group: "narrative" });
+  });
 });
 
 

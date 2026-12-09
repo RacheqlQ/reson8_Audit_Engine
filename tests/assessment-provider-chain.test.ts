@@ -165,11 +165,27 @@ describe("Gemini capacity recovery back to Groq", () => {
     const result = await runAssessmentProviderChain([
       { provider: "groq", model: "gpt-oss", client: groq },
       { provider: "gemini", model: "gemini-flash-lite", client: gemini },
-      { provider: "groq", model: "gpt-oss", client: groq },
+      { provider: "groq", model: "gpt-oss", client: groq, shouldAttempt: (error) => error instanceof Error && /HTTP 503/.test(error.message) },
     ], { trackId: "capacity-fallback-fixture" });
     expect(result).toEqual({ verdict: "completed-by-groq" });
     expect(groq.assess).toHaveBeenCalledTimes(2);
     expect(gemini.assess).toHaveBeenCalledOnce();
+  });
+
+  it("does not re-enter Groq after Gemini fails for a non-capacity reason", async () => {
+    const groq = { assess: vi.fn().mockRejectedValue(new Error("Groq completion_truncated")) };
+    const gemini = { assess: vi.fn().mockRejectedValue(new Error("Gemini narrative assessment failed with HTTP 400")) };
+    const recovery = { assess: vi.fn().mockResolvedValue({ verdict: "should-not-run" }) };
+
+    await expect(runAssessmentProviderChain([
+      { provider: "groq", model: "gpt-oss", client: groq },
+      { provider: "gemini", model: "gemini-flash-lite", client: gemini },
+      { provider: "groq", model: "gpt-oss", client: recovery, shouldAttempt: (error) => error instanceof Error && /HTTP 503/.test(error.message) },
+    ], { trackId: "non-capacity-fallback-fixture" })).rejects.toBeInstanceOf(AssessmentProviderChainError);
+
+    expect(groq.assess).toHaveBeenCalledOnce();
+    expect(gemini.assess).toHaveBeenCalledOnce();
+    expect(recovery.assess).not.toHaveBeenCalled();
   });
 });
 

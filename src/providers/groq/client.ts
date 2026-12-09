@@ -1541,7 +1541,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       await recordProviderAttempt(input, {
         provider: providerName as ProviderAttemptDiagnostic["provider"], model, status: response.status,
         errorType: dailyLimit ? "capacity" : recoverableStructuredOutput400 ? "malformed_output" : response.ok ? "none" : providerErrorType(response.status),
-        retryable: !response.ok && !dailyLimit && (response.status === 429 || response.status >= 500 || recoverableStructuredOutput400),
+        retryable: !response.ok && !dailyLimit && !(providerName === "gemini" && response.status === 503) && (response.status === 429 || response.status >= 500 || recoverableStructuredOutput400),
         attempt: networkAttempt + 1,
         group: groupName,
         failureClass: response.ok ? undefined : recoverableStructuredOutput400 ? "malformed_output" : response.status === 503 || response.status === 429 ? "capacity_or_503" : response.status >= 500 ? "network" : undefined,
@@ -1565,7 +1565,11 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
       }
       if (response.ok) break;
       const transient = response.status === 429 || response.status >= 500;
-      if (!transient || networkAttempt >= maxNetworkAttempts - 1) break;
+      // A Gemini 503 is a capacity signal, not a useful reason to spend several
+      // minutes retrying the same fallback. Return control to the provider chain
+      // immediately so the remaining validated groups can be resumed elsewhere.
+      const failFastGeminiCapacity = providerName === "gemini" && response.status === 503;
+      if (!transient || failFastGeminiCapacity || networkAttempt >= maxNetworkAttempts - 1) break;
       await sleepImpl(Math.min(MAX_PROVIDER_RETRY_DELAY_MS, await providerRetryDelayMs(response, networkAttempt)), signal);
       signal?.throwIfAborted();
     }

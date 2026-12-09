@@ -11,6 +11,8 @@ export interface AssessmentProviderCandidate<TInput, TResult> {
   provider: AssessmentProviderName;
   model: string;
   client: AssessmentProviderClient<TInput, TResult> | null;
+  /** Run this recovery candidate only when the immediately preceding provider failed for a matching reason. */
+  shouldAttempt?: (previousError: unknown) => boolean;
 }
 
 export interface AssessmentProviderChainCallbacks<TInput, TResult> {
@@ -110,6 +112,9 @@ export async function runAssessmentProviderChain<TInput, TResult>(
       await callbacks.onSkipped?.(candidate);
       continue;
     }
+    // Recovery candidates can be conditional: do not spend the primary provider's
+    // remaining window again for unrelated fallback failures (e.g. malformed output).
+    if (candidate.shouldAttempt && !candidate.shouldAttempt(lastProviderError)) continue;
 
     const originalRecorder = input && typeof input === "object"
       ? (input as { recordProviderAttempt?: (attempt: ProviderAttemptDiagnostic) => Promise<void> }).recordProviderAttempt
