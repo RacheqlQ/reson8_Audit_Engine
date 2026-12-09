@@ -44,7 +44,8 @@ describe("collapsible result review panels", () => {
 
     expect(renderer).toContain('document.querySelector("#assessmentDiagnostics")');
     expect(renderer).toContain("panel.replaceChildren()");
-    expect(renderer).not.toContain("assessmentDiagnosticsDetails");
+    expect(renderer).toContain('document.querySelector("#assessmentDiagnosticsDetails")');
+    expect(renderer).toContain('disclosure?.classList.remove("hidden")');
     expect(renderer).not.toContain(".open =");
   });
 });
