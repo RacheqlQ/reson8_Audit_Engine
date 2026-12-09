@@ -56,4 +56,40 @@ describe("anonymous capability API surface", () => {
     expect(new Set(bodies).size).toBe(1);
     await app.close();
   });
+
+  it("streams the uploaded master only to the matching audit capability and supports byte ranges", async () => {
+    const app = buildServer({
+      ...store,
+      getMasterAudio: async () => ({ bytes: new Uint8Array([1, 2, 3, 4]), mimeType: "audio/wav", filename: "master.wav" }),
+    } as any);
+    const denied = await app.inject({ method: "GET", url: "/v1/audits/job-1/master" });
+    const accepted = await app.inject({ method: "GET", url: "/v1/audits/job-1/master", headers: { "x-reson8-report-token": ACCESS_TOKEN, range: "bytes=1-2" } });
+    expect(denied.statusCode).toBe(404);
+    expect(accepted.statusCode).toBe(206);
+    expect(accepted.headers["content-range"]).toBe("bytes 1-2/4");
+    expect([...accepted.rawPayload]).toEqual([2, 3]);
+    await app.close();
+  });
+
+  it("saves timestamped listening review only with the matching audit capability", async () => {
+    let saved: unknown = null;
+    const app = buildServer({
+      ...store,
+      saveListeningReview: async (_jobId: string, review: unknown) => {
+        saved = review;
+        return { revision: 1, sampleVersion: 2, fullVersion: 2 };
+      },
+    } as any);
+    const body = { decisions: [{ timeSeconds: 12.5, category: "vocal", decision: "confirm" }] };
+    const denied = await app.inject({ method: "POST", url: "/v1/audits/job-1/listening-review", payload: body });
+    const accepted = await app.inject({
+      method: "POST", url: "/v1/audits/job-1/listening-review",
+      headers: { "x-reson8-report-token": ACCESS_TOKEN }, payload: body,
+    });
+    expect(denied.statusCode).toBe(404);
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.json()).toMatchObject({ status: "saved", revision: 1, sampleVersion: 2, fullVersion: 2 });
+    expect(saved).toEqual(body);
+    await app.close();
+  });
 });
