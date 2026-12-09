@@ -242,7 +242,10 @@ const auditPoller=createAuditPoller({onPayload:applyAuditPayload,onMessage:messa
 async function pollAudit(job,token){await auditPoller.poll(job,token);}
 
 async function submitAudit(){
-  stopPolling();reportAccessToken=null;currentAuditPayload=null;tokenRevealed=false;accessTokenDisplay.textContent="••••••••••••••••••••••••••••••••";revealAccessTokenButton.disabled=true;copyAccessTokenButton.disabled=true;fullReportAccessKey.value="";tokenSaveMessage.textContent="";
+  stopPolling();
+  document.querySelector("#listeningReviewDetails")?.removeAttribute("open");
+  document.querySelector("#assessmentDiagnosticsDetails")?.removeAttribute("open");
+  reportAccessToken=null;currentAuditPayload=null;tokenRevealed=false;accessTokenDisplay.textContent="••••••••••••••••••••••••••••••••";revealAccessTokenButton.disabled=true;copyAccessTokenButton.disabled=true;fullReportAccessKey.value="";tokenSaveMessage.textContent="";
   submit.disabled=true;submit.querySelector("span").textContent="Submitting…";
   try{
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
