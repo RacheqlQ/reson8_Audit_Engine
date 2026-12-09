@@ -1765,10 +1765,15 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const safeGap=firstGap?(/^(?:confirm|check|review|compare|obtain|complete|request|prepare|clear|approve)\b/i.test(firstGap)?firstGap:sanitizeExecutiveSummaryIdentityClaims(firstGap,input)):"";
  const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre|\bBPM\b|\bpulse\b)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
- const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,marketing.lifecycle)?safeRecommendation:"";
- const lifecycleAlignedGap=safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,marketing.lifecycle)?safeFirstGap:"";
- const fallback=marketing.lifecycle==="POST_RELEASE"
-  ?"Resolve the release-date and version differences, verify rights and master clearance, complete human listening review, then prepare a source-checked post-release catalogue reactivation; keep pitches and cutdowns on hold until those gates close."
+ // A submitted DSP URL is direct evidence that the recording is already
+ // distributed. Do not let an incomplete marketing-context object turn that
+ // into pre-release instructions.
+ const hasDspLink=Boolean(str(evidence.dspLink,str(evidence.dspUrl,str(evidence.spotifyUrl,""))).trim());
+ const lifecycle=hasDspLink?"POST_RELEASE":marketing.lifecycle;
+ const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
+ const lifecycleAlignedGap=safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
+ const fallback=lifecycle==="POST_RELEASE"
+  ?"Confirm the recording identifier and release-version mapping; resolve release-date differences, verify rights and master clearance, complete human listening review, then prepare a source-checked post-release catalogue reactivation. Keep pitches and cutdowns on hold until those gates close."
   :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
  return "Recommended next step: "+(lifecycleAlignedRecommendation||lifecycleAlignedGap||fallback);
 }
