@@ -1576,8 +1576,10 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
   .replace(/Tempo could not be determined definitively\.?/gi,"")
   .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
   .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(withoutSignalTimes(value),max));
+ const reconciledVocalRisk=buildStrengthRiskSummary(input).risks.find(item=>/^Mixed-master cue evidence reports vocal-like activity/i.test(item));
  const swot = intelligence.swot.map(group => {
-  const items=group.items.filter(isReportableSwotItem).map(item=>compact(item,112)).filter(Boolean);
+  const alignedItems=group.items.map(item=>reconciledVocalRisk&&/vocal (?:feature detection|presence).{0,80}(?:undetermined|unknown)|limited vocal-band activity/i.test(item)?reconciledVocalRisk:item);
+  const items=alignedItems.filter(isReportableSwotItem).map(item=>compact(item,112)).filter(Boolean);
   return group.category.toUpperCase()+": "+(items.join(" ")||"No distinct evidence-backed item was supplied for this category; reviewer confirmation is required.");
  });
  // SMART execution actions are commercial planning content and are rendered with the business strategy, not the A&R SWOT panel.
