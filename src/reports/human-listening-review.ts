@@ -1,4 +1,4 @@
-export type HumanListeningCategory = "vocal" | "section" | "transition" | "mix" | "other";
+export type HumanListeningCategory = "vocal" | "key" | "tempo" | "section" | "transition" | "mix" | "other";
 export type HumanListeningDecision = "confirm" | "correct" | "reject";
 
 export interface HumanListeningDecisionRecord {
@@ -16,7 +16,7 @@ export interface HumanListeningReview {
   decisions: HumanListeningDecisionRecord[];
 }
 
-const categories = new Set<HumanListeningCategory>(["vocal", "section", "transition", "mix", "other"]);
+const categories = new Set<HumanListeningCategory>(["vocal", "key", "tempo", "section", "transition", "mix", "other"]);
 const decisions = new Set<HumanListeningDecision>(["confirm", "correct", "reject"]);
 const boundedText = (value: unknown, field: string, max: number): string => {
   if (value === undefined || value === null) return "";
