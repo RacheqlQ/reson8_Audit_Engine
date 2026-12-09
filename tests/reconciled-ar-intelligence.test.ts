@@ -246,6 +246,29 @@ describe("canonical tonal resolution in A&R intelligence", () => {
     expect(result.answers[0]?.answer).not.toContain("A minor");
   });
 
+  it("uses the canonical confirmed tempo instead of a conflicting raw BPM field", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { bpm: 96, tempoConfidence: 0.99, key: "A", mode: "minor" },
+      tonalResolution: { status: "CONFIRMED", tonic: "A", mode: "minor" },
+      tempoResolution: { value: 100 },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Confirmed tempo: 100 BPM.");
+    expect(result.answers[0]?.answer).not.toContain("96 BPM");
+  });
+
+  it("does not promote a raw BPM value when the canonical tempo adapter has no confirmed value", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { bpm: 96, tempoConfidence: 0.99 },
+      tempoResolution: { value: null },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Tempo is not confirmed.");
+    expect(result.answers[0]?.answer).not.toContain("Confirmed tempo: 96 BPM");
+  });
+
   it("does not promote a raw audio key when the canonical resolver remains provisional", () => {
     const result = buildReconciledArIntelligence({
       evidence: {},
