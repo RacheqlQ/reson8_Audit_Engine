@@ -331,8 +331,10 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const explicitResolution = record(input.tonalResolution);
   const harmonicResolution = record(harmonic?.tonalResolution);
   const audioResolution = record(audio?.tonalResolution);
-  const resolutionValue = Object.keys(explicitResolution).length ? explicitResolution
-    : Object.keys(harmonicResolution).length ? harmonicResolution : audioResolution;
+  const explicitResolutionRecord = explicitResolution ?? {};
+  const harmonicResolutionRecord = harmonicResolution ?? {};
+  const resolutionValue = Object.keys(explicitResolutionRecord).length ? explicitResolutionRecord
+    : Object.keys(harmonicResolutionRecord).length ? harmonicResolutionRecord : audioResolution;
   const audioWithResolution = withCanonicalTonalKey(audio, resolutionValue);
   const legacyKeyMatchesResolution = !resolutionValue || resolutionValue.status !== "CONFIRMED"
     || (audio?.key === resolutionValue.tonic && audio?.mode === resolutionValue.mode);
