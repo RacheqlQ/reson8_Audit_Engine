@@ -157,6 +157,7 @@ const A_AND_R_DEVELOPMENT_CONTEXT = [
   "Industry context: IFPI Global Music Report 2026 (A&R, creative development, marketing, distribution and rights roles) and Berklee music-business education. These are frameworks, not proof about the audited artist."
 ].join("\n");
 const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire and songwriting, artistic identity, live/performance capability, career stage, team and rights. Separate development potential from commercial/deal readiness; turn missing facts into human-review tasks, never invented claims.";
+const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT: use supplied artist goals, career stage, repertoire, resources, team, rights and delivery evidence. Build practical pre-release, release-window and post-release actions with assets, owners, dependencies and measurable review points. Separate operational readiness from market demand. Missing facts become proposed checks, never invented budgets, clearances, audience results or partner interest.";
 function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
   if (!evidence) return false;
   const context = evidence.artistDevelopmentContext;
@@ -530,6 +531,40 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     "label-fit": ["rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
     timeline: ["rightsStatus", "deliveryStatus", "releaseStatus", "masterApproved"],
   };
+  if (group === "release") {
+    // Release strategy needs a compact artist/release/rights/market evidence set.
+    // Identity provenance is retained only for the fields that affect delivery,
+    // while audio diagnostics and duplicate provider payloads stay out of strategy.
+    const releaseKeys = [
+      "auditType", "artist", "title", "album", "releaseDate", "label", "isrc", "upc",
+      "genres", "sourceProviders", "identity", "reconciliation", "genreClassification",
+      "artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities",
+      "careerStage", "teamContext", "resources", "rightsStatus", "deliveryStatus",
+      "releaseStatus", "masterApproved", "artistMarketContext", "marketResearch",
+      "audienceTelemetry", "commercialEvidence", "commercialPerformance",
+      "commercialMetrics", "catalogPopularity", "externalResearch", "evidenceClass", "fixture",
+    ];
+    const selected = Object.fromEntries(releaseKeys.filter(key => evidence[key] !== undefined)
+      .map(key => [key, evidence[key]]));
+    const compacted = compactEvidenceScoreValue(selected, 0, 72, 3) as Record<string, unknown>;
+    if (selected.externalResearch !== undefined) compacted.externalResearch = compactNarrativeContext(selected.externalResearch);
+    if (selected.marketResearch !== undefined) compacted.marketResearch = compactNarrativeContext(selected.marketResearch);
+    if (selected.artistMarketContext && typeof selected.artistMarketContext === "object" && !Array.isArray(selected.artistMarketContext)) {
+      const market = selected.artistMarketContext as Record<string, unknown>;
+      compacted.artistMarketContext = {
+        ...(typeof market.positioningStatement === "string" ? { positioningStatement: market.positioningStatement.slice(0, 240) } : {}),
+        ...(Array.isArray(market.audienceSegments) ? { audienceSegments: market.audienceSegments.slice(0, 4).map(value => {
+          const item = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+          return Object.fromEntries(["label", "segment", "status", "source", "territory"].filter(key => item[key] !== undefined).map(key => [key, item[key]]));
+        }) } : {}),
+        ...(Array.isArray(market.differentiators) ? { differentiators: market.differentiators.slice(0, 4).map(value => typeof value === "string" ? value.slice(0, 180) : value) } : {}),
+        ...(Array.isArray(market.territoryResearch) ? { territoryResearch: market.territoryResearch.slice(0, 4) } : {}),
+        ...(Array.isArray(market.goals) ? { goals: market.goals.slice(0, 4) } : Array.isArray(market.objectives) ? { goals: market.objectives.slice(0, 4) } : {}),
+      };
+    }
+    return compacted;
+  }
+
   if (group === "production") {
     // Production guidance is derived from the uploaded-master Sonic DNA
     // projection. Catalog identity and commercial records are irrelevant here.
@@ -698,7 +733,7 @@ function compactCorrectionInstruction(reason: string): string {
 function compactNarrativeContext(value: unknown, field = ""): unknown {
   if (value === null || typeof value !== "object") {
     if (typeof value !== "string") return value;
-    const preserveLongValue = /^(claim|value|normalizedValue|source|provider|sourceName|sourceQuality|sourceUrl|retrievedAt|artist|title|isrc)$/i.test(field);
+    const preserveLongValue = /^(claim|value|normalizedValue|source|provider|sourceName|sourceQuality|sourceUrl|url|canonicalUrl|retrievedAt|artist|title|isrc)$/i.test(field);
     // Keep enough of each attributed research excerpt for strategic reasoning;
     // the prior generic 32-character compactor made web research effectively unusable.
     const limit = /^summary$/i.test(field) ? 220
@@ -871,7 +906,7 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
   // Keep scalar measurements and provenance, but send nested feature families
   // only to the section that can use them. This avoids retransmitting the full
   // audio-analysis object nine times without discarding report evidence.
-  if (["positioning", "comparables", "promotion", "label-fit", "timeline"].includes(group)) return null;
+  if (["positioning", "release", "comparables", "promotion", "label-fit", "timeline"].includes(group)) return null;
   const common = new Set([
     "provenance", "evidenceClass", "analysisVersion", "sourceProviders",
     "confidence", "warnings", "bpm", "tempoConfidence", "key", "mode",
@@ -1881,7 +1916,7 @@ export class GroqClient implements GroqAssessmentClient {
     const tasks=[
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return exactly 3 strengths and 2 risks, one concise sentence each, with no preamble or repeated points.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + aAndRContext + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
