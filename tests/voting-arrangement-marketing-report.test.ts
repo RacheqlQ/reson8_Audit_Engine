@@ -117,7 +117,8 @@ describe("voting-backed confirmation and report consistency", () => {
     expect(proposal.summary).toContain("PROPOSED");
     expect(proposal.summary).toContain("Afrobeats");
     expect(proposal.summary).toContain("A minor · CONFIRMED");
-    expect(proposal.summary).toContain("3 s RMS windows at 0.5 s hops");
+    expect(proposal.summary).toContain("measured energy pattern across the recording");
+    expect(proposal.summary).not.toMatch(/3 s RMS windows|0.5 s hops|p5\/p95/);
     expect(proposal.summary).toContain("1 confirmed-by-cue vocal-like interval");
     // This fixture intentionally has no inferred section evidence. The
     // creative arc must not invent a genre-template sequence to fill the bar.
