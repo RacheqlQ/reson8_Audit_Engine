@@ -406,6 +406,9 @@ export const GROQ_REQUEST_TIMEOUT_MS = 55_000;
 // remaining section groups. The outer stage deadline is 15 minutes; reserve one
 // minute for provider handoff, final assembly and persistence.
 export const GROQ_ASSESSMENT_TIMEOUT_MS = 6 * 60_000;
+// A capacity-triggered recovery resumes cached sections after Gemini fails fast;
+// it needs the remaining stage window to pass the TPM limiter and finish those groups.
+export const GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS = 8 * 60_000;
 export const GEMINI_ASSESSMENT_TIMEOUT_MS = 8 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;
