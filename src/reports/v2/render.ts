@@ -129,9 +129,6 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  });
  const canonicalStatus=String(arrangement.status??"").toUpperCase();
  if(canonicalStatus==="ABSTAINED"||canonicalStatus==="UNAVAILABLE")return normalized;
- const hasUsableCanonical=normalized.some(section=>
-  isRecognizedArrangementLabel(String(section.label??""))&&String(section.status).toUpperCase()!=="ABSTAINED"
- );
  // Canonical measured boundaries win even when their role is neutral. Falling back to legacy Verse/Chorus guesses can resurrect labels the canonical analyzer intentionally withheld.
  return normalized;
 }
