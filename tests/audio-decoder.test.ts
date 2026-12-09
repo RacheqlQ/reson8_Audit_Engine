@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Audio as AudioBox, encode as encodeAudio } from "audiobox";
 import { createAudioDecoder, MAX_DECODED_PCM_BYTES, parseEbur128Summary, parseFloatPcmWav, validateDecodedPcmSize } from "../src/audio/decoder.js";
+import { measureEbuR128 } from "../src/audio/loudness.js";
 
 describe("audio decoder", () => {
   it("accepts the exact 192 MiB decoded PCM boundary", () => {
@@ -57,7 +58,9 @@ describe("audio decoder", () => {
     expect(decoded.sampleRate).toBe(sampleRate);
     expect(decoded.channels).toBe(channels);
     expect(decoded.samples.length).toBe(frames * channels);
-    expect(decoded.loudnessLufs).toBeNull();
+    expect(decoded.loudnessLufs).not.toBeNull();
+    expect(decoded.loudnessLufs!).toBeGreaterThan(-30);
+    expect(decoded.loudnessLufs!).toBeLessThan(-5);
     expect(decoded.loudnessRangeLu).toBeNull();
     expect(decoded.truePeakDbfs).toBeNull();
   });
@@ -124,6 +127,31 @@ describe("audio decoder", () => {
     m4a.set([0, 0, 0, 8, 0x66, 0x74, 0x79, 0x70]);
     await expect(createAudioDecoder().decode(ogg)).rejects.toThrow(/Ogg/);
     await expect(createAudioDecoder().decode(m4a)).rejects.toThrow(/MP4\/M4A/);
+  });
+
+  it("measures integrated loudness from stereo PCM using EBU R128 gating", () => {
+    const sampleRate = 48000, frames = sampleRate * 4;
+    const samples = new Float32Array(frames * 2);
+    for (let frame = 0; frame < frames; frame++) {
+      const sample = 0.2 * Math.sin(2 * Math.PI * 440 * frame / sampleRate);
+      samples[frame * 2] = sample;
+      samples[frame * 2 + 1] = sample;
+    }
+    const measured = measureEbuR128(samples, sampleRate, 2);
+    expect(measured.integratedLufs).not.toBeNull();
+    expect(measured.integratedLufs!).toBeGreaterThan(-20);
+    expect(measured.integratedLufs!).toBeLessThan(-10);
+    expect(measured.loudnessRangeLu).not.toBeNull();
+    expect(measured.loudnessRangeLu!).toBeLessThan(1);
+  });
+
+  it("abstains on silence and unknown multichannel layouts instead of fabricating LUFS", () => {
+    expect(measureEbuR128(new Float32Array(48000), 48000, 1)).toEqual({
+      integratedLufs: null, loudnessRangeLu: null,
+    });
+    expect(measureEbuR128(new Float32Array(48000 * 6), 48000, 6)).toEqual({
+      integratedLufs: null, loudnessRangeLu: null,
+    });
   });
 
   it("extracts EBU R128 integrated loudness, loudness range and true peak", () => {

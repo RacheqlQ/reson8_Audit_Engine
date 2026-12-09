@@ -205,7 +205,7 @@ function sanitizeAlbumConflictClaims(value:unknown):unknown {
  return value;
 }
 
-function hasVerifiedCommercialMetrics(evidence:Record<string,unknown>|null|undefined):boolean {
+export function hasVerifiedCommercialMetrics(evidence:Record<string,unknown>|null|undefined):boolean {
  if(!evidence)return false;
  const candidates=[evidence.commercialEvidence,evidence.commercialPerformance,evidence.commercialMetrics];
  const metricKeys=["streams","monthlyListeners","listeners","saves","sales","revenue","playlistAdds","conversions","completionRate"];
@@ -443,9 +443,24 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const genre = classification && typeof classification === "object"
     ? classification as Record<string, unknown>
     : null;
+  const sourceEvidence = evidence && typeof evidence === "object" ? evidence : {};
+  const sourceGenre = typeof sourceEvidence.genre === "string" ? sourceEvidence.genre.trim() : "";
+  const fieldProvenance = sourceEvidence.fieldProvenance && typeof sourceEvidence.fieldProvenance === "object"
+    ? sourceEvidence.fieldProvenance as Record<string, unknown> : {};
+  const genreProvider = typeof fieldProvenance.genre === "string" ? fieldProvenance.genre.trim().toLowerCase() : "";
+  const sourceRows = [
+    ...(Array.isArray(sourceEvidence.sources) ? sourceEvidence.sources : []),
+    ...(Array.isArray(sourceEvidence.catalogSources) ? sourceEvidence.catalogSources : []),
+  ].filter((row): row is Record<string, unknown> => Boolean(row && typeof row === "object" && !Array.isArray(row)));
+  const hasSourceReturnedGenre = Boolean(sourceGenre && genreProvider && sourceRows.some(row => {
+    const provider = String(row.provider ?? row.platform ?? "").trim().toLowerCase();
+    const evidenceClass = String(row.evidenceClass ?? "").trim().toUpperCase();
+    const status = String(row.status ?? "").trim().toLowerCase();
+    return provider === genreProvider && (evidenceClass === "RECOGNIZED" || status === "recognized" || status === "matched" || status === "cross_checked");
+  }));
   const hasProviderGenre = Boolean(
-    genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim()
-      && genre.abstained !== true,
+    (genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true)
+      || hasSourceReturnedGenre,
   );
   let result = stripUnsupportedClaims(assessment, !reliableTempo, !hasProviderGenre, !hasVerifiedCommercialMetrics(evidence), !hasVocalAnalysis(sonicDna), !isReliableKey(sonicDna)) as T;
   const measuredLoudness = sonicDna?.loudnessLufs;
@@ -594,10 +609,18 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       };
     }
   }
-  if (hasProviderGenre && result.aAndRPositioning && genre) {
-    const primaryLane = typeof genre.primaryGenre === "string" ? findGenre(genre.primaryGenre)?.label : null;
-    result.aAndRPositioning.primaryLane = primaryLane ?? "Unconfirmed — no taxonomy-backed genre label";
+  if (hasProviderGenre && result.aAndRPositioning && genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true) {
+    const primaryLane = findGenre(genre.primaryGenre)?.label ?? "Unconfirmed — no taxonomy-backed genre label";
+    result.aAndRPositioning.primaryLane = primaryLane;
     result.aAndRPositioning.adjacentLanes = adjacentGenresFor(primaryLane);
+  } else if (hasSourceReturnedGenre && result.aAndRPositioning) {
+    const primaryLane = findGenre(sourceGenre)?.label ?? sourceGenre;
+    result.aAndRPositioning.primaryLane = primaryLane;
+    const suppliedAdjacent = Array.isArray(result.aAndRPositioning.adjacentLanes)
+      ? result.aAndRPositioning.adjacentLanes.filter((value: unknown): value is string => typeof value === "string" && value.trim().length > 0)
+      : [];
+    result.aAndRPositioning.adjacentLanes = suppliedAdjacent.length ? suppliedAdjacent : adjacentGenresFor(primaryLane);
+    result.aAndRPositioning.rationale = "Primary lane is a source-returned genre tag from " + genreProvider + "; it is not a confirmed audience position. Adjacent lanes are proposed creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance.";
   }
   if (!reliableTempo && Array.isArray(mutable.risks)) {
     mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk !== "string" || !/tempo and groove consistency require review|tempo confidence.*(?:low|below)|tempo estimate.*(?:unreliable|uncertain)/i.test(risk));
@@ -760,7 +783,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // claim, and zero-confidence fallbacks cannot silently shorten either field.
   const wordCount = (value: unknown): number => typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean).length : 0;
   if (mutable.aAndRPositioning && wordCount(mutable.aAndRPositioning.rationale) < 40) {
-    mutable.aAndRPositioning.rationale = "The available evidence does not justify a definitive track-specific lane verdict. Keep the primary lane and adjacent lanes provisional, and make no stronger positioning claim until identity, genre sources and the uploaded recording have been reconciled and reviewed by a human listener against explicit audible evidence.";
+    mutable.aAndRPositioning.rationale = hasSourceReturnedGenre
+      ? "The primary lane remains a source-returned genre cue; it is not a confirmed audience position and does not establish listener alignment or demand. Keep the primary lane and adjacent lanes provisional: adjacent lanes are creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance. Reconcile recording identity, named provider records and human listening before making a definitive track-specific positioning decision."
+      : "The available evidence does not justify a definitive track-specific lane verdict. Keep the primary lane and adjacent lanes provisional, and make no stronger positioning claim until identity, genre sources and the uploaded recording have been reconciled and reviewed by a human listener against explicit audible evidence.";
   }
   if (mutable.commercialRead && wordCount(mutable.commercialRead.rationale) < 40) {
     mutable.commercialRead.rationale = hasVerifiedCommercialMetrics(evidence)

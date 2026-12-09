@@ -273,6 +273,39 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
+  it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 180,
+      energyOverTime: Array.from({ length: 361 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: index * 0.5 >= 60 && index * 0.5 < 90 ? -15 : -30,
+      })),
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        beatGridStatus: "tentative",
+        beatTimesSeconds: [59, 60, 61, 62, 63],
+      },
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 15, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 15, endSeconds: 60, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Chorus 7", startSeconds: 60, endSeconds: 90, provisional: true, ...testSectionEvidence },
+        { index: 4, label: "Verse 8", startSeconds: 90, endSeconds: 120, provisional: true, ...testSectionEvidence },
+      ],
+      transitions: [{ timestampSeconds: 60, noveltyScore: 0.9 }],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.suggested.available).toBe(false);
+    expect(model.summary).toContain("First chorus arrives at 60.00s");
+    expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
+    expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 7", "Verse 2",
+    ]);
+  });
+
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
@@ -385,6 +418,51 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
     expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/i);
+  });
+
+  it("proposes bounded chorus lifts from measured section transitions without reordering sections", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const levels = [-26, -20, -20.1, -20.2, -20.25, -20.3, -22];
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      rhythmFeatures: { ...input.sonicDna.rhythmFeatures, beatGridStatus: "tentative", beatTimesSeconds: [0, 0.5, 1, 1.5, 2] },
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 61 }, (_, index) => {
+        const timeSeconds = index * 0.5;
+        return { timeSeconds, value: levels[Math.min(6, Math.floor(timeSeconds / 4))]! };
+      }),
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 4, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 4, endSeconds: 8, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 8, endSeconds: 12, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 12, endSeconds: 16, ...testSectionEvidence },
+        { label: "Chorus 2", startSeconds: 16, endSeconds: 20, ...testSectionEvidence },
+        { label: "Final Chorus", startSeconds: 20, endSeconds: 26, ...testSectionEvidence },
+        { label: "Outro", startSeconds: 26, endSeconds: 30, ...testSectionEvidence },
+      ],
+      vocalActivityIntervals: [],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.sections.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
+    ]);
+    const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
+    const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
+    expect(firstChorus.ruleFired).toMatch(/^CHORUS_ENTRY_LIFT(?: \+ FIRST_CHORUS_HOOK_REVIEW)?$/);
+    expect(firstChorus.energy - firstChorus.measuredEnergy).toBeGreaterThan(0);
+    expect(firstChorus.adjustment).toBeLessThanOrEqual(0.32);
+    expect(firstChorus.energy).toBeLessThanOrEqual(5);
+    expect(firstChorus.recommendation).toContain("tentative beat grid");
+    expect(finalChorus.ruleFired).toBe("FINAL_CHORUS_PAYOFF");
+    expect(finalChorus.energy - finalChorus.measuredEnergy).toBeGreaterThanOrEqual(0.35);
+    expect(model.summary).toContain("Chorus 1:");
+    expect(model.summary).toContain("Final Chorus:");
   });
 
   it("uses a neutral flat contour when no measured RMS series is available", () => {
@@ -559,7 +637,8 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
-    expect(swot).toContain("Full-mix vocal-band activity was detected across 41.4%");
+    expect(swot).not.toContain("Full-mix vocal-band activity was detected across 41.4%");
+    expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("Vocal-range activity detected across 41.4%");
   });
 });
 
@@ -580,6 +659,21 @@ describe("arrangement section normalization", () => {
       Number(section.endSeconds) > Number(section.startSeconds)
       && (index === 0 || Number(section.startSeconds) >= Number(sections[index - 1]!.endSeconds))
     )).toBe(true);
+  });
+
+  it("renumbers Verse occurrences chronologically while preserving supplied Chorus labels", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 8, provisional: true, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 8, endSeconds: 24, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 3", startSeconds: 24, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      { label: "Verse 7", startSeconds: 40, endSeconds: 56, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 8", startSeconds: 56, endSeconds: 72, provisional: true, ...testSectionEvidence },
+      { label: "Verse 9", startSeconds: 72, endSeconds: 88, provisional: true, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 88, endSeconds: 104, provisional: true, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 3", "Verse 2", "Chorus 8", "Verse 3", "Final Chorus",
+    ]);
   });
 });
 
@@ -926,8 +1020,80 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
-describe("v2 unsupported commercial positioning suppression", () => {
-  it("omits commercial, sync and BLOCKED positioning while preserving approved report page allocation", async () => {
+describe("canonical arrangement labels in the report adapter", () => {
+  it("uses chronological Verse occurrence numbers and preserves supplied Chorus labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {
+      arrangementAnalysis: {
+        sections: [
+          { label: "Verse 2", displayLabel: "Verse 7", startSeconds: 8, endSeconds: 16 },
+          { label: "Intro", displayLabel: "Intro", startSeconds: 0, endSeconds: 8 },
+          { label: "Chorus 4", displayLabel: "Chorus 9", startSeconds: 16, endSeconds: 24 },
+          { label: "Verse 8", displayLabel: "Verse 12", startSeconds: 24, endSeconds: 32 },
+        ],
+      },
+    };
+    const adapted = adaptReportV2(input);
+    expect(adapted.structure?.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 4", "Verse 2",
+    ]);
+  });
+});
+
+describe("market positioning evidence boundaries", () => {
+  it("does not turn audio-only genre inference into a platform or market positioning claim", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.genre = null;
+    input.evidence.metadataSourcesChecked = [];
+    input.evidence.providerResponses = [];
+    input.evidence.catalogSources = [];
+    input.evidence.fieldProvenance = {};
+    input.evidence.reconciliation = { reconciledFields: [], conflicts: [] };
+    input.assessment.aAndRPositioning = { primaryLane: "", adjacentLanes: [], rationale: "" };
+    input.assessment.laneHypotheses = [];
+    input.assessment.laneHypothesis = "";
+    input.assessment.positioningBasis = "";
+    input.sonicDna.genreClassification = { primaryGenre: "Afrobeats", genres: [{ label: "Afrobeats" }] };
+    const positioning = reportV2Render.buildPositioningLines(input).join(" ");
+    expect(positioning).not.toContain("Afrobeats");
+    expect(positioning).not.toContain("A music-platform source returned the genre tag");
+  });
+});
+
+describe("report domain separation", () => {
+  it("keeps creative A&R, market strategy and catalogue context in distinct answer groups", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const creative = reportV2Render.buildAandRCreativeLines(input).join(" ");
+    const market = reportV2Render.buildMarketStrategyAnswerLines(input).join(" ");
+    const catalogue = reportV2Render.buildCatalogueAnswerLines(input).join(" ");
+    expect(creative).toMatch(/Sonic and groove assessment|Arrangement development assessment|Production craft assessment/);
+    expect(creative).not.toContain("LANE CONSTELLATION");
+    expect(creative).not.toMatch(/\b\d{2,3}\s*BPM\b|\bLUFS\b|\bRMS\b|release date|playlist|territory|campaign budget/i);
+    expect(market).toMatch(/Creative lane|Audience and territory|Campaign strategy|Next market decision/);
+    expect(market).not.toMatch(/\b\d{2,3}\s*BPM\b|\bLUFS\b|\bRMS\b|dBFS|spectral centroid/i);
+    expect(catalogue).toMatch(/Release context/);
+    expect(catalogue).not.toMatch(/\b\d{2,3}\s*BPM\b|\bLUFS\b|\bRMS\b|dBFS/i);
+  });
+});
+
+describe("Phillo Page 6 lane constellation", () => {
+  it("puts every proposed creative lane in the first visible market-strategy line", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const lines = reportV2Render.buildMarketStrategyAnswerLines(input);
+    expect(reportV2Render.buildAandRCreativeLines(input).join(" ")).not.toContain("LANE CONSTELLATION");
+    expect(lines[0]).toContain("LANE CONSTELLATION");
+    expect(lines[0]).toContain("Afro Soul");
+    expect(lines[0]).toContain("Afro-R&B");
+    expect(lines[0]).toContain("Highlife");
+    expect(lines[0]).toContain("R&B");
+    expect(lines[0]).toMatch(/hypotheses.*not evidence of audience demand or commercial performance/i);
+    expect(lines[0]).toContain("not corroborated across platform records");
+    expect(lines[0]).toContain("research cue, not a confirmed lane");
+  });
+});
+
+describe("v2 evidence-led commercial strategy separation", () => {
+  it("renders only supported business evidence and keeps signal measurements out of commercial strategy", async () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.marketPlacement = {
       isrcCoverage: { status: "RESOLVED", isrc: "NGABC2600001", resolvedVia: "musicbrainz", linkedReleasesCount: 2, matchedPlatforms: ["musicbrainz", "spotify"], catalogPresenceTier: "MULTI_PLATFORM" },
@@ -943,13 +1109,31 @@ describe("v2 unsupported commercial positioning suppression", () => {
         kpis: [{ metric: "Metadata parity", target: "100%", verification: "Compare source records." }],
       },
     };
-    expect(buildCommercialStrategyLines(input)).toEqual([]);
+    const commercialLines = buildCommercialStrategyLines(input);
+    expect(commercialLines).toHaveLength(5);
+    expect(commercialLines.join(" ")).toContain("Commercial plan: PROPOSED");
+    expect(commercialLines.join(" ")).toContain("Creative lane to research: Afrobeats");
+    expect(commercialLines.join(" ")).toContain("Afro-fusion");
+    expect(commercialLines.join(" ")).toContain("Territory ranking withheld");
+    expect(commercialLines.join(" ")).not.toContain("Specific:");
+    expect(commercialLines.join(" ")).toMatch(/sync/i);
+    expect(commercialLines.join(" ")).not.toMatch(/\b(?:BPM|LUFS|RMS|dBFS)\b|spectral|vocal activity/i);
+    expect(commercialLines.join(" ")).not.toContain("100%");
+    expect(commercialLines.join(" ")).not.toMatch(/streams:\s*\d+|listeners:\s*\d+|revenue:\s*\$?\d+/i);
     expect(reportV2Render.buildReportSectionTitles(input,"full")).not.toContain("Label and partner fit");
     expect(reportV2Render.buildReportSectionTitles(input,"full")).toContain("Audio findings and listening notes");
     const sample = await generateAuditReportV2(input, "sample");
     const full = await generateAuditReportV2(input, "full");
     expect((await PDFDocument.load(sample)).getPageCount()).toBe(6);
     expect((await PDFDocument.load(full)).getPageCount()).toBe(11);
+  });
+});
+
+describe("commercial strategy fallback", () => {
+  it("keeps the telemetry boundary visible when no structured commercial strategy was supplied", () => {
+    const input = { evidence: {}, assessment: { commercialRead: { marketability: "undetermined" } } } as any;
+    const lines = buildCommercialStrategyLines(input);
+    expect(lines.join(" ")).toContain("Marketability and campaign performance are not scored without attributable telemetry.");
   });
 });
 
@@ -1281,7 +1465,8 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swotSmart).not.toContain("0:18");
     expect(swotSmart).not.toContain("T1 0:18");
-    expect(swotSmart).toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
+    expect(swotSmart).not.toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
+    expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("34.2%");
     expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro.");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
@@ -2107,3 +2292,23 @@ describe("reader-facing report copy boundaries", () => {
   });
 });
 
+
+describe("signal measurement timestamp reporting", () => {
+  it("surfaces the UTC timestamp attached to completed uploaded-master measurements", () => {
+    const input = {
+      realMasterContract: {
+        directSignalMeasurements: [
+          { name: "sample_rate_hz", status: "measured", measuredAt: "2026-12-09T09:14:32.456Z" },
+          { name: "integrated_loudness_lufs", status: "measured", measuredAt: "2026-12-09T09:14:32.456Z" },
+        ],
+      },
+    } as any;
+    expect(reportV2Render.buildSignalMeasurementTimestampLine(input))
+      .toBe("Signal analysis completed (UTC): 2026-12-09T09:14:32.456Z.");
+  });
+
+  it("does not invent a measurement timestamp when the contract has none", () => {
+    expect(reportV2Render.buildSignalMeasurementTimestampLine({ realMasterContract: { directSignalMeasurements: [] } } as any))
+      .toBe("No uploaded-master signal measurement timestamp is available.");
+  });
+});

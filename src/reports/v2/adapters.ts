@@ -1,5 +1,6 @@
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
+import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
 import type { AuditReportInput } from "../generate-audit-report.js";
 import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
@@ -89,13 +90,20 @@ const MAX_ENERGY_CHART_POINTS = 256;
 function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
   const raw = source?.structure ?? source?.sections;
   if (!Array.isArray(raw) || raw.length === 0) return null;
+  const chronological = raw.map((value): Record<string, unknown> => {
+    const item = record(value) ?? {};
+    return { ...item, label: nonEmpty(item.label) ?? nonEmpty(item.displayLabel) ?? nonEmpty(item.name) ?? "" };
+  }).sort((left: Record<string, unknown>, right: Record<string, unknown>) =>
+    Number(left.startSeconds ?? left.start) - Number(right.startSeconds ?? right.start)
+  );
+  const normalized = renumberArrangementSectionLabels(chronological);
   const result: TrackSection[] = [];
-  for (let i = 0; i < Math.min(raw.length, MAX_REPORT_SECTIONS); i++) {
-    const item = record(raw[i]);
-    const startSeconds = item?.startSeconds ?? item?.start;
-    const endSeconds = item?.endSeconds ?? item?.end;
-    const label = nonEmpty(item?.displayLabel ?? item?.label ?? item?.name);
-    if (!item || !finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
+  for (let i = 0; i < Math.min(normalized.length, MAX_REPORT_SECTIONS); i++) {
+    const item = normalized[i]!;
+    const startSeconds = item.startSeconds ?? item.start;
+    const endSeconds = item.endSeconds ?? item.end;
+    const label = nonEmpty(item.label);
+    if (!finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
     result.push({ index: i + 1, label, startSeconds, endSeconds });
   }
   return result;

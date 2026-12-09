@@ -340,7 +340,8 @@ describe("DSP-driven release lifecycle decision tree", () => {
     const lines = buildSwotSmartLines(input);
     expect(summary.strengthCount).toBe(0);
     expect(lines.some(line => /^STRENGTHS: Vocal-range activity/i.test(line))).toBe(false);
-    expect(lines.some(line => line.startsWith("SIGNAL OBSERVATION: Full-mix vocal-band activity"))).toBe(true);
+    expect(lines.some(line => line.startsWith("SIGNAL OBSERVATION: Full-mix vocal-band activity"))).toBe(false);
+    expect(lines.join(" ")).not.toMatch(/vocal-band|vocal-range activity|LUFS|RMS|BPM/i);
   });
 
   it("holds post-release cutdown and pitching actions until identity, lane and listening gates are closed", () => {

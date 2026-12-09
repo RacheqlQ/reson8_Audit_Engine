@@ -236,12 +236,15 @@ export interface MergeableArrangementFragment {
   vocal: number;
   relativeEnergy: number;
   confidence: number;
+  /** Measured novelty at this fragment's leading boundary; used only for safe continuation merges. */
+  boundaryNovelty?: number;
 }
 
 /**
- * Merge adjacent detector fragments only when they share the same functional
- * role, recurrence identity and near-identical feature profile. This removes
- * false extra Verse/Chorus occurrences without merging a later reprise.
+ * Merge adjacent same-role detector fragments when either recurrence identity
+ * and feature similarity agree, or a short fragment has a measured, moderate
+ * boundary and compatible features. Strong transitions and dissimilar profiles
+ * remain separate.
  */
 export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFragment>(
   fragments: T[], maxGapSeconds = 0.15, minimumSimilarity = 0.9,
@@ -251,14 +254,30 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
   for (const fragment of fragments) {
     const previous = merged[merged.length - 1];
     const gap = previous ? fragment.start - previous.end : Number.POSITIVE_INFINITY;
+    const leftDuration = previous ? Math.max(0, previous.end - previous.start) : 0;
+    const rightDuration = Math.max(0, fragment.end - fragment.start);
+    const featureSimilarity = previous ? similarity(previous.vector, fragment.vector) : 0;
+    const sameCluster = previous?.cluster === fragment.cluster;
+    const roleDurationLimit = fragment.role === "Verse" ? 48 : fragment.role === "Chorus" ? 64 : 32;
+    const measuredEnergyDeltaDb = previous ? Math.abs(previous.meanDb - fragment.meanDb) : Number.POSITIVE_INFINITY;
+    // A spectral/novelty change inside a verse is not automatically a new verse.
+    // Keep adjacent same-role fragments together when energy remains continuous;
+    // reserve a genuinely strong novelty boundary or material level jump as a
+    // macro-section split. This prevents phrase-sized verse fragments becoming
+    // Verse 1 ... Verse 6 in the report.
+    const safeContinuation = !!previous && !sameCluster && fragment.role === previous.role &&
+      Math.min(leftDuration, rightDuration) <= 12 &&
+      leftDuration + rightDuration <= roleDurationLimit &&
+      featureSimilarity >= 0.5 &&
+      measuredEnergyDeltaDb <= 2.0 &&
+      Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= (fragment.role === "Verse" ? 0.5 : 0.35) &&
+      (fragment.boundaryNovelty ?? 1) < 0.9;
+    const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
-      fragment.cluster !== previous.cluster || gap < -0.05 || gap > maxGapSeconds ||
-      similarity(previous.vector, fragment.vector) < minimumSimilarity) {
+      gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
       merged.push({ ...fragment });
       continue;
     }
-    const leftDuration = Math.max(0, previous.end - previous.start);
-    const rightDuration = Math.max(0, fragment.end - fragment.start);
     const totalDuration = Math.max(1e-9, leftDuration + rightDuration);
     const weighted = (left: number, right: number) => (left * leftDuration + right * rightDuration) / totalDuration;
     const vector = previous.vector.map((value, index) => weighted(value, fragment.vector[index] ?? 0));
@@ -277,6 +296,17 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
     };
   }
   return merged;
+}
+
+/** A Pre-Chorus is only labelled as such when it leads directly into a Chorus. */
+export function normalizePreChorusSequence<T extends { role: string; confidence: number }>(sections: T[]): T[] {
+  return sections.map((section, index) => {
+    const nextRole = sections[index + 1]?.role;
+    if (section.role === "Pre-Chorus" && nextRole !== "Chorus" && nextRole !== "Final Chorus") {
+      return { ...section, role: "Section", confidence: 0.25 } as T;
+    }
+    return section;
+  });
 }
 
 export function analyzeEnergyFirstArrangement(
@@ -338,7 +368,9 @@ export function analyzeEnergyFirstArrangement(
   const raw = merged.slice(0, -1).map((start, index) => {
     const end = merged[index + 1]!, profile = segmentEnergy(windows, start, end, smooth);
     const segmentWindows = windows.filter(window => window.startSeconds < end && window.endSeconds > start);
-    return { start, end, ...profile, vector: frameVector(segmentWindows), relativeEnergy: 0, cluster: -1 };
+    const boundaryIndex = windows.findIndex(window => Math.abs(window.startSeconds - start) <= step * 0.25);
+    const boundaryNovelty = index === 0 ? 0 : boundaryIndex >= 0 ? novelty[boundaryIndex] ?? 1 : 1;
+    return { start, end, ...profile, vector: frameVector(segmentWindows), relativeEnergy: 0, cluster: -1, boundaryNovelty };
   });
   raw.forEach(segment => { segment.relativeEnergy = raw.length <= 1 ? .5 : (raw.filter(other => other.meanDb <= segment.meanDb).length - 1) / (raw.length - 1); });
   let nextCluster = 0;
@@ -394,6 +426,7 @@ export function analyzeEnergyFirstArrangement(
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
     return { ...segment, role: role[1] >= .55 ? role[0] : "Section" as const, confidence: role[1] >= .55 ? clamp(role[1], .55, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
+  scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
   const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
   if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
