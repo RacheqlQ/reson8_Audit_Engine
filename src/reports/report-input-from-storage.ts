@@ -28,6 +28,8 @@ export function buildStoredAuditReportInput(input: {
   const eventPayload = (type: string): JsonRecord => record(latest(type)?.payload);
   const reconciliation = eventPayload("evidence_reconciliation");
   const identity = record(reconciliation.identity);
+  const listeningReviewPayload = eventPayload("human_listening_review");
+  const humanListeningReview = record(listeningReviewPayload.review);
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
     .filter((value): value is string => typeof value === "string");
   const catalogEvents = events.filter((event) => event.event_type === "catalog_ingestion");
@@ -119,6 +121,7 @@ export function buildStoredAuditReportInput(input: {
     evidenceClass,
     canonicalEvidence,
     reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
+    ...(Object.keys(humanListeningReview).length ? { humanListeningReview: { ...humanListeningReview, revision: listeningReviewPayload.revision ?? null, submittedAt: listeningReviewPayload.submittedAt ?? null } } : {}),
   };
 
   const playlistDiscoveryPayload = eventPayload("playlist_discovery");

@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { validateHumanListeningReview } from "../src/reports/human-listening-review.js";
+
+describe("human listening review validation", () => {
+  it("accepts timestamped, attributable listening decisions within the audio duration", () => {
+    const result = validateHumanListeningReview({
+      overallNotes: "Lead phrase is audible from the first hook.",
+      decisions: [{
+        timeSeconds: 64.25,
+        category: "vocal",
+        decision: "correct",
+        automatedLabel: "instrumental texture",
+        correctedLabel: "lead vocal",
+        note: "Sustained vowel and consonant onset are audible.",
+      }],
+    }, 240);
+    expect(result.decisions).toHaveLength(1);
+    expect(result.decisions[0]).toMatchObject({
+      timeSeconds: 64.25, category: "vocal", decision: "correct",
+      automatedLabel: "instrumental texture", correctedLabel: "lead vocal",
+    });
+    expect(result.reviewer).toBe("human_listener");
+  });
+
+  it("rejects out-of-range timestamps, unknown decisions and excessive annotations", () => {
+    expect(() => validateHumanListeningReview({
+      decisions: [{ timeSeconds: 241, category: "vocal", decision: "confirm" }],
+    }, 240)).toThrow(/timestamp/i);
+    expect(() => validateHumanListeningReview({
+      decisions: [{ timeSeconds: 20, category: "vocal", decision: "guess" }],
+    }, 240)).toThrow(/decision/i);
+    expect(() => validateHumanListeningReview({
+      decisions: Array.from({ length: 101 }, (_, index) => ({
+        timeSeconds: index, category: "other", decision: "confirm",
+      })),
+    }, 240)).toThrow(/100/i);
+  });
+
+  it("rejects an empty review and strips unsupported fields", () => {
+    expect(() => validateHumanListeningReview({ decisions: [] }, 240)).toThrow(/decision/i);
+    const result = validateHumanListeningReview({
+      reviewer: "forged", accessToken: "secret", overallNotes: "  Reviewed  ",
+      decisions: [{ timeSeconds: 2, category: "section", decision: "confirm", privateKey: "secret" }],
+    }, 240);
+    expect(result).not.toHaveProperty("accessToken");
+    expect(result).not.toHaveProperty("reviewer", "forged");
+    expect(result.decisions[0]).not.toHaveProperty("privateKey");
+    expect(result.overallNotes).toBe("Reviewed");
+  });
+});

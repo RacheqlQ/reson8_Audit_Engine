@@ -2,6 +2,8 @@ import { normalizeReportAccessKey, readPdfResponse, selectReportAccessKey, trigg
 import { createAuditPoller } from "./audit-polling.js?v=20261124-1";
 import { detectTrackPlatform } from "./dsp-url.js?v=20261116-2";
 const input=document.querySelector("#audioFile"),dropzone=document.querySelector("#dropzone"),filePanel=document.querySelector("#filePanel"),fileName=document.querySelector("#fileName"),fileDetails=document.querySelector("#fileDetails"),removeFile=document.querySelector("#removeFile"),submit=document.querySelector("#submitAudit"),actionMessage=document.querySelector("#actionMessage"),preflightState=document.querySelector("#preflightState"),resultPanel=document.querySelector("#resultPanel"),resultName=document.querySelector("#resultName"),jobId=document.querySelector("#jobId"),serverHash=document.querySelector("#serverHash");
+const listeningWaveform=document.querySelector("#listeningWaveform"),waveformStatus=document.querySelector("#waveformStatus");
+const listeningReviewPanel=document.querySelector("#listeningReviewPanel"),reviewPlayer=document.querySelector("#reviewPlayer"),reviewTime=document.querySelector("#reviewTime"),reviewCategory=document.querySelector("#reviewCategory"),reviewDecision=document.querySelector("#reviewDecision"),reviewAutomatedLabel=document.querySelector("#reviewAutomatedLabel"),reviewCorrectedLabel=document.querySelector("#reviewCorrectedLabel"),reviewNote=document.querySelector("#reviewNote"),reviewOverallNotes=document.querySelector("#reviewOverallNotes"),listeningReviewState=document.querySelector("#listeningReviewState"),listeningReviewDecisions=document.querySelector("#listeningReviewDecisions"),listeningReviewMessage=document.querySelector("#listeningReviewMessage"),addReviewDecision=document.querySelector("#addReviewDecision"),saveListeningReviewButton=document.querySelector("#saveListeningReview"),useCurrentTime=document.querySelector("#useCurrentTime");
 const auditStatus=document.querySelector("#auditStatus"),resultMessage=document.querySelector("#resultMessage"),reportActions=document.querySelector("#reportActions"),sampleReportButton=document.querySelector("#sampleReportButton"),reportDownloadMessage=document.querySelector("#reportDownloadMessage"),evidenceChain=document.querySelector("#evidenceChain"),accessTokenDisplay=document.querySelector("#accessTokenDisplay"),revealAccessTokenButton=document.querySelector("#revealAccessTokenButton"),copyAccessTokenButton=document.querySelector("#copyAccessTokenButton"),fullReportAccessKey=document.querySelector("#fullReportAccessKey"),unlockFullReportButton=document.querySelector("#unlockFullReportButton"),tokenSaveMessage=document.querySelector("#tokenSaveMessage"),unlockAuditId=document.querySelector("#unlockAuditId");
 const catalogUrl=document.querySelector("#catalogUrl"),detectCatalog=document.querySelector("#detectCatalog"),catalogPlatform=document.querySelector("#catalogPlatform"),catalogPreview=document.querySelector("#catalogPreview"),catalogSourceStatuses=document.querySelector("#catalogSourceStatuses"),catalogState=document.querySelector("#catalogState"),catalogCheck=document.querySelector("#catalogCheck");
 const checks={type:document.querySelector("#checkType"),size:document.querySelector("#checkSize"),hash:document.querySelector("#checkHash")};
@@ -16,10 +18,54 @@ const EVIDENCE_STEPS=[
   {id:"finalization",number:"07",title:"Audit finalization",description:"Terminal completion + integrity checks"}
 ];
 let selectedFile=null,digest=null,catalogReady=false,currentAuditPayload=null,reportAccessToken=null,tokenRevealed=false;
+let masterPlaybackUrl=null,listeningDecisions=[],waveformPeaks=new Float32Array(0),waveformDuration=0;
 
 function setCheck(el,state,value){el.classList.remove("ok","bad");if(state)el.classList.add(state);el.querySelector("b").textContent=value;}
 function extensionOf(name){return name.includes(".")?name.split(".").pop().toLowerCase():"";}
 function formatBytes(bytes){if(bytes<1024)return bytes+" B";if(bytes<1024*1024)return(bytes/1024).toFixed(1)+" KB";return(bytes/(1024*1024)).toFixed(2)+" MB";}
+function setMasterPlayback(url){if(masterPlaybackUrl)URL.revokeObjectURL(masterPlaybackUrl);masterPlaybackUrl=url;reviewPlayer.src=url;reviewPlayer.load();}
+function drawReviewWaveform(){
+  const canvas=listeningWaveform;if(!canvas)return;
+  const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  const width=Math.max(320,Math.floor(rect.width*dpr)),height=Math.max(60,Math.floor(rect.height*dpr));
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  const ctx=canvas.getContext("2d");if(!ctx)return;
+  ctx.clearRect(0,0,width,height);
+  const style=getComputedStyle(document.documentElement),muted=style.getPropertyValue("--muted-2").trim()||"#758096",accent=style.getPropertyValue("--accent").trim()||"#d7b56d",line=style.getPropertyValue("--line").trim()||"#344054";
+  const center=height/2,barWidth=Math.max(1,width/Math.max(1,waveformPeaks.length));
+  ctx.fillStyle=line;ctx.fillRect(0,center,width,1);
+  if(waveformPeaks.length){ctx.fillStyle=muted;for(let i=0;i<waveformPeaks.length;i++){const peak=waveformPeaks[i]||0,x=i*barWidth,bar=Math.max(1,peak*(height*.78));ctx.fillRect(x,center-bar/2,Math.max(1,barWidth*.72),bar);}}
+  const duration=waveformDuration||reviewPlayer.duration;
+  if(Number.isFinite(duration)&&duration>0){
+    listeningDecisions.forEach(item=>{const x=Math.max(0,Math.min(width-1,Number(item.timeSeconds)/duration*width));ctx.fillStyle=accent;ctx.fillRect(x,4,2,height-8);ctx.beginPath();ctx.arc(x,7,3*dpr,0,Math.PI*2);ctx.fill();});
+    if(Number.isFinite(reviewPlayer.currentTime)){const x=Math.max(0,Math.min(width-1,reviewPlayer.currentTime/duration*width));ctx.fillStyle="#ffffff";ctx.fillRect(x,0,Math.max(1,dpr),height);}
+  }
+}
+async function loadReviewWaveform(blob){
+  waveformPeaks=new Float32Array(0);waveformDuration=0;drawReviewWaveform();
+  if(!blob||!listeningWaveform)return;
+  const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextCtor){waveformStatus.textContent="Waveform preview is not supported by this browser; audio playback and timestamp markers remain available.";return;}
+  let context;
+  try{
+    waveformStatus.textContent="Analysing the uploaded master for its listening waveform…";
+    context=new AudioContextCtor();
+    const buffer=await context.decodeAudioData(await blob.arrayBuffer());
+    const samples=buffer.getChannelData(0),width=Math.max(320,Math.min(1600,Math.floor((listeningWaveform.clientWidth||800)*(window.devicePixelRatio||1))));
+    const block=Math.max(1,Math.floor(samples.length/width)),peaks=new Float32Array(width);
+    for(let i=0;i<width;i++){let peak=0;const start=i*block,end=Math.min(samples.length,start+block);for(let j=start;j<end;j++)peak=Math.max(peak,Math.abs(samples[j]||0));peaks[i]=peak;}
+    waveformPeaks=peaks;waveformDuration=buffer.duration;drawReviewWaveform();
+    waveformStatus.textContent="Waveform generated from the uploaded master · "+Math.floor(buffer.duration/60)+":"+String(Math.floor(buffer.duration%60)).padStart(2,"0");
+  }catch{waveformStatus.textContent="Waveform decoding is unavailable for this format; audio playback and timestamp markers remain available.";}
+  finally{if(context)await context.close().catch(()=>{});}
+}
+
+async function loadPrivateMasterPlayback(){if(masterPlaybackUrl||!reportAccessToken||!currentAuditPayload?.jobId)return;try{const response=await fetch("/v1/audits/"+encodeURIComponent(currentAuditPayload.jobId)+"/master",{headers:{"x-reson8-report-token":reportAccessToken}});if(!response.ok)throw new Error("Uploaded master playback is unavailable.");const blob=await response.blob();setMasterPlayback(URL.createObjectURL(blob));loadReviewWaveform(blob);}catch(error){listeningReviewMessage.textContent=error instanceof Error?error.message:"Unable to load uploaded master.";}}
+function updateListeningReviewControls(){const completed=currentAuditPayload?.status==="completed";saveListeningReviewButton.disabled=!completed||listeningDecisions.length===0;addReviewDecision.disabled=!currentAuditPayload?.jobId;if(!completed)listeningReviewState.textContent=currentAuditPayload?.status==="failed"?"Audit failed":"Listen and add markers; save is enabled when analysis completes.";}
+function renderListeningDecisions(){listeningReviewDecisions.replaceChildren();listeningDecisions.forEach((item,index)=>{const li=document.createElement("li"),jump=document.createElement("button"),summary=document.createElement("span"),remove=document.createElement("button");jump.type="button";jump.className="review-marker";jump.textContent=Number(item.timeSeconds).toFixed(2)+"s · "+item.category+" · "+item.decision;jump.addEventListener("click",()=>{reviewPlayer.currentTime=Number(item.timeSeconds);reviewPlayer.play().catch(()=>{});});summary.textContent=(item.correctedLabel||item.automatedLabel||"Listening decision")+(item.note?" — "+item.note:"");remove.type="button";remove.className="ghost-btn";remove.textContent="Remove";remove.addEventListener("click",()=>{listeningDecisions.splice(index,1);renderListeningDecisions();});li.append(jump,summary,remove);listeningReviewDecisions.append(li);});listeningReviewState.textContent=listeningDecisions.length+" timestamped decision"+(listeningDecisions.length===1?"":"s");drawReviewWaveform();updateListeningReviewControls();}
+function addListeningDecision(){const time=Number(reviewTime.value),category=reviewCategory.value,decision=reviewDecision.value,correctedLabel=reviewCorrectedLabel.value.trim();if(!Number.isFinite(time)||time<0){listeningReviewMessage.textContent="Enter a valid timestamp in seconds.";return;}if(decision==="correct"&&!correctedLabel){listeningReviewMessage.textContent="Add the corrected label before saving this correction.";return;}listeningDecisions.push({timeSeconds:Math.round(time*100)/100,category,decision,automatedLabel:reviewAutomatedLabel.value.trim(),correctedLabel,note:reviewNote.value.trim()});listeningDecisions.sort((a,b)=>a.timeSeconds-b.timeSeconds);reviewNote.value="";renderListeningDecisions();listeningReviewMessage.textContent="Marker added. Your decision remains separate from the original system measurement.";}
+async function saveListeningReview(){if(!reportAccessToken||!currentAuditPayload?.jobId||!listeningDecisions.length)return;saveListeningReviewButton.disabled=true;listeningReviewMessage.textContent="Saving review and regenerating Sample + Full reports…";try{const response=await fetch("/v1/audits/"+encodeURIComponent(currentAuditPayload.jobId)+"/listening-review",{method:"POST",headers:{"Content-Type":"application/json","x-reson8-report-token":reportAccessToken},body:JSON.stringify({overallNotes:reviewOverallNotes.value,decisions:listeningDecisions})});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||"Listening review could not be saved.");const statusResponse=await fetch("/v1/audits/"+encodeURIComponent(currentAuditPayload.jobId),{headers:{"x-reson8-report-token":reportAccessToken}});if(statusResponse.ok)applyAuditPayload(await statusResponse.json());listeningReviewMessage.textContent="Review revision "+payload.revision+" saved. New Sample v"+payload.sampleVersion+" and Full v"+payload.fullVersion+" reports are ready.";resultMessage.textContent="Human listening review saved. Both report tiers have been regenerated from the original evidence plus your timestamped decisions.";listeningDecisions=[];renderListeningDecisions();}catch(error){listeningReviewMessage.textContent=error instanceof Error?error.message:"Listening review failed.";updateListeningReviewControls();}}
+
 async function sha256(file){const buffer=await file.arrayBuffer(),hash=await crypto.subtle.digest("SHA-256",buffer);return[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 
 function updateSubmit(){
@@ -28,14 +74,15 @@ function updateSubmit(){
   submit.querySelector("span").textContent=hasMaster&&hasCatalog?"Start combined A&R audit":hasMaster?"Start master A&R audit":hasCatalog?"Start DSP A&R audit":"Start A&R audit";
 }
 async function inspect(file){
-  selectedFile=file;digest=null;resultPanel.classList.add("hidden");filePanel.classList.remove("hidden");fileName.textContent=file.name;fileDetails.textContent=formatBytes(file.size)+" · "+(file.type||"audio")+" · "+extensionOf(file.name).toUpperCase();
+  selectedFile=file;digest=null;resultPanel.classList.add("hidden");filePanel.classList.remove("hidden");
+  try{setMasterPlayback(URL.createObjectURL(file));loadReviewWaveform(file);}catch{listeningReviewMessage.textContent="Browser playback is unavailable for this file format."; }fileName.textContent=file.name;fileDetails.textContent=formatBytes(file.size)+" · "+(file.type||"audio")+" · "+extensionOf(file.name).toUpperCase();
   const validType=AUDIO_EXTENSIONS.has(extensionOf(file.name)),validSize=file.size>0&&file.size<=MAX_BYTES;
   setCheck(checks.type,validType?"ok":"bad",validType?"PASS":"INVALID");setCheck(checks.size,validSize?"ok":"bad",validSize?"PASS":"OVER LIMIT");
   if(validType&&validSize){preflightState.textContent="Computing integrity…";try{digest=await sha256(file);setCheck(checks.hash,"ok",digest.slice(0,12)+"…");preflightState.textContent="Ready for secure intake";actionMessage.textContent="Ready. Anonymous audit intake is enabled.";}catch{setCheck(checks.hash,"bad","FAILED");preflightState.textContent="Integrity check failed";actionMessage.textContent="Could not calculate the local integrity hash.";}}
   else{setCheck(checks.hash,"","—");preflightState.textContent="Fix the source file";actionMessage.textContent="Choose a supported audio file under 50 MB.";}
   updateSubmit();
 }
-function clearFile(){selectedFile=null;digest=null;input.value="";filePanel.classList.add("hidden");preflightState.textContent="Waiting for source";setCheck(checks.type,"","—");setCheck(checks.size,"","—");setCheck(checks.hash,"","—");updateSubmit();}
+function clearFile(){selectedFile=null;digest=null;input.value="";if(masterPlaybackUrl){URL.revokeObjectURL(masterPlaybackUrl);masterPlaybackUrl=null;reviewPlayer.removeAttribute("src");reviewPlayer.load();waveformPeaks=new Float32Array(0);waveformDuration=0;drawReviewWaveform();}filePanel.classList.add("hidden");preflightState.textContent="Waiting for source";setCheck(checks.type,"","—");setCheck(checks.size,"","—");setCheck(checks.hash,"","—");updateSubmit();}
 function getCatalogUrls(){
   return catalogUrl.value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
 }
@@ -177,6 +224,7 @@ function applyAuditPayload(payload){
   renderEvidenceChain(payload.progress,payload.currentStepIndex ?? (payload.status==="completed" ? 5 : 0));
   auditStatus.textContent=(payload.status||"unknown").toUpperCase();
   auditStatus.className=payload.status==="failed"?"failed":payload.status==="completed"?"completed":"queued";
+  if(listeningReviewPanel&&currentAuditPayload?.jobId&&selectedFile){listeningReviewPanel.classList.remove("hidden");updateListeningReviewControls();}
   document.dispatchEvent(new CustomEvent("reson8:audit-status",{detail:{jobId:payload.jobId||currentAuditPayload?.jobId,status:payload.status||"queued"}}));
   if(payload.status==="completed"){
     resultMessage.textContent=sampleAvailable&&fullAvailable
@@ -212,6 +260,7 @@ async function submitAudit(){
     const submittedName=hasMaster?selectedFile.name.replace(/\.[^.]+$/,""):catalogPlatform.textContent+" "+(new URL(urls[0]).pathname.split("/").filter(Boolean).at(-1)||"catalog");
     const displayName=submittedName.replace(/[\s]+/g," ").trim().slice(0,100)||"Untitled audit";
     jobId.textContent=payload.jobId||"—";jobId.title=payload.jobId||"";if(unlockAuditId)unlockAuditId.textContent=payload.jobId||"—";resultName.textContent=displayName+" — AUDIT ACCEPTED";serverHash.textContent=payload.sha256||"—";serverHash.title=payload.sha256||"";reportAccessToken=payload.reportAccessToken||null;currentAuditPayload={jobId:payload.jobId,status:"queued",currentStepIndex:0,displayName};resultPanel.classList.remove("hidden");reportActions.classList.add("hidden");auditStatus.textContent="QUEUED";auditStatus.className="queued";
+    if(hasMaster){listeningReviewPanel.classList.remove("hidden");listeningDecisions=[];renderListeningDecisions();drawReviewWaveform();if(!masterPlaybackUrl)loadPrivateMasterPlayback();}else listeningReviewPanel.classList.add("hidden");
     document.dispatchEvent(new CustomEvent("reson8:audit-submitted",{detail:{jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",submittedAt:new Date().toISOString()}}));
     resultMessage.textContent=hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";
     if(reportAccessToken){
@@ -273,6 +322,7 @@ input.addEventListener("change",()=>input.files?.[0]&&inspect(input.files[0]));r
   const complete=urls.length>0&&urls.every(value=>/^https:\/\/\S+$/i.test(value.trim())||/^\[[^\]]+\]\(https:\/\/[^)\s]+\)$/i.test(value.trim())||/^<https:\/\/[^<>]+>$/i.test(value.trim()));
   if(complete)previewCatalog();else updateSubmit();
 });catalogUrl.addEventListener("blur",previewCatalog);submit.addEventListener("click",submitAudit);
+addReviewDecision.addEventListener("click",addListeningDecision);listeningWaveform.addEventListener("click",event=>{const rect=listeningWaveform.getBoundingClientRect(),duration=waveformDuration||reviewPlayer.duration;if(!Number.isFinite(duration)||duration<=0||rect.width<=0)return;const ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));reviewPlayer.currentTime=ratio*duration;});reviewPlayer.addEventListener("timeupdate",drawReviewWaveform);reviewPlayer.addEventListener("loadedmetadata",drawReviewWaveform);window.addEventListener("resize",drawReviewWaveform);saveListeningReviewButton.addEventListener("click",saveListeningReview);useCurrentTime.addEventListener("click",()=>{if(Number.isFinite(reviewPlayer.currentTime))reviewTime.value=reviewPlayer.currentTime.toFixed(2);});
 sampleReportButton.addEventListener("click",()=>downloadReport("sample"));
 revealAccessTokenButton.addEventListener("click",revealAccessToken);
 copyAccessTokenButton.addEventListener("click",copyAccessToken);

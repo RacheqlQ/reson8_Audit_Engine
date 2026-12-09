@@ -318,7 +318,7 @@ describe("Page 8 dual energy contour model", () => {
         { label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
       ],
     };
-    expect(buildVocalCadenceSummaryLine(input)).toContain("display count, not the raw interval count");
+    expect(buildVocalCadenceSummaryLine(input)).not.toMatch(/spans clipped|display count|raw interval count/i);
   });
 
   it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
@@ -514,6 +514,35 @@ describe("Page 8 dual energy contour model", () => {
   });
 });
 
+describe("canonical arrangement evidence precedence", () => {
+  it("does not resurrect unsupported legacy Verse labels when canonical boundaries intentionally use neutral labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const canonical = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [
+          { id: "C1", label: "Section 1", startSeconds: 0, endSeconds: 24, confidence: 0.6 },
+          { id: "C2", label: "Section 2", startSeconds: 24, endSeconds: 48, confidence: 0.6 },
+        ],
+        transitions: [{ id: "CT1", timestampSeconds: 24, fromLabel: "Section 1", toLabel: "Section 2", reason: "Spectral change" }],
+      },
+      inferredSections: [
+        { label: "Verse 1", startSeconds: 0, endSeconds: 24 },
+        { label: "Verse 4", startSeconds: 24, endSeconds: 48 },
+      ],
+      detectedTransitions: [{ id: "OLD", timestampSeconds: 20, fromLabel: "Verse 1", toLabel: "Verse 4" }],
+    };
+    input.vocalAndSectionPageData = canonical;
+    input.sonicDna.vocalArrangementAnalysis = canonical;
+    const guidance = reportV2Render.buildArrangementGuidanceSummary(input);
+    const proposal = reportV2Render.buildProposedArrangement(input);
+    expect(guidance).toContain("Section 1, Section 2");
+    expect(guidance).not.toContain("Verse 4");
+    expect(proposal.segments).toEqual([]);
+    expect(proposal.summary).not.toContain("Verse 4");
+  });
+});
+
 describe("evidence-led proposed arrangement contour", () => {
   it("finds measured RMS nested in persisted vocal analysis when the page projection omits it", () => {
     const input = structuredClone(philloAuditInput) as any;
@@ -540,7 +569,8 @@ describe("evidence-led proposed arrangement contour", () => {
     const proposal = reportV2Render.buildProposedArrangement(input);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[0]!.intensity);
     expect(proposal.segments[1]!.intensity).toBeGreaterThan(proposal.segments[2]!.intensity);
-    expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/i);
+    expect(proposal.summary).toMatch(/measured energy pattern across the recording/i);
+    expect(proposal.summary).not.toMatch(/3 s RMS windows|0.5 s hops|p5\/p95/i);
   });
 
   it("proposes bounded chorus lifts from measured section transitions without reordering sections", () => {
@@ -640,7 +670,8 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(proposal.segments[1]!.emotion).toMatch(/Measured energy rises/);
     expect(proposal.segments[2]!.emotion).toMatch(/Measured energy falls/);
     expect(proposal.segments.every(segment => !/Peak energy|Release|Building anticipation|payoff/i.test(segment.emotion))).toBe(true);
-    expect(proposal.summary).toMatch(/3 s RMS windows at 0.5 s hops/);
+    expect(proposal.summary).toMatch(/measured energy pattern across the recording/);
+    expect(proposal.summary).not.toMatch(/3 s RMS windows|0.5 s hops|p5\/p95/);
     expect(proposal.summary).toMatch(/not automated emotion recognition/);
   });
 });
@@ -753,7 +784,7 @@ describe("Phillo signal and cover rendering regressions", () => {
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
     expect(loudness).toMatch(/^-11\.4 LUFS/);
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
-      .find(block => block.label === "SONG KEY")?.value ?? "";
+      .find(block => /KEY/.test(block.label))?.value ?? "";
     expect(keyValue).toBe("F# major · candidate");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
@@ -932,6 +963,16 @@ describe("v2 decision and date framing", () => {
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
 
+  it("rejects pre-release cover actions when a DSP link establishes post-release context", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/post-release-fixture";
+    input.assessment.releaseStrategy.recommendation = "";
+    input.assessment.evidenceGaps = ["Align pre-release assets and schedule the release window."];
+    const next = buildNextActionLine(input);
+    expect(next).toMatch(/post-release catalogue reactivation/i);
+    expect(next).not.toMatch(/pre-release|schedule the release window|release-day/i);
+  });
+
   it("compares release date to generatedAt rather than the current clock", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2025-01-01T00:00:00.000Z";
@@ -971,6 +1012,34 @@ describe("v2 human-reviewed vocal confirmation", () => {
       .toBe("HUMAN VOCALS DETECTED · REVIEW CONFIRMED");
     expect(reportV2Render.buildVocalConfirmationLabel(analysis, true))
       .toBe("VOCAL-RANGE ACTIVITY DETECTED");
+  });
+
+  it("uses the canonical tempo value in the diagnostic panel when raw BPM differs", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.bpm = 96;
+    input.sonicDna.tempoConfidence = 0.95;
+    input.sonicDna.rhythmFeatures = {
+      ...(input.sonicDna.rhythmFeatures || {}),
+      tempoVerdict: { confirmation_status: "CONFIRMED", primary_candidate_bpm: 100, prominence_score: 0.95 },
+    };
+    const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
+    expect(lines).toContain("Confirmed tempo: 100 BPM.");
+    expect(lines).not.toContain("Confirmed tempo: 96 BPM.");
+  });
+
+  it("prints timestamped human listening corrections into the regenerated report checks", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener",
+      revision: 3,
+      overallNotes: "The lead vocal is clear in the hook.",
+      decisions: [
+        { timeSeconds: 64.25, category: "vocal", decision: "correct", correctedLabel: "lead vocal", note: "Audible consonant onset." },
+      ],
+    };
+    const checks = reportV2Render.buildHumanListeningReviewLines(input).join(" ");
+    expect(checks).toContain("Human review @ 01:04 - vocal: correct (lead vocal) - Audible consonant onset.");
+    expect(checks).toContain("Human listener notes: The lead vocal is clear in the hook.");
   });
 
   it("does not ask for identity confirmation again after explicit user review", () => {
@@ -1747,6 +1816,21 @@ describe("v2 cover key and playback presentation", () => {
   });
 });
 
+  it("recovers the nested canonical tonal resolver when the top-level report field is absent", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = undefined;
+    input.sonicDna.tonalResolution = undefined;
+    input.sonicDna.key = "A";
+    input.sonicDna.mode = "minor";
+    input.sonicDna.harmonicFeatures = {
+      ...(input.sonicDna.harmonicFeatures || {}),
+      tonalResolution: { status: "CONFIRMED", tonic: "E", mode: "minor", candidates: [{ tonic: "E", mode: "minor", score: 0.9 }] },
+    };
+    const adapted = adaptReportV2(input);
+    expect(adapted.key.value).toBe("E minor");
+    expect(buildCoverKeyLabel(input, adapted)).toBe("E minor");
+  });
+
   it("uses the adapted tonal resolution when legacy cover inputs no longer carry the resolution payload", () => {
     const ambiguous = structuredClone(ambiguousAudioFixture) as any;
     const adapted = adaptReportV2(ambiguous);
@@ -2429,5 +2513,134 @@ describe("signal measurement timestamp reporting", () => {
   it("does not invent a measurement timestamp when the contract has none", () => {
     expect(reportV2Render.buildSignalMeasurementTimestampLine({ realMasterContract: { directSignalMeasurements: [] } } as any))
       .toBe("No uploaded-master signal measurement timestamp is available.");
+  });
+});
+
+
+describe("Human Nature report correction regressions", () => {
+  it("keeps the cover key reading aligned to the canonical unresolved tonal resolver", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "E",
+      mode: "minor",
+      candidates: [
+        { tonic: "E", mode: "minor", score: 1.20, bootstrapShare: 0.492188, windowAgreement: 0.125 },
+        { tonic: "D", mode: "major", score: 1.09, bootstrapShare: 0, windowAgreement: 0 },
+      ],
+      bootstrapShare: 0.492188,
+      windowAgreement: 0.125,
+      runnerUpMargin: 0.019746,
+      thresholds: { minBootstrapShare: 0.8, minWindowAgreement: 0.7, minRunnerUpMargin: 0.025 },
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      key: "A",
+      mode: "minor",
+      harmonicFeatures: {
+        topCandidates: [{ key: "A", mode: "minor", score: 9 }],
+      },
+    };
+    const data = adaptReportV2(input);
+    expect(buildCoverKeyLabel(input, data)).toContain("Key pending");
+    expect(buildCoverKeyLabel(input, data)).not.toMatch(/A minor/i);
+    expect(metricBlock(data, input).find(block => /KEY/.test(block.label))?.value).not.toMatch(/A minor/i);
+  });
+
+  it("merges adjacent split verse blocks instead of inventing a fourth verse", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true },
+      { label: "Chorus 1", startSeconds: 20, endSeconds: 30, provisional: true },
+      { label: "Verse 2", startSeconds: 30, endSeconds: 40, provisional: true },
+      { label: "Chorus 2", startSeconds: 40, endSeconds: 50, provisional: true },
+      { label: "Verse 3", startSeconds: 50, endSeconds: 60, provisional: true },
+      { label: "Verse 4", startSeconds: 60, endSeconds: 70, provisional: true },
+      { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true },
+    ]);
+    expect(sections.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Bridge",
+    ]);
+    expect(sections.find(section => section.label === "Verse 3")?.endSeconds).toBe(70);
+  });
+
+  it("does not promote a provisional key to confirmed in the arrangement proposal", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL",
+      tonic: "A",
+      mode: "minor",
+      candidates: [{ tonic: "A", mode: "minor", score: 1.1 }],
+    };
+    const proposal = reportV2Render.buildProposedArrangement(input);
+    expect(proposal.summary).toMatch(/A minor/i);
+    expect(proposal.summary).not.toMatch(/A minor\s*·\s*CONFIRMED/i);
+  });
+
+  it("keeps internal structural-validation corpus names out of client-facing arrangement guidance", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        referenceKnowledge: {
+          salamiPolicy: "VALIDATION_ONLY",
+          salamiAppliedToSectionRoles: false,
+        },
+        sections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 20, provisional: true },
+          { label: "Verse 1", startSeconds: 20, endSeconds: 60, provisional: true },
+        ],
+      },
+    };
+    const summary = buildArrangementGuidanceSummary(input);
+    expect(summary).not.toMatch(/SALAMI|internal reference library|validation corpus/i);
+    expect(summary).toMatch(/arrangement|section/i);
+  });
+
+
+  it("restores the eight-part A&R positioning and stable SWOT identifiers", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      fixture: false,
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      isrc: "USSM19902992",
+      fieldProvenance: { artist: "tidal", title: "tidal", album: "tidal", isrc: "musicbrainz" },
+      catalogSources: [
+        { platform: "tidal", status: "recognized" },
+        { platform: "musicbrainz", status: "recognized" },
+      ],
+      reconciliation: {
+        reconciledFields: ["artist", "title", "album", "isrc"],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+      },
+    };
+    const positioning = reportV2Render.buildMandatoryArAnswerLines(input);
+    expect(positioning.length).toBeGreaterThanOrEqual(8);
+    expect(positioning.join(" ")).toMatch(/Sonic\/groove/);
+    expect(positioning.join(" ")).toMatch(/Arrangement/);
+    expect(positioning.join(" ")).toMatch(/Mix\/master/);
+    expect(positioning.join(" ")).toMatch(/Next market decision/);
+
+    const swot = buildSwotSmartLines(input);
+    expect(swot[0]).toMatch(/^STRENGTHS: S1 —/);
+    expect(swot[1]).toMatch(/^WEAKNESSES: W1 —/);
+    expect(swot[2]).toMatch(/^OPPORTUNITIES: O1 —/);
+    expect(swot[3]).toMatch(/^THREATS: T1 —/);
+  });
+
+  it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    input.marketPlacement = {
+      commercialStrategy: {
+        syncFit: { status: "BLOCKED", rationale: "Rights clearance is not supplied." },
+        catalogueAndRightsGates: ["Confirm master ownership and composition splits."],
+      },
+    };
+    const lines = buildCommercialStrategyLines(input).join(" ");
+    expect(lines).not.toMatch(/Sync fit: BLOCKED/i);
+    expect(lines).toMatch(/sync (?:suitability|fit).{0,100}(?:review|assessment)/i);
+    expect(lines).toMatch(/rights clearance|master ownership|composition splits/i);
   });
 });

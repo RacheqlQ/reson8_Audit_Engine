@@ -118,7 +118,8 @@ describe("Page 8 measured/proposed energy contract", () => {
       expect(section.energy).toBeCloseTo(section.measuredEnergy+section.adjustment,2);
     }
     expect(model.transitions.transitions).toHaveLength(8);
-    expect(model.provenance).toContain("3 s RMS window");
+    expect(model.provenance).toContain("normalized relative to this recording");
+    expect(model.provenance).not.toContain("3 s RMS window");
     expect(model.summary).toContain("not inferred from RMS");
   });
 

@@ -72,6 +72,24 @@ describe("stored audit report input recovery", () => {
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
+  it("attaches the latest human listening review to the recovered report evidence", () => {
+    const review = {
+      reviewer: "human_listener",
+      overallNotes: "Lead vocal is clear in the hook.",
+      decisions: [{ timeSeconds: 64.25, category: "vocal", decision: "correct", correctedLabel: "lead vocal" }],
+    };
+    const input = buildStoredAuditReportInput({
+      job: { id: "job-reviewed", source_type: "master", completed_at: "2026-12-09T12:00:00.000Z" },
+      sonicDna: { raw_features: { vocalArrangementAnalysis: { sections: [] } } },
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        { event_type: "report_generated", status: "completed", payload: { tier: "full", reportInput: { auditId: "job-reviewed", generatedAt: "2026-12-09T12:00:00.000Z", evidence: {}, sonicDna: {}, assessment: { executiveSummary: "Stored assessment." } } } },
+        { event_type: "human_listening_review", status: "saved", payload: { revision: 2, submittedAt: "2026-12-09T12:05:00.000Z", review } },
+      ],
+    });
+    expect(input?.evidence.humanListeningReview).toMatchObject({ ...review, revision: 2 });
+  });
+
   it("does not fabricate a report when the persisted A&R assessment is missing", () => {
     const result = buildStoredAuditReportInput({
       job: { id: "job-no-assessment", source_type: "master_audio" },

@@ -19,6 +19,7 @@ import { sha256 } from "../jobs/content-hash.js";
 import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-access-token.js";
 import { withAbortTimeout } from "../jobs/with-abort-timeout.js";
 import { persistUploadedReport } from "../jobs/report-persistence.js";
+import { validateHumanListeningReview } from "../reports/human-listening-review.js";
 
 export const DEFAULT_STUCK_JOB_TIMEOUT_MS = 10 * 60_000;
 export function configuredStuckJobTimeoutMs(env: Record<string, string | undefined> = process.env): number {
@@ -55,6 +56,8 @@ export interface SupabaseAuditStore {
   renewLease(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
+  getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
+  saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
   saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
   saveCatalogMetadata(jobId: string, claimToken: string, metadata: CatalogMetadata, signal?: AbortSignal): Promise<void>;
@@ -178,12 +181,31 @@ export function createSupabaseAuditStore(
     const { data: events, error: eventsError } = await admin.from("audit_events")
       .select("event_type,status,payload,created_at")
       .eq("audit_job_id", jobId)
-      .in("event_type", ["report_generated", "evidence_reconciliation", "recognition", "catalog_links_submitted", "catalog_ingestion", "playlist_discovery"])
+      .in("event_type", ["report_generated", "evidence_reconciliation", "recognition", "catalog_links_submitted", "catalog_ingestion", "playlist_discovery", "human_listening_review"])
       .order("created_at", { ascending: true });
     if (eventsError) throw new Error(`Unable to read audit report payload: ${eventsError.message}`);
     for (const event of [...(events ?? [])].reverse()) {
       const payload = event.payload as Record<string, unknown> | null;
-      if (payload && payload.reportInput) return payload.reportInput;
+      if (payload && payload.reportInput) {
+        const reviewEvent = [...(events ?? [])].reverse().find((item) => item.event_type === "human_listening_review");
+        const reviewPayload = reviewEvent?.payload as Record<string, unknown> | null;
+        const review = reviewPayload?.review;
+        if (!review || typeof review !== "object" || Array.isArray(review)) return payload.reportInput;
+        const reportInput = payload.reportInput as Record<string, unknown>;
+        const evidence = reportInput.evidence && typeof reportInput.evidence === "object" && !Array.isArray(reportInput.evidence)
+          ? reportInput.evidence as Record<string, unknown> : {};
+        return {
+          ...reportInput,
+          evidence: {
+            ...evidence,
+            humanListeningReview: {
+              ...(review as Record<string, unknown>),
+              revision: reviewPayload?.revision ?? null,
+              submittedAt: reviewPayload?.submittedAt ?? null,
+            },
+          },
+        };
+      }
     }
     const sampleReportExists=(events??[]).some((event)=>{
       const payload=event.payload as Record<string,unknown>|null;
@@ -362,6 +384,92 @@ export function createSupabaseAuditStore(
         throw new Error(`Unable to download audio master: HTTP ${response.status}${detail ? `: ${detail.slice(0, 240)}` : ""}`);
       }
       return new Uint8Array(await response.arrayBuffer());
+    },
+    async getMasterAudio(jobId) {
+      const { data: job, error } = await admin.from("audit_jobs")
+        .select("source_audio_path,mime_type,original_filename")
+        .eq("id", jobId).maybeSingle();
+      if (error) throw new Error("Unable to read uploaded master details");
+      if (!job || typeof job.source_audio_path !== "string" || !job.source_audio_path) return null;
+      const { data: object, error: downloadError } = await admin.storage.from("audit-audio").download(job.source_audio_path);
+      if (downloadError || !object) throw new Error("Unable to retrieve uploaded master for playback");
+      const bytes = new Uint8Array(await object.arrayBuffer());
+      return {
+        bytes,
+        mimeType: typeof job.mime_type === "string" ? job.mime_type : "application/octet-stream",
+        filename: typeof job.original_filename === "string" ? job.original_filename : "uploaded-master",
+      };
+    },
+    async saveListeningReview(jobId, reviewInput) {
+      const { data: job, error: jobError } = await admin.from("audit_jobs")
+        .select("status,source_audio_path,duration_seconds")
+        .eq("id", jobId).maybeSingle();
+      if (jobError) throw new Error("Unable to read audit job for listening review");
+      if (!job || job.status !== "completed") throw new Error("Listening review can be saved after the audit has completed");
+      if (typeof job.source_audio_path !== "string" || !job.source_audio_path) {
+        throw new Error("A DSP-link-only audit has no uploaded master to review");
+      }
+      const durationSeconds = Number(job.duration_seconds);
+      const review = validateHumanListeningReview(reviewInput, durationSeconds);
+      const { data: previous, error: previousError } = await admin.from("audit_events")
+        .select("payload").eq("audit_job_id", jobId).eq("event_type", "human_listening_review")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (previousError) throw new Error("Unable to read the previous listening review revision");
+      const previousPayload = previous?.payload as Record<string, unknown> | null;
+      const revision = Math.max(0, Number(previousPayload?.revision) || 0) + 1;
+      const submittedAt = new Date().toISOString();
+      const { error: reviewError } = await admin.from("audit_events").insert({
+        audit_job_id: jobId,
+        event_type: "human_listening_review",
+        status: "saved",
+        payload: { revision, submittedAt, review },
+      });
+      if (reviewError) throw new Error("Unable to save the human listening review");
+      const reportInput = await readAuditReportPayload(jobId) as Record<string, unknown> | null;
+      if (!reportInput) throw new Error("The completed audit report input is unavailable; review was saved but cannot be rendered yet");
+      const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
+      for (const tier of ["sample", "full"] as const) {
+        const pdf = await ensurePdfReport(reportInput, tier);
+        const digest = await sha256(pdf);
+        const storagePath = `${jobId}/listening-review-${revision}-${randomUUID()}/${tier}.pdf`;
+        const { error: uploadError } = await admin.storage.from("audit-reports").upload(
+          storagePath,
+          new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
+          { contentType: "application/pdf", upsert: false },
+        );
+        if (uploadError) throw new Error(`Unable to upload regenerated ${tier} report: ${uploadError.message}`);
+        const { data: latestReport, error: latestError } = await admin.from("audit_reports")
+          .select("version").eq("audit_job_id", jobId).eq("tier", tier)
+          .order("version", { ascending: false }).limit(1).maybeSingle();
+        if (latestError) {
+          await admin.storage.from("audit-reports").remove([storagePath]);
+          throw new Error(`Unable to allocate regenerated ${tier} report version`);
+        }
+        const version = (Number(latestReport?.version) || 0) + 1;
+        const { error: insertError } = await admin.from("audit_reports").insert({
+          audit_job_id: jobId, tier, version, access_status: "available",
+          storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+        });
+        if (insertError) {
+          await admin.storage.from("audit-reports").remove([storagePath]);
+          throw new Error(`Unable to persist regenerated ${tier} report version`);
+        }
+        const { error: eventError } = await admin.from("audit_events").insert({
+          audit_job_id: jobId, event_type: "report_generated", status: "completed",
+          payload: {
+            tier, accessStatus: "available", sha256: digest, revision,
+            ...(tier === "full" ? {
+              reportInput,
+              isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
+              commercialStrategy: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.commercialStrategy ?? null,
+            } : {}),
+          },
+        });
+        if (eventError) throw new Error(`Unable to record regenerated ${tier} report version`);
+        if (tier === "sample") versions.sampleVersion = version;
+        else versions.fullVersion = version;
+      }
+      return { revision, ...versions };
     },
     async saveCatalogMetadata(jobId, claimToken, metadata, signal) {
       const spotifyFailure = metadata.raw?.spotifyEnrichment;

@@ -10,6 +10,7 @@ import type { TonalResolution } from "../audio/tonal-resolution.js";
 import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analysis.js";
 import { sanitizePublicReportLine } from "./v2/public-language.js";
 import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
+import { adaptReportV2 } from "./v2/adapters.js";
 
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
@@ -561,10 +562,10 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    // renderer intentionally removes internal diagnostics and confidence-only
    // lines; chart counts must be computed after that same sanitization.
    const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??"")).replace(/\\b(a|an|the)\\s+\\1\\b/gi,"$1")).filter(Boolean)).filter(isReportableSwotItem);
-   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of all reportable strengths and risks; displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
+   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of reportable creative strengths and risks only; catalogue and execution SWOT items are listed separately above. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
   }
  if(title==="Promotion plan"){
-  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,generatedAt:i.generatedAt});
+  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
   const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[
    {label:"Content",value:campaignReady?"Human-reviewed excerpt, approved for use":"Select an excerpt after human listening review; no approved hook is asserted."},
@@ -587,7 +588,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="30 / 60 / 90-day execution plan"){
   // This is a proposed execution template, not a record of completed KPIs.
   // Keep its campaign milestone language aligned with the same evidence gates as the narrative plan.
-  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,generatedAt:i.generatedAt});
+  const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
   const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
    {label:"Days 1–30",value:"Verify master, rights and identity"},

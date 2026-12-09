@@ -15,6 +15,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
 
   it("does not promote low-confidence tempo or key fields into confirmed A&R findings", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = null;
     input.sonicDna = {
       bpm: 96, tempoConfidence: 0.2, key: "A", mode: "minor",
       keyConfidence: 0.2, keySegmentAgreement: 0.2
@@ -230,5 +231,52 @@ describe("artist-led market strategy separation", () => {
     expect(JSON.stringify(result.smartActions)).not.toMatch(/BPM|key reading|spectral|vocal-band|ISRC|UPC|metadata reconciliation/i);
     expect(result.smartActions[0].specific).toMatch(/artist proposition|artist's story/i);
     expect(result.smartActions[2].specific).toMatch(/positioning test|campaign/i);
+  });
+});
+
+describe("canonical tonal resolution in A&R intelligence", () => {
+  it("uses the same confirmed root and mode as the canonical resolver instead of a stale raw key field", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { bpm: 100, key: "A", mode: "minor", harmonicFeatures: { tonalResolution: { status: "CONFIRMED", tonic: "E", mode: "minor" } } },
+      tonalResolution: { status: "CONFIRMED", tonic: "E", mode: "minor" },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Confirmed key: E minor.");
+    expect(result.answers[0]?.answer).not.toContain("A minor");
+  });
+
+  it("uses the canonical confirmed tempo instead of a conflicting raw BPM field", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { bpm: 96, tempoConfidence: 0.99, key: "A", mode: "minor" },
+      tonalResolution: { status: "CONFIRMED", tonic: "A", mode: "minor" },
+      tempoResolution: { value: 100 },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Confirmed tempo: 100 BPM.");
+    expect(result.answers[0]?.answer).not.toContain("96 BPM");
+  });
+
+  it("does not promote a raw BPM value when the canonical tempo adapter has no confirmed value", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { bpm: 96, tempoConfidence: 0.99 },
+      tempoResolution: { value: null },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Tempo is not confirmed.");
+    expect(result.answers[0]?.answer).not.toContain("Confirmed tempo: 96 BPM");
+  });
+
+  it("does not promote a raw audio key when the canonical resolver remains provisional", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { key: "A", mode: "minor" },
+      tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor", candidates: [{ tonic: "E", mode: "minor" }] },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Key is not confirmed.");
+    expect(result.answers[0]?.answer).not.toContain("Confirmed key: A minor");
   });
 });

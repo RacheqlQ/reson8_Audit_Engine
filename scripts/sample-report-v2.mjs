@@ -184,7 +184,7 @@ const normalizedHumanNatureFullPage10=humanNatureFullPage10.toLowerCase();
 if(!normalizedHumanNatureFullPage10.includes("audio findings and listening notes")||!normalizedHumanNatureFullPage10.includes("audio source"))throw new Error("Page 10 must render measurement provenance and source-limit content rather than a blank narrative page.");
 if(!humanNatureFullPage2.includes("Recording code")||!humanNatureFullPage2.includes("USSM19902992")||!humanNatureFullPage2.includes("Available")||!humanNatureFullPage9.includes("CATALOGUE IDENTITY COVERAGE")||!humanNatureFullPage9.includes("A recording identifier was returned by a catalogue source")||!humanNatureFullPage9.includes("independent cross-source match is not established")||humanNatureFullPage9.includes("No matched recording identifier is present")||humanNatureFullPage9.includes("A matched recording identifier is present")||humanNatureFullPage9.includes("ISRC-ANCHORED"))throw new Error("Pages 2 and 9 must consistently distinguish a source-returned recording code from an independent cross-source match.");
 const page8ChartText=[...humanNatureFullPage8].filter(char=>char.charCodeAt(0)>=32).join("").replace(/\s+/g," ");
-const page8ChartRequired=["TRACK TIME","RELATIVE RMS ENERGY","SECTION FLOW / DEPTH","MASTER ENERGY","ENERGY CONTINUITY"];
+const page8ChartRequired=["TRACK TIME","RELATIVE RMS","MASTER ENERGY","UPLOADED MASTER","ENERGY CONTINUITY"];
 const page8ChartMissing=page8ChartRequired.filter(label=>!page8ChartText.includes(label));
 if(page8ChartMissing.length||(!page8ChartText.includes("ARRANGEMENT ENERGY PROPOSAL · TARGET ARC")&&!page8ChartText.includes("MEASURED MASTER ENERGY & STRUCTURE REVIEW"))||(!page8ChartText.includes("SECTION FLOW · EDITORIAL ENERGY TARGET")&&!page8ChartText.includes("MEASURED ENERGY CONTOUR · NO SUPPORTED TARGET")))throw new Error("Human Nature Full page 8 is missing its measured/proposed chart contract: "+page8ChartMissing.join(", ")+"; extracted chart text: "+page8ChartText.slice(0,2200));
 const philloFullText=execFileSync("pdftotext",["-layout",philloFullFile.pathname,"-"],{encoding:"utf8"});
@@ -278,7 +278,7 @@ if(!humanNatureFullPage3.includes("4:08"))throw new Error("Page 3 arrangement ti
 if(!page8ContractText.includes("TRANSITION ENERGY CONTINUITY")||!page8ContractText.includes("Strongest energy-continuity transitions")&&!page8ContractText.includes("No transition met both provisional energy-continuity"))throw new Error("Page 8 is missing the measured transition energy-continuity summary.");
 if(/Confirm this item against source records before external outreach|\bCREATIVE ENERGY\b|S1…S9/i.test(page8ContractText)||/^\s*DEPTH\s*$/im.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
 const page8Normalized=page8ContractText.replace(/\\s+/g," ").replace(/[–—]/g,"-");
-const page8Required=["01 MASTER","RELATIVE RMS ENERGY","TRACK TIME","SECTION FLOW / DEPTH","MASTER ENERGY","ENERGY CONTINUITY"];
+const page8Required=["01 UPLOADED MASTER","RELATIVE RMS","TRACK TIME","SECTION FLOW","MASTER ENERGY","ENERGY CONTINUITY"];
 const page8Missing=page8Required.filter(label=>!page8Normalized.includes(label));
 if(page8Missing.length)throw new Error("Page 8 missing labels: "+page8Missing.join(", ")+"; extracted text: "+page8Normalized.slice(0,2600));
 const page8ExplainerText=page8ContractText.replace(/\s+/g," ");
