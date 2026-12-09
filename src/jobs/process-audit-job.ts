@@ -1061,6 +1061,40 @@ export async function processAuditJob(
       genreClassification,
       genreContext: genreClassification.genres.map((genre) => genre.label),
     } : null;
+    // Playlist discovery is independent of A&R generation once identity and
+    // sonic context are reconciled. Start it now so its network latency overlaps
+    // the much longer LLM assessment rather than extending report turnaround.
+    const playlistDiscoveryPromise: Promise<PlaylistDiscoveryResult | null> = (async () => {
+      if (!normalizedIsrc || !deps.discoverPlaylists) return null;
+      const providerMoodTags = metadataSources.flatMap((source) => source.sonicProfile?.moodTags ?? []);
+      const playlistMoodContext = buildPlaylistMoodContext(providerMoodTags, masterDna);
+      const playlistInput: PlaylistDiscoveryInput = {
+        isrc: normalizedIsrc,
+        artist: assessmentIdentity.artist ?? identity.artist,
+        title: assessmentIdentity.title ?? identity.title,
+        primaryGenre: genreClassification.primaryGenre,
+        adjacentLanes: genreClassification.adjacentLanes,
+        moodTags: playlistMoodContext.moodTags,
+        moodSource: playlistMoodContext.moodSource,
+      };
+      try {
+        return await awaitWithStage(deps, "playlist_discovery", 25_000, (signal) =>
+          deps.discoverPlaylists!(playlistInput, signal),
+        );
+      } catch (error) {
+        return {
+          status: "unavailable",
+          candidates: [],
+          outcomes: [{
+            provider: "spotify",
+            status: "unavailable",
+            reason: deps.signal?.aborted
+              ? "Playlist discovery was cancelled with the audit."
+              : error instanceof Error ? error.message.slice(0, 180) : "Playlist discovery was unavailable.",
+          }],
+        };
+      }
+    })();
     const assessment = await awaitWithStage(deps, "ai_assessment", AI_ASSESSMENT_STAGE_TIMEOUT_MS, (signal) => deps.generateAssessment({
       evidence: assessmentEvidence,
       sonicDna,
@@ -1077,32 +1111,8 @@ export async function processAuditJob(
     }, signal));
     await awaitWithStage(deps, "assessment_persist", 15_000, (signal) => deps.saveAssessment(jobId, job.claimToken, assessment, signal));
 
-    let playlistDiscovery: PlaylistDiscoveryResult | null = null;
-    if (normalizedIsrc && deps.discoverPlaylists) {
-      const providerMoodTags = metadataSources.flatMap((source) => source.sonicProfile?.moodTags ?? []);
-      const playlistMoodContext = buildPlaylistMoodContext(providerMoodTags, masterDna);
-      const playlistInput: PlaylistDiscoveryInput = {
-        isrc: normalizedIsrc,
-        artist: assessmentIdentity.artist ?? identity.artist,
-        title: assessmentIdentity.title ?? identity.title,
-        primaryGenre: genreClassification.primaryGenre,
-        adjacentLanes: genreClassification.adjacentLanes,
-        moodTags: playlistMoodContext.moodTags,
-        moodSource: playlistMoodContext.moodSource,
-      };
-      try {
-        playlistDiscovery = await awaitWithStage(deps, "playlist_discovery", 25_000, (signal) =>
-          deps.discoverPlaylists!(playlistInput, signal),
-        );
-      } catch (error) {
-        if (deps.signal?.aborted) throw leaseLostError(deps.signal);
-        playlistDiscovery = {
-          status: "unavailable",
-          candidates: [],
-          outcomes: [{ provider: "spotify", status: "unavailable", reason: error instanceof Error ? error.message.slice(0, 180) : "Playlist discovery was unavailable." }],
-        };
-      }
-    }
+    const playlistDiscovery = await playlistDiscoveryPromise;
+
     const reportSourceEvidence = playlistDiscovery ? { ...evidence, playlistDiscovery } : evidence;
     // Persist one canonical evidence envelope with both report tiers. The AI
     // assessment and the PDFs now reference the exact same sanitized evidence
