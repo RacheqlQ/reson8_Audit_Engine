@@ -1507,7 +1507,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)).filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED");
    if(sections.length){
     const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-    answer="INFERRED - PROVISIONAL LABELS: Provisional macro arrangement blocks: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?unclassified+" block(s) remain unclassified. ":"")+answer;
+    answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?unclassified+" block(s) remain unclassified. ":"")+answer;
    }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
