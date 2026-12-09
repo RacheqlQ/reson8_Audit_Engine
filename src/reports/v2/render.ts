@@ -549,12 +549,16 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const tempoCandidate=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:null;
  const tempo=hasMasterAudio?buildCoverTempoLabel(data,input):dspOnly?"Not measured":"Not analysed";
  const keyLabel=hasMasterAudio?buildCoverKeyLabel(input,data):dspOnly?"Not measured":"Not analysed";
- const key=/^Provisional:/i.test(keyLabel)?keyLabel.replace(/^Provisional:\s*/i,"")+" · PROVISIONAL":keyLabel==="Not measured"||keyLabel==="Not analysed"?keyLabel:keyLabel==="Not determined"||keyLabel==="Unavailable"?"tonal centre not measured":keyLabel+" · CONFIRMED";
+ const tonalResolution=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const resolvedKey=[str(tonalResolution.tonic,""),str(tonalResolution.mode,"")].filter(Boolean).join(" ");
+ const key=tonalResolution.status==="CONFIRMED"&&resolvedKey
+  ?resolvedKey+" · CONFIRMED"
+  :keyLabel==="Not measured"||keyLabel==="Not analysed"?keyLabel:keyLabel==="Not determined"||keyLabel==="Unavailable"?"tonal centre not measured":keyLabel;
  const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
  const uncertainPresence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.uncertainPresencePct)?vocal.uncertainPresencePct:null;
  const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
  const cue=intervals.length?"Use "+intervals.length+" confirmed-by-cue vocal-like interval(s) to place human-reviewed lyrical entries and hook focus.":uncertainPresence!==null&&uncertainPresence>0?"Vocal presence is uncertain in "+uncertainPresence.toFixed(1)+"% of windows; do not assign vocal-led sections without human listening.":presence===null?"Place lead-vocal entry and hook through human listening.":"No vocal-like windows were confirmed by the mixed-master cue gate; verify by listening.";
- const energyCue=energySeries.length?"Section intensity follows measured 3 s RMS windows at 0.5 s hops, mapped by p5/p95 percentile rank; arc language is creative guidance, not automated emotion recognition.":"The intensity arc is not calculated because no timestamped measured master-energy series was supplied.";
+ const energyCue=energySeries.length?"Section intensity follows the measured energy pattern across the recording; it is relative to this master, not LUFS, and is not an emotion or quality score.":"The intensity arc is not calculated because no timestamped measured master-energy series was supplied.";
  const moodCue=mood.length?"Provisional mood tags for human review only: "+mood.join(", ")+".":"Emotional intent remains a human-listening decision.";
  const summary=segments.length
   ?"PROPOSED · "+lane+" arrangement. Context: "+tempo+"; "+key+"; "+tonalContext+". Shape section dynamics around the detected timeline rather than a fixed genre template. "+cue+" "+energyCue+" "+moodCue+" Creative guidance only; measured energy is not proof of emotional intent, and section labels remain provisional."
@@ -902,11 +906,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   suggested:{available:suggestedAvailable,rhythmBasis:beatGridAvailable?"TENTATIVE_BEAT_GRID":"NO_RELIABLE_BEAT_GRID",recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
-   ?"Measured timestamped energy from the uploaded master; any violet target is a separate, bounded editorial hypothesis. "+
-    (sourceMethod==="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"
-     ?"3 s RMS window · 0.5 s hop · RMS-normalised to -18 dBFS · p5 -> 0 / p95 -> 5 (clipped). Proposed contour applies modest role-aware adjustments only where the measured section sequence supports a testable transition edit; no sections are reordered or fabricated."
-     :"Legacy timestamped master RMS envelope rolled into 3 s windows / 0.5 s hops · p5 -> 0 / p95 -> 5 (clipped); proposed edits remain provisional and are not reprocessed from source PCM.")
-   :"No persisted timestamped measured master-energy series.",
+   ?"Measured energy from the uploaded master is normalized relative to this recording; it is not LUFS. Any proposed contour is a separate editorial hypothesis, not a new audio render."
+   :"No timestamped measured master-energy series is available.",
   transitions
  };
 }
