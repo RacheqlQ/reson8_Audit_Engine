@@ -1964,7 +1964,19 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   return keyAction;
  }).filter(Boolean);
  if(!inserted&&candidates.length)reconciled.push(keyAction);
- return [...reconciled,...buildDerivedListeningChecks(input)];
+ const review=rec(rec(input.evidence).humanListeningReview);
+ const reviewDecisions=arr(review.decisions).map(value=>rec(value)).slice(0,6).map(item=>{
+  const seconds=finite(item.timeSeconds)?Math.max(0,Number(item.timeSeconds)):0;
+  const stamp=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+  const category=str(item.category,"listening");
+  const decision=str(item.decision,"reviewed");
+  const label=str(item.correctedLabel??item.automatedLabel,"").trim();
+  const note=str(item.note,"").trim();
+  return "Human listening @ "+stamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
+ });
+ const reviewNotes=str(review.overallNotes,"").trim();
+ if(reviewNotes)reviewDecisions.push("Human listener notes: "+reviewNotes);
+ return [...reconciled,...buildDerivedListeningChecks(input),...reviewDecisions];
 }
 
 function identityStatusLabel(status:string):string{
