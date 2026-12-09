@@ -1663,10 +1663,12 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const sync=rec(strategy.syncFit);
  const syncStatus=str(sync.status,"REVIEW_REQUIRED");
  const syncLine=syncStatus==="BLOCKED"
-  ?"Creative sync suitability: not yet assessed against a specific picture, brief or usage; complete an A&R review before proposing a placement."
-  :"Creative sync suitability: review against the picture, brief, lyrical context and usage requirements before proposing a placement.";
- const partnerLine=syncLine+" Licensing clearance: "+(rightsGates.join(" ")||"confirm master and composition ownership, splits and sample clearance before any licensing approach.")+
-  " Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.");
+  ?"Creative sync suitability: not yet assessed against a specific brief or usage; A&R review is required."
+  :"Creative sync suitability: review against the brief, lyrical context and usage before proposing a placement.";
+ const rightsSummary=rightsGates.length?completeCardCopy(rightsGates.join(" "),105)
+  :"Confirm master and composition ownership, splits and sample clearance.";
+ const partnerLine=syncLine+" Licensing clearance: "+rightsSummary;
+ const partnerFitLine="Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.");
  const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
@@ -1676,7 +1678,8 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   commercialLaneSummary,
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
   territoryLine+" "+playlistLine,
-  partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
+  partnerLine,
+  partnerFitLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
  ];
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
