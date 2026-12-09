@@ -2463,6 +2463,23 @@ describe("Human Nature report correction regressions", () => {
     expect(metricBlock(data, input).find(block => /KEY/.test(block.label))?.value).not.toMatch(/A minor/i);
   });
 
+  it("merges adjacent split verse blocks instead of inventing a fourth verse", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true },
+      { label: "Chorus 1", startSeconds: 20, endSeconds: 30, provisional: true },
+      { label: "Verse 2", startSeconds: 30, endSeconds: 40, provisional: true },
+      { label: "Chorus 2", startSeconds: 40, endSeconds: 50, provisional: true },
+      { label: "Verse 3", startSeconds: 50, endSeconds: 60, provisional: true },
+      { label: "Verse 4", startSeconds: 60, endSeconds: 70, provisional: true },
+      { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true },
+    ]);
+    expect(sections.map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Bridge",
+    ]);
+    expect(sections.find(section => section.label === "Verse 3")?.endSeconds).toBe(70);
+  });
+
   it("keeps internal structural-validation corpus names out of client-facing arrangement guidance", () => {
     const input = structuredClone(humanNatureAuditInput) as any;
     input.sonicDna.vocalArrangementAnalysis = {
