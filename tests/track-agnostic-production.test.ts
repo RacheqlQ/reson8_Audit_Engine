@@ -7,7 +7,7 @@ async function sourceFiles(directory: string): Promise<string[]> {
   const nested = await Promise.all(entries.map(async entry => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return entry.isFile() && /\\.tsx?$/.test(entry.name) ? [path] : [];
+    return entry.isFile() && /\.tsx?$/.test(entry.name) ? [path] : [];
   }));
   return nested.flat();
 }
