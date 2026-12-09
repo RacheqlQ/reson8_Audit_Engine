@@ -1067,6 +1067,7 @@ describe("report domain separation", () => {
     const market = reportV2Render.buildMarketStrategyAnswerLines(input).join(" ");
     const catalogue = reportV2Render.buildCatalogueAnswerLines(input).join(" ");
     expect(creative).toMatch(/Sonic and groove assessment|Arrangement development assessment|Production craft assessment/);
+    expect(creative).not.toContain("LANE CONSTELLATION");
     expect(creative).not.toMatch(/\b\d{2,3}\s*BPM\b|\bLUFS\b|\bRMS\b|release date|playlist|territory|campaign budget/i);
     expect(market).toMatch(/Creative lane|Audience and territory|Campaign strategy|Next market decision/);
     expect(market).not.toMatch(/\b\d{2,3}\s*BPM\b|\bLUFS\b|\bRMS\b|dBFS|spectral centroid/i);
@@ -1079,6 +1080,7 @@ describe("Phillo Page 6 lane constellation", () => {
   it("puts every proposed creative lane in the first visible market-strategy line", () => {
     const input = structuredClone(philloAuditInput) as any;
     const lines = reportV2Render.buildMarketStrategyAnswerLines(input);
+    expect(reportV2Render.buildAandRCreativeLines(input).join(" ")).not.toContain("LANE CONSTELLATION");
     expect(lines[0]).toContain("LANE CONSTELLATION");
     expect(lines[0]).toContain("Afro Soul");
     expect(lines[0]).toContain("Afro-R&B");
