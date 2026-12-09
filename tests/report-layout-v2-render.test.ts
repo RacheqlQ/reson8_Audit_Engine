@@ -2460,7 +2460,7 @@ describe("Human Nature report correction regressions", () => {
     const data = adaptReportV2(input);
     expect(buildCoverKeyLabel(input, data)).toContain("Key pending");
     expect(buildCoverKeyLabel(input, data)).not.toMatch(/A minor/i);
-    expect(metricBlock(data, input).find(block => block.label === "SONG KEY")?.value).not.toMatch(/A minor/i);
+    expect(metricBlock(data, input).find(block => /KEY/.test(block.label))?.value).not.toMatch(/A minor/i);
   });
 
   it("keeps internal structural-validation corpus names out of client-facing arrangement guidance", () => {
@@ -2480,6 +2480,23 @@ describe("Human Nature report correction regressions", () => {
     const summary = buildArrangementGuidanceSummary(input);
     expect(summary).not.toMatch(/SALAMI|internal reference library|validation corpus/i);
     expect(summary).toMatch(/arrangement|section/i);
+  });
+
+
+  it("restores the eight-part A&R positioning and stable SWOT identifiers", () => {
+    const input = structuredClone(humanNatureAuditInput) as any;
+    const positioning = reportV2Render.buildMandatoryArAnswerLines(input);
+    expect(positioning.length).toBeGreaterThanOrEqual(8);
+    expect(positioning.join(" ")).toMatch(/Sonic\/groove/);
+    expect(positioning.join(" ")).toMatch(/Arrangement/);
+    expect(positioning.join(" ")).toMatch(/Mix\/master/);
+    expect(positioning.join(" ")).toMatch(/Next market decision/);
+
+    const swot = buildSwotSmartLines(input);
+    expect(swot[0]).toMatch(/^STRENGTHS: S1 —/);
+    expect(swot[1]).toMatch(/^WEAKNESSES: W1 —/);
+    expect(swot[2]).toMatch(/^OPPORTUNITIES: O1 —/);
+    expect(swot[3]).toMatch(/^THREATS: T1 —/);
   });
 
   it("describes sync suitability separately from rights clearance instead of calling creative fit blocked", () => {
