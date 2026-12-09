@@ -1940,16 +1940,18 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
 }
 export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
  const review=rec(rec(input.evidence).humanListeningReview);
- const decisions=arr(review.decisions).map(value=>rec(value)).slice(0,6).map(item=>{
+ const allDecisions=arr(review.decisions).map(value=>rec(value));
+ const decisions=allDecisions.slice(0,6).map(item=>{
   const seconds=finite(item.timeSeconds)?Math.max(0,Number(item.timeSeconds)):0;
   const stamp=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
   const category=str(item.category,"listening");
   const decision=str(item.decision,"reviewed");
   const label=str(item.correctedLabel??item.automatedLabel,"").trim();
-  const note=str(item.note,"").trim();
+  const note=str(item.note,"").trim().slice(0,140);
   return "Human review @ "+stamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
  });
- const notes=str(review.overallNotes,"").trim();
+ if(allDecisions.length>6)decisions.push((allDecisions.length-6)+" additional timestamped decisions are retained in the audit review record.");
+ const notes=str(review.overallNotes,"").trim().slice(0,220);
  if(notes)decisions.push("Human listener notes: "+notes);
  return decisions;
 }
