@@ -306,6 +306,21 @@ describe("Page 8 dual energy contour model", () => {
     expect(buildVocalCadenceSummaryLine(input)).toContain("96.3%");
   });
 
+  it("explains why raw vocal intervals and section-clipped timeline spans can have different counts", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.vocalAndSectionPageData = {
+      analysisMode: "MIXED_MASTER_ONLY",
+      frameCueContributions: [{ cues: { f0: 0.8, formant: 0.7 } }],
+      vocalPresencePct: 96.3,
+      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 20 }],
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+      ],
+    };
+    expect(buildVocalCadenceSummaryLine(input)).toContain("display count, not the raw interval count");
+  });
+
   it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment = {
