@@ -177,7 +177,12 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
         // Groq with the same validated section cache so only unfinished groups run.
         // Each assess() call gets a fresh bounded provider window; the enclosing
         // 15-minute stage deadline remains authoritative.
-        { provider: "groq" as const, model: groqModel, client: groq },
+        {
+          provider: "groq" as const,
+          model: groqModel,
+          client: groq,
+          shouldAttempt: (previousError) => previousError instanceof Error && /HTTP 503/.test(previousError.message),
+        },
       ];
       const assessment = await runAssessmentProviderChain(providers, assessmentInput, signal, {
         onSkipped: async (candidate) => {
