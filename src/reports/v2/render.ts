@@ -6,7 +6,7 @@ import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../cha
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
-import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
+import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo, isReportableSwotItem } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
@@ -746,7 +746,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const originalAvailable=normalized.length>=2;
  const sectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  const normalizedSections=normalizeArrangementSections(sectionSource);
- const sections=(hasUsableArrangementSequence(normalizedSections)?normalizedSections:[]).map(section=>({
+ const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds))
@@ -871,7 +871,11 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. Sections: "+(orderedNames.length?orderedNames.join(", "):"no reliably labelled sections")+". Labels remain provisional.";
+ const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
+ const sectionSummary=sections.length
+  ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?unclassifiedSectionCount+" block(s) retain neutral labels and remain unclassified.":"Displayed role labels remain provisional pending listening review.")
+  :"No provisional section blocks were persisted.";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -897,6 +901,16 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    :"No persisted timestamped measured master-energy series.",
   transitions
  };
+}
+
+export function buildTransitionEnergyContinuityLine(input:AuditReportInput):string{
+ const model=buildPage8EnergyContourModel(input);
+ const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
+ if(!model.original.available)return "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";
+ if(!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
+ return carried.length
+  ?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean)."
+  :"No transition met both provisional energy-continuity and end-of-track guide thresholds; no strong continuity path is shown.";
 }
 
 export function formatProposedArrangementContourLabel(label:string):string{
@@ -1562,9 +1576,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] { const i
   .replace(/Tempo could not be determined definitively\.?/gi,"")
   .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
   .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(withoutSignalTimes(value),max));
- const outOfScope=/(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|release|ISRC|UPC|rights|audience|market|territory|playlist|DSP|campaign|label|partner|stream(?:s|ing)? count|listener count|revenue|commercial)/i;
  const swot = intelligence.swot.map(group => {
-  const items=group.items.filter(item=>!outOfScope.test(item)).map(item=>compact(item,112)).filter(Boolean);
+  const items=group.items.filter(isReportableSwotItem).map(item=>compact(item,112)).filter(Boolean);
   return group.category.toUpperCase()+": "+(items.join(" ")||"No distinct evidence-backed item was supplied for this category; reviewer confirmation is required.");
  });
  // SMART execution actions are commercial planning content and are rendered with the business strategy, not the A&R SWOT panel.
@@ -1796,6 +1809,8 @@ export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DET
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
+ const releaseRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Release date");
+ if(releaseRow&&["Conflict","Release variant"].includes(releaseRow.status))return "Release date conflict";
  return release.verdict==="DETERMINED" ? release.date : "Release date pending";
 }
 export function buildReleaseFramingLine(input: AuditReportInput): string {
@@ -1828,21 +1843,21 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
  return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
 }
-function buildArrangementGuidanceSummary(input:AuditReportInput):string{
+export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const parts:string[]=[];
- const vocalLine=buildVocalCadenceSummaryLine(input);
- if(vocalLine)parts.push(vocalLine);
  const arrangementSource=mergedVocalArrangementSource(input);
  const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
  const canonical=rec(rec(arrangementSource.arrangementAnalysis));
  const referenceKnowledge=rec(canonical.referenceKnowledge);
  if(referenceKnowledge.salamiPolicy==="VALIDATION_ONLY"&&referenceKnowledge.salamiAppliedToSectionRoles===false)
   parts.push("Internal reference library: SALAMI human annotations are reserved for structural validation and calibration; they do not assign section labels to this recording.");
- if(hasUsableArrangementSequence(sections))
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". Detailed section timestamps and transition cues appear on page 3.");
- else
+ if(sections.length){
+  const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
+  parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?unclassified+" block(s) retain neutral labels and remain unclassified.":"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
+ }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
- return parts.length?parts.join(" "):"Vocal and arrangement observations were not measured from an uploaded master.";
+ }
+ return parts.length?parts.join(" "):"Arrangement observations were not measured from an uploaded master.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
@@ -2126,9 +2141,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
     paragraph("Audio-based vocal and arrangement observations",buildArrangementGuidanceSummary(input),"No reliable vocal or structural signal analysis was available."),
-    paragraph("Transition energy continuity",(()=>{const model=buildPage8EnergyContourModel(input);const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);return model.original.available&&model.transitions.transitions.length
-      ? (carried.length?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean).":"No transition met both provisional energy-continuity and end-of-track guide thresholds; no strong continuity path is shown.")
-      : "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";})()),
+    paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
    {title:"Comparable lanes and listening references",blocks:comparableBlocks,
