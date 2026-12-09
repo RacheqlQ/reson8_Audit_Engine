@@ -1512,26 +1512,11 @@ function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string
 }
 
 export function buildAandRCreativeLines(input:AuditReportInput):string[]{
- const lines=[
+ return [
   formatAssessmentAnswer(input,0,"Sonic and groove assessment",180),
   formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
   formatAssessmentAnswer(input,2,"Production craft assessment",180),
  ].filter((line):line is string=>Boolean(line));
- const positioning=rec(rec(input.assessment).aAndRPositioning);
- const primary=str(positioning.primaryLane,"").trim();
- const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean)
-  .filter(value=>value.toLowerCase()!==primary.toLowerCase()).slice(0,3);
- if(primary){
-  lines.push("LANE CONSTELLATION — Primary proposed lane: "+primary
-   +(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")
-   +". Creative-positioning hypotheses for repertoire and listening research only; not evidence of audience demand or commercial performance.");
- }else{
-  const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
-  lines.push(genre?.value
-   ?"LANE CONSTELLATION — Source-returned genre cue: "+genre.value+". Adjacent lanes are not established; use this as a listening and research cue, not audience-demand evidence."
-   :"LANE CONSTELLATION — No primary or adjacent lane is established from the supplied records; use listening-led repertoire research before proposing a lane, not audience-demand evidence.");
- }
- return lines;
 }
 
 export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
@@ -1545,19 +1530,23 @@ export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
  const primary=str(positioning.primaryLane,"").trim();
  const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean)
   .filter(value=>value.toLowerCase()!==primary.toLowerCase()).slice(0,3);
+ const sourceGenre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+ let constellation:string;
  if(primary){
-  const sourceGenre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
   const sourceGenreCaveat=sourceGenre?.value&&sourceGenre.value.toLowerCase()===primary.toLowerCase()
    ?" A music-platform source returned the genre tag: "+sourceGenre.value+"; it is not corroborated across platform records and remains a research cue, not a confirmed lane."
    :"";
-  const constellation="LANE CONSTELLATION — Primary proposed lane: "+primary
+  constellation="LANE CONSTELLATION — Primary proposed lane: "+primary
    +(adjacent.length?"; adjacent research lanes: "+adjacent.join(", "):"; adjacent lanes are not established")
    +". Creative-positioning hypotheses for repertoire and listening research only; not evidence of audience demand or commercial performance."
    +sourceGenreCaveat;
-  // This must be the first strategy line: the Sample report intentionally
-  // renders only two market-strategy answers on Page 6.
-  lines.unshift(constellation);
+ }else{
+  constellation=sourceGenre?.value
+   ?"LANE CONSTELLATION — Source-returned genre cue: "+sourceGenre.value+". Adjacent lanes are not established; use this as a listening and research cue, not audience-demand evidence."
+   :"LANE CONSTELLATION — No primary or adjacent lane is established from the supplied records; use listening-led repertoire research before proposing a lane, not audience-demand evidence.";
  }
+ // The constellation belongs only to the market-strategy page, never the creative A&R assessment.
+ lines.unshift(constellation);
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(line)));
 }
 
