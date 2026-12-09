@@ -1522,6 +1522,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
  if(!hasPositioning){
   const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
   if(genre?.value)lines.push("LANE CONSTELLATION — Source-returned genre cue: "+genre.value+". Adjacent lanes are not established; use this as a listening and research cue, not audience-demand evidence.");
+  else lines.push("LANE CONSTELLATION — No primary or adjacent lane is established from the supplied records; use listening-led repertoire research before proposing a lane, not audience-demand evidence.");
  }
  return lines;
 }
