@@ -14,6 +14,8 @@ describe("collapsible result review panels", () => {
     expect(playerIndex).toBeGreaterThanOrEqual(0);
     expect(detailsIndex).toBeGreaterThan(playerIndex);
     expect(review.slice(playerIndex, detailsIndex)).toContain("<audio");
+    expect(review.slice(0, detailsIndex)).not.toContain("listeningReviewTitle");
+    expect(review.slice(0, detailsIndex)).not.toContain("HUMAN + SYSTEM REVIEW");
     expect(review).toMatch(/<details[^>]*id="listeningReviewDetails"[^>]*>/);
     expect(review).not.toMatch(/<details[^>]*id="listeningReviewDetails"[^>]*\bopen(?:\s|>)/);
     const collapsedTools = review.slice(detailsIndex);
