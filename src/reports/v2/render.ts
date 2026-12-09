@@ -1384,9 +1384,10 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
    ?"Release context: pre-release. Target release date: "+release.date+"."
    :"Release context: pre-release. Prepare distribution, rights, artwork, credits and DSP pitching; confirm the release date with the distributor.";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
- const signalClause="Audio and arrangement observations: "+buildArrangementGuidanceSummary(input)+(humanReviewConfirmed
+ const vocalCadence=buildVocalCadenceSummaryLine(input);
+ const signalClause="Audio and arrangement observations: "+[vocalCadence,buildArrangementGuidanceSummary(input)].filter(Boolean).join(" ")+(humanReviewConfirmed
   ?" Human-vocal presence has been confirmed by listening review."
-  :" Vocal-range activity is present in the full mix; confirm human-vocal identity by listening before assigning a vocal role.");
+  :"");
  if(zeroConfidence){
   const withheld="The supplied evidence is insufficient; track-specific conclusions are withheld. A&R decision: The available material does not support a track-specific recommendation. Complete the source metadata and listening review before approving positioning, release strategy or campaign investment.";
   return normalizeTempoKeyCopy(withheld+" "+releaseClause+" "+signalClause,input,data);
