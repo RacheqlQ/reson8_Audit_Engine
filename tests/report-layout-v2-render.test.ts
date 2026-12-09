@@ -934,6 +934,16 @@ describe("v2 decision and date framing", () => {
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
 
+  it("rejects pre-release cover actions when a DSP link establishes post-release context", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/post-release-fixture";
+    input.assessment.releaseStrategy.recommendation = "";
+    input.assessment.evidenceGaps = ["Align pre-release assets and schedule the release window."];
+    const next = buildNextActionLine(input);
+    expect(next).toMatch(/post-release catalogue reactivation/i);
+    expect(next).not.toMatch(/pre-release|schedule the release window|release-day/i);
+  });
+
   it("compares release date to generatedAt rather than the current clock", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2025-01-01T00:00:00.000Z";
