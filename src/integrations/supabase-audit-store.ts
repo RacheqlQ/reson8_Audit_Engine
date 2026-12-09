@@ -458,7 +458,11 @@ export function createSupabaseAuditStore(
           audit_job_id: jobId, event_type: "report_generated", status: "completed",
           payload: {
             tier, accessStatus: "available", sha256: digest, revision,
-            ...(tier === "full" ? { reportInput } : {}),
+            ...(tier === "full" ? {
+              reportInput,
+              isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
+              commercialStrategy: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.commercialStrategy ?? null,
+            } : {}),
           },
         });
         if (eventError) throw new Error(`Unable to record regenerated ${tier} report version`);
