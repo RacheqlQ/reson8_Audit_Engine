@@ -2006,6 +2006,25 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
   days6190:"Pre-release · days 61–90"
  };
 }
+export function buildSignalMeasurementTimestampLine(input: AuditReportInput): string {
+ const contract = rec(input.realMasterContract);
+ const measurements = Array.isArray(contract.directSignalMeasurements) ? contract.directSignalMeasurements : [];
+ const timestamps = measurements
+  .filter((measurement) => rec(measurement).status === "measured")
+  .map((measurement) => rec(measurement).measuredAt)
+  .filter((value): value is string => typeof value === "string" && Number.isFinite(Date.parse(value)))
+  .map((value) => new Date(value).toISOString());
+ const profile = rec(rec(rec(input.sonicDna).acousticFeatureProfile).provenance);
+ const profileTimestamp = profile.measuredAt;
+ if (!timestamps.length && typeof profileTimestamp === "string" && Number.isFinite(Date.parse(profileTimestamp))) {
+  timestamps.push(new Date(profileTimestamp).toISOString());
+ }
+ const unique = [...new Set(timestamps)].sort();
+ if (!unique.length) return "No uploaded-master signal measurement timestamp is available.";
+ if (unique.length === 1) return "Signal analysis completed (UTC): " + unique[0] + ".";
+ return "Signal measurements captured (UTC): " + unique[0] + " to " + unique[unique.length - 1] + ".";
+}
+
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
  const campaignIntelligence=buildArIntelligence(input),campaignActions=campaignIntelligence.smartActions;
@@ -2131,6 +2150,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Discovery context","Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.")
    ],lines:[...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
+    paragraph("Signal measurement timestamp (UTC)",buildSignalMeasurementTimestampLine(input)),
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
       ?(data.sonicAxes?"Uploaded master recording; available measurements are summarized below.":"Uploaded master recording; some audio measurements are unavailable.")
       :"No uploaded master recording was supplied; audio measurements are unavailable."),
