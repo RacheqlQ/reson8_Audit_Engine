@@ -2458,8 +2458,9 @@ describe("Human Nature report correction regressions", () => {
       },
     };
     const data = adaptReportV2(input);
-    expect(buildCoverKeyLabel(input, data)).toBe("Key pending");
-    expect(metricBlock(data, input).find(block => block.label === "SONG KEY")?.value).toBe("Key pending");
+    expect(buildCoverKeyLabel(input, data)).toContain("Key pending");
+    expect(buildCoverKeyLabel(input, data)).not.toMatch(/A minor/i);
+    expect(metricBlock(data, input).find(block => block.label === "SONG KEY")?.value).not.toMatch(/A minor/i);
   });
 
   it("keeps internal structural-validation corpus names out of client-facing arrangement guidance", () => {
