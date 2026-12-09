@@ -205,7 +205,7 @@ if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+mis
 if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Recognized")||!page2.includes("Apple Music")||!page2.includes("Unchecked / pending"))throw new Error("Page 2 must show the recognized and unenumerated pending platform coverage breakdown.");
 if(/\?/.test(philloFullText)||/\w\.\.\.\w/.test(philloFullText))throw new Error("Phillo Full Report contains an unsupported-glyph fallback or mid-word ellipsis.");
 if(!page3.includes("CIRCLE OF FIFTHS")||!page3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
-if(!page4.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 4 or 5 is missing a required chart.");
+if(!page6.includes("LANE CONSTELLATION")||!page5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Page 6 market strategy or Page 5 A&R SWOT is missing its required content.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))throw new Error("Page 3 contains a broken transition glyph, duplicate timeline label or Intro/Outro typo.");
 if(/Feature perturbation agreement|NOT CALCULATED/i.test(page3))throw new Error("Page 3 must not expose internal perturbation diagnostics.");
 if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Error("Page 3 must not expose internal section-rule diagnostics.");
@@ -226,8 +226,8 @@ if(numericOnlyTimelineRows.length)throw new Error("Page 3 timeline must not use 
 if(/\\d:\\d{2}[–-]\\d:\\d{2}\s*\\d:\\d{2}[–-]\\d:\\d{2}/.test(page3))throw new Error("Page 3 vocal interval labels are concatenated without collision-safe spacing.");
 if(!["Intro","Verse","Chorus","Bridge","70 Hz","500 Hz","REGISTER ESTIMATE","175 Hz","Vocal-range activity"].every(label=>page3.includes(label)))throw new Error("Page 3 is missing a present section type, the provisional 70–500 Hz register scale or its median estimate.");
 
-if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page4.includes(lane)))throw new Error("Page 4 lane constellation must label all four proposed lanes.");
-if(!page4.includes("Listening guide:")||!page4.includes("Vocal-range activity detected across")||!page4.includes("Confirm human-vocal identity by listening")||!page4.includes("may include instrumental energy"))throw new Error("Page 4 must preserve the listening-guide label and explicitly qualify mixed-master vocal-range and register estimates.");
+if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page6.includes(lane)))throw new Error("Page 6 lane constellation must label all four proposed lanes.");
+if(!page3.includes("Vocal-range activity detected across")||!page3.includes("Confirm human-vocal identity by listening")||!page3.includes("may include instrumental energy"))throw new Error("Page 3 must preserve provisional vocal-range activity, listening confirmation and the mixed-master register caveat.");
 if(/HEURISTIC_SIGNAL_DERIVED|Vocal-band activity proxy|periodicity candidate|F0 candidate range/i.test(philloFullText))throw new Error("The generated report exposed raw vocal-analysis diagnostics.");
 const vocalProvenanceCaption="Vocal-range activity is measured from the full mix and may include instruments; confirm human-vocal identity by listening before assigning a vocal role.";
 const normalizedVocalProvenanceText=philloFullText.replace(/\s+/g," ");
