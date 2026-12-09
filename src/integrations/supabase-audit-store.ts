@@ -391,7 +391,9 @@ export function createSupabaseAuditStore(
         .eq("id", jobId).maybeSingle();
       if (error) throw new Error("Unable to read uploaded master details");
       if (!job || typeof job.source_audio_path !== "string" || !job.source_audio_path) return null;
-      const bytes = await this.downloadMaster(job.source_audio_path);
+      const { data: object, error: downloadError } = await admin.storage.from("audit-audio").download(job.source_audio_path);
+      if (downloadError || !object) throw new Error("Unable to retrieve uploaded master for playback");
+      const bytes = new Uint8Array(await object.arrayBuffer());
       return {
         bytes,
         mimeType: typeof job.mime_type === "string" ? job.mime_type : "application/octet-stream",
