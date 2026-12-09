@@ -53,6 +53,7 @@ describe("report download contract", () => {
     expect(animation.body).toContain("prefers-reduced-motion");
     expect(animation.body).toContain("fileInput.click()");
     expect(animation.body).toContain("function handleFile(file)");
+    expect(animation.body).toContain("filePanel.classList.contains");
     await app.close();
   });
   it("does not reveal report existence without a matching capability token", async () => {
