@@ -321,6 +321,7 @@ async function downloadReport(tier,accessToken=reportAccessToken){
     reportDownloadMessage.textContent=tier+" PDF downloaded successfully.";
   }catch(error){reportDownloadMessage.textContent=error instanceof Error?error.message:"Report retrieval failed.";}
 }
+document.querySelector("#listeningReviewDetails")?.addEventListener("toggle",event=>{if(event.currentTarget.open)requestAnimationFrame(drawReviewWaveform);});
 input.addEventListener("change",()=>input.files?.[0]&&inspect(input.files[0]));removeFile.addEventListener("click",clearFile);detectCatalog.addEventListener("click",previewCatalog);catalogUrl.addEventListener("input",()=>{
   catalogReady=false;setCheck(catalogCheck,"","—");
   const urls=getCatalogUrls();
