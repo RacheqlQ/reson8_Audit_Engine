@@ -309,6 +309,7 @@ export function buildReconciledArIntelligence(input: {
   sonicDna?: Record<string, unknown> | null;
   assessment?: Record<string, unknown>;
   tonalResolution?: Record<string, unknown> | null;
+  tempoResolution?: { value?: unknown } | null;
   generatedAt?: string;
 }): ReconciledArIntelligence {
   const evidence = record(input.evidence), audio = record(input.sonicDna), assessment = record(input.assessment);
@@ -353,11 +354,14 @@ export function buildReconciledArIntelligence(input: {
     .map(value => record(value)).map(item => [text(item.territory), text(item.basis ?? item.status)].filter(Boolean).join(" — "))
     .filter(Boolean).slice(0, 5);
   const differentiators = list(artistMarket.differentiators).filter(cleanPlaceholder).slice(0, 5);
-  const tempoConfirmed = isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]);
+  const hasCanonicalTempoResolution = input.tempoResolution !== undefined && input.tempoResolution !== null;
+  const canonicalTempoBpm = hasCanonicalTempoResolution && finite(input.tempoResolution.value) ? Number(input.tempoResolution.value) : null;
+  const tempoConfirmed = hasCanonicalTempoResolution ? canonicalTempoBpm !== null : isReliableTempo(audio as Parameters<typeof isReliableTempo>[0]);
+  const tempoReading = hasCanonicalTempoResolution ? canonicalTempoBpm : finite(audio.bpm) ? Number(audio.bpm) : null;
   const keyConfirmed = canonicalKeyConfirmed || (!hasCanonicalTonalResolution && isReliableKey(audio));
   const keyReading = canonicalKeyConfirmed ? canonicalKey : hasCanonicalTonalResolution ? null : [text(audio.key), text(audio.mode)].filter(Boolean).join(" ");
   const answers = [
-    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + audio.bpm + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.", signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
+    { question: "1. What is the sonic and groove identity?", answer: [tempoConfirmed ? "Confirmed tempo: " + (tempoReading ?? "not available") + " BPM." : "Tempo is not confirmed.", keyConfirmed ? "Confirmed key: " + (keyReading ?? "not available") + "." : "Key is not confirmed.", signal.vocalPresencePct !== null ? "Signal-derived vocal-band activity: " + signal.vocalPresencePct.toFixed(1) + "%." : "Vocal-band activity not analysed.", signal.vocalMedianF0Hz !== null ? "F0 candidate median: " + signal.vocalMedianF0Hz.toFixed(1) + " Hz." : "No reliable F0 candidate.", signal.findings[0]].filter(Boolean).join(" ") },
     { question: "2. What is the hook and arrangement arc?", answer: signal.inferredSections.length ? "Provisional sections: " + signal.inferredSections.slice(0, 3).map(item => item.label + " " + formatSeconds(item.startSeconds)).join("; ") + (signal.detectedTransitions.length ? ". " + signal.detectedTransitions.slice(0, 2).map(item => item.id + " " + formatSeconds(item.timestampSeconds) + " " + item.reason).join("; ") : "") + ". Confirm labels by listening." : structure.length ? "Supplied structure markers: " + structure.join("; ") + ". Confirm hook recall and section impact by human listening." : hookEvidence ? "Timestamped moments were supplied; verify hook recall and arrangement arc by listening to those moments. No unprovided section labels are inferred." : "No validated structure or hook timestamps were supplied; hook recall and arrangement arc require human listening." },
     { question: "3. Is the mix/master release-ready?", answer: "Technical descriptors can describe the submitted signal, but they do not certify mastering quality. Check clipping, translation, balance, distortion and destination delivery specifications with a human engineer; rights and approved-master gates remain separate." },
     { question: "4. Which musical genre descriptors should be tested?", answer: genreMatched
