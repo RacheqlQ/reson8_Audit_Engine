@@ -1938,6 +1938,21 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else checks.push("Confirm the proposed Intro, Verse, Chorus, Bridge and Outro structure by listening to the full master.");
  return checks;
 }
+export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
+ const review=rec(rec(input.evidence).humanListeningReview);
+ const decisions=arr(review.decisions).map(value=>rec(value)).slice(0,6).map(item=>{
+  const seconds=finite(item.timeSeconds)?Math.max(0,Number(item.timeSeconds)):0;
+  const stamp=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+  const category=str(item.category,"listening");
+  const decision=str(item.decision,"reviewed");
+  const label=str(item.correctedLabel??item.automatedLabel,"").trim();
+  const note=str(item.note,"").trim();
+  return "Human review @ "+stamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
+ });
+ const notes=str(review.overallNotes,"").trim();
+ if(notes)decisions.push("Human listener notes: "+notes);
+ return decisions;
+}
 export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const tonal=input.tonalResolution?rec(input.tonalResolution)
@@ -1964,19 +1979,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   return keyAction;
  }).filter(Boolean);
  if(!inserted&&candidates.length)reconciled.push(keyAction);
- const review=rec(rec(input.evidence).humanListeningReview);
- const reviewDecisions=arr(review.decisions).map(value=>rec(value)).slice(0,6).map(item=>{
-  const seconds=finite(item.timeSeconds)?Math.max(0,Number(item.timeSeconds)):0;
-  const stamp=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  const category=str(item.category,"listening");
-  const decision=str(item.decision,"reviewed");
-  const label=str(item.correctedLabel??item.automatedLabel,"").trim();
-  const note=str(item.note,"").trim();
-  return "Human listening @ "+stamp+" - "+category+": "+decision+(label?" ("+label+")":"")+(note?" - "+note:"");
- });
- const reviewNotes=str(review.overallNotes,"").trim();
- if(reviewNotes)reviewDecisions.push("Human listener notes: "+reviewNotes);
- return [...reconciled,...buildDerivedListeningChecks(input),...reviewDecisions];
+ return [...reconciled,...buildDerivedListeningChecks(input)];
 }
 
 function identityStatusLabel(status:string):string{
@@ -2239,6 +2242,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Vocal cadence analysis",hasSubmittedMasterAudio(e,sonic)?buildVocalCadenceSummaryLine(input):"No uploaded master was supplied; vocal cadence analysis is unavailable."),
     paragraph("Arrangement reference","Provisional section labels and transition cues are shown on page 3; arrangement interpretation is summarized on page 7. This page focuses on vocal activity and human listening checks."),
     list("Human listening actions",buildHumanListeningChecks(input)),
+    ...(buildHumanListeningReviewLines(input).length?[list("Human review decisions",buildHumanListeningReviewLines(input))]:[]),
     ...(data.moments?.length?[list("Flagged audio moments",data.moments.slice(0,8).map(m=>m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note))]:[]),
     // Integrated loudness and other measured signal values already appear in the cover and track snapshot; avoid duplicating them on this dense listening-notes page.
    ],kind:"narrative"},
