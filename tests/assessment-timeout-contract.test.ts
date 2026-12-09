@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, classifyAuditFailure } from "../src/jobs/process-audit-job.js";
-import { GEMINI_ASSESSMENT_TIMEOUT_MS, GROQ_ASSESSMENT_TIMEOUT_MS } from "../src/providers/groq/client.js";
+import { GEMINI_ASSESSMENT_TIMEOUT_MS, GROQ_ASSESSMENT_TIMEOUT_MS, GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS } from "../src/providers/groq/client.js";
 
 describe("AI assessment deadline contract", () => {
   it("allows fifteen minutes for the surrounding assessment stage", () => {
@@ -11,6 +11,14 @@ describe("AI assessment deadline contract", () => {
     expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6 * 60_000);
     expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(8 * 60_000);
     expect(GROQ_ASSESSMENT_TIMEOUT_MS + GEMINI_ASSESSMENT_TIMEOUT_MS)
+      .toBe(AI_ASSESSMENT_STAGE_TIMEOUT_MS - 60_000);
+  });
+
+
+  it("reserves an eight-minute cached Groq recovery window after Gemini fails fast, within the fifteen-minute stage", () => {
+    expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6 * 60_000);
+    expect(GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS).toBe(8 * 60_000);
+    expect(GROQ_ASSESSMENT_TIMEOUT_MS + GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS)
       .toBe(AI_ASSESSMENT_STAGE_TIMEOUT_MS - 60_000);
   });
 
