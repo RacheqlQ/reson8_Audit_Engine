@@ -94,6 +94,6 @@ describe("persisted human listening review report regeneration", () => {
         revision: 1,
       });
     }
-    expect((events.find(event => event.event_type === "report_generated" && (event.payload as any)?.tier === "full")?.payload as any)?.reportInput.evidence.humanListeningReview.revision).toBe(1);
+    expect((events.filter(event => event.event_type === "report_generated" && (event.payload as any)?.tier === "full").at(-1)?.payload as any)?.reportInput.evidence.humanListeningReview.revision).toBe(1);
   });
 });
