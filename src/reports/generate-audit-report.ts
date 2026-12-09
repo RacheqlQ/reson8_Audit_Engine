@@ -1,7 +1,7 @@
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import type { ArAssessment } from "../providers/groq/client.js";
 import { loadReportFonts } from "./fonts.js";
-import { hasReportableKeyCandidates, isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence } from "./evidence-guardrails.js";
+import { hasReportableKeyCandidates, isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence, isReportableSwotItem } from "./evidence-guardrails.js";
 import { buildStrengthRiskChartRows, chartPanelHeight, chartPanelLayoutErrors, countEvidenceLayers, drawChartPanel, type ChartPanelInput } from "./charts.js";
 import { hasSubmittedMasterAudio } from "../audio/master-audio-evidence.js";
 import type { RealMasterAuditContract } from "../audio/real-master-contract.js";
@@ -545,16 +545,23 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  }
  if(title==="Promotion and campaign strategy"){
   const rawPositioning=(i.assessment&&typeof i.assessment==="object"?((i.assessment as Record<string,unknown>).aAndRPositioning as Record<string,unknown>|undefined):undefined)??{};
-  const primaryLane=String(rawPositioning.primaryLane??a.aAndRPositioning.primaryLane??"").trim();
-  const adjacentLanes=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes.map(value=>String(value).trim()).filter(Boolean):a.aAndRPositioning.adjacentLanes;
-  return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows:[{label:"Primary lane",value:primaryLane},...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent lane",value}))],shows:"The stated primary and adjacent lane hypotheses.",cantShow:"Measured genre distance, market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
+  const marketStrategy=((i.marketPlacement as Record<string,unknown>|undefined)?.commercialStrategy as Record<string,unknown>|undefined)??{};
+  const usable=(value:unknown)=>typeof value==="string"&&value.trim()&&!/^(?:unconfirmed|unclassified|pending|not supplied|not established)/i.test(value.trim());
+  const strategyPrimary=(marketStrategy.primaryLane as Record<string,unknown>|undefined)?.label;
+  const sourceGenre=typeof e.genre==="string"?e.genre:"";
+  const primaryLane=[rawPositioning.primaryLane,strategyPrimary,sourceGenre,a.aAndRPositioning.primaryLane].find(usable);
+  const rawAdjacent=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes:[];
+  const strategyAdjacent=Array.isArray(marketStrategy.adjacentLanes)?marketStrategy.adjacentLanes.map(value=>(value as Record<string,unknown>)?.label):[];
+  const adjacentLanes=(rawAdjacent.length?rawAdjacent:strategyAdjacent).filter(usable);
+  const rows=[...(primaryLane?[{label:"Primary lane",value:String(primaryLane)}]:[]),...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent lane",value:String(value)}))];
+  return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows,shows:"Source-returned genre cues and proposed adjacent repertoire lanes for listening research.",cantShow:"Measured genre distance, market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning","marketPlacement.commercialStrategy"]}];
  }
  if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
  if(title==="Strengths and creative leverage"){
    // Match the exact public-facing item set used by the report summary. The
    // renderer intentionally removes internal diagnostics and confidence-only
    // lines; chart counts must be computed after that same sanitization.
-   const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean));
+   const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??""))).filter(isReportableSwotItem));
    return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of all reportable strengths and risks; displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
   }
  if(title==="Promotion plan"){
