@@ -15,6 +15,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
 
   it("does not promote low-confidence tempo or key fields into confirmed A&R findings", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = null;
     input.sonicDna = {
       bpm: 96, tempoConfidence: 0.2, key: "A", mode: "minor",
       keyConfidence: 0.2, keySegmentAgreement: 0.2
