@@ -30,6 +30,25 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(compact).toBe(205);expect(maximum).toBe(205);
   expect(chartLayoutIssuesForReport(fullAudioFixture as any)).toEqual([]);
  });
+ it("uses source-returned genre and market-placement lanes when A&R positioning is provisional",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={...input.assessment,aAndRPositioning:{primaryLane:"Unconfirmed — supporting evidence is incomplete",adjacentLanes:[]}};
+  input.evidence={...input.evidence,genre:"Pop",fieldProvenance:{...(input.evidence.fieldProvenance??{}),genre:"apple_music"}};
+  input.marketPlacement={commercialStrategy:{
+   primaryLane:{label:"Pop"},adjacentLanes:[{label:"R&B"},{label:"Hip-Hop"}],
+  }};
+  const panel=chartsForSection(input,"Promotion and campaign strategy")[0];
+  expect(panel?.rows.map(row=>row.value??row.label)).toEqual(["Pop","R&B","Hip-Hop"]);
+ });
+ it("counts only the same in-scope SWOT items that the written report can display",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={...input.assessment,confidence:0.8,
+   strengths:["The chorus has a memorable melodic hook."],
+   risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain."]};
+  const panel=chartsForSection(input,"Strengths and creative leverage")[0];
+  expect(panel?.rows[0]?.value).toBe(1);
+  expect(panel?.rows[1]?.value).toBe(1);
+ });
  it("does not attach measured status to unavailable metadata-only charts",()=>{
   expect(chartPanelDisplayStatus({fixture:true,unavailable:true,evidenceClass:"measured"})).toBe("SAMPLE DATA · AUDIO REQUIRED");
   expect(chartPanelDisplayStatus({evidenceClass:"illustrative"})).toBe("ILLUSTRATIVE");

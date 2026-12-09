@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -216,6 +216,129 @@ describe("Page 8 dual energy contour model", () => {
         }
       }
     }
+  });
+
+  it("keeps provisional section blocks when one block has only a neutral label", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5, value: -30 + 4 * Math.sin(index / 7),
+      })),
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { label: "Section 3", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 20, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      ],
+      detectedTransitions: [],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.suggested.sections.map(section => section.label)).toEqual(["Intro", "Section 3", "Chorus 1"]);
+    expect(model.summary).toContain("Section 3");
+    expect(model.summary).not.toContain("no reliably labelled sections");
+  });
+
+  it("does not describe available master energy as unavailable when section transitions cannot be calculated", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5, value: -30 + 4 * Math.sin(index / 7),
+      })),
+      inferredSections: [],
+      detectedTransitions: [],
+    };
+    expect(buildTransitionEnergyContinuityLine(input)).not.toMatch(/energy data is unavailable/i);
+  });
+
+  it("does not repeat the vocal cadence paragraph inside arrangement observations", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const summary = buildArrangementGuidanceSummary(input);
+    expect(summary.match(/Vocal-range activity detected/g) ?? []).toHaveLength(0);
+    expect(summary).toMatch(/arrangement sequence|provisional arrangement blocks/i);
+  });
+
+  it("turns a zero-confidence creative assessment into a concrete research hold", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = { ...input.assessment, confidence: 0 };
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      releaseContextDifferences: [
+        { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
+      ],
+    };
+    const lines = buildAandRCreativeLines(input).join(" ");
+    expect(lines).toContain("A&R disposition: Research hold");
+    expect(lines).toContain("resolve the conflicting release dates");
+    expect(lines).toContain("verify rights ownership");
+  });
+
+  it("labels an unresolved release-date disagreement as a conflict on the cover", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      releaseContextDifferences: [
+        { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
+      ],
+    };
+    expect(buildCoverReleaseDateLabel(input)).toBe("Release date conflict");
+  });
+
+  it("keeps signal-only vocal diagnostics out of creative SWOT while retaining them in cadence analysis", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = {
+      ...input.assessment,
+      confidence: 0.8,
+      risks: ["Vocal feature detection is undetermined, and analysis notes limited vocal-band activity."],
+    };
+    input.vocalAndSectionPageData = {
+      ...(input.vocalAndSectionPageData ?? {}),
+      analysisMode: "MIXED_MASTER_ONLY",
+      frameCueContributions: [{ cues: { f0: 0.8, formant: 0.7 } }],
+      vocalPresencePct: 96.3,
+      vocalActivityIntervals: [{ startSeconds: 24, endSeconds: 28 }],
+    };
+    const lines = buildSwotSmartLines(input).join(" ");
+    expect(lines).not.toMatch(/vocal feature detection|96\.3%|limited vocal-band activity/i);
+    expect(buildVocalCadenceSummaryLine(input)).toContain("96.3%");
+  });
+
+  it("explains why raw vocal intervals and section-clipped timeline spans can have different counts", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.vocalAndSectionPageData = {
+      analysisMode: "MIXED_MASTER_ONLY",
+      frameCueContributions: [{ cues: { f0: 0.8, formant: 0.7 } }],
+      vocalPresencePct: 96.3,
+      vocalActivityIntervals: [{ startSeconds: 0, endSeconds: 20 }],
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+      ],
+    };
+    expect(buildVocalCadenceSummaryLine(input)).toContain("display count, not the raw interval count");
+  });
+
+  it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = {
+      ...input.assessment,
+      confidence: 0.8,
+      strengths: ["The chorus has a memorable melodic hook."],
+      risks: [
+        "Vocal presence is undetermined and requires a human listening review.",
+        "The ISRC is not supplied.",
+        "Territory audience data is unavailable.",
+        "Commercial marketability cannot be scored.",
+        "The chorus lacks a clear lift into the refrain.",
+      ],
+    };
+    const lines = buildSwotSmartLines(input).join(" ");
+    expect(lines).toContain("memorable melodic hook");
+    expect(lines).toContain("clear lift into the refrain");
+    expect(lines).not.toMatch(/ISRC|Territory audience|Commercial marketability|Vocal presence/i);
   });
 
   it("retains an explicit abstention model when neither measured energy nor inferred sections exist", () => {
@@ -1011,7 +1134,7 @@ describe("DSP playlist matrix evidence provenance", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const panel = chartsForSection(input, "Promotion and campaign strategy")[0];
     expect(panel).toMatchObject({ evidenceClass: "inferred", inferred: true });
-    expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment."))).toBe(true);
+    expect(panel?.evidenceRefs?.every(ref => ref.startsWith("assessment.") || ref.startsWith("marketPlacement."))).toBe(true);
     expect(chartEvidenceIntegrityErrors(panel!)).toEqual([]);
     const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
     expect(timeline).toMatchObject({ evidenceClass: "illustrative" });
@@ -1743,9 +1866,9 @@ describe("v2 strengths and risks count integrity", () => {
     input.assessment.risks = ["Release identity conflict", "Rights clearance pending", "Not supplied"];
     expect(reportV2Render.buildStrengthRiskSummary(input)).toEqual({
       strengths: ["Clear hook potential"],
-      risks: ["Release identity conflict", "Rights clearance pending"],
+      risks: [],
       strengthCount: 1,
-      riskCount: 2,
+      riskCount: 0,
     });
   });
 });
@@ -1758,9 +1881,14 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
       ...input.assessment.strengths,
       "Assessment model provenance: internal-only diagnostic."
     ];
+    input.assessment.strengths = [
+      ...input.assessment.strengths,
+      "The chorus has a memorable melodic hook."
+    ];
     input.assessment.risks = [
       ...input.assessment.risks,
-      "Confidence score 0.65 — internal assessment diagnostic."
+      "Confidence score 0.65 — internal assessment diagnostic.",
+      "The chorus does not yet create a clear lift from the preceding verse."
     ];
     // Supply one identical assessment to both public-facing calculations.
     // This isolates the report-line filtering and prevents unrelated evidence
@@ -1775,7 +1903,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     expect(summary.riskCount).toBeGreaterThan(0);
   });
 
-  it("reconciles an undetermined-vocal risk when cue-backed vocal activity is persisted", () => {
+  it("keeps vocal-analysis uncertainty out of the creative risk count", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment.risks = ["Vocal presence is undetermined due to signal-only diagnostics."];
     const frames = Array.from({ length: 4 }, () => ({ cues: { f0: 0.8, formant: 0.6 } }));
@@ -1785,17 +1913,8 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
       frameCueContributions: frames,
       vocalPresencePct: 90.1,
     };
-    const summary = reportV2Render.buildStrengthRiskSummary(input);
-    expect(summary.risks).toHaveLength(1);
-    expect(summary.risks[0]).toContain("vocal-like activity in 90.1% of windows");
-    expect(summary.risks[0]).not.toMatch(/undetermined/i);
-    expect(summary.risks[0]).toContain("Vocal-range activity is a full-mix audio estimate");
-
-    // Without persisted cue evidence the provider's undetermined wording stays.
-    const noCue = structuredClone(input) as any;
-    noCue.vocalAndSectionPageData = {};
-    const guarded = reportV2Render.buildStrengthRiskSummary(noCue);
-    expect(guarded.risks[0]).toMatch(/undetermined/i);
+    expect(reportV2Render.buildStrengthRiskSummary(input).risks).toEqual([]);
+    expect(buildVocalCadenceSummaryLine(input)).toContain("90.1%");
   });
 });
 
