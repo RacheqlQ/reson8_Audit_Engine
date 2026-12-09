@@ -146,25 +146,18 @@ describe("Groq release prompt budget regression", () => {
         expect(request.body.response_format.type).toBe("json_schema");
       }
     }
-    expect(release?.payload.sonicDna).toMatchObject({
-      provenance: "uploaded_audio_master",
-      evidenceClass: "OBSERVED",
-      confidence: 0.91,
-      bpm: 96,
-      tempoConfidence: 0.92,
-      key: "A minor",
-      acousticFeatureProfile: { status: "analyzed" },
+    // Release strategy is a market/business section, not an audio-analysis section.
+    // Uploaded-master measurements remain available to report and production/evidence-score
+    // groups, but are not serialized into the release-strategy prompt.
+    expect(release?.payload.sonicDna).toBeNull();
+    expect(release?.payload.evidence).toHaveProperty("artistDevelopmentContext");
+    expect(release?.payload.evidence.artistDevelopmentContext).toMatchObject({
+      careerStage: "emerging independent artist",
+      creativePriorities: ["Songwriting development", "Live performance development"],
     });
-    expect(release?.payload.sonicDna).not.toHaveProperty("rhythmFeatures");
-    expect(release?.payload.sonicDna).not.toHaveProperty("harmonicFeatures");
-    expect(release?.payload.sonicDna.acousticFeatureProfile).not.toHaveProperty("windowSummaries");
-    expect(release?.payload.sonicDna.acousticFeatureProfile.predictions).toMatchObject({
-      mood: { status: "provisional", labels: ["warm", "reflective"] },
-      energy: { status: "provisional", label: "moderate", score: 62 },
-    });
-    const releaseDescriptors = release?.payload.sonicDna.acousticFeatureProfile.descriptors;
-    expect(Object.keys(releaseDescriptors ?? {})).toHaveLength(12);
-    expect(releaseDescriptors?.descriptor11).toEqual({ median: 11.125, p10: 10.75, p90: 11.875, unit: "measured_unit_11", method: "windowed_fft_descriptor_11" });
+    expect(release?.payload.evidence.artistMarketContext.positioningStatement)
+      .toContain("Independent artist with a distinct local scene");
+    expect(release?.payload.evidence).not.toHaveProperty("rawProviderPayload");
     const positioningAttempts = requests.filter(request => request.group === "positioning");
     expect(positioningAttempts).toHaveLength(2);
     expect(positioningAttempts[0].body.response_format.type).toBe("json_schema");
@@ -181,7 +174,7 @@ describe("Groq release prompt budget regression", () => {
     const narrative = requests.find(request => request.group === "narrative");
     const developmentRelease = requests.find(request => request.group === "release");
     const labelFit = requests.find(request => request.group === "label-fit");
-    for (const request of [narrative, developmentRelease, labelFit]) {
+    for (const request of [narrative, labelFit]) {
       expect(request).toBeDefined();
       expect(request?.body.messages[0].content).toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
       expect(request?.body.messages[0].content).toMatch(/songwriting|repertoire/i);
@@ -191,6 +184,9 @@ describe("Groq release prompt budget regression", () => {
         creativePriorities: ["Songwriting development", "Live performance development"],
       });
     }
+    expect(developmentRelease?.body.messages[0].content).toMatch(/RELEASE DEVELOPMENT/i);
+    expect(developmentRelease?.body.messages[0].content).toMatch(/pre-release|release-window|post-release/i);
+    expect(developmentRelease?.body.messages[0].content).not.toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
     expect(labelFit?.body.messages[0].content).toMatch(/neighbouring rights|mechanical and performance royalties/i);
     expect(labelFit?.body.messages[0].content).toMatch(/recoupment|royalty base|rights reversion/i);
     const positioningRequest = requests.find(request => request.group === "positioning");
