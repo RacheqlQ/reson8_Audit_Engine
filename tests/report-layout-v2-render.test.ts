@@ -514,6 +514,35 @@ describe("Page 8 dual energy contour model", () => {
   });
 });
 
+describe("canonical arrangement evidence precedence", () => {
+  it("does not resurrect unsupported legacy Verse labels when canonical boundaries intentionally use neutral labels", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const canonical = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [
+          { id: "C1", label: "Section 1", startSeconds: 0, endSeconds: 24, confidence: 0.6 },
+          { id: "C2", label: "Section 2", startSeconds: 24, endSeconds: 48, confidence: 0.6 },
+        ],
+        transitions: [{ id: "CT1", timestampSeconds: 24, fromLabel: "Section 1", toLabel: "Section 2", reason: "Spectral change" }],
+      },
+      inferredSections: [
+        { label: "Verse 1", startSeconds: 0, endSeconds: 24 },
+        { label: "Verse 4", startSeconds: 24, endSeconds: 48 },
+      ],
+      detectedTransitions: [{ id: "OLD", timestampSeconds: 20, fromLabel: "Verse 1", toLabel: "Verse 4" }],
+    };
+    input.vocalAndSectionPageData = canonical;
+    input.sonicDna.vocalArrangementAnalysis = canonical;
+    const guidance = reportV2Render.buildArrangementGuidanceSummary(input);
+    const proposal = reportV2Render.buildProposedArrangement(input);
+    expect(guidance).toContain("Section 1, Section 2");
+    expect(guidance).not.toContain("Verse 4");
+    expect(proposal.segments.map(segment => segment.label)).toEqual(["Section 1", "Section 2"]);
+    expect(proposal.segments.map(segment => segment.label).join(" ")).not.toContain("Verse 4");
+  });
+});
+
 describe("evidence-led proposed arrangement contour", () => {
   it("finds measured RMS nested in persisted vocal analysis when the page projection omits it", () => {
     const input = structuredClone(philloAuditInput) as any;
