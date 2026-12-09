@@ -2434,3 +2434,36 @@ describe("Groq daily-cap retry reset", () => {
     }
   });
 });
+
+
+describe("Groq evidence-score completion headroom", () => {
+  it("reserves 1,500 completion tokens up front and accepts concise complete rationales without a correction call", async () => {
+    const budgets: number[] = [];
+    let evidenceScoreCalls = 0;
+    const conciseRationale = "Measured evidence supports this limited finding, while source gaps remain and should be checked during a complete listening review before final approval.";
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        evidenceScoreCalls++;
+        budgets.push(Number(body.max_completion_tokens));
+        const value = p("evidence-score") as Record<string, any>;
+        for (const score of Object.values(value.scorecard) as Array<Record<string, unknown>>) {
+          score.rationale = conciseRationale;
+        }
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
+          usage: { prompt_tokens: 2800, completion_tokens: 1100, total_tokens: 3900 },
+        }), { status: 200 });
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Groq Evidence Score Budget Fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(evidenceScoreCalls).toBe(1);
+    expect(budgets).toEqual([1500]);
+  });
+});
