@@ -1014,6 +1014,19 @@ describe("v2 human-reviewed vocal confirmation", () => {
       .toBe("VOCAL-RANGE ACTIVITY DETECTED");
   });
 
+  it("uses the canonical tempo value in the diagnostic panel when raw BPM differs", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna.bpm = 96;
+    input.sonicDna.tempoConfidence = 0.95;
+    input.sonicDna.rhythmFeatures = {
+      ...(input.sonicDna.rhythmFeatures || {}),
+      tempoVerdict: { confirmation_status: "CONFIRMED", primary_candidate_bpm: 100, prominence_score: 0.95 },
+    };
+    const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
+    expect(lines).toContain("Confirmed tempo: 100 BPM.");
+    expect(lines).not.toContain("Confirmed tempo: 96 BPM.");
+  });
+
   it("prints timestamped human listening corrections into the regenerated report checks", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.humanListeningReview = {
