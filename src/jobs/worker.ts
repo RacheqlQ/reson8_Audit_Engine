@@ -181,7 +181,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
           provider: "groq" as const,
           model: groqModel,
           client: groq,
-          shouldAttempt: (previousError) => previousError instanceof Error && /HTTP 503/.test(previousError.message),
+          shouldAttempt: (previousError: unknown) => previousError instanceof Error && /HTTP 503/.test(previousError.message),
         },
       ];
       const assessment = await runAssessmentProviderChain(providers, assessmentInput, signal, {
