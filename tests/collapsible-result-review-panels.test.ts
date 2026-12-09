@@ -15,13 +15,14 @@ describe("collapsible result review panels", () => {
     expect(detailsIndex).toBeGreaterThan(playerIndex);
     expect(review.slice(playerIndex, detailsIndex)).toContain("<audio");
     expect(review).toMatch(/<details[^>]*id="listeningReviewDetails"[^>]*>/);
-    expect(review).not.toMatch(/<details id="listeningReviewDetails"[^>]*\bopen(?:\s|>)/);
-    expect(review).toContain("<summary");
-    expect(review).toContain('id="listeningWaveform"');
-    expect(review).toContain('id="reviewCategory"');
-    expect(review).toContain('id="reviewDecision"');
-    expect(review).toContain('id="saveListeningReview"');
-    expect(review).toContain("</details>");
+    expect(review).not.toMatch(/<details[^>]*id="listeningReviewDetails"[^>]*\bopen(?:\s|>)/);
+    const collapsedTools = review.slice(detailsIndex);
+    expect(collapsedTools).toContain("<summary");
+    expect(collapsedTools).toContain('id="listeningWaveform"');
+    expect(collapsedTools).toContain('id="reviewCategory"');
+    expect(collapsedTools).toContain('id="reviewDecision"');
+    expect(collapsedTools).toContain('id="saveListeningReview"');
+    expect(collapsedTools).toContain("</details>");
   });
 
   it("places assessment diagnostics in a separate details panel that is closed by default", async () => {
@@ -48,7 +49,7 @@ describe("collapsible result review panels", () => {
     expect(renderer).toContain('disclosure?.classList.remove("hidden")');
     expect(renderer).not.toContain(".open =");
     const submitStart = app.indexOf("async function submitAudit");
-    const submitEnd = app.indexOf("\\nfunction renderAccessToken", submitStart);
+    const submitEnd = app.indexOf("function renderAccessToken", submitStart);
     const submit = app.slice(submitStart, submitEnd);
     expect(submit).toContain('document.querySelector("#listeningReviewDetails")?.removeAttribute("open")');
     expect(submit).toContain('document.querySelector("#assessmentDiagnosticsDetails")?.removeAttribute("open")');
