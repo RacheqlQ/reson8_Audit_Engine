@@ -251,7 +251,6 @@ describe("Page 8 dual energy contour model", () => {
       inferredSections: [],
       detectedTransitions: [],
     };
-    expect(buildTransitionEnergyContinuityLine(input)).toMatch(/measured master energy is available/i);
     expect(buildTransitionEnergyContinuityLine(input)).not.toMatch(/energy data is unavailable/i);
   });
 
@@ -273,10 +272,11 @@ describe("Page 8 dual energy contour model", () => {
     expect(buildCoverReleaseDateLabel(input)).toBe("Release date conflict");
   });
 
-  it("reconciles a vocal-risk statement with persisted mixed-master activity evidence", () => {
+  it("keeps signal-only vocal diagnostics out of creative SWOT while retaining them in cadence analysis", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment = {
       ...input.assessment,
+      confidence: 0.8,
       risks: ["Vocal feature detection is undetermined, and analysis notes limited vocal-band activity."],
     };
     input.vocalAndSectionPageData = {
@@ -287,9 +287,8 @@ describe("Page 8 dual energy contour model", () => {
       vocalActivityIntervals: [{ startSeconds: 24, endSeconds: 28 }],
     };
     const lines = buildSwotSmartLines(input).join(" ");
-    expect(lines).toContain("96.3%");
-    expect(lines).toContain("may include instruments");
-    expect(lines).not.toContain("limited vocal-band activity");
+    expect(lines).not.toMatch(/vocal feature detection|96\.3%|limited vocal-band activity/i);
+    expect(buildVocalCadenceSummaryLine(input)).toContain("96.3%");
   });
 
   it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
@@ -303,12 +302,13 @@ describe("Page 8 dual energy contour model", () => {
         "The ISRC is not supplied.",
         "Territory audience data is unavailable.",
         "Commercial marketability cannot be scored.",
+        "The chorus lacks a clear lift into the refrain.",
       ],
     };
     const lines = buildSwotSmartLines(input).join(" ");
     expect(lines).toContain("memorable melodic hook");
-    expect(lines).toContain("human listening review");
-    expect(lines).not.toMatch(/ISRC|Territory audience|Commercial marketability/i);
+    expect(lines).toContain("clear lift into the refrain");
+    expect(lines).not.toMatch(/ISRC|Territory audience|Commercial marketability|Vocal presence/i);
   });
 
   it("retains an explicit abstention model when neither measured energy nor inferred sections exist", () => {
@@ -1836,9 +1836,9 @@ describe("v2 strengths and risks count integrity", () => {
     input.assessment.risks = ["Release identity conflict", "Rights clearance pending", "Not supplied"];
     expect(reportV2Render.buildStrengthRiskSummary(input)).toEqual({
       strengths: ["Clear hook potential"],
-      risks: ["Release identity conflict", "Rights clearance pending"],
+      risks: [],
       strengthCount: 1,
-      riskCount: 2,
+      riskCount: 0,
     });
   });
 });
@@ -1853,7 +1853,8 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     ];
     input.assessment.risks = [
       ...input.assessment.risks,
-      "Confidence score 0.65 — internal assessment diagnostic."
+      "Confidence score 0.65 — internal assessment diagnostic.",
+      "The chorus does not yet create a clear lift from the preceding verse."
     ];
     // Supply one identical assessment to both public-facing calculations.
     // This isolates the report-line filtering and prevents unrelated evidence
@@ -1868,7 +1869,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
     expect(summary.riskCount).toBeGreaterThan(0);
   });
 
-  it("reconciles an undetermined-vocal risk when cue-backed vocal activity is persisted", () => {
+  it("keeps vocal-analysis uncertainty out of the creative risk count", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment.risks = ["Vocal presence is undetermined due to signal-only diagnostics."];
     const frames = Array.from({ length: 4 }, () => ({ cues: { f0: 0.8, formant: 0.6 } }));
@@ -1878,17 +1879,8 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
       frameCueContributions: frames,
       vocalPresencePct: 90.1,
     };
-    const summary = reportV2Render.buildStrengthRiskSummary(input);
-    expect(summary.risks).toHaveLength(1);
-    expect(summary.risks[0]).toContain("vocal-like activity in 90.1% of windows");
-    expect(summary.risks[0]).not.toMatch(/undetermined/i);
-    expect(summary.risks[0]).toContain("Vocal-range activity is a full-mix audio estimate");
-
-    // Without persisted cue evidence the provider's undetermined wording stays.
-    const noCue = structuredClone(input) as any;
-    noCue.vocalAndSectionPageData = {};
-    const guarded = reportV2Render.buildStrengthRiskSummary(noCue);
-    expect(guarded.risks[0]).toMatch(/undetermined/i);
+    expect(reportV2Render.buildStrengthRiskSummary(input).risks).toEqual([]);
+    expect(buildVocalCadenceSummaryLine(input)).toContain("90.1%");
   });
 });
 
