@@ -2016,8 +2016,6 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const strengths=reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem);
- const vocalEvidence=rec(input.vocalAndSectionPageData??rec(input.sonicDna).vocalArrangementAnalysis);
- const persistedVocalCues=hasPersistedVocalCueEvidence(vocalEvidence);
  const risks=reconciledAssessmentItems(clean(assessment.risks).filter(item=>
   !/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item)
  )).filter(isReportableSwotItem);
