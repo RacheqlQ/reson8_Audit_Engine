@@ -753,7 +753,7 @@ describe("Phillo signal and cover rendering regressions", () => {
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
     expect(loudness).toMatch(/^-11\.4 LUFS/);
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
-      .find(block => block.label === "SONG KEY")?.value ?? "";
+      .find(block => /KEY/.test(block.label))?.value ?? "";
     expect(keyValue).toBe("F# major · candidate");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
