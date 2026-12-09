@@ -1,0 +1,50 @@
+import { readFile } from "node:fs/promises";
+import { describe, expect, it } from "vitest";
+
+describe("collapsible result review panels", () => {
+  it("keeps uploaded-master playback visible while all listening labels start collapsed", async () => {
+    const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+    const reviewStart = html.indexOf('<section class="listening-review');
+    const reviewEnd = html.indexOf("</section>", reviewStart);
+    const review = html.slice(reviewStart, reviewEnd);
+
+    const playerIndex = review.indexOf('id="reviewPlayer"');
+    const detailsIndex = review.indexOf('<details id="listeningReviewDetails"');
+    expect(reviewStart).toBeGreaterThanOrEqual(0);
+    expect(playerIndex).toBeGreaterThanOrEqual(0);
+    expect(detailsIndex).toBeGreaterThan(playerIndex);
+    expect(review.slice(playerIndex, detailsIndex)).toContain("<audio");
+    expect(review).toMatch(/<details id="listeningReviewDetails"[^>]*>/);
+    expect(review).not.toMatch(/<details id="listeningReviewDetails"[^>]*\bopen(?:\s|>)/);
+    expect(review).toContain("<summary");
+    expect(review).toContain('id="listeningWaveform"');
+    expect(review).toContain('id="reviewCategory"');
+    expect(review).toContain('id="reviewDecision"');
+    expect(review).toContain('id="saveListeningReview"');
+    expect(review).toContain("</details>");
+  });
+
+  it("places assessment diagnostics in a separate details panel that is closed by default", async () => {
+    const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+    const detailsStart = html.indexOf('<details id="assessmentDiagnosticsDetails"');
+    const detailsEnd = html.indexOf("</details>", detailsStart);
+    const details = html.slice(detailsStart, detailsEnd);
+
+    expect(detailsStart).toBeGreaterThanOrEqual(0);
+    expect(details).toContain("<summary");
+    expect(details).toContain('id="assessmentDiagnostics"');
+    expect(details).not.toMatch(/<details[^>]*\bopen(?:\s|>)/);
+  });
+
+  it("keeps diagnostic rendering scoped to the inner content so collapsing is preserved on refresh", async () => {
+    const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+    const rendererStart = app.indexOf("function renderAssessmentDiagnostics");
+    const rendererEnd = app.indexOf("\nfunction stopPolling", rendererStart);
+    const renderer = app.slice(rendererStart, rendererEnd);
+
+    expect(renderer).toContain('document.querySelector("#assessmentDiagnostics")');
+    expect(renderer).toContain("panel.replaceChildren()");
+    expect(renderer).not.toContain("assessmentDiagnosticsDetails");
+    expect(renderer).not.toContain(".open =");
+  });
+});
