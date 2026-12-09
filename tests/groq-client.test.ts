@@ -313,6 +313,11 @@ describe("GroqClient section groups",()=>{
   });
   expect(evidence.sonicDna).not.toHaveProperty("privateRawWaveform");
   expect(evidence.catalogMetadata).toEqual(catalogMetadata);
+  const release=byGroup.get("release") as Record<string,any>;
+  // Release strategy must use artist/release/rights evidence, never audio diagnostics.
+  expect(release.sonicDna).toBeNull();
+  expect(release.evidence).toMatchObject({artist:"Artist",title:"Track",rightsStatus:{status:"unverified"}});
+  expect(release.evidence).toHaveProperty("releaseStatus");
   const timeline=byGroup.get("timeline") as Record<string,any>;
   // Timeline is a market-strategy deliverable and must not receive Sonic DNA.
   expect(timeline.sonicDna).toBeNull();
