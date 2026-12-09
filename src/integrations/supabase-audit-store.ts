@@ -1012,7 +1012,7 @@ export function createSupabaseAuditStore(
         errorCode: typeof job.error_code === "string" ? job.error_code : null,
         errorRetryable: typeof failurePayload?.retryable === "boolean" ? failurePayload.retryable : false,
         errorMessage: typeof job.error_message === "string" && job.error_message.startsWith("AI capacity reached for now") ? job.error_message
-          : job.error_message === "GROQ_ASSESSMENT_TIMEOUT" ? "AI assessment: the provider handoff and assessment exceeded the configured fifteen-minute stage window. Please retry later."
+          : job.error_message === "GROQ_ASSESSMENT_TIMEOUT" ? "AI assessment: the Groq primary reached its six-minute allowance and the fallback chain could not complete the assessment. Please retry later."
           : typeof job.error_message === "string" && /^(?:Catalog lookup|Audio intake|Audio recognition|Sonic DNA|AI assessment|Sample report|Full report|Audit processing):/.test(job.error_message) ? job.error_message
           : job.status === "failed" ? "Audit processing: a required stage could not be completed. Please retry the audit." : null,
         sample: sample ? { available: sample.access_status === "available", version: sample.version } : { available: false },
