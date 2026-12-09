@@ -2504,6 +2504,7 @@ describe("Human Nature report correction regressions", () => {
     const input = structuredClone(humanNatureAuditInput) as any;
     input.evidence = {
       ...input.evidence,
+      fixture: false,
       artist: "Michael Jackson",
       title: "Human Nature",
       album: "Thriller",
