@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -216,6 +216,80 @@ describe("Page 8 dual energy contour model", () => {
         }
       }
     }
+  });
+
+  it("keeps provisional section blocks when one block has only a neutral label", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5, value: -30 + 4 * Math.sin(index / 7),
+      })),
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { label: "Section 3", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 20, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      ],
+      detectedTransitions: [],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.suggested.sections.map(section => section.label)).toEqual(["Intro", "Section 3", "Chorus 1"]);
+    expect(model.summary).toContain("Section 3");
+    expect(model.summary).not.toContain("no reliably labelled sections");
+  });
+
+  it("does not describe available master energy as unavailable when section transitions cannot be calculated", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5, value: -30 + 4 * Math.sin(index / 7),
+      })),
+      inferredSections: [],
+      detectedTransitions: [],
+    };
+    expect(buildTransitionEnergyContinuityLine(input)).toMatch(/measured master energy is available/i);
+    expect(buildTransitionEnergyContinuityLine(input)).not.toMatch(/energy data is unavailable/i);
+  });
+
+  it("does not repeat the vocal cadence paragraph inside arrangement observations", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const summary = buildArrangementGuidanceSummary(input);
+    expect(summary.match(/Vocal-range activity detected/g) ?? []).toHaveLength(0);
+    expect(summary).toMatch(/arrangement sequence|provisional arrangement blocks/i);
+  });
+
+  it("labels an unresolved release-date disagreement as a conflict on the cover", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      releaseContextDifferences: [
+        { field: "releaseDate", values: ["1982-11-30", "1982-11-29"] },
+      ],
+    };
+    expect(buildCoverReleaseDateLabel(input)).toBe("Release date conflict");
+  });
+
+  it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = {
+      ...input.assessment,
+      confidence: 0.8,
+      strengths: ["The chorus has a memorable melodic hook."],
+      risks: [
+        "Vocal presence is undetermined and requires a human listening review.",
+        "The ISRC is not supplied.",
+        "Territory audience data is unavailable.",
+        "Commercial marketability cannot be scored.",
+      ],
+    };
+    const lines = buildSwotSmartLines(input).join(" ");
+    expect(lines).toContain("memorable melodic hook");
+    expect(lines).toContain("human listening review");
+    expect(lines).not.toMatch(/ISRC|Territory audience|Commercial marketability/i);
   });
 
   it("retains an explicit abstention model when neither measured energy nor inferred sections exist", () => {
