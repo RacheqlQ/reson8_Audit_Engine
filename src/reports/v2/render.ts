@@ -2016,7 +2016,13 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const strengths=reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem);
- const risks=reconciledAssessmentItems(clean(assessment.risks)).filter(isReportableSwotItem);
+ const vocalEvidence=rec(input.vocalAndSectionPageData??rec(input.sonicDna).vocalArrangementAnalysis);
+ const persistedVocalCues=hasPersistedVocalCueEvidence(vocalEvidence);
+ const risks=reconciledAssessmentItems(clean(assessment.risks).map(item=>
+  persistedVocalCues&&/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item)
+   ?"Human listening review is required to distinguish performer presence from instrument-like activity."
+   :item
+ )).filter(isReportableSwotItem);
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
