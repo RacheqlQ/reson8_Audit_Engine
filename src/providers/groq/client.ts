@@ -916,7 +916,7 @@ function compactSonicDnaForGroq(sonicDna: Record<string, unknown> | null, group:
   const featureFamilies: Record<string, string[]> = {
     narrative: ["acousticFeatureProfile", "vocalFeatures"],
     positioning: ["acousticFeatureProfile", "vocalFeatures"],
-    release: ["acousticFeatureProfile"],
+    // Release operations and market strategy must not receive nested acoustic descriptors.\n    // Audio measurements remain in the canonical Sonic DNA/report, not market evidence.\n    release: [],
     // Evidence-score consumes canonical scalar measurements and compact rhythm/harmonic summaries.
     // The full acoustic descriptor distribution and vocal arrangement timeline remain persisted
     // in Sonic DNA for reporting, but repeating them here adds tokens without changing scorecard inputs.
