@@ -746,7 +746,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const originalAvailable=normalized.length>=2;
  const sectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  const normalizedSections=normalizeArrangementSections(sectionSource);
- const sections=normalizedSections.map(section=>({
+ const sections=normalizedSections.filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED").map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds))
@@ -1433,10 +1433,15 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
  const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "Estimated register: "+formattedHz+" Hz ("+note+"). "+"This pitch estimate may include instrumental energy."})():"";
  const activeIntervals=signal.vocalActivityIntervals;
+ const sections=normalizeArrangementSections(arrangementSectionsFrom(vocalForCues)).filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED");
+ const clippedCount=sections.length?normalizeVocalPhrases(activeIntervals,sections,0.55).length:null;
  const phraseLine=activeIntervals.length
   ?(activeIntervals.length>2?"First two of "+activeIntervals.length+" detected activity intervals: ":"Detected activity intervals: ")+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+"."
   :"";
- return [activity,register,phraseLine].filter(Boolean).join(" ");
+ const clippingNote=clippedCount!==null&&clippedCount!==activeIntervals.length
+  ?" Page 3 shows "+clippedCount+" spans clipped to provisional section boundaries; this is a display count, not the raw interval count."
+  :"";
+ return [activity,register,phraseLine+clippingNote].filter(Boolean).join(" ");
 }
 function safeProviderReason(value:unknown):string {
  const reason=typeof value==="string"?value.toLowerCase():"";
@@ -1498,9 +1503,11 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===1){
    const arrangementSource=mergedVocalArrangementSource(input);
-   const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
-   if(hasUsableArrangementSequence(sections))answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+answer;
-   else answer="INFERRED - PROVISIONAL LABELS: Arrangement roles are abstained or unavailable; no normalized macro sequence is claimed. "+answer;
+   const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)).filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED");
+   if(sections.length){
+    const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
+    answer="INFERRED - PROVISIONAL LABELS: Provisional macro arrangement blocks: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?unclassified+" block(s) remain unclassified. ":"")+answer;
+   }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===5?92:86;
@@ -1569,23 +1576,24 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
  return line?[readerFacingCopy(sanitizePublicReportLine(line))]:[];
 }
 
-export function buildSwotSmartLines(input: AuditReportInput): string[] { const intelligence = buildArIntelligence(input); // SWOT and SMART cards are action summaries, not signal timelines. Keep all // timestamped listening cues on the dedicated vocal/arrangement page.
- const withoutSignalTimes = (value: string) => value
+export function buildSwotSmartLines(input: AuditReportInput): string[] {
+ const intelligence=buildArIntelligence(input);
+ const safeAssessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const summary=buildStrengthRiskSummary(input,safeAssessment);
+ const withoutSignalTimes=(value:string)=>value
   .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
   .replace(/Tempo and confidence metrics could not be fully determined\.?/gi,"")
   .replace(/Tempo could not be determined definitively\.?/gi,"")
   .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
-  .replace(/\s+/g," ").trim(); const compact = (value: string, max = 68) => readerFacingCopy(completeCardCopy(withoutSignalTimes(value),max));
- const reconciledVocalRisk=buildStrengthRiskSummary(input).risks.find(item=>/^Mixed-master cue evidence reports vocal-like activity/i.test(item));
- const swot = intelligence.swot.map(group => {
-  const alignedItems=group.items.map(item=>reconciledVocalRisk&&/vocal (?:feature detection|presence).{0,80}(?:undetermined|unknown)|limited vocal-band activity/i.test(item)?reconciledVocalRisk:item);
-  const items=alignedItems.filter(isReportableSwotItem).map(item=>compact(item,112)).filter(Boolean);
-  return group.category.toUpperCase()+": "+(items.join(" ")||"No distinct evidence-backed item was supplied for this category; reviewer confirmation is required.");
+  .replace(/\s+/g," ").trim();
+ const compact=(value:string,max=68)=>readerFacingCopy(completeCardCopy(withoutSignalTimes(value),max));
+ return intelligence.swot.map(group=>{
+  const category=group.category.toLowerCase();
+  const sourceItems=/strength/.test(category)?summary.strengths:/weakness|risk/.test(category)?summary.risks:group.items.filter(isReportableSwotItem);
+  const items=sourceItems.map(item=>compact(item,112)).filter(Boolean);
+  return group.category.toUpperCase()+": "+(items.join(" ")||"No reportable creative evidence item is available for this category; signal measurements and release/rights gates are handled in their dedicated sections.");
  });
- // SMART execution actions are commercial planning content and are rendered with the business strategy, not the A&R SWOT panel.
- return swot;
 }
-
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
  if(!Object.keys(strategy).length){
@@ -1987,21 +1995,8 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
- const strengths=reconciledAssessmentItems(clean(assessment.strengths)),risks=reconciledAssessmentItems(clean(assessment.risks));
- // Provider risk copy can claim vocal presence is undetermined while the same
- // report's page 3 carries measured, cue-backed vocal-like activity. Reconcile
- // that contradiction only when persisted cue evidence exists; never invent a
- // presence claim when the audio analysis is absent or still undetermined.
- const audio=rec(input.sonicDna),vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis??audio.vocalFeatures);
- if(hasPersistedVocalCueEvidence(vocal)){
-  const presence=typeof vocal.vocalPresencePct==="number"&&Number.isFinite(vocal.vocalPresencePct)?Number(vocal.vocalPresencePct).toFixed(1):null;
-  const reconciled=presence
-   ?"Mixed-master cue evidence reports vocal-like activity in "+presence+"% of windows. Vocal-range activity is a full-mix audio estimate and may include instruments; human-vocal identity requires listening review."
-   :"Mixed-master cue evidence reports vocal-like activity; voice identity is not confirmed without stem separation or a human listening review.";
-  for(let index=0;index<risks.length;index++){
-   if(/vocal presence (?:is|remains) undetermined/i.test(risks[index]!))risks[index]=reconciled;
-  }
- }
+ const strengths=reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem);
+ const risks=reconciledAssessmentItems(clean(assessment.risks)).filter(isReportableSwotItem);
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
@@ -2171,7 +2166,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Tempo and pulse diagnostics",buildTempoDiagnosticLines(input).join(" ")),
     paragraph("Song key and tuning diagnostics",buildKeyDiagnosticLines(input).join(" ")),
     paragraph("Vocal cadence analysis",hasSubmittedMasterAudio(e,sonic)?buildVocalCadenceSummaryLine(input):"No uploaded master was supplied; vocal cadence analysis is unavailable."),
-    paragraph("Vocal and arrangement observations",hasSubmittedMasterAudio(e,sonic)?buildArrangementGuidanceSummary(input):"No uploaded master was supplied; vocal and arrangement observations are unavailable."),
+    paragraph("Arrangement reference","Provisional section labels and transition cues are shown on page 3; arrangement interpretation is summarized on page 7. This page focuses on vocal activity and human listening checks."),
     list("Human listening actions",buildHumanListeningChecks(input)),
     ...(data.moments?.length?[list("Flagged audio moments",data.moments.slice(0,8).map(m=>m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note))]:[]),
     // Integrated loudness and other measured signal values already appear in the cover and track snapshot; avoid duplicating them on this dense listening-notes page.
