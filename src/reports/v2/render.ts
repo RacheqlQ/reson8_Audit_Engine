@@ -1870,7 +1870,7 @@ function hasMarketingLifecycleConflict(value: string, lifecycle: "PRE_RELEASE" |
  if(lifecycle==="PRE_RELEASE"){
   return /\bpost[- ]release\b.{0,80}\b(?:catalog(?:ue)?|reactivat\w*|re[- ]pitch|growth|curator|creator|campaign)\b|\b(?:reactivat\w*|re[- ]pitch)\b.{0,80}\b(?:catalog(?:ue)?|curator|creator)\b/i.test(copy);
  }
- return /\bpre[- ]release\b.{0,80}\b(?:launch|distribution|pitch|campaign|delivery|pre[- ]save)\b|\bpre[- ]save\b/i.test(copy);
+ return /\bpre[- ]release\b.{0,100}\b(?:assets?|preparation|launch|distribution|pitch|campaign|delivery|schedule|window|teaser|pre[- ]save)\b|\b(?:schedule|plan|prepare)\b.{0,60}\b(?:the )?release (?:window|day|launch)\b|\brelease[- ]day\b|\bpre[- ]save\b/i.test(copy);
 }
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
