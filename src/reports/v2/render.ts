@@ -502,7 +502,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const loudness=[primarySignal,...sub].join(" · ");
  return [
   {label:"TEMPO",value:tempoDisplay,confidence:tempoStatus,provenance},
-  {label:"SONG KEY",value:keyDisplay,confidence:keyStatus,provenance},
+  {label:keyStatus==="CANDIDATE"?"KEY CANDIDATE":"SONG KEY",value:keyDisplay,confidence:keyStatus,provenance},
   {label:"LOUDNESS / SIGNAL",value:loudness,provenance}
  ];
 }
@@ -1310,7 +1310,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))
   return ["Key analysis requires an uploaded master recording."];
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
- const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
+ const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
  const tuningLimitation=hasMultipleTuningWindows(audio)?["More than one tuning window was detected; a single tuning reference is not confirmed."]:[];
@@ -2307,7 +2307,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
    :resolution.status==="UNAVAILABLE"
     ?"No stable key reading could be established from the master."
     :candidates.length
-     ?"The leading key readings are too close to assign one key. Review the stability figures and listening action below."
+     ?"No confirmed root key is assigned. Leading candidate: "+[str(candidates[0]?.key??candidates[0]?.tonic,""),str(candidates[0]?.mode,"")].filter(Boolean).join(" ")+". Review the stability figures and compare the melody and bass-root movement by listening."
      :"No stable key reading could be established from the master.";
  const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
  const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
