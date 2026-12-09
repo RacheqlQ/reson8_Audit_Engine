@@ -1881,6 +1881,7 @@ describe("shared Groq and Gemini request token budget", () => {
     const budgetLogs: Array<Record<string, unknown>> = [];
     const recoveryLogs: Array<Record<string, unknown>> = [];
     const projectionLogs: Array<Record<string, unknown>> = [];
+    const releasePromptPayloads: Array<Record<string, unknown>> = [];
     const info = vi.spyOn(console, "info").mockImplementation((message?: unknown) => {
       if (typeof message !== "string") return;
       try {
@@ -1893,6 +1894,7 @@ describe("shared Groq and Gemini request token budget", () => {
           const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body));
         const payload = JSON.parse(body.messages[1].content);
+        if (payload.sectionGroup === "release") releasePromptPayloads.push(payload);
         return new Response(JSON.stringify({
           choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
         }), { status: 200 });
@@ -1938,6 +1940,10 @@ describe("shared Groq and Gemini request token budget", () => {
       // evidence projection and spend the saved headroom on completion.
       expect(recoveryLogs.some(event => event.group === "evidence-score")).toBe(false);
       const evidenceScoreBudget = budgetLogs.find(event => event.group === "evidence-score");
+      const releaseBudget = budgetLogs.find(event => event.group === "release");
+      expect(releasePromptPayloads).toHaveLength(1);
+      expect((releasePromptPayloads[0].sonicDna as Record<string, unknown>)?.acousticFeatureProfile).toBeUndefined();
+      expect(Number(releaseBudget?.estimatedInputTokens) + Number(releaseBudget?.maxCompletionTokens)).toBeLessThanOrEqual(8000);
       expect(Number(evidenceScoreBudget?.estimatedInputTokens)).toBeLessThanOrEqual(8000 - 1000);
       expect(Number(evidenceScoreBudget?.maxCompletionTokens)).toBe(1000);
       for (const budget of budgetLogs) {
