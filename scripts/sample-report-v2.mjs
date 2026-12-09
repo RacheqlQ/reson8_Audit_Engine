@@ -97,7 +97,8 @@ for(const [name,input,expected] of [
 }
 
 
-// Inspect the actual six-page Phillo Sample PDF, not only the Full-tier fixture.const philloSampleFile=new URL("v2-phillo-stunixx-reference.pdf",out);
+// Inspect the actual six-page Phillo Sample PDF, not only the Full-tier fixture.
+const philloSampleFile=new URL("v2-phillo-stunixx-reference.pdf",out);
 const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.pathname,"-"],{encoding:"utf8"});
 const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
