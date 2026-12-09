@@ -641,4 +641,18 @@
         const file = e.target.files && e.target.files[0];
         handleFile(file);
       });
+
+      // Keep the visual state in sync when app.js removes the selected master.
+      const filePanel = document.getElementById('filePanel');
+      if (filePanel && window.MutationObserver) {
+        new MutationObserver(() => {
+          if (filePanel.classList.contains('hidden')) {
+            hasFile = false;
+            dropzone.classList.remove('has-file');
+            dropTitle.textContent = 'Drop a master here';
+            dropSub.innerHTML = 'or <u>browse from your device</u>';
+            loadedBadge.textContent = '';
+          }
+        }).observe(filePanel, { attributes: true, attributeFilter: ['class'] });
+      }
     })();
