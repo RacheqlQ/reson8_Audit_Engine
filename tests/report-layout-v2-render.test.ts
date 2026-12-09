@@ -2485,6 +2485,22 @@ describe("Human Nature report correction regressions", () => {
 
   it("restores the eight-part A&R positioning and stable SWOT identifiers", () => {
     const input = structuredClone(humanNatureAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      isrc: "USSM19902992",
+      fieldProvenance: { artist: "tidal", title: "tidal", album: "tidal", isrc: "musicbrainz" },
+      catalogSources: [
+        { platform: "tidal", status: "recognized" },
+        { platform: "musicbrainz", status: "recognized" },
+      ],
+      reconciliation: {
+        reconciledFields: ["artist", "title", "album", "isrc"],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "1982-11-29"] }],
+      },
+    };
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input);
     expect(positioning.length).toBeGreaterThanOrEqual(8);
     expect(positioning.join(" ")).toMatch(/Sonic\/groove/);
