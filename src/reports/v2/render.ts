@@ -1609,9 +1609,9 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const releaseDate=rows.find(row=>row.field==="Release date");
  const missingReleaseCode=rows.find(row=>row.field==="Release code"&&/unavailable|not supplied/i.test(row.status+" "+row.value));
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean);
- const strengths=creative.strengths.length?creative.strengths:matchedFields.length>=2
-  ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
-  :[];
+ const strengths=[...creative.strengths];
+ if(matchedFields.length>=2)
+  strengths.push("Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records.");
  const weaknesses=[...creative.risks];
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   weaknesses.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
@@ -1621,11 +1621,11 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   weaknesses.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  if(!weaknesses.length)
   weaknesses.push("Human listening and release-version review remain necessary before approving hook edits, arrangement labels or external pitch copy.");
- const existingOpportunities=intelligence.swot.find(group=>group.category==="Opportunities")?.items.filter(isReportableSwotItem)??[];
+ const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
  const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
   ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
   :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
- const existingThreats=intelligence.swot.find(group=>group.category==="Threats")?.items.filter(isReportableSwotItem)??[];
+ const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items.filter(isReportableSwotItem)??[];
  const threats=existingThreats.length?existingThreats:[];
  if(rightsGates.length&&!threats.length)threats.push("Uncleared master/composition rights or incomplete release-version documentation could prevent licensing and partner outreach.");
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
