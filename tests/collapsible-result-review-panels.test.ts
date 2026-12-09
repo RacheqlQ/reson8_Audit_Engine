@@ -47,5 +47,10 @@ describe("collapsible result review panels", () => {
     expect(renderer).toContain('document.querySelector("#assessmentDiagnosticsDetails")');
     expect(renderer).toContain('disclosure?.classList.remove("hidden")');
     expect(renderer).not.toContain(".open =");
+    const submitStart = app.indexOf("async function submitAudit");
+    const submitEnd = app.indexOf("\\nfunction renderAccessToken", submitStart);
+    const submit = app.slice(submitStart, submitEnd);
+    expect(submit).toContain('document.querySelector("#listeningReviewDetails")?.removeAttribute("open")');
+    expect(submit).toContain('document.querySelector("#assessmentDiagnosticsDetails")?.removeAttribute("open")');
   });
 });
