@@ -537,7 +537,7 @@ function compactEvidenceForGroq(evidence: Record<string, unknown>, group: string
     // while audio diagnostics and duplicate provider payloads stay out of strategy.
     const releaseKeys = [
       "auditType", "artist", "title", "album", "releaseDate", "label", "isrc", "upc",
-      "genres", "sourceProviders", "identity", "reconciliation", "genreClassification",
+      "genres", "sourceProviders", "fieldProvenance", "identity", "reconciliation", "genreClassification",
       "artistDevelopmentContext", "artistGoals", "repertoire", "creativePriorities",
       "careerStage", "teamContext", "resources", "rightsStatus", "deliveryStatus",
       "releaseStatus", "masterApproved", "artistMarketContext", "marketResearch",
