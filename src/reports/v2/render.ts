@@ -263,8 +263,16 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   // Source section estimates can overlap. Clip the later block to the prior
   // block's end and discard any interval that no longer has positive length.
   if(end<=start)continue;
-  if(previous&&previous.label===label)previous.endSeconds=Math.max(Number(previous.endSeconds),end);
-  else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
+  const previousIsVerse=previous&&/^Verse(?:\s+\d+)?$/i.test(String(previous.label??""));
+  const currentIsVerse=/^Verse(?:\s+\d+)?$/i.test(label);
+  const adjacentVerseContinuation=Boolean(previous&&previousIsVerse&&currentIsVerse&&start-Number(previous.endSeconds)<=1.5);
+  if(previous&&(previous.label===label||adjacentVerseContinuation)){
+   previous.endSeconds=Math.max(Number(previous.endSeconds),end);
+   if(adjacentVerseContinuation){
+    previous.mergedSubsectionCount=(finite(previous.mergedSubsectionCount)?Number(previous.mergedSubsectionCount):1)+1;
+    previous.reason="Adjacent verse-like blocks were merged into one continuous verse; confirm the boundary by listening.";
+   }
+  }else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
  // "Final Chorus" is a singular terminal designation. Assessment prose or
  // upstream classifiers can occasionally repeat it on earlier refrain-like
