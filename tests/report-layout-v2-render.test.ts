@@ -1816,6 +1816,21 @@ describe("v2 cover key and playback presentation", () => {
   });
 });
 
+  it("recovers the nested canonical tonal resolver when the top-level report field is absent", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.tonalResolution = undefined;
+    input.sonicDna.tonalResolution = undefined;
+    input.sonicDna.key = "A";
+    input.sonicDna.mode = "minor";
+    input.sonicDna.harmonicFeatures = {
+      ...(input.sonicDna.harmonicFeatures || {}),
+      tonalResolution: { status: "CONFIRMED", tonic: "E", mode: "minor", candidates: [{ tonic: "E", mode: "minor", score: 0.9 }] },
+    };
+    const adapted = adaptReportV2(input);
+    expect(adapted.key.value).toBe("E minor");
+    expect(buildCoverKeyLabel(input, adapted)).toBe("E minor");
+  });
+
   it("uses the adapted tonal resolution when legacy cover inputs no longer carry the resolution payload", () => {
     const ambiguous = structuredClone(ambiguousAudioFixture) as any;
     const adapted = adaptReportV2(ambiguous);
