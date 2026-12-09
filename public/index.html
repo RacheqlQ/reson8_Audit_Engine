@@ -131,12 +131,12 @@
               <div><span>STATUS</span><strong class="queued" id="auditStatus">QUEUED</strong></div>
             </div>
             <p id="resultMessage">Your recording is now in the processing queue. Recognition, measurement and reconciliation run as separate evidence stages.</p>
-            <section class="listening-review hidden" id="listeningReviewPanel" aria-labelledby="listeningReviewTitle">
-              <div class="listening-review-heading"><div><p class="kicker">HUMAN + SYSTEM REVIEW</p><h3 id="listeningReviewTitle">Listen to the uploaded master</h3></div><span id="listeningReviewState" role="status">Playback ready · review tools collapsed</span></div>
+            <section class="listening-review hidden" id="listeningReviewPanel" aria-label="Uploaded master playback and optional listening review">
               <audio id="reviewPlayer" controls preload="metadata" aria-label="Uploaded master audio playback"></audio>
               <details class="listening-review-details" id="listeningReviewDetails">
                 <summary><span>Open listening review tools</span><span class="details-hint">Waveform · timestamp markers · labels · notes</span></summary>
                 <div class="listening-review-details-content">
+                  <div class="listening-review-heading"><div><p class="kicker">HUMAN + SYSTEM REVIEW</p><h3 id="listeningReviewTitle">Listen to the uploaded master</h3></div><span id="listeningReviewState" role="status">Playback ready · review tools collapsed</span></div>
                   <p class="listening-review-intro">Listen to the exact uploaded file alongside the analysis. Add timestamped confirmations, corrections or rejections. Your decisions are stored separately from the original measurements and included in a new report revision.</p>
                   <canvas id="listeningWaveform" class="listening-waveform" role="img" aria-label="Waveform timeline. Select a point to seek."></canvas>
                   <p id="waveformStatus" class="waveform-status">Waveform will be generated from the uploaded master.</p>
