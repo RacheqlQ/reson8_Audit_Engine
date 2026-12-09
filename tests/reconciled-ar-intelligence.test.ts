@@ -232,3 +232,27 @@ describe("artist-led market strategy separation", () => {
     expect(result.smartActions[2].specific).toMatch(/positioning test|campaign/i);
   });
 });
+
+describe("canonical tonal resolution in A&R intelligence", () => {
+  it("uses the same confirmed root and mode as the canonical resolver instead of a stale raw key field", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { bpm: 100, key: "A", mode: "minor", harmonicFeatures: { tonalResolution: { status: "CONFIRMED", tonic: "E", mode: "minor" } } },
+      tonalResolution: { status: "CONFIRMED", tonic: "E", mode: "minor" },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Confirmed key: E minor.");
+    expect(result.answers[0]?.answer).not.toContain("A minor");
+  });
+
+  it("does not promote a raw audio key when the canonical resolver remains provisional", () => {
+    const result = buildReconciledArIntelligence({
+      evidence: {},
+      sonicDna: { key: "A", mode: "minor" },
+      tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor", candidates: [{ tonic: "E", mode: "minor" }] },
+      assessment: {},
+    });
+    expect(result.answers[0]?.answer).toContain("Key is not confirmed.");
+    expect(result.answers[0]?.answer).not.toContain("Confirmed key: A minor");
+  });
+});
