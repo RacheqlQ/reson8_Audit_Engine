@@ -5,7 +5,7 @@ import { getAssessmentProviderReadiness, providerDecision } from "../providers/p
 import { collectCatalogMetadata } from "../providers/dsp/catalog.js";
 import { discoverPlaylistCandidates } from "../providers/dsp/playlist-discovery.js";
 import { researchArtistAndRelease } from "../providers/research/web-research.js";
-import { DEFAULT_GROQ_MODEL, GeminiClient, GroqClient, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
+import { DEFAULT_GROQ_MODEL, GeminiClient, GroqClient, GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import { ensurePdfReport } from "../reports/pdf-output.js";
 import { createSupabaseAuditStore } from "../integrations/supabase-audit-store.js";
 import { processAuditJob, type AuditProcessorDependencies } from "./process-audit-job.js";
@@ -51,6 +51,9 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     throw new Error("AI_PROVIDERS_UNAVAILABLE: no enabled assessment provider has usable credentials");
   }
   const groq = readiness.find((provider) => provider.provider === "groq")?.usable ? new GroqClient() : null;
+  const groqRecovery = readiness.find((provider) => provider.provider === "groq")?.usable
+    ? new GroqClient(undefined, undefined, undefined, undefined, undefined, GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS)
+    : null;
   const gemini = readiness.find((provider) => provider.provider === "gemini")?.usable ? new GeminiClient() : null;
   let job: Awaited<ReturnType<typeof store.claimNextQueuedJob>>;
   try {
@@ -175,12 +178,13 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
         { provider: "gemini" as const, model: readiness.find((item) => item.provider === "gemini")?.model ?? "gemini-3.5-flash-lite", client: gemini },
         // If Gemini is capacity-unavailable (503), its client fails fast. Re-enter
         // Groq with the same validated section cache so only unfinished groups run.
-        // Each assess() call gets a fresh bounded provider window; the enclosing
-        // 15-minute stage deadline remains authoritative.
+        // Give the resumed Groq pass eight minutes: the first six-minute primary
+        // window has already elapsed, Gemini exits immediately on HTTP 503, and
+        // this leaves one minute inside the shared 15-minute stage for finalization.
         {
           provider: "groq" as const,
           model: groqModel,
-          client: groq,
+          client: groqRecovery,
           shouldAttempt: (previousError: unknown) => previousError instanceof Error && /HTTP 503/.test(previousError.message),
         },
       ];
