@@ -2292,3 +2292,23 @@ describe("reader-facing report copy boundaries", () => {
   });
 });
 
+
+describe("signal measurement timestamp reporting", () => {
+  it("surfaces the UTC timestamp attached to completed uploaded-master measurements", () => {
+    const input = {
+      realMasterContract: {
+        directSignalMeasurements: [
+          { name: "sample_rate_hz", status: "measured", measuredAt: "2026-12-09T09:14:32.456Z" },
+          { name: "integrated_loudness_lufs", status: "measured", measuredAt: "2026-12-09T09:14:32.456Z" },
+        ],
+      },
+    } as any;
+    expect(reportV2Render.buildSignalMeasurementTimestampLine(input))
+      .toBe("Signal analysis completed (UTC): 2026-12-09T09:14:32.456Z.");
+  });
+
+  it("does not invent a measurement timestamp when the contract has none", () => {
+    expect(reportV2Render.buildSignalMeasurementTimestampLine({ realMasterContract: { directSignalMeasurements: [] } } as any))
+      .toBe("No uploaded-master signal measurement timestamp is available.");
+  });
+});
