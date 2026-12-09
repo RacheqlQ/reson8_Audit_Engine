@@ -132,7 +132,8 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  const hasUsableCanonical=normalized.some(section=>
   isRecognizedArrangementLabel(String(section.label??""))&&String(section.status).toUpperCase()!=="ABSTAINED"
  );
- return hasUsableCanonical||!arr(record.inferredSections).length?normalized:arr(record.inferredSections);
+ // Canonical measured boundaries win even when their role is neutral. Falling back to legacy Verse/Chorus guesses can resurrect labels the canonical analyzer intentionally withheld.
+ return normalized;
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
  const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
@@ -1791,13 +1792,15 @@ function buildArIntelligence(input: AuditReportInput) {
  const canonicalSections=arr(canonical.sections);
  const canonicalTransitions=arr(canonical.transitions);
  const vocalSummary=rec(canonical.vocalSummary);
- if(canonicalSections.length&&!arr(vocalArrangementAnalysis.inferredSections).length){
+ if(canonicalSections.length){
+  if(arr(vocalArrangementAnalysis.inferredSections).length)vocalArrangementAnalysis.legacyInferredSections=arr(vocalArrangementAnalysis.inferredSections);
   vocalArrangementAnalysis.inferredSections=canonicalSections.map(value=>{
    const section=rec(value);
    return {...section,label:str(section.label, str(section.displayLabel,"Section"))};
   });
  }
- if(canonicalTransitions.length&&!arr(vocalArrangementAnalysis.detectedTransitions).length){
+ if(canonicalTransitions.length){
+  if(arr(vocalArrangementAnalysis.detectedTransitions).length)vocalArrangementAnalysis.legacyDetectedTransitions=arr(vocalArrangementAnalysis.detectedTransitions);
   vocalArrangementAnalysis.detectedTransitions=canonicalTransitions.map(value=>{
    const transition=rec(value);
    return {...transition,timestampSeconds:transition.timestampSeconds??transition.timeSeconds,
