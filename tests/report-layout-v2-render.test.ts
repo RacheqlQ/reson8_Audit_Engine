@@ -995,8 +995,8 @@ describe("v2 human-reviewed vocal confirmation", () => {
         { timeSeconds: 64.25, category: "vocal", decision: "correct", correctedLabel: "lead vocal", note: "Audible consonant onset." },
       ],
     };
-    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(checks).toContain("Human listening @ 01:04 - vocal: correct (lead vocal) - Audible consonant onset.");
+    const checks = reportV2Render.buildHumanListeningReviewLines(input).join(" ");
+    expect(checks).toContain("Human review @ 01:04 - vocal: correct (lead vocal) - Audible consonant onset.");
     expect(checks).toContain("Human listener notes: The lead vocal is clear in the hook.");
   });
 
