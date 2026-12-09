@@ -281,6 +281,8 @@ describe("Page 8 dual energy contour model", () => {
     };
     input.vocalAndSectionPageData = {
       ...(input.vocalAndSectionPageData ?? {}),
+      analysisMode: "MIXED_MASTER_ONLY",
+      frameCueContributions: [{ cues: { f0: 0.8, formant: 0.7 } }],
       vocalPresencePct: 96.3,
       vocalActivityIntervals: [{ startSeconds: 24, endSeconds: 28 }],
     };
