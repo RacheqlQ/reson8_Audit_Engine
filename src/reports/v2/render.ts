@@ -1616,7 +1616,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   weaknesses.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
  if(missingReleaseCode)
-  weaknesses.push("Release identifier gap: the UPC/release code is not supplied in the checked records.");
+  weaknesses.push("Release identifier gap: the UPC/release identifier is absent from the checked records.");
  if(rightsGates.length)
   weaknesses.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  if(!weaknesses.length)
