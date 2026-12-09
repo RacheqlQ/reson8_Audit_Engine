@@ -502,7 +502,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const loudness=[primarySignal,...sub].join(" · ");
  return [
   {label:"TEMPO",value:tempoDisplay,confidence:tempoStatus,provenance},
-  {label:keyStatus==="CANDIDATE"?"KEY CANDIDATE":"SONG KEY",value:keyDisplay,confidence:keyStatus,provenance},
+  {label:"SONG KEY",value:keyDisplay,confidence:keyStatus,provenance},
   {label:"LOUDNESS / SIGNAL",value:loudness,provenance}
  ];
 }
@@ -1598,32 +1598,40 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
 
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
- const safeAssessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
- const summary=buildStrengthRiskSummary(input,safeAssessment);
- const withoutSignalTimes=(value:string)=>value
-  .replace(/\b(?:T\d+\s+)?\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?\b/g," ")
-  .replace(/Tempo and confidence metrics could not be fully determined\.?/gi,"")
-  .replace(/Tempo could not be determined definitively\.?/gi,"")
-  .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
-  .replace(/\s+/g," ").trim();
- const compact=(value:string,max=112)=>readerFacingCopy(completeCardCopy(withoutSignalTimes(value),max));
- const categoryItems=(name:string)=>intelligence.swot.find(group=>group.category.toLowerCase()===name)?.items.filter(isReportableSwotItem).map(value=>compact(value)).filter(Boolean)??[];
- const opportunities=categoryItems("opportunities");
- const threats=categoryItems("threats");
- const lifecycle=buildArIntelligence(input).marketingContext.lifecycle;
- const opportunityItems=opportunities.length?opportunities:lifecycle==="POST_RELEASE"
-  ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare rights-approved visual/press assets; approve hook-led cutdowns only after human listening review."]
-  :["Proposed release development: complete the artist proposition, audience research and approved creative assets before committing campaign spend."];
- const threatItems=threats.length?threats:[
-  "Rights, master ownership and release-version clearance remain open; do not pitch or license until the rights holder confirms them.",
-  "Audience and territory demand are not established by the supplied records; do not forecast commercial outcomes or allocate spend from genre tags alone."
- ];
+ const rows=buildIdentityReconciliationRows(input);
+ const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
+ const releaseDate=rows.find(row=>row.field==="Release date");
+ const missingReleaseCode=rows.find(row=>row.field==="Release code"&&/unavailable|not supplied/i.test(row.status+" "+row.value));
+ const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean);
+ const strengths=matchedFields.length>=2
+  ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
+  :[];
+ const weaknesses:string[]=[];
+ if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
+  weaknesses.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
+ if(missingReleaseCode)
+  weaknesses.push("Release identifier gap: the UPC/release code is not supplied in the checked records.");
+ if(rightsGates.length)
+  weaknesses.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
+ if(!weaknesses.length)
+  weaknesses.push("Human listening and release-version review remain necessary before approving hook edits, arrangement labels or external pitch copy.");
+ const opportunities=intelligence.marketingContext.lifecycle==="POST_RELEASE"
+  ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
+  :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
+ const threats:string[]=[];
+ if(rightsGates.length)threats.push("Uncleared master/composition rights or incomplete release-version documentation could prevent licensing and partner outreach.");
+ if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
+  threats.push("Conflicting release dates can misdirect catalogue matching, pitching and campaign attribution.");
+ if(!hasVerifiedCommercialMetrics(rec(input.evidence)))
+  threats.push("No attributable audience or territory telemetry is supplied; commercial demand and campaign outcomes cannot be forecast.");
+ if(!threats.length)threats.push("Partner fit and competitive conditions still require source-backed research before external claims.");
+ const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
  return [
-  render("STRENGTHS","S",summary.strengths),
-  render("WEAKNESSES","W",summary.risks),
-  render("OPPORTUNITIES","O",opportunityItems),
-  render("THREATS","T",threatItems),
+  render("STRENGTHS","S",strengths),
+  render("WEAKNESSES","W",weaknesses),
+  render("OPPORTUNITIES","O",opportunities),
+  render("THREATS","T",threats),
  ];
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
@@ -1675,12 +1683,11 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  const sync=rec(strategy.syncFit);
  const syncStatus=str(sync.status,"REVIEW_REQUIRED");
  const syncLine=syncStatus==="BLOCKED"
-  ?"Creative sync suitability: not yet assessed against a specific brief or usage; A&R review is required."
-  :"Creative sync suitability: review against the brief, lyrical context and usage before proposing a placement.";
- const rightsSummary=rightsGates.length?completeCardCopy(rightsGates.join(" "),105)
-  :"Confirm master and composition ownership, splits and sample clearance.";
- const partnerLine=syncLine+" Licensing clearance: "+rightsSummary;
- const partnerFitLine="Partner fit: "+(partnerCriteria[0]??"qualify partners by roster, deliverables, terms and reporting access.");
+  ?"Sync suitability: not assessed; A&R review is required before proposing a placement."
+  :"Sync suitability: review against the brief, lyrical context and usage before proposing a placement.";
+ const rightsSummary=rightsGates.length?completeCardCopy(rightsGates.join(" "),65)
+  :"confirm master/composition ownership, splits and samples";
+ const partnerLine=syncLine+" Rights clearance: "+rightsSummary+"; partner fit: "+(partnerCriteria[0]??"qualify roster, deliverables and terms")+".";
  const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
@@ -1690,8 +1697,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   commercialLaneSummary,
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
   territoryLine+" "+playlistLine,
-  partnerLine,
-  partnerFitLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
+  partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
  ];
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
@@ -2036,30 +2042,7 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const risks=reconciledAssessmentItems(clean(assessment.risks).filter(item=>
   !/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item)
  )).filter(isReportableSwotItem);
- const rows=buildIdentityReconciliationRows(input);
- const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
- if(!strengths.length&&matchedFields.length>=2){
-  strengths.push("Catalogue identity strength: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records.");
- }
- const releaseDate=rows.find(row=>row.field==="Release date");
- if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status)){
-  risks.push("Release-date weakness: source records disagree ("+releaseDate.value+"); confirm the canonical release version before pitching.");
- }
- const data=adaptReportV2(input);
- const keyLabel=buildCoverKeyLabel(input,data);
- if(/candidate|pending/i.test(keyLabel)){
-  risks.push("Tonal-reference weakness: the key remains a candidate, not an assigned root key; confirm melody and bass-root resolution by listening.");
- }
- const tempoLabel=buildCoverTempoLabel(data,input);
- if(/review pulse|candidate/i.test(tempoLabel)){
-  risks.push("Groove-reference weakness: the pulse remains provisional; confirm the perceived tempo and phrase grid by listening.");
- }
- const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean);
- if(rightsGates.length&&risks.length<4){
-  risks.push("Licensing/readiness risk: "+completeCardCopy(rightsGates.join(" "),120));
- }
- const uniqueRisks=[...new Set(risks)].slice(0,4);
- return {strengths:strengths.slice(0,3),risks:uniqueRisks,strengthCount:Math.min(3,strengths.length),riskCount:uniqueRisks.length};
+ return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
  const marketing=buildArIntelligence(input).marketingContext;
