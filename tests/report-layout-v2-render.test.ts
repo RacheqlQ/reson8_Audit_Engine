@@ -273,6 +273,23 @@ describe("Page 8 dual energy contour model", () => {
     expect(buildCoverReleaseDateLabel(input)).toBe("Release date conflict");
   });
 
+  it("reconciles a vocal-risk statement with persisted mixed-master activity evidence", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = {
+      ...input.assessment,
+      risks: ["Vocal feature detection is undetermined, and analysis notes limited vocal-band activity."],
+    };
+    input.vocalAndSectionPageData = {
+      ...(input.vocalAndSectionPageData ?? {}),
+      vocalPresencePct: 96.3,
+      vocalActivityIntervals: [{ startSeconds: 24, endSeconds: 28 }],
+    };
+    const lines = buildSwotSmartLines(input).join(" ");
+    expect(lines).toContain("96.3%");
+    expect(lines).toContain("may include instruments");
+    expect(lines).not.toContain("limited vocal-band activity");
+  });
+
   it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment = {
