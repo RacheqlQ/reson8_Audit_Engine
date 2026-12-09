@@ -985,6 +985,21 @@ describe("v2 human-reviewed vocal confirmation", () => {
       .toBe("VOCAL-RANGE ACTIVITY DETECTED");
   });
 
+  it("prints timestamped human listening corrections into the regenerated report checks", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener",
+      revision: 3,
+      overallNotes: "The lead vocal is clear in the hook.",
+      decisions: [
+        { timeSeconds: 64.25, category: "vocal", decision: "correct", correctedLabel: "lead vocal", note: "Audible consonant onset." },
+      ],
+    };
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("Human listening @ 01:04 - vocal: correct (lead vocal) - Audible consonant onset.");
+    expect(checks).toContain("Human listener notes: The lead vocal is clear in the hook.");
+  });
+
   it("does not ask for identity confirmation again after explicit user review", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.assessment.humanVocalReview = {
