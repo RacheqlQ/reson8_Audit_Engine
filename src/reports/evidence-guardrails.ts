@@ -343,7 +343,7 @@ function stripMismatchedMeasuredNumericClaims(value: unknown, sonicDna: Record<s
 
 function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T, humanVocalReviewConfirmed=false): T {
   const replacement=humanVocalReviewConfirmed
-    ?"Human-vocal presence is confirmed by report-owner listening review; performer identity, singer count, lyrics and exact register are not assessed."
+    ?"Human-vocal presence is confirmed by report-owner listening review; the identified song artist is treated as the performer; singer count, lyrics and exact register are not assessed."
     :"Vocal-range activity is a full-mix audio estimate; confirm human-vocal presence by listening.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
