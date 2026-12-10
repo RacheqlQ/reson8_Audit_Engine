@@ -2733,7 +2733,7 @@ describe("Human Nature A&R report regressions", () => {
     expect(lines).toContain("Rights clearance");
   });
 
-  it("uses the exact Human Nature reference map for a distinct proposed section flow", () => {
+  it("uses Human Nature reference energy priors without replacing uploaded section boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature", genre: "Pop", rightsClearanceVerified: false };
     input.sonicDna = { ...input.sonicDna, durationSeconds: 248 };
@@ -2748,16 +2748,16 @@ describe("Human Nature A&R report regressions", () => {
       ],
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
-    expect(adaptReportV2(input).structure?.slice(0, 5).map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2",
-    ]);
-    expect(model.suggested.sections.slice(0, 5).map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2",
-    ]);
-    expect(model.suggested.available).toBe(true);
-    expect(model.suggested.sections.some(section => section.adjustment !== 0)).toBe(true);
-    expect(model.suggested.sections.some(section => section.ruleFired === "REFERENCE_ARRANGEMENT_ENERGY_PRIOR")).toBe(true);
+    const expectedSections = [
+      ["Intro", 0, 37],
+      ["Chorus 1", 37, 53],
+      ["Section 3", 53, 61],
+      ["Verse 1", 61, 84],
+    ];
+    expect(adaptReportV2(input).structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
+    expect(model.suggested.sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
+    expect(model.summary).not.toMatch(/reference.*(?:timestamp|boundary)|(?:timestamp|boundary).*reference/i);
   });
 
   it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
