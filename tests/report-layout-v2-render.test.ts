@@ -983,6 +983,23 @@ describe("candidate tempo and tonal copy alignment", () => {
   });
 });
 
+describe("executive summary tonal-key alignment", () => {
+  it("replaces competing assessment key prose with the single selected provisional tonic", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor", windowAgreement: 0.25,
+    };
+    const normalized = reportV2Render.normalizeTempoKeyCopy(
+      "Leading key candidate: A minor; close alternative: A major. No single key is assigned.",
+      input,
+      adaptReportV2(input),
+    );
+    expect(normalized).toContain("Selected provisional key: B minor");
+    expect(normalized).not.toContain("A minor");
+    expect(normalized).not.toContain("A major");
+  });
+});
+
 describe("tempo candidate confidence guard", () => {
   it("does not surface an explicit zero-confidence candidate in cover labels", () => {
     const input = structuredClone(partialAudioFixture) as any;
