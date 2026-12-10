@@ -450,6 +450,34 @@ describe("Page 8 dual energy contour model", () => {
     ]);
   });
 
+  it("retains an abstained neutral interval in Page 8 so transition coverage matches the section timeline", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 40,
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: -28 + 5 * Math.sin(index / 7),
+      })),
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Section 3", startSeconds: 20, endSeconds: 25, provisional: true, status: "ABSTAINED", ...testSectionEvidence },
+        { index: 4, label: "Chorus 1", startSeconds: 25, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.suggested.sections.map((section: any) => section.label))
+      .toEqual(["Intro", "Verse 1", "Section 3", "Chorus 1"]);
+    expect(model.transitions.transitions).toHaveLength(3);
+    expect(model.transitions.transitions[1]).toMatchObject({
+      fromLabel: "Verse 1",
+      toLabel: "Section 3",
+    });
+  });
+
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
