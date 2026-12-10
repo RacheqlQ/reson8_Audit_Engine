@@ -395,11 +395,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     const selectedTonic = tonalResolution?.status === "PROVISIONAL"
       ? [nonEmpty(tonalResolution.tonic), nonEmpty(tonalResolution.mode)].filter(Boolean).join(" ")
       : "";
-    const legacyCandidates = !tonalResolution
-      ? Array.isArray(harmonic?.topCandidates) ? harmonic.topCandidates.map(record).filter(Boolean) : []
-      : [];
-    const legacyCandidate = legacyCandidates.map(item => [nonEmpty(item?.key), nonEmpty(item?.mode)].filter(Boolean).join(" ")).find(Boolean) ?? "";
-    const selectedLabel = selectedTonic || legacyCandidate;
+    const selectedLabel = selectedTonic;
     if (selectedLabel) notYetMeasured.push(selectedLabel + " (provisional tonal centre; no confirmed tonic asserted).");
     const reasons = tonalResolution?.reasonCodes ?? [];
     const reasonDescriptions = reasons.map(code => ({
