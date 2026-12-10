@@ -2072,7 +2072,6 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
   ...reconciledAssessmentItems(clean(assessment.risks).filter(item=>!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item))).filter(isReportableSwotItem),
   ...business.risks
  ])];
- if(!risks.length)risks.push("Partner outreach remains gated on master and composition rights clearance, release-version metadata and delivery credits.");
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
