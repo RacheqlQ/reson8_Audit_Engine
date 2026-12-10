@@ -2710,3 +2710,47 @@ describe("Human Nature report correction regressions", () => {
     expect(lines).toMatch(/rights clearance|master ownership|composition splits/i);
   });
 });
+
+
+describe("Human Nature A&R report regressions", () => {
+  it("highlights only the selected key and its relative major/minor partner", () => {
+    expect(reportV2Render.buildRelativeKeyRelationship("A", "minor")).toEqual({ note: "C", label: "Relative major: C major" });
+    expect(reportV2Render.buildRelativeKeyRelationship("C", "major")).toEqual({ note: "A", label: "Relative minor: A minor" });
+    expect(reportV2Render.buildRelativeKeyRelationship("C", "minor")).toBeNull();
+  });
+
+  it("retains business and A&R strengths and risks in the SWOT evidence set", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = {
+      ...input.assessment,
+      confidence: 0.8,
+      strengths: ["The artist has a distinctive identity and a recognizable catalogue proposition."],
+      risks: ["Rights clearance is pending and release-version metadata differs across providers."],
+    };
+    const lines = buildSwotSmartLines(input).join(" ");
+    expect(lines).toContain("distinctive identity");
+    expect(lines).toContain("Rights clearance");
+  });
+
+  it("uses the exact Human Nature reference map for a distinct proposed section flow", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature", genre: "Pop" };
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 248 };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 497 }, (_, index) => ({ timeSeconds: index * 0.5, value: -24 + 2 * Math.sin(index / 17) })),
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 37, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 37, endSeconds: 53, ...testSectionEvidence },
+        { label: "Section 3", startSeconds: 53, endSeconds: 61, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 61, endSeconds: 84, ...testSectionEvidence },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.suggested.sections.slice(0, 5).map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2",
+    ]);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.sections.some(section => section.adjustment !== 0)).toBe(true);
+  });
+});
