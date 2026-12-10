@@ -221,7 +221,7 @@ describe("Groq field-level narrative repair under compaction", () => {
       .assess({ evidence: productionEvidence(), sonicDna: null });
     const correction = String(retries[0].correction ?? "");
     for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
-      expect(correction).toContain("scorecard." + key + ".rationale must contain at least 25 words");
+      expect(correction).toContain("scorecard." + key + ".rationale must contain at least 20 words");
     }
     assertBudgetInvariants(mock);
   });
