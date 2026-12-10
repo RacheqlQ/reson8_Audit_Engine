@@ -356,19 +356,26 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : energyValue === null ? null : energyValue;
   const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
   const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
-  const canonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
-    ? pageArrangement.sections
-    : Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
-      ? audioArrangement.sections
-      : null;
-  const pageInferredSections=record(input.vocalAndSectionPageData)?.inferredSections;
-  // Reference arrangements may inform editorial energy priors, but their
-  // timestamps must never replace boundaries measured from this uploaded master.
-  const measuredSource = canonicalSections
-    ? { sections: canonicalSections }
+  const pageCanonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
+    ? pageArrangement.sections : null;
+  const pageInferredSections = record(input.vocalAndSectionPageData)?.inferredSections;
+  const masterStructure = Array.isArray(audio?.structure) && audio.structure.length
+    ? audio.structure
+    : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
+  const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
+    ? audioArrangement.sections : null;
+  // Preserve the highest-priority timeline actually measured from this upload:
+  // page-level canonical, page-inferred, direct master structure, then persisted
+  // audio canonical sections. Reference corpus data is never a timing source.
+  const measuredSource = pageCanonicalSections
+    ? { sections: pageCanonicalSections }
     : Array.isArray(pageInferredSections) && pageInferredSections.length
       ? { sections: pageInferredSections }
-      : audio;
+      : masterStructure
+        ? { structure: masterStructure }
+        : persistedCanonicalSections
+          ? { sections: persistedCanonicalSections }
+          : audio;
   const structure = sectionsFrom(measuredSource);
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
