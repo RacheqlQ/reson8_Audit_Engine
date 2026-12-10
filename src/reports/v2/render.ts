@@ -236,7 +236,17 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
  );
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
- const sorted:Array<Record<string,unknown>>=values.map(value=>rec(value)).filter(item=>{
+ const sorted:Array<Record<string,unknown>>=values.map(value=>{
+  const item=rec(value);
+  // Canonical analyzers and older persisted projections use both *Seconds
+  // and *Sec boundary names. Normalize aliases before validation and sorting
+  // so valid uploaded-master intervals are not silently discarded.
+  return {
+   ...item,
+   startSeconds:item.startSeconds??item.startSec??item.start,
+   endSeconds:item.endSeconds??item.endSec??item.end,
+  };
+ }).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
   const rawLabel=String(item.label??item.displayLabel??"");
   const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section(?:\s+\d+)?$/i.test(rawLabel.trim());
