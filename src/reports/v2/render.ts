@@ -236,7 +236,7 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
  );
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
- const sorted:Array<Record<string,unknown>>=values.map(value=>{
+ const sorted:Array<Record<string,unknown>>=values.map((value):Record<string,unknown>=>{
   const item=rec(value);
   // Canonical analyzers and older persisted projections use both *Seconds
   // and *Sec boundary names. Normalize aliases before validation and sorting
