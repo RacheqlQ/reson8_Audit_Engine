@@ -185,8 +185,8 @@ describe("Groq field-level narrative repair under compaction", () => {
     const correction = String(retries[0].correction ?? "");
     // Full dotted paths must survive compaction (a `[^.]*` match used to reduce
     // "scorecard.tempoLaneFit.rationale" to just "rationale").
-    expect(correction).toContain("scorecard.tempoLaneFit.rationale must contain at least 25 words");
-    expect(correction).toContain("scorecard.rhythmicConsistency.rationale must contain at least 25 words");
+    expect(correction).toContain("scorecard.tempoLaneFit.rationale must contain at least 20 words");
+    expect(correction).toContain("scorecard.rhythmicConsistency.rationale must contain at least 20 words");
     expect(correction).toContain("evidenceGaps[0] must contain at least 8 words");
     // Evidence-score keeps JSON-object mode with the full local schema and
     // mandatory local validation through word-count recovery.
@@ -221,7 +221,7 @@ describe("Groq field-level narrative repair under compaction", () => {
       .assess({ evidence: productionEvidence(), sonicDna: null });
     const correction = String(retries[0].correction ?? "");
     for (const key of ["tempoLaneFit", "rhythmicConsistency", "dynamicRangeLoudness", "metadataCompleteness", "releaseReadiness"]) {
-      expect(correction).toContain("scorecard." + key + ".rationale must contain at least 25 words");
+      expect(correction).toContain("scorecard." + key + ".rationale must contain at least 20 words");
     }
     assertBudgetInvariants(mock);
   });

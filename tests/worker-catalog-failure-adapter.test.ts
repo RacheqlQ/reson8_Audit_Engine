@@ -41,6 +41,7 @@ vi.mock("../src/providers/provider-policy.js", () => ({
 }));
 
 vi.mock("../src/providers/groq/client.js", () => ({
+  GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS: 8 * 60_000,
   DEFAULT_GROQ_MODEL: "test-groq-model",
   GroqClient: class {
     assess = vi.fn();

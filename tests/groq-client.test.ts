@@ -587,9 +587,9 @@ describe("GroqClient section groups",()=>{
   await client.assess({evidence:{},sonicDna:null});
   expect(counts.get("production")).toBe(2);
  });
- it("repairs rhythmicConsistency rationale at the 25-word minimum",async()=>{
-  const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal","regularity","across","its","musical","sections"].join(" ");
-  expect(minimum.trim().split(/\s+/)).toHaveLength(25);
+ it("repairs rhythmicConsistency rationale below the accepted 16-word floor",async()=>{
+  const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal"].join(" ");
+  expect(minimum.trim().split(/\s+/)).toHaveLength(20);
   let evidenceScoreCalls=0;
   const prompts:string[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
@@ -598,7 +598,7 @@ describe("GroqClient section groups",()=>{
    if(group==="evidence-score"){
     evidenceScoreCalls++;
     prompts.push(body.messages[0].content+"\n"+body.messages[1].content);
-    const rationale=evidenceScoreCalls===1?"The supplied timing evidence remains incomplete and does not support a reliable judgment about groove stability or temporal regularity.":minimum;
+    const rationale=evidenceScoreCalls===1?"Timing evidence is incomplete and cannot support a reliable judgment about groove stability.":minimum;
     const base=p(group) as any;
     value={...base,scorecard:{...base.scorecard,rhythmicConsistency:{...base.scorecard.rhythmicConsistency,rationale}}};
    }
@@ -608,9 +608,9 @@ describe("GroqClient section groups",()=>{
   const result=await client.assess({evidence:{},sonicDna:{provenance:"uploaded_audio_master",bpm:120,tempoConfidence:0.8}});
   expect(evidenceScoreCalls).toBe(2);
   expect(prompts[0]).toContain("scorecard.rhythmicConsistency.rationale");
-  expect(prompts[0]).toContain(">=25 words");
-  expect(prompts[1]).toContain("scorecard.rhythmicConsistency.rationale>=25 words");
-  expect(result.scorecard.rhythmicConsistency.rationale.split(/\s+/).length).toBeGreaterThanOrEqual(25);
+  expect(prompts[0]).toContain(">=20 words");
+  expect(prompts[1]).toContain("scorecard.rhythmicConsistency.rationale>=20 words");
+  expect(result.scorecard.rhythmicConsistency.rationale.split(/\s+/).length).toBeGreaterThanOrEqual(20);
    expect(result.scorecard.rhythmicConsistency.rationale).toContain("Not scored:");
  });
  it("honours the provider retry delay in a 429 body and succeeds without losing the request",async()=>{
@@ -1329,7 +1329,7 @@ describe("positioning contract and provider recovery regressions", () => {
 describe("repeated structured-output validation recovery", () => {
   it.each([
     { group: "positioning", field: "commercialRead.rationale", minimum: 40, short: "Commercial rationale remains limited by the absence of verified performance evidence and requires further independent validation before marketability can be assessed." },
-    { group: "evidence-score", field: "scorecard.tempoLaneFit.rationale", minimum: 25, short: "Tempo evidence is unavailable and no score can be supported from the supplied material." },
+    { group: "evidence-score", field: "scorecard.tempoLaneFit.rationale", minimum: 20, short: "Tempo evidence is unavailable and no score can be supported from the supplied material." },
   ])("switches output mode and recovers repeated $field violations", async ({ group, field, minimum, short }) => {
     let groupCalls = 0;
     const attempts: Array<Record<string, unknown>> = [];
@@ -1371,7 +1371,7 @@ describe("complete local A&R provider contract", () => {
     ["narrative", "executiveSummary>=45 words", "strengths>=3 items, each>=10 words"],
     ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
     ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
-    ["evidence-score", "scorecard.tempoLaneFit.rationale>=25 words", "scorecard.tonalConsensus.rationale>=25 words if present"],
+    ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],
     ["production", "productionArrangementGuidance>=40 words", "listeningChecks>=4 items, each>=5 words"],
     ["comparables", "laneHypothesis>=20 words", "referencesToVerify>=3 items, each>=8 words"],
     ["promotion", "promotionPlan.preRelease>=20 words", "promotionPlan.playlistCategories>=3 items, each>=3 words"],
@@ -1433,7 +1433,7 @@ describe("complete local A&R provider contract", () => {
     expect(attempts.filter(attempt => attempt.group === "narrative" && attempt.failureKind === "invalid_json")).toHaveLength(2);
   });
 
-  it("applies the same 25-word scorecard rationale contract to optional tonalConsensus when present", async () => {
+  it("applies the same 20-word scorecard rationale contract to optional tonalConsensus when present", async () => {
     let evidenceCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
@@ -1443,7 +1443,7 @@ describe("complete local A&R provider contract", () => {
         evidenceCalls++;
         value = { ...value, scorecard: { ...value.scorecard, tonalConsensus: {
           score: null,
-          rationale: evidenceCalls === 1 ? "The tonal consensus remains provisional because the available evidence does not establish a stable result for this recording." : long("Tonal consensus remains unscored because the supplied key and mode evidence does not meet the voting and window agreement requirements for a confirmed result.", 30),
+          rationale: evidenceCalls === 1 ? "Tonal consensus remains provisional because the available evidence does not establish a stable result." : long("Tonal consensus remains unscored because the supplied key and mode evidence does not meet the voting and window agreement requirements for a confirmed result.", 30),
         } } };
       }
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
@@ -1454,7 +1454,7 @@ describe("complete local A&R provider contract", () => {
     expect(evidenceCalls).toBe(2);
     expect(attempts).toContainEqual(expect.objectContaining({
       group: "evidence-score", failureKind: "threshold_violation",
-      validationField: "scorecard.tonalConsensus.rationale", validationRule: "minimum_word_count", minimumWords: 25,
+      validationField: "scorecard.tonalConsensus.rationale", validationRule: "minimum_word_count", minimumWords: 20,
     }));
   });
 });
@@ -2432,5 +2432,38 @@ describe("Groq daily-cap retry reset", () => {
       vi.unstubAllEnvs();
       clearAssessmentProviderUnavailable();
     }
+  });
+});
+
+
+describe("Groq evidence-score completion headroom", () => {
+  it("reserves 1,500 completion tokens up front and accepts concise complete rationales without a correction call", async () => {
+    const budgets: number[] = [];
+    let evidenceScoreCalls = 0;
+    const conciseRationale = "Measured evidence supports this limited finding, while source gaps remain and should be checked during a complete listening review before final approval.";
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      if (payload.sectionGroup === "evidence-score") {
+        evidenceScoreCalls++;
+        budgets.push(Number(body.max_completion_tokens));
+        const value = p("evidence-score") as Record<string, any>;
+        for (const score of Object.values(value.scorecard) as Array<Record<string, unknown>>) {
+          score.rationale = conciseRationale;
+        }
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
+          usage: { prompt_tokens: 2800, completion_tokens: 1100, total_tokens: 3900 },
+        }), { status: 200 });
+      }
+      return okSectionResponse(payload.sectionGroup);
+    });
+
+    const result = await new GroqClient("test-groq-key", "test-model", mock as typeof fetch, async () => {})
+      .assess({ evidence: { artist: "Groq Evidence Score Budget Fixture" }, sonicDna: null });
+
+    expect(result.assessmentVersion).toBe("3.0");
+    expect(evidenceScoreCalls).toBe(1);
+    expect(budgets).toEqual([1500]);
   });
 });

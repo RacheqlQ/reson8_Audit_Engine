@@ -106,6 +106,8 @@ export interface AuditStageFailureDiagnostic {
 
 function safeAuditErrorCode(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
+  const causeMessage = error instanceof Error && error.cause instanceof Error ? error.cause.message : "";
+  if (/GROQ_ASSESSMENT_TIMEOUT|timed out|timeout|ETIMEDOUT/i.test(causeMessage)) return "AI_PROVIDER_TIMEOUT";
   const known: Array<[RegExp, string]> = [
     [/Full report content cannot fit the approved 12-page V2 allocation/i, "PDF_FULL_REPORT_ALLOCATION_UNFIT"],
     [/Full report section heading exceeds its allocated v2 page/i, "PDF_FULL_REPORT_HEADING_OVERFLOW"],
@@ -179,6 +181,10 @@ export function buildAuditStageFailureDiagnostic(stage: string, error: unknown, 
 
 export function classifyAuditFailure(error: unknown): AuditFailureCode {
   const message = error instanceof Error ? error.message : String(error);
+  const causeMessage = error instanceof Error && error.cause instanceof Error ? error.cause.message : "";
+  // The aggregate provider-chain message contains earlier capacity/truncation
+  // failures; the terminal cause determines whether the recovery window expired.
+  if (/timed out|timeout|ETIMEDOUT|GROQ_ASSESSMENT_TIMEOUT|AUDIT_STAGE_TIMEOUT|AUDIT_JOB_DEADLINE_EXCEEDED/i.test(causeMessage)) return "timeout";
   if (/preflight_budget|prompt_budget_exceeded|PROVIDER_PROMPT_BUDGET_EXCEEDED|GROQ_PROMPT_BUDGET_EXCEEDED/i.test(message)) return "prompt_budget_exceeded";
   if (/AI_PROVIDERS_UNAVAILABLE|provider unavailable|provider_error|HTTP 402|payment required|insufficient credits|billing required|HTTP 5\d\d|service unavailable|bad gateway|gateway timeout|not configured|fetch failed|ECONNRESET|ENOTFOUND|EHOSTUNREACH/i.test(message)) return "provider_unavailable";
   if (/HTTP 401|HTTP 403|unauthorized|forbidden|authentication/i.test(message)) return "auth";

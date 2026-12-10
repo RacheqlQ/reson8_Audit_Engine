@@ -210,12 +210,12 @@ const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   "evidence-score": [
     { path: "evidenceGaps", minItems: 1, itemMinWords: 8 },
     { path: "limitations", minItems: 1, itemMinWords: 8 },
-    { path: "scorecard.tempoLaneFit.rationale", minWords: 25 },
-    { path: "scorecard.rhythmicConsistency.rationale", minWords: 25 },
-    { path: "scorecard.tonalConsensus.rationale", minWords: 25, optional: true },
-    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 25 },
-    { path: "scorecard.metadataCompleteness.rationale", minWords: 25 },
-    { path: "scorecard.releaseReadiness.rationale", minWords: 25 },
+    { path: "scorecard.tempoLaneFit.rationale", minWords: 20 },
+    { path: "scorecard.rhythmicConsistency.rationale", minWords: 20 },
+    { path: "scorecard.tonalConsensus.rationale", minWords: 20, optional: true },
+    { path: "scorecard.dynamicRangeLoudness.rationale", minWords: 20 },
+    { path: "scorecard.metadataCompleteness.rationale", minWords: 20 },
+    { path: "scorecard.releaseReadiness.rationale", minWords: 20 },
     { path: "humanListeningChecklist", minItems: 5, itemMinWords: 5 },
   ],
   production: [
@@ -406,6 +406,9 @@ export const GROQ_REQUEST_TIMEOUT_MS = 55_000;
 // remaining section groups. The outer stage deadline is 15 minutes; reserve one
 // minute for provider handoff, final assembly and persistence.
 export const GROQ_ASSESSMENT_TIMEOUT_MS = 6 * 60_000;
+// A capacity-triggered recovery resumes cached sections after Gemini fails fast;
+// it needs the remaining stage window to pass the TPM limiter and finish those groups.
+export const GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS = 8 * 60_000;
 export const GEMINI_ASSESSMENT_TIMEOUT_MS = 8 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
 const MAX_COMPLETION_TOKENS = 1600;
@@ -1188,7 +1191,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     if (cached.success && thresholdViolations(groupName, cached.data).length === 0) return cached.data;
   }
 
-  let adaptiveCompletionTokenBudget = Math.min(maxCompletionTokens, providerName === "gemini" && groupName === "narrative" ? 1200 : SECTION_COMPLETION_BUDGETS[groupName] ?? 600);
+  let adaptiveCompletionTokenBudget = Math.min(maxCompletionTokens, providerName === "groq" && groupName === "evidence-score" ? 1500 : providerName === "gemini" && groupName === "narrative" ? 1200 : SECTION_COMPLETION_BUDGETS[groupName] ?? 600);
   // Track the allowance actually SENT on the request that truncated. A recovery
   // retry is only useful if the next request is sent with a strictly larger
   // allowance; otherwise it is a byte-for-byte duplicate that wastes the bounded
