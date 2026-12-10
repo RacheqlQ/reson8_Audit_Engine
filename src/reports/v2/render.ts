@@ -777,7 +777,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   String(item.artist??"").trim().toLowerCase()===referenceArtist&&String(item.title??"").trim().toLowerCase()===referenceTitle
  ):undefined;
  const referenceOccurrences=new Map<string,number>();
- const referenceEnergyPriors=proposedSections.map(section=>{
+ const referenceEnergyPriors=sections.map(section=>{
   const role=roleFor(section.label);
   const matches=exactReference?.sections.filter(item=>item.role===role)??[];
   const occurrence=referenceOccurrences.get(role)??0;
