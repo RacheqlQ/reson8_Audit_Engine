@@ -744,7 +744,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const originalAvailable=normalized.length>=2;
  const sectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  const normalizedSections=normalizeArrangementSections(sectionSource);
- const sections=normalizedSections.filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED").map(section=>({
+ const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds))
