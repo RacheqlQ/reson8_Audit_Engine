@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -104,7 +104,17 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
     const endSeconds = item.endSeconds ?? item.endSec ?? item.end;
     const label = nonEmpty(item.label);
     if (!finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
-    result.push({ index: i + 1, label, startSeconds, endSeconds });
+    result.push({
+      index: i + 1, label, startSeconds, endSeconds,
+      // The adapter's canonical projection contains validated master boundaries,
+      // but the renderer also requires explicit evidence metadata to retain a
+      // section. Mark it provisional rather than dropping a measured interval.
+      provisional: true,
+      ruleFired: "CANONICAL_MASTER_SECTION_BOUNDARY",
+      reason: "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
+      confidence: 0.35,
+      status: "PROVISIONAL",
+    });
   }
   return result;
 }
