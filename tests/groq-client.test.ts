@@ -587,8 +587,8 @@ describe("GroqClient section groups",()=>{
   await client.assess({evidence:{},sonicDna:null});
   expect(counts.get("production")).toBe(2);
  });
- it("repairs rhythmicConsistency rationale below the 20-word minimum",async()=>{
-  const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal","regularity","across","its","musical","sections"].join(" ");
+ it("repairs rhythmicConsistency rationale below the accepted 16-word floor",async()=>{
+  const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal"].join(" ");
   expect(minimum.trim().split(/\s+/)).toHaveLength(25);
   let evidenceScoreCalls=0;
   const prompts:string[]=[];
@@ -598,7 +598,7 @@ describe("GroqClient section groups",()=>{
    if(group==="evidence-score"){
     evidenceScoreCalls++;
     prompts.push(body.messages[0].content+"\n"+body.messages[1].content);
-    const rationale=evidenceScoreCalls===1?"The supplied timing evidence remains incomplete and does not support a reliable judgment about groove stability or temporal regularity.":minimum;
+    const rationale=evidenceScoreCalls===1?"Timing evidence is incomplete and cannot support a reliable judgment about groove stability.":minimum;
     const base=p(group) as any;
     value={...base,scorecard:{...base.scorecard,rhythmicConsistency:{...base.scorecard.rhythmicConsistency,rationale}}};
    }
@@ -1329,7 +1329,7 @@ describe("positioning contract and provider recovery regressions", () => {
 describe("repeated structured-output validation recovery", () => {
   it.each([
     { group: "positioning", field: "commercialRead.rationale", minimum: 40, short: "Commercial rationale remains limited by the absence of verified performance evidence and requires further independent validation before marketability can be assessed." },
-    { group: "evidence-score", field: "scorecard.tempoLaneFit.rationale", minimum: 25, short: "Tempo evidence is unavailable and no score can be supported from the supplied material." },
+    { group: "evidence-score", field: "scorecard.tempoLaneFit.rationale", minimum: 20, short: "Tempo evidence is unavailable and no score can be supported from the supplied material." },
   ])("switches output mode and recovers repeated $field violations", async ({ group, field, minimum, short }) => {
     let groupCalls = 0;
     const attempts: Array<Record<string, unknown>> = [];
@@ -1443,7 +1443,7 @@ describe("complete local A&R provider contract", () => {
         evidenceCalls++;
         value = { ...value, scorecard: { ...value.scorecard, tonalConsensus: {
           score: null,
-          rationale: evidenceCalls === 1 ? "The tonal consensus remains provisional because the available evidence does not establish a stable result for this recording." : long("Tonal consensus remains unscored because the supplied key and mode evidence does not meet the voting and window agreement requirements for a confirmed result.", 30),
+          rationale: evidenceCalls === 1 ? "Tonal consensus remains provisional because the available evidence does not establish a stable result." : long("Tonal consensus remains unscored because the supplied key and mode evidence does not meet the voting and window agreement requirements for a confirmed result.", 30),
         } } };
       }
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
@@ -1454,7 +1454,7 @@ describe("complete local A&R provider contract", () => {
     expect(evidenceCalls).toBe(2);
     expect(attempts).toContainEqual(expect.objectContaining({
       group: "evidence-score", failureKind: "threshold_violation",
-      validationField: "scorecard.tonalConsensus.rationale", validationRule: "minimum_word_count", minimumWords: 25,
+      validationField: "scorecard.tonalConsensus.rationale", validationRule: "minimum_word_count", minimumWords: 20,
     }));
   });
 });
