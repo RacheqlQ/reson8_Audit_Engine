@@ -2016,9 +2016,9 @@ describe("v2 strengths and risks count integrity", () => {
     input.assessment.risks = ["Release identity conflict", "Rights clearance pending", "Not supplied"];
     expect(reportV2Render.buildStrengthRiskSummary(input)).toEqual({
       strengths: ["Clear hook potential"],
-      risks: [],
+      risks: ["Release identity conflict", "Rights clearance pending"],
       strengthCount: 1,
-      riskCount: 0,
+      riskCount: 2,
     });
   });
 });
