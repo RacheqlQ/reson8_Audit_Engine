@@ -1576,23 +1576,11 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
 
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
- const safeAssessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
- const creative=buildStrengthRiskSummary(input,safeAssessment);
- const rows=buildIdentityReconciliationRows(input);
- const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
- const releaseDate=rows.find(row=>row.field==="Release date");
- const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
-  .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\\bUPC\\b|audience|territory|commercial performance|marketability/i.test(value)));
- const strengths=[...creative.strengths];
- if(matchedFields.length>=2)
-  strengths.push("Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records.");
- const weaknesses=[...creative.risks];
- if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
-  weaknesses.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
- if(rightsGates.length)
-  weaknesses.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
- if(!weaknesses.length)
-  weaknesses.push("Human listening and release-version review remain necessary before approving hook edits, arrangement labels or external pitch copy.");
+ const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
+ const strengths=creative.strengths;
+ const weaknesses=creative.risks.length?creative.risks:[
+  "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
+ ];
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
  const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
   ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
@@ -1600,13 +1588,9 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
- const threats=existingThreats.length?existingThreats:[];
- if(rightsGates.length&&!threats.length)threats.push("Uncleared master/composition rights or incomplete release-version documentation could prevent licensing and partner outreach.");
- if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
-  threats.push("Conflicting release dates can misdirect catalogue matching, pitching and campaign attribution.");
- if(!hasVerifiedCommercialMetrics(rec(input.evidence)))
-  threats.push("No attributable audience or territory telemetry is supplied; commercial demand and campaign outcomes cannot be forecast.");
- if(!threats.length)threats.push("Partner fit and competitive conditions still require source-backed research before external claims.");
+ const threats=existingThreats.length?existingThreats:[
+  "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
+ ];
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
  return [
@@ -2039,13 +2023,31 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
+function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:string[];risks:string[]}{
+ const rows=buildIdentityReconciliationRows(input);
+ const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
+ const releaseDate=rows.find(row=>row.field==="Release date");
+ const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
+  .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\\bUPC\\b|audience|territory|commercial performance|marketability/i.test(value)));
+ const strengths=matchedFields.length>=2
+  ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
+  :[];
+ const risks:string[]=[];
+ if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
+  risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
+ if(rightsGates.length)
+  risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
+ return {strengths,risks};
+}
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
- const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
- const strengths=reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem);
- const risks=reconciledAssessmentItems(clean(assessment.risks).filter(item=>
-  !/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item)
- )).filter(isReportableSwotItem);
+ const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\\b(a|an|the)\\s+\\1\\b/gi,"$1")).filter(Boolean);
+ const business=buildBusinessStrengthRiskItems(input);
+ const strengths=[...new Set([...reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem),...business.strengths])];
+ const risks=[...new Set([
+  ...reconciledAssessmentItems(clean(assessment.risks).filter(item=>!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item))).filter(isReportableSwotItem),
+  ...business.risks
+ ])];
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
