@@ -11,6 +11,7 @@ import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
+import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -770,6 +771,19 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   if(normalized==="outro")return "Outro";
   return "Section";
  };
+ const referenceArtist=str(evidence.artist,"").trim().toLowerCase();
+ const referenceTitle=str(evidence.title,"").trim().toLowerCase();
+ const exactReference=referenceArtist&&referenceTitle?loadReferenceArrangementCorpus().find(item=>
+  String(item.artist??"").trim().toLowerCase()===referenceArtist&&String(item.title??"").trim().toLowerCase()===referenceTitle
+ ):undefined;
+ const referenceOccurrences=new Map<string,number>();
+ const referenceEnergyPriors=proposedSections.map(section=>{
+  const role=roleFor(section.label);
+  const matches=exactReference?.sections.filter(item=>item.role===role)??[];
+  const occurrence=referenceOccurrences.get(role)??0;
+  referenceOccurrences.set(role,occurrence+1);
+  return matches[occurrence]?.relativeEnergy??matches.at(-1)?.relativeEnergy??null;
+ });
  const proposedSections=sections.map(section=>({
   ...section,
   progress:(section.startSeconds+section.endSeconds)/(2*duration),
@@ -827,6 +841,16 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    adjustment=-.18;
    ruleFired="OUTRO_RESOLUTION";
    recommendation="Shape the close with a controlled layer reduction or motif resolution instead of an abrupt energy cliff.";
+  }
+  const referencePrior=referenceEnergyPriors[index];
+  if(referencePrior!==null&&Math.abs(adjustment)<.12){
+   const referenceTarget=referencePrior*5;
+   const priorAdjustment=Math.max(-.35,Math.min(.35,(referenceTarget-section.measuredEnergy)*.5));
+   if(Math.abs(priorAdjustment)>=.12){
+    adjustment=priorAdjustment;
+    ruleFired="REFERENCE_ARRANGEMENT_ENERGY_PRIOR";
+    recommendation="Use the exact-match reference's role-level energy shape as an editorial prior: "+(priorAdjustment>0?"build a controlled lift":"reserve more headroom")+" for this "+role.toLowerCase()+"; retain the uploaded master as the measured baseline.";
+   }
   }
   const isFirstChorus=role==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus");
   if(isFirstChorus&&section.startSeconds>Math.min(30,duration*.18)){
