@@ -464,7 +464,7 @@ describe("Page 8 dual energy contour model", () => {
       inferredSections: [
         { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
         { index: 2, label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
-        { index: 3, label: "Section 3", startSeconds: 20, endSeconds: 25, provisional: true, status: "ABSTAINED", ...testSectionEvidence },
+        { index: 3, label: "Section 3", startSeconds: 20, endSeconds: 25, provisional: true, ...testSectionEvidence, status: "ABSTAINED" },
         { index: 4, label: "Chorus 1", startSeconds: 25, endSeconds: 40, provisional: true, ...testSectionEvidence },
       ],
     };
