@@ -392,7 +392,7 @@ describe("Page 8 dual energy contour model", () => {
     };
     const data = adaptReportV2(input);
     expect(buildCoverKeyLabel(input, data)).toBe("B minor · provisional");
-    expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor · candidate");
+    expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor · provisional");
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.summary).toContain("B minor candidate");
     expect(model.summary).not.toContain("E minor candidate");
