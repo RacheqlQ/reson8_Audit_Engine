@@ -61,7 +61,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bDSPs?\b/gi, "music platform")
     .replace(/\bprovider(?:-recognized)?\b/gi, "platform")
     .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, "performer attribution follows the identified song artist; singer count was not assessed")
-    .replace(/\bvocal identity is unconfirmed\b/gi, "performer attribution follows the identified song artist; singer count was not assessed")
+    .replace(/\bvocal identity is unconfirmed\b/gi, "Performer attribution follows the identified song artist; singer count was not assessed")
     .replace(/\bsource-attributed\b/gi, "source-backed")
     .replace(/\bprovenance\b/gi, "source")
     .replace(/\bgenre candidate\b/gi, "Genre direction")
