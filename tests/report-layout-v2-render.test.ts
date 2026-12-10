@@ -2716,7 +2716,7 @@ describe("Human Nature A&R report regressions", () => {
   it("highlights only the selected key and its relative major/minor partner", () => {
     expect(reportV2Render.buildRelativeKeyRelationship("A", "minor")).toEqual({ note: "C", label: "Relative major: C major" });
     expect(reportV2Render.buildRelativeKeyRelationship("C", "major")).toEqual({ note: "A", label: "Relative minor: A minor" });
-    expect(reportV2Render.buildRelativeKeyRelationship("C", "minor")).toBeNull();
+    expect(reportV2Render.buildRelativeKeyRelationship("C", "minor")).toEqual({ note: "D#", label: "Relative major: D# major" });
   });
 
   it("retains business and A&R strengths and risks in the SWOT evidence set", () => {
