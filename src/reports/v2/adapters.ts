@@ -100,8 +100,8 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
   const result: TrackSection[] = [];
   for (let i = 0; i < Math.min(normalized.length, MAX_REPORT_SECTIONS); i++) {
     const item = normalized[i]!;
-    const startSeconds = item.startSeconds ?? item.start;
-    const endSeconds = item.endSeconds ?? item.end;
+    const startSeconds = item.startSeconds ?? item.startSec ?? item.start;
+    const endSeconds = item.endSeconds ?? item.endSec ?? item.end;
     const label = nonEmpty(item.label);
     if (!finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
     result.push({ index: i + 1, label, startSeconds, endSeconds });
@@ -364,19 +364,20 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
     ? audioArrangement.sections : null;
-  // Preserve the highest-priority timeline actually measured from this upload:
-  // page-level canonical, page-inferred, direct master structure, then persisted
-  // audio canonical sections. Reference corpus data is never a timing source.
-  const measuredSource = pageCanonicalSections
-    ? { sections: pageCanonicalSections }
-    : Array.isArray(pageInferredSections) && pageInferredSections.length
-      ? { sections: pageInferredSections }
-      : masterStructure
-        ? { structure: masterStructure }
-        : persistedCanonicalSections
-          ? { sections: persistedCanonicalSections }
-          : audio;
-  const structure = sectionsFrom(measuredSource);
+  // Keep canonical analyzer boundaries ahead of compatibility timelines.
+  // Direct master structure outranks legacy page-inferred labels, while the
+  // page-level canonical projection remains the highest-priority source.
+  // Reference-corpus timing is never considered as a source.
+  const measuredCandidates: UnknownRecord[] = [
+    ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
+    ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
+    ...(masterStructure ? [{ structure: masterStructure }] : []),
+    ...(Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : []),
+    ...(audio ? [audio] : []),
+  ];
+  const structure = measuredCandidates
+    .map(candidate => sectionsFrom(candidate))
+    .find((sections): sections is TrackSection[] => sections !== null) ?? null;
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
