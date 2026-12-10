@@ -2721,6 +2721,7 @@ describe("Human Nature A&R report regressions", () => {
 
   it("retains business and A&R strengths and risks in the SWOT evidence set", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, rightsClearanceVerified: false };
     input.assessment = {
       ...input.assessment,
       confidence: 0.8,
