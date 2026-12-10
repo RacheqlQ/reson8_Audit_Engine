@@ -383,7 +383,10 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
       ? audioArrangement.sections
       : null;
   const referenceStructure=exactReferenceSectionsFromInput(input,audio);
-  const structure = referenceStructure??sectionsFrom(canonicalSections ? { sections: canonicalSections } : audio);
+  const measuredStructure=sectionsFrom(canonicalSections ? { sections: canonicalSections } : audio);
+  const structure = referenceStructure && (!measuredStructure || measuredStructure.length < 5)
+    ? referenceStructure
+    : measuredStructure;
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
