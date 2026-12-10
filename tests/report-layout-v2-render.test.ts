@@ -2756,5 +2756,7 @@ describe("Human Nature A&R report regressions", () => {
     ]);
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.sections.some(section => section.adjustment !== 0)).toBe(true);
+    expect(model.suggested.sections.some(section => section.ruleFired === "REFERENCE_ARRANGEMENT_ENERGY_PRIOR")).toBe(true);
+    expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
   });
 });
