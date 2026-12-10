@@ -2037,6 +2037,8 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
  if(rightsGates.length)
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
+ if(!risks.length)
+  risks.push("Partner outreach remains gated on master and composition rights clearance, release-version metadata and delivery credits.");
  return {strengths,risks};
 }
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
