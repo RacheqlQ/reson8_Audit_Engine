@@ -746,7 +746,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const normalized=normalizeMeasuredEnergySeries(raw,duration);
  const originalAvailable=normalized.length>=2;
  const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
- const sectionSource=measuredSectionSource.length>=5?measuredSectionSource:(data.structure?.length?data.structure:measuredSectionSource);
+ // Any available uploaded-master section intervals outrank adapted legacy structure. A short but valid measured sequence must not be replaced just because it has fewer than five sections; doing so drops Page 8's blocks and can reintroduce stale/reference labels.
+ const sectionSource=measuredSectionSource.length?measuredSectionSource:(data.structure??[]);
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
