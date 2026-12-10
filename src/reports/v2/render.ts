@@ -382,7 +382,7 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  if(resolution.status==="CONFIRMED"&&resolution.tonic&&resolution.mode)
   return String(resolution.tonic)+" "+String(resolution.mode);
  if(resolution.status==="PROVISIONAL")
-  return resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode)+" · candidate":"Key pending";
+  return resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode)+" · provisional":"Key pending";
  if(resolution.status==="UNAVAILABLE")return "Unavailable";
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
  if(resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode);
@@ -396,14 +396,9 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
- if(resolution.status==="PROVISIONAL")return tonic&&mode?tonic+" "+mode+" · candidate":"Key pending";
+ if(resolution.status==="PROVISIONAL")return tonic&&mode?tonic+" "+mode+" · provisional":"Key pending";
  if(resolution.status==="UNAVAILABLE")return "Unavailable";
- const raw=hasReportableKeyCandidates(audio)?arr(harmonic.topCandidates).slice(0,1):[];
- const labels=raw.map(value=>rec(value))
-  .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,1);
- if(labels.length)return labels[0]+" · candidate";
- if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
- if(tonic&&mode)return tonic+" "+mode;
+ if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*(?:candidate|provisional)\b/gi,"");
  return "Key pending";
 }
 export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):string {
@@ -1394,11 +1389,12 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const releasePending=release.verdict!=="DETERMINED";
  const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Recording identifiers are pending source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
- const tonal=rec(input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
- const rawKeyCandidates=arr(tonal.candidates).length?arr(tonal.candidates):arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
- const rankedKeyCandidates=rawKeyCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity));
- const keyCandidateNames=rankedKeyCandidates.slice(0,2).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode??"")+".":keyCandidateNames.length>1?"Leading key candidate: "+keyCandidateNames[0]+"; close alternative: "+keyCandidateNames[1]+". No single key is assigned.":keyCandidateNames.length===1?"Key reading: "+keyCandidateNames[0]+". No single key is assigned.":"No stable key reading could be established.";
+ const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
+  ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+  :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
+   ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+   :"No stable key reading could be established.";
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
