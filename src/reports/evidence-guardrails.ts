@@ -3,7 +3,7 @@ import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
-const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|release|ISRC|UPC|rights|audience|market|territory|playlist|DSP|campaign|label|partner|stream(?:s|ing)? count|listener count|revenue|commercial)/i;
+const SWOT_OUT_OF_SCOPE = /(?:\\bBPM\\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics)/i;
 
 /** True only for creative A&R observations suitable for the SWOT page. */
 export function isReportableSwotItem(value: unknown): boolean {
