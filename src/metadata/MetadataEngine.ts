@@ -10,6 +10,8 @@ export interface TrackIdentity {
   readonly upc: string | null;
   readonly label: string | null;
   readonly releaseDate: string | null;
+  /** Provider artist identifier, only when it belongs to the reconciled primary artist. */
+  readonly artistId?: string | null;
   readonly genres: readonly string[];
   readonly sourceProviders: readonly MetadataProvider[];
   readonly fieldProvenance: Readonly<Record<MetadataIdentityField, MetadataProvider | "filename" | null>> & { readonly genre?: MetadataProvider | null };
