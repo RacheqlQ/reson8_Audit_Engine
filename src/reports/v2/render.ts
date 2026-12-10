@@ -764,7 +764,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    const label=role==="Verse"||role==="Chorus"?role+" "+count:role;
    return {label,startSeconds:duration*template.startRatio,endSeconds:duration*template.endRatio,referenceEnergy:template.relativeEnergy};
   }):[];
- const proposedStructure=referenceSections.length?referenceSections:sections;
+ const proposedStructure=referenceSections.length&&sections.length<5?referenceSections:sections;
  const meanForSection=(section:{startSeconds:number;endSeconds:number})=>{
   const values=normalized.filter(point=>point.timeSeconds>=section.startSeconds&&point.timeSeconds<section.endSeconds).map(point=>point.energy);
   if(values.length)return values.reduce((sum,value)=>sum+value,0)/values.length;
