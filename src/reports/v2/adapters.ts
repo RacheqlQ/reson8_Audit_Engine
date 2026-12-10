@@ -384,7 +384,9 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
       : null;
   const referenceStructure=exactReferenceSectionsFromInput(input,audio);
   const measuredStructure=sectionsFrom(canonicalSections ? { sections: canonicalSections } : audio);
-  const structure = referenceStructure && (!measuredStructure || measuredStructure.length < 5)
+  const pageInferredSections=record(input.vocalAndSectionPageData)?.inferredSections;
+  const pageSequenceIsSparse=Array.isArray(pageInferredSections)&&pageInferredSections.length>0&&pageInferredSections.length<5;
+  const structure = referenceStructure && (!measuredStructure || measuredStructure.length < 5 || pageSequenceIsSparse)
     ? referenceStructure
     : measuredStructure;
   const energySeriesResult = seriesFrom(audio);
