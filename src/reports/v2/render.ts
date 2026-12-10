@@ -2028,7 +2028,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
  const releaseDate=rows.find(row=>row.field==="Release date");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
-  .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\\bUPC\\b|audience|territory|commercial performance|marketability/i.test(value)));
+  .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value)));
  const strengths=matchedFields.length>=2
   ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
   :[];
@@ -2041,7 +2041,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
 }
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
- const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\\b(a|an|the)\\s+\\1\\b/gi,"$1")).filter(Boolean);
+ const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const business=buildBusinessStrengthRiskItems(input);
  const strengths=[...new Set([...reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem),...business.strengths])];
  const risks=[...new Set([
