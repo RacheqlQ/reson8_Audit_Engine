@@ -179,7 +179,7 @@ function signalHeuristics(sonicDna: UnknownRecord, assessment: UnknownRecord = {
     const humanReview=record(assessment.humanVocalReview);
     const humanReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
     findings.push(humanReviewConfirmed
-      ?"Human-vocal presence is confirmed by listening review; vocal timing and register remain estimates, while performer identity and singer count are not assessed."
+      ?"Human-vocal presence is confirmed by listening review; vocal timing and register remain estimates, while performer attribution follows the identified song artist and singer count is not assessed."
       :"Vocal-range activity covers "+vocalPresencePct!.toFixed(1)+"% of the recording; confirm by listening whether the activity is human voice or instrumentation.");
     const note = text(canonicalSummary.provenanceNote);
     if (note) findings.push(note);
