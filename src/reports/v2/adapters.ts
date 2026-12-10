@@ -99,9 +99,13 @@ function exactReferenceSectionsFromInput(input:AuditReportInput,audio:UnknownRec
     String(item.artist??"").trim().toLowerCase()===artist&&String(item.title??"").trim().toLowerCase()===title
   );
   if(!reference)return null;
+  // This manifest's normalized boundaries are tied to its documented 4:08
+  // Songparts version. Never stretch them to fit a different edit: doing so
+  // would turn reference timing into fabricated master timestamps. Use the
+  // source-backed map only when the uploaded master matches that version.
   const audioDuration=audio?.durationSeconds;
-  const duration=finite(audioDuration)&&audioDuration>0?audioDuration:reference.durationSec;
-  if(!finite(duration)||duration<=0)return null;
+  if(!finite(audioDuration)||audioDuration<=0||Math.abs(audioDuration-reference.durationSec)>2)return null;
+  const duration=reference.durationSec;
   const counts=new Map<string,number>();
   return reference.sections.slice(0,MAX_REPORT_SECTIONS).map((section,index)=>{
     const role=section.role,count=(counts.get(role)??0)+1;counts.set(role,count);
