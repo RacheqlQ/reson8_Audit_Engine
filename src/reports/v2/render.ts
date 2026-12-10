@@ -10,6 +10,8 @@ import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommer
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
+import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -234,7 +236,17 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
  );
 }
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
- const sorted:Array<Record<string,unknown>>=values.map(value=>rec(value)).filter(item=>{
+ const sorted:Array<Record<string,unknown>>=values.map((value):Record<string,unknown>=>{
+  const item=rec(value);
+  // Canonical analyzers and older persisted projections use both *Seconds
+  // and *Sec boundary names. Normalize aliases before validation and sorting
+  // so valid uploaded-master intervals are not silently discarded.
+  return {
+   ...item,
+   startSeconds:item.startSeconds??item.startSec??item.start,
+   endSeconds:item.endSeconds??item.endSec??item.end,
+  };
+ }).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
   const rawLabel=String(item.label??item.displayLabel??"");
   const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section(?:\s+\d+)?$/i.test(rawLabel.trim());
@@ -743,7 +755,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const duration=Math.max(1,finite(audio.durationSeconds)?Number(audio.durationSeconds):0,raw.at(-1)?.timeSeconds??0);
  const normalized=normalizeMeasuredEnergySeries(raw,duration);
  const originalAvailable=normalized.length>=2;
- const sectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
+ const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
+ // The adapter resolves source precedence against the uploaded master. Use that canonical result first, including sparse measured sequences; never replace it with a stale nested timeline.
+ const sectionSource=data.structure?.length?data.structure:measuredSectionSource;
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
@@ -768,6 +782,19 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   if(normalized==="outro")return "Outro";
   return "Section";
  };
+ const referenceArtist=str(evidence.artist,"").trim().toLowerCase();
+ const referenceTitle=str(evidence.title,"").trim().toLowerCase();
+ const exactReference=referenceArtist&&referenceTitle?loadReferenceArrangementCorpus().find(item=>
+  String(item.artist??"").trim().toLowerCase()===referenceArtist&&String(item.title??"").trim().toLowerCase()===referenceTitle
+ ):undefined;
+ const referenceOccurrences=new Map<string,number>();
+ const referenceEnergyPriors=sections.map(section=>{
+  const role=roleFor(section.label);
+  const matches=exactReference?.sections.filter(item=>item.role===role)??[];
+  const occurrence=referenceOccurrences.get(role)??0;
+  referenceOccurrences.set(role,occurrence+1);
+  return matches[occurrence]?.relativeEnergy??matches.at(-1)?.relativeEnergy??null;
+ });
  const proposedSections=sections.map(section=>({
   ...section,
   progress:(section.startSeconds+section.endSeconds)/(2*duration),
@@ -826,6 +853,16 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    ruleFired="OUTRO_RESOLUTION";
    recommendation="Shape the close with a controlled layer reduction or motif resolution instead of an abrupt energy cliff.";
   }
+  const referencePrior=referenceEnergyPriors[index];
+  if(referencePrior!==null&&Math.abs(adjustment)<.12){
+   const referenceTarget=referencePrior*5;
+   const priorAdjustment=Math.max(-.35,Math.min(.35,(referenceTarget-section.measuredEnergy)*.5));
+   if(Math.abs(priorAdjustment)>=.12){
+    adjustment=priorAdjustment;
+    ruleFired="REFERENCE_ARRANGEMENT_ENERGY_PRIOR";
+    recommendation="Use the exact-match reference's role-level energy shape as an editorial prior: "+(priorAdjustment>0?"build a controlled lift":"reserve more headroom")+" for this "+role.toLowerCase()+"; retain the uploaded master as the measured baseline.";
+   }
+  }
   const isFirstChorus=role==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus");
   if(isFirstChorus&&section.startSeconds>Math.min(30,duration*.18)){
    const hookReview="First chorus arrives at "+section.startSeconds.toFixed(2)+"s ("+(100*section.startSeconds/duration).toFixed(1)+"% of the track). If the hook is not introduced earlier, test a brief hook/motif preview or trim only the setup that delays it; preserve the verse narrative and groove.";
@@ -875,7 +912,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -1574,37 +1611,21 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
 
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
- const safeAssessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
- const creative=buildStrengthRiskSummary(input,safeAssessment);
- const rows=buildIdentityReconciliationRows(input);
- const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
- const releaseDate=rows.find(row=>row.field==="Release date");
- const missingReleaseCode=rows.find(row=>row.field==="Release code"&&/unavailable|not supplied/i.test(row.status+" "+row.value));
- const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates).map(value=>str(value,"")).filter(Boolean);
- const strengths=[...creative.strengths];
- if(matchedFields.length>=2)
-  strengths.push("Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records.");
- const weaknesses=[...creative.risks];
- if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
-  weaknesses.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
- if(missingReleaseCode)
-  weaknesses.push("Release identifier gap: the UPC/release identifier is absent from the checked records.");
- if(rightsGates.length)
-  weaknesses.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
- if(!weaknesses.length)
-  weaknesses.push("Human listening and release-version review remain necessary before approving hook edits, arrangement labels or external pitch copy.");
+ const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
+ const strengths=creative.strengths;
+ const weaknesses=creative.risks.length?creative.risks:[
+  "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
+ ];
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
  const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
   ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
   :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
- const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items.filter(isReportableSwotItem)??[];
- const threats=existingThreats.length?existingThreats:[];
- if(rightsGates.length&&!threats.length)threats.push("Uncleared master/composition rights or incomplete release-version documentation could prevent licensing and partner outreach.");
- if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
-  threats.push("Conflicting release dates can misdirect catalogue matching, pitching and campaign attribution.");
- if(!hasVerifiedCommercialMetrics(rec(input.evidence)))
-  threats.push("No attributable audience or territory telemetry is supplied; commercial demand and campaign outcomes cannot be forecast.");
- if(!threats.length)threats.push("Partner fit and competitive conditions still require source-backed research before external claims.");
+ const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
+  .filter(isReportableSwotItem)
+  .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
+ const threats=existingThreats.length?existingThreats:[
+  "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
+ ];
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
  return [
@@ -2037,13 +2058,31 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  ],fonts,{accent:C.gold,compact:true});
  return summaryTop-summaryHeight-14;
 }
+function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:string[];risks:string[]}{
+ const rows=buildIdentityReconciliationRows(input);
+ const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
+ const releaseDate=rows.find(row=>row.field==="Release date");
+ const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
+  .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value)));
+ const strengths=matchedFields.length>=2
+  ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
+  :[];
+ const risks:string[]=[];
+ if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
+  risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
+ if(rightsGates.length)
+  risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
+ return {strengths,risks};
+}
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
- const strengths=reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem);
- const risks=reconciledAssessmentItems(clean(assessment.risks).filter(item=>
-  !/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item)
- )).filter(isReportableSwotItem);
+ const business=buildBusinessStrengthRiskItems(input);
+ const strengths=[...new Set([...reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem),...business.strengths])];
+ const risks=[...new Set([
+  ...reconciledAssessmentItems(clean(assessment.risks).filter(item=>!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item))).filter(isReportableSwotItem),
+  ...business.risks
+ ])];
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
@@ -2287,6 +2326,13 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
  drawWrapped(page,block.provenance??"Measured from the uploaded recording",x+pad,top-91,bodyWidth,fonts.regular,6.3,C.muted,7);
  return height;
 }
+export function buildRelativeKeyRelationship(tonic:string,mode:string):{note:string;label:string}|null{
+ const root=normalizeCircleNote(tonic);
+ if(!root)return null;
+ if(mode==="minor"){const note=relativeMajorOfMinor(root);return note?{note,label:"Relative major: "+note+" major"}:null;}
+ if(mode==="major"){const note=relativeMinorOfMajor(root);return note?{note,label:"Relative minor: "+note+" minor"}:null;}
+ return null;
+}
 export function normalizeCircleNote(value:string):string{
  const enharmonic:Record<string,string>={Db:"C#",Eb:"D#",Gb:"F#",Ab:"G#",Bb:"A#"};
  const match=value.trim().match(/^([A-G](?:#|b)?)/i);
@@ -2309,13 +2355,15 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"?tonic
   :hasMasterAudio&&!resolution.status&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
  const provisional=hasMasterAudio&&resolution.status==="PROVISIONAL"?tonic:"";
+ const selected=confirmed||provisional;
+ const relationship=selected?buildRelativeKeyRelationship(selected,String(resolution.mode??"")):null;
  order.forEach((note,index)=>{
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
-  const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&Boolean(provisional&&note===provisional);
-  const fill=isConfirmed?C.teal:isCandidate?C.amber:C.paper;
+  const isSelected=Boolean(selected&&note===selected),isRelative=!isSelected&&Boolean(relationship&&note===relationship.note);
+  const fill=isSelected?C.orange:isRelative?C.purple:C.paper;
   draw3DSolidSphere(page,px,py,11,fill);
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
-  page.drawText(note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isConfirmed||isCandidate?C.white:C.ink});
+  page.drawText(note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isSelected||isRelative?C.white:C.ink});
  });
  const status = !hasMasterAudio ? (dspOnly?"No uploaded master audio was supplied; key analysis was not performed.":"Key analysis requires an uploaded master recording.")
   :resolution.status==="CONFIRMED"&&data.key.value!==null
@@ -2326,7 +2374,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
      ?"Selected provisional key: "+tonic+" "+String(resolution.mode)+". Validate the melodic centre and bass-root movement by listening."
      :"No stable key reading could be established from the master.";
  const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
- const namesUsed=0;
+ const namesUsed=relationship?drawWrapped(page,relationship.label,x+174,top-52-statusUsed-5,width-190,fonts.bold,6.2,C.purple,7.2):0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
   allKeyDiagnostics.find(line=>line.startsWith("Competing key readings:")),

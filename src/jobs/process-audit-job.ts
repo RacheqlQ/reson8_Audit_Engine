@@ -449,10 +449,14 @@ function recognitionMetadataInput(recognition: AuditRecognition) {
   };
 }
 
-function identityEvidence(identity: TrackIdentity): Record<string, unknown> {
+export function identityEvidence(identity: TrackIdentity): Record<string, unknown> {
+  const artistId = identity.artist && identity.artistId ? identity.artistId : null;
   return {
     title: identity.title,
     artist: identity.artist,
+    performer: identity.artist,
+    artistId,
+    performerId: artistId,
     album: identity.album,
     releaseDate: identity.releaseDate,
     label: identity.label,
@@ -904,8 +908,15 @@ export async function processAuditJob(
     const assessmentReconciliation = reconcileMetadata(assessmentMetadataInput);
     const conflictedFields = new Set(assessmentReconciliation.conflicts.map((conflict) => conflict.field));
     const sourceIdentity = assessmentReconciliation.identity;
+    const spotifyArtistRecord = metadataSources.find((source) =>
+      source.platform === "spotify"
+      && source.artistId
+      && source.primaryArtist?.trim().toLocaleLowerCase() === sourceIdentity.artist?.trim().toLocaleLowerCase()
+    );
+    const assessmentArtistId = !conflictedFields.has("artist") ? spotifyArtistRecord?.artistId ?? null : null;
     const assessmentIdentity: TrackIdentity = Object.freeze({
       ...sourceIdentity,
+      artistId: assessmentArtistId,
       title: conflictedFields.has("title") ? null : sourceIdentity.title,
       artist: conflictedFields.has("artist") ? null : sourceIdentity.artist,
       album: conflictedFields.has("album") ? null : sourceIdentity.album,
@@ -1134,6 +1145,8 @@ export async function processAuditJob(
     const generatedAt = new Date().toISOString();
     const reportEvidence = {
       ...reportSourceEvidence,
+      ...identityEvidence(assessmentIdentity),
+      identity: identityEvidence(assessmentIdentity),
       canonicalEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       generatedAt,

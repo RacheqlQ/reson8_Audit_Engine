@@ -115,7 +115,10 @@ describe("multi-DSP audit processing", () => {
     expect(assessmentEvidence?.sourceProviders).not.toContain("spotify");
     expect(JSON.stringify(assessmentEvidence)).not.toContain("spotify-1");
     expect(reportEvidence).toMatchObject({
-      artist: "Tems",
+      artist: null,
+      performer: null,
+      artistId: null,
+      performerId: null,
       reconciliation: { status: "conflict" },
       canonicalEvidence: {
         assessmentEvidence: { musicBrainzCommunityTags: ["afrobeats", "alté"] },

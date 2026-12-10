@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sanitizePublicReportLine, sanitizePublicReportLines } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
-  it("keeps reviewed human-vocal presence confirmed when performer identity is not assessed", () => {
+  it("keeps reviewed human-vocal presence confirmed while performer attribution follows the identified song artist", () => {
     const lines = sanitizePublicReportLines([
       "Human vocals detected · review confirmed.",
       "Human-vocal identity remains unconfirmed.",
@@ -10,7 +10,7 @@ describe("public report language", () => {
       "A named singer has been verified.",
     ]);
     expect(lines).toContain("Human vocals detected · review confirmed.");
-    expect(lines).toContain("Performer identity and singer count were not assessed.");
+    expect(lines).toContain("Performer attribution follows the identified song artist; singer count was not assessed.");
     expect(lines).not.toContain("Human vocals are not confirmed by the signal-only model.");
     expect(lines).not.toContain("A named singer has been verified.");
   });
@@ -78,7 +78,7 @@ describe("public report language", () => {
   });
   it("converts internal vocal and arrangement labels into direct reader language", () => {
     expect(sanitizePublicReportLine("MIXED-MASTER ONLY · INFERRED - PROVISIONAL: Vocal-like activity spans 78.4%; human-vocal identity remains unconfirmed."))
-      .toBe("Full-mix audio estimate · Listening guide: Vocal-like activity spans 78.4%; performer identity and singer count were not assessed.");
+      .toBe("Full-mix audio estimate · Listening guide: Vocal-like activity spans 78.4%; Performer attribution follows the identified song artist; singer count was not assessed.");
     expect(sanitizePublicReportLine("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro."))
       .toBe("Listening guide: Normalized macro arrangement: Intro, Verse 1, Chorus 1, Outro.");
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))

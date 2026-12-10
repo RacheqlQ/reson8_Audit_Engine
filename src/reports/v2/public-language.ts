@@ -60,8 +60,8 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\b(?:fft[_ -]?harmonic[_ -]?chroma[_ -]?ensemble|goertzel[_ -]?pitch[_ -]?frequency[_ -]?bank|high[_ -]?frequency[_ -]?transient[_ -]?autocorrelation)\b/gi, "")
     .replace(/\bDSPs?\b/gi, "music platform")
     .replace(/\bprovider(?:-recognized)?\b/gi, "platform")
-    .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, (match, offset) => offset === 0 || /[.!?]\\s*$/.test(line.slice(0, offset)) ? "Performer identity and singer count were not assessed" : "performer identity and singer count were not assessed")
-    .replace(/\bvocal identity is unconfirmed\b/gi, "performer identity and singer count were not assessed")
+    .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, "Performer attribution follows the identified song artist; singer count was not assessed")
+    .replace(/\bvocal identity is unconfirmed\b/gi, "Performer attribution follows the identified song artist; singer count was not assessed.")
     .replace(/\bsource-attributed\b/gi, "source-backed")
     .replace(/\bprovenance\b/gi, "source")
     .replace(/\bgenre candidate\b/gi, "Genre direction")
@@ -124,7 +124,7 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
   const hasNoMasterAudio = sanitized.some(line => /no uploaded master audio (?:was )?supplied|master audio (?:was )?not supplied/i.test(line));
   const hasUnconfirmedReleaseDate = sanitized.some(line => /release date (?:remains )?unconfirmed|release date (?:is )?not source-reconciled|release date pending/i.test(line));
   const hasUnavailableGenre = sanitized.some(line => /genre (?:is )?unavailable|no platform genre consensus is (?:asserted|claimed)/i.test(line));
-  const hasUnconfirmedVocalIdentity = sanitized.some(line => /(?:performer|singer) identity (?:remains )?(?:unconfirmed|pending)|performer identity and singer count were not assessed/i.test(line));
+  const hasUnassessedSingerCount = sanitized.some(line => /singer count (?:was )?not assessed/i.test(line));
   const hasConfirmedVocalPresence = sanitized.some(line => /human vocals detected|human[- ]vocal presence (?:is )?confirmed|human vocals (?:are )?confirmed/i.test(line));
   return sanitized.filter(line => {
     if (hasExplicitIsrcAbsence && /(?:matched recording identifier|cross-checked ISRC) is present and (?:source-backed|verified)|ISRC (?:is )?confirmed/i.test(line)) return false;
@@ -136,7 +136,7 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
     if (hasUnconfirmedReleaseDate && /release date (?:is )?determined|confirmed release date|verified release date/i.test(line)) return false;
     if (hasUnavailableGenre && /platform genre consensus (?:is )?(?:confirmed|verified)|genre consensus across platforms/i.test(line)) return false;
     if (hasConfirmedVocalPresence && /human vocals are not confirmed|human-vocal presence is not confirmed|vocal presence is undetermined/i.test(line)) return false;
-    if (hasUnconfirmedVocalIdentity && /(?:verified|confirmed|named) singer|performer identity (?:is )?confirmed/i.test(line)) return false;
+    if (hasUnassessedSingerCount && /(?:verified|confirmed|named) singer/i.test(line)) return false;
     return true;
   });
 }

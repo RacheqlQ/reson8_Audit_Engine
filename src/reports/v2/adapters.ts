@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -100,11 +100,21 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
   const result: TrackSection[] = [];
   for (let i = 0; i < Math.min(normalized.length, MAX_REPORT_SECTIONS); i++) {
     const item = normalized[i]!;
-    const startSeconds = item.startSeconds ?? item.start;
-    const endSeconds = item.endSeconds ?? item.end;
+    const startSeconds = item.startSeconds ?? item.startSec ?? item.start;
+    const endSeconds = item.endSeconds ?? item.endSec ?? item.end;
     const label = nonEmpty(item.label);
     if (!finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds || !label) return null;
-    result.push({ index: i + 1, label, startSeconds, endSeconds });
+    result.push({
+      index: i + 1, label, startSeconds, endSeconds,
+      // The adapter's canonical projection contains validated master boundaries,
+      // but the renderer also requires explicit evidence metadata to retain a
+      // section. Mark it provisional rather than dropping a measured interval.
+      provisional: true,
+      ruleFired: "CANONICAL_MASTER_SECTION_BOUNDARY",
+      reason: "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
+      confidence: 0.35,
+      status: "PROVISIONAL",
+    });
   }
   return result;
 }
@@ -356,12 +366,28 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : energyValue === null ? null : energyValue;
   const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
   const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
-  const canonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
-    ? pageArrangement.sections
-    : Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
-      ? audioArrangement.sections
-      : null;
-  const structure = sectionsFrom(canonicalSections ? { sections: canonicalSections } : audio);
+  const pageCanonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
+    ? pageArrangement.sections : null;
+  const pageInferredSections = record(input.vocalAndSectionPageData)?.inferredSections;
+  const masterStructure = Array.isArray(audio?.structure) && audio.structure.length
+    ? audio.structure
+    : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
+  const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
+    ? audioArrangement.sections : null;
+  // Keep canonical analyzer boundaries ahead of compatibility timelines.
+  // Direct master structure outranks legacy page-inferred labels, while the
+  // page-level canonical projection remains the highest-priority source.
+  // Reference-corpus timing is never considered as a source.
+  const measuredCandidates: UnknownRecord[] = [
+    ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
+    ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
+    ...(masterStructure ? [{ structure: masterStructure }] : []),
+    ...(Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : []),
+    ...(audio ? [audio] : []),
+  ];
+  const structure = measuredCandidates
+    .map(candidate => sectionsFrom(candidate))
+    .find((sections): sections is TrackSection[] => sections !== null) ?? null;
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;

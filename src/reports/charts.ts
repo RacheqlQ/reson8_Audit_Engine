@@ -296,7 +296,7 @@ export function chartEvidenceIntegrityErrors(input: Pick<ChartPanelInput, "evide
  if (numericRows.length > 0 && refs.length === 0) errors.push("Numeric chart values are not linked to source evidence.");
  const validPrefix = input.evidenceClass === "measured" ? refs.every((ref) => ref.startsWith("sonicDna"))
   : input.evidenceClass === "provider-recognized" ? refs.every((ref) => ref.startsWith("evidence."))
-  : input.evidenceClass === "assessment-derived" ? refs.every((ref) => ref.startsWith("assessment."))
+  : input.evidenceClass === "assessment-derived" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("catalogue."))
   : input.evidenceClass === "inferred" ? refs.every((ref) => ref.startsWith("assessment.") || ref.startsWith("marketPlacement."))
   : input.evidenceClass === "illustrative" ? refs.every((ref) => ref.startsWith("reportTemplates."))
   : false;

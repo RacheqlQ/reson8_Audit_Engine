@@ -44,10 +44,14 @@ describe("A4 report layout and fixture coverage",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment={...input.assessment,confidence:0.8,
    strengths:["The chorus has a memorable melodic hook."],
-   risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain."]};
+   risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain.","Publishing splits remain undocumented and require rights-holder confirmation."]};
   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
   expect(panel?.rows[0]?.value).toBe(1);
-  expect(panel?.rows[1]?.value).toBe(1);
+  expect(panel?.rows[1]?.value).toBe(2);
+  const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+  expect(report).toContain("The chorus lacks a clear lift into the refrain.");
+  expect(report).toContain("Publishing splits remain undocumented and require rights-holder confirmation.");
+  expect(report).not.toMatch(/ISRC is not supplied|Territory audience data is unavailable|Commercial marketability cannot be scored/);
  });
  it("does not attach measured status to unavailable metadata-only charts",()=>{
   expect(chartPanelDisplayStatus({fixture:true,unavailable:true,evidenceClass:"measured"})).toBe("SAMPLE DATA · AUDIO REQUIRED");

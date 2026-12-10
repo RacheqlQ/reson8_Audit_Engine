@@ -2016,9 +2016,9 @@ describe("v2 strengths and risks count integrity", () => {
     input.assessment.risks = ["Release identity conflict", "Rights clearance pending", "Not supplied"];
     expect(reportV2Render.buildStrengthRiskSummary(input)).toEqual({
       strengths: ["Clear hook potential"],
-      risks: [],
+      risks: ["Release identity conflict", "Rights clearance pending"],
       strengthCount: 1,
-      riskCount: 0,
+      riskCount: 2,
     });
   });
 });
@@ -2708,5 +2708,67 @@ describe("Human Nature report correction regressions", () => {
     expect(lines).not.toMatch(/Sync fit: BLOCKED/i);
     expect(lines).toMatch(/sync (?:suitability|fit).{0,100}(?:review|assessment)/i);
     expect(lines).toMatch(/rights clearance|master ownership|composition splits/i);
+  });
+});
+
+
+describe("Human Nature A&R report regressions", () => {
+  it("highlights only the selected key and its relative major/minor partner", () => {
+    expect(reportV2Render.buildRelativeKeyRelationship("A", "minor")).toEqual({ note: "C", label: "Relative major: C major" });
+    expect(reportV2Render.buildRelativeKeyRelationship("C", "major")).toEqual({ note: "A", label: "Relative minor: A minor" });
+    expect(reportV2Render.buildRelativeKeyRelationship("C", "minor")).toEqual({ note: "D#", label: "Relative major: D# major" });
+  });
+
+  it("retains business and A&R strengths and risks in the SWOT evidence set", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, rightsClearanceVerified: false };
+    input.assessment = {
+      ...input.assessment,
+      confidence: 0.8,
+      strengths: ["The artist has a distinctive identity and a recognizable catalogue proposition."],
+      risks: ["Rights clearance is pending and release-version metadata differs across providers."],
+    };
+    const lines = buildSwotSmartLines(input).join(" ");
+    expect(lines).toContain("distinctive identity");
+    expect(lines).toContain("Rights clearance");
+  });
+
+  it("uses Human Nature reference energy priors without replacing uploaded section boundaries", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature", genre: "Pop", rightsClearanceVerified: false };
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 248 };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 497 }, (_, index) => ({ timeSeconds: index * 0.5, value: -24 + 2 * Math.sin(index / 17) })),
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 37, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 37, endSeconds: 53, ...testSectionEvidence },
+        { label: "Section 3", startSeconds: 53, endSeconds: 61, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 61, endSeconds: 84, ...testSectionEvidence },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    const expectedSections = [
+      ["Intro", 0, 37],
+      ["Chorus 1", 37, 53],
+      ["Section 3", 53, 61],
+      ["Verse 1", 61, 84],
+    ];
+    expect(adaptReportV2(input).structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
+    expect(model.suggested.sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
+    expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
+    expect(model.summary).not.toMatch(/(?:reference|arrangement[- ]library).{0,32}(?:timestamps?|timecodes?|section boundaries)|(?:timestamps?|timecodes?|section boundaries).{0,32}(?:from|in|supplied by) (?:the )?(?:reference|arrangement[- ]library)/i);
+  });
+
+  it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature" };
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 240,
+      structure: [{ label: "Intro", startSeconds: 0, endSeconds: 14, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 14, endSeconds: 48, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 48, endSeconds: 68, ...testSectionEvidence }] };
+    const adapted = adaptReportV2(input);
+    expect(adapted.structure?.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+    expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 14], [14, 48], [48, 68]]);
   });
 });

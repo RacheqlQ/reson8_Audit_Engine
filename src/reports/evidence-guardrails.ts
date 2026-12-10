@@ -3,7 +3,7 @@ import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
-const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|release|ISRC|UPC|rights|audience|market|territory|playlist|DSP|campaign|label|partner|stream(?:s|ing)? count|listener count|revenue|commercial)/i;
+const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
 
 /** True only for creative A&R observations suitable for the SWOT page. */
 export function isReportableSwotItem(value: unknown): boolean {
@@ -343,7 +343,7 @@ function stripMismatchedMeasuredNumericClaims(value: unknown, sonicDna: Record<s
 
 function sanitizeStemVerificationClaims<T extends Record<string, any>>(value: T, humanVocalReviewConfirmed=false): T {
   const replacement=humanVocalReviewConfirmed
-    ?"Human-vocal presence is confirmed by report-owner listening review; performer identity, singer count, lyrics and exact register are not assessed."
+    ?"Human-vocal presence is confirmed by report-owner listening review; the identified song artist is treated as the performer; singer count, lyrics and exact register are not assessed."
     :"Vocal-range activity is a full-mix audio estimate; confirm human-vocal presence by listening.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {

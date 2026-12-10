@@ -11,6 +11,7 @@ import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analys
 import { sanitizePublicReportLine } from "./v2/public-language.js";
 import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
+import { buildStrengthRiskSummary } from "./v2/render.js";
 
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
@@ -250,6 +251,11 @@ function normalizeRmsEnvelopeWording(value:string):string {
 }
 export function reportableAssessmentItems(items:string[]):string[] {
  return items.map(professionalEvidenceLanguage).map((item)=>item.trim()).filter(Boolean);
+}
+function publicSwotItems(items:unknown):string[] {
+ const values=Array.isArray(items)?items:[];
+ return reconciledAssessmentItems(values.map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean))
+  .filter(isReportableSwotItem);
 }
 export function reconciledAssessmentItems(items:string[]):string[] {
  return reportableAssessmentItems(items.map(item=>String(item??"").trim()).filter(item=>
@@ -561,8 +567,8 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    // Match the exact public-facing item set used by the report summary. The
    // renderer intentionally removes internal diagnostics and confidence-only
    // lines; chart counts must be computed after that same sanitization.
-   const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??"")).replace(/\\b(a|an|the)\\s+\\1\\b/gi,"$1")).filter(Boolean)).filter(isReportableSwotItem);
-   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of reportable creative strengths and risks only; catalogue and execution SWOT items are listed separately above. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
+   const swot=buildStrengthRiskSummary(i,a);
+   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(swot.strengths,swot.risks,10),shows:"Counts of reportable business, rights and creative A&R strengths and risks from the same evidence set shown in the written SWOT. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks","catalogue.identity","catalogue.rights"]}];
   }
  if(title==="Promotion plan"){
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
@@ -816,8 +822,8 @@ const curatorCampaignBody=[
  playlistMoodSummary,
  ...playlistOutcomeStatusLines,
  a.aAndRPositioning.rationale]},
- {title:"Strengths and creative leverage",accent:"teal",body:reportableAssessmentItems(a.strengths).length?reportableAssessmentItems(a.strengths):["No audio-measured strengths are asserted without an uploaded master."]},
- {title:"Risks and diligence",accent:"coral",body:reportableAssessmentItems(a.risks)},
+ {title:"Strengths and creative leverage",accent:"teal",body:publicSwotItems(a.strengths).length?publicSwotItems(a.strengths):["No business or creative strengths are supported by the supplied assessment."]},
+ {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks)},
  {title:"Evidence-derived scorecard",accent:"blue",body:[score("Tempo and lane fit",a.scorecard.tempoLaneFit),score("Rhythmic consistency",a.scorecard.rhythmicConsistency),score("RMS-envelope spread (internal proxy) and RMS signal level",a.scorecard.dynamicRangeLoudness),score("Metadata completeness",a.scorecard.metadataCompleteness),score("Release readiness",a.scorecard.releaseReadiness)]},
  {title:"Human listening checklist (unscored)",accent:"violet",body:a.humanListeningChecklist},
  {title:"Production and arrangement guidance",accent:"teal",body:[a.productionArrangementGuidance,industryPractice("General lane craft knowledge, not track-specific evidence."),industryPractice(a.industryPractice),...a.listeningChecks]},
