@@ -382,10 +382,6 @@ describe("Page 8 dual energy contour model", () => {
     input.tonalResolution = {
       status: "PROVISIONAL", tonic: "B", mode: "minor", windowAgreement: 0.25,
       runnerUpMargin: 0.031, thresholds: { minRunnerUpMargin: 0.025 },
-      candidates: [
-        { tonic: "B", mode: "minor", score: 1.18 },
-        { tonic: "E", mode: "minor", score: 1.17 },
-      ],
     };
     input.sonicDna = {
       ...input.sonicDna,
