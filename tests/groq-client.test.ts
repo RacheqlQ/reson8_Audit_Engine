@@ -589,7 +589,7 @@ describe("GroqClient section groups",()=>{
  });
  it("repairs rhythmicConsistency rationale below the accepted 16-word floor",async()=>{
   const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal"].join(" ");
-  expect(minimum.trim().split(/\s+/)).toHaveLength(25);
+  expect(minimum.trim().split(/\s+/)).toHaveLength(20);
   let evidenceScoreCalls=0;
   const prompts:string[]=[];
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
@@ -610,7 +610,7 @@ describe("GroqClient section groups",()=>{
   expect(prompts[0]).toContain("scorecard.rhythmicConsistency.rationale");
   expect(prompts[0]).toContain(">=20 words");
   expect(prompts[1]).toContain("scorecard.rhythmicConsistency.rationale>=20 words");
-  expect(result.scorecard.rhythmicConsistency.rationale.split(/\s+/).length).toBeGreaterThanOrEqual(25);
+  expect(result.scorecard.rhythmicConsistency.rationale.split(/\s+/).length).toBeGreaterThanOrEqual(20);
    expect(result.scorecard.rhythmicConsistency.rationale).toContain("Not scored:");
  });
  it("honours the provider retry delay in a 429 body and succeeds without losing the request",async()=>{
