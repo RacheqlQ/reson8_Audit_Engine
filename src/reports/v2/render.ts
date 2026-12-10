@@ -1911,19 +1911,22 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
- const parts:string[]=[];
- const arrangementSource=mergedVocalArrangementSource(input);
- const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
- const canonical=rec(rec(arrangementSource.arrangementAnalysis));
- // Reference-corpus provenance is internal calibration metadata and must never
- // be rendered in the client-facing arrangement narrative.
+ const data=adaptReportV2(input);
+ const sections=data.structure??[];
+ const evidence=rec(input.evidence);
+ const artist=str(evidence.artist,"").trim().toLowerCase(),title=str(evidence.title,"").trim().toLowerCase();
+ const reference=artist&&title?loadReferenceArrangementCorpus().find(item=>
+  String(item.artist??"").trim().toLowerCase()===artist&&String(item.title??"").trim().toLowerCase()===title
+ ):undefined;
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
- }else{
-  parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
+  const labels=sections.map(item=>String(item.label)).join(", ");
+  return (reference?"Reference-aligned arrangement guide: ":"Provisional arrangement blocks: ")+labels+". "+
+   (reference?"Section roles follow a matched source-documented arrangement map; the scaled timestamps are a listening guide, not independent acoustic boundary measurements. ":"")+
+   (unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+
+   " Detailed section timestamps and transition cues appear on page 3.";
  }
- return parts.length?parts.join(" "):"Arrangement observations were not measured from an uploaded master.";
+ return "Arrangement sequence: no stable section sequence could be assigned from the available audio observations.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
