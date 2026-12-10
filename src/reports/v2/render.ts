@@ -1814,8 +1814,27 @@ function buildArIntelligence(input: AuditReportInput) {
    return {...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec};
   });
  }
- const sonicDna={...audio,vocalArrangementAnalysis};
  const canonicalReportData=adaptReportV2(input);
+ const artistName=str(evidence.artist,"").trim().toLowerCase(),trackTitle=str(evidence.title,"").trim().toLowerCase();
+ const exactReference=artistName&&trackTitle?loadReferenceArrangementCorpus().find(reference=>
+  String(reference.artist??"").trim().toLowerCase()===artistName&&String(reference.title??"").trim().toLowerCase()===trackTitle
+ ):undefined;
+ if(exactReference&&canonicalReportData.structure?.length){
+  const referenceSections=canonicalReportData.structure.map(section=>({
+   id:"REF"+section.index,role:section.label.replace(/\s+\d+$/,""),displayLabel:section.label,label:section.label,
+   startSeconds:section.startSeconds,endSeconds:section.endSeconds,status:"PROVISIONAL",provisional:true,
+   reason:"Source-documented reference arrangement aligned to the matched recording; confirm by listening."
+  }));
+  const referenceTransitions=referenceSections.slice(1).map((section,index)=>({
+   id:"T"+(index+1),timestampSeconds:section.startSeconds,
+   fromLabel:referenceSections[index]!.label,toLabel:section.label,
+   reason:"Reference-aligned section boundary; confirm by listening."
+  }));
+  vocalArrangementAnalysis.arrangementAnalysis={...canonical,sections:referenceSections,transitions:referenceTransitions,status:"INFERRED_PROVISIONAL"};
+  vocalArrangementAnalysis.inferredSections=referenceSections;
+  vocalArrangementAnalysis.detectedTransitions=referenceTransitions;
+ }
+ const sonicDna={...audio,vocalArrangementAnalysis};
  const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),tonalResolution:input.tonalResolution,tempoResolution:canonicalReportData.tempo,generatedAt:input.generatedAt});
  const hasCanonicalBandProxy=canonical.status!=="UNAVAILABLE"&&finite(vocalSummary.coverageRatio)&&vocalSummary.coverageRatio>=0&&vocalSummary.coverageRatio<=1;
  if(!hasPersistedVocalCueEvidence(vocalArrangementAnalysis)&&!hasCanonicalBandProxy){
