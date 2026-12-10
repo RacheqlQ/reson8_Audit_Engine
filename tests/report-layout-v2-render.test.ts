@@ -2759,4 +2759,16 @@ describe("Human Nature A&R report regressions", () => {
     expect(model.suggested.sections.some(section => section.ruleFired === "REFERENCE_ARRANGEMENT_ENERGY_PRIOR")).toBe(true);
     expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
   });
+
+  it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature" };
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 240,
+      structure: [{ label: "Intro", startSeconds: 0, endSeconds: 14, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 14, endSeconds: 48, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 48, endSeconds: 68, ...testSectionEvidence }] };
+    const adapted = adaptReportV2(input);
+    expect(adapted.structure?.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+    expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 14], [14, 48], [48, 68]]);
+  });
 });
