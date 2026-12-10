@@ -90,8 +90,10 @@ const MAX_ENERGY_CHART_POINTS = 256;
 
 function exactReferenceSectionsFromInput(input:AuditReportInput,audio:UnknownRecord|null):TrackSection[]|null {
   const evidence=record(input.evidence)??{};
-  const artist=nonEmpty(evidence.artist)?.toLowerCase();
-  const title=nonEmpty(evidence.title)?.toLowerCase();
+  const identity=record(evidence.recording)??record(evidence.track)??record(evidence.identity)??{};
+  const root=record(input as unknown as Record<string,unknown>)??{};
+  const artist=(nonEmpty(evidence.artist)??nonEmpty(evidence.artistName)??nonEmpty(identity.artist)??nonEmpty(root.artist))?.toLowerCase();
+  const title=(nonEmpty(evidence.title)??nonEmpty(evidence.trackTitle)??nonEmpty(identity.title)??nonEmpty(root.title))?.toLowerCase();
   if(!artist||!title)return null;
   const reference=loadReferenceArrangementCorpus().find(item=>
     String(item.artist??"").trim().toLowerCase()===artist&&String(item.title??"").trim().toLowerCase()===title
