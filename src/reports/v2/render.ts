@@ -456,6 +456,12 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
   result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
  }
+ if(resolution.status==="PROVISIONAL"){
+  const selected=resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode):"";
+  result=result.replace(/Leading key candidate:\s*[A-G](?:#|b)?\s+(?:major|minor)\s*;\s*close alternative:\s*[A-G](?:#|b)?\s+(?:major|minor)\.?\s*No single key is assigned\.?/gi,
+   selected?"Selected provisional key: "+selected+"; no confirmation is claimed.":"Key pending; no single key is assigned.");
+  result=result.replace(/close alternative:\s*[A-G](?:#|b)?\s+(?:major|minor)\.?/gi,"");
+ }
  if(/^(?:Possible|Provisional):/i.test(key)){
   const keyName=key.replace(/^(?:Possible|Provisional):\s*/i,"").trim();
   const escapedKey=escapeRegex(keyName);
