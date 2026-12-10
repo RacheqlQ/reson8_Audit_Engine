@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, processAuditJob } from "../src/jobs/process-audit-job.js";
+import { AI_ASSESSMENT_STAGE_TIMEOUT_MS, AUDIT_JOB_DEADLINE_MS, buildAuditStageFailureDiagnostic, classifyAuditFailure, identityEvidence, processAuditJob } from "../src/jobs/process-audit-job.js";
 
 const assessment = {} as import("../src/providers/groq/client.js").ArAssessment;
 
@@ -20,6 +20,26 @@ function id3Fixture(): Uint8Array {
 }
 
 
+
+describe("canonical artist and performer identity", () => {
+  it("uses the identified song artist as performer and keeps the matching artist ID", () => {
+    const identity = identityEvidence({
+      title: "Human Nature", artist: "Michael Jackson", artistId: "spotify-artist-123",
+      album: null, isrc: null, upc: null, label: null, releaseDate: null,
+      genres: [], sourceProviders: ["spotify"], fieldProvenance: {} as any,
+    });
+    expect(identity).toMatchObject({ artist: "Michael Jackson", performer: "Michael Jackson", artistId: "spotify-artist-123", performerId: "spotify-artist-123" });
+  });
+
+  it("does not attach a performer or artist ID when the artist identity is unresolved", () => {
+    const identity = identityEvidence({
+      title: "Unknown Recording", artist: null, artistId: "spotify-artist-123",
+      album: null, isrc: null, upc: null, label: null, releaseDate: null,
+      genres: [], sourceProviders: [], fieldProvenance: {} as any,
+    });
+    expect(identity).toMatchObject({ artist: null, performer: null, artistId: null, performerId: null });
+  });
+});
 
 describe("safe stage failure diagnostics", () => {
   it("adds an allowlisted page label for PDF chart overflow without exposing arbitrary provider errors", () => {
