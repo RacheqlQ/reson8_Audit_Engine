@@ -587,7 +587,7 @@ describe("GroqClient section groups",()=>{
   await client.assess({evidence:{},sonicDna:null});
   expect(counts.get("production")).toBe(2);
  });
- it("repairs rhythmicConsistency rationale at the 25-word minimum",async()=>{
+ it("repairs rhythmicConsistency rationale below the 20-word minimum",async()=>{
   const minimum=["Rhythmic","consistency","requires","uploaded-master","timing","measurements","before","a","reliable","assessment","can","be","made","about","this","recording's","groove","stability","and","temporal","regularity","across","its","musical","sections"].join(" ");
   expect(minimum.trim().split(/\s+/)).toHaveLength(25);
   let evidenceScoreCalls=0;
@@ -608,8 +608,8 @@ describe("GroqClient section groups",()=>{
   const result=await client.assess({evidence:{},sonicDna:{provenance:"uploaded_audio_master",bpm:120,tempoConfidence:0.8}});
   expect(evidenceScoreCalls).toBe(2);
   expect(prompts[0]).toContain("scorecard.rhythmicConsistency.rationale");
-  expect(prompts[0]).toContain(">=25 words");
-  expect(prompts[1]).toContain("scorecard.rhythmicConsistency.rationale>=25 words");
+  expect(prompts[0]).toContain(">=20 words");
+  expect(prompts[1]).toContain("scorecard.rhythmicConsistency.rationale>=20 words");
   expect(result.scorecard.rhythmicConsistency.rationale.split(/\s+/).length).toBeGreaterThanOrEqual(25);
    expect(result.scorecard.rhythmicConsistency.rationale).toContain("Not scored:");
  });
@@ -1371,7 +1371,7 @@ describe("complete local A&R provider contract", () => {
     ["narrative", "executiveSummary>=45 words", "strengths>=3 items, each>=10 words"],
     ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
     ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
-    ["evidence-score", "scorecard.tempoLaneFit.rationale>=25 words", "scorecard.tonalConsensus.rationale>=25 words if present"],
+    ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],
     ["production", "productionArrangementGuidance>=40 words", "listeningChecks>=4 items, each>=5 words"],
     ["comparables", "laneHypothesis>=20 words", "referencesToVerify>=3 items, each>=8 words"],
     ["promotion", "promotionPlan.preRelease>=20 words", "promotionPlan.playlistCategories>=3 items, each>=3 words"],
@@ -1433,7 +1433,7 @@ describe("complete local A&R provider contract", () => {
     expect(attempts.filter(attempt => attempt.group === "narrative" && attempt.failureKind === "invalid_json")).toHaveLength(2);
   });
 
-  it("applies the same 25-word scorecard rationale contract to optional tonalConsensus when present", async () => {
+  it("applies the same 20-word scorecard rationale contract to optional tonalConsensus when present", async () => {
     let evidenceCalls = 0;
     const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
