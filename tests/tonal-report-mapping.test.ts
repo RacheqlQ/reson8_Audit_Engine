@@ -65,8 +65,9 @@ describe("tonal resolution payload-to-report mapping", () => {
     expect(buildCoverKeyLabel(reportInput, data)).toBe("C major · candidate");
     expect(buildRecordingOverviewKeyLabel(data)).toBe("C major · candidate");
     const diagnostics = buildKeyDiagnosticLines(reportInput).join(" ");
-    expect(diagnostics).toContain("Candidate song key: C major.");
-    expect(diagnostics).toContain("Action: compare the melody and bass movement");
+    expect(diagnostics).toContain("Provisional song key: C major.");
+    expect(diagnostics).toContain("Action: listen for melodic resolution and bass-root movement");
+    expect(diagnostics).not.toContain("alternatives");
     expect(diagnostics).not.toContain("LOW_WINDOW_CONSENSUS");
     expect(data.notYetMeasured.join(" ")).not.toContain("LOW_WINDOW_CONSENSUS");
   });
