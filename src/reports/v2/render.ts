@@ -1314,25 +1314,8 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   const disagreement=harmonic.independentEstimatorDisagrees===true;
   return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
  }
- const candidates=arr(resolution.candidates).map(value=>rec(value))
-  .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
-  .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const thresholds=rec(resolution.thresholds);
- const closeReadings=resolution.status==="PROVISIONAL"&&candidates.length>1&&finite(resolution.runnerUpMargin)
-  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
- if(closeReadings)
-  return [
-   "Competing key readings: "+candidates.slice(0,2).join("; ")+".",
-   "These readings are too close to assign one key.",
-   "Action: listen for melodic resolution and bass-root movement before setting the song key or changing the arrangement.",
-   ...tuningLimitation
-  ];
- if(candidates.length)
-  return [
-   "Candidate song key: "+candidates[0]+".",
-   "Action: compare the melody and bass movement against the original recording before using this candidate in release metadata.",
-   ...tuningLimitation
-  ];
+ if(resolution.status==="PROVISIONAL"&&confirmedLabel)
+  return ["Provisional song key: "+confirmedLabel+".","The selected tonic is a working reading, not a confirmed key.","Action: listen for melodic resolution and bass-root movement before approving the key for release metadata.",...tuningLimitation];
  if(resolution.status==="UNAVAILABLE")
   return ["A song key could not be established from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata.",...tuningLimitation];
  return ["No stable song key could be selected from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata.",...tuningLimitation];
@@ -1949,17 +1932,13 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const tonal=input.tonalResolution?rec(input.tonalResolution)
   :Object.keys(rec(harmonic.tonalResolution)).length?rec(harmonic.tonalResolution):rec(audio.tonalResolution);
- const candidates=arr(tonal.candidates).map(value=>rec(value))
-  .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
-  .map(candidate=>{
-   const tonic=str(candidate.tonic??candidate.key,""),mode=str(candidate.mode,"");
-   return [tonic,mode].filter(Boolean).join(" ");
-  }).filter(Boolean).slice(0,4);
- const confirmed=tonal.status==="CONFIRMED"&&str(tonal.tonic,"")&&["major","minor"].includes(str(tonal.mode,""));
+ const tonic=str(tonal.tonic,""),mode=str(tonal.mode,"");
+ const confirmed=tonal.status==="CONFIRMED"&&tonic&&["major","minor"].includes(mode);
+ const provisional=tonal.status==="PROVISIONAL"&&tonic&&["major","minor"].includes(mode);
  const keyAction=confirmed
-  ?"Use "+str(tonal.tonic,"")+" "+str(tonal.mode,"")+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
-  :candidates.length
-   ?"Compare the key readings "+candidates.join(", ")+", and the independent pitch-frequency reading; listen for melodic resolution and bass-root movement before locking the key in release metadata."
+  ?"Use "+tonic+" "+mode+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
+  :provisional
+   ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
@@ -1970,7 +1949,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   inserted=true;
   return keyAction;
  }).filter(Boolean);
- if(!inserted&&candidates.length)reconciled.push(keyAction);
+ if(!inserted&&(confirmed||provisional))reconciled.push(keyAction);
  return [...reconciled,...buildDerivedListeningChecks(input)];
 }
 
@@ -2324,18 +2303,13 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const harmonic=rec(audio.harmonicFeatures);
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
- const tonalAudio={...audio,tonalResolution:resolution};
- const rawCandidates=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
- const candidates=hasMasterAudio&&hasReportableKeyCandidates(tonalAudio)
-  ?rawCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
-  :[];
- const candidateNotes=new Set(candidates.map(item=>normalizeCircleNote(str(item.key??item.tonic,""))).filter(Boolean));
- const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"&&resolution.tonic
-  ?normalizeCircleNote(String(resolution.tonic))
+ const tonic=hasMasterAudio?normalizeCircleNote(str(resolution.tonic,"")):"";
+ const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"?tonic
   :hasMasterAudio&&!resolution.status&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
+ const provisional=hasMasterAudio&&resolution.status==="PROVISIONAL"?tonic:"";
  order.forEach((note,index)=>{
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
-  const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&candidateNotes.has(note);
+  const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&Boolean(provisional&&note===provisional);
   const fill=isConfirmed?C.teal:isCandidate?C.amber:C.paper;
   draw3DSolidSphere(page,px,py,11,fill);
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
@@ -2346,12 +2320,11 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
    ?"Key: "+String(data.key.value)+"."
    :resolution.status==="UNAVAILABLE"
     ?"No stable key reading could be established from the master."
-    :candidates.length
-     ?"No confirmed root key is assigned. Leading candidate: "+[str(candidates[0]?.key??candidates[0]?.tonic,""),str(candidates[0]?.mode,"")].filter(Boolean).join(" ")+". Review the stability figures and compare the melody and bass-root movement by listening."
+    :resolution.status==="PROVISIONAL"&&tonic&&resolution.mode
+     ?"Selected provisional key: "+tonic+" "+String(resolution.mode)+". Validate the melodic centre and bass-root movement by listening."
      :"No stable key reading could be established from the master.";
  const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
- const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const namesUsed=names.length?drawWrapped(page,"Ranked candidate readings (none confirmed): "+names.join(" · "),x+174,top-52-statusUsed-6,width-190,fonts.bold,7,C.muted,9):0;
+ const namesUsed=0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
   allKeyDiagnostics.find(line=>line.startsWith("Competing key readings:")),
