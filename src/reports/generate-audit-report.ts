@@ -558,11 +558,25 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  }
  if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
  if(title==="Strengths and creative leverage"){
-   // Match the exact public-facing item set used by the report summary. The
-   // renderer intentionally removes internal diagnostics and confidence-only
-   // lines; chart counts must be computed after that same sanitization.
+   // Use the same business/A&R evidence shown in the written SWOT, including
+   // source-matched catalogue context and release-readiness blockers.
    const publicItems=(value:unknown)=>reconciledAssessmentItems((Array.isArray(value)?value:[]).map(item=>sanitizePublicReportLine(String(item??"")).replace(/\\b(a|an|the)\\s+\\1\\b/gi,"$1")).filter(Boolean)).filter(isReportableSwotItem);
-   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicItems(a.strengths),publicItems(a.risks),10),shows:"Counts of reportable creative strengths and risks only; catalogue and execution SWOT items are listed separately above. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
+   const strengths=publicItems(a.strengths),risks=publicItems(a.risks).filter(item=>!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
+   const evidence=i.evidence&&typeof i.evidence==="object"?i.evidence as Record<string,unknown>:{};
+   const reconciliation=evidence.reconciliation&&typeof evidence.reconciliation==="object"?evidence.reconciliation as Record<string,unknown>:{};
+   const reconciled=Array.isArray(reconciliation.reconciledRecordingFields)?reconciliation.reconciledRecordingFields:Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
+   if(reconciled.filter(field=>["artist","title","album","recordingCode","recording_code"].includes(String(field))).length>=2)
+    strengths.push("Catalogue identity: core artist, track and recording details are source-matched.");
+   const conflicts=[...(Array.isArray(reconciliation.conflicts)?reconciliation.conflicts:[]),...(Array.isArray(reconciliation.releaseContextDifferences)?reconciliation.releaseContextDifferences:[])];
+   if(conflicts.some(value=>String((value as Record<string,unknown>)?.field??"").toLowerCase()==="releasedate"))
+    risks.push("Release-date discrepancy: confirm the canonical release version before catalogue pitching.");
+   if(!String(evidence.upc??evidence.releaseCode??"").trim())
+    risks.push("Release identifier gap: the UPC or release identifier is absent from the checked records.");
+   const strategy=i.marketPlacement&&typeof i.marketPlacement==="object"?(i.marketPlacement as Record<string,unknown>).commercialStrategy as Record<string,unknown>|undefined:undefined;
+   const rightsGates=Array.isArray(strategy?.catalogueAndRightsGates)?strategy!.catalogueAndRightsGates.map(String).filter(Boolean):[];
+   if(rightsGates.length)risks.push("Rights and delivery readiness: "+rightsGates.join(" "));
+   const unique=(items:string[])=>[...new Set(items.map(item=>item.trim()).filter(Boolean))];
+   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(unique(strengths),unique(risks),10),shows:"Counts of reportable business and A&R strengths and risks, including supported catalogue, rights, positioning and execution items. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks","identity.reconciliation","marketPlacement"]}];
   }
  if(title==="Promotion plan"){
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
