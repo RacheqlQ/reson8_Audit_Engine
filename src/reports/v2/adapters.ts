@@ -97,7 +97,8 @@ function exactReferenceSectionsFromInput(input:AuditReportInput,audio:UnknownRec
     String(item.artist??"").trim().toLowerCase()===artist&&String(item.title??"").trim().toLowerCase()===title
   );
   if(!reference)return null;
-  const duration=finite(audio?.durationSeconds)&&audio.durationSeconds>0?audio.durationSeconds:reference.durationSec;
+  const audioDuration=audio?.durationSeconds;
+  const duration=finite(audioDuration)&&audioDuration>0?audioDuration:reference.durationSec;
   if(!finite(duration)||duration<=0)return null;
   const counts=new Map<string,number>();
   return reference.sections.slice(0,MAX_REPORT_SECTIONS).map((section,index)=>{
