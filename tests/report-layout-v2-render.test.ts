@@ -391,7 +391,7 @@ describe("Page 8 dual energy contour model", () => {
       keyCandidates: [{ key: "E", mode: "minor", score: 2.0 }],
     };
     const data = adaptReportV2(input);
-    expect(buildCoverKeyLabel(input, data)).toBe("B minor · candidate");
+    expect(buildCoverKeyLabel(input, data)).toBe("B minor · provisional");
     expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor · candidate");
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(model.summary).toContain("B minor candidate");
@@ -834,7 +834,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(loudness).toMatch(/^-11\.4 LUFS/);
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => /KEY/.test(block.label))?.value ?? "";
-    expect(keyValue).toBe("F# major · candidate");
+    expect(keyValue).toBe("F# major · provisional");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -971,7 +971,7 @@ describe("candidate tempo and tonal copy alignment", () => {
     input.tonalResolution = input.sonicDna.tonalResolution;
     const data = adaptReportV2(input);
     expect(buildCoverTempoLabel(data, input)).toBe("93 BPM · review pulse");
-    expect(buildCoverKeyLabel(input, data)).toBe("E minor · candidate");
+    expect(buildCoverKeyLabel(input, data)).toBe("E minor · provisional");
     const narrative = reportV2Render.normalizeTempoKeyCopy(
       "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
       input,
