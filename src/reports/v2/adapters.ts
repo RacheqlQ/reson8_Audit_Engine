@@ -1,7 +1,6 @@
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
-import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 import type { AuditReportInput } from "../generate-audit-report.js";
 import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
@@ -87,32 +86,6 @@ const MAX_REPORT_SECTIONS = 64;
 const MAX_REPORT_COMPARABLES = 12;
 const MAX_REPORT_MOMENTS = 32;
 const MAX_ENERGY_CHART_POINTS = 256;
-
-function exactReferenceSectionsFromInput(input:AuditReportInput,audio:UnknownRecord|null):TrackSection[]|null {
-  const evidence=record(input.evidence)??{};
-  const identity=record(evidence.recording)??record(evidence.track)??record(evidence.identity)??{};
-  const root=record(input as unknown as Record<string,unknown>)??{};
-  const artist=(nonEmpty(evidence.artist)??nonEmpty(evidence.artistName)??nonEmpty(identity.artist)??nonEmpty(root.artist))?.toLowerCase();
-  const title=(nonEmpty(evidence.title)??nonEmpty(evidence.trackTitle)??nonEmpty(identity.title)??nonEmpty(root.title))?.toLowerCase();
-  if(!artist||!title)return null;
-  const reference=loadReferenceArrangementCorpus().find(item=>
-    String(item.artist??"").trim().toLowerCase()===artist&&String(item.title??"").trim().toLowerCase()===title
-  );
-  if(!reference)return null;
-  // This manifest's normalized boundaries are tied to its documented 4:08
-  // Songparts version. Never stretch them to fit a different edit: doing so
-  // would turn reference timing into fabricated master timestamps. Use the
-  // source-backed map only when the uploaded master matches that version.
-  const audioDuration=audio?.durationSeconds;
-  if(!finite(audioDuration)||audioDuration<=0||Math.abs(audioDuration-reference.durationSec)>2)return null;
-  const duration=reference.durationSec;
-  const counts=new Map<string,number>();
-  return reference.sections.slice(0,MAX_REPORT_SECTIONS).map((section,index)=>{
-    const role=section.role,count=(counts.get(role)??0)+1;counts.set(role,count);
-    const label=role==="Verse"||role==="Chorus"?role+" "+count:role;
-    return {index:index+1,label,startSeconds:Number((duration*section.startRatio).toFixed(2)),endSeconds:Number((duration*section.endRatio).toFixed(2))};
-  }).filter(section=>section.endSeconds>section.startSeconds);
-}
 
 function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
   const raw = source?.structure ?? source?.sections;
@@ -388,13 +361,15 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
       ? audioArrangement.sections
       : null;
-  const referenceStructure=exactReferenceSectionsFromInput(input,audio);
-  const measuredStructure=sectionsFrom(canonicalSections ? { sections: canonicalSections } : audio);
   const pageInferredSections=record(input.vocalAndSectionPageData)?.inferredSections;
-  const pageSequenceIsSparse=Array.isArray(pageInferredSections)&&pageInferredSections.length>0&&pageInferredSections.length<5;
-  const structure = referenceStructure && (!measuredStructure || measuredStructure.length < 5 || pageSequenceIsSparse)
-    ? referenceStructure
-    : measuredStructure;
+  // Reference arrangements may inform editorial energy priors, but their
+  // timestamps must never replace boundaries measured from this uploaded master.
+  const measuredSource = canonicalSections
+    ? { sections: canonicalSections }
+    : Array.isArray(pageInferredSections) && pageInferredSections.length
+      ? { sections: pageInferredSections }
+      : audio;
+  const structure = sectionsFrom(measuredSource);
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
