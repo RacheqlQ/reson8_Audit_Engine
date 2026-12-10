@@ -11,6 +11,7 @@ import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analys
 import { sanitizePublicReportLine } from "./v2/public-language.js";
 import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
+import { buildStrengthRiskSummary } from "./v2/render.js";
 
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
@@ -566,7 +567,8 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    // Match the exact public-facing item set used by the report summary. The
    // renderer intentionally removes internal diagnostics and confidence-only
    // lines; chart counts must be computed after that same sanitization.
-   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(publicSwotItems(a.strengths),publicSwotItems(a.risks),10),shows:"Counts of reportable creative strengths and risks only; catalogue and execution SWOT items are listed separately above. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks"]}];
+   const swot=buildStrengthRiskSummary(i,a);
+   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(swot.strengths,swot.risks,10),shows:"Counts of reportable business, rights and creative A&R strengths and risks from the same evidence set shown in the written SWOT. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks","catalogue.identity","catalogue.rights"]}];
   }
  if(title==="Promotion plan"){
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
