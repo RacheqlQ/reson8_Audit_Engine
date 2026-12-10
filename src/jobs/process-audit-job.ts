@@ -1145,6 +1145,8 @@ export async function processAuditJob(
     const generatedAt = new Date().toISOString();
     const reportEvidence = {
       ...reportSourceEvidence,
+      ...identityEvidence(assessmentIdentity),
+      identity: identityEvidence(assessmentIdentity),
       canonicalEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       generatedAt,
