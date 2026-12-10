@@ -60,8 +60,9 @@ describe("v2 read-only evidence adapters", () => {
     expect(data.notYetMeasured.join(" ")).not.toMatch(/128\s*BPM|64\s*BPM/i);
     expect(data.key.value).toBeNull();
     expect(data.key.confidence).toBe("Low");
-    expect(data.notYetMeasured.join(" ")).toMatch(/C major/i);
-    expect(data.notYetMeasured.join(" ")).toMatch(/A minor/i);
+    expect(data.notYetMeasured.join(" ")).toMatch(/(?:C major|A minor)/i);
+    expect(data.notYetMeasured.join(" ")).not.toMatch(/alternatives:/i);
+    expect(data.notYetMeasured.join(" ")).not.toMatch(/C major.*A minor|A minor.*C major/i);
     expect(data.notYetMeasured.join(" ")).not.toMatch(/LOW_WINDOW_CONSENSUS|RELATIVE_MAJOR_MINOR_AMBIGUITY/);
     expect(data.comparables).toBeNull();
     expect(data.sonicAxes).toBeNull();
