@@ -2734,7 +2734,7 @@ describe("Human Nature A&R report regressions", () => {
 
   it("uses the exact Human Nature reference map for a distinct proposed section flow", () => {
     const input = structuredClone(philloAuditInput) as any;
-    input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature", genre: "Pop" };
+    input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature", genre: "Pop", rightsClearanceVerified: false };
     input.sonicDna = { ...input.sonicDna, durationSeconds: 248 };
     input.vocalAndSectionPageData = {
       energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
