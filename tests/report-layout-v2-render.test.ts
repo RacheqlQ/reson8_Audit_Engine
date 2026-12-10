@@ -2747,6 +2747,9 @@ describe("Human Nature A&R report regressions", () => {
       ],
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(adaptReportV2(input).structure?.slice(0, 5).map(section => section.label)).toEqual([
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2",
+    ]);
     expect(model.suggested.sections.slice(0, 5).map(section => section.label)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2",
     ]);
