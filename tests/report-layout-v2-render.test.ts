@@ -373,8 +373,10 @@ describe("Page 8 dual energy contour model", () => {
     };
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
     const listening = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(diagnostics).toContain("Competing key readings: B minor; E minor.");
-    expect(listening).toContain("Compare the key readings B minor, E minor, and the independent pitch-frequency reading;");
+    expect(diagnostics).toContain("Provisional song key: B minor.");
+    expect(diagnostics).not.toContain("E minor");
+    expect(listening).toContain("Review B minor as the single provisional tonal-centre reading;");
+    expect(listening).not.toContain("E minor");
   });
 
   it("uses one provisional tonic across the cover, recording overview and Page 8 despite stale legacy candidates", () => {
