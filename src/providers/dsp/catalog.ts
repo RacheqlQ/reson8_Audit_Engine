@@ -19,6 +19,8 @@ export interface CatalogSonicProfile {
 export interface CatalogMetadata {
   platform: DspPlatform; sourceUrl: string; canonicalUrl: string; catalogId: string | null;
   artist: string | null; title: string | null; album: string | null; releaseDate: string | null;
+  /** Primary credited artist identity from the provider track record, not a track ID. */
+  artistId?: string | null; primaryArtist?: string | null;
   isrc: string | null; upc: string | null; catalogPopularity: number | null; catalogPopularityScale: "0_1" | "0_100" | null; label: string | null; genre: string | null;
   artworkUrl: string | null; previewUrl: string | null; externalIds: Record<string,string>; sonicProfile: CatalogSonicProfile | null;
   raw: Record<string,unknown>; evidenceStatus: "recognized" | "partial";
@@ -47,6 +49,8 @@ async function spotify(u:URL, signal?:AbortSignal){
     let normalized = normalizeSpotifyTrack(u.toString(), track);
     const artists = Array.isArray(track.artists) ? track.artists as Array<Record<string, unknown>> : [];
     const artistId = typeof artists[0]?.id === "string" ? artists[0].id : null;
+    const primaryArtist = typeof artists[0]?.name === "string" ? artists[0].name.trim() : null;
+    normalized = { ...normalized, artistId, primaryArtist };
     if (artistId) {
       try {
         const artist = await client.getArtist(artistId, signal);
