@@ -392,11 +392,11 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     }
   }
   if (!keyReliable && hasReportableKeyCandidates(audioWithResolution)) {
-    const candidates = Array.isArray(tonalResolution?.candidates)
-      ? tonalResolution.candidates.map(item => ({ key: item.tonic, mode: item.mode }))
-      : Array.isArray(harmonic?.topCandidates) ? harmonic.topCandidates.map(record).filter(Boolean).map(item => ({ key: item?.key, mode: item?.mode })) : [];
-    const labels = candidates.map(item => [nonEmpty(item.key), nonEmpty(item.mode)].filter(Boolean).join(" ")).filter(Boolean);
-    if (labels.length) notYetMeasured.push(labels[0] + " (provisional tonal centre; alternatives: " + labels.slice(1).join(", ") + "; no confirmed tonic asserted).");
+    const selectedTonic = tonalResolution?.status === "PROVISIONAL"
+      ? [nonEmpty(tonalResolution.tonic), nonEmpty(tonalResolution.mode)].filter(Boolean).join(" ")
+      : "";
+    const selectedLabel = selectedTonic;
+    if (selectedLabel) notYetMeasured.push(selectedLabel + " (provisional tonal centre; no confirmed tonic asserted).");
     const reasons = tonalResolution?.reasonCodes ?? [];
     const reasonDescriptions = reasons.map(code => ({
       RELATIVE_MAJOR_MINOR_AMBIGUITY: "Relative major and minor readings remain close.",

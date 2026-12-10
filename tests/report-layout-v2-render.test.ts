@@ -373,8 +373,29 @@ describe("Page 8 dual energy contour model", () => {
     };
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
     const listening = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(diagnostics).toContain("Competing key readings: B minor; E minor.");
-    expect(listening).toContain("Compare the key readings B minor, E minor, and the independent pitch-frequency reading;");
+    expect(diagnostics).toContain("Provisional song key: B minor.");
+    expect(diagnostics).not.toContain("E minor");
+    expect(listening).toContain("Review B minor as the single provisional tonal-centre reading;");
+    expect(listening).not.toContain("E minor");
+  });
+
+  it("uses one provisional tonic across the cover, recording overview and Page 8 despite stale legacy candidates", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor", windowAgreement: 0.25,
+      runnerUpMargin: 0.031, thresholds: { minRunnerUpMargin: 0.025 },
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor" },
+      keyCandidates: [{ key: "E", mode: "minor", score: 2.0 }],
+    };
+    const data = adaptReportV2(input);
+    expect(buildCoverKeyLabel(input, data)).toBe("B minor · provisional");
+    expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor · provisional");
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.summary).toContain("B minor candidate");
+    expect(model.summary).not.toContain("E minor candidate");
   });
 
   it("uses the canonical tonal resolution for Page 8 instead of stale compatibility key fields", () => {
@@ -427,6 +448,34 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
       "Intro", "Verse 1", "Chorus 7", "Verse 2",
     ]);
+  });
+
+  it("retains an abstained neutral interval in Page 8 so transition coverage matches the section timeline", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 40,
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: -28 + 5 * Math.sin(index / 7),
+      })),
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { index: 2, label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { index: 3, label: "Section 3", startSeconds: 20, endSeconds: 25, provisional: true, ...testSectionEvidence, status: "ABSTAINED" },
+        { index: 4, label: "Chorus 1", startSeconds: 25, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      ],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.suggested.sections.map((section: any) => section.label))
+      .toEqual(["Intro", "Verse 1", "Section 3", "Chorus 1"]);
+    expect(model.transitions.transitions).toHaveLength(3);
+    expect(model.transitions.transitions[1]).toMatchObject({
+      fromLabel: "Verse 1",
+      toLabel: "Section 3",
+    });
   });
 
   it("keeps the original surface unavailable when no persisted timestamped energy exists", () => {
@@ -785,7 +834,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(loudness).toMatch(/^-11\.4 LUFS/);
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => /KEY/.test(block.label))?.value ?? "";
-    expect(keyValue).toBe("F# major · candidate");
+    expect(keyValue).toBe("F# major · provisional");
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
@@ -922,7 +971,7 @@ describe("candidate tempo and tonal copy alignment", () => {
     input.tonalResolution = input.sonicDna.tonalResolution;
     const data = adaptReportV2(input);
     expect(buildCoverTempoLabel(data, input)).toBe("93 BPM · review pulse");
-    expect(buildCoverKeyLabel(input, data)).toBe("E minor · candidate");
+    expect(buildCoverKeyLabel(input, data)).toBe("E minor · provisional");
     const narrative = reportV2Render.normalizeTempoKeyCopy(
       "Tempo and confidence metrics could not be fully determined. Tonal center remains provisional due to low window consensus.",
       input,
@@ -931,6 +980,23 @@ describe("candidate tempo and tonal copy alignment", () => {
     expect(narrative).toContain("Measured tempo signal: 93 BPM · review pulse");
     expect(narrative).toContain("Key reading: E minor");
     expect(narrative).not.toMatch(/confirmed.*(?:93 BPM|E minor)/i);
+  });
+});
+
+describe("executive summary tonal-key alignment", () => {
+  it("replaces competing assessment key prose with the single selected provisional tonic", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.tonalResolution = {
+      status: "PROVISIONAL", tonic: "B", mode: "minor", windowAgreement: 0.25,
+    };
+    const normalized = reportV2Render.normalizeTempoKeyCopy(
+      "Leading key candidate: A minor; close alternative: A major. No single key is assigned.",
+      input,
+      adaptReportV2(input),
+    );
+    expect(normalized).toContain("Selected provisional key: B minor");
+    expect(normalized).not.toContain("A minor");
+    expect(normalized).not.toContain("A major");
   });
 });
 
@@ -1096,7 +1162,7 @@ describe("reader-facing A&R report editorial standard", () => {
 
 
 describe("Human Nature tonal-key report consistency", () => {
-  it("prints both close key readings and the listening action instead of selecting one", () => {
+  it("prints one selected provisional key and the listening action without alternatives", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
       status: "PROVISIONAL", tonic: "B", mode: "minor",
@@ -1107,16 +1173,15 @@ describe("Human Nature tonal-key report consistency", () => {
       bootstrapShare: 0.386719, windowAgreement: 0.3125, runnerUpMargin: 0.000178,
     };
     const lines = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(lines).toContain("B minor");
-    expect(lines).toContain("E minor");
-    expect(lines).toContain("too close to assign one key");
+    expect(lines).toContain("Provisional song key: B minor.");
+    expect(lines).not.toContain("E minor");
     expect(lines).not.toContain("D major");
-    expect(lines).not.toMatch(/unverified|reconcil|provisional/i);
+    expect(lines).toContain("not a confirmed key");
   });
 });
 
 describe("v2 tonal listening-check reconciliation", () => {
-  it("replaces stale key names in human listening checks with the canonical resolver candidates", () => {
+  it("replaces stale key names in human listening checks with the single canonical resolver selection", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = {
       status: "PROVISIONAL",
@@ -1144,13 +1209,14 @@ describe("v2 tonal listening-check reconciliation", () => {
       "Compare the mix in both E-minor and D-major tonalities to determine which key best supports the melodic content."
     ];
     const checks = reportV2Render.buildHumanListeningChecks(input);
-    expect(checks.join(" ")).toContain("B minor, E minor");
+    expect(checks.join(" ")).toContain("B minor as the single provisional tonal-centre reading");
+    expect(checks.join(" ")).not.toContain("E minor");
     expect(checks.join(" ")).not.toContain("D major");
     const diagnostics = reportV2Render.buildKeyDiagnosticLines(input).join(" ");
-    expect(diagnostics).toContain("These readings are too close to assign one key.");
+    expect(diagnostics).toContain("Provisional song key: B minor.");
+    expect(diagnostics).not.toContain("E minor");
     expect(diagnostics).not.toContain("Secondary harmonic-window reading");
     expect(diagnostics).not.toContain("Independent pitch-frequency reading");
-    expect(diagnostics).not.toContain("no single key is assigned");
     expect(diagnostics).toContain("Action: listen for melodic resolution and bass-root movement");
   });
 });
@@ -1802,7 +1868,7 @@ describe("v2 cover key and playback presentation", () => {
   });
   it("keeps provisional and unavailable tonal states consistent in the recording overview", () => {
     const provisional = structuredClone(ambiguousAudioFixture) as any;
-    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("Key pending");
+    expect(buildRecordingOverviewKeyLabel(adaptReportV2(provisional))).toBe("C major · provisional");
     const confirmed = structuredClone(fullAudioFixture) as any;
     expect(buildRecordingOverviewKeyLabel(adaptReportV2(confirmed))).toBe("A minor");
     const unavailable = structuredClone(metadataOnlyFixture) as any;
@@ -1812,7 +1878,7 @@ describe("v2 cover key and playback presentation", () => {
     const input = structuredClone(ambiguousAudioFixture) as any;
     input.sonicDna.keyConfidence = 0.12;
     const label = buildCoverKeyLabel(input, adaptReportV2(input));
-    expect(label).toBe("Key pending");
+    expect(label).toBe("C major · provisional");
   });
 });
 
@@ -1840,7 +1906,7 @@ describe("v2 cover key and playback presentation", () => {
       sonicDna: { ...ambiguous.sonicDna, tonalResolution: undefined, harmonicFeatures: undefined },
     };
     expect(adapted.key.value).toBeNull();
-    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("Key pending");
+    expect(buildCoverKeyLabel(legacyInput, adapted)).toBe("C major · provisional");
 
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);
@@ -2542,7 +2608,7 @@ describe("Human Nature report correction regressions", () => {
       },
     };
     const data = adaptReportV2(input);
-    expect(buildCoverKeyLabel(input, data)).toContain("Key pending");
+    expect(buildCoverKeyLabel(input, data)).toContain("E minor · provisional");
     expect(buildCoverKeyLabel(input, data)).not.toMatch(/A minor/i);
     expect(metricBlock(data, input).find(block => /KEY/.test(block.label))?.value).not.toMatch(/A minor/i);
   });

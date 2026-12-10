@@ -48,8 +48,8 @@ describe("v2 read-only evidence adapters", () => {
     };
     const data = adaptReportV2(input);
     expect(data.key.value).toBeNull();
-    expect(buildCoverKeyLabel(input, data)).toBe("B minor · candidate");
-    expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor · candidate");
+    expect(buildCoverKeyLabel(input, data)).toBe("B minor · provisional");
+    expect(buildRecordingOverviewKeyLabel(data)).toBe("B minor · provisional");
   });
 
 
@@ -60,8 +60,9 @@ describe("v2 read-only evidence adapters", () => {
     expect(data.notYetMeasured.join(" ")).not.toMatch(/128\s*BPM|64\s*BPM/i);
     expect(data.key.value).toBeNull();
     expect(data.key.confidence).toBe("Low");
-    expect(data.notYetMeasured.join(" ")).toMatch(/C major/i);
-    expect(data.notYetMeasured.join(" ")).toMatch(/A minor/i);
+    expect(data.notYetMeasured.join(" ")).toContain("C major");
+    expect(data.notYetMeasured.join(" ")).not.toContain("A minor");
+    expect(data.notYetMeasured.join(" ")).not.toMatch(/alternatives:/i);
     expect(data.notYetMeasured.join(" ")).not.toMatch(/LOW_WINDOW_CONSENSUS|RELATIVE_MAJOR_MINOR_AMBIGUITY/);
     expect(data.comparables).toBeNull();
     expect(data.sonicAxes).toBeNull();

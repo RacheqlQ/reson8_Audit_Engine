@@ -381,16 +381,9 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  const resolution=rec(data.tonalResolution);
  if(resolution.status==="CONFIRMED"&&resolution.tonic&&resolution.mode)
   return String(resolution.tonic)+" "+String(resolution.mode);
- const thresholds=rec(resolution.thresholds),candidateValues=arr(resolution.candidates);
- const closeReadings=resolution.status==="PROVISIONAL"&&candidateValues.length>1&&finite(resolution.runnerUpMargin)
-  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
- if(closeReadings)return "Key pending";
- const candidates=candidateValues.map(value=>rec(value))
-  .map(item=>[str(item.tonic??item.key,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
- if(candidates.length)return candidates[0]+" · candidate";
- if(resolution.status==="PROVISIONAL"&&resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode)+" · candidate";
+ if(resolution.status==="PROVISIONAL")
+  return resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode)+" · provisional":"Key pending";
  if(resolution.status==="UNAVAILABLE")return "Unavailable";
- if(resolution.status==="PROVISIONAL")return "Key pending";
  if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
  if(resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode);
  return "Key pending";
@@ -403,20 +396,9 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  if(resolution.status==="CONFIRMED"&&tonic&&mode)return tonic+" "+mode;
- const tonalAudio={...audio,tonalResolution:resolution};
- const explicitCandidates=arr(resolution.candidates),thresholds=rec(resolution.thresholds);
- const closeReadings=resolution.status==="PROVISIONAL"&&explicitCandidates.length>1&&finite(resolution.runnerUpMargin)
-  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
- if(closeReadings)return "Key pending";
- const raw=hasReportableKeyCandidates(tonalAudio)?(explicitCandidates.length?explicitCandidates.slice(0,1):arr(harmonic.topCandidates).slice(0,1)):[];
- const labels=raw.map(value=>rec(value))
-  .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean).slice(0,2);
- if(labels.length)return labels[0].replace(/\s*·\s*candidate$/i,"")+" · candidate";
+ if(resolution.status==="PROVISIONAL")return tonic&&mode?tonic+" "+mode+" · provisional":"Key pending";
  if(resolution.status==="UNAVAILABLE")return "Unavailable";
- if(resolution.status==="PROVISIONAL"&&tonic&&mode)return tonic+" "+mode+" · candidate";
- if(resolution.status==="PROVISIONAL")return "Key pending";
- if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
- if(tonic&&mode)return tonic+" "+mode;
+ if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*(?:candidate|provisional)\b/gi,"");
  return "Key pending";
 }
 export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):string {
@@ -469,6 +451,12 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/rhythm-based curation parameters temporarily unverified/gi,"rhythm-based curation should treat "+phrase+" as provisional");
   result=result.replace(/unstable provisional tempos|provisional tempo ambiguities/gi,phrase);
  }
+ if(resolution.status==="PROVISIONAL"){
+  const selected=resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode):"";
+  result=result.replace(/Leading key candidate:\s*[A-G](?:#|b)?\s+(?:major|minor)\s*;\s*close alternative:\s*[A-G](?:#|b)?\s+(?:major|minor)\.?\s*No single key is assigned\.?/gi,
+   selected?"Selected provisional key: "+selected+"; no confirmation is claimed.":"Key pending; no single key is assigned.");
+  result=result.replace(/close alternative:\s*[A-G](?:#|b)?\s+(?:major|minor)\.?/gi,"");
+ }
  if(/^(?:Possible|Provisional):/i.test(key)){
   const keyName=key.replace(/^(?:Possible|Provisional):\s*/i,"").trim();
   const escapedKey=escapeRegex(keyName);
@@ -490,7 +478,7 @@ export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
  const keyRaw=buildCoverKeyLabel(input,data);
  const keyBase=keyRaw.replace(/^Confirmed:\s*/i,"").replace(/^(?:Possible|Provisional):\s*/i,"");
  const keyStatus=keyRaw==="Not measured"?"NOT MEASURED":resolution.status==="CONFIRMED"?"CONFIRMED":resolution.status==="PROVISIONAL"||hasReportableKeyCandidates({...audio,tonalResolution:resolution})?"CANDIDATE":isResolvedKeyLabel(data.key.value)?"CONFIRMED":"NOT ANALYSED";
- const keyDisplay=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\s*·\s*candidate$/i,"")+" · candidate":hasMasterAudio?"Not analysed":"Not measured";
+ const keyDisplay=keyRaw==="Not measured"||keyRaw==="Unavailable"||keyRaw==="Not determined"?keyRaw:keyStatus==="CONFIRMED"?"Confirmed: "+keyBase:keyStatus==="CANDIDATE"?keyBase.replace(/\s*·\s*(?:candidate|provisional)$/i,"")+" · provisional":hasMasterAudio?"Not analysed":"Not measured";
  const signed=(value:unknown)=>finite(value)?(value>0?"+":"")+value.toFixed(1):null;
  const energyLufs=String(data.energy.value??"").match(/Integrated loudness\s+([+-]?\d+(?:\.\d+)?)\s*LUFS/i)?.[1];
  const measuredLufs=hasMasterAudio?(energyLufs!==undefined?Number(energyLufs):audio.loudnessLufs):null;
@@ -757,7 +745,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const originalAvailable=normalized.length>=2;
  const sectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  const normalizedSections=normalizeArrangementSections(sectionSource);
- const sections=normalizedSections.filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED").map(section=>({
+ const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds))
@@ -867,10 +855,11 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const tempoValue=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null;
  const tempo=tempoValue===null?"tempo candidate not established":tempoValue.toFixed(1).replace(/\.0$/,"")+" BPM candidate";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
- const rawCandidates=arr(tonal.candidates).length?arr(tonal.candidates):arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
- const candidates=rawCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity));
- const firstKey=rec(candidates[0]);
- const key=tonal.status==="CONFIRMED"&&tonal.tonic?String(tonal.tonic)+" "+String(tonal.mode??"")+" confirmed":firstKey.key||firstKey.tonic?String(firstKey.key??firstKey.tonic)+" "+String(firstKey.mode??"")+" candidate":"key candidate not established";
+ const key=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
+  ?String(tonal.tonic)+" "+String(tonal.mode)+" confirmed"
+  :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
+   ?String(tonal.tonic)+" "+String(tonal.mode)+" candidate"
+   :tonal.status==="UNAVAILABLE"?"key unavailable":"key pending";
  const orderedNames=sections.map(section=>section.label);
  const summaryRecommendations=[
   recommendations.find(value=>/^Chorus(?:\s+\d+)?:/i.test(value)),
@@ -1326,25 +1315,8 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   const disagreement=harmonic.independentEstimatorDisagrees===true;
   return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
  }
- const candidates=arr(resolution.candidates).map(value=>rec(value))
-  .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
-  .map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const thresholds=rec(resolution.thresholds);
- const closeReadings=resolution.status==="PROVISIONAL"&&candidates.length>1&&finite(resolution.runnerUpMargin)
-  &&Number(resolution.runnerUpMargin)<(finite(thresholds.minRunnerUpMargin)?Number(thresholds.minRunnerUpMargin):0.025);
- if(closeReadings)
-  return [
-   "Competing key readings: "+candidates.slice(0,2).join("; ")+".",
-   "These readings are too close to assign one key.",
-   "Action: listen for melodic resolution and bass-root movement before setting the song key or changing the arrangement.",
-   ...tuningLimitation
-  ];
- if(candidates.length)
-  return [
-   "Candidate song key: "+candidates[0]+".",
-   "Action: compare the melody and bass movement against the original recording before using this candidate in release metadata.",
-   ...tuningLimitation
-  ];
+ if(resolution.status==="PROVISIONAL"&&confirmedLabel)
+  return ["Provisional song key: "+confirmedLabel+".","The selected tonic is a working reading, not a confirmed key.","Action: listen for melodic resolution and bass-root movement before approving the key for release metadata.",...tuningLimitation];
  if(resolution.status==="UNAVAILABLE")
   return ["A song key could not be established from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata.",...tuningLimitation];
  return ["No stable song key could be selected from the available recording evidence.","Review the melodic centre and bass movement by listening before assigning key metadata.",...tuningLimitation];
@@ -1417,11 +1389,12 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const releasePending=release.verdict!=="DETERMINED";
  const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Recording identifiers are pending source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
- const tonal=rec(input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
- const rawKeyCandidates=arr(tonal.candidates).length?arr(tonal.candidates):arr(audio.keyCandidates).length?arr(audio.keyCandidates):arr(rec(audio.harmonicFeatures).topCandidates);
- const rankedKeyCandidates=rawKeyCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity));
- const keyCandidateNames=rankedKeyCandidates.slice(0,2).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode??"")+".":keyCandidateNames.length>1?"Leading key candidate: "+keyCandidateNames[0]+"; close alternative: "+keyCandidateNames[1]+". No single key is assigned.":keyCandidateNames.length===1?"Key reading: "+keyCandidateNames[0]+". No single key is assigned.":"No stable key reading could be established.";
+ const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
+  ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+  :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
+   ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+   :"No stable key reading could be established.";
  const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
@@ -1961,17 +1934,13 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const tonal=input.tonalResolution?rec(input.tonalResolution)
   :Object.keys(rec(harmonic.tonalResolution)).length?rec(harmonic.tonalResolution):rec(audio.tonalResolution);
- const candidates=arr(tonal.candidates).map(value=>rec(value))
-  .sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
-  .map(candidate=>{
-   const tonic=str(candidate.tonic??candidate.key,""),mode=str(candidate.mode,"");
-   return [tonic,mode].filter(Boolean).join(" ");
-  }).filter(Boolean).slice(0,4);
- const confirmed=tonal.status==="CONFIRMED"&&str(tonal.tonic,"")&&["major","minor"].includes(str(tonal.mode,""));
+ const tonic=str(tonal.tonic,""),mode=str(tonal.mode,"");
+ const confirmed=tonal.status==="CONFIRMED"&&tonic&&["major","minor"].includes(mode);
+ const provisional=tonal.status==="PROVISIONAL"&&tonic&&["major","minor"].includes(mode);
  const keyAction=confirmed
-  ?"Use "+str(tonal.tonic,"")+" "+str(tonal.mode,"")+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
-  :candidates.length
-   ?"Compare the key readings "+candidates.join(", ")+", and the independent pitch-frequency reading; listen for melodic resolution and bass-root movement before locking the key in release metadata."
+  ?"Use "+tonic+" "+mode+" as the tonal reference; check melodic resolution and bass-root movement when reviewing arrangement changes."
+  :provisional
+   ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
@@ -1982,7 +1951,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   inserted=true;
   return keyAction;
  }).filter(Boolean);
- if(!inserted&&candidates.length)reconciled.push(keyAction);
+ if(!inserted&&(confirmed||provisional))reconciled.push(keyAction);
  return [...reconciled,...buildDerivedListeningChecks(input)];
 }
 
@@ -2336,18 +2305,13 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const harmonic=rec(audio.harmonicFeatures);
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
- const tonalAudio={...audio,tonalResolution:resolution};
- const rawCandidates=arr(resolution.candidates).length?arr(resolution.candidates):arr(harmonic.topCandidates);
- const candidates=hasMasterAudio&&hasReportableKeyCandidates(tonalAudio)
-  ?rawCandidates.map(value=>rec(value)).sort((left,right)=>(finite(right.score)?Number(right.score):-Infinity)-(finite(left.score)?Number(left.score):-Infinity))
-  :[];
- const candidateNotes=new Set(candidates.map(item=>normalizeCircleNote(str(item.key??item.tonic,""))).filter(Boolean));
- const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"&&resolution.tonic
-  ?normalizeCircleNote(String(resolution.tonic))
+ const tonic=hasMasterAudio?normalizeCircleNote(str(resolution.tonic,"")):"";
+ const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"?tonic
   :hasMasterAudio&&!resolution.status&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
+ const provisional=hasMasterAudio&&resolution.status==="PROVISIONAL"?tonic:"";
  order.forEach((note,index)=>{
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
-  const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&candidateNotes.has(note);
+  const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&Boolean(provisional&&note===provisional);
   const fill=isConfirmed?C.teal:isCandidate?C.amber:C.paper;
   draw3DSolidSphere(page,px,py,11,fill);
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
@@ -2358,12 +2322,11 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
    ?"Key: "+String(data.key.value)+"."
    :resolution.status==="UNAVAILABLE"
     ?"No stable key reading could be established from the master."
-    :candidates.length
-     ?"No confirmed root key is assigned. Leading candidate: "+[str(candidates[0]?.key??candidates[0]?.tonic,""),str(candidates[0]?.mode,"")].filter(Boolean).join(" ")+". Review the stability figures and compare the melody and bass-root movement by listening."
+    :resolution.status==="PROVISIONAL"&&tonic&&resolution.mode
+     ?"Selected provisional key: "+tonic+" "+String(resolution.mode)+". Validate the melodic centre and bass-root movement by listening."
      :"No stable key reading could be established from the master.";
  const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
- const names=candidates.slice(0,4).map(item=>[str(item.key??item.tonic,""),str(item.mode,"")].filter(Boolean).join(" ")).filter(Boolean);
- const namesUsed=names.length?drawWrapped(page,"Ranked candidate readings (none confirmed): "+names.join(" · "),x+174,top-52-statusUsed-6,width-190,fonts.bold,7,C.muted,9):0;
+ const namesUsed=0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
   allKeyDiagnostics.find(line=>line.startsWith("Competing key readings:")),
