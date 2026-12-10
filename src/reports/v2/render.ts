@@ -10,6 +10,8 @@ import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommer
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
+import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -1572,7 +1574,7 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
  return line?[readerFacingCopy(sanitizePublicReportLine(line))]:[];
 }
 
-export function buildSwotSmartLines(input: AuditReportInput): string[] {
+export function buildSwotSmartItems(input:AuditReportInput):{strengths:string[];risks:string[];opportunities:string[];threats:string[]}{
  const intelligence=buildArIntelligence(input);
  const safeAssessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
  const creative=buildStrengthRiskSummary(input,safeAssessment);
@@ -1605,14 +1607,13 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  if(!hasVerifiedCommercialMetrics(rec(input.evidence)))
   threats.push("No attributable audience or territory telemetry is supplied; commercial demand and campaign outcomes cannot be forecast.");
  if(!threats.length)threats.push("Partner fit and competitive conditions still require source-backed research before external claims.");
+ return {strengths,risks:weaknesses,opportunities,threats};
+}
+export function buildSwotSmartLines(input:AuditReportInput):string[]{
+ const items=buildSwotSmartItems(input);
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
- const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
- return [
-  render("STRENGTHS","S",strengths),
-  render("WEAKNESSES","W",weaknesses),
-  render("OPPORTUNITIES","O",opportunities),
-  render("THREATS","T",threats),
- ];
+ const render=(label:string,prefix:string,values:string[])=>label+": "+(values.length?values.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
+ return [render("STRENGTHS","S",items.strengths),render("WEAKNESSES","W",items.risks),render("OPPORTUNITIES","O",items.opportunities),render("THREATS","T",items.threats)];
 }
 export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
@@ -2287,6 +2288,19 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
  drawWrapped(page,block.provenance??"Measured from the uploaded recording",x+pad,top-91,bodyWidth,fonts.regular,6.3,C.muted,7);
  return height;
 }
+export function buildRelativeKeyRelationship(tonic:string,mode:string):{note:string;label:string}|null{
+ const root=normalizeCircleNote(tonic);
+ if(!root)return null;
+ if(mode==="minor"){
+  const note=relativeMajorOfMinor(root);
+  return note?{note,label:"Relative major: "+note+" major"}:null;
+ }
+ if(mode==="major"){
+  const note=relativeMinorOfMajor(root);
+  return note?{note,label:"Relative minor: "+note+" minor"}:null;
+ }
+ return null;
+}
 export function normalizeCircleNote(value:string):string{
  const enharmonic:Record<string,string>={Db:"C#",Eb:"D#",Gb:"F#",Ab:"G#",Bb:"A#"};
  const match=value.trim().match(/^([A-G](?:#|b)?)/i);
@@ -2309,13 +2323,15 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
  const confirmed=hasMasterAudio&&resolution.status==="CONFIRMED"?tonic
   :hasMasterAudio&&!resolution.status&&isResolvedKeyLabel(data.key.value)?normalizeCircleNote(String(data.key.value)):"";
  const provisional=hasMasterAudio&&resolution.status==="PROVISIONAL"?tonic:"";
+ const selected=confirmed||provisional;
+ const relationship=selected?buildRelativeKeyRelationship(selected,String(resolution.mode??"")):null;
  order.forEach((note,index)=>{
   const angle=-Math.PI/2+index*2*Math.PI/12,px=cx+Math.cos(angle)*radius,py=cy+Math.sin(angle)*radius;
-  const isConfirmed=Boolean(confirmed&&note===confirmed),isCandidate=!isConfirmed&&Boolean(provisional&&note===provisional);
-  const fill=isConfirmed?C.teal:isCandidate?C.amber:C.paper;
+  const isSelected=Boolean(selected&&note===selected),isRelative=!isSelected&&Boolean(relationship&&note===relationship.note);
+  const fill=isSelected?C.orange:isRelative?C.purple:C.paper;
   draw3DSolidSphere(page,px,py,11,fill);
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
-  page.drawText(note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isConfirmed||isCandidate?C.white:C.ink});
+  page.drawText(note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isSelected||isRelative?C.white:C.ink});
  });
  const status = !hasMasterAudio ? (dspOnly?"No uploaded master audio was supplied; key analysis was not performed.":"Key analysis requires an uploaded master recording.")
   :resolution.status==="CONFIRMED"&&data.key.value!==null
@@ -2326,7 +2342,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
      ?"Selected provisional key: "+tonic+" "+String(resolution.mode)+". Validate the melodic centre and bass-root movement by listening."
      :"No stable key reading could be established from the master.";
  const statusUsed=drawWrapped(page,status,x+174,top-52,width-190,fonts.regular,8,C.ink,11);
- const namesUsed=0;
+ const namesUsed=relationship?drawWrapped(page,relationship.label,x+174,top-52-statusUsed-5,width-190,fonts.bold,6.2,C.purple,7.2):0;
  const allKeyDiagnostics=hasMasterAudio?buildKeyDiagnosticLines(input):[];
  const diagnosticLines=hasMasterAudio?[
   allKeyDiagnostics.find(line=>line.startsWith("Competing key readings:")),
