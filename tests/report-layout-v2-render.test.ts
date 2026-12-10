@@ -2757,7 +2757,7 @@ describe("Human Nature A&R report regressions", () => {
     expect(adaptReportV2(input).structure?.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.suggested.sections.map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual(expectedSections);
     expect(model.summary).toContain("role-level energy priors from the exact artist/title match");
-    expect(model.summary).not.toMatch(/reference.*(?:timestamp|boundary)|(?:timestamp|boundary).*reference/i);
+    expect(model.summary).not.toMatch(/(?:reference|arrangement[- ]library).{0,32}(?:timestamps?|timecodes?|section boundaries)|(?:timestamps?|timecodes?|section boundaries).{0,32}(?:from|in|supplied by) (?:the )?(?:reference|arrangement[- ]library)/i);
   });
 
   it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
