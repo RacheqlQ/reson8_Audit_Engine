@@ -750,8 +750,21 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
-  endSeconds:Math.min(duration,Number(section.endSeconds))
+  endSeconds:Math.min(duration,Number(section.endSeconds)),
+  referenceEnergy:null as number|null
  })).filter(section=>section.endSeconds>section.startSeconds);
+ const artistName=str(evidence.artist,"").trim().toLowerCase(),trackTitle=str(evidence.title,"").trim().toLowerCase();
+ const exactReference=artistName&&trackTitle?loadReferenceArrangementCorpus().find(reference=>
+  String(reference.artist??"").trim().toLowerCase()===artistName&&String(reference.title??"").trim().toLowerCase()===trackTitle
+ ):undefined;
+ const referenceCounts=new Map<string,number>();
+ const referenceSections:Array<{label:string;startSeconds:number;endSeconds:number;referenceEnergy:number|null}>=exactReference&&duration>0
+  ?exactReference.sections.map(template=>{
+   const role=String(template.role),count=(referenceCounts.get(role)??0)+1;referenceCounts.set(role,count);
+   const label=role==="Verse"||role==="Chorus"?role+" "+count:role;
+   return {label,startSeconds:duration*template.startRatio,endSeconds:duration*template.endRatio,referenceEnergy:template.relativeEnergy};
+  }):[];
+ const proposedStructure=referenceSections.length?referenceSections:sections;
  const meanForSection=(section:{startSeconds:number;endSeconds:number})=>{
   const values=normalized.filter(point=>point.timeSeconds>=section.startSeconds&&point.timeSeconds<section.endSeconds).map(point=>point.energy);
   if(values.length)return values.reduce((sum,value)=>sum+value,0)/values.length;
@@ -770,7 +783,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   if(normalized==="outro")return "Outro";
   return "Section";
  };
- const proposedSections=sections.map(section=>({
+ const proposedSections=proposedStructure.map(section=>({
   ...section,
   progress:(section.startSeconds+section.endSeconds)/(2*duration),
   measuredEnergy:meanForSection(section),
@@ -835,6 +848,15 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    if(!adjustment)ruleFired="FIRST_CHORUS_HOOK_REVIEW";
    else ruleFired+=" + FIRST_CHORUS_HOOK_REVIEW";
   }
+  const referenceAdjustment=finite(section.referenceEnergy)
+   ?Math.max(-.35,Math.min(.35,(Number(section.referenceEnergy)*5-section.measuredEnergy)*.28)):0;
+  if(Math.abs(referenceAdjustment)>=.12&&Math.abs(referenceAdjustment)>Math.abs(adjustment)){
+   adjustment=referenceAdjustment;
+   ruleFired="REFERENCE_ARRANGEMENT_ENERGY_TARGET";
+   recommendation=adjustment>0
+    ?"Reference-informed target: add a restrained layer or rhythmic lift to support this section role while preserving the master's groove."
+    :"Reference-informed target: reserve energy here through a lighter texture or reduced density so the next structural return has clearer contrast.";
+  }
   if(recommendation)recommendation+=timingNote;
   section.adjustment=Number(adjustment.toFixed(2));
   section.energy=Math.max(0,Math.min(5,section.measuredEnergy+section.adjustment));
@@ -862,7 +884,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
    ?String(tonal.tonic)+" "+String(tonal.mode)+" candidate"
    :tonal.status==="UNAVAILABLE"?"key unavailable":"key pending";
- const orderedNames=sections.map(section=>section.label);
+ const orderedNames=proposedSections.map(section=>section.label);
  const summaryRecommendations=[
   recommendations.find(value=>/^Chorus(?:\s+\d+)?:/i.test(value)),
   recommendations.find(value=>/^Final Chorus:/i.test(value)),
@@ -873,11 +895,12 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedY=diagnosticMesh?.rows.flat().map(vertex=>vertex.y)??[];
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
- const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
+ const unclassifiedSectionCount=proposedSections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const referenceNote=exactReference?"The proposed section flow is aligned to the matched source-documented "+String(exactReference.title)+" reference map; its energy values are qualitative editorial priors, not measured loudness. ":"";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain is a separate editorial target informed by the measured master, section roles, transition evidence and, where an exact match exists, a source-documented reference arrangement. "+referenceNote+"The target is an editorial proposal, not a new audio render; it must be auditioned and approved before production. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
