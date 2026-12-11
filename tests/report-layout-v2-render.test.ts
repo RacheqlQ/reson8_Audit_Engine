@@ -1778,7 +1778,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(swotSmart).not.toContain("T1 0:18");
     expect(swotSmart).not.toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("34.2%");
-    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("No provisional macro arrangement blocks are available.");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro.");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
     expect(sample.getPageCount()).toBe(6);
@@ -1834,7 +1834,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     ];
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
-    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Chorus 1, Final Chorus.");
+    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Section 2, Chorus 1, Final Chorus.");
     expect(arrangementLine).toContain("1 block remains unclassified.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
