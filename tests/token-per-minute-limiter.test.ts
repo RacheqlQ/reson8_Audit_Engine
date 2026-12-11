@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SharedTokenPerMinuteLimiter, shouldReleaseRejectedRequestReservation } from "../src/providers/token-per-minute-limiter.js";
+import { PromptTokenUsageEstimator, SharedTokenPerMinuteLimiter, shouldReleaseRejectedRequestReservation } from "../src/providers/token-per-minute-limiter.js";
 
 describe("SharedTokenPerMinuteLimiter", () => {
   it("serializes reservations across callers within one rolling minute", async () => {
@@ -28,6 +28,23 @@ describe("SharedTokenPerMinuteLimiter", () => {
     expect(shouldReleaseRejectedRequestReservation(429)).toBe(true);
     expect(shouldReleaseRejectedRequestReservation(503)).toBe(true);
     expect(shouldReleaseRejectedRequestReservation(500)).toBe(false);
+  });
+
+  it("calibrates later section prompts from prior provider usage with a safety margin", () => {
+    const estimator = new PromptTokenUsageEstimator();
+    expect(estimator.estimate(12_000, 6_000)).toBe(6_000);
+    estimator.observe(12_000, 3_000);
+    expect(estimator.estimate(12_000, 6_000)).toBe(4_628);
+    expect(estimator.estimate(6_000, 4_000)).toBe(2_378);
+  });
+
+  it("uses the highest recent observed token density and bounds its sample history", () => {
+    const estimator = new PromptTokenUsageEstimator();
+    estimator.observe(10_000, 2_000);
+    estimator.observe(10_000, 3_000);
+    expect(estimator.estimate(10_000, 5_000)).toBe(4_628);
+    for (let i = 0; i < 6; i++) estimator.observe(10_000, 1_000);
+    expect(estimator.estimate(10_000, 5_000)).toBe(1_628);
   });
 
   it("rejects a single request larger than the configured shared budget", async () => {
