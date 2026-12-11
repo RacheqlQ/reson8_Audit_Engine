@@ -2809,18 +2809,17 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  explanationY-=7.5;
  const chartNotes=[
   (sections.length
-   ? "Sections: "+sections.length+" measured blocks; markers denote detected boundaries."
-   : "Sections: no reliable boundaries were inferred; no fixed structure was substituted.")+
+   ? "Sections: "+sections.length+" measured blocks; ticks mark detected boundaries."
+   : "Sections: no reliable boundaries; no fixed structure substituted.")+
    "  "+(energyPoints.length>=2
-    ? "Energy: whole-master RMS is relative, not LUFS."
-    : "Energy: no timestamped whole-master RMS series; no contour is plotted."),
+    ? "Energy: relative whole-master RMS, not LUFS."
+    : "Energy: no timestamped master RMS; contour omitted."),
   (presence!==null
-   ? "Vocal band: "+presence.toFixed(1)+"% in 70–500 Hz; mixed-master harmonics may be instrumental."
-   : "Vocal band: no reportable 70–500 Hz coverage.")+
+   ? "Vocal band: "+presence.toFixed(1)+"% activity in 70–500 Hz; may include instruments."
+   : "Vocal band: no reportable 70–500 Hz activity.")+
    "  "+(pitch!==null
-    ? "Register: "+pitch.toFixed(1)+" Hz is a candidate estimate, not proof of singer identity."
-    : "Register: no reportable median pitch estimate.")
-
+    ? "Register: "+pitch.toFixed(1)+" Hz estimate; not proof of singer identity."
+    : "Register: no reportable median estimate.")
  ];
  for(const note of chartNotes){
   const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,5.2,C.muted,6.0);
@@ -2829,7 +2828,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
  // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
-  page.drawText(stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE · SIGNAL-BASED OBSERVATIONS",{x:left,y:registerBarY+1,size:4.2,font:fonts.bold,color:C.label});
+  page.drawText(stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE",{x:left,y:registerBarY+1,size:4.2,font:fonts.bold,color:C.label});
   page.drawRectangle({x:registerBarX,y:registerBarY,width:registerBarW,height:4,color:C.line});
   if(low!==null&&high!==null){
    const rangeStart=registerBarX+Math.max(0,Math.min(1,(low-70)/430))*registerBarW;
