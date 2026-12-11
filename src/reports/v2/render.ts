@@ -478,8 +478,12 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
    result=result.split("possible "+selected).join("provisional "+selected);
    result=result.split(selected+" · provisional").join(provisionalPhrase);
   }
-  result=result.replace(/Leading key candidate:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\s*;\\s*close alternative:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\.?\\s*No single key is assigned\\.?/gi,
-   selected?"Selected provisional key: "+selected+"; no confirmation is claimed.":"Key pending; no single key is assigned.");
+  const leadStart=result.indexOf("Leading key candidate:");
+  const noKeyEnd=leadStart>=0?result.indexOf("No single key is assigned",leadStart):-1;
+  if(leadStart>=0&&noKeyEnd>=0){
+   const end=noKeyEnd+"No single key is assigned".length;
+   result=result.slice(0,leadStart)+(selected?"Selected provisional key: "+selected+"; no confirmation is claimed.":"Key pending; no single key is assigned.")+result.slice(end);
+  }
   result=result.replace(/close alternative:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\.?/gi,"");
  }
  if(/^(?:Possible|Provisional):/i.test(key)){
@@ -493,6 +497,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/(?:the\s+)?tonal cent(?:er|re)\s+(?:is\s+)?(?:not confirmed|unconfirmed|unavailable|remains provisional)[^.]*\.?/gi,keySentence);
   result=result.replace(/provisional tonal cent(?:er|re) ambiguities/gi,phrase);
  }
+ result=result.replace(/Key reading: provisional ([A-G](?:#|b)?\s+(?:major|minor)) tonal centre(\s*\(\d+% window agreement\))?/gi,"Key reading: $1 · provisional$2");
  return result;
 }
 export function metricBlock(data:ReportV2Data,input:AuditReportInput):Block[]{
