@@ -122,6 +122,18 @@ describe("Page 3 arrangement evidence gate", () => {
     ];
     expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
   });
+
+  it("retains the full measured timeline when one neutral section sits between reportable musical roles", () => {
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 53.17, confidence: 0.747, status: "PROVISIONAL", provisional: true },
+      { label: "Section 2", startSeconds: 53.17, endSeconds: 68.68, confidence: 0.86, status: "PROVISIONAL", provisional: true },
+      { label: "Verse 1", startSeconds: 68.68, endSeconds: 94.22, confidence: 0.73, status: "PROVISIONAL", provisional: true },
+      { label: "Chorus 1", startSeconds: 112.52, endSeconds: 155.75, confidence: 0.73, status: "PROVISIONAL", provisional: true },
+    ];
+    const result = getReportableArrangementSequence(sections);
+    expect(result.map(section => section.label)).toEqual(["Intro", "Section 2", "Verse 1", "Chorus 1"]);
+    expect(result[1]).toMatchObject({ startSeconds: 53.17, endSeconds: 68.68 });
+  });
 });
 
 describe("Page 3 timestamp and transition ledger formatting", () => {
