@@ -1836,7 +1836,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
     expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
-    expect(arrangementLine).toContain("1 block remains unclassified.");
+    expect(arrangementLine).not.toContain("block remains unclassified.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
     expect(vocalLine).toContain("218.5 Hz");
