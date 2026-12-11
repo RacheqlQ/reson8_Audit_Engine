@@ -231,9 +231,14 @@ function isRecognizedArrangementLabel(label:string):boolean{
  return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|chorus(?:\s+\d+)?|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|solo|breakdown|drop|outro|ending|coda)$/i.test(label.trim());
 }
 function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
- return sections.length>=2&&sections.every(section=>
+ // One neutral or abstained interval must not erase the rest of a measured
+ // master timeline. Keep those boundaries in the sequence, but require at
+ // least two independently reportable musical roles before presenting it as
+ // a usable arrangement map.
+ const reportableRoles=sections.filter(section=>
   isRecognizedArrangementLabel(String(section.label??""))&&String(section.status??"").toUpperCase()!=="ABSTAINED"
  );
+ return sections.length>=2&&reportableRoles.length>=2;
 }
 export function getReportableArrangementSequence(values:unknown[]):Array<Record<string,unknown>>{
  const normalized=normalizeArrangementSections(values);
@@ -684,6 +689,13 @@ export type TransitionRetentionRow={
  beforeMean:number;afterMean:number;energyChange:number;retention:number|null;
  carriesEnergyToEnd:boolean;evidenceRef:string;ruleFired:string;status:"PROVISIONAL";
 };
+export function formatTransitionHoldStatus(
+ transition:Pick<TransitionRetentionRow,"retention"|"carriesEnergyToEnd">,
+ endRetention:number|null
+):"YES"|"NO"|"N/A"{
+ if(transition.retention===null||endRetention===null)return "N/A";
+ return transition.carriesEnergyToEnd?"YES":"NO";
+}
 export function calculateTransitionRetention(
  series:Array<{timeSeconds:number;energy:number}>,
  sections:Array<{label:string;startSeconds:number;endSeconds:number}>
@@ -974,9 +986,12 @@ export function buildTransitionEnergyContinuityLine(input:AuditReportInput):stri
  if(!model.original.available)return "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";
  const sections=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
  if(sections.length<2||!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
+ const endRetention=model.transitions.endRetention===null
+  ?"End-track retention: N/A (insufficient measured coverage in the final 20% or section means)."
+  :"End-track retention: "+model.transitions.endRetention.toFixed(2)+" (mean energy in the final 20% relative to the strongest section mean).";
  return carried.length
-  ?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean)."
-  :"Individual transitions may show strong local energy carry-through, but no sequence meets both the continuity and end-of-track criteria for a supported path.";
+  ?"Strongest energy-continuity transitions: "+carried.join(", ")+". "+endRetention
+  :"No transition met both the local continuity and end-of-track hold thresholds. "+endRetention;
 }
 
 export function formatProposedArrangementContourLabel(label:string):string{
@@ -1264,7 +1279,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const y=rowStart-index*8;
   if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:8,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" STRONG":retention<.75?" LOW":" MID");
-  const carry=item.carriesEnergyToEnd?"YES":"—";
+  const carry=formatTransitionHoldStatus(item,model.transitions.endRetention);
   const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
   const values=[
    [marker+item.id,0],[item.fromLabel+" -> "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
@@ -1273,7 +1288,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:4.5,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
  });
  const best=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
- const endText=model.transitions.endRetention===null?"End energy carry-through not calculated":("End energy carry-through "+model.transitions.endRetention.toFixed(2)+" (last 20% / highest section mean).");
+ const endText=model.transitions.endRetention===null?"End-track retention: N/A (insufficient measured coverage).":("End-track retention: "+model.transitions.endRetention.toFixed(2)+" (final 20% / strongest section mean).");
  const pathText=best.length?"Strongest energy-continuity transitions: "+best.join(", ")+".":"No transition met both provisional energy-continuity and end-of-track guide thresholds; no continuity path is shown.";
  const footerY=rowStart-Math.max(1,rows.length)*8-4;
  const footerLines=wrap(endText+" "+pathText,fonts.italic,4.7,width);
