@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2905,6 +2905,22 @@ describe("full-report cross-page consistency regressions", () => {
     ];
     expect(filterReleasePrioritiesForLifecycle(priorities, "POST_RELEASE"))
       .toEqual(["After identity and rights checks, prepare a source-checked catalogue reactivation pack"]);
+  });
+
+
+  it("uses canonical vocal-band coverage consistently instead of a conflicting legacy percentage", () => {
+    const input = {
+      sonicDna: {
+        vocalArrangementAnalysis: {
+          arrangementAnalysis: {
+            status: "INFERRED_PROVISIONAL",
+            vocalSummary: { coverageRatio: 0.994, intervals: [], medianRegisterHz: 178.7 },
+          },
+        },
+      },
+      vocalAndSectionPageData: { vocalPresencePct: 98.6 },
+    } as any;
+    expect(buildVocalActivityCoveragePct(input)).toBe(99.4);
   });
 
   it("keeps Days 31-60 in research and preparation when post-release approval gates remain open", () => {
