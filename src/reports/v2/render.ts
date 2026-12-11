@@ -2241,7 +2241,6 @@ export function buildSignalMeasurementTimestampLine(input: AuditReportInput): st
 
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
- const campaignIntelligence=buildArIntelligence(input);
  const campaignReady=isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
  const promotionPlan=campaignReady?rawPromotion:{
