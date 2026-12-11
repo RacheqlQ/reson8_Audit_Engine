@@ -584,7 +584,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  const key=keyConfirmed&&resolvedKey
   ?resolvedKey+" · CONFIRMED"
   :keyLabel==="Not measured"||keyLabel==="Not analysed"?keyLabel:keyLabel==="Not determined"||keyLabel==="Unavailable"?"tonal centre not measured":keyLabel;
- const presence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.vocalPresencePct)?vocal.vocalPresencePct:null;
+ const presence=hasMasterAudio?buildVocalActivityCoveragePct(input):null;
  const uncertainPresence=hasMasterAudio&&hasPersistedVocalCueEvidence(vocal)&&finite(vocal.uncertainPresencePct)?vocal.uncertainPresencePct:null;
  const mood=hasMasterAudio?arr(audio.moodTags).map(value=>str(value,"")).filter(Boolean).slice(0,2):[];
  const cue=intervals.length?"Use "+intervals.length+" confirmed-by-cue vocal-like interval(s) to place human-reviewed lyrical entries and hook focus.":uncertainPresence!==null&&uncertainPresence>0?"Vocal presence is uncertain in "+uncertainPresence.toFixed(1)+"% of windows; do not assign vocal-led sections without human listening.":presence===null?"Place lead-vocal entry and hook through human listening.":"No vocal-like windows were confirmed by the mixed-master cue gate; verify by listening.";
@@ -1996,6 +1996,15 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
  return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
 }
+export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
+ const analysis=mergedVocalArrangementSource(input),canonical=rec(analysis.arrangementAnalysis),summary=rec(canonical.vocalSummary);
+ if(typeof canonical.status==="string"){
+  return canonical.status!=="UNAVAILABLE"&&finite(summary.coverageRatio)
+   ?Math.max(0,Math.min(100,Number(summary.coverageRatio)*100)):null;
+ }
+ return hasPersistedVocalCueEvidence(analysis)&&finite(analysis.vocalPresencePct)
+  ?Math.max(0,Math.min(100,Number(analysis.vocalPresencePct))):null;
+}
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const parts:string[]=[];
  const arrangementSource=mergedVocalArrangementSource(input);
@@ -2589,7 +2598,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const intervals=hasCueEvidence?normalizeVocalPhrases(arr(analysis.vocalActivityIntervals??analysis.vocalIntervals),sections,.55):[];
   const uncertainIntervals=hasCueEvidence?normalizeVocalPhrases(arr(analysis.uncertainActivityIntervals),sections,.55):[];
   const duration=resolveArrangementTimelineDuration({declaredDuration:finite(audio.durationSeconds)?Number(audio.durationSeconds):null,energyPoints:buildVocalTimelineEnergyPoints(input),sections,intervals:[...bandProxyIntervals,...intervals,...uncertainIntervals],transitions});
-  const presence=hasCanonicalBandProxy?Math.max(0,Math.min(100,Number(canonicalVocalSummary.coverageRatio)*100)):hasCueEvidence&&finite(analysis.vocalPresencePct)?Math.max(0,Math.min(100,analysis.vocalPresencePct)):null;
+  const presence=buildVocalActivityCoveragePct(input);
   const canonicalRegister=finite(canonicalVocalSummary.medianRegisterHz)&&canonicalVocalSummary.medianRegisterHz>=70&&canonicalVocalSummary.medianRegisterHz<=500?canonicalVocalSummary.medianRegisterHz:null;
   const legacyRegister=finite(analysis.vocalMedianF0Hz)&&analysis.vocalMedianF0Hz>=70&&analysis.vocalMedianF0Hz<=500?analysis.vocalMedianF0Hz:null;
   const pitch=hasCanonicalModel?canonicalRegister:hasCueEvidence?legacyRegister:null,range=rec(analysis.vocalF0RangeHz);
@@ -2906,7 +2915,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  y-=keyMapHeight+12;
  const vocalHeight=drawVocalArrangementCard(page,y,fonts,input);
  y-=vocalHeight+10;
- const sonic=rec(input.sonicDna),vocal=rec(input.vocalAndSectionPageData??sonic.vocalArrangementAnalysis??sonic.vocalFeatures);
+ const sonic=rec(input.sonicDna);
  const evidence=rec(input.evidence),hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(sonic).length?sonic:null);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterLabel=dspOnly?"Not measured":"Not analysed";
