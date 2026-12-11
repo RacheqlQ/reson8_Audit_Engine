@@ -421,7 +421,10 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  if(tempoValue!==null&&tempoValue!==undefined&&finite(tempoValue))return tempoValue+" BPM";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · review pulse";
+ if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")const bpm=Number.isInteger(candidate)?String(candidate):candidate.toFixed(1);
+  const reasonCodes=Array.isArray(verdict.reason_codes)?verdict.reason_codes.filter((value):value is string=>typeof value==="string"):[];
+  const needsExplicitCandidateLabel=reasonCodes.includes("LOW_TRANSIENT_PROMINENCE")&&reasonCodes.includes("OCTAVE_METRICAL_AMBIGUITY");
+  return needsExplicitCandidateLabel?bpm+" BPM candidate tempo":bpm+" BPM · review pulse";
  return "Tempo pending";
 }
 export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
@@ -466,9 +469,14 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  }
  if(resolution.status==="PROVISIONAL"){
   const selected=resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode):"";
-  result=result.replace(/Leading key candidate:\s*[A-G](?:#|b)?\s+(?:major|minor)\s*;\s*close alternative:\s*[A-G](?:#|b)?\s+(?:major|minor)\.?\s*No single key is assigned\.?/gi,
+  if(selected){
+   const escapedSelected=selected.replace("#","\\#");
+   const selectedPattern=new RegExp("(?:possible|provisional)\\s+"+escapedSelected+"(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?|"+escapedSelected+"\\s*·\\s*provisional","gi");
+   result=result.replace(selectedPattern,"provisional "+selected+" tonal centre"+agreement);
+  }
+  result=result.replace(/Leading key candidate:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\s*;\\s*close alternative:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\.?\\s*No single key is assigned\\.?/gi,
    selected?"Selected provisional key: "+selected+"; no confirmation is claimed.":"Key pending; no single key is assigned.");
-  result=result.replace(/close alternative:\s*[A-G](?:#|b)?\s+(?:major|minor)\.?/gi,"");
+  result=result.replace(/close alternative:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\.?/gi,"");
  }
  if(/^(?:Possible|Provisional):/i.test(key)){
   const keyName=key.replace(/^(?:Possible|Provisional):\s*/i,"").trim();
@@ -1002,7 +1010,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const model=buildPage8EnergyContourModel(input);
  // The chart and its heading are both omitted when measured master energy is absent.
  if(!model.original.available||model.original.points.length<2)return 0;
- const x=M+32,width=W-2*M-64,originX=x+42,originY=top-260,scaleX=width-80,scaleY=62;
+ const x=M+32,width=W-2*M-64,originX=x+42,originY=top-300,scaleX=width-80,scaleY=62;
  // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
  const depthX=-28,depthY=84;
  const project=(progress:number,energy:number,depth:number)=>({
