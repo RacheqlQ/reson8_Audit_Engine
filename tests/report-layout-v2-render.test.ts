@@ -168,7 +168,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     }
   });
 
-  it("derives provisional T1..Tn transitions from section boundaries when diagnostics are missing", () => {
+  it("does not resurrect persisted transitions when the reportable section sequence is empty", () => {\n    const persisted = [{ id: "T1", timestampSeconds: 8, ...testTransitionEvidence }];\n    expect(normalizeTransitions(persisted, [])).toEqual([]);\n  });\n\n  it("derives provisional T1..Tn transitions from section boundaries when diagnostics are missing", () => {
     const sections = [
       { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
       { label: "Verse 1", startSeconds: 8, endSeconds: 42, ...testSectionEvidence },
