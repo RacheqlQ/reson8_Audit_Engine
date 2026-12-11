@@ -411,7 +411,8 @@ function windowConsensusSummary(value:unknown,_independent?:unknown):string|null
 export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAudio:boolean,canonicalTonalResolution?:Record<string,unknown>|null):Array<{label:string;value:string|null}> {
  const harmonicSource=s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?s.harmonicFeatures as Record<string,unknown>:{};
  const tonalResolution=canonicalTonalResolution??(harmonicSource.tonalResolution&&typeof harmonicSource.tonalResolution==="object"?harmonicSource.tonalResolution as Record<string,unknown>:s?.tonalResolution&&typeof s.tonalResolution==="object"?s.tonalResolution as Record<string,unknown>:{});
- const canonicalAudio=s?{...s,...(tonalResolution?{tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution}}:{}),...(tonalResolution?.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
+ const hasCanonicalTonalResolution=Boolean(tonalResolution&&Object.keys(tonalResolution).length>0);
+ const canonicalAudio=s?{...s,...(hasCanonicalTonalResolution?{tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution}}:{}),...(tonalResolution?.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
  const tempoReliable=hasAudio&&isReliableTempo(s);
  const keyReliable=hasAudio&&isReliableKey(canonicalAudio);
  const tuningOffsetReportable=hasAudio&&hasMultipleTuningWindows(s)&&typeof s?.keySegmentAgreement==="number"&&Number.isFinite(s.keySegmentAgreement)&&s.keySegmentAgreement<=0.2;
