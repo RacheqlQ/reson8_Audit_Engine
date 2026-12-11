@@ -444,9 +444,9 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   .replace(/\b(?:possible|provisional)\s+[A-G](?:#|b)?\s+(?:major|minor)(?:\s+tonal cent(?:er|re))?(?:\s*\(\d+% window agreement\))?/gi,"key not measured (DSP link only; no uploaded master audio)");
  let result=value;
  if(/review pulse/i.test(tempo)){
-  const bpm=tempo.replace(/\\s*·\\s*review pulse/i,"");
-  result=result.replace(/\\btempo(?: and confidence)? (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)[^.]*\\.?/gi,"Tempo reading: "+bpm+".");
-  result=result.replace(/\\b\\d+(?:\\.\\d+)?\\s*BPM\\s+(?:candidate tempo|candidate)\\b/gi,bpm);
+  const bpm=tempo.replace(/\s*·\s*review pulse/i,"");
+  result=result.replace(/\btempo(?: and confidence)? (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)[^.]*\.?/gi,"Measured tempo signal: "+tempo+".");
+  result=result.replace(/\b\d+(?:\.\d+)?\s*BPM\s+(?:candidate tempo|candidate)\b/gi,bpm);
  }
  if(key!=="Not measured"&&key!=="Key pending"){
   const keyPattern=/\\b(?:possible|provisional)\\s+([A-G](?:#|b)?\\s+(?:major|minor))(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?/gi;
