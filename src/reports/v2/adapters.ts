@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -110,6 +110,7 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       // but the renderer also requires explicit evidence metadata to retain a
       // section. Mark it provisional rather than dropping a measured interval.
       provisional: item.provisional !== false,
+      roleEvidenceComplete: !!nonEmpty(item.ruleFired) && !!nonEmpty(item.reason) && finite(item.confidence) && !!nonEmpty(item.status),
       ruleFired: nonEmpty(item.ruleFired) ?? "CANONICAL_MASTER_SECTION_BOUNDARY",
       reason: nonEmpty(item.reason) ?? "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
@@ -375,16 +376,23 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
     ? audioArrangement.sections : null;
-  // Prefer the canonical page-level arrangement result, then the persisted
-  // canonical analyzer result, then the page measured inferred sections.
-  // Generic sonicDna.structure is a compatibility fallback only: it must not
-  // replace richer source-derived role confidence/status with synthetic defaults.
+  // Prefer the canonical page projection and persisted canonical analyzer.
+  // Between compatibility candidates, choose the source with more complete
+  // role evidence; a bare legacy page timeline must not override a measured
+  // master structure, while a richer page analysis must not be discarded.
   // Reference-corpus timing is never considered as a source.
+  const roleEvidenceCount = (values: unknown): number => Array.isArray(values) ? values.filter(value => {
+    const item = record(value);
+    return !!nonEmpty(item?.ruleFired) && !!nonEmpty(item?.reason) && finite(item?.confidence) && !!nonEmpty(item?.status);
+  }).length : 0;
+  const preferPageInferred = roleEvidenceCount(pageInferredSections) > roleEvidenceCount(masterStructure);
+  const inferredCandidate = Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : [];
+  const masterCandidate = masterStructure ? [{ structure: masterStructure }] : [];
   const measuredCandidates: UnknownRecord[] = [
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
     ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
-    ...(Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : []),
-    ...(masterStructure ? [{ structure: masterStructure }] : []),
+    ...(preferPageInferred ? inferredCandidate : masterCandidate),
+    ...(preferPageInferred ? masterCandidate : inferredCandidate),
     ...(audio ? [audio] : []),
   ];
   const structure = measuredCandidates
