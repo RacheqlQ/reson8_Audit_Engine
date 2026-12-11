@@ -154,7 +154,7 @@ function clearReportViewer() {
 
 async function loadAuditReport(tier) {
   const entry = entries.find((item) => item.jobId === selectedId);
-  const token = privateKeyInput?.value.trim().replace(/\\s+/g, "").toLowerCase();
+  const token = privateKeyInput?.value.trim().replace(/\s+/g, "").toLowerCase();
   if (!entry) return;
   if (!token || !/^[0-9a-f]{64}$/.test(token)) {
     if (reportMessage) reportMessage.textContent = "Enter the 64-character private key issued for this audit.";
