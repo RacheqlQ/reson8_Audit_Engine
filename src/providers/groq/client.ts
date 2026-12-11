@@ -1566,6 +1566,18 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         }));
         throw new Error("AI capacity reached for now, please try again later", { cause: new Error("GROQ_DAILY_CAP_REACHED") });
       }
+      if (response.status === 429 && tokenReservation) {
+        // A provider-side 429 rejects this request before generation. Its
+        // estimate must not occupy our local rolling window while we wait for
+        // the provider's Retry-After/reset interval and then reserve the retry.
+        (providerName === "gemini" ? sharedGeminiTokenLimiter : sharedGroqTokenLimiter).release(tokenReservation);
+        console.info(JSON.stringify({
+          provider: providerName, event: "token_reservation_released",
+          group: groupName, reason: "provider_http_429",
+          releasedTokens: tokenReservation.tokens,
+        }));
+        tokenReservation = null;
+      }
       if (response.ok) break;
       const transient = response.status === 429 || response.status >= 500;
       // A Gemini 503 is a capacity signal, not a useful reason to spend several
