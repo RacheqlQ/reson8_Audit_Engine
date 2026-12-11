@@ -1955,10 +1955,30 @@ export function filterReleasePrioritiesForLifecycle(
  return priorities.filter(priority=>!historical.test(priority));
 }
 
+export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
+ const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
+ const intelligence=buildArIntelligence(input),marketing=intelligence.marketingContext;
+ const conflicts=arr(reconciliation.conflicts),releaseDifferences=arr(reconciliation.releaseContextDifferences);
+ const reconciledFields=new Set([...arr(reconciliation.reconciledFields),...arr(reconciliation.reconciledRecordingFields)].map(value=>String(value)));
+ const listeningReview=rec(evidence.humanListeningReview);
+ const listeningDecisions=arr(listeningReview.decisions);
+ const listeningReviewComplete=listeningReview.reviewer==="human_listener"
+  &&(listeningDecisions.length>0||(typeof listeningReview.overallNotes==="string"&&listeningReview.overallNotes.trim().length>0));
+ const releaseGates=["rightsClearanceVerified","deliveryConfirmed","releaseStatusVerified","masterApprovalVerified"];
+ const releaseReady=releaseGates.every(key=>evidence[key]===true);
+ return marketing.lifecycle==="POST_RELEASE"
+  &&marketing.identityConfidence==="MATCHED"
+  &&conflicts.length===0
+  &&releaseDifferences.length===0
+  &&buildReleaseDateStatus(input).verdict==="DETERMINED"
+  &&reconciledFields.has("genre")
+  &&releaseReady
+  &&listeningReviewComplete;
+}
+
 export function buildDays3160Plan(input:AuditReportInput):string{
  const marketing=buildArIntelligence(input).marketingContext;
- const actions=buildArIntelligence(input).smartActions;
- const campaignReady=Boolean(actions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+ const campaignReady=isPostReleaseCampaignReady(input);
  const assessment=rec(input.assessment),execution=rec(assessment.executionPlan);
  if(marketing.lifecycle==="POST_RELEASE"&&!campaignReady){
   return "Post-release gate closure: reconcile the recording identity and release version; confirm master and publishing rights, corroborate the genre lane, and complete the human listening review. Prepare the artist biography, EPK, visual brief and campaign assets as internal drafts only. Keep curator pitching, creator cutdowns, publishing and paid activation on hold. Record the evidence, owner and go / hold decision before any external activity.";
@@ -1972,8 +1992,7 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
   if(status.verdict==="DETERMINED")return "PRE-RELEASE PLAN — Target release date: "+status.date+". Confirm current distributor status before scheduling the campaign.";
   return "PRE-RELEASE PLAN — Prepare distributor delivery, metadata, rights documentation, artwork, credits and eligible DSP/editorial pitches. Confirm the release date with the distributor before scheduling the campaign.";
  }
- const campaignActions=buildArIntelligence(input).smartActions;
- const campaignReady=Boolean(campaignActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+ const campaignReady=isPostReleaseCampaignReady(input);
  if(!campaignReady)return "POST-RELEASE REVIEW — Confirm the recording version and release date against distributor and music-platform records; keep the campaign baseline and curator follow-up on hold until recording identity, rights, genre lane and human-listening gates are cleared.";
  return status.verdict==="DETERMINED"
   ? "POST-RELEASE PLAN — Release date: "+status.date+". "+marketing.nextGate
@@ -1986,8 +2005,7 @@ export function buildDays6190Plan(input: AuditReportInput): string {
   const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date supplied by the distributor";
   return "Pre-release launch readiness, anchored to "+anchor+": finalize distributor delivery and metadata; confirm rights, ownership, approved master, artwork, credits and platform delivery specifications; complete eligible DSP/editorial pitch submissions within published deadlines; coordinate approved EPK, creator and short-form assets for release week; document delivery receipts and pitch outcomes; schedule the post-release baseline only after the release is live, and do not invent catalogue availability or performance.";
  }
- const campaignActions=buildArIntelligence(input).smartActions;
- const campaignReady=Boolean(campaignActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+ const campaignReady=isPostReleaseCampaignReady(input);
  if(!campaignReady)return "Post-release hold: resolve the ISRC, UPC and source-backed metadata fields; keep curator pitching, creator cutdowns, hook-led content and campaign activation in research/preparation until recording identity, release-version mapping, rights, genre/curator-lane corroboration and human listening review are complete. Record the go/hold decision, owner, source evidence and remaining blockers by day 90; do not report campaign outcomes before approval.";
  const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date and recording version supplied by the distributor";
  return "Post-release catalog momentum, anchored to "+anchor+": review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around listener-reviewed hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
@@ -2223,8 +2241,8 @@ export function buildSignalMeasurementTimestampLine(input: AuditReportInput): st
 
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
- const campaignIntelligence=buildArIntelligence(input),campaignActions=campaignIntelligence.smartActions;
- const campaignReady=Boolean(campaignActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+ const campaignIntelligence=buildArIntelligence(input);
+ const campaignReady=isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
  const promotionPlan=campaignReady?rawPromotion:{
   ...rawPromotion,
