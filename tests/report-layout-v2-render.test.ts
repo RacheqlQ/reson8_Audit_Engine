@@ -2290,13 +2290,22 @@ describe("v2 PDF renderer with verbose assessment context", () => {
 
 describe("page 8 no-energy fallback", () => {
   it("keeps the page useful without inventing a master-energy contour", async () => {
-    const input = {
-      auditId: "page8-no-energy",
-      evidence: { artist: "Test Artist", title: "Test Track", sourceCombination: "audio_only" },
-      sonicDna: { durationSeconds: 180, audioSource: "uploaded_master" },
-      vocalAndSectionPageData: {},
-      assessment: {},
-    } as any;
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {};
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) {
+      delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+      delete input.sonicDna.vocalArrangementAnalysis.inferredSections;
+    }
+    if (input.sonicDna.vocalFeatures) {
+      delete input.sonicDna.vocalFeatures.energyOverTime;
+      delete input.sonicDna.vocalFeatures.inferredSections;
+    }
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.suggested.sections).toEqual([]);
     const pdf = await generateAuditReportV2(input, "full");
     const document = await PDFDocument.load(pdf);
     expect(document.getPageCount()).toBe(11);
