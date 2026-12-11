@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails.js";
-import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
+import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter, sharedGeminiTokenLimiter, shouldReleaseRejectedRequestReservation } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
@@ -1487,6 +1487,19 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         throw error;
       }
       const errorBody = response.ok ? "" : await response.clone().text().catch(() => "");
+      // A rejected request (notably 429/503 capacity responses) did not enter
+      // generation. Release its conservative TPM reservation immediately so a
+      // retry or fallback section does not wait a full rolling minute for tokens
+      // that the provider never consumed. Keep reservations for ambiguous 5xx
+      // failures and network timeouts, where provider-side processing is unknown.
+      if (!response.ok && tokenReservation && shouldReleaseRejectedRequestReservation(response.status)) {
+        (providerName === "gemini" ? sharedGeminiTokenLimiter : sharedGroqTokenLimiter).release(tokenReservation);
+        console.info(JSON.stringify({
+          provider: providerName, event: "token_reservation_released",
+          group: groupName, status: response.status, reason: "provider_request_rejected",
+        }));
+        tokenReservation = null;
+      }
       if (providerName === "groq") {
         // Groq rate limits are organization-wide. Record the provider's live
         // headers so production can verify the configured budget against the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SharedTokenPerMinuteLimiter } from "../src/providers/token-per-minute-limiter.js";
+import { SharedTokenPerMinuteLimiter, shouldReleaseRejectedRequestReservation } from "../src/providers/token-per-minute-limiter.js";
 
 describe("SharedTokenPerMinuteLimiter", () => {
   it("serializes reservations across callers within one rolling minute", async () => {
@@ -21,6 +21,13 @@ describe("SharedTokenPerMinuteLimiter", () => {
     limiter.release(failedRequest);
     await limiter.acquire(8, sleep);
     expect(waits).toEqual([]);
+  });
+
+  it("classifies pre-generation provider rejections for reservation release without releasing uncertain server failures", () => {
+    expect(shouldReleaseRejectedRequestReservation(400)).toBe(true);
+    expect(shouldReleaseRejectedRequestReservation(429)).toBe(true);
+    expect(shouldReleaseRejectedRequestReservation(503)).toBe(true);
+    expect(shouldReleaseRejectedRequestReservation(500)).toBe(false);
   });
 
   it("rejects a single request larger than the configured shared budget", async () => {
