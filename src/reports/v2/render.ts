@@ -1318,7 +1318,7 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const canonicalTempo=canonicalData.tempo;
  const confirmed=finite(rec(canonicalTempo).value);
  const coverTempoLabel=buildCoverTempoLabel(canonicalData,input);
- const coverCandidateMatch=coverTempoLabel.match(/^(\d+(?:\.\d+)?) BPM · review pulse$/);
+ const coverCandidateMatch=coverTempoLabel.match(/^(\d+(?:\.\d+)?) BPM(?: · review pulse| candidate tempo)$/);
  const candidate=confirmed?Number(rec(canonicalTempo).value):coverCandidateMatch?Number(coverCandidateMatch[1]):null;
  const lines:string[]=[];
  if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
