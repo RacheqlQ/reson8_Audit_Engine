@@ -435,7 +435,8 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  const tempo=buildCoverTempoLabel(data,input),key=buildCoverKeyLabel(input,data);
  const resolution=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution);
  const agreement=finite(resolution.windowAgreement)?" ("+(Number(resolution.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
- if(!hasAudio&&!dspOnly)return value;
+ const hasCanonicalTonalResolution=resolution.status==="CONFIRMED"||resolution.status==="PROVISIONAL";
+ if(!hasAudio&&!dspOnly&&!hasCanonicalTonalResolution)return value;
  if(!hasAudio&&dspOnly)return value
   .replace(/tempo (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)/gi,"tempo not measured (DSP link only; no uploaded master audio)")
   .replace(/(?:song )?key (?:is )?(?:not confirmed|unconfirmed|unavailable)/gi,"key not measured (DSP link only; no uploaded master audio)")
