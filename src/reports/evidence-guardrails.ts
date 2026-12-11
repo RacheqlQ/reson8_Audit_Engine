@@ -61,7 +61,7 @@ export function hasReportableKeyCandidates(value: Record<string, unknown> | null
   if (!value) return false;
   const harmonic = value.harmonicFeatures && typeof value.harmonicFeatures === "object"
     ? value.harmonicFeatures as Record<string, unknown> : null;
-  const resolutionValue = harmonic?.tonalResolution ?? value.tonalResolution;
+  const resolutionValue = value.tonalResolution ?? harmonic?.tonalResolution;
   const resolution = resolutionValue && typeof resolutionValue === "object"
     ? resolutionValue as Record<string, unknown> : null;
   if (resolution && (resolution.status === "CONFIRMED" || resolution.status === "PROVISIONAL")) {
@@ -86,7 +86,7 @@ export function isReliableKey(value: Record<string, unknown> | null | undefined)
   if (!value) return false;
   const harmonic = value.harmonicFeatures && typeof value.harmonicFeatures === "object"
     ? value.harmonicFeatures as Record<string, unknown> : null;
-  const resolutionValue = harmonic?.tonalResolution ?? value.tonalResolution;
+  const resolutionValue = value.tonalResolution ?? harmonic?.tonalResolution;
   const resolution = resolutionValue && typeof resolutionValue === "object"
     ? resolutionValue as Record<string, unknown> : null;
   const key = value.key;
