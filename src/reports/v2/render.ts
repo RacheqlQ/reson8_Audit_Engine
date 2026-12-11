@@ -1503,10 +1503,11 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
  return intelligence.answers.map((item,index) => {
   let answer=item.answer.replace(/\s+/g," ").trim();
   if(index===0){
-   const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures);
-   const tempo=finite(audio.tempoCandidateBpm)&&audio.tempoCandidateBpm>=40&&audio.tempoCandidateBpm<=220&&Number(audio.tempoConfidence??rhythm.confidence??1)>0?Number(audio.tempoCandidateBpm)+" BPM candidate tempo":null;
-   const resolution=rec(input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
-   const key=resolution.tonic&&resolution.mode&&["PROVISIONAL","POSSIBLE","CANDIDATE"].includes(String(resolution.status??"").toUpperCase())?"provisional "+resolution.tonic+" "+resolution.mode+" tonal centre ("+(Number(resolution.windowAgreement??audio.keySegmentAgreement??0)*100).toFixed(0)+"% window agreement)":null;
+   const audio=rec(input.sonicDna),canonical=adaptReportV2(input);
+   const tempoLabel=buildCoverTempoLabel(canonical,input);
+   const tempo=tempoLabel==="Tempo pending"||tempoLabel==="Not measured"?null:tempoLabel;
+   const keyLabel=buildCoverKeyLabel(input,canonical);
+   const key=keyLabel==="Key pending"||keyLabel==="Unavailable"||keyLabel==="Not measured"?null:keyLabel;
    const candidates=[tempo,key].filter(Boolean);
    if(candidates.length){
     answer=answer
