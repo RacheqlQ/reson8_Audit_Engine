@@ -337,6 +337,7 @@ describe("uploaded master provenance in reports", () => {
       ],
       calibratedPredictions: [], provisionalPredictions: [], externalRecords: [], strategicSynthesis: [], pipelineDiagnostics: [],
     };
+    input.sonicDna = { ...input.sonicDna, tempoConfidence: 0.6, rhythmFeatures: { independentEstimator: { bpm: 93.8, score: 0.21 } } };
     const report = reportText(input);
     expect(report).toContain("SOURCE FILE: Bend Et.mp3");
     expect(report).not.toContain("private/jobs/job-secret");
@@ -344,9 +345,51 @@ describe("uploaded master provenance in reports", () => {
     expect(report).toContain("method: PCM RMS signal measurement");
     expect(report).toContain("method: spectral-centroid analysis");
     expect(report).toContain("method: signal-analysis method (technical identifier withheld)");
-    const rows = sonicDashboardRowsForReport(input.sonicDna, true);
+    const rows = sonicDashboardRowsForReport(input.sonicDna, true, input.tonalResolution);
     expect(rows.find((row) => row.label === "TEMPO CANDIDATE BPM")?.value).toBeNull();
     expect(rows.find((row) => row.label === "ALTERNATIVE PULSE READINGS")?.value).toBeNull();
     expect(rows.find((row) => row.label === "KEY / MODE CANDIDATES")?.value).toBe("A minor; C major");
+  });
+
+  it("uses the confirmed voting-matrix tempo and explicit tonal resolution over stale compatibility fields", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: 118,
+      tempoConfidence: 0.9,
+      key: "E",
+      mode: "minor",
+      keyConfidence: 0.9,
+      keySegmentAgreement: 0.9,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        tempoVerdict: { confirmation_status: "CONFIRMED", primary_candidate_bpm: 120, prominence_score: 0.92 },
+      },
+      harmonicFeatures: { tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor" } },
+    };
+    const rows = sonicDashboardRowsForReport(input.sonicDna, true, { status: "CONFIRMED", tonic: "B", mode: "minor" });
+    expect(rows.find((row) => row.label === "TEMPO BPM")?.value).toBe("120.0");
+    expect(rows.find((row) => row.label === "KEY / MODE")?.value).toBe("B minor");
+  });
+
+  it("uses the confirmed voting-matrix tempo and explicit tonal resolution over stale compatibility fields", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: 118,
+      tempoConfidence: 0.9,
+      key: "E",
+      mode: "minor",
+      keyConfidence: 0.9,
+      keySegmentAgreement: 0.9,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        tempoVerdict: { confirmation_status: "CONFIRMED", primary_candidate_bpm: 120, prominence_score: 0.92 },
+      },
+      harmonicFeatures: { tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor" } },
+    };
+    const rows = sonicDashboardRowsForReport(input.sonicDna, true, { status: "CONFIRMED", tonic: "B", mode: "minor" });
+    expect(rows.find((row) => row.label === "TEMPO BPM")?.value).toBe("120.0");
+    expect(rows.find((row) => row.label === "KEY / MODE")?.value).toBe("B minor");
   });
 });

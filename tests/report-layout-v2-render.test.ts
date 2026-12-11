@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -104,6 +104,26 @@ describe("cover and identity reconciliation consistency", () => {
   });
 });
 
+describe("Page 3 arrangement evidence gate", () => {
+  it("withholds a song-form timeline when every measured interval has an abstained role", () => {
+    const sections = [
+      { label: "Section 1", startSeconds: 0, endSeconds: 8, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
+      { label: "Section 2", startSeconds: 8, endSeconds: 16, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
+      { label: "Section 3", startSeconds: 16, endSeconds: 24, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
+    ];
+    expect(getReportableArrangementSequence(sections)).toEqual([]);
+  });
+
+  it("retains a complete sequence when every musical role clears the reporting gate", () => {
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 8, confidence: 0.72, status: "PROVISIONAL", provisional: true },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 16, confidence: 0.68, status: "PROVISIONAL", provisional: true },
+      { label: "Chorus 1", startSeconds: 16, endSeconds: 24, confidence: 0.75, status: "PROVISIONAL", provisional: true },
+    ];
+    expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
+  });
+});
+
 describe("Page 3 timestamp and transition ledger formatting", () => {
   it("formats every timeline timestamp as mm:ss", () => {
     expect(formatSnapshotTime(2)).toBe("0:02");
@@ -146,6 +166,11 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
         if (rows[i] === rows[j]) expect(Math.abs([0, 5, 10, 15, 20, 25, 30, 35][i]! - [0, 5, 10, 15, 20, 25, 30, 35][j]!)).toBeGreaterThanOrEqual(14);
       }
     }
+  });
+
+  it("does not resurrect persisted transitions when the reportable section sequence is empty", () => {
+    const persisted = [{ id: "T1", timestampSeconds: 8, ...testTransitionEvidence }];
+    expect(normalizeTransitions(persisted, [])).toEqual([]);
   });
 
   it("derives provisional T1..Tn transitions from section boundaries when diagnostics are missing", () => {
@@ -398,6 +423,23 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
+  it("uses the confirmed tempo matrix value on Page 8 instead of a stale candidate value", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: 120,
+      tempoCandidateBpm: 93,
+      tempoConfidence: 0.92,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        tempoVerdict: { confirmation_status: "CONFIRMED", primary_candidate_bpm: 120, prominence_score: 0.92 },
+      },
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.summary).toContain("120 BPM confirmed");
+    expect(model.summary).not.toContain("93 BPM candidate");
+  });
+
   it("uses the canonical tonal resolution for Page 8 instead of stale compatibility key fields", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.tonalResolution = {
@@ -624,7 +666,7 @@ describe("evidence-led proposed arrangement contour", () => {
 
   it("proposes bounded chorus lifts from measured section transitions without reordering sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    const levels = [-26, -20, -20.1, -20.2, -20.25, -20.3, -22];
+    const levels = [-26, -20, -20.1, -20.2, -20.25, -19.8, -21, -22];
     input.sonicDna = {
       ...input.sonicDna,
       durationSeconds: 30,
@@ -642,7 +684,8 @@ describe("evidence-led proposed arrangement contour", () => {
         { label: "Chorus 1", startSeconds: 8, endSeconds: 12, ...testSectionEvidence },
         { label: "Verse 2", startSeconds: 12, endSeconds: 16, ...testSectionEvidence },
         { label: "Chorus 2", startSeconds: 16, endSeconds: 20, ...testSectionEvidence },
-        { label: "Final Chorus", startSeconds: 20, endSeconds: 26, ...testSectionEvidence },
+        { label: "Bridge", startSeconds: 20, endSeconds: 22, ...testSectionEvidence },
+        { label: "Final Chorus", startSeconds: 22, endSeconds: 26, ...testSectionEvidence },
         { label: "Outro", startSeconds: 26, endSeconds: 30, ...testSectionEvidence },
       ],
       vocalActivityIntervals: [],
@@ -652,7 +695,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Bridge", "Final Chorus", "Outro",
     ]);
     const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
     const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
@@ -827,7 +870,7 @@ describe("Phillo signal and cover rendering regressions", () => {
   });
 
 
-  it("keeps the signed integrated loudness and normalized arrangement copy", () => {
+  it("keeps signed loudness and abstains on weak arrangement roles", () => {
     const input = structuredClone(philloAuditInput) as any;
     const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
@@ -835,8 +878,12 @@ describe("Phillo signal and cover rendering regressions", () => {
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => /KEY/.test(block.label))?.value ?? "";
     expect(keyValue).toBe("F# major · provisional");
+    expect(input.vocalAndSectionPageData.inferredSections.every((section: any) =>
+      section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
+    )).toBe(true);
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
-    expect(positioning).toContain("Normalized macro arrangement");
+    expect(positioning).toContain("No provisional macro arrangement blocks are available");
+    expect(positioning).not.toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
@@ -950,6 +997,14 @@ describe("cross-section tempo and key consistency", () => {
     );
     expect(executive).toContain("provisional F# major tonal centre (50% window agreement)");
     expect(executive).not.toContain("possible F# major tonal centre");
+  });
+
+  it("uses the canonical candidate tempo and key in the Page 8 arrangement context", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.summary).toContain("100 BPM candidate tempo");
+    expect(model.summary).toContain("F# major candidate");
+    expect(model.summary).not.toContain("tempo not established");
   });
 });
 
@@ -1504,24 +1559,48 @@ describe("v2 cover tempo label", () => {
 });
 
 describe("v2 detector diagnostics", () => {
-  it("renders plain-language provisional tempo readings and abstention", () => {
+  it("does not promote legacy detector candidates into the canonical tempo diagnostic", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.sonicDna = { ...input.sonicDna, rhythmFeatures: {
+    input.sonicDna = { ...input.sonicDna, bpm: null, tempoCandidateBpm: null, tempoConfidence: 0, rhythmFeatures: {
       method: "high_frequency_transient_autocorrelation",
       candidateScores: [{ bpm: 96, score: 0.8123 }, { bpm: 192, score: 0.4012 }],
+      candidateBpms: [96, 192],
       confidence: 0.7134, alternateTempo: 192, beatGridStatus: "tentative",
       beatTimesSeconds: [0.1, 0.72, 1.35], windowConsensus: { winner: "96", windowCount: 4, observedAgreement: 0.75 },
       independentEstimator: { bpm: 95.8, score: 0.6234 },
       abstentionReason: "Window stability did not meet the reporting gate."
     }};
     const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Candidate tempo readings: 96 BPM; 192 BPM.");
+    expect(lines).toContain("A stable tempo reading could not be established from the recording.");
+    expect(lines).not.toContain("96 BPM");
+    expect(lines).not.toContain("192 BPM");
     expect(lines).not.toMatch(/confidence|score|probability|detector/i);
     expect(lines).toContain("The pulse is consistent across the analysed sections.");
     expect(lines).not.toContain("observed agreement");
-    expect(lines).toContain("The pulse is not stable enough to set release metadata.");
-    expect(lines).not.toContain("Window stability did not meet the reporting gate");
     expect(lines).not.toMatch(/calibrated|Goertzel|harmonic|FFT/i);
+  });
+
+  it("keeps Page 10 tempo copy on the canonical voting-matrix candidate when legacy candidate arrays disagree", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = { ...input.sonicDna, bpm: null, tempoCandidateBpm: 40, tempoConfidence: 0.1466, rhythmFeatures: {
+      method: "canonical_tempo_voting_matrix",
+      candidateBpms: [40, 49, 50, 51],
+      candidateScores: [{ bpm: 40, score: 0.91 }, { bpm: 49, score: 0.82 }, { bpm: 50, score: 0.79 }, { bpm: 51, score: 0.76 }],
+      confidence: 0.1466,
+      tempoVerdict: {
+        confirmation_status: "CANDIDATE",
+        primary_candidate_bpm: 100,
+        prominence_score: 0.1466,
+        explanation: "Transient prominence is below the confirmation threshold."
+      }
+    }};
+    const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
+    expect(lines).toContain("Tempo candidate: 100 BPM;");
+    expect(lines).not.toContain("Candidate tempo readings:");
+    expect(lines).not.toContain("40 BPM");
+    expect(lines).not.toContain("49 BPM");
+    expect(lines).not.toContain("50 BPM");
+    expect(lines).not.toContain("51 BPM");
   });
 
   it("renders plain-language song-key possibilities and abstention", () => {
@@ -1782,6 +1861,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
     expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
+    expect(arrangementLine).not.toContain("block remains unclassified.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
     expect(vocalLine).toContain("218.5 Hz");
@@ -2233,6 +2313,30 @@ describe("v2 PDF renderer with verbose assessment context", () => {
 });
 
 
+describe("page 8 no-energy fallback", () => {
+  it("keeps the page useful without inventing a master-energy contour", async () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {};
+    delete input.sonicDna.energyOverTime;
+    delete input.sonicDna.energySeries;
+    delete input.sonicDna.loudnessTimeSeries;
+    if (input.sonicDna.vocalArrangementAnalysis) {
+      delete input.sonicDna.vocalArrangementAnalysis.energyOverTime;
+      delete input.sonicDna.vocalArrangementAnalysis.inferredSections;
+    }
+    if (input.sonicDna.vocalFeatures) {
+      delete input.sonicDna.vocalFeatures.energyOverTime;
+      delete input.sonicDna.vocalFeatures.inferredSections;
+    }
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(false);
+    expect(model.suggested.sections).toEqual([]);
+    const pdf = await generateAuditReportV2(input, "full");
+    const document = await PDFDocument.load(pdf);
+    expect(document.getPageCount()).toBe(11);
+  });
+});
+
 describe("reference-matched arrangement palette", () => {
   it("assigns stable colors to the full reference role legend", () => {
     expect([
@@ -2615,14 +2719,14 @@ describe("Human Nature report correction regressions", () => {
 
   it("merges adjacent split verse blocks instead of inventing a fourth verse", () => {
     const sections = normalizeArrangementSections([
-      { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
-      { label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true },
-      { label: "Chorus 1", startSeconds: 20, endSeconds: 30, provisional: true },
-      { label: "Verse 2", startSeconds: 30, endSeconds: 40, provisional: true },
-      { label: "Chorus 2", startSeconds: 40, endSeconds: 50, provisional: true },
-      { label: "Verse 3", startSeconds: 50, endSeconds: 60, provisional: true },
-      { label: "Verse 4", startSeconds: 60, endSeconds: 70, provisional: true },
-      { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true },
+      { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 1", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 30, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 2", startSeconds: 40, endSeconds: 50, provisional: true, ...testSectionEvidence },
+      { label: "Verse 3", startSeconds: 50, endSeconds: 60, provisional: true, ...testSectionEvidence },
+      { label: "Verse 4", startSeconds: 60, endSeconds: 70, provisional: true, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Bridge",
@@ -2763,7 +2867,8 @@ describe("Human Nature A&R report regressions", () => {
   it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature" };
-    input.sonicDna = { ...input.sonicDna, durationSeconds: 240,
+    input.vocalAndSectionPageData = {};
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 240, vocalArrangementAnalysis: undefined,
       structure: [{ label: "Intro", startSeconds: 0, endSeconds: 14, ...testSectionEvidence },
         { label: "Verse 1", startSeconds: 14, endSeconds: 48, ...testSectionEvidence },
         { label: "Chorus 1", startSeconds: 48, endSeconds: 68, ...testSectionEvidence }] };

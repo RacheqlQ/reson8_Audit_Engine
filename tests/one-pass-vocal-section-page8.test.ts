@@ -7,12 +7,26 @@ import {
   projectEnergySurface,
   calculateTransitionRetention,
   getProposedArrangementContourStyle,
+  getReadableAxisLabelPlacement,
   PAGE8_CONTOUR_PALETTE,
 } from "../src/reports/v2/render.js";
 import { classifyVocalCueFamilies, estimateVibratoFrequency, refineRepeatedSectionBoundaries, computeArrangementPerturbationAgreement, smoothVocalStates, refineVocalPhrases } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 
 describe("Page 8 measured/proposed energy contract", () => {
+  it("keeps the section-order axis label readable without moving its centre off the axis", () => {
+    const x=100,y=200,axisX=-28,axisY=84,textWidth=60;
+    const placement=getReadableAxisLabelPlacement(x,y,axisX,axisY,textWidth);
+    const originalAngle=Math.atan2(axisY,axisX);
+    const readableAngle=placement.rotation*Math.PI/180;
+    const originalCenter={x:x+Math.cos(originalAngle)*textWidth/2,y:y+Math.sin(originalAngle)*textWidth/2};
+    const readableCenter={x:placement.x+Math.cos(readableAngle)*textWidth/2,y:placement.y+Math.sin(readableAngle)*textWidth/2};
+    expect(placement.rotation).toBeGreaterThan(-90);
+    expect(placement.rotation).toBeLessThan(90);
+    expect(readableCenter.x).toBeCloseTo(originalCenter.x,6);
+    expect(readableCenter.y).toBeCloseTo(originalCenter.y,6);
+  });
+
   it("uses distinct cool-blue measured and violet proposed terrain colors", () => {
     expect(PAGE8_CONTOUR_PALETTE.measured).not.toEqual(PAGE8_CONTOUR_PALETTE.proposed);
     expect(PAGE8_CONTOUR_PALETTE.measured[2]).toBeGreaterThan(PAGE8_CONTOUR_PALETTE.measured[0]);
@@ -23,8 +37,9 @@ describe("Page 8 measured/proposed energy contract", () => {
 
   it("uses a premium, clearly differentiated 3D surface presentation without changing the measured data contract", () => {
     const style = getProposedArrangementContourStyle();
-    expect(style.meshSamples).toBeGreaterThanOrEqual(120);
-    expect(style.depthRows).toBeGreaterThanOrEqual(6);
+    expect(style.meshSamples).toBeGreaterThanOrEqual(180);
+    expect(style.depthRows).toBeGreaterThanOrEqual(9);
+    expect(style.chartHeight).toBeGreaterThanOrEqual(60);
     expect(style.measuredSurfaceOpacity).toBeGreaterThanOrEqual(.38);
     expect(style.measuredSurfaceOpacity).toBeLessThan(style.suggestedSurfaceOpacity);
     expect(style.suggestedSurfaceOpacity).toBeGreaterThanOrEqual(.76);

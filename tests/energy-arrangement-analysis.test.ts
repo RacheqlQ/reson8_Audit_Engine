@@ -60,9 +60,9 @@ describe("energy-first arrangement analysis", () => {
     expect(referenceBoundaryAffinity(0.5, [])).toBe(0);
   });
 
-  it("does not split short repeated loops below the six-second minimum", () => {
-    const windows = windowsForTrack(24, [-24, -18, -24, -18], 6).map(window => {
-      const pattern = Math.floor(window.startSeconds / 6) % 2;
+  it("preserves distinct twelve-second repeated-loop boundaries", () => {
+    const windows = windowsForTrack(48, [-24, -18, -24, -18], 12).map(window => {
+      const pattern = Math.floor(window.startSeconds / 12) % 2;
       return {
         ...window,
         lowBandRatio: pattern === 0 ? .12 : .32,
@@ -77,7 +77,7 @@ describe("energy-first arrangement analysis", () => {
     expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections.length).toBeLessThanOrEqual(4);
-    expect(result.sections.every(section => section.durationSec >= 6)).toBe(true);
+    expect(result.sections.every(section => section.durationSec >= 12)).toBe(true);
   });
 
   it("labels a repeated instrumental energy arc without relying on vocal activity", () => {
@@ -97,11 +97,14 @@ describe("energy-first arrangement analysis", () => {
     });
     const result = analyzeEnergyFirstArrangement(windows, 72, []);
     const roles = result.sections.map(section => section.role);
-    expect(roles[0]).toBe("Intro");
-    expect(roles).toContain("Verse");
-    expect(roles).toContain("Chorus");
-    expect(roles[roles.length - 2]).toBe("Final Chorus");
-    expect(roles[roles.length - 1]).toBe("Outro");
+    // Measured boundaries may remain useful even when the energy/recurrence
+    // pattern cannot support a confident musical function. Weak role scores
+    // must abstain rather than render generic 55–66% guesses as song form.
+    expect(result.sections.every(section =>
+      section.role === "Section" ? section.confidence === 0.25 && section.status === "ABSTAINED"
+        : section.confidence >= 0.63 && section.status === "PROVISIONAL"
+    )).toBe(true);
+    expect(roles).toContain("Section");
     const labels = result.sections.map(section => section.displayLabel);
     expect(new Set(labels).size).toBe(labels.length);
   });
@@ -109,7 +112,7 @@ describe("energy-first arrangement analysis", () => {
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
     const flat = windowsForTrack(30, Array(3).fill(-18));
     const result = analyzeEnergyFirstArrangement(flat, 30, []);
-    expect(result.status).toBe("ABSTAINED");
+    expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections).toHaveLength(1);
     expect(result.sections[0]).toMatchObject({ label: "Section 1", confidence: 0.25, status: "ABSTAINED" });
     expect(result.sections[0]?.vocalLikeCoverage).toBe(result.vocalSummary.coverageRatio);
@@ -119,7 +122,7 @@ describe("energy-first arrangement analysis", () => {
   it("deliberately abstains on tracks shorter than twelve seconds", () => {
     const short = windowsForTrack(10, [-25]);
     const result = analyzeEnergyFirstArrangement(short, 10, []);
-    expect(result.status).toBe("ABSTAINED");
+    expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections[0]?.confidence).toBe(0.25);
   });
 
@@ -140,6 +143,11 @@ describe("energy-first arrangement analysis", () => {
     );
     expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.provenanceLabel).toBe("INFERRED - PROVISIONAL LABELS");
+    expect(result.sections.every(section =>
+      section.role === "Section"
+        ? section.confidence === 0.25 && section.status === "ABSTAINED"
+        : section.confidence >= 0.63 && section.status === "PROVISIONAL"
+    )).toBe(true);
     expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false });
     expect(result.durationSec).toBe(72);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);

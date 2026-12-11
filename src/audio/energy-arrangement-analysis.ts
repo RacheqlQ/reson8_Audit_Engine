@@ -66,7 +66,7 @@ export interface EnergyArrangementResult {
   referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
-const MIN_SECTION_SECONDS = 6;
+const MIN_SECTION_SECONDS = 12;
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const median = (values: number[]) => {
@@ -168,7 +168,9 @@ function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWi
     reason: "Flat/degenerate energy profile or duration below 12 seconds; musical role deliberately withheld."
   };
   return {
-    status: "ABSTAINED", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: duration, dynamicRangeDb,
+    // The measured full-track interval is still a provisional arrangement result;
+    // only its musical role is abstained. Keep the two statuses distinct.
+    status: "INFERRED_PROVISIONAL", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: duration, dynamicRangeDb,
     sections: [section], transitions: [], vocalSummary, contourPoints: [],
   };
 }
@@ -345,7 +347,7 @@ export function analyzeEnergyFirstArrangement(
     novelty[index] = measuredNovelty * (1 + referenceBoundaryBoost * boundaryAffinity);
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
-  const threshold = Math.max(novMedian + 1.8 * novMad, quantile(novelty, .82));
+  const threshold = Math.max(novMedian + 2.2 * novMad, quantile(novelty, .90));
   for (let index = radius; index < windows.length - radius; index++) {
     if (novelty[index]! < threshold || novelty[index]! < novelty[index - 1]! || novelty[index]! < novelty[index + 1]!) continue;
     const time = windows[index]!.startSeconds;
@@ -424,7 +426,12 @@ export function analyzeEnergyFirstArrangement(
       scores[role] += bonus;
     }
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
-    return { ...segment, role: role[1] >= .55 ? role[0] : "Section" as const, confidence: role[1] >= .55 ? clamp(role[1], .55, .82) : .25 };
+    // The role score is a provisional evidence score, not a calibrated
+    // probability. Retain only roles supported at or above the shared 0.63
+    // reporting floor; weaker hypotheses keep their measured boundaries but
+    // become neutral Section labels. Preserve the actual score in the output.
+    const minimumRoleConfidence = 0.63;
+    return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
   scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
@@ -471,7 +478,7 @@ export function analyzeEnergyFirstArrangement(
       normalizedEnergy: Number(clamp((smooth[frameIndex]! - rmsMin) / rmsSpan).toFixed(3)),
       sectionId: section.id, displayLabel: section.label });
   }
-  return { status: sections.some(section => section.status === "PROVISIONAL") ? "INFERRED_PROVISIONAL" : "ABSTAINED",
+  return { status: "INFERRED_PROVISIONAL",
     provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: Number(duration.toFixed(2)),
     dynamicRangeDb, sections, transitions, vocalSummary, contourPoints,
     referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false } };

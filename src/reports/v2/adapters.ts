@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -109,11 +109,13 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       // The adapter's canonical projection contains validated master boundaries,
       // but the renderer also requires explicit evidence metadata to retain a
       // section. Mark it provisional rather than dropping a measured interval.
-      provisional: true,
-      ruleFired: "CANONICAL_MASTER_SECTION_BOUNDARY",
-      reason: "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
-      confidence: 0.35,
-      status: "PROVISIONAL",
+      provisional: item.provisional !== false,
+      roleEvidenceComplete: !!nonEmpty(item.ruleFired) && !!nonEmpty(item.reason) && finite(item.confidence) && !!nonEmpty(item.status),
+      ruleFired: nonEmpty(item.ruleFired) ?? "CANONICAL_MASTER_SECTION_BOUNDARY",
+      reason: nonEmpty(item.reason) ?? "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
+      ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
+      status: nonEmpty(item.status) ?? "PROVISIONAL",
+      ...(item.abstained === true ? { abstained: true } : {}),
     });
   }
   return result;
@@ -374,15 +376,23 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
     ? audioArrangement.sections : null;
-  // Keep canonical analyzer boundaries ahead of compatibility timelines.
-  // Direct master structure outranks legacy page-inferred labels, while the
-  // page-level canonical projection remains the highest-priority source.
+  // Prefer the canonical page projection and persisted canonical analyzer.
+  // Between compatibility candidates, choose the source with more complete
+  // role evidence; a bare legacy page timeline must not override a measured
+  // master structure, while a richer page analysis must not be discarded.
   // Reference-corpus timing is never considered as a source.
+  const roleEvidenceCount = (values: unknown): number => Array.isArray(values) ? values.filter(value => {
+    const item = record(value);
+    return !!nonEmpty(item?.ruleFired) && !!nonEmpty(item?.reason) && finite(item?.confidence) && !!nonEmpty(item?.status);
+  }).length : 0;
+  const preferPageInferred = roleEvidenceCount(pageInferredSections) > roleEvidenceCount(masterStructure);
+  const inferredCandidate = Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : [];
+  const masterCandidate = masterStructure ? [{ structure: masterStructure }] : [];
   const measuredCandidates: UnknownRecord[] = [
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
     ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
-    ...(masterStructure ? [{ structure: masterStructure }] : []),
-    ...(Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : []),
+    ...(preferPageInferred ? inferredCandidate : masterCandidate),
+    ...(preferPageInferred ? masterCandidate : inferredCandidate),
     ...(audio ? [audio] : []),
   ];
   const structure = measuredCandidates
@@ -398,7 +408,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   if (!tempoReliable) {
     const rhythm = record(audio?.rhythmFeatures);
     const verdict = record(rhythm?.tempoVerdict);
-    const candidate = firstFinite(audio, ["tempoCandidateBpm", "bpm"]) ?? firstFinite(verdict, ["primary_candidate_bpm"]);
+    const candidate = firstFinite(verdict, ["primary_candidate_bpm"]) ?? firstFinite(audio, ["tempoCandidateBpm", "bpm"]);
     const zeroProminence = (typeof audio?.tempoConfidence === "number" && Number.isFinite(audio.tempoConfidence) && audio.tempoConfidence <= 0)
       || (finite(verdict?.prominence_score) && verdict.prominence_score <= 0);
     const hasPositiveProminence = typeof audio?.tempoConfidence === "number" && Number.isFinite(audio.tempoConfidence) && audio.tempoConfidence > 0;

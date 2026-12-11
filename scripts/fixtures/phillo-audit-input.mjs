@@ -6036,18 +6036,24 @@ philloAuditInput.vocalAndSectionPageData = {
     ...interval, cueContributions: philloFixtureCueContributions,
     ruleFired: "FIXTURE_VITERBI_TWO_CUE_FAMILIES_" + (index + 1)
   })),
-  inferredSections: philloAuditInput.vocalAndSectionPageData.inferredSections.map((section, index) => {
-    const label = String(section.label ?? "");
-    const clusterId = /^Verse/i.test(label) ? "fixture-verse" : /^Chorus/i.test(label) ? "fixture-chorus" : null;
-    return {
-      ...section, clusterId, similarityScore: clusterId ? 0.92 : null,
-      ruleFired: "FIXTURE_SECTION_BOUNDARY_" + (index + 1),
-      confidence: 0.62, status: "PROVISIONAL",
-      reason: "Synthetic renderer fixture only; not an external measured claim."
-    };
-  }),
+  inferredSections: philloAuditInput.vocalAndSectionPageData.inferredSections.map((section, index) => ({
+    ...section,
+    label: "Section " + (index + 1),
+    displayLabel: "Section " + (index + 1),
+    role: "Section",
+    clusterId: null,
+    similarityScore: null,
+    abstained: true,
+    ruleFired: "FIXTURE_WEAK_ROLE_ABSTENTION_" + (index + 1),
+    confidence: 0.25,
+    status: "ABSTAINED",
+    reason: "Fixture role score is below the 0.70 semantic-role threshold; retain the measured boundary and withhold the musical role."
+  })),
   detectedTransitions: philloAuditInput.vocalAndSectionPageData.detectedTransitions.map((transition, index) => ({
-    ...transition, ruleFired: "FIXTURE_TRANSITION_RULE_" + (index + 1),
+    ...transition,
+    fromLabel: "Section " + (index + 1),
+    toLabel: "Section " + (index + 2),
+    ruleFired: "FIXTURE_TRANSITION_RULE_" + (index + 1),
     evidenceRef: "fixture:phillo:transition:" + (index + 1), confidence: 0.62, status: "PROVISIONAL"
   }))
 };

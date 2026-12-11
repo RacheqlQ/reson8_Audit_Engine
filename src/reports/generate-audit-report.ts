@@ -408,31 +408,33 @@ function windowConsensusSummary(value:unknown,_independent?:unknown):string|null
   :"Readings vary across the analyzed sections; no single result is confirmed.";
 }
 
-export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAudio:boolean):Array<{label:string;value:string|null}> {
- const tempoReliable=hasAudio&&isReliableTempo(s);
- const keyReliable=hasAudio&&isReliableKey(s);
+export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAudio:boolean,canonicalTonalResolution?:Record<string,unknown>|null):Array<{label:string;value:string|null}> {
+ const harmonicSource=s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?s.harmonicFeatures as Record<string,unknown>:{};
+ const tonalResolution=canonicalTonalResolution??(harmonicSource.tonalResolution&&typeof harmonicSource.tonalResolution==="object"?harmonicSource.tonalResolution as Record<string,unknown>:s?.tonalResolution&&typeof s.tonalResolution==="object"?s.tonalResolution as Record<string,unknown>:{});
+ const canonicalAudio=s?{...s,tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution},...(tonalResolution.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
+ const tempoReliable=hasAudio&&isReliableTempo(canonicalAudio as unknown as Parameters<typeof isReliableTempo>[0]);
+ const keyReliable=hasAudio&&isReliableKey(canonicalAudio as unknown as Parameters<typeof isReliableKey>[0]);
  const tuningOffsetReportable=hasAudio&&hasMultipleTuningWindows(s)&&typeof s?.keySegmentAgreement==="number"&&Number.isFinite(s.keySegmentAgreement)&&s.keySegmentAgreement<=0.2;
  const rhythm=s?.rhythmFeatures&&typeof s.rhythmFeatures==="object"?s.rhythmFeatures as Record<string,unknown>:{};
- const independentEstimator=rhythm.independentEstimator&&typeof rhythm.independentEstimator==="object"?rhythm.independentEstimator as Record<string,unknown>:{};
- const independentTempoCandidate=typeof independentEstimator.bpm==="number"&&Number.isFinite(independentEstimator.bpm)?independentEstimator.bpm:null;
- const directTempoCandidate=typeof s?.tempoCandidateBpm==="number"&&Number.isFinite(s.tempoCandidateBpm)?s.tempoCandidateBpm:null;
- const tempoCandidate=directTempoCandidate??independentTempoCandidate;
- const tempoCandidateReportable=hasAudio&&!tempoReliable&&tempoCandidate!==null&&typeof s?.tempoConfidence==="number"&&Number.isFinite(s.tempoConfidence)&&s.tempoConfidence>0;
+ const tempoVerdict=rhythm.tempoVerdict&&typeof rhythm.tempoVerdict==="object"?rhythm.tempoVerdict as Record<string,unknown>:{};
+ const rawTempoCandidate=typeof tempoVerdict.primary_candidate_bpm==="number"&&Number.isFinite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:
+  typeof s?.tempoCandidateBpm==="number"&&Number.isFinite(s.tempoCandidateBpm)?s.tempoCandidateBpm:null;
+ const tempoCandidate=tempoVerdict.confirmation_status==="UNDETERMINED"?null:rawTempoCandidate;
+ const tempoCandidateConfidence=typeof tempoVerdict.prominence_score==="number"&&Number.isFinite(tempoVerdict.prominence_score)?tempoVerdict.prominence_score:s?.tempoConfidence;
+ const tempoCandidateReportable=hasAudio&&!tempoReliable&&tempoCandidate!==null&&typeof tempoCandidateConfidence==="number"&&Number.isFinite(tempoCandidateConfidence)&&tempoCandidateConfidence>0;
  const plausibleTempoRelationships=tempoCandidate===null?[]:[
   {label:"half-time",bpm:tempoCandidate/2},
   {label:"double-time",bpm:tempoCandidate*2},
  ].filter(candidate=>candidate.bpm>=40&&candidate.bpm<=220);
  const alternateTempo=typeof s?.alternateTempo==="number"&&Number.isFinite(s.alternateTempo)&&s.alternateTempo>=40&&s.alternateTempo<=240?s.alternateTempo:null;
- const primaryTempo=typeof s?.bpm==="number"&&Number.isFinite(s.bpm)?s.bpm:null;
+ const primaryTempo=tempoReliable&&typeof tempoVerdict.primary_candidate_bpm==="number"&&Number.isFinite(tempoVerdict.primary_candidate_bpm)?Number(tempoVerdict.primary_candidate_bpm):typeof s?.bpm==="number"&&Number.isFinite(s.bpm)?s.bpm:null;
  const tempoRatio=primaryTempo!==null&&alternateTempo!==null?alternateTempo/primaryTempo:null;
  const alternateTempoRelation=tempoRatio!==null&&Math.abs(tempoRatio-0.5)<=0.03?"half-time":tempoRatio!==null&&Math.abs(tempoRatio-2)<=0.06?"double-time":"related pulse";
  const beatTimes=Array.isArray(rhythm.beatTimesSeconds)?rhythm.beatTimesSeconds:[];
  const harmonic=s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?s.harmonicFeatures as Record<string,unknown>:{};
- const tonalResolution=harmonic.tonalResolution&&typeof harmonic.tonalResolution==="object"?harmonic.tonalResolution as Record<string,unknown>:
-  s?.tonalResolution&&typeof s.tonalResolution==="object"?s.tonalResolution as Record<string,unknown>:{};
  const tonalCandidates=Array.isArray(tonalResolution.candidates)?tonalResolution.candidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
  const legacyCandidates=Array.isArray(harmonic.topCandidates)?harmonic.topCandidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
- const keyCandidates=hasReportableKeyCandidates(s)?(tonalCandidates.length?tonalCandidates.slice(0,3).map(item=>[text(item.tonic),text(item.mode)].filter(Boolean).join(" ")):legacyCandidates.slice(0,3).map(item=>[text(item.key),text(item.mode)].filter(Boolean).join(" "))).join("; "):"";
+ const keyCandidates=hasReportableKeyCandidates(canonicalAudio)?(tonalCandidates.length?tonalCandidates.slice(0,3).map(item=>[text(item.tonic),text(item.mode)].filter(Boolean).join(" ")):legacyCandidates.slice(0,3).map(item=>[text(item.key),text(item.mode)].filter(Boolean).join(" "))).join("; "):"";
  const tonalReasonCodes=Array.isArray(tonalResolution.reasonCodes)?tonalResolution.reasonCodes.filter((item):item is string=>typeof item==="string"):[];
  const tonalReasonText=tonalReasonCodes.map(code=>({
   RELATIVE_MAJOR_MINOR_AMBIGUITY:"Relative major/minor readings remain close.",
@@ -443,15 +445,15 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
   INSUFFICIENT_TONAL_EVIDENCE:"The master did not contain enough stable harmonic evidence."
  } as Record<string,string>)[code]??"Tonal evidence remains provisional.").join(" ");
  return [
-  {label:"TEMPO BPM",value:tempoReliable?metric(s?.bpm,1):null},
+  {label:"TEMPO BPM",value:tempoReliable?metric(primaryTempo,1):null},
   {label:"TEMPO ALTERNATE INTERPRETATION",value:tempoReliable&&alternateTempo!==null&&primaryTempo!==null&&alternateTempo!==primaryTempo?String(alternateTempo)+" BPM ("+alternateTempoRelation+" interpretation; alternate metrical level)":null},
   {label:"TEMPO CANDIDATE BPM",value:tempoCandidateReportable?String(tempoCandidate)+" BPM (provisional; confirm by listening)":null},
   {label:"ALTERNATIVE PULSE READINGS",value:tempoCandidateReportable?plausibleTempoRelationships.map(candidate=>candidate.label+" "+candidate.bpm.toFixed(1)+" BPM").join("; ")||null:null},
   {label:"TEMPO DETECTION REASON",value:hasAudio&&!tempoReliable?"A single tempo could not be confirmed from the supplied recording.":null},
   {label:"TEMPO READINGS ACROSS SECTIONS",value:hasAudio?windowConsensusSummary(rhythm.windowConsensus):null},
   {label:"BEAT TIMING",value:!hasAudio?null:beatTimes.length?"A tentative beat guide is available; confirm by listening.":"Not established"},
-  {label:"KEY / MODE",value:keyReliable?[text(s?.key),text(s?.mode)].filter(Boolean).join(" ")||null:null},
-  {label:"KEY / MODE CANDIDATES",value:hasAudio&&!keyReliable&&keyCandidates?keyCandidates:null},
+  {label:"KEY / MODE",value:keyReliable?[text(canonicalAudio?.key),text(canonicalAudio?.mode)].filter(Boolean).join(" ")||null:null},
+  {label:"KEY / MODE CANDIDATES",value:hasAudio&&keyCandidates?keyCandidates:null},
   {label:"TONAL RESOLUTION STATE",value:hasAudio&&typeof tonalResolution.status==="string"?tonalResolution.status:null},
   {label:"CIRCLE OF FIFTHS TONIC",value:hasAudio&&tonalResolution.status!=="UNAVAILABLE"&&typeof tonalResolution.tonic==="string"?text(tonalResolution.tonic)+" "+text(tonalResolution.mode)+" ("+text(tonalResolution.status).toLowerCase()+")":null},
   {label:"TONAL RESOLUTION DIAGNOSTICS",value:hasAudio&&tonalReasonText?tonalReasonText:null},
@@ -502,7 +504,7 @@ export function signalDashboardRowsForReport(s:Record<string,unknown>|null,hasAu
 }
 
 export function chartsForSection(i:AuditReportInput,title:string,assessmentOverride?:AuditReportInput["assessment"]):ChartPanelInput[]{
- const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",tempoReliable=hasAudio&&isReliableTempo(s),keyReliable=hasAudio&&isReliableKey(s),counts=countEvidenceLayers(a.evidenceLabels);
+ const a=assessmentOverride??sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=hasSubmittedMasterAudio(e,s),dspOnly=i.executionMode==="dsp_link"||e.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(e.auditType??"")),noAudioLabel=dspOnly?"Not measured":"Not analysed",counts=countEvidenceLayers(a.evidenceLabels);
 
  if(title==="Evidence ledger and provenance")return [{title:"Evidence layers",kind:"layers",evidenceClass:"assessment-derived",rows:[{label:"Measured",value:counts.OBSERVED},{label:"Source matches",value:counts.RECOGNIZED},{label:"Matched",value:counts.RECONCILED},{label:"Hypotheses",value:counts.INFERRED}],shows:"Counts of claims carrying each evidence label in this assessment.",cantShow:"Whether a claim is true, complete or commercially meaningful.",evidenceRefs:["assessment.evidenceLabels"]}];
  if(title==="Recording identity and source details"){
@@ -528,7 +530,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="Sonic DNA and technical profile")return [
   {
    title:"Sonic DNA dashboard",kind:"sonic",evidenceClass:"measured",unavailable:!hasAudio,
-   rows:sonicDashboardRowsForReport(s,hasAudio).map(row=>({...row,value:hasAudio?row.value:noAudioLabel,label:row.label==="TEMPO BPM"&&tempoReliable?row.label+" · CONFIRMED":row.label==="KEY / MODE"&&keyReliable?row.label+" · CONFIRMED":row.label})),
+   rows:sonicDashboardRowsForReport(s,hasAudio,i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:null).map(row=>({...row,value:hasAudio?row.value:noAudioLabel,label:row.label==="TEMPO BPM"&&row.value!==null?row.label+" · CONFIRMED":row.label==="KEY / MODE"&&row.value!==null?row.label+" · CONFIRMED":row.label})),
    shows:"Supported tempo and song-key findings, plus direct loudness and signal-level measurements from the uploaded master.",cantShow:"Audience demand, listener response, mastering quality or commercial performance.",evidenceRefs:["sonicDna"]
   },
   {

@@ -357,7 +357,9 @@ describe("A4 report layout and fixture coverage",()=>{
  });
  it("withholds a low-confidence harmonic key and its diagnostic model score from the report",()=>{
   const input=structuredClone(fullAudioFixture) as any;
-  input.sonicDna={...input.sonicDna,key:"C",mode:"major",keyConfidence:0.06,keySegmentAgreement:0.16};
+  const provisionalResolution={...input.tonalResolution,status:"PROVISIONAL",tonic:"C",mode:"major",reasonCodes:["LOW_WINDOW_CONSENSUS"],candidates:[]};
+  input.tonalResolution=provisionalResolution;
+  input.sonicDna={...input.sonicDna,key:"C",mode:"major",keyConfidence:0.06,keySegmentAgreement:0.16,tonalResolution:provisionalResolution};
   const pages=planAuditReportPages(input,"full");
   const report=pages.flatMap(page=>[page.title,...page.text]).join(" ");
   expect(sonicDashboardRowsForReport(input.sonicDna,true).find(row=>row.label==="KEY / MODE")?.value).toBeNull();
