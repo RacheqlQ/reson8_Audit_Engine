@@ -235,6 +235,10 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
   isRecognizedArrangementLabel(String(section.label??""))&&String(section.status??"").toUpperCase()!=="ABSTAINED"
  );
 }
+export function getReportableArrangementSequence(values:unknown[]):Array<Record<string,unknown>>{
+ const normalized=normalizeArrangementSections(values);
+ return hasUsableArrangementSequence(normalized)?normalized:[];
+}
 export function normalizeArrangementSections(values:unknown[]):Array<Record<string,unknown>>{
  const sorted:Array<Record<string,unknown>>=values.map((value):Record<string,unknown>=>{
   const item=rec(value);
@@ -2546,7 +2550,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null),dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  const noMasterText=dspOnly?"Not measured - no uploaded master signal supplied.":"Not analysed - no uploaded master signal supplied.";
- const sections=hasMasterAudio?normalizeArrangementSections(arrangementSectionsFrom(analysis)):[],transitions=hasMasterAudio?normalizeTransitions(arrangementTransitionsFrom(analysis),sections):[];
+ const sections=hasMasterAudio?getReportableArrangementSequence(arrangementSectionsFrom(analysis)):[],transitions=hasMasterAudio&&sections.length?normalizeTransitions(arrangementTransitionsFrom(analysis),sections):[];
   const canonicalModel=rec(analysis.arrangementAnalysis),canonicalVocalSummary=rec(canonicalModel.vocalSummary);
   const hasCanonicalModel=typeof canonicalModel.status==="string";
   const hasCanonicalBandProxy=hasCanonicalModel&&canonicalModel.status!=="UNAVAILABLE"&&finite(canonicalVocalSummary.coverageRatio)&&canonicalVocalSummary.coverageRatio>=0&&canonicalVocalSummary.coverageRatio<=1;
@@ -2627,7 +2631,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   });
  }else{
   page.drawRectangle({x:left,y:sectionY,width:barWidth,height:sectionH,color:C.white,borderColor:C.line,borderWidth:.5});
-  page.drawText(hasMasterAudio?"No reliable section boundaries inferred; no fixed structure substituted.":noMasterText,{x:left+5,y:sectionY+13,size:4.5,font:fonts.italic,color:C.muted});
+  page.drawText(hasMasterAudio?"No reportable song-form sequence cleared the evidence threshold; confirm structure by listening.":noMasterText,{x:left+5,y:sectionY+13,size:4.5,font:fonts.italic,color:C.muted});
  }
  // T1..Tn are placed above the segmented lane; collision rows are deterministic
  // and every canonical transition is retained.
@@ -2806,7 +2810,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // line per note with a measured font size; do not wrap into the register row.
  const chartNoteOne=(sections.length
   ? "Sections: "+sections.length+" measured blocks."
-  : "Sections: no reliable boundaries; no fixed structure substituted.")+
+  : "Sections: no song-form sequence cleared the evidence threshold; confirm by listening.")+
   "  "+(energyPoints.length>=2
    ? "Energy: relative whole-master RMS, not LUFS."
    : "Energy: no timestamped master RMS; contour omitted.");
