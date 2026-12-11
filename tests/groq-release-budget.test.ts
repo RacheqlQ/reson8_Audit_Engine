@@ -265,7 +265,11 @@ describe("provider recovery regressions from production job 75cdf2a2", () => {
       .map(line => { try { return JSON.parse(line); } catch { return null; } })
       .filter(item => item?.event === "request_budget" && item?.provider === "gemini" && item?.group === "evidence-score");
     expect(evidenceBudgets.length).toBeGreaterThanOrEqual(2);
-    expect(evidenceBudgets[1].enforcedInputTokens).toBeLessThan(evidenceBudgets[0].enforcedInputTokens);
+    // The correction prompt can be larger than the original request, so its
+    // calibrated input estimate may rise. Both attempts must still use the
+    // provider-usage calibration rather than the conservative byte estimate.
+    expect(evidenceBudgets[0].enforcedInputTokens).toBeLessThanOrEqual(evidenceBudgets[0].estimatedInputTokens);
+    expect(evidenceBudgets[1].enforcedInputTokens).toBeLessThanOrEqual(evidenceBudgets[1].estimatedInputTokens);
     expect(evidenceBudgets[1].enforcedInputTokens + evidenceBudgets[1].maxCompletionTokens).toBeLessThanOrEqual(8000);
   });
 });
