@@ -9,6 +9,12 @@ const detailTitle = document.querySelector("#detailTitle");
 const detailMeta = document.querySelector("#detailMeta");
 const closeDetail = document.querySelector("#closeAuditDetail");
 const storageNote = document.querySelector("#detailAccessNote");
+const privateKeyInput = document.querySelector("#auditPrivateKey");
+const sampleButton = document.querySelector("#loadSampleReport");
+const fullButton = document.querySelector("#loadFullReport");
+const reportMessage = document.querySelector("#detailReportMessage");
+const reportViewer = document.querySelector("#detailReportViewer");
+let reportObjectUrl = null;
 
 let filter = "all";
 let selectedId = null;
@@ -127,6 +133,9 @@ function selectAudit(jobId) {
   addMeta("Source", sourceLabel(entry.sourceType));
   addMeta("Status", statusLabel(normalizedStatus(entry.status)));
   addMeta("Audit reference", entry.jobId);
+  clearReportViewer();
+  if (privateKeyInput) privateKeyInput.value = "";
+  if (reportMessage) reportMessage.textContent = "";
   detail.hidden = false;
   detail.classList.remove("is-open");
   requestAnimationFrame(() => detail.classList.add("is-open"));
@@ -134,8 +143,62 @@ function selectAudit(jobId) {
   detail.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
 }
 
+function clearReportViewer() {
+  if (reportObjectUrl) URL.revokeObjectURL(reportObjectUrl);
+  reportObjectUrl = null;
+  if (reportViewer) {
+    reportViewer.replaceChildren();
+    reportViewer.hidden = true;
+  }
+}
+
+async function loadAuditReport(tier) {
+  const entry = entries.find((item) => item.jobId === selectedId);
+  const token = privateKeyInput?.value.trim().replace(/\\s+/g, "").toLowerCase();
+  if (!entry) return;
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) {
+    if (reportMessage) reportMessage.textContent = "Enter the 64-character private key issued for this audit.";
+    return;
+  }
+  if (reportMessage) reportMessage.textContent = "Retrieving " + tier + " report…";
+  if (sampleButton) sampleButton.disabled = true;
+  if (fullButton) fullButton.disabled = true;
+  try {
+    const response = await fetch("/v1/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier, {
+      headers: { "x-reson8-report-token": token }
+    });
+    if (!response.ok) {
+      let message = "This key could not open the " + tier + " report for this audit.";
+      try {
+        const payload = await response.json();
+        if (typeof payload.message === "string") message = payload.message;
+      } catch {}
+      throw new Error(message);
+    }
+    const blob = await response.blob();
+    if (blob.type && !blob.type.includes("pdf")) throw new Error("The report response was not a PDF.");
+    clearReportViewer();
+    reportObjectUrl = URL.createObjectURL(blob);
+    const frame = document.createElement("iframe");
+    frame.className = "audit-report-frame";
+    frame.title = (tier === "sample" ? "Sample" : "Full") + " audit report";
+    frame.src = reportObjectUrl;
+    reportViewer.append(frame);
+    reportViewer.hidden = false;
+    if (reportMessage) reportMessage.textContent = tier.charAt(0).toUpperCase() + tier.slice(1) + " report loaded. The private key was used only for this request.";
+  } catch (error) {
+    if (reportMessage) reportMessage.textContent = error instanceof Error ? error.message : "Report retrieval failed.";
+  } finally {
+    if (sampleButton) sampleButton.disabled = false;
+    if (fullButton) fullButton.disabled = false;
+  }
+}
+
 function closeAudit() {
   selectedId = null;
+  clearReportViewer();
+  if (privateKeyInput) privateKeyInput.value = "";
+  if (reportMessage) reportMessage.textContent = "";
   if (detail) detail.hidden = true;
   updateSelectedBook();
 }
@@ -171,6 +234,8 @@ document.addEventListener("click", (event) => {
 });
 
 closeDetail?.addEventListener("click", closeAudit);
+sampleButton?.addEventListener("click", () => loadAuditReport("sample"));
+fullButton?.addEventListener("click", () => loadAuditReport("full"));
 
 window.addEventListener("storage", (event) => {
   if (event.key !== STORAGE_KEY) return;
