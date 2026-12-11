@@ -1492,13 +1492,13 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Recording identifiers are pending source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
- const keyAgreement=finite(tonal.windowAgreement)?" ("+Math.round(Number(tonal.windowAgreement)*100)+"% window agreement)":"";
+ const keyAgreement=finite(tonal.windowAgreement)?"Key-window agreement: "+Math.round(Number(tonal.windowAgreement)*100)+"%.":"";
  const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
-  ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+keyAgreement+"."
+  ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
   :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
-   ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+keyAgreement+"."
+   ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
    :"No stable key reading could be established.";
- const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Recording measurements: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
+ const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+keyAgreement+" "+(genre?"Primary style direction: "+genre+". ":"")+"Recording measurements: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
