@@ -1561,15 +1561,15 @@ describe("v2 detector diagnostics", () => {
         confirmation_status: "CANDIDATE",
         primary_candidate_bpm: 100,
         prominence_score: 0.1466,
-        octave_alternatives: [50, 200],
         explanation: "Transient prominence is below the confirmation threshold."
       }
     }};
     const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
     expect(lines).toContain("Tempo candidate: 100 BPM;");
-    expect(lines).toContain("Alternative pulse interpretations: 50 / 200 BPM.");
+    expect(lines).not.toContain("Candidate tempo readings:");
     expect(lines).not.toContain("40 BPM");
     expect(lines).not.toContain("49 BPM");
+    expect(lines).not.toContain("50 BPM");
     expect(lines).not.toContain("51 BPM");
   });
 
