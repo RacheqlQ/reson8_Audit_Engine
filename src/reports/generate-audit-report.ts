@@ -413,8 +413,9 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
  const keyReliable=hasAudio&&isReliableKey(s);
  const tuningOffsetReportable=hasAudio&&hasMultipleTuningWindows(s)&&typeof s?.keySegmentAgreement==="number"&&Number.isFinite(s.keySegmentAgreement)&&s.keySegmentAgreement<=0.2;
  const rhythm=s?.rhythmFeatures&&typeof s.rhythmFeatures==="object"?s.rhythmFeatures as Record<string,unknown>:{};
- const directTempoCandidate=typeof s?.tempoCandidateBpm==="number"&&Number.isFinite(s.tempoCandidateBpm)?s.tempoCandidateBpm:null;
- const tempoCandidate=directTempoCandidate;
+ const tempoVerdict=rhythm.tempoVerdict&&typeof rhythm.tempoVerdict==="object"?rhythm.tempoVerdict as Record<string,unknown>:{};
+ const tempoCandidate=typeof tempoVerdict.primary_candidate_bpm==="number"&&Number.isFinite(tempoVerdict.primary_candidate_bpm)?tempoVerdict.primary_candidate_bpm:
+  typeof s?.tempoCandidateBpm==="number"&&Number.isFinite(s.tempoCandidateBpm)?s.tempoCandidateBpm:null;
  const tempoCandidateReportable=hasAudio&&!tempoReliable&&tempoCandidate!==null&&typeof s?.tempoConfidence==="number"&&Number.isFinite(s.tempoConfidence)&&s.tempoConfidence>0;
  const plausibleTempoRelationships=tempoCandidate===null?[]:[
   {label:"half-time",bpm:tempoCandidate/2},
