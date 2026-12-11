@@ -1269,7 +1269,6 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const y=rowStart-index*8;
   if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:8,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" STRONG":retention<.75?" LOW":" MID");
-  const carry=item.carriesEnergyToEnd?"YES":"—";
   const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
   const values=[
    [marker+item.id,0],[item.fromLabel+" -> "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
