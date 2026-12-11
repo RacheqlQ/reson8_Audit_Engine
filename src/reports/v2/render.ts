@@ -1479,10 +1479,11 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const artist=str(evidence.artist,"the submitting artist"),title=str(evidence.title,"the submitted recording");
  const albumClause=album&&albumConfirmed?" from "+album:"";
  const genre=str(evidence.genre,"");
- const tempoLabel=buildCoverTempoLabel(data,input),keyLabel=buildCoverKeyLabel(input,data);
+ const tempoLabel=buildCoverTempoLabel(data,input);
+ const tempoSummary=tempoLabel!=="Tempo pending"&&tempoLabel!=="Not measured"
+  ?"tempo: "+tempoLabel.replace(/\\s+candidate tempo$/i," (candidate)"):null;
  const audioDetails=[
-  tempoLabel!=="Tempo pending"&&tempoLabel!=="Not measured"?"tempo reading "+tempoLabel:null,
-  keyLabel!=="Key pending"&&keyLabel!=="Not measured"?"key reading "+keyLabel:null,
+  tempoSummary,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
  ].filter((value):value is string=>Boolean(value));
  const identityNeedsReview=identityRows.some(row=>["Artist","Track","Album","Release date","Recording code","Release code","Label"].includes(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
@@ -1491,12 +1492,13 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const identityDetailClause=albumPending&&releasePending?"Album and release date are pending independent source review.":albumPending?"Album details are pending independent source review.":releasePending?"Release date is pending independent source review.":"Recording identifiers are pending source review.";
  const identityClause=identityNeedsReview?" "+identityDetailClause+" Confirm the recording version and identifiers before approving metadata or campaign copy.":"";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+ const keyAgreement=finite(tonal.windowAgreement)?" ("+Math.round(Number(tonal.windowAgreement)*100)+"% window agreement)":"";
  const keyCandidateClause=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
-  ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+  ?"Confirmed song key: "+String(tonal.tonic)+" "+String(tonal.mode)+keyAgreement+"."
   :tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode
-   ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+"."
+   ?"Provisional song key: "+String(tonal.tonic)+" "+String(tonal.mode)+keyAgreement+"."
    :"No stable key reading could be established.";
- const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Key audio readings: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
+ const defaultSummary="A&R review: "+artist+" — "+title+albumClause+". "+releaseClause+" "+identityClause+" "+keyCandidateClause+" "+(genre?"Primary style direction: "+genre+". ":"")+"Recording measurements: "+(audioDetails.join(", ")||"the available recording measurements")+". "+signalClause+" Commercial outlook and audience strategy are recommendations; use platform reporting to set measurable campaign targets.";
  return normalizeTempoKeyCopy(sanitizeExecutiveSummaryIdentityClaims(defaultSummary,input),input,data);
 }
 export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
@@ -1517,8 +1519,12 @@ export function buildVocalCadenceSummaryLine(input: AuditReportInput): string {
    :"No clear vocal-range activity was detected in the supplied master. Review the full recording before assigning a vocal role.";
  const canonicalRegister=canonicalSummary.medianRegisterHz; const hasCanonicalRegister=finite(canonicalRegister)&&canonicalRegister>=70&&canonicalRegister<=500; const registerHz=hasCanonicalRegister?canonicalRegister:finite(signal.vocalMedianF0Hz)&&signal.vocalMedianF0Hz>=70&&signal.vocalMedianF0Hz<=500?signal.vocalMedianF0Hz:finite(vocalForCues.vocalMedianF0Hz)&&Number(vocalForCues.vocalMedianF0Hz)>=70&&Number(vocalForCues.vocalMedianF0Hz)<=500?Number(vocalForCues.vocalMedianF0Hz):null; const register=registerHz!==null?(()=>{const hz=registerHz;const midi=Math.round(69+12*Math.log2(hz/440));const names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];const note=names[(midi%12+12)%12]+(Math.floor(midi/12)-1);const formattedHz=Number.isInteger(hz)?String(hz):hz.toFixed(1);return "Estimated register: "+formattedHz+" Hz ("+note+"). "+"This pitch estimate may include instrumental energy."})():"";
  const activeIntervals=signal.vocalActivityIntervals;
+ const sectionCount=normalizeArrangementSections(arrangementSectionsFrom(analysis)).length;
+ const intervalDisclosure=sectionCount
+  ?" Page 3 clips these intervals to section boundaries and merges short gaps, so its displayed span count can differ."
+  :" Page 3 may merge adjacent activity intervals, so its displayed span count can differ.";
  const phraseLine=activeIntervals.length
-  ?(activeIntervals.length>2?"First two of "+activeIntervals.length+" detected activity intervals: ":"Detected activity intervals: ")+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+"."
+  ?(activeIntervals.length>2?"First two of "+activeIntervals.length+" detected activity intervals: ":"Detected activity intervals: ")+activeIntervals.slice(0,2).map(item=>formatVocalActivityInterval(item.startSeconds,item.endSeconds)).join("  ·  ")+". "+intervalDisclosure
   :"";
  return [activity,register,phraseLine].filter(Boolean).join(" ");
 }
@@ -2118,7 +2124,11 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const conflict=conflicts.find(item=>item.field===key);
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
   const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
-  const sourceLabel=metadataFieldSource(sourceEvidence,key),source=sourceLabel.replace("Field source: ","");  const fieldStatus=metadataFieldStatus(sourceEvidence,key);
+  const sourceLabel=metadataFieldSource(sourceEvidence,key);
+  const checkedSources=arr(e.metadataSourcesChecked);
+  const source=(conflict||releaseDifference)&&checkedSources.length>1
+   ?"Multiple sources checked":sourceLabel.replace("Field source: ","");
+  const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
