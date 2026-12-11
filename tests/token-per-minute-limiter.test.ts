@@ -12,6 +12,23 @@ describe("SharedTokenPerMinuteLimiter", () => {
     expect(waits).toEqual([60_000]);
   });
 
+  it("releases a reservation when the provider rejects the request before processing it", async () => {
+    const limiter = new SharedTokenPerMinuteLimiter(10);
+    const reservation = await limiter.acquire(8, async () => {});
+    limiter.release(reservation);
+    await expect(limiter.acquire(8, async () => {})).resolves.toMatchObject({ tokens: 8 });
+  });
+
+  it("does not release a reservation twice or alter a reservation owned by another limiter", async () => {
+    const first = new SharedTokenPerMinuteLimiter(10);
+    const second = new SharedTokenPerMinuteLimiter(10);
+    const reservation = await first.acquire(8, async () => {});
+    second.release(reservation);
+    first.release(reservation);
+    first.release(reservation);
+    await expect(first.acquire(8, async () => {})).resolves.toMatchObject({ tokens: 8 });
+  });
+
   it("rejects a single request larger than the configured shared budget", async () => {
     const limiter = new SharedTokenPerMinuteLimiter(5);
     await expect(limiter.acquire(6, async () => {})).rejects.toThrow("TOKEN_BUDGET_EXCEEDED");
