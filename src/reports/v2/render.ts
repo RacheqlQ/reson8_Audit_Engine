@@ -2087,10 +2087,14 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   :provisional
    ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
+ const arrangementSource=mergedVocalArrangementSource(input);
+ const detectedSections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)).map(section=>String(section.label??"").trim()).filter(Boolean);
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
  let inserted=false;
  const reconciled=supplied.map(check=>{
+  if(/(?:proposed section structure|section labels|intro, verse, chorus, bridge and outro)/i.test(check)&&detectedSections.length)
+   return "Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+".";
   if(!keySpecific.test(check))return check;
   if(inserted)return "";
   inserted=true;
