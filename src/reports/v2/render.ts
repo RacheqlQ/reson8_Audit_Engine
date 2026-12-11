@@ -2242,9 +2242,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const compact=(value:unknown,max=220):string=>completeCardCopy(str(value,""),max);
   const list=(label:string,value:unknown[],fallback=""):Block=>{
    const items=value.map(item=>normalizeTempoKeyCopy(sanitizePublicReportLine(sanitizeCampaignIdentityClaims(str(item,""),input)),input,data)).filter(line=>line&&!/^(?:not supplied|not provided|not available)(?: in the assessment)?\.?$/i.test(line));
-   return {label,value:items.join("
-
-")||fallback};
+   return {label,value:items.join("\n\n")||fallback};
   };
   const executionFallback=(phase:string)=>isPostRelease?"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.":"Pre-release action: "+phase+". Build a release-ready asset and delivery checklist; confirm distributor deadlines, DSP pitch eligibility, rights and metadata before scheduling.";
   const postReleasePhase=(label:string,value:unknown,fallback:string):Block=>{
