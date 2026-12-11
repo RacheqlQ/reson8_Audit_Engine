@@ -269,7 +269,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   // hypothesis into a named song-form claim in the report.
   const abstained= item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.70);
+   (finite(item.confidence)&&Number(item.confidence)<0.63);
   return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
  });
  const merged:Array<Record<string,unknown>>=[];
@@ -862,7 +862,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    adjustment=Math.min(.32,5-section.measuredEnergy);
    ruleFired="CHORUS_ENTRY_LIFT";
    recommendation="Strengthen the chorus arrival with a clear rhythmic or bass entry; keep the hook and section boundary intact.";
-  }else if(role==="Final Chorus"&&previousRole==="Chorus"&&section.measuredEnergy<=previous!.measuredEnergy+.3&&!noveltyAlreadyStrong){
+  }else if(role==="Final Chorus"&&(previousRole==="Chorus"||previousRole==="Bridge")&&section.measuredEnergy<=previous!.measuredEnergy+.3&&!noveltyAlreadyStrong){
    adjustment=Math.min(.38,5-section.measuredEnergy);
    ruleFired="FINAL_CHORUS_PAYOFF";
    recommendation="Test one additional payoff layer on the final chorus return, such as a vocal stack, counter-line or percussion lift, without crowding the lead.";
