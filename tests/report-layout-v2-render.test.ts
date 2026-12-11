@@ -1529,24 +1529,48 @@ describe("v2 cover tempo label", () => {
 });
 
 describe("v2 detector diagnostics", () => {
-  it("renders plain-language provisional tempo readings and abstention", () => {
+  it("does not promote legacy detector candidates into the canonical tempo diagnostic", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.sonicDna = { ...input.sonicDna, rhythmFeatures: {
+    input.sonicDna = { ...input.sonicDna, bpm: null, tempoCandidateBpm: null, tempoConfidence: 0, rhythmFeatures: {
       method: "high_frequency_transient_autocorrelation",
       candidateScores: [{ bpm: 96, score: 0.8123 }, { bpm: 192, score: 0.4012 }],
+      candidateBpms: [96, 192],
       confidence: 0.7134, alternateTempo: 192, beatGridStatus: "tentative",
       beatTimesSeconds: [0.1, 0.72, 1.35], windowConsensus: { winner: "96", windowCount: 4, observedAgreement: 0.75 },
       independentEstimator: { bpm: 95.8, score: 0.6234 },
       abstentionReason: "Window stability did not meet the reporting gate."
     }};
     const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
-    expect(lines).toContain("Candidate tempo readings: 96 BPM; 192 BPM.");
+    expect(lines).toContain("A stable tempo reading could not be established from the recording.");
+    expect(lines).not.toContain("96 BPM");
+    expect(lines).not.toContain("192 BPM");
     expect(lines).not.toMatch(/confidence|score|probability|detector/i);
     expect(lines).toContain("The pulse is consistent across the analysed sections.");
     expect(lines).not.toContain("observed agreement");
-    expect(lines).toContain("The pulse is not stable enough to set release metadata.");
-    expect(lines).not.toContain("Window stability did not meet the reporting gate");
     expect(lines).not.toMatch(/calibrated|Goertzel|harmonic|FFT/i);
+  });
+
+  it("keeps Page 10 tempo copy on the canonical voting-matrix candidate when legacy candidate arrays disagree", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = { ...input.sonicDna, bpm: null, tempoCandidateBpm: 100, tempoConfidence: 0.1466, rhythmFeatures: {
+      method: "canonical_tempo_voting_matrix",
+      candidateBpms: [40, 49, 50, 51],
+      candidateScores: [{ bpm: 40, score: 0.91 }, { bpm: 49, score: 0.82 }, { bpm: 50, score: 0.79 }, { bpm: 51, score: 0.76 }],
+      confidence: 0.1466,
+      tempoVerdict: {
+        confirmation_status: "CANDIDATE",
+        primary_candidate_bpm: 100,
+        prominence_score: 0.1466,
+        octave_alternatives: [50, 200],
+        explanation: "Transient prominence is below the confirmation threshold."
+      }
+    }};
+    const lines = reportV2Render.buildTempoDiagnosticLines(input).join(" ");
+    expect(lines).toContain("Tempo candidate: 100 BPM;");
+    expect(lines).toContain("Alternative pulse interpretations: 50 / 200 BPM.");
+    expect(lines).not.toContain("40 BPM");
+    expect(lines).not.toContain("49 BPM");
+    expect(lines).not.toContain("51 BPM");
   });
 
   it("renders plain-language song-key possibilities and abstention", () => {
