@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
+import { PDFDocument, degrees, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import { buildArNotesDecisionContext, buildArNotesDecisionContextFull, chartsForSection, metadataFieldStatus, metadataFieldSource, reconciledAssessmentItems, type AuditReportInput, type AuditReportTier } from "../generate-audit-report.js";
 import { loadReportFonts } from "../fonts.js";
 import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, drawChartPanel, draw3DSolidBar, draw3DSolidSphere } from "../charts.js";
@@ -889,8 +889,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   return {progress,energy:Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction))};
  }):[];
  const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
- const tempoValue=finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null;
- const tempo=tempoValue===null?"tempo candidate not established":tempoValue.toFixed(1).replace(/\.0$/,"")+" BPM candidate";
+ const tempoValue=data.tempo.value??(finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null);
+ const tempo=tempoValue===null?"tempo not established":tempoValue.toFixed(1).replace(/\.0$/,"")+(data.tempo.value!==null?" BPM confirmed":" BPM candidate");
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const key=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
   ?String(tonal.tonic)+" "+String(tonal.mode)+" confirmed"
@@ -957,8 +957,8 @@ export function getProposedArrangementContourStyle():{
  measuredSurfaceOpacity:number;suggestedSurfaceOpacity:number;measuredRidgeOpacity:number;suggestedRidgeOpacity:number;gridOpacity:number;
 }{
  return {
-  chartHeight:54,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,
-  labelRows:6,labelSize:5.8,surfaceDepth:4,meshSamples:144,depthRows:7,
+  chartHeight:62,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,
+  labelRows:6,labelSize:5.8,surfaceDepth:4.5,meshSamples:180,depthRows:9,
   measuredSurfaceOpacity:.46,suggestedSurfaceOpacity:.82,
   measuredRidgeOpacity:.66,suggestedRidgeOpacity:.96,gridOpacity:.58
  };
@@ -1001,9 +1001,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const model=buildPage8EnergyContourModel(input);
  // The chart and its heading are both omitted when measured master energy is absent.
  if(!model.original.available||model.original.points.length<2)return 0;
- const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=54;
+ const x=M+32,width=W-2*M-64,originX=x+42,originY=top-260,scaleX=width-80,scaleY=62;
  // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
- const depthX=-18,depthY=76;
+ const depthX=-28,depthY=84;
  const project=(progress:number,energy:number,depth:number)=>({
   x:originX+progress*scaleX+depth*depthX,
   y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
@@ -1052,8 +1052,9 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("MASTER ENERGY · RELATIVE RMS (0–5)",{x:M+1,y:flTop.y+22,size:5.5,font:fonts.bold,color:C.muted});
- page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-24,size:5.5,font:fonts.bold,color:C.muted});
+ page.drawText("RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:5.4,font:fonts.bold,color:C.muted,rotate:degrees(90)});
+ page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
+ page.drawText("SECTION ORDER",{x:fl.x-8,y:fl.y+depthY*.42,size:5.1,font:fonts.bold,color:C.muted,rotate:degrees(Math.atan2(depthY,depthX)*180/Math.PI)});
  // The depth dimension is section order, not a numeric axis; section order is
  // communicated by the coloured strip and labels rather than a misleading axis title.
  const duration=model.durationSeconds;
