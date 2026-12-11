@@ -2598,6 +2598,9 @@ export function resolveArrangementTimelineDuration(input:{
  ].filter((value):value is number=>finite(value)&&value>0);
  return candidates.length?Math.max(...candidates):1;
 }
+export function snapshotPage3ChartNotesLayout(legendY:number):{headingY:number;firstNoteY:number;secondNoteY:number}{
+ return {headingY:legendY-12,firstNoteY:legendY-18.5,secondNoteY:legendY-24.5};
+}
 export function buildVocalActivityMetricLine(input:{
  transitionsCount:number;coveragePct:number|null;medianRegisterHz:number|null;activeIntervalsCount:number;canonical:boolean;
 }):string{
@@ -2883,15 +2886,15 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   (pitch!==null
    ? " register estimate "+pitch.toFixed(1)+" Hz is provisional."
    : " register estimate unavailable.");
- let explanationY=legendY-4;
- page.drawText("CHART NOTES",{x:left,y:explanationY,size:5.0,font:fonts.bold,color:C.label});
+ const notesLayout=snapshotPage3ChartNotesLayout(legendY);
+ page.drawText("CHART NOTES",{x:left,y:notesLayout.headingY,size:5.0,font:fonts.bold,color:C.label});
  const noteWidthAtOne=Math.max(
   fonts.regular.widthOfTextAtSize(chartNoteOne,1),
   fonts.regular.widthOfTextAtSize(chartNoteTwo,1)
  );
  const noteSize=Math.min(4.6,barWidth/Math.max(1,noteWidthAtOne));
- page.drawText(chartNoteOne,{x:left,y:legendY-10.5,size:noteSize,font:fonts.regular,color:C.muted});
- page.drawText(chartNoteTwo,{x:left,y:legendY-16.5,size:noteSize,font:fonts.regular,color:C.muted});
+ page.drawText(chartNoteOne,{x:left,y:notesLayout.firstNoteY,size:noteSize,font:fonts.regular,color:C.muted});
+ page.drawText(chartNoteTwo,{x:left,y:notesLayout.secondNoteY,size:noteSize,font:fonts.regular,color:C.muted});
  // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
   page.drawText(stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE",{x:left,y:registerBarY+1,size:4.2,font:fonts.bold,color:C.label});
