@@ -1091,7 +1091,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
  const sectionOrderText="SECTION ORDER",sectionOrderSize=5.1;
  const sectionOrderWidth=fonts.bold.widthOfTextAtSize(sectionOrderText,sectionOrderSize);
- const sectionOrderPlacement=getReadableAxisLabelPlacement(fl.x-20,fl.y+depthY*.42,depthX,depthY,sectionOrderWidth);
+ const sectionOrderPlacement=getReadableAxisLabelPlacement(fl.x-2,fl.y+depthY*.56,depthX,depthY,sectionOrderWidth);
  page.drawText(sectionOrderText,{x:sectionOrderPlacement.x,y:sectionOrderPlacement.y,size:sectionOrderSize,font:fonts.bold,color:C.muted,rotate:degrees(sectionOrderPlacement.rotation)});
  // The depth dimension is categorical section order, not a numeric scale; the axis label identifies that dimension.
  const duration=model.durationSeconds;
