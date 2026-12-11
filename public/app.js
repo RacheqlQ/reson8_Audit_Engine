@@ -214,26 +214,6 @@ function renderAssessmentDiagnostics(payload){
   disclosure?.classList.remove("hidden");
 }
 function stopPolling(){auditPoller.stop();}
-function persistAuditHistory(detail){
-  if(!detail||typeof detail.jobId!=="string"||!detail.jobId)return;
-  const key="reson8.audit-history.v1";
-  try{
-    const saved=JSON.parse(localStorage.getItem(key)||"[]");
-    const history=Array.isArray(saved)?saved:[];
-    const previous=history.find(entry=>entry?.jobId===detail.jobId)||{};
-    const entry={
-      jobId:detail.jobId,
-      displayName:String(detail.displayName||previous.displayName||currentAuditPayload?.displayName||"Untitled audit").slice(0,100),
-      sourceType:["master","catalog","combined"].includes(detail.sourceType)?detail.sourceType:previous.sourceType||"master",
-      submittedAt:detail.submittedAt||previous.submittedAt||new Date().toISOString(),
-      status:["queued","processing","completed","failed"].includes(detail.status)?detail.status:previous.status||"queued"
-    };
-    const next=[entry,...history.filter(item=>item?.jobId!==detail.jobId)].slice(0,40);
-    localStorage.setItem(key,JSON.stringify(next));
-  }catch{
-    actionMessage.textContent="Audit accepted, but browser history could not be saved. Keep your private access key safe.";
-  }
-}
 function applyAuditPayload(payload){
   currentAuditPayload={...payload,displayName:currentAuditPayload?.displayName??payload.displayName};
   renderCatalogStatuses(payload);
@@ -248,7 +228,6 @@ function applyAuditPayload(payload){
   auditStatus.className=payload.status==="failed"?"failed":payload.status==="completed"?"completed":"queued";
   if(listeningReviewPanel&&currentAuditPayload?.jobId&&selectedFile){listeningReviewPanel.classList.remove("hidden");updateListeningReviewControls();}
   const historyStatus={jobId:payload.jobId||currentAuditPayload?.jobId,displayName:currentAuditPayload?.displayName,status:payload.status||"queued"};
-  persistAuditHistory(historyStatus);
   document.dispatchEvent(new CustomEvent("reson8:audit-status",{detail:historyStatus}));
   if(payload.status==="completed"){
     resultMessage.textContent=sampleAvailable&&fullAvailable
@@ -286,7 +265,6 @@ async function submitAudit(){
     jobId.textContent=payload.jobId||"—";jobId.title=payload.jobId||"";if(unlockAuditId)unlockAuditId.textContent=payload.jobId||"—";resultName.textContent=displayName+" — AUDIT ACCEPTED";serverHash.textContent=payload.sha256||"—";serverHash.title=payload.sha256||"";reportAccessToken=payload.reportAccessToken||null;currentAuditPayload={jobId:payload.jobId,status:"queued",currentStepIndex:0,displayName};resultPanel.classList.remove("hidden");reportActions.classList.add("hidden");auditStatus.textContent="QUEUED";auditStatus.className="queued";
     if(hasMaster){listeningReviewPanel.classList.remove("hidden");listeningDecisions=[];renderListeningDecisions();drawReviewWaveform();if(!masterPlaybackUrl)loadPrivateMasterPlayback();}else listeningReviewPanel.classList.add("hidden");
     const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",submittedAt:new Date().toISOString()};
-    persistAuditHistory(historyEntry);
     document.dispatchEvent(new CustomEvent("reson8:audit-submitted",{detail:historyEntry}));
     resultMessage.textContent=hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";
     if(reportAccessToken){
