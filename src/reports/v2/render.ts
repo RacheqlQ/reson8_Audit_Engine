@@ -1299,7 +1299,7 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const canonicalTempo=adaptReportV2(input).tempo;
  const confirmed=finite(canonicalTempo.value);
  const coverTempoLabel=buildCoverTempoLabel(canonicalTempo,input);
- const coverCandidateMatch=coverTempoLabel.match(/^(\\d+(?:\\.\\d+)?) BPM · review pulse$/);
+ const coverCandidateMatch=coverTempoLabel.match(/^(\d+(?:\.\d+)?) BPM · review pulse$/);
  const candidate=confirmed?Number(canonicalTempo.value):coverCandidateMatch?Number(coverCandidateMatch[1]):null;
  const lines:string[]=[];
  if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
@@ -1310,8 +1310,8 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
   ...arr(verdict.candidates).map(value=>rec(value).bpm),
   ...arr(verdict.octave_alternatives),
  ].filter(finite).map(Number).filter(value=>value>=40&&value<=220);
- const uniqueCandidates=zeroProminence?[]:[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
- const alternatives=zeroProminence?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
+ const uniqueCandidates=candidate===null?[]:[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
+ const alternatives=candidate===null?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
  if(!confirmed&&uniqueCandidates.length){
   const supportedOctaves=alternatives.length>1?alternatives.slice(0,2):[];
   lines.push(supportedOctaves.length?"Candidate tempo readings: "+supportedOctaves.join(" / ")+" BPM.":"Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
