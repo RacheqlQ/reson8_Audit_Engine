@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -101,6 +101,26 @@ describe("cover and identity reconciliation consistency", () => {
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-30");
+  });
+});
+
+describe("Page 3 arrangement evidence gate", () => {
+  it("withholds a song-form timeline when every measured interval has an abstained role", () => {
+    const sections = [
+      { label: "Section 1", startSeconds: 0, endSeconds: 8, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
+      { label: "Section 2", startSeconds: 8, endSeconds: 16, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
+      { label: "Section 3", startSeconds: 16, endSeconds: 24, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
+    ];
+    expect(getReportableArrangementSequence(sections)).toEqual([]);
+  });
+
+  it("retains a complete sequence when every musical role clears the reporting gate", () => {
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 8, confidence: 0.72, status: "PROVISIONAL", provisional: true },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 16, confidence: 0.68, status: "PROVISIONAL", provisional: true },
+      { label: "Chorus 1", startSeconds: 16, endSeconds: 24, confidence: 0.75, status: "PROVISIONAL", provisional: true },
+    ];
+    expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
   });
 });
 
