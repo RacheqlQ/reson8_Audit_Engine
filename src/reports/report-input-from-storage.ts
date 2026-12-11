@@ -128,8 +128,12 @@ export function buildStoredAuditReportInput(input: {
   const playlistDiscovery = Object.keys(playlistDiscoveryPayload).length ? playlistDiscoveryPayload : null;
   const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
+  // The analysis writer persists this object as a top-level sonic_dna field
+  // (dnaEvidence.vocalArrangementAnalysis). Older rows may instead place it
+  // inside raw_features or vocal_features. Recover all supported shapes.
   const vocalAndSectionPageData = rawFeatures.vocalArrangementAnalysis ??
-    vocalFeatures.vocalArrangementAnalysis ?? null;
+    vocalFeatures.vocalArrangementAnalysis ??
+    dna?.vocal_arrangement_analysis ?? dna?.vocalArrangementAnalysis ?? null;
   return {
     auditId: string(job.id),
     generatedAt,
