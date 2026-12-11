@@ -337,6 +337,7 @@ describe("uploaded master provenance in reports", () => {
       ],
       calibratedPredictions: [], provisionalPredictions: [], externalRecords: [], strategicSynthesis: [], pipelineDiagnostics: [],
     };
+    input.sonicDna = { ...input.sonicDna, tempoConfidence: 0.6, rhythmFeatures: { independentEstimator: { bpm: 93.8, score: 0.21 } } };
     const report = reportText(input);
     expect(report).toContain("SOURCE FILE: Bend Et.mp3");
     expect(report).not.toContain("private/jobs/job-secret");
