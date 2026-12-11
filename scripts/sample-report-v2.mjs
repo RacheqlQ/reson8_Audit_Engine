@@ -210,9 +210,13 @@ if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Err
 if(!page3.includes("Vocal-range activity is measured from the full mix"))throw new Error("Page 3 must explain that full-mix vocal-range activity can include instruments.");
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
 const reportableSections=getReportableArrangementSequence(phillo.vocalAndSectionPageData.inferredSections);
-const canonicalVocalIntervals=phillo.vocalAndSectionPageData.arrangementAnalysis?.vocalSummary?.intervals;
-const expectedIntervalSource=Array.isArray(canonicalVocalIntervals)&&canonicalVocalIntervals.length?canonicalVocalIntervals:phillo.vocalAndSectionPageData.vocalActivityIntervals;
-const expectedIntervals=normalizeVocalIntervals(expectedIntervalSource.map(interval=>({...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec})),0.25);
+const canonicalArrangement=phillo.vocalAndSectionPageData.arrangementAnalysis??phillo.sonicDna?.vocalArrangementAnalysis?.arrangementAnalysis;
+const canonicalVocalSummary=canonicalArrangement?.vocalSummary;
+const hasCanonicalBandProxy=typeof canonicalArrangement?.status==="string"&&canonicalArrangement.status!=="UNAVAILABLE"&&Number.isFinite(canonicalVocalSummary?.coverageRatio)&&canonicalVocalSummary.coverageRatio>=0&&canonicalVocalSummary.coverageRatio<=1;
+const canonicalVocalIntervals=canonicalVocalSummary?.intervals;
+const expectedIntervals=hasCanonicalBandProxy
+ ?normalizeVocalIntervals((Array.isArray(canonicalVocalIntervals)?canonicalVocalIntervals:[]).map(interval=>({...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec})),0.25)
+ :normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals??phillo.vocalAndSectionPageData.vocalIntervals,reportableSections,0.55);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,reportableSections);
 const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
 const macroCount=reportableSections.filter(section=>sectionGuide.includes(String(section.label))).length;
