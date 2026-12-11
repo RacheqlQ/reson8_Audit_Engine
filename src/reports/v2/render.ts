@@ -1481,7 +1481,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const genre=str(evidence.genre,"");
  const tempoLabel=buildCoverTempoLabel(data,input);
  const tempoSummary=tempoLabel!=="Tempo pending"&&tempoLabel!=="Not measured"
-  ?"tempo: "+tempoLabel.replace(/\\s+candidate tempo$/i," (candidate)"):null;
+  ?"tempo: "+tempoLabel.replace(/\s+candidate tempo$/i," (candidate)"):null;
  const audioDetails=[
   tempoSummary,
   typeof rec(input.sonicDna).loudnessLufs==="number"?"integrated loudness "+Number(rec(input.sonicDna).loudnessLufs).toFixed(1)+" LUFS":null
