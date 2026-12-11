@@ -414,7 +414,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
  const hasCanonicalTonalResolution=Boolean(tonalResolution&&Object.keys(tonalResolution).length>0);
  const canonicalAudio=s?{...s,...(hasCanonicalTonalResolution?{tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution}}:{}),...(tonalResolution?.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
  const tempoReliable=hasAudio&&isReliableTempo(s);
- const keyReliable=hasAudio&&isReliableKey(canonicalAudio);
+ const keyReliable=hasAudio&&isReliableKey(canonicalAudio as unknown as Parameters<typeof isReliableKey>[0]);
  const tuningOffsetReportable=hasAudio&&hasMultipleTuningWindows(s)&&typeof s?.keySegmentAgreement==="number"&&Number.isFinite(s.keySegmentAgreement)&&s.keySegmentAgreement<=0.2;
  const rhythm=s?.rhythmFeatures&&typeof s.rhythmFeatures==="object"?s.rhythmFeatures as Record<string,unknown>:{};
  const tempoVerdict=rhythm.tempoVerdict&&typeof rhythm.tempoVerdict==="object"?rhythm.tempoVerdict as Record<string,unknown>:{};
