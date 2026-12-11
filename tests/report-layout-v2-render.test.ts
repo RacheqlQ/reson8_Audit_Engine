@@ -844,7 +844,7 @@ describe("Phillo signal and cover rendering regressions", () => {
   });
 
 
-  it("keeps the signed integrated loudness and normalized arrangement copy", () => {
+  it("keeps signed loudness and abstains on weak arrangement roles", () => {
     const input = structuredClone(philloAuditInput) as any;
     const loudness = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => block.label === "LOUDNESS / SIGNAL")?.value ?? "";
@@ -852,8 +852,12 @@ describe("Phillo signal and cover rendering regressions", () => {
     const keyValue = reportV2Render.metricBlock(adaptReportV2(input), input)
       .find(block => /KEY/.test(block.label))?.value ?? "";
     expect(keyValue).toBe("F# major · provisional");
+    expect(input.vocalAndSectionPageData.inferredSections.every((section: any) =>
+      section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
+    )).toBe(true);
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
-    expect(positioning).toContain("Normalized macro arrangement");
+    expect(positioning).toContain("No provisional macro arrangement blocks are available");
+    expect(positioning).not.toContain("Normalized macro arrangement");
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
