@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { generateAuditReportV2, getReportableArrangementSequence, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
+import { generateAuditReportV2, getReportableArrangementSequence, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, normalizeVocalIntervals, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
@@ -210,7 +210,7 @@ if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Err
 if(!page3.includes("Vocal-range activity is measured from the full mix"))throw new Error("Page 3 must explain that full-mix vocal-range activity can include instruments.");
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
 const reportableSections=getReportableArrangementSequence(phillo.vocalAndSectionPageData.inferredSections);
-const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,0.55);
+const expectedIntervals=normalizeVocalIntervals(phillo.vocalAndSectionPageData.vocalActivityIntervals.map(interval=>({...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec})),0.25);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,reportableSections);
 const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
 const macroCount=reportableSections.filter(section=>sectionGuide.includes(String(section.label))).length;
