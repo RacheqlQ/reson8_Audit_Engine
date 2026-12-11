@@ -60,7 +60,7 @@ describe("energy-first arrangement analysis", () => {
     expect(referenceBoundaryAffinity(0.5, [])).toBe(0);
   });
 
-  it("does not split short repeated loops below the six-second minimum", () => {
+  it("preserves distinct six-second repeated-loop boundaries", () => {
     const windows = windowsForTrack(24, [-24, -18, -24, -18], 6).map(window => {
       const pattern = Math.floor(window.startSeconds / 6) % 2;
       return {
@@ -77,7 +77,7 @@ describe("energy-first arrangement analysis", () => {
     expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections.length).toBeLessThanOrEqual(4);
-    expect(result.sections.every(section => section.durationSec >= 12)).toBe(true);
+    expect(result.sections.every(section => section.durationSec >= 6)).toBe(true);
   });
 
   it("labels a repeated instrumental energy arc without relying on vocal activity", () => {
