@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2883,6 +2883,33 @@ describe("full-report cross-page consistency regressions", () => {
   it("uses the same nearest-second boundary labels as the section guide", () => {
     expect(formatArrangementTimelineTime(17.5)).toBe("0:18");
     expect(formatArrangementTimelineTime(56.98)).toBe("0:57");
+  });
+
+
+  it("requires identity, release, rights, genre and human-listening evidence before post-release activation", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-11-09T00:00:00.000Z";
+    input.evidence.dspLink = "https://open.spotify.com/track/post-release-ready-fixture";
+    input.evidence.isrc = "USFIX26000001";
+    input.evidence.catalogSources = [{ status: "recognized", platform: "Apple Music" }];
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
+    input.evidence.reconciliation = {
+      reconciledFields: ["isrc", "genre", "releaseDate"],
+      conflicts: [],
+      releaseContextDifferences: [],
+    };
+    input.evidence.rightsClearanceVerified = true;
+    input.evidence.deliveryConfirmed = true;
+    input.evidence.releaseStatusVerified = true;
+    input.evidence.masterApprovalVerified = true;
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener",
+      overallNotes: "Full master reviewed and hook timestamps confirmed.",
+      decisions: [{ timeSeconds: 32, category: "hook", decision: "approved" }],
+    };
+    expect(isPostReleaseCampaignReady(input)).toBe(true);
+    input.evidence.rightsClearanceVerified = false;
+    expect(isPostReleaseCampaignReady(input)).toBe(false);
   });
 
   it("uses the same winning transition path in narrative summaries and chart markers", () => {
