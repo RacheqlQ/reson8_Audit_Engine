@@ -87,7 +87,8 @@ function createBook(entry, index) {
   caption.className = "book-caption";
   caption.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   button.append(cover, caption);
-  button.style.setProperty("--book-index", String(index));
+  button.style.setProperty("--book-hue", String((95 + index * 29) % 360));
+  button.style.setProperty("--book-delay", String(index * 45) + "ms");
   button.addEventListener("click", () => selectAudit(entry.jobId));
   return button;
 }
