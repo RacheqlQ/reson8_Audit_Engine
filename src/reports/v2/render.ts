@@ -2048,7 +2048,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else if(signal.vocalActivityIntervals.length)
   checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
- const detectedLabels=getReportableArrangementSequence(arrangementSectionsFrom(mergedVocalArrangementSource(input))).map(section=>section.label).filter(Boolean);
+ const detectedLabels=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input))).map(section=>section.label).filter(Boolean);
  const sectionGuide=detectedLabels.length?detectedLabels.join(", "):"the proposed section structure";
  if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
  else checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
