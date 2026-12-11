@@ -426,8 +426,11 @@ export function analyzeEnergyFirstArrangement(
       scores[role] += bonus;
     }
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
-    // Section boundaries are measured, but semantic song-form roles require stronger evidence. Scores around 0.55–0.66 are weak pattern matches, not reliable Verse/Chorus/Bridge claims; retain the boundary and abstain on its musical role.
-    const minimumRoleConfidence = 0.70;
+    // The role score is a provisional evidence score, not a calibrated
+    // probability. Retain only roles supported at or above the shared 0.63
+    // reporting floor; weaker hypotheses keep their measured boundaries but
+    // become neutral Section labels. Preserve the actual score in the output.
+    const minimumRoleConfidence = 0.63;
     return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
   scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
