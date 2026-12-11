@@ -39,6 +39,6 @@ describe("floating audit library", () => {
 
   it("never persists report access keys in the library page", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
-    expect(script).not.toMatch(/reportAccessToken|localStorage\\.setItem\\([^)]*(?:privateKey|token)/i);
+    expect(script).not.toMatch(/reportAccessToken|localStorage\.setItem\\([^)]*(?:privateKey|token)/i);
   });
 });
