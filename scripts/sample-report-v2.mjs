@@ -210,7 +210,9 @@ if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Err
 if(!page3.includes("Vocal-range activity is measured from the full mix"))throw new Error("Page 3 must explain that full-mix vocal-range activity can include instruments.");
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
 const reportableSections=getReportableArrangementSequence(phillo.vocalAndSectionPageData.inferredSections);
-const canonicalVocalIntervals=phillo.vocalAndSectionPageData.arrangementAnalysis?.vocalSummary?.intervals;\nconst expectedIntervalSource=Array.isArray(canonicalVocalIntervals)&&canonicalVocalIntervals.length?canonicalVocalIntervals:phillo.vocalAndSectionPageData.vocalActivityIntervals;\nconst expectedIntervals=normalizeVocalIntervals(expectedIntervalSource.map(interval=>({...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec})),0.25);
+const canonicalVocalIntervals=phillo.vocalAndSectionPageData.arrangementAnalysis?.vocalSummary?.intervals;
+const expectedIntervalSource=Array.isArray(canonicalVocalIntervals)&&canonicalVocalIntervals.length?canonicalVocalIntervals:phillo.vocalAndSectionPageData.vocalActivityIntervals;
+const expectedIntervals=normalizeVocalIntervals(expectedIntervalSource.map(interval=>({...interval,startSeconds:interval.startSeconds??interval.startSec,endSeconds:interval.endSeconds??interval.endSec})),0.25);
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,reportableSections);
 const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
 const macroCount=reportableSections.filter(section=>sectionGuide.includes(String(section.label))).length;
