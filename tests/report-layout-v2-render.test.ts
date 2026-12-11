@@ -2877,3 +2877,17 @@ describe("Human Nature A&R report regressions", () => {
     expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 14], [14, 48], [48, 68]]);
   });
 });
+
+
+describe("mixed-confidence persisted arrangement sequences", () => {
+  it("keeps the full timeline when one measured section has an intentionally neutral abstained role", () => {
+    const sections = getReportableArrangementSequence([
+      { label: "Intro", startSeconds: 0, endSeconds: 18, ruleFired: "SECTION_RULE", reason: "Measured boundary.", confidence: 0.75, status: "PROVISIONAL" },
+      { label: "Section 2", startSeconds: 18, endSeconds: 34, ruleFired: "LOW_SEMANTIC_CONFIDENCE", reason: "Boundary measured; role withheld.", confidence: 0.25, status: "ABSTAINED" },
+      { label: "Verse 1", startSeconds: 34, endSeconds: 70, ruleFired: "SECTION_RULE", reason: "Measured boundary.", confidence: 0.72, status: "PROVISIONAL" },
+    ]);
+    expect(sections).toHaveLength(3);
+    expect(sections[1]).toMatchObject({ label: "Section 2", status: "ABSTAINED", abstained: true });
+    expect(sections.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 18], [18, 34], [34, 70]]);
+  });
+});
