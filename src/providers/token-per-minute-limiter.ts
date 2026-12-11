@@ -50,9 +50,47 @@ export class SharedTokenPerMinuteLimiter {
     reservation.tokens = Math.ceil(actualTokens);
   }
 
+  /** Remove a reservation when the provider explicitly rejects a request before generation. */
+  release(reservation: TokenReservation): void {
+    const index = this.reservations.indexOf(reservation);
+    if (index >= 0) this.reservations.splice(index, 1);
+  }
+
   reset(): void {
     this.reservations = [];
   }
+}
+
+/** Per-assessment prompt-token calibration shared by its sequential section requests. */
+export class PromptTokenUsageEstimator {
+  private readonly samples: Array<{ bytes: number; tokens: number }> = [];
+
+  observe(serializedPromptBytes: number, actualPromptTokens: number): void {
+    if (!Number.isFinite(serializedPromptBytes) || serializedPromptBytes < 1
+        || !Number.isFinite(actualPromptTokens) || actualPromptTokens < 1) return;
+    this.samples.push({ bytes: serializedPromptBytes, tokens: actualPromptTokens });
+    if (this.samples.length > 5) this.samples.shift();
+  }
+
+  estimate(serializedPromptBytes: number, conservativeEstimate: number): number {
+    if (!Number.isFinite(serializedPromptBytes) || serializedPromptBytes < 1
+        || !Number.isFinite(conservativeEstimate) || conservativeEstimate < 1
+        || this.samples.length === 0) return conservativeEstimate;
+    // Use the median recent observed token density, then add a 20% safety
+    // margin and framing allowance to accommodate variation between sections.
+    const densities = this.samples.map(sample => sample.tokens / sample.bytes).sort((a, b) => a - b);
+    const middle = Math.floor(densities.length / 2);
+    const medianObservedDensity = densities.length % 2 === 0
+      ? (densities[middle - 1] + densities[middle]) / 2
+      : densities[middle];
+    const calibrated = Math.ceil(serializedPromptBytes * medianObservedDensity * 1.2) + 128;
+    return Math.min(conservativeEstimate, Math.max(256, calibrated));
+  }
+}
+
+/** Provider-side request rejections do not consume generated-token allowance. */
+export function shouldReleaseRejectedRequestReservation(status: number): boolean {
+  return (status >= 400 && status < 500) || status === 503;
 }
 
 export const GROQ_TPM_HARD_CAP = 8_000;

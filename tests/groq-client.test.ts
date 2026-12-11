@@ -21,6 +21,35 @@ const p=(group:string):Record<string,unknown>=>{
 };
 function requestGroup(body:Record<string,any>):string { const payload=JSON.parse(String(body.messages?.[1]?.content ?? "{}")); return String(payload.sectionGroup ?? body.response_format?.json_schema?.name?.replace(/^ar_/, "") ?? ""); }
 function fetchMock(invalid?:string){const counts=new Map<string,number>();const mock=vi.fn(async (_url:RequestInfo|URL,init?:RequestInit)=>{const body=JSON.parse(String(init?.body));const payload=JSON.parse(body.messages[1].content);const name=String(payload.sectionGroup ?? body.response_format?.json_schema?.name?.replace(/^ar_/,"") ?? "");const n=(counts.get(name)??0)+1;counts.set(name,n);const value=name===invalid&&n===1?{}:p(name);return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(value)}}]}),{status:200});});return {mock,counts};}
+describe("cross-section prompt token calibration", () => {
+  it("uses actual provider usage from one A&R section to size the next section request", async () => {
+    const logs: string[] = [];
+    const info = vi.spyOn(console, "info").mockImplementation((...args: unknown[]) => {
+      logs.push(String(args[0] ?? ""));
+    });
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const payload = JSON.parse(body.messages[1].content);
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
+        usage: { prompt_tokens: 1_000, completion_tokens: 300, total_tokens: 1_300 },
+      }), { status: 200 });
+    });
+    try {
+      const result = await new GroqClient("test-key", "cross-section-calibration-model", mock as typeof fetch, async () => {})
+        .assess({ evidence: { artist: "Cross Section Calibration Fixture" }, sonicDna: null });
+      expect(result.assessmentVersion).toBe("3.0");
+      const budgets = logs.map(line => JSON.parse(line) as Record<string, unknown>)
+        .filter(entry => entry.event === "request_budget");
+      expect(budgets).toHaveLength(9);
+      expect(budgets[0]).toMatchObject({ group: "narrative", enforcedInputTokens: budgets[0].estimatedInputTokens });
+      expect(Number(budgets[1].enforcedInputTokens)).toBeLessThan(Number(budgets[1].estimatedInputTokens));
+    } finally {
+      info.mockRestore();
+    }
+  });
+});
+
 describe("Groq organization rate-limit telemetry", () => {
   it("records the provider's live token and request limit headers without logging response content", async () => {
     const logs: string[] = [];
