@@ -32,7 +32,7 @@ describe("cross-section prompt token calibration", () => {
       const payload = JSON.parse(body.messages[1].content);
       return new Response(JSON.stringify({
         choices: [{ finish_reason: "stop", message: { content: JSON.stringify(p(payload.sectionGroup)) } }],
-        usage: { prompt_tokens: 3_000, completion_tokens: 300, total_tokens: 3_300 },
+        usage: { prompt_tokens: 1_000, completion_tokens: 300, total_tokens: 1_300 },
       }), { status: 200 });
     });
     try {
