@@ -1835,7 +1835,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     ];
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
-    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Section 2, Chorus 1, Final Chorus.");
+    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
     expect(arrangementLine).toContain("1 block remains unclassified.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
@@ -2670,14 +2670,14 @@ describe("Human Nature report correction regressions", () => {
 
   it("merges adjacent split verse blocks instead of inventing a fourth verse", () => {
     const sections = normalizeArrangementSections([
-      { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true },
-      { label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true },
-      { label: "Chorus 1", startSeconds: 20, endSeconds: 30, provisional: true },
-      { label: "Verse 2", startSeconds: 30, endSeconds: 40, provisional: true },
-      { label: "Chorus 2", startSeconds: 40, endSeconds: 50, provisional: true },
-      { label: "Verse 3", startSeconds: 50, endSeconds: 60, provisional: true },
-      { label: "Verse 4", startSeconds: 60, endSeconds: 70, provisional: true },
-      { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true },
+      { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 1", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 30, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 2", startSeconds: 40, endSeconds: 50, provisional: true, ...testSectionEvidence },
+      { label: "Verse 3", startSeconds: 50, endSeconds: 60, provisional: true, ...testSectionEvidence },
+      { label: "Verse 4", startSeconds: 60, endSeconds: 70, provisional: true, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 70, endSeconds: 80, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
       "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Bridge",
@@ -2818,7 +2818,8 @@ describe("Human Nature A&R report regressions", () => {
   it("does not scale the 4:08 reference timestamps onto a different master edit", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, artist: "Michael Jackson", title: "Human Nature" };
-    input.sonicDna = { ...input.sonicDna, durationSeconds: 240,
+    input.vocalAndSectionPageData = {};
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 240, vocalArrangementAnalysis: undefined,
       structure: [{ label: "Intro", startSeconds: 0, endSeconds: 14, ...testSectionEvidence },
         { label: "Verse 1", startSeconds: 14, endSeconds: 48, ...testSectionEvidence },
         { label: "Chorus 1", startSeconds: 48, endSeconds: 68, ...testSectionEvidence }] };
