@@ -2995,6 +2995,13 @@ describe("full-report cross-page consistency regressions", () => {
     expect(buildVocalActivityCoveragePct(input)).toBe(99.4);
   });
 
+  it("uses the detected arrangement labels in human-listening instructions instead of generic sections", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const checks = reportV2Render.buildHumanListeningReviewLines(input).join(" ");
+    expect(checks).toContain("Verse 3");
+    expect(checks).not.toMatch(/Intro, Verse, Chorus, Bridge and Outro/i);
+  });
+
   it("keeps Days 31-60 in research and preparation when post-release approval gates remain open", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.dspLink = "https://open.spotify.com/track/post-release-gate-fixture";
