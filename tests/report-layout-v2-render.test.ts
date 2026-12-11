@@ -1552,7 +1552,7 @@ describe("v2 detector diagnostics", () => {
 
   it("keeps Page 10 tempo copy on the canonical voting-matrix candidate when legacy candidate arrays disagree", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    input.sonicDna = { ...input.sonicDna, bpm: null, tempoCandidateBpm: 100, tempoConfidence: 0.1466, rhythmFeatures: {
+    input.sonicDna = { ...input.sonicDna, bpm: null, tempoCandidateBpm: 40, tempoConfidence: 0.1466, rhythmFeatures: {
       method: "canonical_tempo_voting_matrix",
       candidateBpms: [40, 49, 50, 51],
       candidateScores: [{ bpm: 40, score: 0.91 }, { bpm: 49, score: 0.82 }, { bpm: 50, score: 0.79 }, { bpm: 51, score: 0.76 }],
