@@ -8,6 +8,10 @@ describe("floating audit library", () => {
     expect(html).toContain('id="libraryBooks"');
     expect(html).toContain('id="auditDetail"');
     expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('id="auditPrivateKey"');
+    expect(html).toContain('id="loadSampleReport"');
+    expect(html).toContain('id="loadFullReport"');
+    expect(html).toContain('id="detailReportViewer"');
   });
 
   it("renders each local audit as a keyboard-operable book and supports reduced motion", async () => {
