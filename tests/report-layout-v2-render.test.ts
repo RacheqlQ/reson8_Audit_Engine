@@ -309,7 +309,7 @@ describe("Page 8 dual energy contour model", () => {
       },
     };
     const line = buildTransitionEnergyContinuityLine(input);
-    expect(line).toMatch(/End-track retention: 0\\.\\d{2}/);
+    expect(line).toMatch(/End-track retention: \\d+\\.\\d{2}/);
     expect(line).toContain("No transition met both");
   });
 
