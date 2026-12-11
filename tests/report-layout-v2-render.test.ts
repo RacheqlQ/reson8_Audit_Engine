@@ -2288,6 +2288,21 @@ describe("v2 PDF renderer with verbose assessment context", () => {
 });
 
 
+describe("page 8 no-energy fallback", () => {
+  it("keeps the page useful without inventing a master-energy contour", async () => {
+    const input = {
+      auditId: "page8-no-energy",
+      evidence: { artist: "Test Artist", title: "Test Track", sourceCombination: "audio_only" },
+      sonicDna: { durationSeconds: 180, audioSource: "uploaded_master" },
+      vocalAndSectionPageData: {},
+      assessment: {},
+    } as any;
+    const pdf = await generateAuditReportV2(input, "full");
+    const document = await PDFDocument.load(pdf);
+    expect(document.getPageCount()).toBe(11);
+  });
+});
+
 describe("reference-matched arrangement palette", () => {
   it("assigns stable colors to the full reference role legend", () => {
     expect([
