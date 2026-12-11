@@ -168,7 +168,9 @@ function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWi
     reason: "Flat/degenerate energy profile or duration below 12 seconds; musical role deliberately withheld."
   };
   return {
-    status: "ABSTAINED", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: duration, dynamicRangeDb,
+    // The measured full-track interval is still a provisional arrangement result;
+    // only its musical role is abstained. Keep the two statuses distinct.
+    status: "INFERRED_PROVISIONAL", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: duration,
     sections: [section], transitions: [], vocalSummary, contourPoints: [],
   };
 }
@@ -473,7 +475,7 @@ export function analyzeEnergyFirstArrangement(
       normalizedEnergy: Number(clamp((smooth[frameIndex]! - rmsMin) / rmsSpan).toFixed(3)),
       sectionId: section.id, displayLabel: section.label });
   }
-  return { status: sections.some(section => section.status === "PROVISIONAL") ? "INFERRED_PROVISIONAL" : "ABSTAINED",
+  return { status: "INFERRED_PROVISIONAL",
     provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: Number(duration.toFixed(2)),
     dynamicRangeDb, sections, transitions, vocalSummary, contourPoints,
     referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false } };

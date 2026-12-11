@@ -122,7 +122,7 @@ describe("energy-first arrangement analysis", () => {
   it("deliberately abstains on tracks shorter than twelve seconds", () => {
     const short = windowsForTrack(10, [-25]);
     const result = analyzeEnergyFirstArrangement(short, 10, []);
-    expect(result.status).toBe("ABSTAINED");
+    expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections[0]?.confidence).toBe(0.25);
   });
 
@@ -141,7 +141,7 @@ describe("energy-first arrangement analysis", () => {
     const result = analyzeEnergyFirstArrangement(
       windowsForTrack(72, [-27, -19, -10, -19, -10, -26]), 72, []
     );
-    expect(result.status).toBe("ABSTAINED");
+    expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.provenanceLabel).toBe("INFERRED - PROVISIONAL LABELS");
     expect(result.sections.every(section =>
       section.role === "Section"
