@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { generateAuditReportV2, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
+import { generateAuditReportV2, getReportableArrangementSequence, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
@@ -97,8 +97,7 @@ for(const [name,input,expected] of [
 }
 
 
-// Inspect the actual six-page Phillo Sample PDF, not only the Full-tier fixture.
-const philloSampleFile=new URL("v2-phillo-stunixx-reference.pdf",out);
+// Inspect the actual six-page Phillo Sample PDF, not only the Full-tier fixture.const philloSampleFile=new URL("v2-phillo-stunixx-reference.pdf",out);
 const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.pathname,"-"],{encoding:"utf8"});
 const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
@@ -197,8 +196,7 @@ if(philloFullPdf.getForm().getFields().some(field=>field.getName().startsWith("a
 const normalizedPhilloText=philloFullText.replace(/\s+/g," ").toUpperCase().replace(/[–—]/g,"-");
 if(/Confirm this item against source records before external outreach|Commercial thesis:|Commercial sync\/partner gate|Commercial partner fit criteria|Commercial verification gates|No source-backed audience metrics|No approved content concept/i.test(philloFullText))throw new Error("Report contains an unsupported positioning card or placeholder fallback.");
 if(phillo.sonicDna.tempoCandidateBpm!==100||phillo.tonalResolution?.status!=="PROVISIONAL"||phillo.tonalResolution?.tonic!=="F#"||phillo.tonalResolution?.windowAgreement!==0.5)throw new Error("Phillo fixture must use the persisted 100 BPM candidate and provisional F# major evidence.");
-if(phillo.vocalAndSectionPageData?.vocalActivityIntervals?.length!==272||phillo.vocalAndSectionPageData?.inferredSections?.length!==24||phillo.vocalAndSectionPageData?.detectedTransitions?.length!==23)throw new Error("Phillo fixture must retain the persisted vocal and arrangement source windows.");const samplePages=philloFullPages;
-const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page8=samplePages[7]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
+if(phillo.vocalAndSectionPageData?.vocalActivityIntervals?.length!==272||phillo.vocalAndSectionPageData?.inferredSections?.length!==24||phillo.vocalAndSectionPageData?.detectedTransitions?.length!==23)throw new Error("Phillo fixture must retain the persisted vocal and arrangement source windows.");const samplePages=philloFullPages;const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page8=samplePages[7]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
 const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: Release date pending")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
 if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
 if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Recognized")||!page2.includes("Apple Music")||!page2.includes("Unchecked / pending"))throw new Error("Page 2 must show the recognized and unenumerated pending platform coverage breakdown.");
@@ -210,20 +208,24 @@ if(/Feature perturbation agreement|NOT CALCULATED/i.test(page3))throw new Error(
 if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Error("Page 3 must not expose internal section-rule diagnostics.");
 if(!page3.includes("Vocal-range activity is measured from the full mix"))throw new Error("Page 3 must explain that full-mix vocal-range activity can include instruments.");
 const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
+const reportableSections=getReportableArrangementSequence(phillo.vocalAndSectionPageData.inferredSections);
 const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.vocalActivityIntervals,expectedSections,0.55);
-const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,expectedSections);
+const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,reportableSections);
 const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
-const macroCount=expectedSections.filter(section=>sectionGuide.includes(String(section.label))).length;
-const activityIntervalCount=Number(page3.match(/(\d+)\s+(?:active intervals|activity interval\(s\)|section-clipped spans)/i)?.[1]??0);
-const everySectionPrinted=expectedSections.every(section=>sectionGuide.includes(String(section.label)));
-if(macroCount!==expectedSections.length||!everySectionPrinted||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedSections.length-1||!page3.includes("T"+expectedTransitions.length)||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 fixture mismatch: macroCount="+macroCount+"/"+expectedSections.length+", everySectionPrinted="+everySectionPrinted+", activityIntervals="+activityIntervalCount+"/"+expectedIntervals.length+", transitions="+expectedTransitions.length+"/"+(expectedSections.length-1)+", TnPresent="+page3.includes("T"+expectedTransitions.length)+", tempo="+page3.includes("100 BPM")+", key="+page3.includes("F# major")+".");
+const macroCount=reportableSections.filter(section=>sectionGuide.includes(String(section.label))).length;
+const activityIntervalCount=Number(page3.match(/(\\d+)\\s+(?:active intervals|activity interval\\(s\\)|section-clipped spans)/i)?.[1]??0);
+const everySectionPrinted=reportableSections.every(section=>sectionGuide.includes(String(section.label)));
+const expectedTransitionCount=reportableSections.length>1?reportableSections.length-1:0;
+const expectedLastTransition=expectedTransitionCount?"T"+expectedTransitionCount:null;
+const hasNeutralSectionLabels=expectedSections.some(section=>/^Section \\d+$/i.test(String(section.label))&&sectionGuide.includes(String(section.label)));
+if(macroCount!==reportableSections.length||!everySectionPrinted||hasNeutralSectionLabels||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedTransitionCount||(expectedLastTransition&&!page3.includes(expectedLastTransition))||(!expectedLastTransition&&/\\bT\\d+\\b/.test(page3))||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 fixture mismatch: reportableSections="+reportableSections.length+", macroCount="+macroCount+", neutralLabels="+hasNeutralSectionLabels+", activityIntervals="+activityIntervalCount+"/"+expectedIntervals.length+", transitions="+expectedTransitions.length+"/"+expectedTransitionCount+", tempo="+page3.includes("100 BPM")+", key="+page3.includes("F# major")+".");
 
-const renderedTransitionMarkers=[...page3.matchAll(/\bT(\d+)\b/g)].map(match=>Number(match[1])).sort((a,b)=>a-b);
-if(expectedTransitions.length!==expectedSections.length-1||renderedTransitionMarkers.length!==expectedTransitions.length||renderedTransitionMarkers.some((marker,index)=>marker!==index+1))throw new Error("Page 3 must render each normalized section-boundary transition exactly once (T1…Tn); PDF text extraction order is not a visual chronology guarantee.");
+const renderedTransitionMarkers=[...page3.matchAll(/\\bT(\\d+)\\b/g)].map(match=>Number(match[1])).sort((a,b)=>a-b);
+if(renderedTransitionMarkers.length!==expectedTransitions.length||renderedTransitionMarkers.some((marker,index)=>marker!==index+1))throw new Error("Page 3 must render only transitions belonging to a reportable song-form sequence.");
 const numericOnlyTimelineRows=page3.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>/^(?:\\d+\s+){1,}\\d+$/.test(line));
 if(numericOnlyTimelineRows.length)throw new Error("Page 3 timeline must not use numeric-only section placeholders in place of role labels.");
 if(/\\d:\\d{2}[–-]\\d:\\d{2}\s*\\d:\\d{2}[–-]\\d:\\d{2}/.test(page3))throw new Error("Page 3 vocal interval labels are concatenated without collision-safe spacing.");
-const expectedMedianRegisterHz=Number(phillo.vocalAndSectionPageData?.vocalMedianF0Hz);if(!Number.isFinite(expectedMedianRegisterHz))throw new Error("Phillo fixture is missing its persisted median register estimate.");const expectedMedianRegisterLabel=expectedMedianRegisterHz.toFixed(1)+" Hz";const expectedSectionLabels=[...new Set(expectedSections.map(section=>String(section.label)))];const requiredPage3Labels=[...expectedSectionLabels,"70 Hz","500 Hz","REGISTER ESTIMATE","Vocal-range activity",expectedMedianRegisterLabel];const missingPage3Labels=requiredPage3Labels.filter(label=>!page3.includes(label));if(missingPage3Labels.length)throw new Error("Page 3 is missing source-derived section/register labels: "+missingPage3Labels.join(", ")+".");
+const expectedMedianRegisterHz=Number(phillo.vocalAndSectionPageData?.vocalMedianF0Hz);if(!Number.isFinite(expectedMedianRegisterHz))throw new Error("Phillo fixture is missing its persisted median register estimate.");const expectedMedianRegisterLabel=expectedMedianRegisterHz.toFixed(1)+" Hz";const expectedSectionLabels=[...new Set(reportableSections.map(section=>String(section.label)))];const requiredPage3Labels=[...expectedSectionLabels,"70 Hz","500 Hz","REGISTER ESTIMATE","Vocal-range activity",expectedMedianRegisterLabel];const missingPage3Labels=requiredPage3Labels.filter(label=>!page3.includes(label));if(missingPage3Labels.length)throw new Error("Page 3 is missing source-derived section/register labels: "+missingPage3Labels.join(", ")+".");
 
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>page6.includes(lane)))throw new Error("Page 6 lane constellation must label all four proposed lanes.");
 if(!page3.includes("Vocal-range activity is measured from the full mix")||!page3.includes("Vocal-range activity detected; confirm by listening")||!page3.includes("may include instruments"))throw new Error("Page 3 must preserve the mixed-master vocal-activity provenance, provisional listening cue and instrumental-energy caveat.");
