@@ -23,8 +23,9 @@ describe("Page 8 measured/proposed energy contract", () => {
 
   it("uses a premium, clearly differentiated 3D surface presentation without changing the measured data contract", () => {
     const style = getProposedArrangementContourStyle();
-    expect(style.meshSamples).toBeGreaterThanOrEqual(120);
-    expect(style.depthRows).toBeGreaterThanOrEqual(6);
+    expect(style.meshSamples).toBeGreaterThanOrEqual(180);
+    expect(style.depthRows).toBeGreaterThanOrEqual(9);
+    expect(style.chartHeight).toBeGreaterThanOrEqual(60);
     expect(style.measuredSurfaceOpacity).toBeGreaterThanOrEqual(.38);
     expect(style.measuredSurfaceOpacity).toBeLessThan(style.suggestedSurfaceOpacity);
     expect(style.suggestedSurfaceOpacity).toBeGreaterThanOrEqual(.76);
