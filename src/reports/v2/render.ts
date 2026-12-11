@@ -2809,17 +2809,12 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  explanationY-=7.5;
  const chartNotes=[
   (sections.length
-   ? "Sections: "+sections.length+" inferred blocks; markers denote detected boundaries."
-   : "Sections: no reliable boundaries were inferred; no fixed structure was substituted.")+
-  "  "+(energyPoints.length>=2
-   ? "Energy: whole-master RMS is relative to this recording, not LUFS, perceived emotion or quality."
-   : "Energy: no timestamped whole-master RMS series was available for this chart."),
-  (presence!==null
-   ? "Vocal band: "+presence.toFixed(1)+"% activity in 70–500 Hz; mixed-master harmonics may be instrumental."
-   : "Vocal band: no reportable 70–500 Hz activity coverage was available.")+
-  "  "+(pitch!==null
-   ? "Register: "+pitch.toFixed(1)+" Hz is a candidate pitch estimate, not proof of singer identity."
-   : "Register: no reportable median pitch estimate was available.")
+   ? "Sections: "+sections.length+" measured boundaries; musical roles are withheld where evidence is weak."
+   : "Sections: no reliable boundaries were inferred; no fixed structure was substituted."),
+  energyPoints.length>=2
+   ? "Energy: whole-master RMS is relative to this recording, not LUFS or perceived quality."
+   : "Energy: no timestamped whole-master RMS series; no energy contour is plotted."
+
  ];
  for(const note of chartNotes){
   const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,5.2,C.muted,6.0);
