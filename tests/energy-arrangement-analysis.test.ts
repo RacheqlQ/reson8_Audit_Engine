@@ -97,11 +97,14 @@ describe("energy-first arrangement analysis", () => {
     });
     const result = analyzeEnergyFirstArrangement(windows, 72, []);
     const roles = result.sections.map(section => section.role);
-    expect(roles[0]).toBe("Intro");
-    expect(roles).toContain("Verse");
-    expect(roles).toContain("Chorus");
-    expect(roles[roles.length - 2]).toBe("Final Chorus");
-    expect(roles[roles.length - 1]).toBe("Outro");
+    // Measured boundaries may remain useful even when the energy/recurrence
+    // pattern cannot support a confident musical function. Weak role scores
+    // must abstain rather than render generic 55–66% guesses as song form.
+    expect(result.sections.every(section =>
+      section.role === "Section" ? section.confidence === 0.25 && section.status === "ABSTAINED"
+        : section.confidence >= 0.70 && section.status === "PROVISIONAL"
+    )).toBe(true);
+    expect(roles).toContain("Section");
     const labels = result.sections.map(section => section.displayLabel);
     expect(new Set(labels).size).toBe(labels.length);
   });
