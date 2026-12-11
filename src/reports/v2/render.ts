@@ -396,7 +396,7 @@ export function buildRecordingOverviewKeyLabel(data:ReportV2Data):string{
  if(resolution.status==="PROVISIONAL")
   return resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode)+" · provisional":"Key pending";
  if(resolution.status==="UNAVAILABLE")return "Unavailable";
- if(isResolvedKeyLabel(data.key.value))return String(data.key.value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
+ if(isResolvedKeyLabel(rec(data.key).value))return String(rec(data.key).value).replace(/\s*·\s*candidate\b/gi,"").replace(/\s*·\s*provisional\b/gi,"");
  if(resolution.tonic&&resolution.mode)return String(resolution.tonic)+" "+String(resolution.mode);
  return "Key pending";
 }
@@ -417,10 +417,11 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict),evidence=rec(input.evidence);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
- if(data.tempo?.value!==null&&data.tempo?.value!==undefined)return data.tempo.value+" BPM";
+ const tempoValue=rec(data.tempo).value;
+ if(tempoValue!==null&&tempoValue!==undefined&&finite(tempoValue))return tempoValue+" BPM";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM · review pulse";
+ if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")return (Number.isInteger(candidate)?String(candidate):candidate.toFixed(1))+" BPM candidate tempo";
  return "Tempo pending";
 }
 export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
@@ -1298,10 +1299,10 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
  const canonicalData=adaptReportV2(input);
  const canonicalTempo=canonicalData.tempo;
- const confirmed=finite(canonicalTempo.value);
+ const confirmed=finite(rec(canonicalTempo).value);
  const coverTempoLabel=buildCoverTempoLabel(canonicalData,input);
  const coverCandidateMatch=coverTempoLabel.match(/^(\d+(?:\.\d+)?) BPM · review pulse$/);
- const candidate=confirmed?Number(canonicalTempo.value):coverCandidateMatch?Number(coverCandidateMatch[1]):null;
+ const candidate=confirmed?Number(rec(canonicalTempo).value):coverCandidateMatch?Number(coverCandidateMatch[1]):null;
  const lines:string[]=[];
  if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
  else lines.push("A stable tempo reading could not be established from the recording.");
