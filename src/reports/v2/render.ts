@@ -2802,30 +2802,29 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(label,{x:lx+8,y:legendY+1,size:4.8,font:fonts.regular,color:C.ink});
  });
 
- // Reclaimed space is used for concise, chart-specific explanations so the
- // reader can interpret the measured and inferred layers without guessing.
- let explanationY=legendY-10;
- page.drawText("CHART NOTES",{x:left,y:explanationY,size:5.2,font:fonts.bold,color:C.label});
- explanationY-=7.5;
- const chartNotes=[
-  (sections.length
-   ? "Sections: "+sections.length+" measured blocks; ticks mark detected boundaries."
-   : "Sections: no reliable boundaries; no fixed structure substituted.")+
-   "  "+(energyPoints.length>=2
-    ? "Energy: relative whole-master RMS, not LUFS."
-    : "Energy: no timestamped master RMS; contour omitted."),
-  (presence!==null
-   ? "Vocal band: "+presence.toFixed(1)+"% activity in 70–500 Hz; may include instruments."
-   : "Vocal band: no reportable 70–500 Hz activity.")+
-   "  "+(pitch!==null
-    ? "Register: "+pitch.toFixed(1)+" Hz estimate; not proof of singer identity."
-    : "Register: no reportable median estimate.")
- ];
- for(const note of chartNotes){
-  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,5.2,C.muted,6.0);
-  explanationY-=used+.5;
- }
-
+ // Reserve a fixed two-line notes lane above the register scale. Draw one
+ // line per note with a measured font size; do not wrap into the register row.
+ const chartNoteOne=(sections.length
+  ? "Sections: "+sections.length+" measured blocks."
+  : "Sections: no reliable boundaries; no fixed structure substituted.")+
+  "  "+(energyPoints.length>=2
+   ? "Energy: relative whole-master RMS, not LUFS."
+   : "Energy: no timestamped master RMS; contour omitted.");
+ const chartNoteTwo=(presence!==null
+  ? "Vocal band: "+presence.toFixed(1)+"% in 70–500 Hz;"
+  : "Vocal band: no reportable 70–500 Hz coverage;")+
+  (pitch!==null
+   ? " register estimate "+pitch.toFixed(1)+" Hz is provisional."
+   : " register estimate unavailable.");
+ let explanationY=legendY-4;
+ page.drawText("CHART NOTES",{x:left,y:explanationY,size:5.0,font:fonts.bold,color:C.label});
+ const noteWidthAtOne=Math.max(
+  fonts.regular.widthOfTextAtSize(chartNoteOne,1),
+  fonts.regular.widthOfTextAtSize(chartNoteTwo,1)
+ );
+ const noteSize=Math.min(4.6,barWidth/Math.max(1,noteWidthAtOne));
+ page.drawText(chartNoteOne,{x:left,y:legendY-10.5,size:noteSize,font:fonts.regular,color:C.muted});
+ page.drawText(chartNoteTwo,{x:left,y:legendY-16.5,size:noteSize,font:fonts.regular,color:C.muted});
  // Collision-free, explicitly provisional 70–500 Hz register scale.
   const registerBarY=bottom+10,registerBarX=left+112,registerBarW=Math.max(80,right-registerBarX-30);
   page.drawText(stemAssistedConfirmed?"CONFIRMED HUMAN-VOCAL REGISTER":"REGISTER ESTIMATE",{x:left,y:registerBarY+1,size:4.2,font:fonts.bold,color:C.label});
