@@ -343,7 +343,7 @@ describe("Page 8 dual energy contour model", () => {
         { label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
       ],
     };
-    expect(buildVocalCadenceSummaryLine(input)).not.toMatch(/spans clipped|display count|raw interval count/i);
+    expect(buildVocalCadenceSummaryLine(input)).toMatch(/Page 3.*section boundaries.*span count can differ/i);
   });
 
   it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
@@ -2878,6 +2878,50 @@ describe("Human Nature A&R report regressions", () => {
   });
 });
 
+
+
+describe("cover and identity-source consistency regressions", () => {
+  it("does not repeat a provisional key in the executive summary or describe a candidate tempo awkwardly", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: 100,
+      tempoConfidence: 0.32,
+      harmonicFeatures: {
+        ...(input.sonicDna.harmonicFeatures ?? {}),
+        tonalResolution: {
+          status: "PROVISIONAL",
+          tonic: "F#",
+          mode: "major",
+          windowAgreement: 0.38,
+        },
+      },
+      loudnessLufs: -11.4,
+    };
+    input.tonalResolution = input.sonicDna.harmonicFeatures.tonalResolution;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Provisional song key: F# major (38% window agreement)");
+    expect(summary).toContain("100 BPM (candidate)");
+    expect(summary).not.toMatch(/key reading provisional F# major/i);
+    expect(summary).not.toContain("candidate tempo");
+  });
+
+  it("does not attribute a conflicting album value to only one source when several sources were checked", () => {
+    const input = {
+      evidence: {
+        album: "Hole-Hearted - EP",
+        metadataSourcesChecked: ["apple_music", "id3"],
+        fieldProvenance: { album: "apple_music" },
+        reconciliation: {
+          conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    expect(buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.source)
+      .toBe("Multiple sources checked");
+  });
+});
 
 describe("full-report cross-page consistency regressions", () => {
   it("uses the same nearest-second boundary labels as the section guide", () => {
