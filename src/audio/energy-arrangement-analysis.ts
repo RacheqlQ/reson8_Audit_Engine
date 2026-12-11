@@ -66,7 +66,7 @@ export interface EnergyArrangementResult {
   referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
-const MIN_SECTION_SECONDS = 6;
+const MIN_SECTION_SECONDS = 12;
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const median = (values: number[]) => {
@@ -347,7 +347,7 @@ export function analyzeEnergyFirstArrangement(
     novelty[index] = measuredNovelty * (1 + referenceBoundaryBoost * boundaryAffinity);
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
-  const threshold = Math.max(novMedian + 1.8 * novMad, quantile(novelty, .82));
+  const threshold = Math.max(novMedian + 2.2 * novMad, quantile(novelty, .90));
   for (let index = radius; index < windows.length - radius; index++) {
     if (novelty[index]! < threshold || novelty[index]! < novelty[index - 1]! || novelty[index]! < novelty[index + 1]!) continue;
     const time = windows[index]!.startSeconds;
