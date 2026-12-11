@@ -1,11 +1,23 @@
 const STORAGE_KEY = "reson8.audit-history.v1";
 const MAX_ENTRIES = 40;
-const list = document.querySelector("#auditHistoryList");
+const list = document.querySelector("#libraryBooks");
 const empty = document.querySelector("#auditHistoryEmpty");
 const filterLabel = document.querySelector("#historyFilterLabel");
-const storageNote = document.querySelector("#historyStorageNote");
+const count = document.querySelector("#libraryCount");
+const detail = document.querySelector("#auditDetail");
+const detailTitle = document.querySelector("#detailTitle");
+const detailMeta = document.querySelector("#detailMeta");
+const closeDetail = document.querySelector("#closeAuditDetail");
+const storageNote = document.querySelector("#detailAccessNote");
+const privateKeyInput = document.querySelector("#auditPrivateKey");
+const sampleButton = document.querySelector("#loadSampleReport");
+const fullButton = document.querySelector("#loadFullReport");
+const reportMessage = document.querySelector("#detailReportMessage");
+const reportViewer = document.querySelector("#detailReportViewer");
+let reportObjectUrl = null;
 
 let filter = "all";
+let selectedId = null;
 let entries = readEntries();
 
 function readEntries() {
@@ -14,7 +26,7 @@ function readEntries() {
     if (!Array.isArray(value)) return [];
     return value.filter((entry) => entry && typeof entry.jobId === "string" && typeof entry.submittedAt === "string").slice(0, MAX_ENTRIES);
   } catch {
-    if (storageNote) storageNote.textContent = "Browser storage is unavailable, so this log lasts only until this page closes. Private report keys are never stored.";
+    if (storageNote) storageNote.textContent = "Browser storage is unavailable. This collection will only remain visible while this page is open.";
     return [];
   }
 }
@@ -23,7 +35,7 @@ function saveEntries() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_ENTRIES)));
   } catch {
-    if (storageNote) storageNote.textContent = "Browser storage is unavailable, so this log lasts only until this page closes. Private report keys are never stored.";
+    if (storageNote) storageNote.textContent = "Browser storage is unavailable. This collection will only remain visible while this page is open.";
   }
 }
 
@@ -36,61 +48,173 @@ function statusLabel(status) {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
+function sourceLabel(source) {
+  return source === "combined" ? "Master + DSP" : source === "catalog" ? "DSP catalog" : "Master recording";
+}
+
 function matchesFilter(entry) {
   if (filter === "in-progress") return entry.status === "queued" || entry.status === "processing";
   return filter === "all" || entry.status === filter;
 }
 
+function createBook(entry, index) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "library-book";
+  button.dataset.bookId = entry.jobId;
+  button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
+  button.setAttribute("aria-label", `Open ${entry.displayName || "Untitled audit"}, ${statusLabel(normalizedStatus(entry.status))}`);
+
+  const cover = document.createElement("span");
+  cover.className = "book-cover";
+  cover.setAttribute("aria-hidden", "true");
+  const emblem = document.createElement("span");
+  emblem.className = "book-emblem";
+  emblem.textContent = "R8";
+  const coverTitle = document.createElement("span");
+  coverTitle.className = "book-cover-title";
+  coverTitle.textContent = entry.displayName || "Untitled audit";
+  const coverSub = document.createElement("span");
+  coverSub.className = "book-cover-sub";
+  coverSub.textContent = "A&R FIELD NOTES";
+  const status = document.createElement("span");
+  status.className = "book-status";
+  status.dataset.status = normalizedStatus(entry.status);
+  status.textContent = statusLabel(status.dataset.status);
+  cover.append(emblem, coverTitle, coverSub, status);
+
+  const caption = document.createElement("span");
+  caption.className = "book-caption";
+  caption.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  button.append(cover, caption);
+  button.style.setProperty("--book-hue", String((95 + index * 29) % 360));
+  button.style.setProperty("--book-delay", String(index * 45) + "ms");
+  button.addEventListener("click", () => selectAudit(entry.jobId));
+  return button;
+}
+
 function render() {
   if (!list || !empty) return;
   list.replaceChildren();
-  const visibleEntries = entries.filter(matchesFilter);
-  empty.hidden = visibleEntries.length > 0;
-  if (!entries.length) empty.textContent = "Submitted audits will appear here.";
-  else if (!visibleEntries.length) empty.textContent = "No audits match this filter.";
+  const visible = entries.filter(matchesFilter);
+  if (count) count.textContent = String(entries.length).padStart(2, "0");
+  empty.hidden = visible.length > 0;
+  if (!entries.length) empty.textContent = "Your library is waiting for its first volume. Complete an audit and it will appear here.";
+  else if (!visible.length) empty.textContent = "No volumes match this filter.";
 
-  for (const entry of visibleEntries) {
-    const item = document.createElement("li");
-    item.className = "audit-history-item";
+  visible.forEach((entry, index) => list.append(createBook(entry, index)));
+  if (selectedId && !visible.some((entry) => entry.jobId === selectedId)) closeAudit();
+  else if (selectedId) updateSelectedBook();
+}
 
-    const details = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = entry.displayName || "Untitled audit";
+function updateSelectedBook() {
+  list?.querySelectorAll("[data-book-id]").forEach((book) => {
+    book.setAttribute("aria-expanded", String(book.dataset.bookId === selectedId));
+  });
+}
 
-    const meta = document.createElement("div");
-    meta.className = "audit-history-meta";
-    const source = document.createElement("span");
-    source.textContent = entry.sourceType === "combined" ? "Master + DSP" : entry.sourceType === "catalog" ? "DSP catalog" : "Master recording";
-    const submitted = document.createElement("time");
-    submitted.dateTime = entry.submittedAt;
-    const date = new Date(entry.submittedAt);
-    submitted.textContent = Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
-    const job = document.createElement("code");
-    job.textContent = entry.jobId;
-    job.title = "Audit job ID";
-    meta.append(source, submitted, job);
-    details.append(title, meta);
+function addMeta(label, value) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "detail-meta-item";
+  const heading = document.createElement("span");
+  heading.textContent = label;
+  const content = document.createElement("strong");
+  content.textContent = value;
+  wrapper.append(heading, content);
+  detailMeta.append(wrapper);
+}
 
-    const status = document.createElement("span");
-    status.className = "audit-history-status";
-    status.dataset.status = normalizedStatus(entry.status);
-    status.textContent = statusLabel(status.dataset.status);
-    item.append(details, status);
-    list.appendChild(item);
+function selectAudit(jobId) {
+  const entry = entries.find((item) => item.jobId === jobId);
+  if (!entry || !detail || !detailMeta) return;
+  selectedId = jobId;
+  detailTitle.textContent = entry.displayName || "Untitled audit";
+  detailMeta.replaceChildren();
+  addMeta("Submitted", new Date(entry.submittedAt).toLocaleString());
+  addMeta("Source", sourceLabel(entry.sourceType));
+  addMeta("Status", statusLabel(normalizedStatus(entry.status)));
+  addMeta("Audit reference", entry.jobId);
+  clearReportViewer();
+  if (privateKeyInput) privateKeyInput.value = "";
+  if (reportMessage) reportMessage.textContent = "";
+  detail.hidden = false;
+  detail.classList.remove("is-open");
+  requestAnimationFrame(() => detail.classList.add("is-open"));
+  updateSelectedBook();
+  detail.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+}
+
+function clearReportViewer() {
+  if (reportObjectUrl) URL.revokeObjectURL(reportObjectUrl);
+  reportObjectUrl = null;
+  if (reportViewer) {
+    reportViewer.replaceChildren();
+    reportViewer.hidden = true;
   }
 }
 
-function upsert(detail, statusOverride) {
-  if (!detail || typeof detail.jobId !== "string" || !detail.jobId) return;
-  const index = entries.findIndex((entry) => entry.jobId === detail.jobId);
+async function loadAuditReport(tier) {
+  const entry = entries.find((item) => item.jobId === selectedId);
+  const token = privateKeyInput?.value.trim().replace(/\s+/g, "").toLowerCase();
+  if (!entry) return;
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) {
+    if (reportMessage) reportMessage.textContent = "Enter the 64-character private key issued for this audit.";
+    return;
+  }
+  if (reportMessage) reportMessage.textContent = "Retrieving " + tier + " report…";
+  if (sampleButton) sampleButton.disabled = true;
+  if (fullButton) fullButton.disabled = true;
+  try {
+    const response = await fetch("/v1/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier, {
+      cache: "no-store",
+      headers: { "x-reson8-report-token": token }
+    });
+    if (!response.ok) {
+      let message = "This key could not open the " + tier + " report for this audit.";
+      try {
+        const payload = await response.json();
+        if (typeof payload.message === "string") message = payload.message;
+      } catch {}
+      throw new Error(message);
+    }
+    const blob = await response.blob();
+    if (blob.type && !blob.type.includes("pdf")) throw new Error("The report response was not a PDF.");
+    clearReportViewer();
+    reportObjectUrl = URL.createObjectURL(blob);
+    const frame = document.createElement("iframe");
+    frame.className = "audit-report-frame";
+    frame.title = (tier === "sample" ? "Sample" : "Full") + " audit report";
+    frame.src = reportObjectUrl;
+    reportViewer.append(frame);
+    reportViewer.hidden = false;
+    if (reportMessage) reportMessage.textContent = tier.charAt(0).toUpperCase() + tier.slice(1) + " report loaded. The private key was used only for this request.";
+  } catch (error) {
+    if (reportMessage) reportMessage.textContent = error instanceof Error ? error.message : "Report retrieval failed.";
+  } finally {
+    if (sampleButton) sampleButton.disabled = false;
+    if (fullButton) fullButton.disabled = false;
+  }
+}
+
+function closeAudit() {
+  selectedId = null;
+  clearReportViewer();
+  if (privateKeyInput) privateKeyInput.value = "";
+  if (reportMessage) reportMessage.textContent = "";
+  if (detail) detail.hidden = true;
+  updateSelectedBook();
+}
+
+function upsert(detailEvent, statusOverride) {
+  if (!detailEvent || typeof detailEvent.jobId !== "string" || !detailEvent.jobId) return;
+  const index = entries.findIndex((entry) => entry.jobId === detailEvent.jobId);
   const current = index >= 0 ? entries[index] : {};
-  const nextStatus = normalizedStatus(statusOverride || detail.status || current.status);
-  if (index >= 0 && current.status === nextStatus && !detail.displayName && !detail.sourceType) return;
+  const nextStatus = normalizedStatus(statusOverride || detailEvent.status || current.status);
   const next = {
-    jobId: detail.jobId,
-    displayName: String(detail.displayName || current.displayName || "Untitled audit").slice(0, 100),
-    sourceType: ["master", "catalog", "combined"].includes(detail.sourceType) ? detail.sourceType : current.sourceType || "master",
-    submittedAt: detail.submittedAt || current.submittedAt || new Date().toISOString(),
+    jobId: detailEvent.jobId,
+    displayName: String(detailEvent.displayName || current.displayName || "Untitled audit").slice(0, 100),
+    sourceType: ["master", "catalog", "combined"].includes(detailEvent.sourceType) ? detailEvent.sourceType : current.sourceType || "master",
+    submittedAt: detailEvent.submittedAt || current.submittedAt || new Date().toISOString(),
     status: nextStatus,
   };
   if (index >= 0) entries.splice(index, 1);
@@ -110,6 +234,10 @@ document.addEventListener("click", (event) => {
   if (filterLabel) filterLabel.textContent = button.textContent.trim();
   render();
 });
+
+closeDetail?.addEventListener("click", closeAudit);
+sampleButton?.addEventListener("click", () => loadAuditReport("sample"));
+fullButton?.addEventListener("click", () => loadAuditReport("full"));
 
 window.addEventListener("storage", (event) => {
   if (event.key !== STORAGE_KEY) return;

@@ -20,7 +20,9 @@ describe("separate audit history page", () => {
       readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
     ]);
 
-    expect(historyPage).toContain('id="auditHistoryList"');
+    expect(historyPage).toContain('id="libraryBooks"');
+    expect(historyPage).toContain('id="libraryScene"');
+    expect(historyPage).toContain('id="auditDetail"');
     expect(historyPage).toContain('href="/"');
     expect(historyPage).toContain('href="/audit-history"');
     expect(historyPage).toContain('src="/audit-history.js');

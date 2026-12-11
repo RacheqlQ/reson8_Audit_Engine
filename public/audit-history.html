@@ -4,86 +4,89 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0a0c0f" />
-  <title>Reson8 A&R Audit Engine — Audit history</title>
+  <title>Reson8 — The Audit Library</title>
   <link rel="stylesheet" href="/styles.css?v=20261129-1" />
-  <link rel="stylesheet" href="/ui-effects.css?v=20261205-2" />
+  <link rel="stylesheet" href="/ui-effects.css?v=20261211-library-1" />
 </head>
-<body class="history-page">
+<body class="history-page library-page">
   <div class="app-shell">
     <aside class="rail" data-sticky-nav>
       <div class="brand">
         <div class="brand-mark" data-tilt aria-hidden="true">R8</div>
-        <div class="brand-copy">
-          <strong>RESON8</strong>
-          <span>A&R AUDIT ENGINE</span>
-        </div>
-        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-controls="primaryNav" aria-expanded="true" title="Collapse sidebar">
-          <span aria-hidden="true">‹</span>
-        </button>
+        <div class="brand-copy"><strong>RESON8</strong><span>A&amp;R AUDIT ENGINE</span></div>
+        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-controls="primaryNav" aria-expanded="true" title="Collapse sidebar"><span aria-hidden="true">‹</span></button>
       </div>
-
       <nav class="nav" id="primaryNav" aria-label="Primary">
-        <a class="nav-item" href="/" aria-label="Intake" title="Intake"><span>01</span><span class="nav-label">Intake</span></a>
-        <a class="nav-item active" href="/audit-history" aria-label="Audit history" aria-current="page" title="Audit history"><span>02</span><span class="nav-label">Audit history</span></a>
+        <a class="nav-item" href="/" title="Intake"><span>01</span><span class="nav-label">Intake</span></a>
+        <a class="nav-item active" href="/audit-history" aria-current="page" title="Audit library"><span>02</span><span class="nav-label">Audit library</span></a>
       </nav>
-
-      <div class="rail-footer">
-        <div class="secure-dot"></div>
-        <div>
-          <strong>Private workspace</strong>
-          <span>Evidence-first processing</span>
-        </div>
-      </div>
+      <div class="rail-footer"><div class="secure-dot"></div><div><strong>Private workspace</strong><span>Evidence-first processing</span></div></div>
     </aside>
-
     <main class="main" tabindex="-1">
-      <header class="topbar" data-spotlight>
+      <header class="topbar library-topbar" data-spotlight>
         <div>
-          <p class="eyebrow">AUDIT / HISTORY</p>
-          <h1>Audit history</h1>
-          <p class="history-page-intro">Review audits submitted from this browser and the latest status observed here.</p>
+          <p class="eyebrow">RESON8 / THE ARCHIVE</p>
+          <h1>The Audit Library</h1>
+          <p class="history-page-intro">Every session leaves a volume. Select a floating book to unfold its audit record.</p>
         </div>
+        <div class="library-count"><span id="libraryCount">0</span><small>VOLUMES</small></div>
       </header>
 
-      <section class="audit-history" aria-labelledby="historyHeading">
-        <div class="history-heading">
-          <div>
-            <p class="kicker">LOCAL AUDIT LOG</p>
-            <h2 id="historyHeading">Your audits</h2>
-            <p class="history-note" id="historyStorageNote">This list is saved in this browser and shows the latest status seen here. Private report keys are never stored.</p>
-          </div>
+      <section class="library-stage" id="libraryScene" aria-labelledby="libraryHeading">
+        <div class="library-stage-heading">
+          <div><p class="kicker">THE COLLECTION</p><h2 id="libraryHeading">Your recorded sessions</h2></div>
           <div class="history-filter" data-dropdown>
-            <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">
-              <span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b>
-            </button>
+            <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu"><span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b></button>
             <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="all">All audits</button></li>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="in-progress">In progress</button></li>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="completed">Completed</button></li>
-              <li role="none"><button type="button" role="menuitem" tabindex="-1" data-history-filter="failed">Failed</button></li>
+              <li role="none"><button type="button" role="menuitem" data-history-filter="all">All audits</button></li>
+              <li role="none"><button type="button" role="menuitem" data-history-filter="in-progress">In progress</button></li>
+              <li role="none"><button type="button" role="menuitem" data-history-filter="completed">Completed</button></li>
+              <li role="none"><button type="button" role="menuitem" data-history-filter="failed">Failed</button></li>
             </ul>
           </div>
         </div>
-        <p class="history-empty" id="auditHistoryEmpty">Submitted audits will appear here.</p>
-        <ol class="audit-history-list" id="auditHistoryList" aria-live="polite" aria-relevant="additions text"></ol>
+        <div class="library-atmosphere" aria-hidden="true">
+          <div class="brain-orbit orbit-one"></div><div class="brain-orbit orbit-two"></div>
+          <div class="library-brain">
+            <svg viewBox="0 0 180 150" role="img" aria-label="Abstract illuminated brain sculpture">
+              <defs><radialGradient id="brainGlow"><stop offset="0" stop-color="#e8ff91" stop-opacity=".95"/><stop offset=".55" stop-color="#b9d95c" stop-opacity=".45"/><stop offset="1" stop-color="#8fae42" stop-opacity="0"/></radialGradient></defs>
+              <ellipse cx="90" cy="78" rx="78" ry="65" fill="url(#brainGlow)"/>
+              <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="#e8ff91" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+            </svg>
+          </div>
+          <span class="orbit-label orbit-label-left">INSIGHT</span><span class="orbit-label orbit-label-right">MEMORY</span>
+        </div>
+        <p class="history-empty" id="auditHistoryEmpty">Your library is waiting for its first volume. Complete an audit and it will appear here.</p>
+        <div class="library-books" id="libraryBooks" aria-label="Your audit books" aria-live="polite" aria-relevant="additions text"></div>
       </section>
 
+      <section class="audit-detail" id="auditDetail" aria-labelledby="detailTitle" hidden>
+        <div class="detail-book-spine" aria-hidden="true"></div>
+        <div class="audit-detail-content">
+          <div class="audit-detail-heading"><div><p class="kicker">VOLUME DETAILS</p><h2 id="detailTitle">Selected audit</h2></div><button class="ghost-btn" id="closeAuditDetail" type="button" aria-label="Close selected audit">Close ×</button></div>
+          <div class="detail-meta" id="detailMeta"></div>
+          <div class="detail-report-access">
+            <label for="auditPrivateKey">Private audit key</label>
+            <div class="detail-report-controls">
+              <input id="auditPrivateKey" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Paste the 64-character key for this audit" />
+              <button class="ghost-btn" id="loadSampleReport" type="button">View Sample PDF</button>
+              <button class="ghost-btn" id="loadFullReport" type="button">View Full PDF</button>
+            </div>
+            <p class="detail-access-note" id="detailAccessNote">This browser shows the latest status seen here. Enter the private key issued for this audit; it is used only for this request and is never saved in browser history.</p>
+            <p class="detail-report-message" id="detailReportMessage" role="status" aria-live="polite"></p>
+            <div class="detail-report-viewer" id="detailReportViewer" hidden></div>
+          </div>
+        </div>
+      </section>
       <footer class="footer policy-footer" data-reveal>
-        <span>Reson8 A&R Audit Engine</span>
-        <nav class="policy-links" aria-label="Policies">
-        <a href="/privacy">Privacy</a>
-        <a href="/terms">Terms</a>
-        <a href="/security">Security</a>
-        <a href="/data-retention">Data Retention</a>
-        <a href="/cookies">Cookies & Local Storage</a>
-        <a href="/acceptable-use">Acceptable Use</a>
-        </nav>
+        <span>Reson8 A&amp;R Audit Engine</span>
+        <nav class="policy-links" aria-label="Policies"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/security">Security</a><a href="/data-retention">Data Retention</a><a href="/cookies">Cookies &amp; Local Storage</a><a href="/acceptable-use">Acceptable Use</a></nav>
         <span>Evidence before opinion.</span>
       </footer>
     </main>
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
   <script src="/ui-effects.js?v=20261205-2" type="module" defer></script>
-  <script src="/audit-history.js?v=20261205-2" type="module" defer></script>
+  <script src="/audit-history.js?v=20261211-library-1" type="module" defer></script>
 </body>
 </html>
