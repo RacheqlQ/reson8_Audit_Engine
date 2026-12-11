@@ -719,6 +719,10 @@ export function calculateTransitionRetention(
  const winningPath=endRetention!==null&&endRetention>=.9?ranked.slice(0,3).map(item=>item.id):[];
  return {transitions,endRetention,winningPath};
 }
+export function getTransitionContinuitySummaryIds(model:{transitions:TransitionRetentionRow[];winningPath:string[]}):string[]{
+ const available=new Set(model.transitions.map(item=>item.id));
+ return model.winningPath.filter(id=>available.has(id));
+}
 
 /** Rebuilds a 3 s / 0.5 s-hop RMS series from persisted timestamped master RMS measurements. */
 export function buildThreeSecondRmsSeries(values:Array<{timeSeconds:number;value:number}>):Array<{timeSeconds:number;value:number}>{
@@ -970,7 +974,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
 
 export function buildTransitionEnergyContinuityLine(input:AuditReportInput):string{
  const model=buildPage8EnergyContourModel(input);
- const carried=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
+ const carried=getTransitionContinuitySummaryIds(model.transitions);
  if(!model.original.available)return "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";
  const sections=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
  if(sections.length<2||!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
@@ -1271,7 +1275,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   ];
   values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:4.5,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
  });
- const best=model.transitions.transitions.filter(item=>item.carriesEnergyToEnd).map(item=>item.id);
+ const best=getTransitionContinuitySummaryIds(model.transitions);
  const endText=model.transitions.endRetention===null?"End energy carry-through not calculated":("End energy carry-through "+model.transitions.endRetention.toFixed(2)+" (last 20% / highest section mean).");
  const pathText=best.length?"Strongest energy-continuity transitions: "+best.join(", ")+".":"No transition met both provisional energy-continuity and end-of-track guide thresholds; no continuity path is shown.";
  const footerY=rowStart-Math.max(1,rows.length)*8-4;
@@ -1939,6 +1943,29 @@ export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  if(releaseRow&&["Conflict","Release variant"].includes(releaseRow.status))return "Release date conflict";
  return release.verdict==="DETERMINED" ? release.date : "Release date pending";
 }
+export function filterReleasePrioritiesForLifecycle(
+ values:unknown[],
+ lifecycle:"PRE_RELEASE"|"POST_RELEASE"
+):string[]{
+ const priorities=values.flatMap(value=>str(value,"").split(/;\s*/))
+  .map(value=>value.trim().replace(/[.;\s]+$/,""))
+  .filter(Boolean);
+ if(lifecycle!=="POST_RELEASE")return priorities;
+ const historical=/\b(?:two weeks? before|at least\s+\d+\s+weeks?\s+before|before\s+(?:the\s+)?(?:release|launch)|on\s+(?:the\s+)?release[- ]day|release[- ]week|release window|pre[- ]save|teaser(?:\s+campaign)?|schedule\s+(?:the\s+)?release)\b|\bactivate\b.{0,60}\b(?:editorial tools|premiere|canvas)\b/i;
+ return priorities.filter(priority=>!historical.test(priority));
+}
+
+export function buildDays3160Plan(input:AuditReportInput):string{
+ const marketing=buildArIntelligence(input).marketingContext;
+ const actions=buildArIntelligence(input).smartActions;
+ const campaignReady=Boolean(actions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+ const assessment=rec(input.assessment),execution=rec(assessment.executionPlan);
+ if(marketing.lifecycle==="POST_RELEASE"&&!campaignReady){
+  return "Post-release gate closure: reconcile the recording identity and release version; confirm master and publishing rights, corroborate the genre lane, and complete the human listening review. Prepare the artist biography, EPK, visual brief and campaign assets as internal drafts only. Keep curator pitching, creator cutdowns, publishing and paid activation on hold. Record the evidence, owner and go / hold decision before any external activity.";
+ }
+ return str(execution.days60,"Complete the approved positioning test only after identity, rights, genre and listening approvals are documented; log the audience, channel, asset, cost where supplied and attributable response.");
+}
+
 export function buildReleaseFramingLine(input: AuditReportInput): string {
  const status=buildReleaseDateStatus(input),marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE"||status.context==="UPCOMING"){
@@ -2222,7 +2249,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   ]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
-   "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input),lifecycle=buildArIntelligence(input).marketingContext.lifecycle;const items=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),160),input).replace(/[.;\s]+$/,"")).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v)).filter(v=>lifecycle!=="POST_RELEASE"||!/(?:pre-release|release-day|release window|teaser campaign|schedule the release)/i.test(v));if(lifecycle==="POST_RELEASE"&&!items.length)items.push("Complete human listening, resolve release-version and rights checks, then prepare approved catalogue-reactivation assets.");if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
+   "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input),lifecycle=buildArIntelligence(input).marketingContext.lifecycle;const rawItems=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),220),input)).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const items=filterReleasePrioritiesForLifecycle(rawItems,lifecycle).map(v=>completeCardCopy(v,160));if(lifecycle==="POST_RELEASE"&&!items.length)items.push("Complete human listening, resolve release-version and rights checks, then prepare approved catalogue-reactivation assets.");if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
    "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
    ...buildMarketStrategyAnswerLines(input).slice(0,2),
    ...buildCommercialStrategyLines(input)
@@ -2261,7 +2288,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   };
   const days90Text=str(execution.days90,"");
   const days90Plan=normalizeTempoKeyCopy(!campaignReady||/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
-  const days60Plan=campaignReady?execution.days60:[campaignActions[2]?.specific,campaignActions[2]?.measurable].filter(Boolean).join(" ");
+  const days60Plan=buildDays3160Plan(input);
   const days30Plan=isPostRelease&&!campaignReady
    ? "Post-release hold: reconcile the recording identity, release version, rights and source-backed genre; keep asset preparation, curator pitching, creator cutdowns and campaign activation in research/preparation until the human listening review and all evidence gates are complete. Record the go/hold decision and remaining blockers. Do not activate or scale campaign activity until these gates are closed."
    : execution.days30;
@@ -2651,7 +2678,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(id,{x:labelCenter-tw/2,y:markerBase,size:4.0,font:fonts.bold,color:C.ink});
  });
  // Every boundary time is printed in chronological order below the segmented lane.
- const boundaryLabels=transitions.map(item=>formatSnapshotTime(Number(item.timestampSeconds)));
+ const boundaryLabels=transitions.map(item=>formatArrangementTimelineTime(Number(item.timestampSeconds)));
  const boundaryWidths=boundaryLabels.map(label=>fonts.regular.widthOfTextAtSize(label,4.0));
  const boundaryCenters=distributeTimelineLabelCenters(markerXs,boundaryWidths,left+18,right-18,2);
  transitions.forEach((item,index)=>{
