@@ -152,22 +152,34 @@ describe("Phillo evidence guardrails", () => {
     expect(result.creativeIdentity).toContain("-11.3 LUFS");
   });
 
-  it("filters out-of-range tempo candidates from every diagnostic estimate", () => {
+  it("filters out-of-range canonical octave alternatives and ignores legacy tempo candidate arrays", () => {
     const lines = buildTempoDiagnosticLines({
-      sonicDna: { rhythmFeatures: {
-        candidateScores: [{ bpm: 39, score: 0.9 }, { bpm: 40, score: 0.8 }, { bpm: 220, score: 0.7 }, { bpm: 221, score: 0.6 }],
-        candidateBpms: [39, 40, 220, 221],
-        alternateTempo: 240,
-        independentEstimator: { bpm: 250, score: 0.5 },
-        confidence: 0.8,
-        beatGridStatus: "tentative",
-      } },
+      sonicDna: {
+        bpm: null,
+        tempoCandidateBpm: 39,
+        tempoConfidence: 0.8,
+        rhythmFeatures: {
+          candidateScores: [{ bpm: 39, score: 0.9 }, { bpm: 40, score: 0.8 }, { bpm: 220, score: 0.7 }, { bpm: 221, score: 0.6 }],
+          candidateBpms: [39, 40, 220, 221],
+          alternateTempo: 240,
+          independentEstimator: { bpm: 250, score: 0.5 },
+          confidence: 0.8,
+          beatGridStatus: "tentative",
+          tempoVerdict: {
+            confirmation_status: "CANDIDATE",
+            primary_candidate_bpm: 100,
+            prominence_score: 0.8,
+            octave_alternatives: [39, 40, 220, 221],
+          },
+        },
+      },
     } as any).join(" ");
 
-    expect(lines).toContain("Candidate tempo readings: 40 BPM; 220 BPM.");
-    expect(lines).not.toMatch(/score|confidence|probability|detector/i);
+    expect(lines).toContain("Tempo candidate: 100 BPM;");
+    expect(lines).toContain("Alternative pulse interpretations: 40 / 220 BPM.");
     expect(lines).not.toContain("39 BPM");
     expect(lines).not.toContain("221 BPM");
+    expect(lines).not.toMatch(/score|confidence|probability|detector/i);
     expect(lines).not.toContain("Alternate half/double-time candidate");
     expect(lines).not.toContain("Independent low-frequency envelope estimate");
   });
