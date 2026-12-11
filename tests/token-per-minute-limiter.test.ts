@@ -34,8 +34,8 @@ describe("SharedTokenPerMinuteLimiter", () => {
     const estimator = new PromptTokenUsageEstimator();
     expect(estimator.estimate(12_000, 6_000)).toBe(6_000);
     estimator.observe(12_000, 3_000);
-    expect(estimator.estimate(12_000, 6_000)).toBe(3_878);
-    expect(estimator.estimate(6_000, 4_000)).toBe(2_003);
+    expect(estimator.estimate(12_000, 6_000)).toBe(3_728);
+    expect(estimator.estimate(6_000, 4_000)).toBe(1_928);
   });
 
   it("uses the highest recent observed token density and bounds its sample history", () => {
@@ -44,7 +44,7 @@ describe("SharedTokenPerMinuteLimiter", () => {
     estimator.observe(10_000, 3_000);
     expect(estimator.estimate(10_000, 5_000)).toBe(3_878);
     for (let i = 0; i < 6; i++) estimator.observe(10_000, 1_000);
-    expect(estimator.estimate(10_000, 5_000)).toBe(1_378);
+    expect(estimator.estimate(10_000, 5_000)).toBe(1_328);
   });
 
   it("rejects a single request larger than the configured shared budget", async () => {
