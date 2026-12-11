@@ -2996,8 +2996,16 @@ describe("full-report cross-page consistency regressions", () => {
   });
 
   it("uses the detected arrangement labels in human-listening instructions instead of generic sections", () => {
-    const input = structuredClone(philloAuditInput) as any;
-    const checks = reportV2Render.buildHumanListeningReviewLines(input).join(" ");
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+        { label: "Verse 3", startSeconds: 12, endSeconds: 36, ...testSectionEvidence },
+        { label: "Hook", startSeconds: 36, endSeconds: 52, ...testSectionEvidence },
+      ],
+      detectedTransitions: [{ id: "T1", timeSeconds: 12, ...testTransitionEvidence }],
+    };
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
     expect(checks).toContain("Verse 3");
     expect(checks).not.toMatch(/Intro, Verse, Chorus, Bridge and Outro/i);
   });
