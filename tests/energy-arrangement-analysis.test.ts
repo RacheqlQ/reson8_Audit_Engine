@@ -77,7 +77,7 @@ describe("energy-first arrangement analysis", () => {
     expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections.length).toBeLessThanOrEqual(4);
-    expect(result.sections.every(section => section.durationSec >= 6)).toBe(true);
+    expect(result.sections.every(section => section.durationSec >= 12)).toBe(true);
   });
 
   it("labels a repeated instrumental energy arc without relying on vocal activity", () => {
