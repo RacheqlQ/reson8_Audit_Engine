@@ -427,7 +427,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
   {label:"double-time",bpm:tempoCandidate*2},
  ].filter(candidate=>candidate.bpm>=40&&candidate.bpm<=220);
  const alternateTempo=typeof s?.alternateTempo==="number"&&Number.isFinite(s.alternateTempo)&&s.alternateTempo>=40&&s.alternateTempo<=240?s.alternateTempo:null;
- const primaryTempo=tempoReliable&&finite(tempoVerdict.primary_candidate_bpm)?Number(tempoVerdict.primary_candidate_bpm):typeof s?.bpm==="number"&&Number.isFinite(s.bpm)?s.bpm:null;
+ const primaryTempo=tempoReliable&&typeof tempoVerdict.primary_candidate_bpm==="number"&&Number.isFinite(tempoVerdict.primary_candidate_bpm)?Number(tempoVerdict.primary_candidate_bpm):typeof s?.bpm==="number"&&Number.isFinite(s.bpm)?s.bpm:null;
  const tempoRatio=primaryTempo!==null&&alternateTempo!==null?alternateTempo/primaryTempo:null;
  const alternateTempoRelation=tempoRatio!==null&&Math.abs(tempoRatio-0.5)<=0.03?"half-time":tempoRatio!==null&&Math.abs(tempoRatio-2)<=0.06?"double-time":"related pulse";
  const beatTimes=Array.isArray(rhythm.beatTimesSeconds)?rhythm.beatTimesSeconds:[];
