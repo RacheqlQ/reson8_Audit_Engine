@@ -889,9 +889,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   return {progress,energy:Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction))};
  }):[];
  const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
- const page8Rhythm=rec(audio.rhythmFeatures),page8Verdict=rec(page8Rhythm.tempoVerdict);
- const tempoValue=data.tempo.value??(finite(page8Verdict.primary_candidate_bpm)?Number(page8Verdict.primary_candidate_bpm):finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null);
- const tempo=tempoValue===null?"tempo not established":tempoValue.toFixed(1).replace(/\.0$/,"")+(data.tempo.value!==null?" BPM confirmed":" BPM candidate");
+ const page8TempoLabel=buildCoverTempoLabel(data,input);
+ const tempo=data.tempo.value!==null?Number(data.tempo.value).toFixed(1).replace(/\.0$/,"")+" BPM confirmed":/· review pulse$/.test(page8TempoLabel)?page8TempoLabel.replace(" · review pulse"," candidate"):"tempo not established";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const key=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
   ?String(tonal.tonic)+" "+String(tonal.mode)+" confirmed"
@@ -1299,10 +1298,9 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const audio=rec(input.sonicDna),rhythm=rec(audio.rhythmFeatures),verdict=rec(rhythm.tempoVerdict);
  const canonicalTempo=adaptReportV2(input).tempo;
  const confirmed=finite(canonicalTempo.value);
- const zeroProminence=!confirmed&&((finite(audio.tempoConfidence)&&audio.tempoConfidence<=0)||(finite(verdict.prominence_score)&&verdict.prominence_score<=0));
- const rawCandidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:
-  finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
- const candidate=confirmed?Number(canonicalTempo.value):zeroProminence||rawCandidate===null||rawCandidate<40||rawCandidate>220?null:rawCandidate;
+ const coverTempoLabel=buildCoverTempoLabel(canonicalTempo,input);
+ const coverCandidateMatch=coverTempoLabel.match(/^(\\d+(?:\\.\\d+)?) BPM · review pulse$/);
+ const candidate=confirmed?Number(canonicalTempo.value):coverCandidateMatch?Number(coverCandidateMatch[1]):null;
  const lines:string[]=[];
  if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
  else lines.push("A stable tempo reading could not be established from the recording.");
