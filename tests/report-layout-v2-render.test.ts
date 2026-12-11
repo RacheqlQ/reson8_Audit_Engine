@@ -641,7 +641,7 @@ describe("evidence-led proposed arrangement contour", () => {
 
   it("proposes bounded chorus lifts from measured section transitions without reordering sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    const levels = [-26, -20, -20.1, -20.2, -20.25, -20.3, -22];
+    const levels = [-26, -20, -20.1, -20.2, -20.25, -19.8, -20.3, -22];
     input.sonicDna = {
       ...input.sonicDna,
       durationSeconds: 30,
@@ -659,7 +659,8 @@ describe("evidence-led proposed arrangement contour", () => {
         { label: "Chorus 1", startSeconds: 8, endSeconds: 12, ...testSectionEvidence },
         { label: "Verse 2", startSeconds: 12, endSeconds: 16, ...testSectionEvidence },
         { label: "Chorus 2", startSeconds: 16, endSeconds: 20, ...testSectionEvidence },
-        { label: "Final Chorus", startSeconds: 20, endSeconds: 26, ...testSectionEvidence },
+        { label: "Bridge", startSeconds: 20, endSeconds: 22, ...testSectionEvidence },
+        { label: "Final Chorus", startSeconds: 22, endSeconds: 26, ...testSectionEvidence },
         { label: "Outro", startSeconds: 26, endSeconds: 30, ...testSectionEvidence },
       ],
       vocalActivityIntervals: [],
@@ -669,7 +670,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.suggested.rhythmBasis).toBe("TENTATIVE_BEAT_GRID");
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Final Chorus", "Outro",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Bridge", "Final Chorus", "Outro",
     ]);
     const firstChorus = model.suggested.sections.find(section => section.label === "Chorus 1")!;
     const finalChorus = model.suggested.sections.find(section => section.label === "Final Chorus")!;
