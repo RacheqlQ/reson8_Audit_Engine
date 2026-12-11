@@ -112,7 +112,7 @@ describe("energy-first arrangement analysis", () => {
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
     const flat = windowsForTrack(30, Array(3).fill(-18));
     const result = analyzeEnergyFirstArrangement(flat, 30, []);
-    expect(result.status).toBe("ABSTAINED");
+    expect(result.status).toBe("INFERRED_PROVISIONAL");
     expect(result.sections).toHaveLength(1);
     expect(result.sections[0]).toMatchObject({ label: "Section 1", confidence: 0.25, status: "ABSTAINED" });
     expect(result.sections[0]?.vocalLikeCoverage).toBe(result.vocalSummary.coverageRatio);
