@@ -1390,7 +1390,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     })).length;
     // The first section uses the conservative byte estimator. Once the provider
     // reports actual usage, later sections reuse a bounded, provider-observed
-    // token-per-byte ratio with a 50% safety margin and 128 framing tokens.
+    // token-per-byte ratio with a 20% safety margin and 128 framing tokens.
     const conservativeInputEstimate = Math.max(estimatePromptInputTokens(messages, requestBody.response_format), estimatedInputTokens);
     const enforcedInputTokens = (providerName === "groq" || providerName === "gemini")
       ? promptTokenEstimator.estimate(serializedPromptBytes, conservativeInputEstimate)
