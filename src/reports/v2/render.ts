@@ -421,10 +421,12 @@ export function buildCoverTempoLabel(data:ReportV2Data,input:AuditReportInput):s
  if(tempoValue!==null&&tempoValue!==undefined&&finite(tempoValue))return tempoValue+" BPM";
  const candidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const explicitZeroConfidence=verdict.confirmation_status!=="CONFIRMED"&&[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED")const bpm=Number.isInteger(candidate)?String(candidate):candidate.toFixed(1);
+ if(!explicitZeroConfidence&&candidate!==null&&candidate>=40&&candidate<=220&&verdict.confirmation_status!=="UNDETERMINED"){
+  const bpm=Number.isInteger(candidate)?String(candidate):candidate.toFixed(1);
   const reasonCodes=Array.isArray(verdict.reason_codes)?verdict.reason_codes.filter((value):value is string=>typeof value==="string"):[];
   const needsExplicitCandidateLabel=reasonCodes.includes("LOW_TRANSIENT_PROMINENCE")&&reasonCodes.includes("OCTAVE_METRICAL_AMBIGUITY");
   return needsExplicitCandidateLabel?bpm+" BPM candidate tempo":bpm+" BPM · review pulse";
+ }
  return "Tempo pending";
 }
 export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:ReportV2Data=adaptReportV2(input)):string{
