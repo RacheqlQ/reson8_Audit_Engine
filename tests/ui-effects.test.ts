@@ -54,7 +54,8 @@ describe("UI effect delivery", () => {
 
     expect(html).toContain("href=\"/audit-history\"");
     expect(html).not.toContain('id="auditHistoryList"');
-    expect(historyPage).toContain('id="auditHistoryList"');
+    expect(historyPage).toContain('id="libraryBooks"');
+    expect(historyPage).toContain('id="libraryScene"');
     expect(html).not.toContain("Evidence protocol");
     expect(html).toContain("aria-current=\"location\"");
     expect(historyPage).toMatch(/aria-expanded=\"false\" aria-controls=\"historyFilterMenu\"/);
