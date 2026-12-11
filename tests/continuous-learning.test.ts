@@ -62,6 +62,28 @@ describe("continuous learning validation", () => {
     expect(summary.accuracy).toBe(0.5);
   });
 
+  it("calculates a Brier score from resolved outcomes and leaves inconclusive cases out", () => {
+    const highConfidenceCorrect = evaluateInference(inference, humanOutcome);
+    const highConfidenceWrong = evaluateInference(
+      { ...inference, id: "inf-2", confidence: 0.9 },
+      { ...humanOutcome, id: "outcome-2", inferenceId: "inf-2", value: 124 },
+    );
+    const inconclusive = evaluateInference({ ...inference, id: "inf-3" }, null);
+    const summary = summarizeEvaluations([highConfidenceCorrect, highConfidenceWrong, inconclusive]);
+    expect(summary.brierScore).toBeCloseTo((Math.pow(0.8 - 1, 2) + Math.pow(0.9 - 0, 2)) / 2);
+  });
+
+  it("returns no calibration score when no inference has an independent outcome", () => {
+    const summary = summarizeEvaluations([evaluateInference(inference, null)]);
+    expect(summary.brierScore).toBeNull();
+  });
+
+  it("compares object values independent of property insertion order", () => {
+    const objectInference = { ...inference, value: { bpm: 120, key: "C major" } };
+    const objectOutcome = { ...humanOutcome, value: { key: "C major", bpm: 120 } };
+    expect(evaluateInference(objectInference, objectOutcome).status).toBe("supported");
+  });
+
   it("validates confidence and source provenance", () => {
     expect(() => evaluateInference({ ...inference, confidence: 1.2 }, humanOutcome)).toThrow();
     expect(() => evaluateInference({ ...inference, source: { type: "unknown" as never, reference: "x" } }, humanOutcome)).toThrow();
