@@ -889,7 +889,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   return {progress,energy:Math.max(0,Math.min(5,left.energy+(right.energy-left.energy)*fraction))};
  }):[];
  const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
- const tempoValue=data.tempo.value??(finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm)?Number(rec(rec(audio.rhythmFeatures).tempoVerdict).primary_candidate_bpm):null);
+ const page8Rhythm=rec(audio.rhythmFeatures),page8Verdict=rec(page8Rhythm.tempoVerdict);
+ const tempoValue=data.tempo.value??(finite(page8Verdict.primary_candidate_bpm)?Number(page8Verdict.primary_candidate_bpm):finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null);
  const tempo=tempoValue===null?"tempo not established":tempoValue.toFixed(1).replace(/\.0$/,"")+(data.tempo.value!==null?" BPM confirmed":" BPM candidate");
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const key=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
@@ -1055,8 +1056,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawText("RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:5.4,font:fonts.bold,color:C.muted,rotate:degrees(90)});
  page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
  page.drawText("SECTION ORDER",{x:fl.x-8,y:fl.y+depthY*.42,size:5.1,font:fonts.bold,color:C.muted,rotate:degrees(Math.atan2(depthY,depthX)*180/Math.PI)});
- // The depth dimension is section order, not a numeric axis; section order is
- // communicated by the coloured strip and labels rather than a misleading axis title.
+ // The depth dimension is categorical section order, not a numeric scale; the axis label identifies that dimension.
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -1301,8 +1301,7 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const confirmed=finite(canonicalTempo.value);
  const zeroProminence=!confirmed&&((finite(audio.tempoConfidence)&&audio.tempoConfidence<=0)||(finite(verdict.prominence_score)&&verdict.prominence_score<=0));
  const rawCandidate=finite(verdict.primary_candidate_bpm)?verdict.primary_candidate_bpm:
-  finite(rhythm.tempoCandidateBpm)?rhythm.tempoCandidateBpm:
-  finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:finite(audio.bpm)?audio.bpm:null;
+  finite(audio.tempoCandidateBpm)?audio.tempoCandidateBpm:null;
  const candidate=confirmed?Number(canonicalTempo.value):zeroProminence||rawCandidate===null||rawCandidate<40||rawCandidate>220?null:rawCandidate;
  const lines:string[]=[];
  if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
