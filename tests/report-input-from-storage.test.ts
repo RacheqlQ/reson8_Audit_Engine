@@ -72,6 +72,40 @@ describe("stored audit report input recovery", () => {
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
+  it("recovers top-level persisted vocal-arrangement analysis, including abstained sections and energy evidence", () => {
+    const arrangement = {
+      status: "INFERRED_PROVISIONAL",
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 24, status: "PROVISIONAL" },
+          { label: "Section 2", startSeconds: 24, endSeconds: 48, status: "ABSTAINED", abstained: true },
+          { label: "Verse", startSeconds: 48, endSeconds: 96, status: "PROVISIONAL" },
+        ],
+        transitions: [
+          { id: "T1", timestampSeconds: 24, fromLabel: "Intro", toLabel: "Section 2" },
+          { id: "T2", timestampSeconds: 48, fromLabel: "Section 2", toLabel: "Verse" },
+        ],
+      },
+      vocalIntervals: [{ startSeconds: 50, endSeconds: 62 }],
+      vocalSummary: { intervalCount: 1 },
+      energyOverTime: Array.from({ length: 12 }, (_, index) => ({
+        timeSeconds: index * 10,
+        value: index < 10 ? 0.7 : 0.8,
+      })),
+      energyOverTimeMethod: "MEASURED_MASTER_ENERGY",
+    };
+    const input = buildStoredAuditReportInput({
+      job: { id: "job-top-level-arrangement", source_type: "master_audio", completed_at: "2026-12-11T12:00:00.000Z" },
+      sonicDna: { vocal_arrangement_analysis: arrangement },
+      assessment: { assessment: { executiveSummary: "Persisted master analysis." } },
+      events: [],
+    });
+
+    expect(input?.vocalAndSectionPageData).toEqual(arrangement);
+    expect(input?.sonicDna).toMatchObject({ provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" });
+  });
+
   it("attaches the latest human listening review to the recovered report evidence", () => {
     const review = {
       reviewer: "human_listener",
