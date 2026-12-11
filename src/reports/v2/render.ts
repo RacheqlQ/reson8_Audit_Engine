@@ -1323,23 +1323,13 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  const lines:string[]=[];
  if(candidate!==null)lines.push(confirmed?"Confirmed tempo: "+candidate+" BPM.":"Tempo candidate: "+candidate+" BPM; review the pulse before setting release metadata.");
  else lines.push("A stable tempo reading could not be established from the recording.");
- const zeroProminence=[audio.tempoConfidence,rhythm.confidence,verdict.prominence_score].some(value=>finite(value)&&value<=0);
- const candidatePool=zeroProminence?[]:[
-  ...arr(rhythm.candidateBpms),
-  ...arr(rhythm.candidateScores).map(value=>rec(value).bpm),
-  ...arr(verdict.candidates).map(value=>rec(value).bpm),
-  ...arr(verdict.octave_alternatives),
- ].filter(finite).map(Number).filter(value=>value>=40&&value<=220);
- const uniqueCandidates=[...new Set(candidatePool)].sort((a,b)=>a-b).slice(0,4);
+ // Page 10 must use the canonical tempo voting verdict only. Legacy
+ // candidate arrays and independent detector scores are not additional
+ // readings once the canonical matrix has selected (or abstained on) a value.
  const alternatives=candidate===null?[]:arr(verdict.octave_alternatives).filter(finite).filter(value=>value>=40&&value<=220);
- if(!confirmed&&uniqueCandidates.length){
-  const supportedOctaves=alternatives.length>1?alternatives.slice(0,2):[];
-  lines.push(supportedOctaves.length?"Candidate tempo readings: "+supportedOctaves.join(" / ")+" BPM.":"Candidate tempo readings: "+uniqueCandidates.map(value=>value+" BPM").join("; ")+".");
-  const explanation=str(verdict.explanation,"");
-  if(explanation)lines.push(explanation);
- }
- else if(candidate===null&&alternatives.length)lines.push("Tempo readings: "+alternatives.map(value=>value+" BPM").join(" / ")+".");
- else if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
+ if(alternatives.length)lines.push("Alternative pulse interpretations: "+alternatives.join(" / ")+" BPM.");
+ const explanation=str(verdict.explanation,"");
+ if(!confirmed&&candidate!==null&&explanation)lines.push(explanation);
  const consensus=rec(rhythm.windowConsensus??audio.windowConsensus);
  if(finite(consensus.observedAgreement))lines.push(consensus.observedAgreement>=0.7
   ?"The pulse is consistent across the analysed sections."
