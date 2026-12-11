@@ -968,6 +968,14 @@ describe("cross-section tempo and key consistency", () => {
     expect(executive).toContain("provisional F# major tonal centre (50% window agreement)");
     expect(executive).not.toContain("possible F# major tonal centre");
   });
+
+  it("uses the canonical candidate tempo and key in the Page 8 arrangement context", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.summary).toContain("100 BPM candidate tempo");
+    expect(model.summary).toContain("F# major candidate");
+    expect(model.summary).not.toContain("tempo not established");
+  });
 });
 
 describe("candidate tempo and tonal copy alignment", () => {
