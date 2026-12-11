@@ -214,14 +214,14 @@ const expectedIntervals=normalizeVocalPhrases(phillo.vocalAndSectionPageData.voc
 const expectedTransitions=normalizeTransitions(phillo.vocalAndSectionPageData.detectedTransitions,reportableSections);
 const sectionGuide=page3.split("SECTION GUIDE")[1]?.split("VOCAL-LIKE ACTIVITY WINDOWS")[0]??"";
 const macroCount=reportableSections.filter(section=>sectionGuide.includes(String(section.label))).length;
-const activityIntervalCount=Number(page3.match(/(\\d+)\\s+(?:active intervals|activity interval\\(s\\)|section-clipped spans)/i)?.[1]??0);
+const activityIntervalCount=Number(page3.match(/(\d+)\s+(?:active intervals|activity interval\(s\)|section-clipped spans)/i)?.[1]??0);
 const everySectionPrinted=reportableSections.every(section=>sectionGuide.includes(String(section.label)));
 const expectedTransitionCount=reportableSections.length>1?reportableSections.length-1:0;
 const expectedLastTransition=expectedTransitionCount?"T"+expectedTransitionCount:null;
 const hasNeutralSectionLabels=expectedSections.some(section=>/^Section \\d+$/i.test(String(section.label))&&sectionGuide.includes(String(section.label)));
-if(macroCount!==reportableSections.length||!everySectionPrinted||hasNeutralSectionLabels||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedTransitionCount||(expectedLastTransition&&!page3.includes(expectedLastTransition))||(!expectedLastTransition&&/\\bT\\d+\\b/.test(page3))||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 fixture mismatch: reportableSections="+reportableSections.length+", macroCount="+macroCount+", neutralLabels="+hasNeutralSectionLabels+", activityIntervals="+activityIntervalCount+"/"+expectedIntervals.length+", transitions="+expectedTransitions.length+"/"+expectedTransitionCount+", tempo="+page3.includes("100 BPM")+", key="+page3.includes("F# major")+".");
+if(macroCount!==reportableSections.length||!everySectionPrinted||hasNeutralSectionLabels||activityIntervalCount!==expectedIntervals.length||expectedTransitions.length!==expectedTransitionCount||(expectedLastTransition&&!page3.includes(expectedLastTransition))||(!expectedLastTransition&&/\bT\d+\b/.test(page3))||!page3.includes("100 BPM")||!page3.includes("F# major"))throw new Error("Page 3 fixture mismatch: reportableSections="+reportableSections.length+", macroCount="+macroCount+", neutralLabels="+hasNeutralSectionLabels+", activityIntervals="+activityIntervalCount+"/"+expectedIntervals.length+", transitions="+expectedTransitions.length+"/"+expectedTransitionCount+", tempo="+page3.includes("100 BPM")+", key="+page3.includes("F# major")+".");
 
-const renderedTransitionMarkers=[...page3.matchAll(/\\bT(\\d+)\\b/g)].map(match=>Number(match[1])).sort((a,b)=>a-b);
+const renderedTransitionMarkers=[...page3.matchAll(/\bT(\d+)\b/g)].map(match=>Number(match[1])).sort((a,b)=>a-b);
 if(renderedTransitionMarkers.length!==expectedTransitions.length||renderedTransitionMarkers.some((marker,index)=>marker!==index+1))throw new Error("Page 3 must render only transitions belonging to a reportable song-form sequence.");
 const numericOnlyTimelineRows=page3.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>/^(?:\\d+\s+){1,}\\d+$/.test(line));
 if(numericOnlyTimelineRows.length)throw new Error("Page 3 timeline must not use numeric-only section placeholders in place of role labels.");
