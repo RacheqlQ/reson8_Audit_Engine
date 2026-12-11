@@ -410,9 +410,9 @@ function windowConsensusSummary(value:unknown,_independent?:unknown):string|null
 
 export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAudio:boolean,canonicalTonalResolution?:Record<string,unknown>|null):Array<{label:string;value:string|null}> {
  const harmonicSource=s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?s.harmonicFeatures as Record<string,unknown>:{};
- const tonalResolution=canonicalTonalResolution??(harmonicSource.tonalResolution&&typeof harmonicSource.tonalResolution==="object"?harmonicSource.tonalResolution as Record<string,unknown>:s?.tonalResolution&&typeof s.tonalResolution==="object"?s.tonalResolution as Record<string,unknown>:{});
- const canonicalAudio=s?{...s,tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution},...(tonalResolution.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
- const tempoReliable=hasAudio&&isReliableTempo(canonicalAudio);
+ const tonalResolution=canonicalTonalResolution??(harmonicSource.tonalResolution&&typeof harmonicSource.tonalResolution==="object"?harmonicSource.tonalResolution as Record<string,unknown>:s?.tonalResolution&&typeof s.tonalResolution==="object"?s.tonalResolution as Record<string,unknown>:null);
+ const canonicalAudio=s?{...s,...(tonalResolution?{tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution}}:{}),...(tonalResolution?.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
+ const tempoReliable=hasAudio&&isReliableTempo(s);
  const keyReliable=hasAudio&&isReliableKey(canonicalAudio);
  const tuningOffsetReportable=hasAudio&&hasMultipleTuningWindows(s)&&typeof s?.keySegmentAgreement==="number"&&Number.isFinite(s.keySegmentAgreement)&&s.keySegmentAgreement<=0.2;
  const rhythm=s?.rhythmFeatures&&typeof s.rhythmFeatures==="object"?s.rhythmFeatures as Record<string,unknown>:{};
@@ -530,7 +530,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
  if(title==="Sonic DNA and technical profile")return [
   {
    title:"Sonic DNA dashboard",kind:"sonic",evidenceClass:"measured",unavailable:!hasAudio,
-   rows:sonicDashboardRowsForReport(s,hasAudio,i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as Record<string,unknown>:null).map(row=>({...row,value:hasAudio?row.value:noAudioLabel,label:row.label==="TEMPO BPM"&&row.value!==null?row.label+" · CONFIRMED":row.label==="KEY / MODE"&&row.value!==null?row.label+" · CONFIRMED":row.label})),
+   rows:sonicDashboardRowsForReport(s,hasAudio,i.tonalResolution&&typeof i.tonalResolution==="object"?i.tonalResolution as unknown as Record<string,unknown>:null).map(row=>({...row,value:hasAudio?row.value:noAudioLabel,label:row.label==="TEMPO BPM"&&row.value!==null?row.label+" · CONFIRMED":row.label==="KEY / MODE"&&row.value!==null?row.label+" · CONFIRMED":row.label})),
    shows:"Supported tempo and song-key findings, plus direct loudness and signal-level measurements from the uploaded master.",cantShow:"Audience demand, listener response, mastering quality or commercial performance.",evidenceRefs:["sonicDna"]
   },
   {
