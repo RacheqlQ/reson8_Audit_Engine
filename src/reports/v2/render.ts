@@ -263,7 +263,15 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   reason:str(item.reason,"Legacy signal-derived section estimate retained as provisional."),
   confidence:finite(item.confidence)?Number(item.confidence):0.35,
   status:str(item.status,"PROVISIONAL"),
- })).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds));
+ })).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds))
+ .map((item,index)=>{
+  // Preserve measured boundaries, but never promote a sub-threshold role
+  // hypothesis into a named song-form claim in the report.
+  const abstained= item.abstained===true ||
+   String(item.status??"").toUpperCase()==="ABSTAINED" ||
+   (finite(item.confidence)&&Number(item.confidence)<0.70);
+  return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
+ });
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
   const rawLabel=str(item.label,""),displayLabel=str(item.displayLabel,"");
@@ -1547,7 +1555,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===1){
    const arrangementSource=mergedVocalArrangementSource(input);
-   const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)).filter(section=>String(section.status??"").toUpperCase()!=="ABSTAINED");
+   const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
    if(sections.length){
     const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
     answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):"")+answer;
