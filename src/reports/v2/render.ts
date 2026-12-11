@@ -261,7 +261,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   ...item,
   ruleFired:str(item.ruleFired,"LEGACY_PROVISIONAL_ARRANGEMENT"),
   reason:str(item.reason,"Legacy signal-derived section estimate retained as provisional."),
-  confidence:finite(item.confidence)?Number(item.confidence):0.35,
+  ...(finite(item.confidence)?{confidence:Number(item.confidence)}:{}),
   status:str(item.status,"PROVISIONAL"),
  })).sort((a,b)=>Number(a.startSeconds)-Number(b.startSeconds))
  .map((item,index)=>{
