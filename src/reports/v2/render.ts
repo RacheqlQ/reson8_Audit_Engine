@@ -2017,7 +2017,7 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
- return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ return {...rec(audio.vocalFeatures),...rec(input.vocalAndSectionPageData),...rec(persisted.vocalAndSectionPageData),...persisted};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const analysis=mergedVocalArrangementSource(input),canonical=rec(analysis.arrangementAnalysis),summary=rec(canonical.vocalSummary);
