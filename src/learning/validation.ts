@@ -51,6 +51,7 @@ export interface EvaluationSummary {
   contradicted: number;
   coverage: number;
   accuracy: number | null;
+  brierScore: number | null;
 }
 
 const INDEPENDENT_SOURCES = new Set<EvidenceSourceType>([
@@ -93,11 +94,28 @@ function validateInference(inference: InferenceRecord): void {
 
 function valuesEqual(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
-  try {
-    return JSON.stringify(left) === JSON.stringify(right);
-  } catch {
+  if (left instanceof Date || right instanceof Date) {
+    return left instanceof Date && right instanceof Date
+      && left.getTime() === right.getTime();
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => valuesEqual(value, right[index]));
+  }
+  if (left === null || right === null || typeof left !== "object" || typeof right !== "object") {
     return false;
   }
+  const leftPrototype = Object.getPrototypeOf(left);
+  const rightPrototype = Object.getPrototypeOf(right);
+  if (leftPrototype !== rightPrototype || (leftPrototype !== Object.prototype && leftPrototype !== null)) {
+    return false;
+  }
+  const leftKeys = Object.keys(left).sort();
+  const rightKeys = Object.keys(right).sort();
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key, index) => key === rightKeys[index]
+      && valuesEqual((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key]));
 }
 
 /**
@@ -161,6 +179,11 @@ export function summarizeEvaluations(
   const contradicted = evaluations.filter((item) => item.status === "contradicted").length;
   const inconclusive = evaluations.length - supported - contradicted;
   const resolved = supported + contradicted;
+  const brierTotal = evaluations.reduce((sum, item) => {
+    if (item.status === "inconclusive") return sum;
+    const observed = item.status === "supported" ? 1 : 0;
+    return sum + Math.pow(item.confidence - observed, 2);
+  }, 0);
   return {
     total: evaluations.length,
     resolved,
@@ -169,5 +192,6 @@ export function summarizeEvaluations(
     contradicted,
     coverage: evaluations.length === 0 ? 0 : resolved / evaluations.length,
     accuracy: resolved === 0 ? null : supported / resolved,
+    brierScore: resolved === 0 ? null : brierTotal / resolved,
   };
 }
