@@ -371,4 +371,25 @@ describe("uploaded master provenance in reports", () => {
     expect(rows.find((row) => row.label === "TEMPO BPM")?.value).toBe("120.0");
     expect(rows.find((row) => row.label === "KEY / MODE")?.value).toBe("B minor");
   });
+
+  it("uses the confirmed voting-matrix tempo and explicit tonal resolution over stale compatibility fields", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: 118,
+      tempoConfidence: 0.9,
+      key: "E",
+      mode: "minor",
+      keyConfidence: 0.9,
+      keySegmentAgreement: 0.9,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        tempoVerdict: { confirmation_status: "CONFIRMED", primary_candidate_bpm: 120, prominence_score: 0.92 },
+      },
+      harmonicFeatures: { tonalResolution: { status: "PROVISIONAL", tonic: "E", mode: "minor" } },
+    };
+    const rows = sonicDashboardRowsForReport(input.sonicDna, true, { status: "CONFIRMED", tonic: "B", mode: "minor" });
+    expect(rows.find((row) => row.label === "TEMPO BPM")?.value).toBe("120.0");
+    expect(rows.find((row) => row.label === "KEY / MODE")?.value).toBe("B minor");
+  });
 });
