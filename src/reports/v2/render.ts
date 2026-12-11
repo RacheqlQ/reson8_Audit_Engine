@@ -472,9 +472,10 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  if(resolution.status==="PROVISIONAL"){
   const selected=resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode):"";
   if(selected){
-   const escapedSelected=selected.replace("#","\\#");
-   const selectedPattern=new RegExp("(?:possible|provisional)\\s+"+escapedSelected+"(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?|"+escapedSelected+"\\s*·\\s*provisional","gi");
-   result=result.replace(selectedPattern,"provisional "+selected+" tonal centre"+agreement);
+   const provisionalPhrase="provisional "+selected+" tonal centre"+agreement;
+   result=result.split("possible "+selected+" tonal centre"+agreement).join(provisionalPhrase);
+   result=result.split("possible "+selected).join("provisional "+selected);
+   result=result.split(selected+" · provisional").join(provisionalPhrase);
   }
   result=result.replace(/Leading key candidate:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\s*;\\s*close alternative:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\.?\\s*No single key is assigned\\.?/gi,
    selected?"Selected provisional key: "+selected+"; no confirmation is claimed.":"Key pending; no single key is assigned.");
@@ -1065,7 +1066,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
  page.drawText("RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:5.4,font:fonts.bold,color:C.muted,rotate:degrees(90)});
  page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
- page.drawText("SECTION ORDER",{x:fl.x-8,y:fl.y+depthY*.42,size:5.1,font:fonts.bold,color:C.muted,rotate:degrees(Math.atan2(depthY,depthX)*180/Math.PI)});
+ page.drawText("SECTION ORDER",{x:fl.x-20,y:fl.y+depthY*.42,size:5.1,font:fonts.bold,color:C.muted,rotate:degrees(Math.atan2(depthY,depthX)*180/Math.PI)});
  // The depth dimension is categorical section order, not a numeric scale; the axis label identifies that dimension.
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
