@@ -65,7 +65,17 @@
         <div class="audit-detail-content">
           <div class="audit-detail-heading"><div><p class="kicker">VOLUME DETAILS</p><h2 id="detailTitle">Selected audit</h2></div><button class="ghost-btn" id="closeAuditDetail" type="button" aria-label="Close selected audit">Close ×</button></div>
           <div class="detail-meta" id="detailMeta"></div>
-          <p class="detail-access-note" id="detailAccessNote">This browser history stores audit references only and shows the latest status seen here. Private report keys are never stored. Full report retrieval will be connected to the secure account library in the next stage.</p>
+          <div class="detail-report-access">
+            <label for="auditPrivateKey">Private audit key</label>
+            <div class="detail-report-controls">
+              <input id="auditPrivateKey" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Paste the 64-character key for this audit" />
+              <button class="ghost-btn" id="loadSampleReport" type="button">View Sample PDF</button>
+              <button class="ghost-btn" id="loadFullReport" type="button">View Full PDF</button>
+            </div>
+            <p class="detail-access-note" id="detailAccessNote">Enter the private key issued for this audit. It is used only for this request and is never saved in browser history.</p>
+            <p class="detail-report-message" id="detailReportMessage" role="status" aria-live="polite"></p>
+            <div class="detail-report-viewer" id="detailReportViewer" hidden></div>
+          </div>
         </div>
       </section>
       <footer class="footer policy-footer" data-reveal>
