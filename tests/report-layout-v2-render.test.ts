@@ -398,6 +398,23 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
+  it("uses the confirmed tempo matrix value on Page 8 instead of a stale candidate value", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: 120,
+      tempoCandidateBpm: 93,
+      tempoConfidence: 0.92,
+      rhythmFeatures: {
+        ...input.sonicDna.rhythmFeatures,
+        tempoVerdict: { confirmation_status: "CONFIRMED", primary_candidate_bpm: 120, prominence_score: 0.92 },
+      },
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.summary).toContain("120 BPM confirmed");
+    expect(model.summary).not.toContain("93 BPM candidate");
+  });
+
   it("uses the canonical tonal resolution for Page 8 instead of stale compatibility key fields", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.tonalResolution = {
