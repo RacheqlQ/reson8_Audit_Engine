@@ -1257,18 +1257,17 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
  page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
- const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["ENERGY CARRY",319],["HOLDS TO END",385]];
+ const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["ENERGY CARRY",319]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
  const rows=model.transitions.transitions.slice(0,10),rowStart=tableTitleY-21;
  rows.forEach((item,index)=>{
   const y=rowStart-index*8;
   if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:8,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" STRONG":retention<.75?" LOW":" MID");
-  const carry=item.carriesEnergyToEnd?"YES":"—";
   const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
   const values=[
    [marker+item.id,0],[item.fromLabel+" -> "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
-   [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),260],[retentionLabel,319],[carry,385]
+   [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),260],[retentionLabel,319]
   ];
   values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:4.5,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
  });
