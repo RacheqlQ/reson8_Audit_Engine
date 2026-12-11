@@ -170,7 +170,7 @@ function abstained(duration: number, dynamicRangeDb: number, windows: AnalysisWi
   return {
     // The measured full-track interval is still a provisional arrangement result;
     // only its musical role is abstained. Keep the two statuses distinct.
-    status: "INFERRED_PROVISIONAL", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: duration,
+    status: "INFERRED_PROVISIONAL", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: duration, dynamicRangeDb,
     sections: [section], transitions: [], vocalSummary, contourPoints: [],
   };
 }
