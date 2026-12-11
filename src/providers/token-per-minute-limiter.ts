@@ -50,6 +50,12 @@ export class SharedTokenPerMinuteLimiter {
     reservation.tokens = Math.ceil(actualTokens);
   }
 
+  /** Remove a reservation when the provider explicitly rejects a request before generation. */
+  release(reservation: TokenReservation): void {
+    const index = this.reservations.indexOf(reservation);
+    if (index >= 0) this.reservations.splice(index, 1);
+  }
+
   reset(): void {
     this.reservations = [];
   }
@@ -80,6 +86,11 @@ export class PromptTokenUsageEstimator {
     const calibrated = Math.ceil(serializedPromptBytes * medianObservedDensity * 1.2) + 128;
     return Math.min(conservativeEstimate, Math.max(256, calibrated));
   }
+}
+
+/** Provider-side request rejections do not consume generated-token allowance. */
+export function shouldReleaseRejectedRequestReservation(status: number): boolean {
+  return (status >= 400 && status < 500) || status === 503;
 }
 
 export const GROQ_TPM_HARD_CAP = 8_000;
