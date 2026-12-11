@@ -1042,9 +1042,29 @@ export function getReadableAxisLabelPlacement(
 
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const model=buildPage8EnergyContourModel(input);
- // The chart and its heading are both omitted when measured master energy is absent.
- if(!model.original.available||model.original.points.length<2)return 0;
- const x=M+32,width=W-2*M-64,originX=x+42,originY=top-300,scaleX=width-80,scaleY=62;
+ const x=M+32,width=W-2*M-64;
+ // Missing timestamped master energy is a report state, not a reason to leave
+ // the entire comparison page visually empty. Never synthesize a contour:
+ // explain the evidence gap and give the reviewer a concrete listening task.
+ if(!model.original.available||model.original.points.length<2){
+  const boxTop=top-8,boxHeight=116,boxBottom=boxTop-boxHeight;
+  page.drawRectangle({x,y:boxBottom,width,height:boxHeight,color:C.white,borderColor:C.line,borderWidth:.7});
+  page.drawRectangle({x,y:boxTop-3,width,height:3,color:C.gold});
+  page.drawText("ENERGY CONTOUR · NOT PLOTTED",{x:x+12,y:boxTop-18,size:7.4,font:fonts.bold,color:C.ink});
+  page.drawText("No timestamped whole-master energy series is available for this recording.",{x:x+12,y:boxTop-36,size:6.4,font:fonts.bold,color:C.amber});
+  const fallbackLines=[
+   "No measured surface is drawn and no energy shape is inferred from genre, metadata or reference recordings.",
+   "Listening review: mark the actual intro, verse, hook/chorus, bridge and outro; note the first hook entry and each meaningful transition.",
+   "After those points are checked against the master, the arrangement can be described without substituting a template for the recording."
+  ];
+  let lineY=boxTop-51;
+  for(const line of fallbackLines){
+   const used=drawWrapped(page,line,x+12,lineY,width-24,fonts.regular,6.1,C.muted,7.2);
+   lineY-=used+5;
+  }
+  return boxHeight;
+ }
+ const originX=x+42,originY=top-300,scaleX=width-80,scaleY=62;
  // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
  const depthX=-28,depthY=84;
  const project=(progress:number,energy:number,depth:number)=>({
@@ -2788,21 +2808,21 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("CHART NOTES",{x:left,y:explanationY,size:5.2,font:fonts.bold,color:C.label});
  explanationY-=7.5;
  const chartNotes=[
-  sections.length
+  (sections.length
    ? "Sections: "+sections.length+" inferred blocks; markers denote detected boundaries."
-   : "Sections: no reliable boundaries were inferred; no fixed structure was substituted.",
-  energyPoints.length>=2
+   : "Sections: no reliable boundaries were inferred; no fixed structure was substituted.")+
+  "  "+(energyPoints.length>=2
    ? "Energy: whole-master RMS is relative to this recording, not LUFS, perceived emotion or quality."
-   : "Energy: no timestamped whole-master RMS series was available for this chart.",
-  presence!==null
+   : "Energy: no timestamped whole-master RMS series was available for this chart."),
+  (presence!==null
    ? "Vocal band: "+presence.toFixed(1)+"% activity in 70–500 Hz; mixed-master harmonics may be instrumental."
-   : "Vocal band: no reportable 70–500 Hz activity coverage was available.",
-  pitch!==null
+   : "Vocal band: no reportable 70–500 Hz activity coverage was available.")+
+  "  "+(pitch!==null
    ? "Register: "+pitch.toFixed(1)+" Hz is a candidate pitch estimate, not proof of singer identity."
-   : "Register: no reportable median pitch estimate was available."
+   : "Register: no reportable median pitch estimate was available.")
  ];
  for(const note of chartNotes){
-  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,6.0,C.muted,7.0);
+  const used=drawWrapped(page,note,left,explanationY,barWidth,fonts.regular,5.2,C.muted,6.0);
   explanationY-=used+.5;
  }
 
