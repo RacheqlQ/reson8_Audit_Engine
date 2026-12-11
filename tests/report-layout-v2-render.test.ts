@@ -2900,7 +2900,8 @@ describe("cover and identity-source consistency regressions", () => {
     };
     input.tonalResolution = input.sonicDna.harmonicFeatures.tonalResolution;
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Provisional song key: F# major (38% window agreement)");
+    expect(summary).toContain("Provisional song key: F# major.");
+    expect(summary).toContain("Key-window agreement: 38%.");
     expect(summary).toContain("100 BPM (candidate)");
     expect(summary).not.toMatch(/key reading provisional F# major/i);
     expect(summary).not.toContain("candidate tempo");
