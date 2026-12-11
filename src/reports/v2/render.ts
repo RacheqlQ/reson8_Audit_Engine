@@ -1015,6 +1015,23 @@ export function distributeContourLabelPositions(items:Array<{center:number;width
  return output as Array<{x:number;row:number}>;
 }
 
+export function getReadableAxisLabelPlacement(
+ x:number,y:number,axisX:number,axisY:number,textWidth:number
+):{x:number;y:number;rotation:number}{
+ const angle=Math.atan2(axisY,axisX)*180/Math.PI;
+ const rotation=angle>90?angle-180:angle< -90?angle+180:angle;
+ const radians=angle*Math.PI/180,readableRadians=rotation*Math.PI/180;
+ // Keep the label centre fixed while flipping an obtuse axis angle into the
+ // readable -90..90 degree range.
+ const centerX=x+Math.cos(radians)*textWidth/2;
+ const centerY=y+Math.sin(radians)*textWidth/2;
+ return {
+  x:centerX-Math.cos(readableRadians)*textWidth/2,
+  y:centerY-Math.sin(readableRadians)*textWidth/2,
+  rotation
+ };
+}
+
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
  const model=buildPage8EnergyContourModel(input);
  // The chart and its heading are both omitted when measured master energy is absent.
@@ -1072,7 +1089,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
  page.drawText("RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:5.4,font:fonts.bold,color:C.muted,rotate:degrees(90)});
  page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
- page.drawText("SECTION ORDER",{x:fl.x-20,y:fl.y+depthY*.42,size:5.1,font:fonts.bold,color:C.muted,rotate:degrees(Math.atan2(depthY,depthX)*180/Math.PI)});
+ const sectionOrderText="SECTION ORDER",sectionOrderSize=5.1;
+ const sectionOrderWidth=fonts.bold.widthOfTextAtSize(sectionOrderText,sectionOrderSize);
+ const sectionOrderPlacement=getReadableAxisLabelPlacement(fl.x-20,fl.y+depthY*.42,depthX,depthY,sectionOrderWidth);
+ page.drawText(sectionOrderText,{x:sectionOrderPlacement.x,y:sectionOrderPlacement.y,size:sectionOrderSize,font:fonts.bold,color:C.muted,rotate:degrees(sectionOrderPlacement.rotation)});
  // The depth dimension is categorical section order, not a numeric scale; the axis label identifies that dimension.
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
