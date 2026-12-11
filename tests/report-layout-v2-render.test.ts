@@ -641,7 +641,7 @@ describe("evidence-led proposed arrangement contour", () => {
 
   it("proposes bounded chorus lifts from measured section transitions without reordering sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
-    const levels = [-26, -20, -20.1, -20.2, -20.25, -19.8, -20.3, -22];
+    const levels = [-26, -20, -20.1, -20.2, -20.25, -19.8, -21, -22];
     input.sonicDna = {
       ...input.sonicDna,
       durationSeconds: 30,
