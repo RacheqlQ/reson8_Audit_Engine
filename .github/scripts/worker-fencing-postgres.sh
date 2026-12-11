@@ -43,7 +43,11 @@ assert_sql() {
 }
 
 echo "Baseline: production-derived application tables, constraints, indexes, and RLS policies"
-assert_sql "10" "select count(*) from pg_tables where schemaname='public'"
+# Two account-owned learning tables are intentionally added by the permanent-history migration.
+# Keep the original application-schema baseline stable while asserting the new tables separately.
+assert_sql "10" "select count(*) from pg_tables where schemaname='public' and tablename not in ('audit_learning_reviews','audit_revalidations')"
+assert_sql "2" "select count(*) from pg_tables where schemaname='public' and tablename in ('audit_learning_reviews','audit_revalidations')"
+assert_sql "t" "select bool_and(c.relrowsecurity) from pg_class c where c.oid in ('public.audit_learning_reviews'::regclass,'public.audit_revalidations'::regclass)"
 assert_sql "t" "select relrowsecurity from pg_class where oid='public.audit_jobs'::regclass"
 assert_sql "t" "select relrowsecurity from pg_class where oid='public.recognition_results'::regclass"
 assert_sql "t" "select relrowsecurity from pg_class where oid='public.audit_reports_legacy'::regclass"
