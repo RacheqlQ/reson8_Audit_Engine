@@ -398,7 +398,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   if (!tempoReliable) {
     const rhythm = record(audio?.rhythmFeatures);
     const verdict = record(rhythm?.tempoVerdict);
-    const candidate = firstFinite(audio, ["tempoCandidateBpm", "bpm"]) ?? firstFinite(verdict, ["primary_candidate_bpm"]);
+    const candidate = firstFinite(verdict, ["primary_candidate_bpm"]) ?? firstFinite(audio, ["tempoCandidateBpm", "bpm"]);
     const zeroProminence = (typeof audio?.tempoConfidence === "number" && Number.isFinite(audio.tempoConfidence) && audio.tempoConfidence <= 0)
       || (finite(verdict?.prominence_score) && verdict.prominence_score <= 0);
     const hasPositiveProminence = typeof audio?.tempoConfidence === "number" && Number.isFinite(audio.tempoConfidence) && audio.tempoConfidence > 0;
