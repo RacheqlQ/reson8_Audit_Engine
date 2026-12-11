@@ -22,6 +22,7 @@ describe("floating audit library", () => {
     expect(script).toContain('data-book-id');
     expect(script).toContain('loadAuditReport("sample")');
     expect(script).toContain('"x-reson8-report-token": token');
+    expect(script).toContain('cache: "no-store"');
     expect(script).toContain("URL.revokeObjectURL");
     expect(css).toContain(".library-book");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
