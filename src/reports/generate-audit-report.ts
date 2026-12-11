@@ -416,7 +416,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
  const independentEstimator=rhythm.independentEstimator&&typeof rhythm.independentEstimator==="object"?rhythm.independentEstimator as Record<string,unknown>:{};
  const independentTempoCandidate=typeof independentEstimator.bpm==="number"&&Number.isFinite(independentEstimator.bpm)?independentEstimator.bpm:null;
  const directTempoCandidate=typeof s?.tempoCandidateBpm==="number"&&Number.isFinite(s.tempoCandidateBpm)?s.tempoCandidateBpm:null;
- const tempoCandidate=directTempoCandidate??independentTempoCandidate;
+ const tempoCandidate=directTempoCandidate;
  const tempoCandidateReportable=hasAudio&&!tempoReliable&&tempoCandidate!==null&&typeof s?.tempoConfidence==="number"&&Number.isFinite(s.tempoConfidence)&&s.tempoConfidence>0;
  const plausibleTempoRelationships=tempoCandidate===null?[]:[
   {label:"half-time",bpm:tempoCandidate/2},
