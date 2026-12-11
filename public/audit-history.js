@@ -166,6 +166,7 @@ async function loadAuditReport(tier) {
   if (fullButton) fullButton.disabled = true;
   try {
     const response = await fetch("/v1/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier, {
+      cache: "no-store",
       headers: { "x-reson8-report-token": token }
     });
     if (!response.ok) {
