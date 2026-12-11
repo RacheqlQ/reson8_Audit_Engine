@@ -70,10 +70,10 @@ export class PromptTokenUsageEstimator {
     if (!Number.isFinite(serializedPromptBytes) || serializedPromptBytes < 1
         || !Number.isFinite(conservativeEstimate) || conservativeEstimate < 1
         || this.samples.length === 0) return conservativeEstimate;
-    // Use the highest recent observed token density, then add a 50% safety
+    // Use the highest recent observed token density, then add a 25% safety
     // margin and framing allowance to accommodate variation between sections.
     const highestObservedDensity = Math.max(...this.samples.map(sample => sample.tokens / sample.bytes));
-    const calibrated = Math.ceil(serializedPromptBytes * highestObservedDensity * 1.5) + 128;
+    const calibrated = Math.ceil(serializedPromptBytes * highestObservedDensity * 1.25) + 128;
     return Math.min(conservativeEstimate, Math.max(256, calibrated));
   }
 }

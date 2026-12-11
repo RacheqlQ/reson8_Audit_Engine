@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sanitizeAssessmentForEvidence } from "../../reports/evidence-guardrails.js";
-import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, PromptTokenUsageEstimator, sharedGroqTokenLimiter, sharedGeminiTokenLimiter, shouldReleaseRejectedRequestReservation } from "../token-per-minute-limiter.js";
+import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqTokenLimiter, sharedGeminiTokenLimiter } from "../token-per-minute-limiter.js";
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
@@ -1109,7 +1109,7 @@ function providerErrorType(status: number): ProviderAttemptDiagnostic["errorType
 }
 
 async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: string, input: GroqAssessmentInput,
-  groupName: string, instructions: string, schema: z.ZodType<T>, sleepImpl:(ms:number, signal?:AbortSignal)=>Promise<void>, signal?: AbortSignal, requestTimeoutMs = GROQ_REQUEST_TIMEOUT_MS, endpoint = "https://api.groq.com/openai/v1/chat/completions", providerName = "groq", promptTokenEstimator = new PromptTokenUsageEstimator()): Promise<T> {
+  groupName: string, instructions: string, schema: z.ZodType<T>, sleepImpl:(ms:number, signal?:AbortSignal)=>Promise<void>, signal?: AbortSignal, requestTimeoutMs = GROQ_REQUEST_TIMEOUT_MS, endpoint = "https://api.groq.com/openai/v1/chat/completions", providerName = "groq"): Promise<T> {
   let lastError = "No valid response was returned";
   // Preserve the latest failed candidate so each bounded repair is an iteration
   // over the prior output, not a fresh one-shot generation from narration.
@@ -1269,7 +1269,12 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     }));
   };
 
-  // Shared across all nine sequential section groups in this assessment.
+  // Recalibrate subsequent retries from provider-reported prompt usage. The
+  // serialized JSON estimator is intentionally conservative on the first call;
+  // Gemini's production telemetry showed 6,555 estimated vs 3,399 actual tokens.
+  // Retrying with the uncalibrated estimate needlessly clips completion headroom.
+  let lastReportedPromptTokens: number | null = null;
+  let lastReportedPromptBytes: number | null = null;
 
   for (let attempt = 0; attempt < MAX_SECTION_REQUEST_ATTEMPTS; attempt++) {
     signal?.throwIfAborted();
@@ -1388,13 +1393,27 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     const serializedPromptBytes = new TextEncoder().encode(JSON.stringify({
       messages, response_format: requestBody.response_format,
     })).length;
-    // The first section uses the conservative byte estimator. Once the provider
-    // reports actual usage, later sections reuse a bounded, provider-observed
-    // token-per-byte ratio with a 50% safety margin and 128 framing tokens.
-    const conservativeInputEstimate = Math.max(estimatePromptInputTokens(messages, requestBody.response_format), estimatedInputTokens);
+    if ((providerName === "groq" || providerName === "gemini")
+        && lastReportedPromptTokens !== null && lastReportedPromptBytes !== null) {
+      const usageCalibratedEstimate = Math.ceil(
+        (serializedPromptBytes / Math.max(1, lastReportedPromptBytes)) * lastReportedPromptTokens * 1.25,
+      ) + 128;
+      estimatedInputTokens = Math.min(estimatedInputTokens, usageCalibratedEstimate);
+    }
+    // The provider-specific total-token ceiling is defined against the conservative production
+    // estimator (serialized bytes / 2 + 256 framing tokens). Provider usage
+    // telemetry is useful for diagnostics but must never be used to reserve
+    // LESS input headroom than that estimator requires; doing so allowed
+    // estimatedInput + completion to exceed the provider-specific ceiling on large evidence payloads.
+    // Once Groq or Gemini has reported prompt usage for this exact request shape,
+    // use the usage-calibrated projection (25% safety margin + 128 framing tokens)
+    // for subsequent retries. The first request remains on the conservative
+    // byte-based estimate; no provider request can exceed the configured ceiling.
     const enforcedInputTokens = (providerName === "groq" || providerName === "gemini")
-      ? promptTokenEstimator.estimate(serializedPromptBytes, conservativeInputEstimate)
-      : conservativeInputEstimate;
+      && lastReportedPromptTokens !== null
+      && lastReportedPromptBytes !== null
+      ? estimatedInputTokens
+      : Math.max(estimatePromptInputTokens(messages, requestBody.response_format), estimatedInputTokens);
     completionTokenBudget = sharedTotalBudgetApplies
       ? Math.min(adaptiveCompletionTokenBudget, maxTotalTokens - enforcedInputTokens)
       : adaptiveCompletionTokenBudget;
@@ -1468,19 +1487,6 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         throw error;
       }
       const errorBody = response.ok ? "" : await response.clone().text().catch(() => "");
-      // A rejected request (notably 429/503 capacity responses) did not enter
-      // generation. Release its conservative TPM reservation immediately so a
-      // retry or fallback section does not wait a full rolling minute for tokens
-      // that the provider never consumed. Keep reservations for ambiguous 5xx
-      // failures and network timeouts, where provider-side processing is unknown.
-      if (!response.ok && tokenReservation && shouldReleaseRejectedRequestReservation(response.status)) {
-        (providerName === "gemini" ? sharedGeminiTokenLimiter : sharedGroqTokenLimiter).release(tokenReservation);
-        console.info(JSON.stringify({
-          provider: providerName, event: "token_reservation_released",
-          group: groupName, status: response.status, reason: "provider_request_rejected",
-        }));
-        tokenReservation = null;
-      }
       if (providerName === "groq") {
         // Groq rate limits are organization-wide. Record the provider's live
         // headers so production can verify the configured budget against the
@@ -1690,7 +1696,8 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
     console.info(JSON.stringify({ provider: providerName, event: "response_usage", group: groupName, estimatedInputTokens, usageStatus: actualUsage.status, actualPromptTokens: actualUsage.promptTokens, actualCompletionTokens: actualUsage.completionTokens, actualTotalTokens: actualUsage.totalTokens, actualReasoningTokens: reasoningTokens, reasoningContentPresent }));
     if ((providerName === "groq" || providerName === "gemini")
         && actualUsage.status === "reported" && actualUsage.promptTokens !== null) {
-      promptTokenEstimator.observe(serializedPromptBytes, actualUsage.promptTokens);
+      lastReportedPromptTokens = actualUsage.promptTokens;
+      lastReportedPromptBytes = serializedPromptBytes;
     }
     if (actualUsage.status === "reported") {
       await recordProviderAttempt(input, {
@@ -1913,17 +1920,16 @@ export class GroqClient implements GroqAssessmentClient {
     const aAndRContext = hasArtistDevelopmentContext(promptInput.evidence)
       ? A_AND_R_DEVELOPMENT_CONTEXT
       : A_AND_R_DEVELOPMENT_SUMMARY;
-    const promptTokenEstimator = new PromptTokenUsageEstimator();
     const tasks=[
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return exactly 3 strengths and 2 risks, one concise sentence each, with no preamble or repeated points.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Build a positioning-led campaign plan from artist story, intended audience, territory evidence, objectives and confirmed resources. Provide platform-specific actions, pitch narrative, content pillars and measurement. Do not derive audience or positioning from audio or metadata. Each playlist category must be a descriptive phrase of at least three words. Include INDUSTRY PRACTICE separately.\\n" + buildMarketPracticeContext("promotion"),PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + aAndRContext + "\n" + buildMarketPracticeContext("label-fit"),LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline","Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance.\n" + aAndRContext + "\n" + buildMarketPracticeContext("timeline"),TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName,promptTokenEstimator)
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return exactly 3 strengths and 2 risks, one concise sentence each, with no preamble or repeated points.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Build a positioning-led campaign plan from artist story, intended audience, territory evidence, objectives and confirmed resources. Provide platform-specific actions, pitch narrative, content pillars and measurement. Do not derive audience or positioning from audio or metadata. Each playlist category must be a descriptive phrase of at least three words. Include INDUSTRY PRACTICE separately.\\n" + buildMarketPracticeContext("promotion"),PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + aAndRContext + "\n" + buildMarketPracticeContext("label-fit"),LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline","Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance.\n" + aAndRContext + "\n" + buildMarketPracticeContext("timeline"),TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName)
     ];
     const groups:unknown[]=new Array(tasks.length);let cursor=0;
     const settled=await Promise.allSettled(Array.from({length:1},async()=>{while(cursor<tasks.length){const index=cursor++;groups[index]=await tasks[index]();}}));
