@@ -411,9 +411,8 @@ function windowConsensusSummary(value:unknown,_independent?:unknown):string|null
 export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAudio:boolean,canonicalTonalResolution?:Record<string,unknown>|null):Array<{label:string;value:string|null}> {
  const harmonicSource=s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?s.harmonicFeatures as Record<string,unknown>:{};
  const tonalResolution=canonicalTonalResolution??(harmonicSource.tonalResolution&&typeof harmonicSource.tonalResolution==="object"?harmonicSource.tonalResolution as Record<string,unknown>:s?.tonalResolution&&typeof s.tonalResolution==="object"?s.tonalResolution as Record<string,unknown>:{});
- const hasCanonicalTonalResolution=Boolean(tonalResolution&&Object.keys(tonalResolution).length>0);
- const canonicalAudio=s?{...s,...(hasCanonicalTonalResolution?{tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution}}:{}),...(tonalResolution?.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
- const tempoReliable=hasAudio&&isReliableTempo(s);
+ const canonicalAudio=s?{...s,tonalResolution,harmonicFeatures:{...harmonicSource,tonalResolution},...(tonalResolution.status==="CONFIRMED"?{key:tonalResolution.tonic,mode:tonalResolution.mode}:{})}:s;
+ const tempoReliable=hasAudio&&isReliableTempo(canonicalAudio);
  const keyReliable=hasAudio&&isReliableKey(canonicalAudio as unknown as Parameters<typeof isReliableKey>[0]);
  const tuningOffsetReportable=hasAudio&&hasMultipleTuningWindows(s)&&typeof s?.keySegmentAgreement==="number"&&Number.isFinite(s.keySegmentAgreement)&&s.keySegmentAgreement<=0.2;
  const rhythm=s?.rhythmFeatures&&typeof s.rhythmFeatures==="object"?s.rhythmFeatures as Record<string,unknown>:{};
@@ -454,7 +453,7 @@ export function sonicDashboardRowsForReport(s:Record<string,unknown>|null,hasAud
   {label:"TEMPO READINGS ACROSS SECTIONS",value:hasAudio?windowConsensusSummary(rhythm.windowConsensus):null},
   {label:"BEAT TIMING",value:!hasAudio?null:beatTimes.length?"A tentative beat guide is available; confirm by listening.":"Not established"},
   {label:"KEY / MODE",value:keyReliable?[text(canonicalAudio?.key),text(canonicalAudio?.mode)].filter(Boolean).join(" ")||null:null},
-  {label:"KEY / MODE CANDIDATES",value:hasAudio&&keyCandidates?keyCandidates:null},
+  {label:"KEY / MODE CANDIDATES",value:hasAudio&&!keyReliable&&keyCandidates?keyCandidates:null},
   {label:"TONAL RESOLUTION STATE",value:hasAudio&&typeof tonalResolution.status==="string"?tonalResolution.status:null},
   {label:"CIRCLE OF FIFTHS TONIC",value:hasAudio&&tonalResolution.status!=="UNAVAILABLE"&&typeof tonalResolution.tonic==="string"?text(tonalResolution.tonic)+" "+text(tonalResolution.mode)+" ("+text(tonalResolution.status).toLowerCase()+")":null},
   {label:"TONAL RESOLUTION DIAGNOSTICS",value:hasAudio&&tonalReasonText?tonalReasonText:null},
