@@ -1126,11 +1126,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
  page.drawText("RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:5.4,font:fonts.bold,color:C.muted,rotate:degrees(90)});
  page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
- const sectionOrderText="SECTION ORDER",sectionOrderSize=5.1;
- const sectionOrderWidth=fonts.bold.widthOfTextAtSize(sectionOrderText,sectionOrderSize);
- const sectionOrderPlacement=getReadableAxisLabelPlacement(fl.x-2,fl.y+depthY*.56,depthX,depthY,sectionOrderWidth);
- page.drawText(sectionOrderText,{x:sectionOrderPlacement.x,y:sectionOrderPlacement.y,size:sectionOrderSize,font:fonts.bold,color:C.muted,rotate:degrees(sectionOrderPlacement.rotation)});
- // The depth dimension is categorical section order, not a numeric scale; the axis label identifies that dimension.
+ // Section names are already printed along the categorical depth axis. Omitting a rotated axis caption avoids collisions with those labels.
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -1957,7 +1953,7 @@ export function filterReleasePrioritiesForLifecycle(
   .map(value=>value.trim().replace(/[.;\s]+$/,""))
   .filter(Boolean);
  if(lifecycle!=="POST_RELEASE")return priorities;
- const historical=/\b(?:two weeks? before|at least\s+\d+\s+weeks?\s+before|before\s+(?:the\s+)?(?:release|launch)|on\s+(?:the\s+)?release[- ]day|release[- ]week|release window|pre[- ]save|teaser(?:\s+campaign)?|schedule\s+(?:the\s+)?release)\b|\bactivate\b.{0,60}\b(?:editorial tools|premiere|canvas)\b/i;
+ const historical=/\b(?:two weeks? before|at least\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+weeks?\s+before|before\s+(?:the\s+)?(?:release|launch)|on\s+(?:the\s+)?release[- ]day|release[- ]week|release window|pre[- ]save|teaser(?:\s+campaign)?|schedule\s+(?:the\s+)?release)\b|\bactivate\b.{0,60}\b(?:editorial tools|premiere|canvas)\b/i;
  return priorities.filter(priority=>!historical.test(priority));
 }
 
@@ -2052,8 +2048,10 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else if(signal.vocalActivityIntervals.length)
   checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
- if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject the Intro, Verse, Chorus, Bridge and Outro labels against the recording.");
- else checks.push("Confirm the proposed Intro, Verse, Chorus, Bridge and Outro structure by listening to the full master.");
+ const detectedLabels=getReportableArrangementSequence(arrangementSectionsFrom(mergedVocalArrangementSource(input))).map(section=>section.label).filter(Boolean);
+ const sectionGuide=detectedLabels.length?detectedLabels.join(", "):"the proposed section structure";
+ if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
+ else checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
  return checks;
 }
 export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
