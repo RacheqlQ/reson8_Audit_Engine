@@ -72,13 +72,16 @@ export function hasReportableKeyCandidates(value: Record<string, unknown> | null
         && typeof item.score === "number" && Number.isFinite(item.score);
     });
   }
-  if (typeof value.keyConfidence !== "number" || !Number.isFinite(value.keyConfidence)
-    || value.keyConfidence < MIN_REPORTABLE_KEY_CANDIDATE_CONFIDENCE) return false;
+  // Legacy harmonic candidates can still be shown as provisional when no
+  // canonical resolver result exists. Their own finite score is the evidence;
+  // do not require a separate keyConfidence field that older records lack.
   return Array.isArray(harmonic?.topCandidates) && harmonic.topCandidates.some(candidate => {
     if (!candidate || typeof candidate !== "object") return false;
     const item = candidate as Record<string, unknown>;
-    return typeof item.key === "string" && typeof item.mode === "string"
-      && typeof item.score === "number" && Number.isFinite(item.score);
+    return typeof item.key === "string" && item.key.trim().length > 0
+      && (item.mode === "major" || item.mode === "minor")
+      && typeof item.score === "number" && Number.isFinite(item.score)
+      && item.score >= MIN_REPORTABLE_KEY_CANDIDATE_CONFIDENCE;
   });
 }
 
