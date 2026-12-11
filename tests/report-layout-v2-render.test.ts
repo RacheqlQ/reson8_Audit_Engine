@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2875,5 +2875,51 @@ describe("Human Nature A&R report regressions", () => {
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
     expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 14], [14, 48], [48, 68]]);
+  });
+});
+
+
+describe("full-report cross-page consistency regressions", () => {
+  it("uses the same nearest-second boundary labels as the section guide", () => {
+    expect(formatArrangementTimelineTime(17.5)).toBe("0:18");
+    expect(formatArrangementTimelineTime(56.98)).toBe("0:57");
+  });
+
+  it("uses the same winning transition path in narrative summaries and chart markers", () => {
+    const transitions = [
+      { id: "T1", carriesEnergyToEnd: true },
+      { id: "T2", carriesEnergyToEnd: true },
+      { id: "T3", carriesEnergyToEnd: true },
+      { id: "T4", carriesEnergyToEnd: true },
+      { id: "T5", carriesEnergyToEnd: true },
+    ] as any;
+    expect(getTransitionContinuitySummaryIds({ transitions, winningPath: ["T1", "T2", "T5"] } as any))
+      .toEqual(["T1", "T2", "T5"]);
+  });
+
+  it("removes historical release-day and pre-release instructions from post-release priorities", () => {
+    const priorities = [
+      "Upload high-resolution artwork at least two weeks before 2025-08-24",
+      "On release day, activate platform editorial tools and send the press kit",
+      "After identity and rights checks, prepare a source-checked catalogue reactivation pack",
+    ];
+    expect(filterReleasePrioritiesForLifecycle(priorities, "POST_RELEASE"))
+      .toEqual(["After identity and rights checks, prepare a source-checked catalogue reactivation pack"]);
+  });
+
+  it("keeps Days 31-60 in research and preparation when post-release approval gates remain open", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/post-release-gate-fixture";
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+    };
+    input.assessment.executionPlan = {
+      ...(input.assessment.executionPlan ?? {}),
+      days60: "Run a focused post-release positioning test and activate creator cutdowns.",
+    };
+    const plan = buildDays3160Plan(input);
+    expect(plan).toMatch(/hold|research|preparation/i);
+    expect(plan).not.toMatch(/activate creator cutdowns|run a focused post-release positioning test/i);
   });
 });
