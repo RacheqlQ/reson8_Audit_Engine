@@ -134,6 +134,17 @@ describe("Page 3 arrangement evidence gate", () => {
     expect(result.map(section => section.label)).toEqual(["Intro", "Section 2", "Verse 1", "Chorus 1"]);
     expect(result[1]).toMatchObject({ startSeconds: 53.17, endSeconds: 68.68 });
   });
+
+  it("keeps low-confidence measured boundaries neutral without suppressing reportable sections", () => {
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 8, confidence: 0.75, status: "PROVISIONAL", provisional: true },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 16, confidence: 0.42, status: "PROVISIONAL", provisional: true },
+      { label: "Chorus 1", startSeconds: 16, endSeconds: 24, confidence: 0.78, status: "PROVISIONAL", provisional: true },
+    ];
+    const result = getReportableArrangementSequence(sections);
+    expect(result.map(section => section.label)).toEqual(["Intro", "Section 2", "Chorus 1"]);
+    expect(result[1]).toMatchObject({ startSeconds: 8, endSeconds: 16, status: "ABSTAINED" });
+  });
 });
 
 describe("Page 3 timestamp and transition ledger formatting", () => {
@@ -275,6 +286,42 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections.map(section => section.label)).toEqual(["Intro", "Section 3", "Chorus 1"]);
     expect(model.summary).toContain("Section 3");
     expect(model.summary).not.toContain("no reliably labelled sections");
+  });
+
+  it("reports numeric end-track retention even when no transition holds to the end", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5, value: index < 64 ? -20 : -45,
+      })),
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Verse 1", startSeconds: 12, endSeconds: 26, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 26, endSeconds: 40, ...testSectionEvidence },
+        ],
+        transitions: [],
+        contourPoints: [],
+        vocalSummary: {},
+      },
+    };
+    const line = buildTransitionEnergyContinuityLine(input);
+    expect(line).toMatch(/End-track retention: 0\\.\\d{2}/);
+    expect(line).toContain("No transition met both");
+  });
+
+  it("prints NO rather than a blank dash when a measured transition fails the end-hold threshold", () => {
+    expect(reportV2Render.formatTransitionHoldStatus({
+      retention: 0.94,
+      carriesEnergyToEnd: false,
+    }, 0.69)).toBe("NO");
+    expect(reportV2Render.formatTransitionHoldStatus({
+      retention: 0.94,
+      carriesEnergyToEnd: false,
+    }, null)).toBe("N/A");
   });
 
   it("does not describe available master energy as unavailable when section transitions cannot be calculated", () => {
