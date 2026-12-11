@@ -141,8 +141,13 @@ describe("energy-first arrangement analysis", () => {
     const result = analyzeEnergyFirstArrangement(
       windowsForTrack(72, [-27, -19, -10, -19, -10, -26]), 72, []
     );
-    expect(result.status).toBe("INFERRED_PROVISIONAL");
+    expect(result.status).toBe("ABSTAINED");
     expect(result.provenanceLabel).toBe("INFERRED - PROVISIONAL LABELS");
+    expect(result.sections.every(section =>
+      section.role === "Section"
+        ? section.confidence === 0.25 && section.status === "ABSTAINED"
+        : section.confidence >= 0.70 && section.status === "PROVISIONAL"
+    )).toBe(true);
     expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false });
     expect(result.durationSec).toBe(72);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
