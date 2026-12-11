@@ -40,6 +40,17 @@ export class SharedTokenPerMinuteLimiter {
   }
 
   /**
+   * Release a reservation only when the provider explicitly rejects a request
+   * before processing it (for example, an HTTP 429 rate-limit response).
+   * Do not use for network errors or 5xx responses: the provider may have
+   * processed those requests, so retaining the reservation is conservative.
+   */
+  release(reservation: TokenReservation): void {
+    const index = this.reservations.indexOf(reservation);
+    if (index >= 0) this.reservations.splice(index, 1);
+  }
+
+  /**
    * Reconcile an admitted reservation with provider-reported token usage.
    * Never under-reserve: if actual usage exceeds the estimate, retain the
    * larger actual amount so later requests remain protected by the TPM cap.
