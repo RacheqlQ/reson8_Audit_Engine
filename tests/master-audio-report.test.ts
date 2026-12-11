@@ -345,7 +345,7 @@ describe("uploaded master provenance in reports", () => {
     expect(report).toContain("method: PCM RMS signal measurement");
     expect(report).toContain("method: spectral-centroid analysis");
     expect(report).toContain("method: signal-analysis method (technical identifier withheld)");
-    const rows = sonicDashboardRowsForReport(input.sonicDna, true);
+    const rows = sonicDashboardRowsForReport(input.sonicDna, true, input.tonalResolution);
     expect(rows.find((row) => row.label === "TEMPO CANDIDATE BPM")?.value).toBeNull();
     expect(rows.find((row) => row.label === "ALTERNATIVE PULSE READINGS")?.value).toBeNull();
     expect(rows.find((row) => row.label === "KEY / MODE CANDIDATES")?.value).toBe("A minor; C major");
