@@ -466,7 +466,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
-  it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target", () => {
+  it("keeps a late first-chorus review intact while drawing an editorial contour for the remaining valid sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
       ...input.sonicDna,
@@ -491,7 +491,12 @@ describe("Page 8 dual energy contour model", () => {
       transitions: [{ timestampSeconds: 60, noveltyScore: 0.9 }],
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
-    expect(model.suggested.available).toBe(false);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    const firstChorus = model.suggested.sections.find((section: any) => section.label === "Chorus 7");
+    expect(firstChorus?.adjustment).toBe(0);
+    expect(firstChorus?.ruleFired).toContain("FIRST_CHORUS_HOOK_REVIEW");
+    expect(model.suggested.sections.some((section: any) => section.ruleFired === "EDITORIAL_ROLE_ENVELOPE")).toBe(true);
     expect(model.summary).toContain("First chorus arrives at 60.00s");
     expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
@@ -3335,5 +3340,60 @@ describe("Page 10 arrangement reference consistency", () => {
     };
     const line = reportV2Render.buildArrangementReferenceLine(input);
     expect(line).toMatch(/transition cues are shown on page 3/i);
+  });
+});
+
+
+describe("human-reviewed arrangement role overrides", () => {
+  it("applies the user's reviewed Outro role and rebuilds shared section and transition labels", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      humanListeningReview: {
+        status: "CONFIRMED",
+        scope: "arrangement_section_roles",
+        source: "USER_REVIEW",
+        sectionRoleOverrides: [{
+          startSeconds: 179.39736961451248,
+          endSeconds: 192.0370068027211,
+          role: "Outro",
+          label: "Outro",
+        }],
+      },
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      provenance: "uploaded_audio_master",
+      durationSeconds: 192.0370068027211,
+      sampleRate: 48000,
+      channels: 2,
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 385 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: -30 + Math.sin(index / 19),
+      })),
+    };
+    const source = reportV2Render.mergedVocalArrangementSource(input);
+    const canonicalSections = source.arrangementAnalysis.sections;
+    expect(canonicalSections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(canonicalSections.at(-1)).toMatchObject({
+      startSeconds: 179.39736961451248,
+      endSeconds: 192.0370068027211,
+      role: "Outro",
+      reviewSource: "USER_REVIEW",
+    });
+    const page3 = reportV2Render.buildPage3ArrangementEvidence(input);
+    expect(page3.sections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(page3.transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      timestampSeconds: 179.39736961451248,
+    });
+    expect(reportV2Render.buildArrangementGuidanceSummary(input)).toMatch(/human listening review/i);
+    expect(reportV2Render.buildArrangementReferenceLine(input)).toMatch(/human listening review/i);
+    const page8 = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(page8.suggested.available).toBe(true);
+    expect(page8.suggested.sections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(page8.summary).toMatch(/human listening review/i);
   });
 });
