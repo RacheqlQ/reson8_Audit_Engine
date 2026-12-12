@@ -3406,6 +3406,15 @@ it("keeps the 30/60/90-day visual milestones distinct and evidence-gated", () =>
 });
 
 
+it("retains the Phillo human-reviewed ending when earlier role labels remain neutral", () => {
+  const model = reportV2Render.buildPage8EnergyContourModel(philloAuditInput);
+  const ending = model.suggested.sections.slice(-2);
+  expect(ending.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+  expect(ending.map(section => [section.startSeconds, section.endSeconds])).toEqual([[159, 179], [179, 192]]);
+  expect(ending.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+  expect(reportV2Render.buildArrangementGuidanceSummary(philloAuditInput)).toMatch(/Final Chorus → Outro/);
+});
+
 it("applies the listening review to the exact Phillo fixture audit ID used by PDF generation", () => {
   const source = reportV2Render.mergedVocalArrangementSource(philloAuditInput);
   expect(source.humanArrangementReview).toMatchObject({
