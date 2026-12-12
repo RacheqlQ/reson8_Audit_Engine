@@ -3437,7 +3437,7 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(answers[3]).toMatch(/Apple Music lists Afro Soul; treat it as a cue, not a confirmed lane/i);
     expect(answers[3]).toMatch(/not demand claims/i);
     expect(answers[4]).toMatch(/Audience hypotheses, not analytics/i);
-    expect(answers[4]).toMatch(/artist-owned\/platform-native reporting/i);
+    expect(answers[4]).toMatch(/artist-owned data and qualitative research/i);
     const page6Commercial = reportV2Render.buildCommercialStrategyLines(input, false, false).join(" ");
     expect(page6Commercial).not.toMatch(/Creative lane to research|Artist proposition|Audience hypotheses/i);
   });
