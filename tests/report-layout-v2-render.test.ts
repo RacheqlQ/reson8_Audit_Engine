@@ -3411,6 +3411,7 @@ it("retains the Phillo human-reviewed ending when earlier role labels remain neu
   const ending = model.suggested.sections.slice(-2);
   expect(ending.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
   expect(ending.map(section => [section.startSeconds, section.endSeconds])).toEqual([[159, 179], [179, 192]]);
+  expect(model.transitions.transitions.some(transition => transition.fromLabel === "Final Chorus" && transition.toLabel === "Outro")).toBe(true);
   expect(reportV2Render.buildArrangementGuidanceSummary(philloAuditInput)).toMatch(/Final Chorus → Outro/);
 });
 
