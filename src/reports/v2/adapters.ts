@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; source?: string; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -115,11 +115,65 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       reason: nonEmpty(item.reason) ?? "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
       status: nonEmpty(item.status) ?? "PROVISIONAL",
+      ...(nonEmpty(item.source) ? { source: nonEmpty(item.source)! } : {}),
       ...(item.abstained === true ? { abstained: true } : {}),
     });
   }
   return result;
 }
+
+function applyHumanArrangementReview(base: TrackSection[] | null, evidenceValue: unknown): TrackSection[] | null {
+  const evidence = record(evidenceValue);
+  const review = record(evidence?.humanArrangementReview);
+  if (review?.status !== "CONFIRMED" || review.scope !== "arrangement_structure" || review.source !== "USER_REVIEW") return base;
+  if (!Array.isArray(review.sections) || review.sections.length < 2) return base;
+
+  const reviewed = review.sections.map((value): TrackSection | null => {
+    const item = record(value);
+    const label = nonEmpty(item?.label);
+    const startSeconds = item?.startSeconds;
+    const endSeconds = item?.endSeconds;
+    if (!label || !finite(startSeconds) || !finite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds) return null;
+    return {
+      index: 0, label, startSeconds, endSeconds,
+      provisional: false, status: "CONFIRMED", source: "USER_REVIEW",
+      ruleFired: "HUMAN_LISTENING_REVIEW",
+      reason: "Section role and boundary supplied by human listening review; not independently established by DSP.",
+    };
+  });
+  if (reviewed.some(section => section === null)) return base;
+  const accepted = reviewed as TrackSection[];
+  accepted.sort((left, right) => left.startSeconds - right.startSeconds);
+  for (let index = 1; index < accepted.length; index++) {
+    if (Math.abs(accepted[index]!.startSeconds - accepted[index - 1]!.endSeconds) > 0.1) return base;
+  }
+
+  const cutoff = accepted[0]!.startSeconds;
+  const retained = (base ?? [])
+    .filter(section => section.startSeconds < cutoff)
+    .map(section => section.endSeconds > cutoff ? { ...section, endSeconds: cutoff } : section)
+    .filter(section => section.endSeconds > section.startSeconds);
+  const combined: Array<Record<string, unknown>> = [
+    ...retained.map(section => ({ ...section })),
+    ...accepted.map(section => ({ ...section })),
+  ];
+  const canonical = renumberArrangementSectionLabels(combined);
+  return canonical.map((section, index) => ({
+    index: index + 1,
+    label: String(section.label),
+    startSeconds: Number(section.startSeconds),
+    endSeconds: Number(section.endSeconds),
+    provisional: section.source !== "USER_REVIEW",
+    ruleFired: typeof section.ruleFired === "string" ? section.ruleFired : "CANONICAL_MASTER_SECTION_BOUNDARY",
+    reason: typeof section.reason === "string" ? section.reason : "Timestamped section boundary retained from uploaded-master arrangement analysis.",
+    ...(finite(section.confidence) ? { confidence: section.confidence } : {}),
+    status: typeof section.status === "string" ? section.status : "PROVISIONAL",
+    ...(typeof section.source === "string" ? { source: section.source } : {}),
+    ...(section.abstained === true ? { abstained: true } : {}),
+    roleEvidenceComplete: section.source === "USER_REVIEW" || section.roleEvidenceComplete === true,
+  }));
+}
+
 function seriesFrom(source: UnknownRecord | null): { points: TimedPoint[]; pointCount: number } | null {
   const raw = source?.energyOverTime ?? source?.energySeries ?? source?.loudnessTimeSeries;
   if (!Array.isArray(raw) || raw.length < 2) return null;
@@ -395,9 +449,10 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     ...(preferPageInferred ? masterCandidate : inferredCandidate),
     ...(audio ? [audio] : []),
   ];
-  const structure = measuredCandidates
+  const measuredStructure = measuredCandidates
     .map(candidate => sectionsFrom(candidate))
     .find((sections): sections is TrackSection[] => sections !== null) ?? null;
+  const structure = applyHumanArrangementReview(measuredStructure, evidence);
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
