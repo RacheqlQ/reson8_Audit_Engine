@@ -1,4 +1,3 @@
-import { INITIAL_REGIONAL_POCKET_COVERAGE } from "../src/intelligence/regional-pocket-profiles.js";
 import { describe, expect, it } from "vitest";
 import {
   buildPredictiveTrendResult,
