@@ -13,6 +13,18 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.answers.find(item => /market|territor/i.test(item.question))?.answer).toMatch(/PRE-RELEASE|POST-RELEASE/);
   });
 
+  it("provides an evidence-safe working A&R direction when artist positioning is absent", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.artistMarketContext = {};
+    input.assessment.artistPositioning = null;
+    input.assessment.aAndRPositioning = null;
+    const answer = buildReconciledArIntelligence(input).answers[7].answer;
+    expect(answer).toMatch(/Working A&R direction/i);
+    expect(answer).toMatch(/source-returned genre/i);
+    expect(answer).toMatch(/human-approved hook/i);
+    expect(answer).toMatch(/audience and territory/i);
+  });
+
   it("does not promote low-confidence tempo or key fields into confirmed A&R findings", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.tonalResolution = null;
