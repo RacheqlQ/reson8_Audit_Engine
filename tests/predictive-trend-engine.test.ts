@@ -331,3 +331,40 @@ describe("initial regional profile coverage", () => {
     }, INITIAL_REGIONAL_POCKET_COVERAGE)).toEqual([]);
   });
 });
+
+
+describe("regional market concentration", () => {
+  it("calculates territory and city concentration from matched, adequately sampled snapshot windows", () => {
+    const territories = [
+      { ...observation(100, 0), territory: "Nigeria", city: undefined },
+      { ...observation(50, 0), territory: "Ghana", city: undefined },
+      { ...observation(50, 0), territory: "United Kingdom", city: undefined },
+    ];
+    const territoryResults = calculateRegionalMarketMomentum(territories);
+    expect(territoryResults.find((item) => item.territory === "Nigeria")).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      growthRate: null,
+      regionalConcentrationShare: 0.5,
+      regionalConcentrationIndex: 0.375,
+      regionalConcentrationScope: "TERRITORY",
+    });
+
+    const cities = [
+      { ...observation(60, 0), territory: "Nigeria", city: "Lagos" },
+      { ...observation(40, 0), territory: "Nigeria", city: "Abuja" },
+    ];
+    const cityResults = calculateRegionalMarketMomentum(cities);
+    expect(cityResults.find((item) => item.city === "Lagos")).toMatchObject({
+      regionalConcentrationShare: 0.6,
+      regionalConcentrationIndex: 0.52,
+      regionalConcentrationScope: "CITY",
+    });
+  });
+
+  it("accepts saves-per-listener as a distinct market metric", () => {
+    const row = { ...observation(0.12, 0), metric: "saves_per_listener" };
+    const result = parseMarketTelemetry(JSON.stringify([row]), "json");
+    expect(result.observations[0]?.metric).toBe("saves_per_listener");
+    expect(result.rejectedRows).toBe(0);
+  });
+});
