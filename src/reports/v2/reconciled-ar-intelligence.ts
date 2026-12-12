@@ -76,9 +76,13 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   if (!validCalendarDate(date) || !attributed) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
   }
-  // A valid date with explicit field-level source attribution is determined
-  // for reporting and lifecycle framing. Its single-source provenance remains
-  // visible; this does not imply independent corroboration.
+  const reconciledFields = list(reconciliation.reconciledFields);
+  // Keep release-date determination separate from source breadth: the date
+  // may frame PRE/POST-release context, while Page 2 independently shows
+  // whether the field itself has two matching provider values.
+  if (!reconciledFields.includes("releaseDate")) {
+    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date, source };
+  }
   const releaseDateConflicts = [
     ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
     ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
