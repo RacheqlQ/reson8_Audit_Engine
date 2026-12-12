@@ -32,6 +32,29 @@ const baseAssessment = {
 };
 
 describe("Phillo evidence guardrails", () => {
+  it("does not retain Apple Music and ID3 cross-source claims without field-level source values", () => {
+    const assessment = {
+      ...baseAssessment,
+      strengths: ["The title and release date were matched across Apple Music and ID3, confirming a consistent release identity."],
+    };
+    const evidence = {
+      artist: "Stunixx",
+      title: "Phillo",
+      releaseDate: "2025-08-24",
+      reconciliation: {
+        reconciledFields: ["artist", "title", "releaseDate"],
+        fieldSources: {
+          artist: [{ provider: "apple_music", value: "Stunixx" }, { provider: "id3", value: "Stunixx" }],
+          title: [{ provider: "apple_music", value: "Phillo" }, { provider: "id3", value: "Phillo" }],
+          releaseDate: [{ provider: "apple_music", value: "2025-08-24" }],
+        },
+      },
+    };
+    const sanitized = sanitizeAssessmentForEvidence(assessment, { loudnessLufs: -11.37 }, evidence);
+    expect(sanitized.strengths.join(" ")).not.toMatch(/matched across Apple Music and ID3/i);
+    expect(sanitized.strengths.join(" ")).toMatch(/cross-source matching is not asserted/i);
+  });
+
   it("does not infer frequency balance or balanced compression from loudness metrics", () => {
     const guidance = "The observed master exhibits a robust integrated loudness of -11.37 LUFS with a 5.08 LU LUFS dynamic range, suggesting balanced compression across the frequency spectrum. To preserve transient impact and prevent unnecessary inter-sample peaks, evaluate limiting thresholds during final delivery preparation.";
     const sanitized = sanitizeAssessmentForEvidence(
