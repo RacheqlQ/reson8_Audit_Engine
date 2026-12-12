@@ -2223,11 +2223,22 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const differingValues=conflict??releaseDifference;
   const claims=arr(fieldSourceValues[key]).map(value=>rec(value)).filter(item=>str(item.provider,"")&&str(item.value,""));
   const attributedValues=claims.map(item=>sourceName(item.provider)+": "+str(item.value,"")).join("; ");
-  const value=differingValues&&attributedValues?attributedValues:differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const checkedSources=[...arr(e.metadataSourcesChecked),...arr(e.sourceProviders)].map(value=>str(value,"").toLowerCase());
+  const id3Checked=checkedSources.some(value=>value==="id3"||value==="audio file tags");
+  const albumValues=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean):[];
+  const appleMusicAlbumValue=str(e.album,"");
+  const alternateAlbumValue=albumValues.find(value=>value!==appleMusicAlbumValue)??"";
+  const albumVariantWithoutRawTag=key==="album"&&Boolean(releaseDifference)&&!claims.length&&id3Checked&&Boolean(appleMusicAlbumValue)&&Boolean(alternateAlbumValue);
+  const value=albumVariantWithoutRawTag
+    ?"Apple Music: "+appleMusicAlbumValue+"; ID3-reported: "+alternateAlbumValue+" (raw tag not retained)"
+    :differingValues&&attributedValues?attributedValues
+    :differingValues?albumValues.join(" vs ")
+    :Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
   const sourceProviders=arr(fieldSources[key]).map(sourceName).filter(Boolean);
-  const checkedSources=arr(e.metadataSourcesChecked);
-  const source=sourceProviders.length?[...new Set(sourceProviders)].join(" + "):(conflict||releaseDifference)&&checkedSources.length>1?"Multiple sources checked":sourceLabel.replace("Field source: ","");
+  const source=sourceProviders.length?[...new Set(sourceProviders)].join(" + ")
+    :albumVariantWithoutRawTag?"Apple Music + ID3 (variant reported)"
+    :sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
@@ -2237,7 +2248,9 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const e=rec(input.evidence),rows=buildIdentityReconciliationRows(input),x=M,width=W-2*M,top=H-100,headerH=22,rowH=30;
  const columns=[78,164,128,141],labels=["FIELD","VALUE","STATUS","SOURCE"];
  const sourceName=(value:unknown)=>{
-  const key=str(value,"").toLowerCase().replace(/^field source:\s*/,"").replace(/\s+/g,"_");
+  const original=str(value,"").trim();
+  if(original.includes(" + ")||original.includes("("))return original;
+  const key=original.toLowerCase().replace(/^field source:\s*/,"").replace(/\s+/g,"_");
   const known:Record<string,string>={apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer",reconciled_tracks:"Catalogue records",catalogue_records:"Catalogue records",distributor_record:"Distributor records",distributor_records:"Distributor records",multiple_sources_checked:"Multiple sources checked",unavailable:"Not supplied","not supplied":"Not supplied"};
   return known[key]??(key?"Supplied records":"Not supplied");
  };
@@ -2267,7 +2280,11 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
- const coverageDetail=(recognizedSources.length?"Recognized: "+recognizedSources.join(", ")+". ":"Recognized: no music-platform record was returned. ")+ "Unchecked / pending: other platforms were not enumerated in this audit.";
+ const reconciliation=rec(e.reconciliation),fieldSourceValues=rec(reconciliation.fieldSourceValues);
+ const id3FieldValuesRetained=Object.values(fieldSourceValues).some(value=>arr(value).some(claim=>str(rec(claim).provider,"").toLowerCase()==="id3"));
+ const id3Checked=arr(e.metadataSourcesChecked).some(value=>str(value,"").toLowerCase()==="id3")||arr(e.sourceProviders).some(value=>str(value,"").toLowerCase()==="id3");
+ const id3FieldNote=id3Checked&&!id3FieldValuesRetained?"ID3 tags were checked, but field-level ID3 values are not retained in this report input; no title, artist or release-date cross-source match is asserted. ":"";
+ const coverageDetail=(recognizedSources.length?"Recognized: "+recognizedSources.join(", ")+". ":"Recognized: no music-platform record was returned. ")+id3FieldNote+"Unchecked / pending: other platforms were not enumerated in this audit.";
  const musicBrainzNote=buildMusicBrainzLookupNote(input);
  const identityDifferences=buildIdentityReconciliationRows(input)
   .filter(row=>["Conflict","Release variant"].includes(row.status))
