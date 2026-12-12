@@ -3175,8 +3175,11 @@ describe("Page 10 arrangement reference consistency", () => {
       },
     };
     const line = reportV2Render.buildArrangementReferenceLine(input);
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
     expect(line).toMatch(/no reportable section sequence/i);
     expect(line).not.toMatch(/section labels and transition cues are shown/i);
+    expect(checks).not.toMatch(/Confirm, revise or reject these section labels against the recording: Section 1, Section 2/i);
+    expect(checks).toMatch(/map the arrangement by listening|no reportable section sequence/i);
   });
 
   it("describes section labels and transition cues only when those records are present", () => {
