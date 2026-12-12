@@ -1737,10 +1737,9 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const strengths=sourceBackedStrengths.length?sourceBackedStrengths:[
   "The uploaded master supplies a measured energy contour and timestamped section map for focused arrangement review; the terminal Outro role is human-reviewed, not a DSP classification."
  ];
- const weaknesses=[...creative.risks];
- if(albumRow?.status==="Release variant")weaknesses.push("Album/version labels differ in the source records: "+albumRow.value+". Confirm the intended release mapping before partner delivery.");
- if(codeRow&&["Unavailable","Not supplied"].includes(codeRow.status))weaknesses.push("No ISRC or UPC is present in the supplied records; request the distributor identifiers before catalogue-level pitching.");
- if(!weaknesses.length)weaknesses.push("Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach.");
+ const weaknesses=creative.risks.length?creative.risks:[
+  "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
+ ];
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
  const opportunities=[...existingOpportunities];
  if(intelligence.marketingContext.lifecycle==="POST_RELEASE"){
@@ -2352,14 +2351,24 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const rows=buildIdentityReconciliationRows(input);
  const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
  const releaseDate=rows.find(row=>row.field==="Release date");
+ const album=rows.find(row=>row.field==="Album");
+ const recordingCode=rows.find(row=>row.field==="Recording code");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
   .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value)));
  const strengths=matchedFields.length>=2
   ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
   :[];
+ if(!strengths.length&&hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))){
+  const contour=buildPage8EnergyContourModel(input);
+  if(contour.original.available)strengths.push("A timestamped measured master-energy contour is available for section-by-section arrangement review; it is not a mix-quality or commercial-performance verdict.");
+ }
  const risks:string[]=[];
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
+ if(album?.status==="Release variant")
+  risks.push("Album/version discrepancy: "+album.value+"; confirm the intended catalogue version before partner delivery.");
+ if(recordingCode&&["Unavailable","Not supplied"].includes(recordingCode.status))
+  risks.push("No ISRC or UPC is present in the supplied records; request distributor identifiers before catalogue-level pitching.");
  if(rightsGates.length)
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  return {strengths,risks};
