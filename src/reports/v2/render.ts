@@ -1991,6 +1991,8 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
  const intelligence=buildArIntelligence(input),marketing=intelligence.marketingContext;
  const conflicts=arr(reconciliation.conflicts),releaseDifferences=arr(reconciliation.releaseContextDifferences);
  const reconciledFields=new Set([...arr(reconciliation.reconciledFields),...arr(reconciliation.reconciledRecordingFields)].map(value=>String(value)));
+ const normalizedIsrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
+ const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\\d{7}$/.test(normalizedIsrc);
  const listeningReview=rec(evidence.humanListeningReview);
  const listeningDecisions=arr(listeningReview.decisions);
  const listeningReviewComplete=listeningReview.reviewer==="human_listener"
@@ -1999,6 +2001,7 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
  const releaseReady=releaseGates.every(key=>evidence[key]===true);
  return marketing.lifecycle==="POST_RELEASE"
   &&marketing.identityConfidence==="MATCHED"
+  &&validIsrc
   &&conflicts.length===0
   &&releaseDifferences.length===0
   &&buildReleaseDateStatus(input).verdict==="DETERMINED"
