@@ -319,6 +319,28 @@ describe("Phillo evidence guardrails", () => {
     expect(JSON.stringify(result)).not.toMatch(/loudness optimisation|increase loudness|1\.9 kHz.*bright|makes the recording bright|spectrum brighter/i);
   });
 
+  it("replaces stale A&R ending references when the human listening review confirms Final Chorus then Outro", () => {
+    const assessment = {
+      productionArrangementGuidance: "Final Chorus → Verse 3 is the current ending.",
+      strengths: ["The final chorus is followed by Verse 3 in the arrangement."],
+      listeningChecks: ["Confirm Final Chorus -> Verse 3 against the recording."],
+    };
+    const evidence = {
+      humanListeningReview: {
+        decisions: [
+          { timeSeconds: 159, category: "section", decision: "confirm", automatedLabel: "Final Chorus", correctedLabel: "Final Chorus" },
+          { timeSeconds: 179, category: "section", decision: "correct", automatedLabel: "Verse 5", correctedLabel: "Outro" },
+        ],
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, evidence);
+    expect(result.productionArrangementGuidance).toContain("Final Chorus → Outro");
+    expect(result.productionArrangementGuidance).toContain("human listening review");
+    expect(result.strengths[0]).toContain("Final Chorus → Outro");
+    expect(result.listeningChecks[0]).toContain("Final Chorus → Outro");
+    expect(JSON.stringify(result)).not.toMatch(/Final Chorus\\s*(?:→|->)\\s*Verse\\s*3/i);
+  });
+
   it("does not infer frequency balance or compression from loudness measurements", () => {
     const assessment = {
       ...baseAssessment,
