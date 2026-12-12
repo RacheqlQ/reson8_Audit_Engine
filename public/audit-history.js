@@ -1,9 +1,13 @@
 const STORAGE_KEY = "reson8.audit-history.v1";
 const MAX_ENTRIES = 40;
+const ORBIT_PAGE_SIZE = 8;
 const list = document.querySelector("#libraryBooks");
 const empty = document.querySelector("#auditHistoryEmpty");
 const filterLabel = document.querySelector("#historyFilterLabel");
 const count = document.querySelector("#libraryCount");
+const orbitPrevious = document.querySelector("#orbitPrevious");
+const orbitNext = document.querySelector("#orbitNext");
+const orbitPageLabel = document.querySelector("#orbitPageLabel");
 const detail = document.querySelector("#auditDetail");
 const detailTitle = document.querySelector("#detailTitle");
 const detailMeta = document.querySelector("#detailMeta");
@@ -18,6 +22,7 @@ let reportObjectUrl = null;
 
 let filter = "all";
 let selectedId = null;
+let orbitPage = 0;
 let entries = readEntries();
 
 function readEntries() {
@@ -57,38 +62,43 @@ function matchesFilter(entry) {
   return filter === "all" || entry.status === filter;
 }
 
-function createBook(entry, index) {
+function createAuditNode(entry, index) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "library-book";
-  button.dataset.bookId = entry.jobId;
+  button.className = "audit-node";
+  if (index < 2) button.classList.add("audit-node-recent");
+  button.dataset.auditNode = entry.jobId;
   button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
-  button.setAttribute("aria-label", `Open ${entry.displayName || "Untitled audit"}, ${statusLabel(normalizedStatus(entry.status))}`);
+  const statusValue = normalizedStatus(entry.status);
+  const submitted = new Date(entry.submittedAt);
+  const dateLabel = Number.isNaN(submitted.getTime())
+    ? "Date unavailable"
+    : submitted.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const title = entry.trackTitle || entry.displayName || "Untitled audit";
+  const artist = entry.artistName || "Artist not yet identified";
+  button.setAttribute("aria-label", `Open audit ${title} by ${artist}, ${statusLabel(statusValue)}, ${dateLabel}`);
+  button.title = title + " · " + artist + " · " + statusLabel(statusValue) + " · " + dateLabel;
 
-  const cover = document.createElement("span");
-  cover.className = "book-cover";
-  cover.setAttribute("aria-hidden", "true");
-  const emblem = document.createElement("span");
-  emblem.className = "book-emblem";
-  emblem.textContent = "R8";
-  const coverTitle = document.createElement("span");
-  coverTitle.className = "book-cover-title";
-  coverTitle.textContent = entry.displayName || "Untitled audit";
-  const coverSub = document.createElement("span");
-  coverSub.className = "book-cover-sub";
-  coverSub.textContent = "A&R FIELD NOTES";
-  const status = document.createElement("span");
-  status.className = "book-status";
-  status.dataset.status = normalizedStatus(entry.status);
-  status.textContent = statusLabel(status.dataset.status);
-  cover.append(emblem, coverTitle, coverSub, status);
+  const marker = document.createElement("span");
+  marker.className = "audit-node-marker";
+  marker.dataset.status = statusValue;
+  marker.setAttribute("aria-hidden", "true");
 
-  const caption = document.createElement("span");
-  caption.className = "book-caption";
-  caption.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  button.append(cover, caption);
-  button.style.setProperty("--book-hue", String((95 + index * 29) % 360));
-  button.style.setProperty("--book-delay", String(index * 45) + "ms");
+  const copy = document.createElement("span");
+  copy.className = "audit-node-copy";
+  const heading = document.createElement("strong");
+  heading.className = "audit-node-title";
+  heading.textContent = title;
+  const artistLine = document.createElement("span");
+  artistLine.className = "audit-node-artist";
+  artistLine.textContent = artist;
+  const meta = document.createElement("span");
+  meta.className = "audit-node-meta";
+  meta.textContent = statusLabel(statusValue) + " · " + dateLabel;
+  copy.append(heading, artistLine, meta);
+  button.append(marker, copy);
+  button.style.setProperty("--node-angle", String(-90 + index * (360 / ORBIT_PAGE_SIZE)) + "deg");
+  button.style.setProperty("--node-order", String(index));
   button.addEventListener("click", () => selectAudit(entry.jobId));
   return button;
 }
@@ -97,19 +107,30 @@ function render() {
   if (!list || !empty) return;
   list.replaceChildren();
   const visible = entries.filter(matchesFilter);
+  const pageCount = Math.max(1, Math.ceil(visible.length / ORBIT_PAGE_SIZE));
+  orbitPage = Math.min(Math.max(0, orbitPage), pageCount - 1);
+  const startIndex = orbitPage * ORBIT_PAGE_SIZE;
+  const pageEntries = visible.slice(startIndex, startIndex + ORBIT_PAGE_SIZE);
   if (count) count.textContent = String(entries.length).padStart(2, "0");
   empty.hidden = visible.length > 0;
-  if (!entries.length) empty.textContent = "Your library is waiting for its first volume. Complete an audit and it will appear here.";
-  else if (!visible.length) empty.textContent = "No volumes match this filter.";
+  if (!entries.length) empty.textContent = "The Reson8 brain is ready. Complete an audit to create its first memory node.";
+  else if (!visible.length) empty.textContent = "No audits match this filter.";
 
-  visible.forEach((entry, index) => list.append(createBook(entry, index)));
-  if (selectedId && !visible.some((entry) => entry.jobId === selectedId)) closeAudit();
+  pageEntries.forEach((entry, index) => list.append(createAuditNode(entry, index)));
+  if (orbitPageLabel) {
+    orbitPageLabel.textContent = visible.length
+      ? `MEMORY ORBIT ${String(orbitPage + 1).padStart(2, "0")} / ${String(pageCount).padStart(2, "0")} · ${startIndex + 1}-${Math.min(startIndex + pageEntries.length, visible.length)} OF ${visible.length}`
+      : "NO AUDIT NODES";
+  }
+  if (orbitPrevious) orbitPrevious.disabled = orbitPage >= pageCount - 1 || visible.length === 0;
+  if (orbitNext) orbitNext.disabled = orbitPage <= 0 || visible.length === 0;
+  if (selectedId && !pageEntries.some((entry) => entry.jobId === selectedId)) closeAudit();
   else if (selectedId) updateSelectedBook();
 }
 
 function updateSelectedBook() {
-  list?.querySelectorAll("[data-book-id]").forEach((book) => {
-    book.setAttribute("aria-expanded", String(book.dataset.bookId === selectedId));
+  list?.querySelectorAll("[data-audit-node]").forEach((node) => {
+    node.setAttribute("aria-expanded", String(node.dataset.auditNode === selectedId));
   });
 }
 
@@ -130,6 +151,8 @@ function selectAudit(jobId) {
   selectedId = jobId;
   detailTitle.textContent = entry.displayName || "Untitled audit";
   detailMeta.replaceChildren();
+  addMeta("Track", entry.trackTitle || entry.displayName || "Not identified");
+  addMeta("Artist", entry.artistName || "Not identified");
   addMeta("Submitted", new Date(entry.submittedAt).toLocaleString());
   addMeta("Source", sourceLabel(entry.sourceType));
   addMeta("Status", statusLabel(normalizedStatus(entry.status)));
@@ -213,6 +236,8 @@ function upsert(detailEvent, statusOverride) {
   const next = {
     jobId: detailEvent.jobId,
     displayName: String(detailEvent.displayName || current.displayName || "Untitled audit").slice(0, 100),
+    trackTitle: String(detailEvent.trackTitle || detailEvent.title || current.trackTitle || "").slice(0, 100),
+    artistName: String(detailEvent.artistName || detailEvent.artist || current.artistName || "").slice(0, 100),
     sourceType: ["master", "catalog", "combined"].includes(detailEvent.sourceType) ? detailEvent.sourceType : current.sourceType || "master",
     submittedAt: detailEvent.submittedAt || current.submittedAt || new Date().toISOString(),
     status: nextStatus,
@@ -220,6 +245,7 @@ function upsert(detailEvent, statusOverride) {
   if (index >= 0) entries.splice(index, 1);
   entries.unshift(next);
   entries = entries.slice(0, MAX_ENTRIES);
+  orbitPage = 0;
   saveEntries();
   render();
 }
@@ -231,11 +257,14 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest?.("[data-history-filter]");
   if (!button) return;
   filter = button.dataset.historyFilter || "all";
+  orbitPage = 0;
   if (filterLabel) filterLabel.textContent = button.textContent.trim();
   render();
 });
 
 closeDetail?.addEventListener("click", closeAudit);
+orbitPrevious?.addEventListener("click", () => { orbitPage += 1; render(); });
+orbitNext?.addEventListener("click", () => { orbitPage = Math.max(0, orbitPage - 1); render(); });
 sampleButton?.addEventListener("click", () => loadAuditReport("sample"));
 fullButton?.addEventListener("click", () => loadAuditReport("full"));
 

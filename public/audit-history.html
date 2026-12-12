@@ -25,16 +25,16 @@
     <main class="main" tabindex="-1">
       <header class="topbar library-topbar" data-spotlight>
         <div>
-          <p class="eyebrow">RESON8 / THE ARCHIVE</p>
-          <h1>The Audit Library</h1>
-          <p class="history-page-intro">Every session leaves a volume. Select a floating book to unfold its audit record.</p>
+          <p class="eyebrow">RESON8 / MEMORY CORE</p>
+          <h1>The Reson8 Brain</h1>
+          <p class="history-page-intro">Every completed session becomes part of the Reson8 brain's connected audit memory.</p>
         </div>
-        <div class="library-count"><span id="libraryCount">0</span><small>VOLUMES</small></div>
+        <div class="library-count"><span id="libraryCount">0</span><small>AUDITS</small></div>
       </header>
 
       <section class="library-stage" id="libraryScene" aria-labelledby="libraryHeading">
         <div class="library-stage-heading">
-          <div><p class="kicker">THE COLLECTION</p><h2 id="libraryHeading">Your recorded sessions</h2></div>
+          <div><p class="kicker">CONNECTED AUDIT MEMORY</p><h2 id="libraryHeading">Audits surrounding the intelligence core</h2></div>
           <div class="history-filter" data-dropdown>
             <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu"><span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b></button>
             <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
@@ -45,25 +45,40 @@
             </ul>
           </div>
         </div>
-        <div class="library-atmosphere" aria-hidden="true">
-          <div class="brain-orbit orbit-one"></div><div class="brain-orbit orbit-two"></div>
-          <div class="library-brain">
-            <svg viewBox="0 0 180 150" role="img" aria-label="Abstract illuminated brain sculpture">
-              <defs><radialGradient id="brainGlow"><stop offset="0" stop-color="#e8ff91" stop-opacity=".95"/><stop offset=".55" stop-color="#b9d95c" stop-opacity=".45"/><stop offset="1" stop-color="#8fae42" stop-opacity="0"/></radialGradient></defs>
+        <div class="library-orbit" id="auditOrbit" aria-label="Audit history orbit surrounding the Reson8 brain">
+          <svg class="orbit-paths" viewBox="0 0 800 620" aria-hidden="true">
+            <ellipse cx="400" cy="310" rx="285" ry="210" />
+            <ellipse cx="400" cy="310" rx="235" ry="170" transform="rotate(-24 400 310)" />
+            <path d="M400 20V600M40 310H760" />
+          </svg>
+          <div class="library-brain" id="brainCore">
+            <div class="brain-halo" aria-hidden="true"></div>
+            <svg viewBox="0 0 180 150" role="img" aria-label="The glowing Reson8 intelligence brain">
+              <defs>
+                <radialGradient id="brainGlow"><stop offset="0" stop-color="#f4f6c7" stop-opacity=".98"/><stop offset=".48" stop-color="#b9d95c" stop-opacity=".62"/><stop offset="1" stop-color="#8fae42" stop-opacity="0"/></radialGradient>
+                <linearGradient id="brainStroke" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#e8ff91"/><stop offset=".52" stop-color="#66e0d0"/><stop offset="1" stop-color="#79a9ff"/></linearGradient>
+              </defs>
               <ellipse cx="90" cy="78" rx="78" ry="65" fill="url(#brainGlow)"/>
-              <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="#e8ff91" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+              <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="url(#brainStroke)" stroke-width="2.8" stroke-linecap="round"/>
+              <g fill="#e8ff91"><circle cx="45" cy="47" r="2.4"/><circle cx="135" cy="47" r="2.4"/><circle cx="52" cy="112" r="2.4"/><circle cx="128" cy="112" r="2.4"/><circle cx="90" cy="120" r="2.4"/></g>
             </svg>
+            <span class="brain-core-label">RESON8 BRAIN</span>
+            <span class="brain-core-subtitle">CENTRAL INTELLIGENCE</span>
           </div>
-          <span class="orbit-label orbit-label-left">INSIGHT</span><span class="orbit-label orbit-label-right">MEMORY</span>
+          <div class="library-books orbit-nodes" id="libraryBooks" aria-label="Connected audit history nodes" aria-live="polite" aria-relevant="additions text"></div>
         </div>
-        <p class="history-empty" id="auditHistoryEmpty">Your library is waiting for its first volume. Complete an audit and it will appear here.</p>
-        <div class="library-books" id="libraryBooks" aria-label="Your audit books" aria-live="polite" aria-relevant="additions text"></div>
+        <div class="orbit-controls" aria-label="Audit history navigation">
+          <button class="ghost-btn" id="orbitPrevious" type="button" aria-label="Show older audits">← Older</button>
+          <span id="orbitPageLabel" aria-live="polite">Latest audits</span>
+          <button class="ghost-btn" id="orbitNext" type="button" aria-label="Show newer audits">Newer →</button>
+        </div>
+        <p class="history-empty" id="auditHistoryEmpty">The Reson8 brain is ready. Complete an audit to create its first memory node.</p>
       </section>
 
       <section class="audit-detail" id="auditDetail" aria-labelledby="detailTitle" hidden>
         <div class="detail-book-spine" aria-hidden="true"></div>
         <div class="audit-detail-content">
-          <div class="audit-detail-heading"><div><p class="kicker">VOLUME DETAILS</p><h2 id="detailTitle">Selected audit</h2></div><button class="ghost-btn" id="closeAuditDetail" type="button" aria-label="Close selected audit">Close ×</button></div>
+          <div class="audit-detail-heading"><div><p class="kicker">AUDIT MEMORY NODE</p><h2 id="detailTitle">Selected audit</h2></div><button class="ghost-btn" id="closeAuditDetail" type="button" aria-label="Close selected audit">Close ×</button></div>
           <div class="detail-meta" id="detailMeta"></div>
           <div class="detail-report-access">
             <label for="auditPrivateKey">Private audit key</label>
