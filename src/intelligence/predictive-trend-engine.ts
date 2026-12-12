@@ -19,6 +19,28 @@ export interface RegionalFeatureAnchor {
   weight: number;
 }
 
+export type RegionalReferenceRights =
+  | "PUBLIC_DOMAIN"
+  | "CC0"
+  | "CC_BY"
+  | "CC_BY_SA"
+  | "COMMERCIAL_LICENSE"
+  | "CC_BY_NC"
+  | "CC_BY_NC_SA"
+  | "UNKNOWN";
+
+export interface RegionalReferenceSet {
+  id: string;
+  referenceTrackCount: number;
+  sourceUrls: readonly string[];
+  rightsStatus: RegionalReferenceRights;
+  rightsEvidenceUrl: string;
+  curator: string;
+  reviewer: string;
+  reviewedAt: string;
+  featureExtractionVersion: string;
+}
+
 export interface RegionalPocketProfile {
   id: string;
   name: string;
@@ -28,6 +50,7 @@ export interface RegionalPocketProfile {
   status: "CURATED" | "DRAFT";
   curatedAt: string;
   provenance: readonly string[];
+  referenceSet?: RegionalReferenceSet;
   features: Partial<Record<SonicFeatureName, RegionalFeatureAnchor>>;
 }
 
@@ -181,12 +204,41 @@ const SONIC_FEATURE_DOMAINS: Record<SonicFeatureName, { minimum: number; maximum
   chorusEnergyLiftDb: { minimum: -60, maximum: 60 },
 };
 
+function isHttpsReference(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isValidReferenceSet(referenceSet: RegionalReferenceSet | undefined): boolean {
+  if (!referenceSet) return false;
+  const commercialRights: readonly RegionalReferenceRights[] = [
+    "PUBLIC_DOMAIN", "CC0", "CC_BY", "CC_BY_SA", "COMMERCIAL_LICENSE",
+  ];
+  return Boolean(
+    referenceSet.id.trim() &&
+    Number.isInteger(referenceSet.referenceTrackCount) && referenceSet.referenceTrackCount > 0 &&
+    Array.isArray(referenceSet.sourceUrls) && referenceSet.sourceUrls.length > 0 &&
+    referenceSet.sourceUrls.every((url) => typeof url === "string" && isHttpsReference(url)) &&
+    commercialRights.includes(referenceSet.rightsStatus) &&
+    isHttpsReference(referenceSet.rightsEvidenceUrl) &&
+    referenceSet.curator.trim() &&
+    referenceSet.reviewer.trim() &&
+    Number.isFinite(Date.parse(referenceSet.reviewedAt)) &&
+    referenceSet.featureExtractionVersion.trim()
+  );
+}
+
 function isValidProfile(profile: RegionalPocketProfile): boolean {
   if (profile.status !== "CURATED") return false;
   if (!profile.id.trim() || !profile.name.trim() || !profile.territory.trim() || !profile.genreLane.trim()) return false;
   if (!profile.version.trim() || !Number.isFinite(Date.parse(profile.curatedAt))) return false;
   if (!Array.isArray(profile.provenance) || profile.provenance.length === 0 ||
     profile.provenance.some((source) => typeof source !== "string" || !source.trim())) return false;
+  if (!isValidReferenceSet(profile.referenceSet)) return false;
   const anchors = Object.entries(profile.features);
   return anchors.length > 0 && anchors.every(([name, anchor]) => {
     if (!(SONIC_FEATURE_NAMES as readonly string[]).includes(name) || anchor === undefined) return false;
@@ -735,7 +787,7 @@ export function buildPredictiveTrendResult(input: PredictiveTrendInput): Predict
     territory: profile.territory,
     genreLane: profile.genreLane,
     profileVersion: profile.version,
-    status: profile.status,
+    status: isValidProfile(profile) ? "CURATED" : "DRAFT",
   }));
   const sonicPocketFit = evaluateSonicPocketFit(input.audioFeatures, input.regionalProfiles);
   const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations, {
