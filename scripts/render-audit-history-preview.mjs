@@ -200,6 +200,10 @@ async function runBrowserInteractionChecks() {
       if (layout.document > width + 1 || layout.body > width + 1 || layout.summaryLeft < -1 || layout.summaryRight > width + 1 || layout.detailLeft < -1 || layout.detailRight > width + 1) {
         throw new Error("Audit History horizontal overflow or clipped disclosure at " + width + "px: " + JSON.stringify(layout));
       }
+      const disclosureTextLayout = await evaluate("(()=>{const summary=document.querySelector('.detail-market-import > summary');const range=document.createRange();range.selectNodeContents(summary.firstChild);const textRects=[...range.getClientRects()];const hint=summary.querySelector('.market-import-toggle-hint').getBoundingClientRect();const overlap=textRects.some(r=>r.left<hint.right&&r.right>hint.left&&r.top<hint.bottom&&r.bottom>hint.top);return {overlap,textRects:textRects.map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom})),hint:{left:hint.left,right:hint.right,top:hint.top,bottom:hint.bottom}};})()");
+      if (disclosureTextLayout.overlap) {
+        throw new Error("Telemetry disclosure title and optional hint overlap at " + width + "px: " + JSON.stringify(disclosureTextLayout));
+      }
       const screenshot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false }, sessionId);
       await writeFile(path.join(outputDir, "audit-history-detail-" + width + ".png"), Buffer.from(screenshot.data, "base64"));
     }
