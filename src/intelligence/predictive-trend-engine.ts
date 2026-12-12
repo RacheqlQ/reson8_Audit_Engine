@@ -251,9 +251,9 @@ function normalizeTelemetryRow(row: TelemetryRow): MarketObservation {
 export function parseMarketObservations(
   input: string | readonly TelemetryRow[] | { observations: readonly TelemetryRow[] },
 ): MarketObservation[] {
-  if (Array.isArray(input)) return input.map((row) => normalizeTelemetryRow(row));
   if (typeof input !== "string") {
-    if (input && Array.isArray(input.observations)) {
+    if (Array.isArray(input)) return input.map((row) => normalizeTelemetryRow(row));
+    if (input && "observations" in input && Array.isArray(input.observations)) {
       return input.observations.map((row) => normalizeTelemetryRow(row));
     }
     throw new TypeError("Telemetry must be a JSON array, an observations envelope, or CSV text.");
@@ -268,10 +268,16 @@ export function parseMarketObservations(
     } catch {
       throw new TypeError("Telemetry input is not valid JSON.");
     }
-    if (Array.isArray(parsed)) return parsed.map((row) => normalizeTelemetryRow(row as TelemetryRow));
+    const normalizeRows = (rows: unknown[]): MarketObservation[] => rows.map((row) => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        throw new TypeError("Each JSON telemetry observation must be an object.");
+      }
+      return normalizeTelemetryRow(row as TelemetryRow);
+    });
+    if (Array.isArray(parsed)) return normalizeRows(parsed);
     if (parsed && typeof parsed === "object" &&
       Array.isArray((parsed as { observations?: unknown }).observations)) {
-      return (parsed as { observations: TelemetryRow[] }).observations.map(normalizeTelemetryRow);
+      return normalizeRows((parsed as { observations: unknown[] }).observations);
     }
     throw new TypeError("JSON telemetry must be an array or contain an observations array.");
   }
