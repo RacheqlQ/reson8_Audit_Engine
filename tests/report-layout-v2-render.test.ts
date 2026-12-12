@@ -2685,15 +2685,19 @@ describe("campaign identity reconciliation guard", () => {
   });
 
   it("does not add an unresolved-identity caveat when the critical identity fields are cross-checked", () => {
+    const values = {
+      artist: "Artist", title: "Track", album: "Album", releaseDate: "2025-01-01",
+      isrc: "USAAA2500001", upc: "123456789012", label: "Label",
+    };
     const input = {
       evidence: {
-        artist: "Artist",
-        title: "Track",
-        album: "Album",
-        releaseDate: "2025-01-01",
-        isrc: "USAAA2500001",
-        upc: "123456789012",
-        label: "Label",
+        ...values,
+        sourceProviders: ["tidal", "musicbrainz"],
+        fieldProvenance: { artist: "tidal", title: "tidal", album: "tidal", releaseDate: "tidal", isrc: "musicbrainz", upc: "tidal", label: "tidal" },
+        metadataSources: [
+          { provider: "tidal", ...values },
+          { provider: "musicbrainz", ...values },
+        ],
         reconciliation: {
           reconciledFields: ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"],
         },
@@ -2701,6 +2705,7 @@ describe("campaign identity reconciliation guard", () => {
       sonicDna: {},
     } as any;
     expect(reportV2Render.buildCampaignIdentityDisclosure(input)).toBe("");
+    expect(reportV2Render.buildIdentityReconciliationRows(input).filter(row => row.field !== "Genre").every(row => row.status === "Cross-checked" || row.status === "DETERMINED")).toBe(true);
   });
 });
 
