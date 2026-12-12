@@ -372,3 +372,60 @@ describe("regional market concentration", () => {
     expect(result.rejectedRows).toBe(0);
   });
 });
+
+
+describe("market observation freshness controls", () => {
+  it("excludes future-dated observations from momentum calculations", () => {
+    const future = {
+      ...observation(100, 0),
+      periodStart: "2026-12-20T00:00:00.000Z",
+      periodEnd: "2026-12-27T00:00:00.000Z",
+      observedAt: "2026-12-28T00:00:00.000Z",
+    };
+    const result = calculateRegionalMarketMomentum([future], {
+      asOf: "2026-12-12T00:00:00.000Z",
+    });
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      observationCount: 0,
+      growthRate: null,
+    });
+    expect(result[0]?.limitations.join(" ")).toContain("future-dated");
+  });
+
+  it("excludes stale observations using the report generation date and configured age window", () => {
+    const stale = {
+      ...observation(100, 0),
+      periodStart: "2026-01-01T00:00:00.000Z",
+      periodEnd: "2026-01-07T00:00:00.000Z",
+      observedAt: "2026-01-08T00:00:00.000Z",
+    };
+    const result = calculateRegionalMarketMomentum([stale], {
+      asOf: "2026-12-12T00:00:00.000Z",
+      maximumObservationAgeDays: 30,
+    });
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      observationCount: 0,
+      growthRate: null,
+    });
+    expect(result[0]?.limitations.join(" ")).toContain("stale");
+  });
+
+  it("does not treat a snapshot observed before its measurement window ends as current evidence", () => {
+    const premature = {
+      ...observation(100, 0),
+      periodStart: "2026-11-01T00:00:00.000Z",
+      periodEnd: "2026-11-07T00:00:00.000Z",
+      observedAt: "2026-11-06T00:00:00.000Z",
+    };
+    const result = calculateRegionalMarketMomentum([premature], {
+      asOf: "2026-12-12T00:00:00.000Z",
+    });
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      observationCount: 0,
+    });
+    expect(result[0]?.limitations.join(" ")).toContain("before the measurement window ended");
+  });
+});
