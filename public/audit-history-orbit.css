@@ -356,3 +356,19 @@
   margin-top: 14px;
   min-width: 0;
 }
+
+@media (max-width: 520px) {
+  .detail-market-import > summary {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px 9px;
+    font-size: 13px;
+  }
+  .market-import-toggle-hint {
+    margin-left: 0;
+    text-align: left;
+  }
+  .detail-market-import > summary::after {
+    margin-left: auto;
+  }
+}
