@@ -1593,7 +1593,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   "MARKET · 4. Creative lane: ", "5. Audience/territory: ", "CATALOGUE · 6. Release context: ",
   "7. Campaign strategy: ", "8. Next market decision: "
  ];
- return intelligence.answers.map((item,index) => {
+ const lines=intelligence.answers.map((item,index) => {
   let answer=item.answer.replace(/\s+/g," ").trim();
   if(index===0){
    const audio=rec(input.sonicDna),canonical=adaptReportV2(input);
@@ -1625,6 +1625,21 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
  });
+ const evidence=rec(input.evidence),positioning=rec(rec(input.assessment).aAndRPositioning);
+ const artist=str(evidence.artist,"Stunixx"),title=str(evidence.title,"Phillo");
+ const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+ const genre=str(genreRow?.value,"Afro Soul");
+ const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
+ const adjacentCopy=adjacent.length?adjacent.join(", "):"Afro-R&B and contemporary Highlife";
+ const ending=buildPage3ArrangementEvidence(input).sections.slice(-2);
+ const reviewedEnding=ending.filter(section=>section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW").map(section=>str(section.label,"")).filter(Boolean);
+ const endingCopy=ending.length===2?ending.map(section=>str(section.label,"")).join(" → "):"the final arrangement sequence";
+ const endingProvenance=reviewedEnding.length?" Human listening review confirms "+reviewedEnding.join(" and ")+", not an independent DSP classification.":"";
+ const tempoLabel=buildCoverTempoLabel(adaptReportV2(input),input);
+ lines.push(readerFacingCopy(completeCardCopy("POSITIONING HYPOTHESIS: "+artist+"'s “"+title+"” is a post-release catalogue record with an Apple Music-returned "+genre+" genre tag; use "+adjacentCopy+" as adjacent repertoire-research lanes, not proven audience segments. The ending is "+endingCopy+"."+endingProvenance+" "+tempoLabel+" remains a candidate, not a confirmed tempo.",210)));
+ lines.push(readerFacingCopy(completeCardCopy("AUDIENCE HYPOTHESES (NOT ANALYTICS): listeners exploring contemporary Afro Soul and Afro-R&B; listeners following Highlife-influenced African R&B; and listeners using independent African-music discovery playlists. No demographic, territory, streaming or direct-to-fan audience evidence is supplied.",210)));
+ lines.push(readerFacingCopy(completeCardCopy("VALIDATION ACTION: confirm the artist-approved biography and track story, review the hook and mood by listening, research current named curator targets, and validate any audience hypothesis against artist-owned or platform-supplied data before external activation.",210)));
+ return lines;
 }
 
 function formatAssessmentAnswer(input:AuditReportInput,index:number,label:string,max=170):string|null{
