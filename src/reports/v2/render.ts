@@ -1912,7 +1912,7 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
  if(checked)return "";
  const isrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
- const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\\d{7}$/.test(isrc);
+ const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc);
  return validIsrc
   ?"No MusicBrainz lookup result was recorded for the available ISRC."
   :"MusicBrainz ISRC lookup was not attempted because no valid recording code (ISRC) was supplied or identified.";
@@ -1921,9 +1921,9 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
 export function buildDiscoveryContextLine(input:AuditReportInput):string{
  const research=rec(rec(input.evidence).externalResearch);
  const lastFmItems=arr(research.items).map(value=>rec(value)).filter(item=>
-  /last\\.?fm/i.test(str(item.source,""))&&str(item.use,"").toLowerCase()==="context_only"
+  /last\.?fm/i.test(str(item.source,""))&&str(item.use,"").toLowerCase()==="context_only"
  );
- const summaries=lastFmItems.map(item=>str(item.summary,"").replace(/^Community-applied track tags:\\s*/i,"").trim()).filter(Boolean);
+ const summaries=lastFmItems.map(item=>str(item.summary,"").replace(/^Community-applied track tags:\s*/i,"").trim()).filter(Boolean);
  if(summaries.length)
   return "Last.fm community tags returned: "+summaries.join("; ")+". Qualitative discovery context only; not evidence of streams, listeners or commercial performance.";
  const limitation=arr(research.limitations).map(value=>sanitizePublicReportLine(str(value,""))).find(value=>/last\\.?fm/i.test(value));
