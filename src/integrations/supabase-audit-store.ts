@@ -490,11 +490,11 @@ export function createSupabaseAuditStore(
         : [];
       const merged = new Map<string, MarketObservation>();
       for (const item of previousObservations) {
-        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd].join("\u001f");
+        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd, item.source].join("\\u001f");
         merged.set(key, item);
       }
       for (const item of observations) {
-        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd].join("\u001f");
+        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd, item.source].join("\\u001f");
         merged.set(key, item);
       }
       if (merged.size > 10_000) throw new Error("The combined market observation history exceeds the 10,000-row audit limit");
@@ -505,65 +505,106 @@ export function createSupabaseAuditStore(
       const importRevision = randomUUID();
       const submittedAt = new Date().toISOString();
       const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
-      for (const tier of ["sample", "full"] as const) {
-        const pdf = await ensurePdfReport(reportInput, tier);
-        const digest = await sha256(pdf);
-        const storagePath = `${jobId}/market-observations-${importRevision}/${tier}.pdf`;
-        const { error: uploadError } = await admin.storage.from("audit-reports").upload(
-          storagePath,
-          new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
-          { contentType: "application/pdf", upsert: false },
-        );
-        if (uploadError) throw new Error(`Unable to upload regenerated ${tier} report: ${uploadError.message}`);
-        const { data: latestReport, error: latestError } = await admin.from("audit_reports")
-          .select("version").eq("audit_job_id", jobId).eq("tier", tier)
-          .order("version", { ascending: false }).limit(1).maybeSingle();
-        if (latestError) {
-          await admin.storage.from("audit-reports").remove([storagePath]);
-          throw new Error(`Unable to allocate regenerated ${tier} report version`);
+      const tiers = ["sample", "full"] as const;
+      const rendered = await Promise.all(tiers.map(async (tier) => ({
+        tier,
+        pdf: await ensurePdfReport(reportInput, tier),
+      })));
+      const uploadedPaths: string[] = [];
+      const insertedReports: Array<{ tier: "sample" | "full"; version: number }> = [];
+      try {
+        for (const item of rendered) {
+          const digest = await sha256(item.pdf);
+          const storagePath = `${jobId}/market-observations-${importRevision}/${item.tier}.pdf`;
+          const { error: uploadError } = await admin.storage.from("audit-reports").upload(
+            storagePath,
+            new Blob([new Uint8Array(item.pdf)], { type: "application/pdf" }),
+            { contentType: "application/pdf", upsert: false },
+          );
+          if (uploadError) throw new Error(`Unable to upload regenerated ${item.tier} report: ${uploadError.message}`);
+          uploadedPaths.push(storagePath);
+
+          const { data: latestReport, error: latestError } = await admin.from("audit_reports")
+            .select("version").eq("audit_job_id", jobId).eq("tier", item.tier)
+            .order("version", { ascending: false }).limit(1).maybeSingle();
+          if (latestError) throw new Error(`Unable to allocate regenerated ${item.tier} report version`);
+          const version = (Number(latestReport?.version) || 0) + 1;
+          const { error: insertError } = await admin.from("audit_reports").insert({
+            audit_job_id: jobId, tier: item.tier, version, access_status: "available",
+            storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+          });
+          if (insertError) throw new Error(`Unable to persist regenerated ${item.tier} report version`);
+          insertedReports.push({ tier: item.tier, version });
+          if (item.tier === "sample") versions.sampleVersion = version;
+          else versions.fullVersion = version;
         }
-        const version = (Number(latestReport?.version) || 0) + 1;
-        const { error: insertError } = await admin.from("audit_reports").insert({
-          audit_job_id: jobId, tier, version, access_status: "available",
-          storage_path: storagePath, sha256: digest, content_type: "application/pdf",
-        });
-        if (insertError) {
-          await admin.storage.from("audit-reports").remove([storagePath]);
-          throw new Error(`Unable to persist regenerated ${tier} report version`);
+
+        for (const item of rendered) {
+          const { error: eventError } = await admin.from("audit_events").insert({
+            audit_job_id: jobId,
+            event_type: "report_generated",
+            status: "completed",
+            payload: {
+              tier: item.tier,
+              accessStatus: "available",
+              sha256: await sha256(item.pdf),
+              marketObservationImport: importRevision,
+              ...(item.tier === "full" ? {
+                reportInput,
+                isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
+                commercialStrategy: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.commercialStrategy ?? null,
+              } : {}),
+            },
+          });
+          if (eventError) throw new Error(`Unable to record regenerated ${item.tier} report version`);
         }
-        const { error: eventError } = await admin.from("audit_events").insert({
+
+        const { error: importEventError } = await admin.from("audit_events").insert({
           audit_job_id: jobId,
-          event_type: "report_generated",
-          status: "completed",
+          event_type: "market_observations_imported",
+          status: "saved",
           payload: {
-            tier, accessStatus: "available", sha256: digest, marketObservationImport: importRevision,
-            ...(tier === "full" ? {
-              reportInput,
-              isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
-              commercialStrategy: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.commercialStrategy ?? null,
-            } : {}),
+            importRevision,
+            submittedAt,
+            format: metadata.format,
+            sourceLabel: metadata.sourceLabel,
+            observationCount: observations.length,
+            totalObservationCount: reportInput.marketObservations.length,
+            territories: [...new Set(observations.map((item) => item.territory))].sort(),
+            metrics: [...new Set(observations.map((item) => item.metric))].sort(),
           },
         });
-        if (eventError) throw new Error(`Unable to record regenerated ${tier} report version`);
-        if (tier === "sample") versions.sampleVersion = version;
-        else versions.fullVersion = version;
+        if (importEventError) throw new Error("Unable to record market observation import provenance");
+      } catch (error) {
+        const cleanupTasks: Array<Promise<void>> = [];
+        for (const item of insertedReports) {
+          cleanupTasks.push((async () => {
+            const { error: cleanupError } = await admin.from("audit_reports").delete()
+              .eq("audit_job_id", jobId).eq("tier", item.tier).eq("version", item.version);
+            if (cleanupError) throw cleanupError;
+          })());
+        }
+        cleanupTasks.push((async () => {
+          const { error: cleanupError } = await admin.from("audit_events").delete()
+            .eq("audit_job_id", jobId).filter("payload->>marketObservationImport", "eq", importRevision);
+          if (cleanupError) throw cleanupError;
+        })());
+        cleanupTasks.push((async () => {
+          const { error: cleanupError } = await admin.from("audit_events").delete()
+            .eq("audit_job_id", jobId).filter("payload->>importRevision", "eq", importRevision);
+          if (cleanupError) throw cleanupError;
+        })());
+        if (uploadedPaths.length) {
+          cleanupTasks.push((async () => {
+            const { error: cleanupError } = await admin.storage.from("audit-reports").remove(uploadedPaths);
+            if (cleanupError) throw cleanupError;
+          })());
+        }
+        const cleanupResults = await Promise.allSettled(cleanupTasks);
+        const cleanupFailed = cleanupResults.some((result) => result.status === "rejected");
+        const message = error instanceof Error ? error.message : "Unable to save market observations";
+        throw new Error(message + (cleanupFailed ? "; report rollback was incomplete and requires operator review" : ""));
       }
-      const { error: importEventError } = await admin.from("audit_events").insert({
-        audit_job_id: jobId,
-        event_type: "market_observations_imported",
-        status: "saved",
-        payload: {
-          importRevision,
-          submittedAt,
-          format: metadata.format,
-          sourceLabel: metadata.sourceLabel,
-          observationCount: observations.length,
-          totalObservationCount: reportInput.marketObservations.length,
-          territories: [...new Set(observations.map((item) => item.territory))].sort(),
-          metrics: [...new Set(observations.map((item) => item.metric))].sort(),
-        },
-      });
-      if (importEventError) throw new Error("Unable to record market observation import provenance");
       return {
         observationCount: reportInput.marketObservations.length,
         ...versions,
