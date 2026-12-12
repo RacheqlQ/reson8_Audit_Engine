@@ -2374,7 +2374,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
   :[];
  if(!strengths.length&&hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))){
-  strengths.push("A submitted master is available for direct audio review and measurement; the terminal Outro role is human-reviewed, not a DSP classification.");
+  strengths.push("A submitted master is available for direct audio review and measurement.");
  }
  const risks:string[]=[];
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
