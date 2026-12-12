@@ -3399,6 +3399,17 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(days30).not.toContain(days60);
     expect(days60).not.toContain(days90);
   });
+
+  it("turns a single-provider genre cue into a clearly labelled creative hypothesis and audience research brief", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const answers = reportV2Render.buildMandatoryArAnswerLines(input);
+    expect(answers[3]).toMatch(/Supplied genre cue: Afro Soul.*not a confirmed audience lane/i);
+    expect(answers[3]).toMatch(/creative hypothesis, not an audience-demand finding/i);
+    expect(answers[4]).toMatch(/Audience hypotheses to validate, not audience analytics/i);
+    expect(answers[4]).toMatch(/artist-owned\/platform-native reporting/i);
+    const page6Commercial = reportV2Render.buildCommercialStrategyLines(input, false, false).join(" ");
+    expect(page6Commercial).not.toMatch(/Creative lane to research|Artist proposition|Audience hypotheses/i);
+  });
 describe("human-reviewed arrangement role overrides", () => {
   it("applies the user's reviewed Outro role and rebuilds shared section and transition labels", () => {
     const input = structuredClone(philloAuditInput) as any;
