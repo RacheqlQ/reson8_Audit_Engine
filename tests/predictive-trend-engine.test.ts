@@ -158,6 +158,29 @@ describe("calculateRegionalMarketMomentum", () => {
     });
   });
 
+  it("withholds velocity when sample sizes are missing", () => {
+    const result = calculateRegionalMarketMomentum([
+      observation(100, 0), observation(120, 1), observation(180, 2),
+    ].map(({ sampleSize: _sampleSize, ...item }) => item as MarketObservation));
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      growthRate: null,
+      sampleSizeStatus: "LIMITED",
+    });
+  });
+
+  it("withholds velocity when observation windows have different durations", () => {
+    const first = observation(100, 0);
+    const second = observation(120, 1);
+    const third = { ...observation(180, 2), periodEnd: "2026-11-23T00:00:00.000Z" };
+    const result = calculateRegionalMarketMomentum([first, second, third]);
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      growthRate: null,
+    });
+    expect(result[0]?.limitations.join(" ")).toContain("inconsistent durations");
+  });
+
   it("rejects invalid, duplicated and non-comparable observations", () => {
     const first = observation(100, 0);
     const duplicate = { ...first, value: 120, sourceRecordId: "duplicate" };
