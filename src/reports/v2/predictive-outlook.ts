@@ -7,7 +7,8 @@ import { INITIAL_REGIONAL_POCKET_COVERAGE } from "../../intelligence/regional-po
 import { isReliableTempo } from "../evidence-guardrails.js";
 
 type RecordValue = Record<string, unknown>;
-type OutlookBlock = { label: string; value: string; provenance: string };
+export type RegionalMarketVisual = { territory: string; city?: string; metric: string; status: string; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number };
+type OutlookBlock = { label: string; value: string; provenance: string; marketVisuals?: RegionalMarketVisual[] };
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
@@ -257,6 +258,7 @@ export function buildPredictiveOutlookBlocks(input: {
       label: "REGIONAL MARKET INTELLIGENCE",
       value: regionalMarketBlock(result),
       provenance: "EXTERNAL MARKET OBSERVATION · source, observation date, geography, sample and measurement window retained where supplied",
+      marketVisuals: result.marketMomentum.slice(0, 8).map((item) => ({ territory: item.territory, ...(item.city ? { city: item.city } : {}), metric: item.metric, status: item.status, growthRate: item.status === "OBSERVED" ? item.growthRate : null, acceleration: item.status === "OBSERVED" ? item.acceleration : null, concentrationShare: item.regionalConcentrationShare, observationCount: item.observationCount })),
     },
     {
       label: "BREAKOUT & OPPORTUNITY OUTLOOK",
