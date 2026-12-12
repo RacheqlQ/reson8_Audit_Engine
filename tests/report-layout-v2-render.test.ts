@@ -3208,14 +3208,20 @@ describe("Page 10 arrangement reference consistency", () => {
 
   it("reports transition cues only when Page 3 can map them to a reportable sequence", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    // This positive-path fixture must satisfy the same provenance and confidence
+    // gates as a real uploaded master; the base renderer fixture is synthetic-only.
+    input.evidence = {
+      ...input.evidence,
+      masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" },
+    };
     input.sonicDna = {
       ...input.sonicDna,
       vocalArrangementAnalysis: {
         arrangementAnalysis: {
           status: "INFERRED_PROVISIONAL",
           sections: [
-            { id: "S1", label: "Verse 1", startSeconds: 0, endSeconds: 20 },
-            { id: "S2", label: "Chorus", startSeconds: 20, endSeconds: 40 },
+            { id: "S1", label: "Verse 1", startSeconds: 0, endSeconds: 20, confidence: 0.72 },
+            { id: "S2", label: "Chorus", startSeconds: 20, endSeconds: 40, confidence: 0.74 },
           ],
           transitions: [
             { id: "T1", timestampSeconds: 20, fromLabel: "Verse 1", toLabel: "Chorus", ruleFired: "ENERGY_SHIFT", evidenceRef: "arrangement.transitions.1" },
