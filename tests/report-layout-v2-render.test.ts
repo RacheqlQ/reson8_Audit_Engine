@@ -1171,7 +1171,7 @@ describe("tempo candidate confidence guard", () => {
         metadataSourcesChecked: ["apple_music", "id3"],
         reconciliation: {
           ...philloAuditInput.evidence.reconciliation,
-          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"], sources: ["apple_music", "id3"] }],
         },
       },
     } as any;
