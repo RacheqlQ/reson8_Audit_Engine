@@ -1883,8 +1883,13 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // into pre-release instructions.
  const hasDspLink=hasSubmittedDspDestination(evidence);
  const lifecycle=hasDspLink?"POST_RELEASE":marketing.lifecycle;
- const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
- const lifecycleAlignedGap=safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
+ const criticalIdentityFields=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
+ const identityNeedsIndependentReview=buildIdentityReconciliationRows(input).some(row=>criticalIdentityFields.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
+ // Assessment prose is not allowed to override an open Page 2 identity gate.
+ // In particular, a single provider result plus embedded tags is not a
+ // cross-source match and must not become a cover-page approval statement.
+ const lifecycleAlignedRecommendation=!identityNeedsIndependentReview&&safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
+ const lifecycleAlignedGap=!identityNeedsIndependentReview&&safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
  const fallback=lifecycle==="POST_RELEASE"
   ?"Confirm the recording identifier and release-version mapping; resolve release-date differences, verify rights and master clearance, complete human listening review, then prepare a source-checked post-release catalogue reactivation. Keep pitches and cutdowns on hold until those gates close."
   :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
