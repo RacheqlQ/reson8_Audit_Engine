@@ -419,7 +419,7 @@ describe("chart text glyph safety", () => {
     const copy = normalizeChartText("Amapiano → Kwaito; ≥3; Δ; Beyoncé; 東京");
     expect(copy).toContain("Amapiano -> Kwaito");
     expect(copy).toContain(">=3");
-    expect(copy).toContain("Δ");
+    expect(copy).toContain("DELTA");
     expect(copy).toContain("Beyoncé");
     expect(copy).not.toContain("?");
   });
