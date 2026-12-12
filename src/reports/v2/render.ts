@@ -2571,7 +2571,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     paragraph("Pitch execution",buildPlaylistPitchExecutionLine(input)),
-    list("Playlist archetypes to research — not verified targets",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
+    list("Illustrative playlist archetypes · research directions",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
