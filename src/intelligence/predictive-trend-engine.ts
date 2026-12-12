@@ -86,6 +86,14 @@ export interface MarketMomentumResult {
   persistentGrowth: boolean | null;
   observationCount: number;
   sources: string[];
+  observationProvenance: Array<{
+    source: string;
+    sourceRecordId?: string;
+    observedAt: string;
+    periodStart: string;
+    periodEnd: string;
+    sampleSize?: number;
+  }>;
   sampleSizeStatus: "ADEQUATE" | "LIMITED";
   limitations: string[];
 }
@@ -418,6 +426,14 @@ export function calculateRegionalMarketMomentum(
       persistentGrowth: item.persistentGrowth,
       observationCount: item.observationCount,
       sources: [...new Set(item.group.observations.map((observation) => observation.source))].sort(),
+      observationProvenance: item.group.observations.map((observation) => ({
+        source: observation.source,
+        ...(observation.sourceRecordId ? { sourceRecordId: observation.sourceRecordId } : {}),
+        observedAt: observation.observedAt,
+        periodStart: observation.periodStart,
+        periodEnd: observation.periodEnd,
+        ...(observation.sampleSize !== undefined ? { sampleSize: observation.sampleSize } : {}),
+      })),
       sampleSizeStatus: item.sampleSizeStatus,
       limitations: item.limitations,
     };
