@@ -35,6 +35,33 @@ function attachFixtureEvidence(input){
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
 phillo.sonicDna={...phillo.sonicDna,vocalFeatures:{...phillo.sonicDna.vocalFeatures,energyOverTimeMethod:"SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"}};
+phillo.evidence={
+ ...phillo.evidence,
+ artist:"Stunixx",
+ title:"Phillo",
+ album:"Hole-Hearted - EP",
+ releaseDate:"2025-08-24",
+ genre:"Afro Soul",
+ isrc:null,
+ upc:null,
+ sourceCombination:"master_and_dsp",
+ metadataSourcesChecked:["apple_music","id3"],
+ sourceProviders:["apple_music","id3"],
+ fieldProvenance:{artist:"apple_music",title:"apple_music",album:"apple_music",releaseDate:"apple_music",genre:"apple_music"},
+ catalogSources:[{
+  platform:"apple_music",
+  status:"recognized",
+  reason:"Provider returned track metadata.",
+  catalogId:"1834560222",
+  canonicalUrl:"https://music.apple.com/ng/album/phillo/1834560217?i=1834560222"
+ }],
+ reconciliation:{
+  ...(phillo.evidence?.reconciliation??{}),
+  reconciledFields:["title","artist","releaseDate"],
+  releaseContextDifferences:[{field:"album",values:["Hole-Hearted - EP","Hole-Hearted"]}],
+  identity:{...(phillo.evidence?.reconciliation?.identity??{}),sourceProviders:["apple_music","id3"]}
+ }
+};
 // Preserve the stored Phillo section boundaries and apply only the user's
 // timestamped human correction to the final role (Verse 5 -> Outro).
 const philloDuration=192.0370068027211;
