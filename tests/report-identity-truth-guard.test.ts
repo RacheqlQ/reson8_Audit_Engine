@@ -19,6 +19,29 @@ describe("executive summary identity truth guard", () => {
     expect(result).toMatch(/identity|reconciliation|unconfirmed|unavailable|conflict/i);
   });
 
+  it("removes broad Apple Music and ID3 cross-source confirmation when any critical identity field remains unresolved", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+        sources: [
+          { provider: "apple_music", evidenceClass: "RECOGNIZED" },
+          { provider: "id3", evidenceClass: "RECOGNIZED" },
+        ],
+        reconciliation: {
+          conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    const summary = "The track Phillo by Stunixx was released on 2025-08-24 and is confirmed (RECONCILED) across Apple Music and ID3 metadata.";
+    const result = sanitizeExecutiveSummaryIdentityClaims(summary, input);
+    expect(result).not.toMatch(/confirmed\s*\(RECONCILED\)\s*across Apple Music and ID3 metadata/i);
+    expect(result).toMatch(/recording identity needs a final check/i);
+  });
+
   it("preserves neutral assessment copy when no positive identity claim is made", () => {
     const input = { evidence: { artist: "Artist", title: "Track" }, sonicDna: {} } as any;
     const summary = "The mix presents a spacious low-mid balance and a restrained rhythmic profile.";
