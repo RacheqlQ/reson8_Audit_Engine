@@ -18,7 +18,7 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[1]?.value).toContain("TELEMETRY REQUIRED");
     expect(blocks[2]?.value).toContain("UNAVAILABLE");
     expect(blocks[2]?.value).toContain("validated forecasting model");
-    expect(blocks.map((block) => block.value).join(" ")).not.toMatch(/breakout probability: \\d/i);
+    expect(blocks.map((block) => block.value).join(" ")).not.toMatch(/breakout probability:\s*\d/i);
   });
 
   it("does not invent a regional classification when only draft profiles exist", () => {

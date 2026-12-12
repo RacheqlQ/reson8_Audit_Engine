@@ -358,6 +358,10 @@ interface ObservationGroup {
   invalidCount: number;
 }
 
+function observationGroupKey(group: ObservationGroup): string {
+  return [group.pocketId, group.territory, group.city ?? "", group.metric].join("\\u001f");
+}
+
 function groupKey(observation: MarketObservation): string {
   return [observation.pocketId, observation.territory, observation.city ?? "", observation.metric].join("\u001f");
 }
@@ -451,7 +455,7 @@ export function calculateRegionalMarketMomentum(
       sum + (item.observation.value / total) ** 2, 0
     );
     for (const item of bucket) {
-      concentrationByGroup.set(groupKey(item.group), {
+      concentrationByGroup.set(observationGroupKey(item.group), {
         share: Number((item.observation.value / total).toFixed(6)),
         index: Number(index.toFixed(6)),
         scope: item.scope,
@@ -516,9 +520,9 @@ export function calculateRegionalMarketMomentum(
       regionalOutperformance: !isGlobal && baseline !== undefined && item.latestGrowth !== null
         ? Number((item.latestGrowth - baseline).toFixed(6))
         : null,
-      regionalConcentrationShare: concentrationByGroup.get(groupKey(item.group))?.share ?? null,
-      regionalConcentrationIndex: concentrationByGroup.get(groupKey(item.group))?.index ?? null,
-      regionalConcentrationScope: concentrationByGroup.get(groupKey(item.group))?.scope ?? null,
+      regionalConcentrationShare: concentrationByGroup.get(observationGroupKey(item.group))?.share ?? null,
+      regionalConcentrationIndex: concentrationByGroup.get(observationGroupKey(item.group))?.index ?? null,
+      regionalConcentrationScope: concentrationByGroup.get(observationGroupKey(item.group))?.scope ?? null,
       persistentGrowth: item.persistentGrowth,
       observationCount: item.observationCount,
       sources: [...new Set(item.group.observations.map((observation) => observation.source))].sort(),
