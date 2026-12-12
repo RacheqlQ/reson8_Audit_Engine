@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
+import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
+import { buildReportSectionTitles, generateAuditReportV2 } from "../src/reports/v2/render.js";
+import { PDFDocument } from "@cantoo/pdf-lib";
+
+describe("Predictive A&R report integration", () => {
+  it("keeps sonic alignment, market momentum and breakout forecasts distinct", () => {
+    const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
+    expect(blocks.map((block) => block.label)).toEqual([
+      "SONIC IDENTITY & POCKET ALIGNMENT",
+      "REGIONAL MARKET INTELLIGENCE",
+      "BREAKOUT & OPPORTUNITY OUTLOOK",
+      "A&R RECOMMENDATIONS",
+    ]);
+    expect(blocks[0]?.value).toContain("PROVISIONAL");
+    expect(blocks[1]?.value).toContain("UNSCORED");
+    expect(blocks[1]?.value).toContain("TELEMETRY REQUIRED");
+    expect(blocks[2]?.value).toContain("UNAVAILABLE");
+    expect(blocks[2]?.value).toContain("validated forecasting model");
+    expect(blocks.join(" ")).not.toMatch(/breakout probability: \\d/i);
+  });
+
+  it("does not invent a regional classification when only draft profiles exist", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      marketObservations: [],
+    });
+    expect(blocks[0]?.value).toContain("No curated regional reference profile");
+    expect(blocks[0]?.value).toContain("Nigerian Afrobeats / Street-Pop");
+    expect(blocks[0]?.value).toContain("Nigerian Alté / Alternative R&B");
+  });
+
+  it("places the dedicated outlook inside the existing six-page sample and eleven-page full reports", async () => {
+    expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain(
+      "Predictive A&R & Regional Micro-Trend Outlook",
+    );
+    const sample = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "sample"));
+    const full = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "full"));
+    expect(sample.getPageCount()).toBe(6);
+    expect(full.getPageCount()).toBe(11);
+  });
+});
