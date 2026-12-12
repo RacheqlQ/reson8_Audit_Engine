@@ -2012,8 +2012,8 @@ export function buildDiscoveryContextLine(input:AuditReportInput):string{
  if(summaries.length)
   return "Last.fm community tags returned: "+summaries.join("; ")+". Qualitative discovery context only; not evidence of streams, listeners or commercial performance.";
  const limitation=arr(research.limitations).map(value=>sanitizePublicReportLine(str(value,""))).find(value=>/last\.?fm/i.test(value));
- return "No Last.fm community-tag result is included in this audit. Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance."
-  +(limitation?" "+limitation:"");
+ return "No Last.fm community-tag result is included in this audit. Follow-up: retry a qualitative community-tag review when provider access is available; treat any returned tags as community annotations only, not evidence of streams, listeners or commercial performance."
+  +(limitation?" The provider lookup was unavailable during this audit.":"");
 }
 
 export function buildRecordingIdentityCoverageLine(input: AuditReportInput): string {
@@ -2427,7 +2427,28 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  return {strengths,risks};
 }
 export function formatPlaylistArchetypes(values:unknown[]):string{
- return values.map(value=>String(value??"").replace(/\s+/g," ").trim().slice(0,70)).filter(Boolean).slice(0,3).join(" · ");
+ return values.map(value=>String(value??"").replace(/\s+/g," ").trim().slice(0,70)).filter(Boolean).slice(0,3)
+  .map((value,index)=>(index+1)+". "+value).join("; ");
+}
+export function buildPitchExecutionLine(input:AuditReportInput):string{
+ const categories=formatPlaylistArchetypes(arr(rec(rec(input.assessment).promotionPlan).playlistCategories));
+ return "Research up to three real curator/editorial targets only after identity, rights and human hook review. For each target, log recent repertoire fit, territory, official submission route, eligibility window and a source URL; no named target or placement is currently verified."
+  +(categories?" Use the numbered playlist archetypes as research filters, not as target names.":" No playlist archetype or actual target is supplied.");
+}
+export function buildReleasePriorityLines(input:AuditReportInput):string[]{
+ const postRelease=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE";
+ if(!postRelease)return [
+  "Identity and delivery gate: verify artist, title, release version, ISRC/UPC, rights, approved master, artwork and distributor delivery before scheduling outreach. Owner to appoint: artist manager and distributor/rights lead. Deliverable: source-linked release-readiness checklist.",
+  "Press and visual package: prepare an artist-approved biography, one-page EPK, track synopsis, credits, approved artwork and visual treatment. Owner to appoint: creative lead. Deliverable: approved EPK and asset register.",
+  "Platform publishing: upload the approved video or visualizer to the official artist channel; use YouTube Studio for upload, metadata, captions, thumbnails, scheduling and analytics. YouTube for Artists is an artist resource, not the publishing destination. Owner to appoint: channel manager.",
+  "Discovery research: shortlist real playlist/media/creator targets with recent repertoire fit and official submission routes; archetypes are research categories, not confirmed targets. Owner to appoint: campaign lead."
+ ];
+ return [
+  "Identity and rights gate: resolve the EP-versus-album version, verify ISRC/UPC and release-date fields with distributor/DSP records, and confirm master/composition ownership and splits. Owner to appoint: artist manager and distributor/rights lead. Deliverable: source-linked identity and rights checklist.",
+  "Press and visual package: prepare an artist-approved biography, one-page EPK, track synopsis, credits, approved artwork and visual treatment; select hook timestamps only after human listening review. Owner to appoint: creative lead. Deliverable: approved EPK and asset register.",
+  "YouTube publishing: publish an approved video or visualizer to the official artist channel; use YouTube Studio to upload, manage metadata, captions, thumbnail, schedule and analytics. YouTube for Artists is an artist resource, not the publishing destination. Owner to appoint: channel manager.",
+  "Social and discovery: prepare up to three candidate short-form edits for Instagram Reels/TikTok only after hook and rights approval. Owner to appoint: content lead. Research actual curator targets and submission routes; playlist archetypes are not verified placements."
+ ];
 }
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
@@ -2524,7 +2545,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   ]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
-   "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input),lifecycle=buildArIntelligence(input).marketingContext.lifecycle;const rawItems=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),220),input)).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const items=filterReleasePrioritiesForLifecycle(rawItems,lifecycle).map(v=>completeCardCopy(v,160));if(lifecycle==="POST_RELEASE"&&!items.length)items.push("Complete human listening, resolve release-version and rights checks, then prepare approved catalogue-reactivation assets.");if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
+   ...buildReleasePriorityLines(input),
    "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
    ...buildMarketStrategyAnswerLines(input).slice(0,1),
    ...buildCommercialStrategyLines(input,false)
@@ -2604,16 +2625,11 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :[]),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
-    paragraph("Pitch execution","After identity and hook review, adapt source-backed artist/title context to this playlist archetype."),
+    paragraph("Pitch execution",buildPitchExecutionLine(input)),
     paragraph("DSP playlist archetypes to investigate",formatPlaylistArchetypes(arr(promotion.playlistCategories)),"No playlist archetypes were supplied; research the verified genre lane before selecting targets."),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
-    ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
-      ?[
-       paragraph("Discovery availability","No Last.fm community-tag result is included in this audit."),
-       paragraph("Discovery qualification","Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.")
-      ]
-      :[paragraph("Discovery context",buildDiscoveryContextLine(input))])
+    paragraph("Discovery context",buildDiscoveryContextLine(input))
    ],lines:[...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
