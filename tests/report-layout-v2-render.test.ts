@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays030Plan, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildPlaylistPitchExecutionLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, buildStrengthRiskSummary, filterReleasePrioritiesForLifecycle, buildDays030Plan, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildPlaylistPitchExecutionLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2689,6 +2689,32 @@ describe("v2 transition energy retention bounds", () => {
     expect(result.transitions[0]?.retention).toBeLessThanOrEqual(1);
     expect(result.transitions[0]?.energyChange).toBeGreaterThan(0);
     expect(result.endRetention).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("Phillo SWOT evidence and count integrity", () => {
+  it("shows measured audio strengths and source-specific version risks as itemized evidence", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      artist: "Stunixx",
+      title: "Phillo",
+      album: "Hole-Hearted - EP",
+      reconciliation: {
+        ...(input.evidence.reconciliation ?? {}),
+        releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+      },
+    };
+    const summary = buildStrengthRiskSummary(input);
+    const swot = buildSwotSmartLines(input).join(" ");
+
+    expect(summary.strengths.some(item => /measured master-energy contour/i.test(item))).toBe(true);
+    expect(summary.risks.some(item => /album\/version discrepancy/i.test(item))).toBe(true);
+    expect(summary.risks.some(item => /ISRC or UPC/i.test(item))).toBe(true);
+    expect(swot).toMatch(/STRENGTHS.*measured master-energy contour/i);
+    expect(swot).toMatch(/WEAKNESSES.*album\/version discrepancy/i);
+    expect(summary.strengthCount).toBe(summary.strengths.length);
+    expect(summary.riskCount).toBe(summary.risks.length);
   });
 });
 
