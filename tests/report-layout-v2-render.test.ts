@@ -1005,6 +1005,14 @@ describe("public report language sanitization", () => {
   });
 
 
+  it("routes YouTube publishing through YouTube Studio, not YouTube for Artists", () => {
+    expect(reportV2Render.sanitizePublicReportLine(
+      "Schedule video releases on YouTube for Artists and Instagram Reels.",
+    )).toBe(
+      "Publish and schedule video content through YouTube Studio; use YouTube for Artists for artist-channel resources and analytics and Instagram Reels.",
+    );
+  });
+
   it("suppresses internal vocal-analysis and model-status notices", () => {
     for (const notice of [
       "Vocal analysis: Not performed - Vocal analysis is temporarily disabled to keep the audit worker within its memory limit.",
