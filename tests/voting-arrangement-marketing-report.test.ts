@@ -314,6 +314,10 @@ describe("DSP-driven release lifecycle decision tree", () => {
       artist: "tidal", title: "tidal", album: "tidal", releaseDate: "tidal",
       isrc: "musicbrainz", upc: "tidal", label: "tidal",
     };
+    input.evidence.catalogSources = [
+      { platform: "tidal", status: "recognized", artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", upc: "07464381152", label: "Sony Music" },
+      { platform: "musicbrainz", status: "recognized", isrc: "USSM19902992" },
+    ];
     input.evidence.reconciliation = {
       reconciledFields: ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"],
       conflicts: [],
