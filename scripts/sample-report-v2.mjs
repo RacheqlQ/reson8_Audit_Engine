@@ -193,6 +193,11 @@ if(forbiddenImplementationDisclosure.test(philloFullText))throw new Error("Phill
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
 if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
 if(/No definitive platform-backed primary genre|Keep lane positioning unconfirmed/i.test(philloFullText))throw new Error("Phillo full fixture contains dead-end lane positioning copy");
+const normalizedPage9=(samplePages[8]??"").replace(/\s+/g," ");
+if(!/No Last\.fm community-tag result is included in this audit/i.test(normalizedPage9)||
+ !/qualitative discovery context only/i.test(normalizedPage9))throw new Error("Phillo Full page 9 must disclose the absence of Last.fm tags and limit their use to qualitative discovery context.");
+if(!/Playlist archetypes to research — not verified targets/i.test(normalizedPage9)||
+ !/No actual playlist target is documented in this audit/i.test(normalizedPage9))throw new Error("Phillo Full page 9 must distinguish research archetypes from actual researched pitch targets.");
 if(philloFullPdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error("Phillo full fixture unexpectedly contains A&R Notes form fields");
 const normalizedPhilloText=philloFullText.replace(/\s+/g," ").toUpperCase().replace(/[–—]/g,"-");
 if(/Confirm this item against source records before external outreach|Commercial thesis:|Commercial sync\/partner gate|Commercial partner fit criteria|Commercial verification gates|No source-backed audience metrics|No approved content concept/i.test(philloFullText))throw new Error("Report contains an unsupported positioning card or placeholder fallback.");
