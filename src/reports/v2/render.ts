@@ -2394,7 +2394,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
    ?"Multiple sources checked":sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
-  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":/^(?:Available|Returned by an identification or catalog source|Read from embedded audio tags)/i.test(fieldStatus)&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
+  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":/^Matched across independent sources/i.test(fieldStatus)?"Cross-checked":/^(?:Available|Returned by an identification or catalog source|Read from embedded audio tags)/i.test(fieldStatus)&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
  });}
 function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fonts):number{
