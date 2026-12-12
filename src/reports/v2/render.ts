@@ -1940,7 +1940,7 @@ export function buildDiscoveryContextLine(input:AuditReportInput):string{
  if(summaries.length)
   return "Last.fm community tags returned: "+summaries.join("; ")+". Qualitative discovery context only; not evidence of streams, listeners or commercial performance.";
  const limitation=arr(research.limitations).map(value=>sanitizePublicReportLine(str(value,""))).find(value=>/last\.?fm/i.test(value));
- return "Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance."
+ return "No Last.fm community-tag result is included in this audit. Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance."
   +(limitation?" "+limitation:"");
 }
 
@@ -2422,7 +2422,12 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
-    paragraph("Discovery context",buildDiscoveryContextLine(input))
+    ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
+      ?[
+       paragraph("Discovery availability","No Last.fm community-tag result is included in this audit."),
+       paragraph("Discovery qualification","Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.")
+      ]
+      :[paragraph("Discovery context",buildDiscoveryContextLine(input))])
    ],lines:[...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
