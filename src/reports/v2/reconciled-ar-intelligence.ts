@@ -389,7 +389,7 @@ export function buildReconciledArIntelligence(input: {
     ].join(" ") },
     { question: "8. What is the next market-strategy decision?", answer: artistPosition && audienceSegments.length
       ? "Approve a focused campaign test against the stated positioning and audience segments; define the baseline, channel, creative asset, owner and decision threshold before activation. Expand only when attributable response supports it."
-      : "Working A&R direction: use the source-returned genre only as a research cue; develop the artist proposition and audience/territory hypotheses from evidence. Approve the EPK, human-listen to the recording and secure a human-approved hook before pitching; shortlist editorial DSP lanes by repertoire fit; prepare three visual/content treatments and a qualified press/creator list. Pilot only after rights and identity clearance." }
+      : "Working A&R direction: use the source-returned genre only as a research cue; develop the artist proposition and audience and territory hypotheses from evidence. Approve the EPK, human-listen to the recording and secure a human-approved hook before pitching; shortlist editorial DSP lanes by repertoire fit; prepare three visual/content treatments and a qualified press/creator list. Pilot only after rights and identity clearance." }
   ];
   return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, marketingContext), smartActions: buildSmartActions(release, evidence, marketingContext) };
 }
