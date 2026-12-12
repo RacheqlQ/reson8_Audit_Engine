@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2686,6 +2686,43 @@ describe("v2 transition energy retention bounds", () => {
 });
 
 describe("v2 field-level catalogue provenance", () => {
+  it("removes cross-source cover wording unless both title and release date have field-level matches", () => {
+    const summary = "The release date (2025-08-24) and title are reconciled across Apple Music and ID3 metadata, providing a reliable release context for planning.";
+    const baseEvidence = {
+      artist: "Stunixx",
+      title: "Phillo",
+      album: "Hole-Hearted - EP",
+      releaseDate: "2025-08-24",
+      fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+      metadataSourcesChecked: ["apple_music", "id3"],
+      reconciliation: {
+        reconciledFields: ["artist", "title", "releaseDate"],
+        fieldSources: {
+          artist: [{ provider: "apple_music", value: "Stunixx" }, { provider: "id3", value: "Stunixx" }],
+          title: [{ provider: "apple_music", value: "Phillo" }, { provider: "id3", value: "Phillo" }],
+          releaseDate: [{ provider: "apple_music", value: "2025-08-24" }],
+        },
+      },
+    };
+    const singleSourceDate = sanitizeExecutiveSummaryIdentityClaims(summary, { evidence: baseEvidence, sonicDna: {} } as any);
+    expect(singleSourceDate).not.toMatch(/reconciled across Apple Music and ID3/i);
+
+    const crossCheckedDate = sanitizeExecutiveSummaryIdentityClaims(summary, {
+      evidence: {
+        ...baseEvidence,
+        reconciliation: {
+          ...baseEvidence.reconciliation,
+          fieldSources: {
+            ...baseEvidence.reconciliation.fieldSources,
+            releaseDate: [{ provider: "apple_music", value: "2025-08-24" }, { provider: "id3", value: "2025-08-24" }],
+          },
+        },
+      },
+      sonicDna: {},
+    } as any);
+    expect(crossCheckedDate).toMatch(/reconciled across Apple Music and ID3/i);
+  });
+
   it("shows exact provider values for cross-checked recording fields and album-version differences", () => {
     const input = {
       evidence: {
