@@ -1845,11 +1845,11 @@ export function buildNextActionLine(input: AuditReportInput): string {
 
 function hasSubmittedDspDestination(evidence:Record<string,unknown>):boolean {
  const direct=[evidence.dspLink,evidence.dspUrl,evidence.spotifyUrl,evidence.appleMusicUrl,evidence.tidalUrl,evidence.youtubeMusicUrl];
- if(direct.some(value=>/^https?:\\/\\//i.test(str(value,"").trim())))return true;
+ if(direct.some(value=>/^https?:\/\//i.test(str(value,"").trim())))return true;
  return [...arr(evidence.sources),...arr(evidence.catalogSources)].some(value=>{
   const source=rec(value),url=str(source.url,str(source.sourceUrl,str(source.canonicalUrl,""))).trim();
   const provider=str(source.provider,str(source.platform,""));
-  return /^https?:\\/\\//i.test(url)&&/(?:spotify|apple[ _-]?music|tidal|deezer|youtube(?: music)?|amazon music)/i.test(provider+" "+url);
+  return /^https?:\/\//i.test(url)&&/(?:spotify|apple[ _-]?music|tidal|deezer|youtube(?: music)?|amazon music)/i.test(provider+" "+url);
  });
 }
 
