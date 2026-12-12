@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { generateAuditReportV2, getReportableArrangementSequence, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, normalizeVocalIntervals, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
+import { adaptReportV2 } from "../dist/reports/v2/adapters.js";
+import { applyReviewedArrangementOverrides } from "../dist/audio/reviewed-arrangement-overrides.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
@@ -33,6 +35,11 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+const philloReviewed=applyReviewedArrangementOverrides(phillo);
+const philloReviewedData=adaptReportV2(philloReviewed);
+const philloPage8Model=buildPage8EnergyContourModel(philloReviewed,philloReviewedData);
+const philloPage8Delta=Math.max(...philloPage8Model.suggested.points.map((point,index)=>Math.abs(point.energy-(philloPage8Model.original.points[index]?.energy??point.energy))));
+if(!philloPage8Model.original.available||!philloPage8Model.suggested.available||philloPage8Model.suggested.points.length!==201||philloPage8Delta<0.05||philloPage8Model.suggested.sections.slice(-2).map(section=>section.label).join("|")!=="Final Chorus|Outro")throw new Error("Phillo Page 8 must retain the measured blue contour and draw a visibly distinct violet editorial target over the human-reviewed Final Chorus → Outro sequence.");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
