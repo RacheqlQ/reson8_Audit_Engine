@@ -602,14 +602,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
   const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
-   {label:"Days 1–30",value:"Verify master, rights and identity"},
-   {label:"Days 31–60",value:campaignReady?"Prepare approved assets and delivery":"Close identity, rights and listening gates"},
-   {label:"Days 61–90",value:campaignReady?"Review evidence and decide next step":"Document go / hold decision; keep activation on hold"},
-   {label:"Release details parity",value:"Match populated identifiers across two source records."},
-   {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target."},
-   {label:"Campaign deliverables",value:campaignReady?"Log approved assets; do not presume completion.":"Keep cutdowns and publishing on hold until human review and rights approval."},
-   {label:"Partner outreach",value:campaignReady?"Record each pitch's source, date and response.":"Do not pitch curators until identity, genre and listening gates are cleared."}
-  ],shows:"Proposed milestones and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
+   {label:"Days 1–30",value:"Resolve recording identity, album/version mapping, rights and approved-master status; complete the remaining human listening review and appoint owners."},
+   {label:"Days 31–60",value:"Prepare the approved EPK, artwork, visual assets and a named, source-checked playlist/press research shortlist; assign asset owners."},
+   {label:"Days 61–90",value:campaignReady?"Conditionally submit approved pitches, publish cleared assets and review source-attributed responses.":"Make the documented go/no-go decision; if gates clear, begin sourced outreach and approved publishing, otherwise record blockers and the next review date."},
+   {label:"Release details parity",value:"Resolve the album/version discrepancy; ISRC and UPC were not supplied."},
+   {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target; current true peak was not measured."},
+   {label:"Campaign deliverables",value:"Prepare up to 3 proposed cutdowns only after hook timestamps, rights and asset approvals."},
+   {label:"Partner outreach",value:"Build a named target list with source, fit rationale, eligibility and contact; no placement or acceptance is confirmed."}
+  ],shows:"Distinct proposed milestones, deliverables and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
 }
