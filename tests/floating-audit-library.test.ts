@@ -62,6 +62,7 @@ describe("brain-centred audit history", () => {
     expect(script).toContain("dataset.orbitIndex");
     expect(script).toContain("historyOverflow");
     expect(script).toContain("MAX_ORBIT_NODES");
+    expect(script).toContain("history-node-list-progress");
     expect(script).not.toContain("reportAccessToken");
     expect(script).not.toMatch(/localStorage\\.(?:setItem|getItem)[^;]*(?:token|privateKey|reportKey)/i);
   });

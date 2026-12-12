@@ -120,7 +120,13 @@ function createHistoryListItem(entry) {
   status.className = "history-node-status";
   status.dataset.status = normalizedStatus(entry.status);
   status.textContent = statusLabel(status.dataset.status);
-  button.append(title, artist, date, status);
+  const progress = document.createElement("span");
+  progress.className = "history-node-list-progress";
+  progress.style.setProperty("--node-progress", progressForStatus(entry.status) + "%");
+  const progressFill = document.createElement("span");
+  progressFill.className = "history-node-progress-fill";
+  progress.append(progressFill);
+  button.append(title, artist, date, status, progress);
   button.addEventListener("click", () => selectAudit(entry.jobId));
   return button;
 }
