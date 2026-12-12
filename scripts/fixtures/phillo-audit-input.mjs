@@ -1,7 +1,7 @@
 export const philloAuditInput = {
   "auditId": "45cdc1e9-547f-40e4-a5da-d7a357d71523",
+  "testFixture": true,
   "evidence": {
-    "fixture": true,
     "upc": null,
     "isrc": null,
     "album": "Hole-Hearted - EP",
