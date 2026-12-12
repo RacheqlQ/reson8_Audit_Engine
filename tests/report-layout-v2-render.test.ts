@@ -3380,6 +3380,25 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/Assess frequency balance with spectral review and listening/i);
     expect(line).not.toMatch(/balanced compression across the frequency spectrum/i);
   });
+
+  it("gives the 30, 60 and 90-day phases distinct deliverables and completion criteria", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.dspLink = "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222";
+    input.evidence.humanListeningReview = { reviewer: "human_listener", overallNotes: "Ending confirmed by listening.", decisions: [{ timeSeconds: 179.4, category: "section", decision: "correct", automatedLabel: "Verse 3", correctedLabel: "Outro" }] };
+    const days30 = reportV2Render.buildDays130Plan(input);
+    const days60 = reportV2Render.buildDays3160Plan(input);
+    const days90 = reportV2Render.buildDays6190Plan(input);
+    expect(days30).toContain("Retain the timestamped human listening decision");
+    expect(days30).toContain("identity/version sheet");
+    expect(days60).toContain("approved asset pack");
+    expect(days60).toContain("source-linked target log");
+    expect(days90).toContain("formal go/hold decision by day 90");
+    expect(days90).toContain("Proposed owner");
+    expect(days90).toContain("Source evidence");
+    expect(days90).toContain("Remaining blockers by day 90");
+    expect(days30).not.toContain(days60);
+    expect(days60).not.toContain(days90);
+  });
 describe("human-reviewed arrangement role overrides", () => {
   it("applies the user's reviewed Outro role and rebuilds shared section and transition labels", () => {
     const input = structuredClone(philloAuditInput) as any;
