@@ -2,6 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
+import { applyReviewedArrangementOverrides } from "../src/audio/reviewed-arrangement-overrides.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
@@ -3479,6 +3480,68 @@ describe("actionable A&R positioning copy", () => {
   });
 });
 
+
+describe("Phillo human-reviewed canonical arrangement override", () => {
+  it("applies Final Chorus to Outro only to the matching master and preserves the measured boundaries", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      artist: "Stunixx",
+      title: "Phillo",
+      catalogId: "1834560222",
+      fixture: false,
+      masterAudio: { durationSeconds: 192.037 },
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 192.037,
+      vocalFeatures: {
+        ...input.sonicDna.vocalFeatures,
+        arrangementAnalysis: {
+          ...input.sonicDna.vocalFeatures.arrangementAnalysis,
+          status: "INFERRED_PROVISIONAL",
+          durationSec: 192.037,
+          sections: [
+            { index: 7, label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: 159.2888888888889, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Repeated harmonic return." },
+            { index: 8, label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Final chorus return." },
+            { index: 9, label: "Verse 5", startSeconds: 179.39736961451248, endSeconds: 192.037, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Signal-derived role candidate." },
+          ],
+          transitions: [
+            { id: "T8", timestampSeconds: 159.2888888888889, fromLabel: "Chorus 2", toLabel: "Final Chorus", reason: "Energy rise", ruleFired: "SECTION_BOUNDARY", evidenceRef: "fixture:T8" },
+            { id: "T9", timestampSeconds: 179.39736961451248, fromLabel: "Final Chorus", toLabel: "Verse 5", reason: "Energy drop", ruleFired: "SECTION_BOUNDARY", evidenceRef: "fixture:T9" },
+          ],
+        },
+      },
+    };
+    input.vocalAndSectionPageData = {};
+    const reviewed = applyReviewedArrangementOverrides(input) as any;
+    const review = reviewed.vocalAndSectionPageData.humanReviewedArrangement;
+    expect(review.source).toBe("USER_LISTENING_REVIEW");
+    expect(review.sections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(review.sections.slice(-2).map((section: any) => [section.startSeconds, section.endSeconds])).toEqual([
+      [159.2888888888889, 179.39736961451248],
+      [179.39736961451248, 192.037],
+    ]);
+    expect(review.transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      reviewSource: "USER_LISTENING_REVIEW",
+    });
+
+    const adapted = adaptReportV2(reviewed);
+    expect(adapted.structure?.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    const page8 = reportV2Render.buildPage8EnergyContourModel(reviewed);
+    expect(page8.original.available).toBe(true);
+    expect(page8.suggested.available).toBe(true);
+    expect(page8.suggested.points).toHaveLength(201);
+    expect(page8.summary).toMatch(/human listening review/i);
+    expect(page8.summary).toMatch(/Final Chorus.*Outro/i);
+
+    const unrelated = structuredClone(input);
+    unrelated.evidence.title = "Different Recording";
+    expect((applyReviewedArrangementOverrides(unrelated) as any).vocalAndSectionPageData.humanReviewedArrangement).toBeUndefined();
+  });
+});
 
 describe("Page 10 arrangement reference consistency", () => {
   it("does not claim section labels or transition cues appear on Page 3 when the arrangement sequence abstains", () => {
