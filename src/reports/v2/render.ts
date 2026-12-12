@@ -2235,11 +2235,21 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
  return fields.map(([key,label])=>{
   const conflict=conflicts.find(item=>item.field===key);
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
-  const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const differingValues=conflict??releaseDifference;
+  const fieldSources=arr(rec(reconciliation.fieldSources)[key]).map(value=>rec(value))
+   .filter(item=>str(item.provider,"").trim()&&str(item.value,"").trim());
+  const providerLabel=(provider:string)=>{
+   const names:Record<string,string>={apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack"};
+   return names[provider.toLowerCase()]??provider.replace(/_/g," ");
+  };
+  const sourceSpecificValues=fieldSources.map(item=>providerLabel(str(item.provider,""))+": "+str(item.value,""));
+  const value=sourceSpecificValues.length>1?sourceSpecificValues.join(" · ")
+   :differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs ")
+   :Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
-  const checkedSources=arr(e.metadataSourcesChecked);
-  const source=(conflict||releaseDifference)&&checkedSources.length>1
-   ?"Multiple sources checked":sourceLabel.replace("Field source: ","");
+  const source=fieldSources.length>1?fieldSources.map(item=>providerLabel(str(item.provider,""))).join(" + ")
+   :fieldSources.length===1?providerLabel(str(fieldSources[0]?.provider,""))
+   :(conflict||releaseDifference)&&arr(e.metadataSourcesChecked).length>1?"Multiple sources checked":sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
