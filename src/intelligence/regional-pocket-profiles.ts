@@ -304,3 +304,94 @@ export const INITIAL_REGIONAL_POCKET_COVERAGE: readonly RegionalPocketProfile[] 
     features: {},
   }
 ] as const;
+
+
+/**
+ * Qualitative genre-origin references for conditional A&R research hypotheses.
+ * These are cultural/context references, not market-size data, DSP demand signals,
+ * sonic centroids, or territory rankings.
+ */
+export interface CuratedRegionalContextReference {
+  id: string;
+  matchTerms: readonly string[];
+  territory: string;
+  genreLane: string;
+  context: string;
+  sourceTitle: string;
+  sourceUrl: string;
+}
+
+export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContextReference[] = [
+  {
+    id: "south-africa-amapiano-kwaito",
+    matchTerms: ["amapiano", "kwaito"],
+    territory: "South Africa",
+    genreLane: "Amapiano / Kwaito",
+    context: "Amapiano is documented as a South African house form, with its history connected to earlier township dance music including kwaito. Treat this as a cultural listening context, not proof of South African audience demand.",
+    sourceTitle: "African Music Journal — Kwaito as history: Complicating contemporary historiographies; University of Pretoria research on Amapiano",
+    sourceUrl: "https://journal.ru.ac.za/index.php/africanmusic/article/view/2529"
+  },
+  {
+    id: "ghana-highlife",
+    matchTerms: ["highlife", "hiplife"],
+    territory: "Ghana and neighbouring West African markets",
+    genreLane: "Highlife / Hiplife",
+    context: "Highlife is historically associated with Ghana and wider West African popular music. Human review should distinguish contemporary highlife, hiplife and Afrobeats rather than treating them as interchangeable.",
+    sourceTitle: "UNESCO Intangible Cultural Heritage — Highlife music and dance; Cambridge University Press — The early history of West African highlife music",
+    sourceUrl: "https://ich.unesco.org/en/RL/highlife-music-and-dance-02141"
+  },
+  {
+    id: "senegal-mbalax",
+    matchTerms: ["mbalax"],
+    territory: "Senegal",
+    genreLane: "Mbalax",
+    context: "Mbalax is documented as a Senegalese popular music form. Confirm language, rhythmic lineage and artist identity with a knowledgeable local listener before campaign positioning.",
+    sourceTitle: "Cambridge University Press — The early history of West African highlife music",
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+  },
+  {
+    id: "cote-divoire-zouglou-coupe-decale",
+    matchTerms: ["zouglou", "coupé-décalé", "coupe-decale"],
+    territory: "Côte d’Ivoire and relevant Ivorian diaspora contexts",
+    genreLane: "Zouglou / Coupé-Décalé",
+    context: "Zouglou and Coupé-Décalé are documented within Ivorian popular music history and social expression. Check lyrical language, local references and diaspora context before selecting a territory test.",
+    sourceTitle: "CODESRIA — West African Popular Music; SOAS research on cosmopolitanism and Ivorian music",
+    sourceUrl: "https://books.codesria.org/index.php/pub/en/catalog/book/553"
+  },
+  {
+    id: "central-africa-soukous-rumba",
+    matchTerms: ["soukous", "congolese rumba", "ndombolo"],
+    territory: "Democratic Republic of the Congo and Central African diaspora contexts",
+    genreLane: "Congolese Rumba / Soukous / Ndombolo",
+    context: "Congolese rumba and soukous are established Central African popular music traditions. Verify language, guitar and dance lineage, artist ties and local partner access before proposing a test.",
+    sourceTitle: "Yale University Library — African Music Research Guide: Popular & Contemporary Genres; Cambridge University Press — The early history of West African highlife music",
+    sourceUrl: "https://guides.library.yale.edu/c.php?g=1530563&p=11465532"
+  },
+  {
+    id: "tanzania-bongo-flava",
+    matchTerms: ["bongo flava", "bongo flavour", "fleva"],
+    territory: "Tanzania",
+    genreLane: "Bongo Flava",
+    context: "Bongo Flava is documented in Tanzanian popular music scholarship, including its relationship with Swahili lyrics and youth culture. Language and cultural context should be reviewed, not inferred from audio features alone.",
+    sourceTitle: "CODESRIA — Hip-Hop and Bongo Flavour Music in Contemporary Tanzania",
+    sourceUrl: "https://www.journals.codesria.org/index.php/ad/en/article/view/968"
+  },
+  {
+    id: "latin-america-caribbean-popular",
+    matchTerms: ["cumbia", "reggaeton", "salsa", "samba", "bachata", "merengue", "bossa nova", "tango", "candombe"],
+    territory: "Latin America and the Spanish-speaking Caribbean",
+    genreLane: "Latin American / Afro-diasporic popular music",
+    context: "Latin American and Caribbean popular music comprises distinct national and transnational traditions. Use the specific genre and language context to select local reviewers and test territories; do not collapse the region into one market.",
+    sourceTitle: "Oxford Bibliographies in Music — Popular Music in Latin America and the Spanish-Speaking Caribbean",
+    sourceUrl: "https://academic.oup.com/reference/62400/reference-article-abstract/593192391"
+  },
+  {
+    id: "south-korea-kpop",
+    matchTerms: ["k-pop", "kpop"],
+    territory: "South Korea, with wider East Asian and global K-pop discovery contexts",
+    genreLane: "K-pop",
+    context: "K-pop scholarship describes a hybrid and evolving popular music field. A K-pop tag alone does not establish language fluency, local audience response or suitability for a Korean-market campaign.",
+    sourceTitle: "Cambridge University Press — What’s behind the ‘K’? Common audio features of Korean popular music",
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/whats-behind-the-k-common-audio-features-of-korean-popular-music-before-and-after-the-rise-of-kpop/E0A20BDA5FD01DD9FB6F65BC7A6EE172"
+  }
+] as const;
