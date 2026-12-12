@@ -1754,17 +1754,19 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
- const opportunities=[...existingOpportunities];
+ const opportunities:string[]=[];
  if(intelligence.marketingContext.lifecycle==="POST_RELEASE"){
   if(genreRow&&genreRow.status!=="Unavailable")opportunities.push("Use the source-returned "+genreRow.value+" genre tag as a discovery-research cue; test adjacent repertoire lanes through listening and curator research, not audience assumptions.");
   opportunities.push("Prepare a rights-cleared 15- and 30-second excerpt after human listening confirms the hook; pair it with an artist-approved bio, EPK and visual brief.");
  }else opportunities.push("Define the artist proposition, audience hypotheses and creative assets before committing campaign spend.");
+ opportunities.push(...existingOpportunities);
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
- const threats=[...existingThreats];
+ const threats:string[]=[];
  if(albumRow?.status==="Release variant")threats.push("An unresolved EP-versus-album mapping can attach the campaign to the wrong catalogue version; resolve the source discrepancy before pitching.");
  if(codeRow&&["Unavailable","Not supplied"].includes(codeRow.status))threats.push("Missing recording identifiers limit reliable catalogue matching and playlist-discovery checks; obtain the ISRC/UPC from the distributor.");
+ threats.push(...existingThreats);
  if(!threats.length)threats.push("Rights, master ownership and distributor delivery remain subject to documented sign-off before external partner outreach.");
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.slice(0,3).map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
