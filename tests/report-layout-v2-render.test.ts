@@ -3046,6 +3046,30 @@ describe("cover and identity-source consistency regressions", () => {
     expect(albumRow?.value).toBe("Apple Music: Hole-Hearted - EP; Audio file tags: Hole-Hearted");
   });
 
+  it("does not label Apple Music-only title and artist fields as cross-source matched", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+        metadataSourcesChecked: ["apple_music", "id3"],
+        sourceProviders: ["apple_music", "id3"],
+        fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+        reconciliation: {
+          reconciledFields: ["title", "artist", "releaseDate"],
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    const rows = buildIdentityReconciliationRows(input);
+    expect(rows.find(row => row.field === "Artist")?.status).toBe("Source-returned");
+    expect(rows.find(row => row.field === "Track")?.status).toBe("Source-returned");
+    expect(rows.find(row => row.field === "Release date")?.status).toBe("DETERMINED");
+    expect(rows.find(row => row.field === "Album")?.status).toBe("Release variant");
+  });
+
   it("shows an ID3-reported album variant without pretending the raw ID3 field value was retained", () => {
     const input = {
       evidence: {
