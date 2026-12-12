@@ -329,10 +329,14 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
    const fromLabel=String(sections[index]?.label??"Section"),toLabel=String(section.label??"Section");
-   return matched?{...matched,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
+   const humanReviewedBoundary=section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW";
+   return matched?{...matched,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel,
+      ...(humanReviewedBoundary?{labelProvenance:"HUMAN_LISTENING_REVIEW",reason:"Human-reviewed section boundary; "+str(matched.reason,"transition evidence retained from the source analysis.")}: {})}
     :{id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel,
-      reason:"Provisional section boundary; transition novelty was not separately persisted.",
-      ruleFired:"SECTION_BOUNDARY_DERIVED",status:"PROVISIONAL"};
+      reason:humanReviewedBoundary?"Boundary follows a human-reviewed section role; transition novelty was not separately persisted.":"Provisional section boundary; transition novelty was not separately persisted.",
+      ruleFired:humanReviewedBoundary?"HUMAN_LISTENING_REVIEW_BOUNDARY":"SECTION_BOUNDARY_DERIVED",
+      ...(humanReviewedBoundary?{labelProvenance:"HUMAN_LISTENING_REVIEW"}:{}),
+      status:"PROVISIONAL"};
   });
  }
  const result:Array<Record<string,unknown>>=[];
