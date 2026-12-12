@@ -2301,7 +2301,11 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
 }
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
- const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
+ const clean=(value:unknown)=>arr(value).map(item=>{
+  const candidate=sanitizePublicReportLine(str(item,"")).replace(/\\b(a|an|the)\\s+\\1\\b/gi,"$1");
+  const guarded=sanitizeExecutiveSummaryIdentityClaims(candidate,input);
+  return /^Recording identity needs a final check:/i.test(guarded)?"":guarded;
+ }).filter(Boolean);
  const business=buildBusinessStrengthRiskItems(input);
  const strengths=[...new Set([...reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem),...business.strengths])];
  const risks=[...new Set([
