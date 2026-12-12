@@ -89,23 +89,25 @@
             <p class="detail-access-note" id="detailAccessNote">This browser shows the latest status seen here. Enter the private key issued for this audit; it is used only for this request and is never saved in browser history.</p>
             <p class="detail-report-message" id="detailReportMessage" role="status" aria-live="polite"></p>
             <div class="detail-report-viewer" id="detailReportViewer" hidden></div>
-            <section class="detail-market-import" aria-labelledby="marketImportHeading">
-              <h3 id="marketImportHeading">Add regional market observations</h3>
-              <p>Import an artist-owned CSV or JSON export. The private audit key is used for this request only. Imported observations are validated and both report tiers are regenerated; no DSP account is connected automatically.</p>
-              <label for="marketTelemetryFile">Choose CSV or JSON file</label>
-              <input id="marketTelemetryFile" type="file" accept=".csv,.json,text/csv,application/json" />
-              <label for="marketTelemetryFormat">File format</label>
-              <select id="marketTelemetryFormat">
-                <option value="csv">CSV</option>
-                <option value="json">JSON</option>
-              </select>
-              <label for="marketTelemetrySource">Source label</label>
-              <input id="marketTelemetrySource" type="text" maxlength="160" placeholder="e.g. Artist-owned Spotify for Artists export" />
-              <label for="marketTelemetryContent">Observation data</label>
-              <textarea id="marketTelemetryContent" rows="8" spellcheck="false" placeholder="Paste CSV rows or a JSON observations array. Required fields: pocket_id, territory, metric, value, period_start, period_end, source, observed_at."></textarea>
-              <button class="ghost-btn" id="importMarketObservations" type="button">Validate and update reports</button>
-              <p class="detail-market-message" id="marketTelemetryMessage" role="status" aria-live="polite"></p>
-            </section>
+            <details class="detail-market-import">
+              <summary id="marketImportHeading">Add regional market observations <span class="market-import-toggle-hint">Optional · CSV or JSON</span></summary>
+              <div class="detail-market-import-body">
+                <p>Import an artist-owned CSV or JSON export. The private audit key is used for this request only. Imported observations are validated and both report tiers are regenerated; no DSP account is connected automatically.</p>
+                <label for="marketTelemetryFile">Choose CSV or JSON file</label>
+                <input id="marketTelemetryFile" type="file" accept=".csv,.json,text/csv,application/json" />
+                <label for="marketTelemetryFormat">File format</label>
+                <select id="marketTelemetryFormat">
+                  <option value="csv">CSV</option>
+                  <option value="json">JSON</option>
+                </select>
+                <label for="marketTelemetrySource">Source label</label>
+                <input id="marketTelemetrySource" type="text" maxlength="160" placeholder="e.g. Artist-owned Spotify for Artists export" />
+                <label for="marketTelemetryContent">Observation data</label>
+                <textarea id="marketTelemetryContent" rows="8" spellcheck="false" placeholder="Paste CSV rows or a JSON observations array. Required fields: pocket_id, territory, metric, value, period_start, period_end, source, observed_at."></textarea>
+                <button class="ghost-btn" id="importMarketObservations" type="button">Validate and update reports</button>
+                <p class="detail-market-message" id="marketTelemetryMessage" role="status" aria-live="polite"></p>
+              </div>
+            </details>
           </div>
         </div>
       </section>
