@@ -981,9 +981,11 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
  const humanReviewedSections=sections.filter(section=>rec(section).reviewSource==="USER_REVIEW");
- const humanReviewNote=humanReviewedSections.length
-  ?" Human listening review confirms the terminal Outro role; the measured 2:59–3:12 section boundary is retained. The DSP did not establish this role."
-  :"";
+ const humanReviewedOutro=humanReviewedSections.find(section=>String(rec(section).label??"").toLowerCase()==="outro");
+ const clock=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+ const humanReviewNote=humanReviewedOutro
+  ?" Human listening review confirms the Outro role at "+clock(Number(rec(humanReviewedOutro).startSeconds))+"–"+clock(Number(rec(humanReviewedOutro).endSeconds))+"; the measured boundary is retained. The DSP did not establish this role."
+  :humanReviewedSections.length?" Human listening review confirmed one or more section roles; original measured boundaries are retained.":"";
  const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a separate editorial target informed by measured section levels and recognized section roles"+(exactReference?" plus role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". The violet target is an editorial role/reference proposal, not inferred from RMS alone. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(editorialRoleContourApplied?"The violet line uses a modest editorial role contour around measured section means (setup and verses restrained, chorus lift, bridge contrast and outro resolution); its offsets are creative targets, not measured changes. ": "")+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+humanReviewNote;
  return {
   durationSeconds:duration,
@@ -2131,24 +2133,31 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 function applyHumanArrangementRoleOverrides(source:Record<string,unknown>,input:AuditReportInput):Record<string,unknown>{
  const review=rec(rec(input.evidence).humanListeningReview);
- if(review.status!=="CONFIRMED"||review.scope!=="arrangement_section_roles"||review.source!=="USER_REVIEW")return source;
- const overrides=arr(review.sectionRoleOverrides).map(value=>rec(value)).filter(item=>
-  isRecognizedArrangementLabel(str(item.role,""))&&finite(item.startSeconds)&&finite(item.endSeconds)&&Number(item.endSeconds)>Number(item.startSeconds)
- );
+ if(review.reviewer!=="human_listener")return source;
+ const decisionOverrides=arr(review.decisions).map(value=>rec(value))
+  .filter(item=>item.category==="section"&&item.decision==="correct"&&isRecognizedArrangementLabel(str(item.correctedLabel,"")))
+  .map(item=>({startSeconds:item.timeSeconds,role:str(item.correctedLabel,""),label:str(item.correctedLabel,""),note:str(item.note,str(review.overallNotes,""))}));
+ const explicitOverrides=arr(review.sectionRoleOverrides).map(value=>rec(value))
+  .filter(item=>isRecognizedArrangementLabel(str(item.role,""))&&finite(item.startSeconds));
+ const overrides=[...decisionOverrides,...explicitOverrides];
  if(!overrides.length)return source;
  const arrangement=rec(source.arrangementAnalysis),canonicalSections=arr(arrangement.sections);
  if(!canonicalSections.length)return source;
  const applied=new Set<string>();
  const sections=canonicalSections.map(value=>{
   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
-  const override=overrides.find(item=>Math.abs(Number(item.startSeconds)-start)<=0.5&&Math.abs(Number(item.endSeconds)-end)<=0.5);
+  const override=overrides.find(item=>finite(item.startSeconds)&&Math.abs(Number(item.startSeconds)-start)<=0.5
+   &&(!finite(item.endSeconds)||Math.abs(Number(item.endSeconds)-end)<=0.5));
   if(!override)return section;
   const role=str(override.role,""),label=str(override.label,role);
   if(!isRecognizedArrangementLabel(label))return section;
-  applied.add(str(section.id,String(section.index??"")));
+  const sectionId=str(section.id,String(section.index??""));
+  applied.add(sectionId);
   return {...section,role,label,displayLabel:label,ruleFired:"USER_LISTENING_REVIEW_SECTION_ROLE",
    reason:"Section role confirmed by human listening review; original measured boundaries retained.",
-   status:"HUMAN_REVIEW_CONFIRMED",provisional:false,reviewSource:"USER_REVIEW",reviewScope:review.scope};
+   status:"HUMAN_REVIEW_CONFIRMED",provisional:false,reviewSource:"USER_REVIEW",
+   reviewNote:str(override.note,str(review.overallNotes,"Human listening review confirmed this section role.")),
+   reviewRevision:rec(input.evidence).humanListeningReviewRevision??null};
  });
  if(!applied.size)return source;
  const byId=new Map(sections.map(value=>[str(rec(value).id,""),rec(value)]));
@@ -2187,8 +2196,10 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  const humanReviewed=sections.some(item=>rec(item).reviewSource==="USER_REVIEW");
-  parts.push((humanReviewed?"Human-reviewed arrangement: ":"Provisional arrangement blocks: ")+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):(humanReviewed?"The terminal Outro role was confirmed by human listening review; its measured 2:59–3:12 boundary is retained.":"Role labels remain provisional pending listening review."))+" Detailed section timestamps and transition cues appear on page 3.");
+  const reviewedOutro=sections.find(item=>rec(item).reviewSource==="USER_REVIEW"&&String(rec(item).label??"").toLowerCase()==="outro");
+  const clock=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+  const reviewNote=reviewedOutro?"The Outro role at "+clock(Number(rec(reviewedOutro).startSeconds))+"–"+clock(Number(rec(reviewedOutro).endSeconds))+" was confirmed by human listening review; its measured boundary is retained.":sections.some(item=>rec(item).reviewSource==="USER_REVIEW")?"One or more section roles were confirmed by human listening review; measured boundaries are retained.":"Role labels remain provisional pending listening review.";
+  parts.push((reviewedOutro?"Human-reviewed arrangement: ":"Provisional arrangement blocks: ")+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):reviewNote)+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
