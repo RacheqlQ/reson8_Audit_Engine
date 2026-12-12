@@ -338,7 +338,7 @@ describe("Phillo evidence guardrails", () => {
     expect(result.productionArrangementGuidance).toContain("human listening review");
     expect(result.strengths[0]).toContain("Final Chorus → Outro");
     expect(result.listeningChecks[0]).toContain("Final Chorus → Outro");
-    expect(JSON.stringify(result)).not.toMatch(/Final Chorus\\s*(?:→|->)\\s*Verse\\s*3/i);
+    expect(JSON.stringify(result)).not.toMatch(/Final Chorus\s*(?:→|->)\s*Verse\s*3/i);
   });
 
   it("does not infer frequency balance or compression from loudness measurements", () => {
