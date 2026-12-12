@@ -302,7 +302,8 @@ describe("Page 8 dual energy contour model", () => {
     });
     expect(proposedDiffersFromMeasured).toBe(true);
     expect(model.summary).toMatch(/editorial target/i);
-    expect(model.summary).not.toMatch(/measured.*violet|violet.*measured/i);
+    expect(model.summary).toMatch(/Violet terrain.*editorial target/i);
+    expect(model.summary).not.toMatch(/Violet terrain.*measured/i);
   });
 
   it("places dense section labels inside chart bounds without row collisions", () => {
