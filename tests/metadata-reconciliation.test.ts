@@ -61,6 +61,11 @@ describe("Metadata reconciliation", () => {
       artist: "musicbrainz",
       isrc: "musicbrainz",
     });
+    expect(result.fieldSources).toMatchObject({
+      title: [{ provider: "musicbrainz", value: "Free Mind" }, { provider: "tidal", value: "Free Mind" }],
+      artist: [{ provider: "musicbrainz", value: "Tems" }, { provider: "tidal", value: "Tems" }],
+      isrc: [{ provider: "musicbrainz", value: "NGABC2000001" }, { provider: "tidal", value: "NGABC2000001" }],
+    });
   });
 
   it("does not call conflicting provider claims reconciled", () => {
@@ -79,9 +84,9 @@ describe("Metadata reconciliation", () => {
 
     expect(result.status).toBe("conflict");
     expect(result.conflicts).toEqual([
-      { field: "title", values: ["Dock of the Bay", "Wrong Track"] },
-      { field: "artist", values: ["Otis Redding", "Wrong Artist"] },
-      { field: "isrc", values: ["USAT26600001", "USAT26600002"] },
+      { field: "title", values: ["Dock of the Bay", "Wrong Track"], sources: ["spotify", "tidal"] },
+      { field: "artist", values: ["Otis Redding", "Wrong Artist"], sources: ["spotify", "tidal"] },
+      { field: "isrc", values: ["USAT26600001", "USAT26600002"], sources: ["spotify", "tidal"] },
     ]);
     expect(result.identity.title).toBe("Dock of the Bay");
     expect(result.identity.artist).toBe("Otis Redding");
