@@ -2117,7 +2117,10 @@ export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
  const releaseRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Release date");
  if(releaseRow&&["Conflict","Release variant"].includes(releaseRow.status))return "Release date conflict";
- return release.verdict==="DETERMINED" ? release.date : "Release date pending";
+ if(release.verdict!=="DETERMINED")return "Release date pending";
+ if(releaseRow?.status==="Matched across independent sources")return release.date+" · Cross-checked";
+ const source=String(releaseRow?.source??"").replace(/^Field sources?:\s*/i,"").trim();
+ return source&&source!=="unavailable"?release.date+" · "+source+" only":"Release date source not established";
 }
 export function filterReleasePrioritiesForLifecycle(
  values:unknown[],
