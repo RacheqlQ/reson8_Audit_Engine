@@ -922,7 +922,6 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  // none of the narrow intervention rules fires, retain a visible editorial
  // target. This is a small role-shaped design envelope around measured section
  // means, not a claim that these changes were measured in the uploaded audio.
- const lateFirstChorusNeedsListeningReview=proposedSections.some(section=>section.ruleFired==="FIRST_CHORUS_HOOK_REVIEW");
  if(originalAvailable&&proposedSections.length>=2&&!hasEvidenceLedAdjustment){
   const roleEnvelope:Record<string,number>={
    Intro:-.08,Verse:-.08,"Pre-Chorus":.06,Chorus:.14,
