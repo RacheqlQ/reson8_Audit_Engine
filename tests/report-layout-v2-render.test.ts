@@ -3346,7 +3346,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(counts.riskCount).toBe(2);
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
     expect(swot).toMatch(/Apple Music returns artist, track and release-date metadata/i);
-    expect(swot).toMatch(/mixed-master vocal-range activity/i);
+    expect(swot).not.toMatch(/mixed-master vocal-range activity|vocal-band activity/i);
     expect(swot).toMatch(/NEXT ACTIONS:.*Hole-Hearted.*ownership/i);
     expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
   });
