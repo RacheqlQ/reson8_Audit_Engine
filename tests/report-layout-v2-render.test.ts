@@ -3063,7 +3063,7 @@ describe("full-report cross-page consistency regressions", () => {
     expect(buildVocalActivityCoveragePct(input)).toBe(99.4);
   });
 
-  it("uses the detected arrangement labels in human-listening instructions instead of generic sections", () => {
+  it("uses canonical arrangement occurrence labels in human-listening instructions instead of generic sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = undefined;
     input.sonicDna.vocalArrangementAnalysis = {
@@ -3078,7 +3078,7 @@ describe("full-report cross-page consistency regressions", () => {
       },
     };
     const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
-    expect(checks).toContain("Verse 3");
+    expect(checks).toContain("Verse 1");
     expect(checks).not.toMatch(/Intro, Verse, Chorus, Bridge and Outro/i);
   });
 
@@ -3201,7 +3201,7 @@ describe("Page 10 arrangement reference consistency", () => {
       },
     };
     const line = reportV2Render.buildArrangementReferenceLine(input);
-    expect(line).toMatch(/section labels.*page 3/i);
+    expect(line).toMatch(/no reportable section sequence.*page 3/i);
     expect(line).toMatch(/transition cues.*page 3/i);
   });
 });
