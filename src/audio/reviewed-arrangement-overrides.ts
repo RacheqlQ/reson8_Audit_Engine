@@ -26,7 +26,7 @@ function sectionLabel(section: UnknownRecord): string {
 function hasRecognizedRoleSections(value: unknown): boolean {
   return list(value).some(item => {
     const label = normalized(sectionLabel(record(item)));
-    return /^(intro|verse(?:\\s+\\d+)?|chorus(?:\\s+\\d+)?|final chorus|pre chorus|bridge|outro|instrumental(?: break)?|breakdown|interlude|post chorus|solo)$/.test(label);
+    return /^(intro|verse(?:\s+\d+)?|chorus(?:\s+\d+)?|final chorus|pre chorus|bridge|outro|instrumental(?: break)?|breakdown|interlude|post chorus|solo)$/.test(label);
   });
 }
 
