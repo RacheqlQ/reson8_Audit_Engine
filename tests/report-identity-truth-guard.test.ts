@@ -67,6 +67,26 @@ describe("executive summary identity truth guard", () => {
     expect(result.strengths.join(" ")).not.toMatch(/matched across Apple Music and ID3/i);
   });
 
+  it("does not present a single-provider genre tag as a confirmed A&R strength", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        genre: "Afro Soul",
+        catalogSources: [{ status: "recognized", platform: "apple_music" }],
+      },
+      sonicDna: {},
+      assessment: {
+        strengths: [
+          "Genre classification as Afro Soul is confirmed with confidence 1 by Apple Music, giving a clear stylistic lane for targeted curation and playlist placement.",
+        ],
+        risks: [],
+      },
+    } as any;
+    const result = buildStrengthRiskSummary(input);
+    expect(result.strengths.join(" ")).not.toMatch(/genre classification.*confirmed.*Apple Music/i);
+  });
+
   it("preserves neutral assessment copy when no positive identity claim is made", () => {
     const input = { evidence: { artist: "Artist", title: "Track" }, sonicDna: {} } as any;
     const summary = "The mix presents a spacious low-mid balance and a restrained rhythmic profile.";
