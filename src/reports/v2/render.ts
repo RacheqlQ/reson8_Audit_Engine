@@ -2310,7 +2310,7 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const singleProviderGenre=genreRow?.status==="Source-returned";
  const clean=(value:unknown)=>arr(value).map(item=>{
   const candidate=sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1");
-  if(singleProviderGenre&&/\bgenre\b/i.test(candidate)&&/\b(?:confirmed|cross-checked|matched|verified|consensus|validated)\b/i.test(candidate))return "";
+  if(singleProviderGenre&&/\bgenre\b/i.test(candidate)&&/\b(?:confirmed|cross-checked|matched|verified|consensus|validated|alignment|aligned|corroborated)\b/i.test(candidate))return "";
   const guarded=sanitizeExecutiveSummaryIdentityClaims(candidate,input);
   return /^Recording identity needs a final check:/i.test(guarded)?"":guarded;
  }).filter(Boolean);
