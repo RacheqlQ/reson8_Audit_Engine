@@ -144,7 +144,8 @@ for(const [name,input,expected] of [
  ["v2-complete-synthetic-fixture",complete,6],
  ["v2-minimal-audio-only",minimal,6],
 ]){
- const bytes=await generateAuditReportV2({...input,generatedAt:"2026-11-29T00:00:00.000Z"});
+ const generatedAt=name==="v2-phillo-stunixx-reference"?"2026-12-12T13:42:00.000Z":"2026-11-29T00:00:00.000Z";
+ const bytes=await generateAuditReportV2({...input,generatedAt});
 
  const pdf=await PDFDocument.load(bytes);
  if(pdf.getPageCount()!==expected)throw new Error(name+" expected "+expected+" pages; got "+pdf.getPageCount());
@@ -164,13 +165,17 @@ const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.path
 const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
 const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
-if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: Release date pending")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover must show its audit date, explicitly unreconciled release date and signed -11.4 LUFS measurement.");
+if(!samplePage1.includes("Audit Date: 2026-12-12")||!samplePage1.includes("Release Date: 2025-08-24")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover must show its audit date, explicitly unreconciled release date and signed -11.4 LUFS measurement.");
 if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||!samplePage2.includes("Recognized")||!samplePage2.includes("Apple Music")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show the platform coverage breakdown.");
+if(!/Apple Music \+ ID3 \(variant reported\)/.test(samplePage2)||!/ID3-reported:\s*Hole-Hearted\s*\(raw tag not retained\)/.test(samplePage2)||!/ID3 tags were checked,\s*but field-level ID3 values are not retained/.test(samplePage2))throw new Error("Phillo Sample page 2 must disclose the album variant and missing raw ID3 field values.");
 if(/\?/.test(philloSampleText)||/\w\.\.\.\w/.test(philloSampleText))throw new Error("Phillo Sample contains an unsupported-glyph fallback or mid-word ellipsis.");
 if(!samplePage3.includes("CIRCLE OF FIFTHS")||!samplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Phillo Sample page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
 if(/Measured mixed-master RMS masked by inferred activity|DEPTH|WD Energy/i.test(samplePage3))throw new Error("Phillo Sample page 3 contains a legacy proxy caption or placeholder axis label.");
 if(/BPM\s+CANDIDATE\s+CANDIDATE/i.test(samplePage3)||/Provider responses:\s*Apple Music:\s*recognized,\s*Apple Music/i.test(samplePage2))throw new Error("Phillo Sample contains duplicated tempo-candidate or provider-response labels.");
 if(!samplePage6.includes("LANE CONSTELLATION")||!samplePage5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Phillo Sample release-strategy page 6 or A&R page 5 is missing its required content.");
+if(!samplePage4.includes("POSITIONING HYPOTHESIS")||!samplePage4.includes("AUDIENCE HYPOTHESES (NOT ANALYTICS)"))throw new Error("Phillo Sample page 4 must distinguish positioning from audience hypotheses.");
+if(!samplePage5.includes("S1")||!samplePage5.includes("S2")||!samplePage5.includes("W1")||!samplePage5.includes("O1")||!samplePage5.includes("T1"))throw new Error("Phillo Sample page 5 SWOT must show itemized counts.");
+if(!samplePage6.includes("Proposed owners")||!samplePage6.includes("Pre-activation deliverables")||!samplePage6.includes("YouTube roles")||!samplePage6.includes("YouTube Studio")||!samplePage6.includes("YouTube for Artists"))throw new Error("Phillo Sample page 6 must identify owners, deliverables and YouTube platform roles.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(samplePage3)||/^\s*TEMPO(?:\s*[·-]\s*CONFIRMED)?\s*$/mi.test(samplePage3)||/^\s*SONG KEY(?:\s*[·-]\s*CONFIRMED)?\s*$/mi.test(samplePage3)||/LOUDNESS \/ SIGNAL/i.test(samplePage3))throw new Error("Phillo Sample page 3 contains broken timeline labels or a restored metric card.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>samplePage6.includes(lane)))throw new Error("Phillo Sample page 6 is missing a proposed lane label.");
 if(/\w\.\.\.\w/.test([samplePage4,samplePage5,samplePage6].join(" "))||/Not supplied|a a solid|median of 0\.(?:\s|$)/i.test(samplePage5))throw new Error("Phillo Sample contains truncated copy, duplicate articles or placeholder priorities.");
@@ -185,7 +190,7 @@ const humanNatureSamplePage3=(humanNatureSamplePages[2]??"").replace(/\s+/g," ")
 if(/\uFFFD/.test(humanNatureSampleText)||/\w\.\.\.\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
 if(!/SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY/i.test(humanNatureSamplePage3)||!/VOCAL-RANGE ACTIVITY DETECTED/i.test(humanNatureSamplePage3)||/HUMAN VOCALS DETECTED.*REVIEW CONFIRMED/i.test(humanNatureSamplePage3)||!humanNatureSamplePage3.includes("78.4%"))throw new Error("Human Nature Sample page 3 must retain provisional vocal-band activity without claiming a human review.");
 if(!humanNatureSamplePage6.includes("LANE CONSTELLATION"))throw new Error("Human Nature Sample page 6 is missing the Lane Constellation chart.");
-const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
+const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-12-12T13:42:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
 if(philloFullPdf.getPageCount()!==11)throw new Error("v2-phillo-stunixx-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+philloFullPdf.getPageCount());
 const philloFullFile=new URL("v2-phillo-stunixx-full.pdf",out);
