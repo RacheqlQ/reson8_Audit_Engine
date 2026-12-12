@@ -890,8 +890,10 @@ describe("Phillo signal and cover rendering regressions", () => {
       section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
     )).toBe(true);
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
-    expect(positioning).toContain("No provisional macro arrangement blocks are available");
-    expect(positioning).not.toContain("Normalized macro arrangement");
+    expect(positioning).toContain("Final Chorus → Outro");
+    expect(positioning).toContain("20 blocks remain unclassified");
+    expect(positioning).toContain("user listening review");
+    expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
     const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/0:03-0:03|signal-active intervals/i);
@@ -3397,7 +3399,7 @@ describe("Phillo promotion ownership and playlist research clarity", () => {
 
   it("separates playlist archetypes and labels them as research directions, not verified targets", () => {
     const archetypes = (reportV2Render as any).buildPlaylistArchetypesLine(philloAuditInput);
-    expect(archetypes).toMatch(/ · /);
+    expect(archetypes).toMatch(/; /);
     expect(archetypes).toMatch(/research directions|illustrative archetypes/i);
     expect(archetypes).toMatch(/not verified.*targets|not confirmed.*targets/i);
   });
