@@ -2062,7 +2062,23 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
- return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const source={...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const review=rec(rec(input.evidence).humanListeningReview);
+ const decisions=arr(review.decisions).map(value=>rec(value)).filter((value):value is Record<string,unknown>=>!!value);
+ const sourceSections=arrangementSectionsFrom(source);
+ if(!sourceSections.length||!decisions.length)return source;
+ const corrected=sourceSections.map(value=>{
+  const section=rec(value),start=section.startSeconds??section.startSec??section.start;
+  if(!finite(start))return value;
+  const decision=decisions.filter(item=>item.category==="section"&&item.decision==="correct"
+    &&finite(item.timeSeconds)&&Math.abs(Number(item.timeSeconds)-Number(start))<=1.5
+    &&typeof item.correctedLabel==="string"&&item.correctedLabel.trim())
+   .sort((left,right)=>Math.abs(Number(left.timeSeconds)-Number(start))-Math.abs(Number(right.timeSeconds)-Number(start)))[0];
+  return decision?{...section,label:String(decision.correctedLabel).trim(),humanReviewed:true,labelProvenance:"HUMAN_LISTENING_REVIEW"}:section;
+ });
+ // Publish the corrected sequence through the common source consumed by Page 3,
+ // Page 8, transition cues and arrangement narrative; boundaries remain intact.
+ return {...source,inferredSections:corrected,arrangementAnalysis:{...rec(source.arrangementAnalysis),sections:corrected}};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
