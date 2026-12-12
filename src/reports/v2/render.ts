@@ -2382,10 +2382,18 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
   const differingValues=conflict??releaseDifference;
   const differenceValues=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean):[];
-  const differenceSources=arr(differingValues?.sources).map(value=>str(value,""));
+  const storedDifferenceSources=arr(differingValues?.sources).map(value=>str(value,""));
+  const provenance=rec(sourceEvidence.fieldProvenance),primaryProvider=str(provenance[key],"");
+  const sourceProviders=arr(sourceEvidence.sourceProviders).map(value=>str(value,""));
+  const primaryValue=str(sourceEvidence[key],"");
+  const primaryIndex=differenceValues.findIndex(value=>value===primaryValue);
+  const legacyDifferenceSources=storedDifferenceSources.length===differenceValues.length?storedDifferenceSources:
+   differenceValues.length===2&&sourceProviders.length===2&&primaryProvider&&sourceProviders.includes(primaryProvider)&&primaryIndex>=0
+    ?differenceValues.map((_,index)=>index===primaryIndex?primaryProvider:sourceProviders.find(provider=>provider!==primaryProvider)??"")
+    :[];
   const value=differingValues
-   ?differenceSources.length===differenceValues.length
-    ?differenceValues.map((entry,index)=>metadataFieldSource({fieldProvenance:{[key]:differenceSources[index]}},key).replace("Field source: ","")+": "+entry).join("; ")
+   ?legacyDifferenceSources.length===differenceValues.length
+    ?differenceValues.map((entry,index)=>metadataFieldSource({fieldProvenance:{[key]:legacyDifferenceSources[index]}},key).replace("Field source: ","")+": "+entry).join("; ")
     :differenceValues.join(" vs ")
    :Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
