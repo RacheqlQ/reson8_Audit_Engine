@@ -3284,6 +3284,8 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
     expect(model.suggested.sections.slice(-2).map(section => [section.startSeconds, section.endSeconds])).toEqual([[159, 179], [179, 192]]);
     expect(model.suggested.points.some((point, index) => Math.abs(point.energy - model.original.points[index]!.energy) >= 0.05)).toBe(true);
     expect(model.summary).toMatch(/human listening review|editorial target/i);
+    expect(model.summary).toMatch(/100 BPM candidate/i);
+    expect(model.summary).not.toMatch(/100 BPM confirmed/i);
   });
 });
 
