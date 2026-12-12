@@ -302,6 +302,7 @@ function closeAudit() {
   clearReportViewer();
   if (privateKeyInput) privateKeyInput.value = "";
   if (reportMessage) reportMessage.textContent = "";
+  if (marketTelemetryMessage) marketTelemetryMessage.textContent = "";
   if (detail) detail.hidden = true;
   updateSelectedBook();
 }
