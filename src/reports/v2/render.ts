@@ -957,7 +957,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  }):[];
  const transitions=calculateTransitionRetention(normalized.map(point=>({timeSeconds:point.timeSeconds,energy:point.energy})),sections);
  const page8TempoLabel=buildCoverTempoLabel(data,input);
- const tempo=data.tempo.value!==null?Number(data.tempo.value).toFixed(1).replace(/\.0$/,"")+" BPM confirmed":page8TempoLabel!=="Tempo pending"&&page8TempoLabel!=="Not measured"?page8TempoLabel:"tempo not established";
+ const tempoStatus=str(data.tempo.status,"").toUpperCase();
+ const tempo=data.tempo.value!==null?Number(data.tempo.value).toFixed(1).replace(/\.0$/,"")+" BPM "+(tempoStatus==="CONFIRMED"?"confirmed":"candidate"):page8TempoLabel!=="Tempo pending"&&page8TempoLabel!=="Not measured"?page8TempoLabel:"tempo not established";
  const tonal=rec(data.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
  const key=tonal.status==="CONFIRMED"&&tonal.tonic&&tonal.mode
   ?String(tonal.tonic)+" "+String(tonal.mode)+" confirmed"
