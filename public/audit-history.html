@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0a0c0f" />
-  <title>Reson8 — The Audit Library</title>
+  <title>Reson8 — Audit History</title>
   <link rel="stylesheet" href="/styles.css?v=20261129-1" />
   <link rel="stylesheet" href="/ui-effects.css?v=20261211-library-1" />
   <link rel="stylesheet" href="/audit-history-orbit.css?v=20261212-orbit-1" />
@@ -19,7 +19,7 @@
       </div>
       <nav class="nav" id="primaryNav" aria-label="Primary">
         <a class="nav-item" href="/" title="Intake"><span>01</span><span class="nav-label">Intake</span></a>
-        <a class="nav-item active" href="/audit-history" aria-current="page" title="Audit library"><span>02</span><span class="nav-label">Audit library</span></a>
+        <a class="nav-item active" href="/audit-history" aria-current="page" title="Audit History"><span>02</span><span class="nav-label">Audit History</span></a>
       </nav>
       <div class="rail-footer"><div class="secure-dot"></div><div><strong>Private workspace</strong><span>Evidence-first processing</span></div></div>
     </aside>
@@ -27,15 +27,15 @@
       <header class="topbar library-topbar" data-spotlight>
         <div>
           <p class="eyebrow">RESON8 / THE ARCHIVE</p>
-          <h1>The Audit Library</h1>
-          <p class="history-page-intro">Every session leaves a volume. Select a floating book to unfold its audit record.</p>
+          <h1>Audit History</h1>
+          <p class="history-page-intro">Every completed audit becomes part of the Reson8 brain's memory. Select a connected node to reopen its audit record.</p>
         </div>
-        <div class="library-count"><span id="libraryCount">0</span><small>VOLUMES</small></div>
+        <div class="library-count"><span id="libraryCount">0</span><small>AUDITS</small></div>
       </header>
 
       <section class="library-stage" id="libraryScene" aria-labelledby="libraryHeading">
         <div class="library-stage-heading">
-          <div><p class="kicker">THE COLLECTION</p><h2 id="libraryHeading">Your recorded sessions</h2></div>
+          <div><p class="kicker">AUDIT HISTORY</p><h2 id="libraryHeading">Connected audit records</h2></div>
           <div class="history-filter" data-dropdown>
             <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu"><span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b></button>
             <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
@@ -61,16 +61,16 @@
             <div class="brain-orbit orbit-one"></div><div class="brain-orbit orbit-two"></div>
             <div class="library-brain">
               <svg viewBox="0 0 180 150">
-                <defs><radialGradient id="brainGlow"><stop offset="0" stop-color="#e8ff91" stop-opacity=".95"/><stop offset=".55" stop-color="#b9d95c" stop-opacity=".45"/><stop offset="1" stop-color="#8fae42" stop-opacity="0"/></radialGradient></defs>
+                <defs><radialGradient id="brainGlow"><stop offset="0" stop-color="#d9f8f1" stop-opacity=".95"/><stop offset=".5" stop-color="#5ed8c0" stop-opacity=".56"/><stop offset=".78" stop-color="#e8c77d" stop-opacity=".28"/><stop offset="1" stop-color="#65a8ff" stop-opacity="0"/></radialGradient></defs>
                 <ellipse cx="90" cy="78" rx="78" ry="65" fill="url(#brainGlow)"/>
-                <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="#e8ff91" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+                <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="#d7f7f0" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
               </svg>
             </div>
           </div>
-          <div class="library-books" id="libraryBooks" aria-label="Recent audits orbiting the Reson8 brain" aria-live="polite" aria-relevant="additions text"></div>
+          <div class="library-books" id="libraryBooks" aria-label="Recent audit history nodes orbiting the Reson8 brain" aria-live="polite" aria-relevant="additions text"></div>
           <span class="brain-hub-label" aria-hidden="true">THE RESON8 BRAIN</span>
         </div>
-        <p class="history-empty" id="auditHistoryEmpty">Your history is waiting for its first audit. Complete an audit and it will appear here.</p>
+        <p class="history-empty" id="auditHistoryEmpty">Your history is waiting for its first audit. Complete an audit and it will connect to the Reson8 brain here.</p>
         <div class="history-node-list" id="historyOverflow" aria-label="Additional audit history" aria-live="polite"></div>
       </section>
 

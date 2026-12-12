@@ -54,6 +54,9 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('aria-label="Reson8 intelligence hub"');
     expect(html).toContain('id="historyOverflow"');
     expect(html).toContain('aria-label="Additional audit history"');
+    expect(html).toContain("Audit History");
+    expect(html).toContain("connected node");
+    expect(html).not.toContain("floating book");
   });
 
   it("renders recent records as selectable neural nodes and keeps older records reachable", async () => {

@@ -31,7 +31,7 @@
 }
 .library-brain {
   width: 158px;
-  filter: drop-shadow(0 0 17px rgba(93, 220, 206, .34)) drop-shadow(0 0 35px rgba(222, 185, 106, .22));
+  filter: drop-shadow(0 0 17px rgba(93, 220, 206, .34)) drop-shadow(0 0 30px rgba(101, 168, 255, .20)) drop-shadow(0 0 35px rgba(222, 185, 106, .22));
   animation: reson8-brain-pulse 6s ease-in-out infinite;
 }
 .library-brain svg { display: block; width: 100%; overflow: visible; }
