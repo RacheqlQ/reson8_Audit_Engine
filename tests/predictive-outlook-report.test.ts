@@ -119,3 +119,40 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[1]?.value).toContain("concentration index 0.56");
   });
 });
+
+
+describe("track-specific A&R recommendations", () => {
+  it("uses the measured first-chorus entry to make the short-form recommendation actionable", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      evidence: { fixture: false },
+      sonicDna: {
+        durationSeconds: 180,
+        vocalFeatures: { vocalActivityIntervals: [] },
+        energyOverTime: [],
+        rhythmFeatures: {},
+        vocalArrangementAnalysis: {
+          arrangementAnalysis: {
+            sections: [
+              { label: "Verse", startSeconds: 0, endSeconds: 24 },
+              { label: "Chorus", startSeconds: 24, endSeconds: 48 },
+            ],
+          },
+        },
+      },
+    });
+    expect(blocks[3]?.value).toContain("FIRST-CHORUS ENTRY: 24 seconds");
+    expect(blocks[3]?.value).toContain("short-form excerpt");
+    expect(blocks[3]?.value).toContain("human listener confirms the hook");
+  });
+
+  it("does not invent hook timing when no measured chorus entry is available", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      evidence: { fixture: false },
+      sonicDna: { durationSeconds: 180, vocalFeatures: {}, rhythmFeatures: {}, energyOverTime: [] },
+    });
+    expect(blocks[3]?.value).not.toContain("FIRST-CHORUS ENTRY:");
+    expect(blocks[3]?.value).toContain("exact timestamps");
+  });
+});
