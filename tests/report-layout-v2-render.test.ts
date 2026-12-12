@@ -1397,6 +1397,15 @@ describe("report domain separation", () => {
   });
 });
 
+it("makes the post-release priorities specific and dependent on approved evidence", () => {
+  const priorities = reportV2Render.buildReleasePrioritiesLine(philloAuditInput);
+  expect(priorities).toMatch(/EP\/album version/i);
+  expect(priorities).toMatch(/ISRC\/UPC/i);
+  expect(priorities).toMatch(/rights, credits and master delivery/i);
+  expect(priorities).toMatch(/up to three hook-reviewed edits/i);
+  expect(priorities).toMatch(/sourced curator\/press shortlist/i);
+});
+
 describe("Phillo Page 6 lane constellation", () => {
   it("puts every proposed creative lane in the first visible market-strategy line", () => {
     const input = structuredClone(philloAuditInput) as any;
