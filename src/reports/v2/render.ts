@@ -1714,7 +1714,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
   .find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
  const artist=str(evidence.artist,""),title=str(evidence.title,"");
  if(artist&&title&&genreRow&&reviewedOutro)
-  lines.push(completeCardCopy("Working positioning hypothesis: "+artist+"'s "+title+" carries the supplied "+genreRow.value+" cue and a human-reviewed Final Chorus → Outro close. Artist differentiation still needs approved biography, lyrics and production context.",210));
+  lines.push(completeCardCopy("Working artist-positioning hypothesis: "+artist+"'s "+title+" carries the Apple Music "+genreRow.value+" cue and a human-reviewed Final Chorus → Outro close; differentiation still needs an approved artist story and lyric/production context.",210));
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  if(zeroConfidence){
