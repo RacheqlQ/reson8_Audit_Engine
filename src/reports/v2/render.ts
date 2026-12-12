@@ -137,7 +137,7 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
  const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
- if(!canonical.length)return arr(record.detectedTransitions);
+ if(!canonical.length)return arr(record.detectedTransitions).length?arr(record.detectedTransitions):arr(record.transitions);
  return canonical.map((value,index)=>{
   const transition=rec(value);
   return {...transition,
