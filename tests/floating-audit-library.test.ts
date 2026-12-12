@@ -52,6 +52,8 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('src="/audit-history.js');
     expect(app).toContain('new CustomEvent("reson8:audit-submitted"');
     expect(app).toContain('new CustomEvent("reson8:audit-status"');
+    expect(app).toContain("trackTitle:payload.trackTitle||payload.title||identity.title");
+    expect(app).toContain("artistName:payload.artistName||payload.artist||identity.artist");
     expect(history).toContain('document.addEventListener("reson8:audit-submitted"');
     expect(history).toContain('document.addEventListener("reson8:audit-status"');
     expect(history).toContain("localStorage.setItem(STORAGE_KEY");
