@@ -368,6 +368,60 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     sourceUrl: "https://guides.library.yale.edu/c.php?g=1530563&p=11465532"
   },
   {
+    id: "nigeria-afrobeats",
+    matchTerms: ["afrobeats"],
+    territory: "Nigeria and relevant West African / diaspora contexts",
+    genreLane: "Contemporary Afrobeats",
+    context: "Afrobeats is a broad contemporary popular-music category with Nigerian and wider West African associations. Do not conflate it with the distinct historical genre Afrobeat; language, artist identity and local listening review must narrow any territory hypothesis.",
+    sourceTitle: "Yale University Library — African Music Research Guide: Popular & Contemporary Genres",
+    sourceUrl: "https://guides.library.yale.edu/c.php?g=1530563&p=11465532"
+  },
+  {
+    id: "nigeria-juju-apala",
+    matchTerms: ["juju", "apala", "fuji"],
+    territory: "Western Nigeria",
+    genreLane: "Juju / Apala / Fuji",
+    context: "Juju, Apala and Fuji are documented popular music traditions associated with western Nigeria. A match should be reviewed against the track's actual rhythmic, vocal and language characteristics by a knowledgeable local listener.",
+    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+  },
+  {
+    id: "kenya-benga",
+    matchTerms: ["benga"],
+    territory: "Kenya",
+    genreLane: "Benga",
+    context: "Benga is documented as Kenyan guitar-band dance music with locally distinct language, rhythmic, melodic and vocal variants. Do not generalise one Benga reference across Kenya's diverse language communities.",
+    sourceTitle: "Ian Eagleson — Continuities and innovation in Luo song style: creating the Benga Beat in Kenya 1960 to 1995, African Music",
+    sourceUrl: "https://journal.ru.ac.za/index.php/africanmusic/article/view/1888/version/1750"
+  },
+  {
+    id: "cameroon-makossa-bikutsi",
+    matchTerms: ["makossa", "bikutsi"],
+    territory: "Cameroon",
+    genreLane: "Makossa / Bikutsi",
+    context: "Makossa and Bikutsi are documented within Cameroonian popular music histories. Confirm language, regional identity and the specific tradition with local expertise before proposing a campaign test.",
+    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+  },
+  {
+    id: "north-africa-rai",
+    matchTerms: ["rai"],
+    territory: "North Africa, with particular attention to Algeria",
+    genreLane: "Rai",
+    context: "Rai is documented as a North African popular music tradition. The broad regional label is not a substitute for country, language and cultural review; verify local context before selecting an activation.",
+    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+  },
+  {
+    id: "zimbabwe-chimurenga",
+    matchTerms: ["chimurenga"],
+    territory: "Zimbabwe",
+    genreLane: "Chimurenga",
+    context: "Chimurenga is documented as a Zimbabwean popular music tradition. Treat it as a specific cultural lineage rather than a generic southern African sound; language and local review remain essential.",
+    sourceTitle: "John Collins — The early history of West African highlife music, Cambridge University Press",
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+  },
+  {
     id: "tanzania-bongo-flava",
     matchTerms: ["bongo flava", "bongo flavour", "fleva"],
     territory: "Tanzania",
