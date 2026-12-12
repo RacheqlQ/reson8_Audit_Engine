@@ -302,6 +302,11 @@ function stripMismatchedMeasuredNumericClaims(value: unknown, sonicDna: Record<s
       if (lufs === false) return false;
       const loudnessRange = matches(/\b(?:loudness range|LRA)\s*(?:of|:|is)?\s*(-?\d+(?:\.\d+)?)\s*LU\b/i, sonicDna?.loudnessRangeLu, 0.051);
       if (loudnessRange === false) return false;
+      // LUFS and loudness range describe programme loudness and macro-dynamics;
+      // neither measurement establishes spectral balance or compression quality.
+      const unsupportedLoudnessInference =
+        /\\b(?:integrated loudness|loudness range|LRA)\\b[^.!?]{0,160}\\b(?:suggest(?:s|ing)?|indicat(?:es|ing)|demonstrat(?:es|ing)|proves?)\\b[^.!?]{0,100}\\b(?:compression|frequency balance|frequency spectrum)\\b/i.test(sentence);
+      if (unsupportedLoudnessInference) return false;
       const truePeakClaim = /\btrue peak\b/i.test(sentence);
       const rmsClaim = /\bRMS\b|\brms level\b/i.test(sentence);
       const dbfs = sentence.match(/(?<![\w.])(-?\d+(?:\.\d+)?)\s*dBFS\b/i);
