@@ -82,6 +82,7 @@ describe("Phillo evidence guardrails", () => {
     );
     expect(sanitized.productionArrangementGuidance).not.toMatch(/balanced compression|frequency spectrum/i);
     expect(sanitized.productionArrangementGuidance).toMatch(/limiting thresholds/i);
+    expect(sanitized.productionArrangementGuidance).not.toMatch(/low-end energy distribution.*spectral centroid/i);
   });
 
   it("preserves unscored human listening prompts when evidence sanitization removes commercial claims", () => {
