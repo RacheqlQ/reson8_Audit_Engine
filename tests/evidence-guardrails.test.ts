@@ -319,6 +319,23 @@ describe("Phillo evidence guardrails", () => {
     expect(JSON.stringify(result)).not.toMatch(/loudness optimisation|increase loudness|1\.9 kHz.*bright|makes the recording bright|spectrum brighter/i);
   });
 
+  it("does not infer frequency balance or compression from loudness measurements", () => {
+    const assessment = {
+      ...baseAssessment,
+      productionArrangementGuidance: "Integrated loudness of -11.37 LUFS and a 5.08 LU LUFS dynamic range suggest balanced compression across the frequency spectrum.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      loudnessLufs: -11.37,
+      loudnessRangeLu: 5.08,
+      dynamicRangeDb: 15.38,
+    });
+    expect(result.productionArrangementGuidance).toContain(
+      "Integrated loudness and loudness range describe programme level and loudness variation",
+    );
+    expect(result.productionArrangementGuidance).not.toMatch(/balanced compression|frequency spectrum/i);
+  });
+
   it("flags a mono master as a delivery compatibility risk", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
       provenance: "uploaded_audio_master",
