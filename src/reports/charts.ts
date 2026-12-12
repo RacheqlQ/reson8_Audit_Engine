@@ -43,17 +43,18 @@ export function compactChartItemSummary(value:string,maxLength=58):string{
  let shortened=first.slice(0,limit);
  const boundary=shortened.lastIndexOf(" ");
  if(boundary>=Math.floor(limit*.6))shortened=shortened.slice(0,boundary);
- return shortened.trim();
+ return shortened.trimEnd()+"…";
 }
 export function buildStrengthRiskChartRows(strengths:string[],risks:string[],maxDetailsPerGroup=10):ChartRow[]{
  const limit=Math.max(0,Math.floor(maxDetailsPerGroup));
+ const visibleStrengths=strengths.slice(0,limit);
+ const visibleRisks=risks.slice(0,limit);
  return [
-  // Counts always represent the complete reconciled source lists. Only the
-  // explanatory detail rows are capped to protect the fixed report layout.
-  {label:"Strengths",value:strengths.length},
-  {label:"Risks",value:risks.length},
-  ...strengths.slice(0,limit).map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"strength" as const})),
-  ...risks.slice(0,limit).map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"risk" as const})),
+  // Bar counts equal the visible, individually named detail rows below.
+  {label:"Strength items shown",value:visibleStrengths.length},
+  {label:"Risk items shown",value:visibleRisks.length},
+  ...visibleStrengths.map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"strength" as const})),
+  ...visibleRisks.map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"risk" as const})),
  ];
 }
 export function strengthRiskItemsForColumn(rows:ChartRow[],group:"strength"|"risk"):ChartRow[]{
