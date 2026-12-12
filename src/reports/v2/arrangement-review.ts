@@ -34,9 +34,10 @@ export function applyHumanArrangementReview(
     const endSeconds = item.endSeconds ?? item.endSec ?? item.end;
     if (!finite(startSeconds) || !finite(endSeconds)) return { ...item };
 
-    const correction = review.corrections
-      .map(record)
-      .find(candidate => finite(candidate.startSeconds) && finite(candidate.endSeconds) &&
+    const corrections = review.corrections as unknown[];
+    const correction = corrections
+      .map((candidate: unknown) => record(candidate))
+      .find((candidate: UnknownRecord) => finite(candidate.startSeconds) && finite(candidate.endSeconds) &&
         Math.abs(Number(candidate.startSeconds) - startSeconds) <= boundaryToleranceSeconds &&
         Math.abs(Number(candidate.endSeconds) - endSeconds) <= boundaryToleranceSeconds &&
         (!nonEmpty(candidate.expectedRole) ||
