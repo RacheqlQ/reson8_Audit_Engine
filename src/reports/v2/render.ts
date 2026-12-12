@@ -3185,7 +3185,7 @@ function drawSnapshot(page:PDFPage,data:ReportV2Data,fonts:Fonts,input:AuditRepo
  const rows:Array<[string,string,string,string]>=[
   ["Track length",duration===null?noMasterLabel:Math.floor(duration/60)+" min "+Math.round(duration%60)+" sec","Format",hasMasterAudio&&typeof sonic.channels==="number"?(sonic.channels===2?"Stereo":sonic.channels===1?"Mono":sonic.channels+" channels"):noMasterLabel],
   ["Vocals",vocalStatus,"Vocal-like activity",presence===null?noMasterLabel:presence.toFixed(1)+"%"],
-  ["Sections",hasMasterAudio?(humanReviewedCount?sections.length+" blocks · "+humanReviewedCount+" human-reviewed":sections.length+" inferred"):noMasterLabel,"Transition cues",hasMasterAudio?transitions.length+" mapped":noMasterLabel]
+  ["Sections",hasMasterAudio?(sections.filter(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED").length?sections.length+" blocks · "+sections.filter(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED").length+" human-reviewed":sections.length+" inferred"):noMasterLabel,"Transition cues",hasMasterAudio?transitions.length+" mapped":noMasterLabel]
  ];
  const panelHeight=SNAPSHOT_OVERVIEW_HEIGHT,panelTop=y-8,bottom=panelTop-panelHeight;
  page.drawRectangle({x:M,y:bottom,width:W-2*M,height:panelHeight,color:C.white,borderColor:C.line,borderWidth:.7});
