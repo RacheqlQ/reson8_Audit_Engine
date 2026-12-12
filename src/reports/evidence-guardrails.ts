@@ -415,6 +415,8 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
             "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
             "No platform genre consensus is established while Page 2 records genre as unavailable.");
+        result = result.replace(/[^.!?]*\bgenre(?: classification| tag)?[^.!?]*\b(?:confirmed|confidence|consensus|matched|verified)\b[^.!?]*[.!?]?/gi,
+          "The source-returned genre tag is a discovery cue; cross-platform genre consensus is not established.");
       }
       return result;
     }
