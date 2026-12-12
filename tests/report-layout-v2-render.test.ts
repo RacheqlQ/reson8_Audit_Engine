@@ -3011,6 +3011,7 @@ describe("full-report cross-page consistency regressions", () => {
 
   it("uses the detected arrangement labels in human-listening instructions instead of generic sections", () => {
     const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = undefined;
     input.sonicDna.vocalArrangementAnalysis = {
       arrangementAnalysis: {
         status: "PROVISIONAL",
