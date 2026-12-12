@@ -80,10 +80,15 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   if (!validCalendarDate(date) || !attributed) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
   }
-  // Preserve a valid, attributed single-source date for transparent reporting.
-  // It remains UNVERIFIED until the field itself is independently reconciled.
-  if (!independentlyReconciled) {
-    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date, source };
+  // A valid date with explicit field-level source attribution is determined
+  // for reporting and lifecycle framing. Its single-source provenance remains
+  // visible; this does not imply independent corroboration.
+  const releaseDateConflicts = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ].some((value) => record(value).field === "releaseDate");
+  if (releaseDateConflicts) {
+    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date, source: "Conflicting source records" };
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);
