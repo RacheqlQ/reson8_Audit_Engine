@@ -24,6 +24,8 @@ export interface MetadataReconciliation {
   conflicts: readonly MetadataConflict[];
   /** Release-edition differences that do not imply different recordings. */
   releaseContextDifferences: readonly MetadataConflict[];
+  /** Exact field values returned by each contributing metadata source. */
+  fieldSources: Readonly<Record<string, readonly { provider: string; value: string }[]>>;
 }
 
 const PROVIDERS = ["spotify", "musicbrainz", "tidal", "apple_music", "deezer", "youtube_music", "audiomack", "audd", "id3"] as const;
@@ -88,6 +90,7 @@ export function reconcileMetadata(
   const releaseContextFields: Array<"album" | "upc" | "label" | "releaseDate"> = [];
   const conflicts: MetadataConflict[] = [];
   const releaseContextDifferences: MetadataConflict[] = [];
+  const fieldSources: Record<string, Array<{ provider: string; value: string }>> = {};
 
   for (const field of FIELDS) {
     const claims = PROVIDERS
@@ -102,6 +105,12 @@ export function reconcileMetadata(
         Boolean(claim.value),
       );
 
+    if (claims.length) {
+      fieldSources[field] = claims.map((claim) => ({
+        provider: claim.provider,
+        value: clean(providerMetadata(input, claim.provider)?.[field]) ?? claim.value,
+      }));
+    }
     const uniqueValues = [...new Set(claims.map((claim) => claim.value))];
 
     if (uniqueValues.length >= 2) {
@@ -148,5 +157,8 @@ export function reconcileMetadata(
       ...difference,
       values: Object.freeze([...difference.values]),
     }))),
+    fieldSources: Object.freeze(Object.fromEntries(Object.entries(fieldSources).map(([field, sources]) => [
+      field, Object.freeze(sources.map((source) => Object.freeze({ ...source }))),
+    ]))),
   });
 }
