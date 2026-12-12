@@ -1733,7 +1733,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   render("THREATS","T",threats),
  ];
 }
-export function buildCommercialStrategyLines(input: AuditReportInput): string[] {
+export function buildCommercialStrategyLines(input: AuditReportInput, includeLaneSummary = true): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
  if(!Object.keys(strategy).length){
   return hasVerifiedCommercialMetrics(rec(input.evidence))
@@ -1793,7 +1793,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
  }).filter(Boolean);
  const lines=[
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
-  commercialLaneSummary,
+  ...(includeLaneSummary?[commercialLaneSummary]:[]),
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
   territoryLine+" "+playlistLine,
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
@@ -2410,7 +2410,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    buildReleaseFramingLine(input),
    "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input),lifecycle=buildArIntelligence(input).marketingContext.lifecycle;const rawItems=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),220),input)).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const items=filterReleasePrioritiesForLifecycle(rawItems,lifecycle).map(v=>completeCardCopy(v,160));if(lifecycle==="POST_RELEASE"&&!items.length)items.push("Complete human listening, resolve release-version and rights checks, then prepare approved catalogue-reactivation assets.");if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
    "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
-   ...buildCommercialStrategyLines(input)
+   ...buildMarketStrategyAnswerLines(input).slice(0,1),
+   ...buildCommercialStrategyLines(input,false)
   ]},
  ];
  if(tier==="full"){
