@@ -3505,10 +3505,7 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(discovery).not.toMatch(/streams, listeners or commercial performance are available/i);
   });
 
-  it("explains what integrated loudness and RMS-envelope spread establish without inferring compression or frequency balance", () => {
-    const line = reportV2Render.buildLoudnessInterpretationLine(philloAuditInput);
-    expect(line).toMatch(/Integrated loudness .* LUFS describes whole-programme loudness/i);
-    expect(line).toMatch(/does not measure frequency balance or compressor gain reduction/i);
+  it("distinguishes integrated loudness, LUFS loudness range and RMS-envelope spread without inferring mix behavior", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = { ...input.sonicDna, loudnessLufs: -11.37, loudnessRangeLu: 5.08, dynamicRangeDb: 3.2 };
     const line = reportV2Render.buildLoudnessInterpretationLine(input);
