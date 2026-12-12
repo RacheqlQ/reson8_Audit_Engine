@@ -2168,7 +2168,8 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis),page=rec(input.vocalAndSectionPageData);
  const suppliedReview=rec(page.humanArrangementReview);
- const review=Object.keys(suppliedReview).length?suppliedReview:humanArrangementReviewForAudit(input.auditId);
+ const evidence=rec(input.evidence);
+ const review=Object.keys(suppliedReview).length?suppliedReview:humanArrangementReviewForAudit(input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")));
  return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...page,
   ...(review?{humanArrangementReview:review}:{})};
 }
