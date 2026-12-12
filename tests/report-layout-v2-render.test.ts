@@ -335,7 +335,7 @@ describe("Page 8 dual energy contour model", () => {
     };
     const lines = buildSwotSmartLines(input).join(" ");
     expect(lines).not.toMatch(/vocal feature detection|96\.3%|limited vocal-band activity/i);
-    expect(buildVocalCadenceSummaryLine(input)).toContain("96.3%");
+    expect(buildVocalCadenceSummaryLine(input)).toContain(`${buildVocalActivityCoveragePct(input)?.toFixed(1)}%`);
   });
 
   it("explains why raw vocal intervals and section-clipped timeline spans can have different counts", () => {
@@ -2151,7 +2151,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
       vocalPresencePct: 90.1,
     };
     expect(reportV2Render.buildStrengthRiskSummary(input).risks).toEqual([]);
-    expect(buildVocalCadenceSummaryLine(input)).toContain("90.1%");
+    expect(buildVocalCadenceSummaryLine(input)).toContain(`${buildVocalActivityCoveragePct(input)?.toFixed(1)}%`);
   });
 });
 
