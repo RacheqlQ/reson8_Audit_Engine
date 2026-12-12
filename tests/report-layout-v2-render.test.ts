@@ -3546,7 +3546,7 @@ describe("human-reviewed arrangement role overrides", () => {
     expect(page8.summary).toMatch(/human listening review/i);
     const swot = reportV2Render.buildStrengthRiskSummary(input);
     expect(swot.strengths.join(" ")).toMatch(/human listening review confirms the ending Final Chorus → Outro.*2:39–3:12/i);
-    expect(swot.risks.join(" ")).toMatch(/full-mix vocal-range activity is detected.*human-vocal identity.*unconfirmed/i);
+    expect(swot.risks.join(" ")).not.toMatch(/vocal-range activity|human-vocal identity/i);
     expect(swot.strengths.join(" ")).not.toMatch(/matched across Apple Music and ID3/i);
     const swotLines = reportV2Render.buildSwotSmartLines(input).join(" ");
     expect(swotLines).toMatch(/Album\/version discrepancy remains unresolved/i);
