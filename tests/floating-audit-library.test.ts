@@ -59,7 +59,7 @@ describe("brain-centred audit history", () => {
   it("renders recent records as selectable neural nodes and keeps older records reachable", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(script).toContain('className = "history-node"');
-    expect(script).toContain("data-orbit-index");
+    expect(script).toContain("dataset.orbitIndex");
     expect(script).toContain("historyOverflow");
     expect(script).toContain("MAX_ORBIT_NODES");
     expect(script).not.toContain("reportAccessToken");
