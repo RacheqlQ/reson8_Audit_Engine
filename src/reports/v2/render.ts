@@ -1833,7 +1833,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // A submitted DSP URL is direct evidence that the recording is already
  // distributed. Do not let an incomplete marketing-context object turn that
  // into pre-release instructions.
- const hasDspLink=Boolean(str(evidence.dspLink,str(evidence.dspUrl,str(evidence.spotifyUrl,""))).trim());
+ const hasDspLink=hasSubmittedDspDestination(evidence);
  const lifecycle=hasDspLink?"POST_RELEASE":marketing.lifecycle;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
  const lifecycleAlignedGap=safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
