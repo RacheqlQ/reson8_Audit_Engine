@@ -202,7 +202,7 @@ describe("parseMarketTelemetry", () => {
     const csv = [
       "pocket_id,territory,city,metric,value,period_start,period_end,source,observed_at,sample_size",
       'ng-afrofusion-reference-v1,Nigeria,"Lagos, Mainland",listeners,100,2026-11-01,2026-11-07,manual,2026-11-07,250',
-    ].join("\\n");
+    ].join("\n");
     const result = parseMarketTelemetry(csv, "csv");
     expect(result.rejectedRows).toBe(0);
     expect(result.observations[0]).toMatchObject({
@@ -215,7 +215,7 @@ describe("parseMarketTelemetry", () => {
   });
 
   it("rejects malformed CSV and unsupported JSON shapes without fabricating observations", () => {
-    expect(parseMarketTelemetry('pocket_id,territory\\n"unfinished,Nigeria', "csv").observations).toEqual([]);
+    expect(parseMarketTelemetry('pocket_id,territory\n"unfinished,Nigeria', "csv").observations).toEqual([]);
     expect(parseMarketTelemetry('{"results":[]}', "json")).toMatchObject({
       observations: [],
       errors: ["JSON telemetry must be an array or an object with an observations array."],
