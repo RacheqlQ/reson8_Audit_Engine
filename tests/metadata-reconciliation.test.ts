@@ -64,7 +64,7 @@ describe("Metadata reconciliation", () => {
     expect(result.fieldSources).toMatchObject({
       title: [{ provider: "musicbrainz", value: "Free Mind" }, { provider: "tidal", value: "Free Mind" }],
       artist: [{ provider: "musicbrainz", value: "Tems" }, { provider: "tidal", value: "Tems" }],
-      isrc: [{ provider: "musicbrainz", value: "NGABC2000001" }, { provider: "tidal", value: "NGABC2000001" }],
+      isrc: [{ provider: "musicbrainz", value: "NGABC2000001" }, { provider: "tidal", value: "NG-ABC-20-00001" }],
     });
   });
 
