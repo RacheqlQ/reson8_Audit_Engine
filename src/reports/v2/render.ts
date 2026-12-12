@@ -2241,7 +2241,15 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
     :sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
-  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
+  const fieldProviders=arr(fieldSources[key]).map(value=>str(value,"").toLowerCase()).filter(Boolean);
+  const fieldValues=claims.map(item=>str(item.value,"").trim().toLowerCase().replace(/\\s+/g," "));
+  const hasFieldLevelMatch=!conflict&&!releaseDifference&&new Set(fieldProviders).size>=2
+    &&new Set(claims.map(item=>str(item.provider,"").toLowerCase())).size>=2
+    &&new Set(fieldValues).size===1;
+  const hasSourceValue=(typeof raw==="string"&&raw.trim().length>0)||(Array.isArray(raw)&&raw.length>0);
+  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant"
+    :hasFieldLevelMatch?"Cross-checked"
+    :hasSourceValue&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
  });}
 function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fonts):number{
