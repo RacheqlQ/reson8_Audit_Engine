@@ -1457,6 +1457,7 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
+describe("execution timeline chart phases", () => {
   it("uses three distinct evidence-gated phases in the execution timeline chart", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = {
