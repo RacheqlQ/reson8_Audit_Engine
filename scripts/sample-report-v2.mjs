@@ -34,6 +34,7 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+phillo.sonicDna={...phillo.sonicDna,vocalFeatures:{...phillo.sonicDna.vocalFeatures,energyOverTimeMethod:"SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"}};
 // Preserve the stored Phillo section boundaries and apply only the user's
 // timestamped human correction to the final role (Verse 5 -> Outro).
 const philloDuration=192.0370068027211;
@@ -282,7 +283,7 @@ if(!page2.includes("Apple Music + ID3 (variant reported)")||!page2.includes("ID3
 if(/(?:reconciled|confirmed|matched)\\s+(?:across|by)\\s+Apple Music and ID3/i.test(philloFullText))throw new Error("Phillo report still overstates title or release-date cross-source confirmation.");
 if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
-if(!page8.includes("PROPOSED ARRANGEMENT & ENERGY CONTOUR")||!page8.includes("SECTION FLOW")||!page8.includes("02 PROPOSED EDITORIAL ARC")||!page8.includes("Violet terrain is a section-level editorial target"))throw new Error("Phillo Page 8 must visibly render both the measured blue master contour and the proposed violet editorial contour.");
+if(!page8.includes("PROPOSED ARRANGEMENT & ENERGY CONTOUR")||!page8.includes("SECTION FLOW")||!page8.includes("02 PROPOSED EDITORIAL ARC")||!page8.includes("Violet terrain is a separate section-level editorial target"))throw new Error("Phillo Page 8 must visibly render both the measured blue master contour and the proposed violet editorial contour.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE")||!page9.includes("DSP PLAYLIST ARCHETYPES TO INVESTIGATE"))throw new Error("Page 9 is missing its post-release strategy heading or playlist archetype research section.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
