@@ -2085,10 +2085,16 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  }
  return parts.length?parts.join(" "):"Arrangement observations were not measured from an uploaded master.";
 }
-export function buildArrangementReferenceLine(input:AuditReportInput):string{
+function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<Record<string,unknown>>;transitions:Array<Record<string,unknown>>}{
+ const audio=rec(input.sonicDna),evidence=rec(input.evidence);
+ const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
  const source=mergedVocalArrangementSource(input);
- const sections=getReportableArrangementSequence(arrangementSectionsFrom(source));
- const transitions=buildArIntelligence(input).vocalCadence.detectedTransitions;
+ const sections=hasMasterAudio?getReportableArrangementSequence(arrangementSectionsFrom(source)):[];
+ const transitions=hasMasterAudio&&sections.length?normalizeTransitions(arrangementTransitionsFrom(source),sections):[];
+ return {sections,transitions};
+}
+export function buildArrangementReferenceLine(input:AuditReportInput):string{
+ const {sections,transitions}=buildPage3ArrangementEvidence(input);
  const sectionCopy=sections.length
   ?"Provisional section labels are shown on page 3"
   :"No reportable section sequence cleared the evidence threshold on page 3";
@@ -2099,19 +2105,20 @@ export function buildArrangementReferenceLine(input:AuditReportInput):string{
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
+ const page3Transitions=buildPage3ArrangementEvidence(input).transitions;
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  if(humanReviewConfirmed)
   checks.push("human-vocal presence is confirmed by user review. Review the detected phrases on page 3 for timing, lead/backing placement and lyric alignment; performer identity and singer count remain unassessed.");
  else if(signal.vocalActivityIntervals.length)
   checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
- const reportableSections=getReportableArrangementSequence(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
+ const reportableSections=buildPage3ArrangementEvidence(input).sections;
  const sectionGuide=reportableSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
- if(reportableSections.length&&signal.detectedTransitions.length)
+ if(reportableSections.length&&page3Transitions.length)
   checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
  else if(reportableSections.length)
   checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
- else if(signal.detectedTransitions.length)
+ else if(page3Transitions.length)
   checks.push("Review the transition cues on page 3; no reportable section sequence cleared the evidence threshold. Map the arrangement by listening to the full master.");
  else
   checks.push("No reportable section sequence or transition cues are available; map the arrangement by listening to the full master.");
