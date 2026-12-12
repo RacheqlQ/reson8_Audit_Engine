@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; reviewSource?: string; reviewNote?: string; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -115,7 +115,7 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       reason: nonEmpty(item.reason) ?? "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
       status: nonEmpty(item.status) ?? "PROVISIONAL",
-      ...(item.abstained === true ? { abstained: true } : {}),
+      ...(item.abstained === true ? { abstained: true } : {}),\n      ...(nonEmpty(item.reviewSource) ? { reviewSource: item.reviewSource } : {}),\n      ...(nonEmpty(item.reviewNote) ? { reviewNote: item.reviewNote } : {}),
     });
   }
   return result;
