@@ -117,16 +117,18 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  const record=rec(value),arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
  if(!canonical.length)return arr(record.inferredSections);
  const normalized=canonical.map((value,index)=>{
-  const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
+  const section=rec(value),humanReviewed=section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW";
+  const abstained=!humanReviewed&&(section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED");
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
    endSeconds:section.endSeconds??section.endSec,
-   provisional:true,
-   ruleFired:str(section.ruleFired,"ENERGY_FIRST_SECTION_ANALYSIS"),
-   reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
+   provisional:!humanReviewed,
+   ruleFired:str(section.ruleFired,humanReviewed?"HUMAN_LISTENING_REVIEW":"ENERGY_FIRST_SECTION_ANALYSIS"),
+   reason:str(section.reason,humanReviewed?"Section role confirmed by human listening review; not independently established by DSP.":abstained?"Energy-first analyzer abstained on this section.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
    confidence:finite(section.confidence)?section.confidence:0.25,
-   status:abstained?"ABSTAINED":"PROVISIONAL",
+   status:humanReviewed?"CONFIRMED":abstained?"ABSTAINED":"PROVISIONAL",
+   ...(humanReviewed?{humanReviewed:true,labelProvenance:"HUMAN_LISTENING_REVIEW"}:{}),
   };
  });
  const canonicalStatus=String(arrangement.status??"").toUpperCase();
@@ -271,10 +273,12 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  .map((item,index)=>{
   // Preserve measured boundaries, but never promote a sub-threshold role
   // hypothesis into a named song-form claim in the report.
-  const abstained= item.abstained===true ||
+  const humanReviewed=item.humanReviewed===true||item.labelProvenance==="HUMAN_LISTENING_REVIEW";
+  const abstained=!humanReviewed&&(item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.63);
-  return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
+   (finite(item.confidence)&&Number(item.confidence)<0.63));
+  return humanReviewed?{...item,provisional:false,status:"CONFIRMED",abstained:false}
+   :abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
  });
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
