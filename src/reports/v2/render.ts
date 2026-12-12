@@ -1458,7 +1458,11 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const rows=buildIdentityReconciliationRows(input);
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
- if(!unresolved.length)return summary;
+ const titleCrossChecked=rows.find(row=>row.field==="Track")?.status==="Cross-checked";
+ const releaseDateCrossChecked=rows.find(row=>row.field==="Release date")?.status==="DETERMINED";
+ const hasUnsupportedCrossSourceClaim=/\b(?:reconciled|matched|confirmed)\b[^.!?]{0,100}\b(?:across|between)\b[^.!?]{0,80}\b(?:Apple Music|ID3|audio file tags)\b/i.test(summary)
+  &&!(titleCrossChecked&&releaseDateCrossChecked);
+ if(!unresolved.length&&!hasUnsupportedCrossSourceClaim)return summary;
  const albumUnresolved=unresolved.some(row=>row.field==="Album");
  const releaseUnresolved=unresolved.some(row=>row.field==="Release date");
  const recordingCodeUnresolved=unresolved.some(row=>row.field==="Recording code");
@@ -1471,7 +1475,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  if(recordingCodeUnresolved||releaseCodeUnresolved)unsafeFieldClaims.push(/\b(?:recording code|release code|ISRC|UPC|identifier)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:recording code|release code|ISRC|UPC|identifier)\b/i);
  if(labelUnresolved)unsafeFieldClaims.push(/\blabel\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\blabel\b/i);
  if(artistTrackUnresolved)unsafeFieldClaims.push(/\b(?:artist|track)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:artist|track)\b/i);
- const unsafe=(sentence:string)=>/\bfully identified\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
+ const unsafe=(sentence:string)=>(hasUnsupportedCrossSourceClaim&&/\b(?:reconciled|matched|confirmed)\b[^.!?]{0,100}\b(?:across|between)\b[^.!?]{0,80}\b(?:Apple Music|ID3|audio file tags)\b/i.test(sentence))||/\bfully identified\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)&&unresolved.length>0||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
  return retained || "Recording identity needs a final check: confirm the artist, track, release date and identifiers against authoritative release records before approving metadata or campaign copy.";
 }
@@ -2251,8 +2255,11 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
    :fieldSources.length===1?providerLabel(str(fieldSources[0]?.provider,""))
    :(conflict||releaseDifference)&&arr(e.metadataSourcesChecked).length>1?"Multiple sources checked":sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
-  const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
-  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
+  const fieldCrossChecked=arr(reconciliation.reconciledFields).includes(key)&&fieldSources.length>=2;
+  const status=conflict?"Conflict":releaseDifference?"Release variant"
+   :fieldCrossChecked?(key==="releaseDate"?"DETERMINED":"Cross-checked")
+   :(fieldStatus.startsWith("Available")||fieldStatus==="Cross-checked")&&source!=="unavailable"?"Source-returned"
+   :identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
  });}
 function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fonts):number{
