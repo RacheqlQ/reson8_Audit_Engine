@@ -2735,6 +2735,12 @@ describe("comparable-lane genre evidence guard", () => {
         artist: "Artist",
         title: "Track",
         genre: "Soul",
+        sourceProviders: ["apple_music", "id3"],
+        fieldProvenance: { genre: "apple_music" },
+        metadataSources: [
+          { provider: "apple_music", genre: "Soul" },
+          { provider: "id3", genre: "Soul" },
+        ],
         reconciliation: { reconciledFields: ["genre"] },
       },
       sonicDna: {},
