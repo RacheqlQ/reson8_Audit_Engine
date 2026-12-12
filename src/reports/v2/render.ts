@@ -1694,6 +1694,9 @@ export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
   formatAssessmentAnswer(input,6,"Campaign strategy",170),
   formatAssessmentAnswer(input,7,"Next market decision",170),
  ].filter((line):line is string=>Boolean(line));
+ const audienceLine=buildMandatoryArAnswerLines(input)[4];
+ const audienceIndex=lines.findIndex(line=>line.startsWith("Audience and territory:"));
+ if(audienceLine&&audienceIndex>=0)lines[audienceIndex]="Audience and territory: "+audienceLine.replace(/^5\. Audience\/territory:\s*/,"");
  const positioning=rec(rec(input.assessment).aAndRPositioning);
  const primary=str(positioning.primaryLane,"").trim();
  const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean)
