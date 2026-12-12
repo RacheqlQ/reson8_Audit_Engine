@@ -2487,6 +2487,18 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
   days6190:"Pre-release · days 61–90"
  };
 }
+export function buildLoudnessInterpretationLine(input:AuditReportInput):string{
+ const audio=rec(input.sonicDna),parts:string[]=[];
+ if(finite(audio.loudnessLufs))
+  parts.push("Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
+ if(finite(audio.dynamicRangeDb))
+  parts.push("RMS-envelope spread "+Number(audio.dynamicRangeDb).toFixed(2)+" dB is an internal level-variation proxy, not EBU Loudness Range or mastering dynamic range.");
+ if(finite(audio.truePeakDbfs))
+  parts.push("True peak "+Number(audio.truePeakDbfs).toFixed(2)+" dBFS describes peak level; confirm delivery headroom against the distributor and destination format.");
+ parts.push("Assess frequency balance with spectral review and listening; assess compression with gain-reduction or dynamics measurements, not integrated loudness alone.");
+ return parts.join(" ");
+}
+
 export function buildSignalMeasurementTimestampLine(input: AuditReportInput): string {
  const contract = rec(input.realMasterContract);
  const measurements = Array.isArray(contract.directSignalMeasurements) ? contract.directSignalMeasurements : [];
@@ -2605,7 +2617,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
-    paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
+    paragraph("Production and arrangement guidance",[a.productionArrangementGuidance,buildLoudnessInterpretationLine(input)].filter(Boolean).join(" ")),
     paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input),"No reliable structural signal analysis was available."),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
     list("Human listening checks",buildHumanListeningChecks(input))
