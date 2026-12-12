@@ -298,6 +298,105 @@ export function parseMarketObservations(
   });
 }
 
+
+export interface MarketTelemetryParseResult {
+  observations: MarketObservation[];
+  rejectedRows: number;
+  errors: string[];
+}
+
+const MARKET_METRICS = new Set<MarketMetric>([
+  "streams", "listeners", "saves", "playlist_adds", "shazam",
+  "creator_uses", "completion_rate", "skip_rate",
+]);
+
+function normalizeTelemetryRecord(value: unknown): MarketObservation | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const text = (key: string, alternate?: string): string | undefined => {
+    const item = row[key] ?? (alternate ? row[alternate] : undefined);
+    return typeof item === "string" ? item.trim() : undefined;
+  };
+  const number = (key: string): number | undefined => {
+    const item = row[key];
+    if (typeof item === "number" && Number.isFinite(item)) return item;
+    if (typeof item === "string" && item.trim() !== "" && Number.isFinite(Number(item))) return Number(item);
+    return undefined;
+  };
+  const metric = text("metric") as MarketMetric | undefined;
+  const observation: MarketObservation = {
+    pocketId: text("pocketId", "pocket_id") ?? "",
+    territory: text("territory", "region") ?? "",
+    city: text("city"),
+    metric: metric ?? "listeners",
+    value: number("value") ?? Number.NaN,
+    periodStart: text("periodStart", "period_start") ?? "",
+    periodEnd: text("periodEnd", "period_end") ?? "",
+    source: text("source") ?? "user_supplied_telemetry",
+    sourceRecordId: text("sourceRecordId", "source_record_id"),
+    observedAt: text("observedAt", "observed_at") ?? text("periodEnd", "period_end") ?? "",
+    sampleSize: number("sampleSize") ?? number("sample_size"),
+  };
+  return MARKET_METRICS.has(observation.metric) && validObservation(observation)
+    ? observation : null;
+}
+
+/** Parse user-supplied JSON arrays/objects or RFC4180-style CSV snapshots without network access. */
+export function parseMarketTelemetry(
+  input: string,
+  format: "csv" | "json",
+): MarketTelemetryParseResult {
+  const errors: string[] = [];
+  let records: unknown[] = [];
+  if (format === "json") {
+    try {
+      const parsed: unknown = JSON.parse(input);
+      if (Array.isArray(parsed)) records = parsed;
+      else if (parsed && typeof parsed === "object" &&
+        Array.isArray((parsed as { observations?: unknown }).observations)) {
+        records = (parsed as { observations: unknown[] }).observations;
+      } else errors.push("JSON telemetry must be an array or an object with an observations array.");
+    } catch {
+      errors.push("The supplied JSON telemetry could not be parsed.");
+    }
+  } else {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let field = "";
+    let quoted = false;
+    for (let index = 0; index < input.length; index += 1) {
+      const character = input[index]!;
+      if (character === '"') {
+        if (quoted && input[index + 1] === '"') { field += '"'; index += 1; }
+        else quoted = !quoted;
+      } else if (character === "," && !quoted) {
+        row.push(field); field = "";
+      } else if ((character === "\n" || character === "\r") && !quoted) {
+        if (character === "\r" && input[index + 1] === "\n") index += 1;
+        row.push(field); rows.push(row); row = []; field = "";
+      } else field += character;
+    }
+    if (quoted) errors.push("CSV contains an unterminated quoted field.");
+    else {
+      if (field.length || row.length) { row.push(field); rows.push(row); }
+      const headers = (rows.shift() ?? []).map((header) => header.trim());
+      if (!headers.length) errors.push("CSV telemetry is missing its header row.");
+      else records = rows.filter((values) => values.some((value) => value.trim() !== ""))
+        .map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
+    }
+  }
+
+  const observations: MarketObservation[] = [];
+  let rejectedRows = 0;
+  for (const record of records) {
+    const normalized = normalizeTelemetryRecord(record);
+    if (normalized) observations.push(normalized);
+    else rejectedRows += 1;
+  }
+  if (rejectedRows) errors.push(`${rejectedRows} telemetry row(s) were rejected because required fields or values were invalid.`);
+  return { observations, rejectedRows, errors };
+}
+
 interface ObservationGroup {
   pocketId: string;
   territory: string;
