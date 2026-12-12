@@ -2821,6 +2821,14 @@ describe("reader-facing report copy boundaries", () => {
       .toBe("Audience demand and commercial performance are not supported by the supplied evidence; do not use them to justify spend.");
   });
 
+  it("separates YouTube publishing, YouTube Studio scheduling and YouTube for Artists resources", () => {
+    const copy = readerFacingCopy("Schedule releases on YouTube for Artists and Instagram Reels.");
+    expect(copy).toMatch(/publish videos on YouTube/i);
+    expect(copy).toMatch(/YouTube Studio/i);
+    expect(copy).toMatch(/YouTube for Artists resources/i);
+    expect(copy).not.toMatch(/schedule releases on YouTube for Artists/i);
+  });
+
   it("uses a plain listening-guide label instead of an internal signal status", () => {
     expect(readerFacingCopy("INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: Intro, Verse, Chorus."))
       .toBe("Listening guide: Normalized macro arrangement: Intro, Verse, Chorus.");
