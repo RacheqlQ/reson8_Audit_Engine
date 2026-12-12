@@ -43,7 +43,7 @@ export function compactChartItemSummary(value:string,maxLength=58):string{
  let shortened=first.slice(0,limit);
  const boundary=shortened.lastIndexOf(" ");
  if(boundary>=Math.floor(limit*.6))shortened=shortened.slice(0,boundary);
- return shortened.trim()+"…";
+ return shortened.trim()+"...";
 }
 export function buildStrengthRiskChartRows(strengths:string[],risks:string[],maxDetailsPerGroup=10):ChartRow[]{
  const limit=Math.max(0,Math.floor(maxDetailsPerGroup));
@@ -481,7 +481,7 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
    const summary=item.summary??compactChartItemSummary(item.label);
    const detailLines=wrap(summary,f,5.8,colW-20).slice(0,2);
    for(const detailLine of detailLines){
-    text(p,"• "+detailLine,x+9,detailY,f,5.8,C.muted);
+    text(p,"- "+detailLine,x+9,detailY,f,5.8,C.muted);
     detailY-=8;
    }
    detailY-=3;
