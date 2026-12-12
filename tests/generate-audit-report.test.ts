@@ -55,7 +55,6 @@ describe("A4 report layout and fixture coverage",()=>{
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).toContain("The chorus lacks a clear lift into the refrain.");
   expect(report).toContain("Publishing splits remain undocumented and require rights-holder confirmation.");
-  expect(report).toContain("Album/version discrepancy remains unresolved");
   expect(report).not.toMatch(/Album\/version discrepancy remains unresolved/i);
   expect(report).not.toMatch(/ISRC is not supplied|Territory audience data is unavailable|Commercial marketability cannot be scored/);
  });
