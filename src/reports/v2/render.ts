@@ -2008,15 +2008,21 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
  }).join(" ").trim();
 }
 
-export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
+export export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
- const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
- if(checked)return "";
  const isrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
  const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc);
- return validIsrc
-  ?"No MusicBrainz lookup result was recorded for the available ISRC."
-  :"MusicBrainz ISRC lookup was not attempted because no valid recording code (ISRC) was supplied or identified.";
+ const lookup=rec(evidence.musicBrainzLookup??evidence.musicBrainzIsrcLookup);
+ const status=str(lookup.status,str(evidence.musicBrainzLookupStatus,"")).toLowerCase().replace(/[ -]+/g,"_");
+ if(!validIsrc)return "MusicBrainz ISRC lookup not attempted: no valid recording code (ISRC) was supplied or identified.";
+ if(["not_configured","unavailable","failed","error","rate_limited"].includes(status)
+  ||arr(evidence.metadataSourcesUnavailable).some(value=>/music\s*brainz/i.test(str(rec(value).provider,""))))
+  return "MusicBrainz lookup unavailable for the supplied ISRC; no absence or catalogue-wide non-existence can be inferred.";
+ if(["not_found","no_match","not_found_confirmed"].includes(status))
+  return "MusicBrainz lookup completed for the supplied ISRC; no matching recording was returned for this query. This is not proof of absence from other catalogues.";
+ const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
+ if(checked)return "MusicBrainz was checked for the supplied ISRC, but no explicit match or no-match result was recorded; absence is not confirmed.";
+ return "MusicBrainz lookup not attempted: the provider was not among the sources checked.";
 }
 
 export function buildDiscoveryContextLine(input:AuditReportInput):string{
