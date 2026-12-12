@@ -1705,7 +1705,7 @@ export function buildMarketStrategyAnswerLines(input:AuditReportInput):string[]{
  const primary=str(positioning.primaryLane,"").trim();
  const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean)
   .filter(value=>value.toLowerCase()!==primary.toLowerCase()).slice(0,3);
- const sourceGenre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+ const sourceGenre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.value!=="Unavailable"&&Boolean(row.value.trim())&&Boolean(row.source.trim())&&!/^(?:unavailable|not supplied)$/i.test(row.source)&&!["Conflict","Unavailable","Not supplied"].includes(row.status));
  let constellation:string;
  if(primary){
   const sourceGenreCaveat=sourceGenre?.value&&sourceGenre.value.toLowerCase()===primary.toLowerCase()
