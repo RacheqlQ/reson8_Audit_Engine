@@ -743,6 +743,13 @@ html.ui-cursor-pressed .ui-cursor-ring {
 /* Keep the responsive history page content attached to its navigation rail. */
 @media (max-width: 900px) {
   .library-page .app-shell {
+    grid-template-rows: max-content auto;
     align-content: start;
+    min-height: 0;
+  }
+
+  .library-page .rail {
+    height: auto;
+    min-height: 0;
   }
 }
