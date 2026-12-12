@@ -954,7 +954,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?(summaryRecommendations.length?summaryRecommendations.join(" "):"The editorial target preserves measured section-level balance where no role-specific adjustment is supported."):summaryRecommendations.length?"No violet target is drawn because a valid measured section-level contour could not be established. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy contour can be established from the available section and master-energy evidence.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain is a separate section-level editorial target, not inferred from RMS alone. It is constructed by interpolating measured section-mean energy across canonical section boundaries; only supported role-based adjustments alter that baseline"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?(summaryRecommendations.length?summaryRecommendations.join(" "):"The editorial target preserves measured section-level balance where no role-specific adjustment is supported."):summaryRecommendations.length?"No violet target is drawn because a valid measured section-level contour could not be established. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy contour can be established from the available section and master-energy evidence.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -1254,8 +1254,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  provenanceLines.forEach((line,index)=>page.drawText(line,{x,y:provenanceY-index*provenanceLineGap,size:4.8,font:fonts.italic,color:C.muted}));
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
  const targetExplanation=model.suggested.available
-  ?"02 Violet terrain is a role-aware editorial energy target, not a new audio render."
-  :"02 No violet target is drawn because the measured section evidence does not support a defensible role-aware adjustment.";
+  ?"02 Violet terrain is a section-level editorial target, not a new audio render. It interpolates measured section means and applies only supported role-specific adjustments."
+  :"02 No violet target is drawn because timestamped measured master energy or a valid section sequence is unavailable.";
  const explainer="HOW TO READ THIS VIEW · 01 Blue terrain tracks the uploaded master’s measured relative RMS energy over time. "+targetExplanation+" 03 Gold markers show stronger measured energy carry-through between sections; this is not listener retention. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
  const explainerLines=wrap(explainer,fonts.regular,5.8,width);
  const explainerY=provenanceY-provenanceLines.length*provenanceLineGap-8,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
@@ -2063,22 +2063,11 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
  const source={...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
- const review=rec(rec(input.evidence).humanListeningReview);
- const decisions=arr(review.decisions).map(value=>rec(value)).filter((value):value is Record<string,unknown>=>!!value);
- const sourceSections=arrangementSectionsFrom(source);
- if(!sourceSections.length||!decisions.length)return source;
- const corrected=sourceSections.map(value=>{
-  const section=rec(value),start=section.startSeconds??section.startSec??section.start;
-  if(!finite(start))return value;
-  const decision=decisions.filter(item=>item.category==="section"&&item.decision==="correct"
-    &&finite(item.timeSeconds)&&Math.abs(Number(item.timeSeconds)-Number(start))<=1.5
-    &&typeof item.correctedLabel==="string"&&item.correctedLabel.trim())
-   .sort((left,right)=>Math.abs(Number(left.timeSeconds)-Number(start))-Math.abs(Number(right.timeSeconds)-Number(start)))[0];
-  return decision?{...section,label:String(decision.correctedLabel).trim(),humanReviewed:true,labelProvenance:"HUMAN_LISTENING_REVIEW"}:section;
- });
- // Publish the corrected sequence through the common source consumed by Page 3,
- // Page 8, transition cues and arrangement narrative; boundaries remain intact.
- return {...source,inferredSections:corrected,arrangementAnalysis:{...rec(source.arrangementAnalysis),sections:corrected}};
+ // Reuse the adapter's canonical section projection so Page 3, Page 4, Page 7,
+ // Page 8 and Page 10 share identical labels, boundaries and human-review provenance.
+ const sections=adaptReportV2(input).structure;
+ if(!sections?.length)return source;
+ return {...source,inferredSections:sections,arrangementAnalysis:{...rec(source.arrangementAnalysis),sections}};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
