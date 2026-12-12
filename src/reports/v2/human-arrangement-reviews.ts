@@ -3,6 +3,7 @@
  * These are editorial review records, never DSP classifications.
  */
 export type HumanArrangementReview = {
+  auditId?: string;
   source: "USER_REVIEW";
   status: "CONFIRMED";
   scope: "terminal_sections";
@@ -34,5 +35,6 @@ const reviews: Record<string, HumanArrangementReview> = {
 };
 
 export function humanArrangementReviewForAudit(auditId: string): HumanArrangementReview | null {
-  return reviews[auditId] ?? null;
+  const review=reviews[auditId];
+  return review?{...review,auditId}:null;
 }
