@@ -43,6 +43,32 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[3]?.value).toContain("Do not allocate paid regional spend from sonic fit alone");
   });
 
+  it("offers a source-curated South African hypothesis from an explicit Amapiano genre context without claiming demand", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["Amapiano"] },
+      marketObservations: [],
+    });
+    expect(blocks[1]?.value).toContain("CONDITIONAL TERRITORY HYPOTHESES");
+    expect(blocks[1]?.value).toContain("South Africa");
+    expect(blocks[1]?.value).toContain("not a demand ranking");
+    expect(blocks[1]?.value).toContain("University of Pretoria");
+    expect(blocks[1]?.marketVisuals).toEqual([]);
+  });
+
+  it("uses the supplied release date to contextualise a first-week release without treating missing telemetry as weak demand", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, releaseDate: "2026-12-11" },
+      marketObservations: [],
+    });
+    expect(blocks[1]?.value).toContain("RELEASE MATURITY: EARLY RELEASE WINDOW");
+    expect(blocks[1]?.value).toContain("1 day since the supplied release date");
+    expect(blocks[1]?.value).toContain("not evidence of weak demand");
+  });
+
   it("places the dedicated outlook inside the existing six-page sample and eleven-page full reports", async () => {
     expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain(
       "Predictive A&R & Regional Micro-Trend Outlook",
