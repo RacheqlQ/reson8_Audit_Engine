@@ -359,7 +359,7 @@ interface ObservationGroup {
 }
 
 function observationGroupKey(group: ObservationGroup): string {
-  return [group.pocketId, group.territory, group.city ?? "", group.metric].join("\\u001f");
+  return [group.pocketId, group.territory, group.city ?? "", group.metric].join("\u001f");
 }
 
 function groupKey(observation: MarketObservation): string {
