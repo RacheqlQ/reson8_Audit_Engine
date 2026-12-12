@@ -1630,6 +1630,19 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     answer=candidates.join("; ")+". "+answer;
    }
   }
+  if(index===3){
+   const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
+   const genreTag=str(rec(input.evidence).genre,genreRow?.value??"the source-returned genre tag");
+   const qualifier=genreRow?.status==="Cross-checked"?"cross-source genre":"single-source genre";
+   const arrangementSource=mergedVocalArrangementSource(input);
+   const ending=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)).slice(-2);
+   const endingLabel=ending.length===2?ending.map(section=>String(section.label??"section")).join(" → "):"section close";
+   const humanReviewed=ending.at(-1)?.status==="HUMAN_REVIEWED";
+   answer="Positioning: "+genreTag+" is a "+qualifier+" cue, not a market claim. Lead with a listener-approved hook and the "+(humanReviewed?"human-reviewed ":"")+endingLabel+" close; test adjacent Afro-R&B through curator research.";
+  }
+  if(index===4){
+   answer="Audience hypotheses—not listener analytics: contemporary Afro Soul listeners; adjacent Afro-R&B listeners; existing artist-owned followers. Validate with platform-native reports; no territory or demographic profile is established.";
+  }
   if(index===1){
    const arrangementSource=mergedVocalArrangementSource(input);
    const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
@@ -1640,7 +1653,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
-  const limit=index===1?180:index===5?92:86;
+  const limit=index===1?180:index===3?170:index===4?170:index===5?92:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
  });
