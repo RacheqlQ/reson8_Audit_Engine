@@ -264,6 +264,7 @@ describe("Page 8 dual energy contour model", () => {
 
     const data = adaptReportV2(input);
     const model = reportV2Render.buildPage8EnergyContourModel(input, data);
+    const page3 = reportV2Render.buildPage3ArrangementEvidence(input);
     const ending = data.structure?.slice(-2) ?? [];
     const transitions = normalizeTransitions([], normalizeArrangementSections(data.structure ?? []));
 
@@ -279,6 +280,13 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections.at(-1)?.startSeconds).toBe(179.397);
     expect(model.suggested.sections.at(-1)?.endSeconds).toBe(192.037);
     expect(transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      status: "HUMAN_REVIEWED",
+      ruleFired: "USER_LISTENING_REVIEW",
+    });
+    expect(page3.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(page3.transitions.at(-1)).toMatchObject({
       fromLabel: "Final Chorus",
       toLabel: "Outro",
       status: "HUMAN_REVIEWED",
@@ -304,6 +312,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).toMatch(/editorial target/i);
     expect(model.summary).toMatch(/Violet terrain.*editorial target/i);
     expect(model.summary).not.toMatch(/Violet terrain.*measured/i);
+    expect(model.summary).toMatch(/no exact artist\/title arrangement-library match was available/i);
   });
 
   it("places dense section labels inside chart bounds without row collisions", () => {
