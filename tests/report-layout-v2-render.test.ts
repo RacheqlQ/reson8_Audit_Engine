@@ -3242,6 +3242,11 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
   it("prefers the canonical vocal arrangement over conflicting frame-level inferred sections", () => {
     const input = {
       evidence: {},
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Verse 3", startSeconds: 180, endSeconds: 192.037, confidence: 0.8, status: "PROVISIONAL", ruleFired: "FRAME_ROLE", reason: "Frame-level compatibility label." },
+        ],
+      },
       sonicDna: {
         vocalFeatures: {
           arrangementAnalysis: {
@@ -3252,14 +3257,16 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
             ],
             transitions: [],
           },
-          inferredSections: [
-            { label: "Verse 3", startSeconds: 179.39736961451248, endSeconds: 192.037, confidence: 0.8, status: "PROVISIONAL", ruleFired: "FRAME_ROLE", reason: "Frame-level compatibility label." },
-          ],
         },
       },
     } as any;
     const adapted = adaptReportV2(input);
-    expect(adapted.structure?.map(section => section.label)).toEqual(["Chorus 2", "Final Chorus", "Verse 5"]);
+    expect(adapted.structure?.map(section => section.label)).toEqual(["Chorus 2", "Final Chorus", "Verse 1"]);
+    expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [131.4249433106576, 159.2888888888889],
+      [159.2888888888889, 179.39736961451248],
+      [179.39736961451248, 192.037],
+    ]);
   });
 
   it("applies the Phillo listening-review record only to the matching production master", () => {
