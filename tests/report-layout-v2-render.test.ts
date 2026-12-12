@@ -2130,6 +2130,29 @@ describe("v2 report structure and release framing regressions", () => {
     expect(full).not.toContain("Tempo and energy spectrum");
   });
 
+  it("gives each post-release phase a distinct objective and deliverable", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"],
+      releaseContextDifferences: [{ field: "album", values: ["EP", "Album"] }],
+    };
+    input.generatedAt = "2026-11-21T00:00:00.000Z";
+    const day30 = reportV2Render.buildDays30Plan(input);
+    const day60 = buildDays3160Plan(input);
+    const day90 = reportV2Render.buildDays6190Plan(input);
+    expect(day30).toMatch(/Days 1–30.*identity and rights closure/i);
+    expect(day30).toMatch(/source-linked metadata log.*rights\/ownership checklist.*owner register/i);
+    expect(day60).toMatch(/Days 31–60.*research and asset preparation/i);
+    expect(day60).toMatch(/five named playlist\/press targets/i);
+    expect(day60).not.toMatch(/submit.*while.*gate remains open/i);
+    expect(day90).toMatch(/Days 61–90.*go\/no-go and evidence review/i);
+    expect(day90).toMatch(/signed go\/no-go record/i);
+    expect(new Set([day30, day60, day90]).size).toBe(3);
+  });
+
   it("always supplies a post-release Days 61-90 plan when the assessment omits it", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
@@ -2138,14 +2161,12 @@ describe("v2 report structure and release framing regressions", () => {
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
     const plan = reportV2Render.buildDays6190Plan(input);
-    expect(plan).toMatch(/post-release/i);
-    expect(plan).toMatch(/curator|playlist/i);
-    expect(plan).toMatch(/creator|UGC/i);
-    expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
-    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
-    expect(plan).not.toMatch(/performance review|compare.*baseline/i);
-    expect(plan).not.toMatch(/not supplied/i);
+    expect(plan).toMatch(/post-release days 61–90/i);
+    expect(plan).toMatch(/go\/no-go and evidence review/i);
+    expect(plan).toMatch(/signed go\/no-go record/i);
+    expect(plan).toMatch(/final metadata\/rights pack.*outreach log.*source-attributed review/i);
+    expect(plan).toMatch(/do not estimate streams, reach or revenue/i);
+    expect(plan).not.toMatch(/repeat.*hold condition/i);
   });
 
   it("marks a source-attributed valid release date as determined and post-release", () => {
@@ -2283,10 +2304,10 @@ describe("post-release campaign framing", () => {
     const labels = reportV2Render.buildReleaseCampaignLabels(input);
     expect(labels.preRelease).toMatch(/historical; already passed/i);
     expect(labels.releaseWindow).toMatch(/historical; already passed/i);
-    expect(labels.postRelease).toMatch(/post-release growth/i);
-    expect(labels.first30).toMatch(/post-release/i);
-    expect(labels.days3160).toMatch(/post-release/i);
-    expect(labels.days6190).toMatch(/post-release/i);
+    expect(labels.postRelease).toMatch(/post-release readiness.*identity and rights review required/i);
+    expect(labels.first30).toMatch(/days 1–30.*identity and rights closure/i);
+    expect(labels.days3160).toMatch(/days 31–60.*research and asset preparation/i);
+    expect(labels.days6190).toMatch(/days 61–90.*go\/no-go and evidence review/i);
   });
 });
 
