@@ -558,7 +558,7 @@ export function buildProposedArrangement(input:AuditReportInput,chartSeries?:Tim
  let energyMin=Infinity,energyMax=-Infinity;
  for(const point of energySeries){if(point.value<energyMin)energyMin=point.value;if(point.value>energyMax)energyMax=point.value;}
  if(!Number.isFinite(energyMin)||!Number.isFinite(energyMax)){energyMin=0;energyMax=0;}
- const vocal=rec(input.vocalAndSectionPageData??audio.vocalArrangementAnalysis),normalizedSections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),sections=hasUsableArrangementSequence(normalizedSections)?normalizedSections:[],arrangementLabels=sections.map(section=>String(section.label)),arrangementWeights=sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[],uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.uncertainActivityIntervals),sections,0.55):[];
+ const vocal=mergedVocalArrangementSource(input),normalizedSections=normalizeArrangementSections(arrangementSectionsFrom(vocal)),sections=normalizedSections.length>=2?normalizedSections:[],arrangementLabels=sections.map(section=>String(section.label)),arrangementWeights=sections.map(section=>Math.max(0,Number(section.endSeconds)-Number(section.startSeconds))),total=arrangementWeights.reduce((sum,value)=>sum+value,0),intervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.vocalActivityIntervals??vocal.vocalIntervals),sections,0.55):[],uncertainIntervals=hasMasterAudio?normalizeVocalPhrases(arr(vocal.uncertainActivityIntervals),sections,0.55):[];
  const tonal=rec(data.tonalResolution??input.tonalResolution??audio.tonalResolution??rec(audio.harmonicFeatures).tonalResolution);
  const mode=hasMasterAudio&&(tonal.mode==="major"||tonal.mode==="minor")?String(tonal.mode):"";
  const tonalContext=mode?mode+" tonal context (not an emotion classification)":"tonal centre not established";
@@ -778,7 +778,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   {field:"sonicDna.energySeries",value:audio.energySeries,method:audio.energySeriesMethod},
   {field:"sonicDna.loudnessTimeSeries",value:audio.loudnessTimeSeries,method:audio.loudnessTimeSeriesMethod}
  ];
- const selectedSource=hasSubmittedMasterAudio(evidence,audio)
+ const hasPersistedUploadedMasterProvenance=audio.provenance==="uploaded_audio_master"&&evidence.fixture!==true&&finite(audio.durationSeconds)&&Number(audio.durationSeconds)>0&&finite(audio.sampleRate)&&Number(audio.sampleRate)>0&&finite(audio.channels)&&Number(audio.channels)>0;
+ const selectedSource=(hasSubmittedMasterAudio(evidence,audio)||hasPersistedUploadedMasterProvenance)
   ?sourceCandidates.map(candidate=>({...candidate,points:arr(candidate.value).map(entry=>rec(entry))
     .filter(item=>finite(item.timeSeconds??item.time)&&finite(item.value??item.energy??item.loudness))
     .map(item=>({timeSeconds:Number(item.timeSeconds??item.time),value:Number(item.value??item.energy??item.loudness)}))}))
