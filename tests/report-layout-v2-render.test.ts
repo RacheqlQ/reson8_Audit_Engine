@@ -1177,7 +1177,7 @@ describe("tempo candidate confidence guard", () => {
     } as any;
     const album = reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album");
     expect(album?.status).toBe("Release variant");
-    expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Audio file tags: Hole-Hearted");
+    expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Embedded audio tags: Hole-Hearted");
   });
 
   it("distinguishes MusicBrainz lookup not attempted, unavailable and explicit no-match states", () => {
