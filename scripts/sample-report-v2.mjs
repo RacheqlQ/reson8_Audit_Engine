@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { generateAuditReportV2, getReportableArrangementSequence, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, normalizeVocalIntervals, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
@@ -320,13 +320,13 @@ const knownCopyDefects = [
  /release release details fields/i,
  /supported\\.5,/i,
  /Intra\\/Outro/i,
- /\\ba a\\b/i,
+ /\\b([A-Za-z]{3,})\\s+\\1\\b/i,
  /\\w\\.\\.\\.\\w/,
  /\\uFFFD/,
  /\\?/,
 ];
 for (const [reportName, reportPath] of visualAcceptanceReports) {
- const reportBytes = await (await import("node:fs/promises")).readFile(reportPath);
+ const reportBytes = await readFile(reportPath);
  const reportPdf = await PDFDocument.load(reportBytes);
  const reportText = execFileSync("pdftotext", ["-layout", reportPath, "-"], { encoding: "utf8" });
  for (const defect of knownCopyDefects) {
