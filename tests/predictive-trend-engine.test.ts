@@ -3,6 +3,7 @@ import {
   buildPredictiveTrendResult,
   calculateRegionalMarketMomentum,
   evaluateSonicPocketFit,
+  parseMarketObservations,
   type MarketObservation,
   type RegionalPocketProfile,
 } from "../src/intelligence/predictive-trend-engine.js";
@@ -83,6 +84,31 @@ describe("evaluateSonicPocketFit", () => {
 
   it("does not turn absent regional profiles into guessed regional classifications", () => {
     expect(evaluateSonicPocketFit({ tempoBpm: 104, rhythmicDensity: 0.72 }, [])).toEqual([]);
+  });
+});
+
+describe("parseMarketObservations", () => {
+  it("accepts JSON observation arrays and object envelopes", () => {
+    const row = observation(123, 0);
+    expect(parseMarketObservations(JSON.stringify({ observations: [row] }))).toEqual([row]);
+  });
+
+  it("accepts CSV with quoted fields and numeric columns", () => {
+    const csv = [
+      "pocket_id,territory,city,metric,value,period_start,period_end,source,observed_at,sample_size",
+      'ng-afrofusion-reference-v1,Nigeria,"Lagos, Nigeria",listeners,123,2026-11-01T00:00:00.000Z,2026-11-07T00:00:00.000Z,user_csv,2026-11-07T00:00:00.000Z,250',
+    ].join("\\n");
+    expect(parseMarketObservations(csv)[0]).toMatchObject({
+      pocketId: "ng-afrofusion-reference-v1",
+      city: "Lagos, Nigeria",
+      value: 123,
+      sampleSize: 250,
+    });
+  });
+
+  it("rejects malformed JSON and unsupported payload shapes", () => {
+    expect(() => parseMarketObservations("{broken")).toThrow("valid JSON");
+    expect(() => parseMarketObservations("123")).toThrow("CSV header");
   });
 });
 
