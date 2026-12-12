@@ -434,13 +434,16 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       : !fullyReconciled;
   };
   const safeCrossSourceWording = (text: string): string => {
-    let result = text
-      .replace(/\b(?:confirmed|matched|reconciled|corroborated)(?:\s*\(RECONCILED\))?\s+across\s+Apple Music and ID3(?:\s+metadata)?/gi,
-        "listed by Apple Music; ID3 was checked, but its field-level values are not retained here, so no cross-source match is established")
-      .replace(/\b(?:confirmed|matched|reconciled|corroborated)\s+by\s+Apple Music and ID3 providers/gi,
-        "returned by Apple Music; ID3 was checked, but its field-level value is not retained here, so no cross-source match is established");
-    if (result === text && isUnsupportedCrossSourceClaim(text)) {
-      return "Apple Music supplied the recorded metadata values; ID3 was checked, but its field-level values are not retained here, so cross-source matches are not established.";
+    let result = text;
+    if (isUnsupportedCrossSourceClaim(text)) {
+      result = text
+        .replace(/\b(?:confirmed|matched|reconciled|corroborated)(?:\s*\(RECONCILED\))?\s+across\s+Apple Music and ID3(?:\s+metadata)?/gi,
+          "listed by Apple Music; ID3 was checked, but its field-level values are not retained here, so no cross-source match is established")
+        .replace(/\b(?:confirmed|matched|reconciled|corroborated)\s+by\s+Apple Music and ID3 providers/gi,
+          "returned by Apple Music; ID3 was checked, but its field-level value is not retained here, so no cross-source match is established");
+      if (result === text) {
+        return "Apple Music supplied the recorded metadata values; ID3 was checked, but its field-level values are not retained here, so cross-source matches are not established.";
+      }
     }
     if (!fullyReconciled) {
       result = result.replace(/\b(?:a|the)\s+reconciled release\b/gi, "an Apple Music-listed release")
