@@ -611,7 +611,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
     :"Owner: campaign coordinator and designer/editor (TBD). Prepare an approval-ready EPK, one-sheet, visualizer and three captioned vertical edits; research five named playlist/press targets with curator, route and fit. Keep public activity and pitches on hold until identity, rights and master gates clear."},
    {label:"Days 61–90 · Go/no-go and follow-up",value:campaignReady
     ?"Owner: A&R lead and artist/management (TBD). Follow up only with named targets actually contacted; log responses and platform-supplied metrics with source, territory and reporting period; record the next-cycle decision."
-    :"Owner: A&R lead and artist/management (TBD). Close remaining blockers and sign a go/no-go decision. If cleared, log actual submissions and responses with source and date; if not, retain the hold. Do not estimate streams, reach or revenue."}
+    :"Owner: A&R lead and artist/management (TBD). Close remaining blockers and record a signed go/no-go decision. If cleared, log actual submissions and responses with source and date; if not, retain the hold. Do not estimate streams, reach or revenue."}
   ],shows:"Three distinct proposed phases with owners to appoint, deliverables and evidence gates; no action is presented as completed.",cantShow:"Calendar dates, completed delivery, confirmed placements or guaranteed commercial outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
