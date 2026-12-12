@@ -37,6 +37,11 @@ describe("Metadata reconciliation", () => {
       "isrc",
     ]);
     expect(result.conflicts).toEqual([]);
+    expect(result.fieldSources.title).toEqual([
+      { provider: "spotify", value: "Dock of the Bay" },
+      { provider: "tidal", value: "Dock of the Bay" },
+      { provider: "audd", value: "Dock of the Bay" },
+    ]);
   });
 
   it("reconciles MusicBrainz ISRC metadata with an independent DSP source", () => {
@@ -148,6 +153,10 @@ describe("Metadata reconciliation", () => {
       { field: "upc", values: ["111111111111", "222222222222"] },
       { field: "label", values: ["Original Label", "Deluxe Label"] },
       { field: "releaseDate", values: ["2024-01-01", "2025-02-01"] },
+    ]);
+    expect(result.fieldSources.album).toEqual([
+      { provider: "spotify", value: "Original Album" },
+      { provider: "tidal", value: "Deluxe Edition" },
     ]);
     expect(result.identity).toMatchObject({
       title: "Don't Stop", artist: "Example Artist", isrc: "USABC2400001", album: "Original Album",
