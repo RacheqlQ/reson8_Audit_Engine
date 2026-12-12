@@ -3234,3 +3234,72 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/transition cues are shown on page 3/i);
   });
 });
+
+
+describe("human-reviewed arrangement ending and complete Page 8 editorial target", () => {
+  it("uses the explicit human listening review for the Phillo ending and preserves its reviewed boundaries", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, fixture: false };
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      humanReviewedArrangement: {
+        source: "USER_LISTENING_REVIEW",
+        reviewedAt: "2026-12-12",
+        sections: [
+          { label: "Verse 2", startSeconds: 120, endSeconds: 159, provisional: true, ...testSectionEvidence },
+          { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 179, endSeconds: 192.048, provisional: true, ...testSectionEvidence },
+        ],
+      },
+    };
+    const adapted = adaptReportV2(input);
+    expect(adapted.structure?.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(adapted.structure?.slice(-2).map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [159, 179], [179, 192.048],
+    ]);
+    const guidance = buildArrangementGuidanceSummary(input);
+    expect(guidance).toContain("Final Chorus");
+    expect(guidance).toContain("Outro");
+    expect(guidance).not.toMatch(/Final Chorus, Verse 3|Verse 3, Outro/);
+  });
+
+  it("keeps a visible proposed target when a valid measured arrangement already satisfies the narrow role rules", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence = {
+      ...input.evidence,
+      fixture: false,
+      masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" },
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      provenance: "uploaded_audio_master",
+      durationSeconds: 32,
+      sampleRate: 48000,
+      channels: 2,
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 65 }, (_, index) => {
+        const timeSeconds = index * 0.5;
+        const levels = [-25, -21, -16, -22, -16, -24, -14, -27];
+        return { timeSeconds, value: levels[Math.min(7, Math.floor(timeSeconds / 4))]! };
+      }),
+    };
+    const labels = ["Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Bridge", "Final Chorus", "Outro"];
+    input.vocalAndSectionPageData = {
+      arrangementAnalysis: {
+        status: "INFERRED_PROVISIONAL",
+        sections: labels.map((label, index) => ({
+          label, startSeconds: index * 4, endSeconds: (index + 1) * 4,
+          provisional: true, ...testSectionEvidence,
+        })),
+        transitions: [],
+      },
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.points).not.toEqual(model.original.points.map(point => ({
+      progress: point.progress, energy: point.energy,
+    })));
+  });
+});
