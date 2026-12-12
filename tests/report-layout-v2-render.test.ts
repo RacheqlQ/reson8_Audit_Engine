@@ -3508,5 +3508,9 @@ describe("human-reviewed arrangement role overrides", () => {
     expect(swot.strengths.join(" ")).toMatch(/human listening review confirms the ending Final Chorus → Outro/i);
     expect(swot.risks.join(" ")).toMatch(/full-mix vocal-range activity is detected.*human-vocal identity.*unconfirmed/i);
     expect(swot.strengths.join(" ")).not.toMatch(/matched across Apple Music and ID3/i);
+    const swotLines = reportV2Render.buildSwotSmartLines(input).join(" ");
+    expect(swotLines).toMatch(/Album\/version discrepancy remains unresolved/i);
+    expect(swotLines).toMatch(/three real curator targets with recent repertoire fit and official submission routes/i);
+    expect(swotLines).toMatch(/Last\.fm community tags are unavailable in this audit/i);
   });
 });
