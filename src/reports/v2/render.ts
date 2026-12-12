@@ -2465,12 +2465,14 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const coverage=buildVocalActivityCoveragePct(input);
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
   .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value))).slice(0,2);
+ const clock=(seconds:number)=>{const whole=Math.max(0,Math.round(seconds));return Math.floor(whole/60)+":"+String(whole%60).padStart(2,"0");};
+ const durationSeconds=finite(audio.durationSeconds)?Number(audio.durationSeconds):null;
  const strengths:string[]=[];
  if(matchedFields.length>=2)strengths.push("Field-level catalogue matches: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are corroborated by independent source records.");
- if(!isSyntheticFixture&&hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null))
-  strengths.push("The uploaded 3:12 master supports direct signal review and timestamped arrangement listening; measurements remain descriptors, not a quality verdict.");
- if(reviewedOutro)
-  strengths.push("Human listening review confirms the ending Final Chorus → Outro; preserve the measured 2:39–3:12 sequence in the production brief.");
+ if(!isSyntheticFixture&&hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null)&&durationSeconds!==null&&durationSeconds>0)
+  strengths.push("The uploaded "+clock(durationSeconds)+" master supports direct signal review and timestamped arrangement listening; measurements remain descriptors, not a quality verdict.");
+ if(reviewedOutro&&finite(rec(reviewedOutro).startSeconds)&&finite(rec(reviewedOutro).endSeconds))
+  strengths.push("Human listening review confirms the ending Final Chorus → Outro; preserve the reviewed "+clock(Number(rec(reviewedOutro).startSeconds))+"–"+clock(Number(rec(reviewedOutro).endSeconds))+" section boundary in the production brief.");
  const risks:string[]=[];
  if(album&&["Conflict","Release variant","Version difference"].includes(album.status))
   risks.push("Album/version discrepancy: "+album.value+"; resolve the EP-versus-album mapping before catalogue pitching.");
