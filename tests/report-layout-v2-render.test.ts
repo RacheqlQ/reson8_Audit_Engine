@@ -501,7 +501,14 @@ describe("Page 8 dual energy contour model", () => {
 
   it("builds a distinct editorial contour from measured section balance when no role-specific adjustment is supported", () => {
     const input = structuredClone(philloAuditInput) as any;
-    input.sonicDna = { ...input.sonicDna, durationSeconds: 40 };
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 40,
+      vocalArrangementAnalysis: {},
+      vocalFeatures: {},
+      structure: undefined,
+      sections: undefined,
+    };
     input.vocalAndSectionPageData = {
       energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
       energyOverTime: Array.from({ length: 81 }, (_, index) => ({
@@ -518,8 +525,12 @@ describe("Page 8 dual energy contour model", () => {
     };
 
     const model = reportV2Render.buildPage8EnergyContourModel(input);
+    const baselineInput = structuredClone(input);
+    baselineInput.vocalAndSectionPageData.inferredSections = [];
+    const measuredBaseline = reportV2Render.buildPage8EnergyContourModel(baselineInput).original.points;
 
     expect(model.original.available).toBe(true);
+    expect(model.original.points).toEqual(measuredBaseline);
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.points.map(point => point.energy)).not.toEqual(
@@ -669,38 +680,40 @@ describe("canonical arrangement evidence precedence", () => {
     expect(proposal.summary).not.toContain("Verse 4");
   });
 
-  it("applies a timestamped human listening correction to the shared arrangement and every dependent transition", () => {
+  it("applies the timestamped human-reviewed outro correction to the shared canonical arrangement and transitions", () => {
     const input = structuredClone(philloAuditInput) as any;
-    const duration = 192.048;
-    input.sonicDna = {
-      ...input.sonicDna,
-      durationSeconds: duration,
-      energyOverTime: Array.from({ length: 385 }, (_, index) => ({
-        timeSeconds: index * 0.5,
-        value: -30 + 5 * Math.sin(index / 9),
-      })),
-    };
+    const duration = 192.0370068027211;
+    const finalChorusStart = 159.2888888888889;
+    const outroStart = 179.39736961451248;
+    input.sonicDna = { ...input.sonicDna, durationSeconds: duration };
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 17.554285714285715 },
+      { label: "Verse 1", startSeconds: 17.554285714285715, endSeconds: 37.33768707482993 },
+      { label: "Verse 2", startSeconds: 37.33768707482993, endSeconds: 56.98176870748299 },
+      { label: "Chorus 1", startSeconds: 56.98176870748299, endSeconds: 76.20789115646258 },
+      { label: "Verse 3", startSeconds: 76.20789115646258, endSeconds: 95.43401360544217 },
+      { label: "Verse 4", startSeconds: 95.43401360544217, endSeconds: 131.4249433106576 },
+      { label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: finalChorusStart },
+      { label: "Final Chorus", startSeconds: finalChorusStart, endSeconds: outroStart },
+      { label: "Verse 5", startSeconds: outroStart, endSeconds: duration },
+    ].map((section, index) => ({ ...section, index: index + 1, provisional: true, ...testSectionEvidence }));
     input.vocalAndSectionPageData = {
-      inferredSections: [
-        { label: "Intro", startSeconds: 0, endSeconds: 18, provisional: true, ...testSectionEvidence },
-        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
-        { label: "Chorus 1", startSeconds: 57, endSeconds: 76, provisional: true, ...testSectionEvidence },
-        { label: "Verse 2", startSeconds: 76, endSeconds: 131, provisional: true, ...testSectionEvidence },
-        { label: "Chorus 2", startSeconds: 131, endSeconds: 159, provisional: true, ...testSectionEvidence },
-        { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
-        { label: "Verse 3", startSeconds: 179, endSeconds: duration, provisional: true, ...testSectionEvidence },
-      ],
+      arrangementAnalysis: { sections, transitions: [] },
+      inferredSections: sections,
       detectedTransitions: [],
     };
     input.evidence = {
       ...input.evidence,
       humanListeningReview: {
+        reviewer: "human_listener",
+        overallNotes: "Listening review confirms the closing section resolves as an outro.",
         decisions: [{
-          timeSeconds: 179,
+          timeSeconds: outroStart,
           category: "section",
           decision: "correct",
+          automatedLabel: "Verse 5",
           correctedLabel: "Outro",
-          note: "Human listening review confirms the closing section is an outro.",
+          note: "The final section is an outro, not another verse.",
         }],
       },
     };
@@ -711,7 +724,7 @@ describe("canonical arrangement evidence precedence", () => {
 
     expect(finalSections.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
     expect(finalSections[1]).toMatchObject({
-      startSeconds: 179,
+      startSeconds: outroStart,
       endSeconds: duration,
       humanReviewed: true,
       labelProvenance: "HUMAN_LISTENING_REVIEW",
@@ -719,14 +732,14 @@ describe("canonical arrangement evidence precedence", () => {
     expect(buildArrangementGuidanceSummary(input)).toContain("Final Chorus, Outro");
     expect(model.suggested.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
     expect(model.transitions.transitions.at(-1)).toMatchObject({
-      timestampSeconds: 179,
+      timestampSeconds: outroStart,
       fromLabel: "Final Chorus",
       toLabel: "Outro",
     });
     expect(reportV2Render.buildHumanListeningReviewLines(input).join(" ")).toContain(
       "Human review @ 02:59 - section: correct (Outro)",
     );
-  });
+  });;
 });
 
 describe("evidence-led proposed arrangement contour", () => {
