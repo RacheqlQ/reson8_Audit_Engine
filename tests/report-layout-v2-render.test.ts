@@ -1488,6 +1488,15 @@ describe("v2 evidence-led commercial strategy separation", () => {
 });
 
 describe("commercial strategy fallback", () => {
+  it("omits the repeated commercial lane line when Page 6 already renders its lane constellation", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const lines = buildCommercialStrategyLines(input, false);
+    expect(lines).toHaveLength(4);
+    expect(lines.join(" ")).not.toMatch(/Creative lane to research:/i);
+    expect(lines.join(" ")).toContain("Artist proposition");
+    expect(lines.join(" ")).toContain("Measurement plan");
+  });
+
   it("keeps the telemetry boundary visible when no structured commercial strategy was supplied", () => {
     const input = { evidence: {}, assessment: { commercialRead: { marketability: "undetermined" } } } as any;
     const lines = buildCommercialStrategyLines(input);
