@@ -375,7 +375,7 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  const fieldSource=text(fieldProvenance[field])?.toLowerCase()??"";
  const fieldSources=reconciliation.fieldSources&&typeof reconciliation.fieldSources==="object"?reconciliation.fieldSources as Record<string,unknown>:{};
  const fieldClaims=Array.isArray(fieldSources[field])?fieldSources[field] as Array<Record<string,unknown>>:[];
- const fieldMatchingProviders=new Set(fieldClaims.filter(claim=>text(claim.value)?.trim().toLowerCase()===value.trim().toLowerCase()).map(claim=>String(claim.provider??"").toLowerCase()).filter(Boolean));
+ const fieldMatchingProviders=new Set(fieldClaims.map(claim=>String(claim.provider??"").toLowerCase()).filter(Boolean));
  const sourceRecords=[...(Array.isArray(e.metadataSources)?e.metadataSources:[]),...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...sources]
   .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
  const aliases:Record<string,string[]>={artist:["artist","performer"],title:["title","trackTitle"],album:["album","releaseTitle"],genre:["genre","genres"],releaseDate:["releaseDate","release_date"],isrc:["isrc","recordingCode"],upc:["upc","ean"],label:["label","recordLabel"]};
