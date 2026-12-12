@@ -2107,7 +2107,9 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
+  const humanReviewed=sections.filter(section=>section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW").map(section=>String(section.label));
+  const provisional=sections.filter(section=>!(section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW")).map(section=>String(section.label));
+  parts.push((humanReviewed.length?"Human-reviewed arrangement labels: "+humanReviewed.join(", ")+". These reflect listening review, not independent DSP classification. ":"")+(provisional.length?"Provisional arrangement blocks: "+provisional.join(", ")+". ":"")+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Other role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -2123,13 +2125,14 @@ function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<R
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
+ const reviewed=sections.filter(section=>section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW").map(section=>String(section.label));
  const sectionCopy=sections.length
-  ?"Provisional section labels are shown on page 3"
+  ?(reviewed.length?"Human-reviewed section label(s): "+reviewed.join(", ")+". Other section labels remain provisional.":"Provisional section labels are shown on page 3")
   :"No reportable section sequence cleared the evidence threshold on page 3";
  const transitionCopy=transitions.length
   ?"transition cues are shown on page 3"
   :"no transition cues cleared the evidence threshold";
- return sectionCopy+"; "+transitionCopy+". Arrangement interpretation is summarized on page 7. This page focuses on vocal activity and human listening checks.";
+ return sectionCopy+"; "+transitionCopy+". Human-reviewed labels are listening-review decisions, not independent DSP classifications. Arrangement interpretation is summarized on page 7. This page focuses on vocal activity and human listening checks.";
 }
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
