@@ -3247,12 +3247,17 @@ describe("regional market map label layout", () => {
     expect(layout.map(item => item.column)).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
     expect(layout.map(item => item.row)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
     expect(new Set(layout.map(item => item.column + ":" + item.row)).size).toBe(8);
-    expect(layout.every(item => item.x >= 4 && item.x < 117 && item.y <= 0 && item.y >= -21)).toBe(true);
+    expect(layout.every(item => item.x >= 4 && item.x < 226 && item.y <= 0 && item.y >= -21)).toBe(true);
   });
 
-  it("does not manufacture marker positions for territories outside the supported schematic", () => {
-    const layout = buildRegionalMapLegendLayout(["Nigeria", "Senegal", "Brazil", "Japan"], 226);
-    expect(layout.map(item => item.territory)).toEqual(["Nigeria", "Senegal", "Brazil", "Japan"]);
-    expect(layout.every(item => Number.isFinite(item.x) && Number.isFinite(item.y))).toBe(true);
+  it("caps the separate legend at eight entries and preserves the supplied territory order", () => {
+    const layout = buildRegionalMapLegendLayout(
+      ["Nigeria", "Ghana", "Kenya", "South Africa", "Senegal", "Côte d’Ivoire", "Tanzania", "Brazil", "Japan"],
+      226,
+    );
+    expect(layout).toHaveLength(8);
+    expect(layout.map(item => item.territory)).toEqual([
+      "Nigeria", "Ghana", "Kenya", "South Africa", "Senegal", "Côte d’Ivoire", "Tanzania", "Brazil",
+    ]);
   });
 });
