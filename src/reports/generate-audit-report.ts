@@ -600,16 +600,19 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   // This is a proposed execution template, not a record of completed KPIs.
   // Keep its campaign milestone language aligned with the same evidence gates as the narrative plan.
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
-  const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+  const postRelease=intelligence.marketingContext.lifecycle==="POST_RELEASE";
+  const campaignReady=postRelease&&isPostReleaseCampaignReady(i);
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
-   {label:"Days 1–30",value:"Verify master, rights and identity"},
-   {label:"Days 31–60",value:campaignReady?"Prepare approved assets and delivery":"Close identity, rights and listening gates"},
-   {label:"Days 61–90",value:campaignReady?"Review evidence and decide next step":"Document go / hold decision; keep activation on hold"},
-   {label:"Release details parity",value:"Match populated identifiers across two source records."},
-   {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target."},
-   {label:"Campaign deliverables",value:campaignReady?"Log approved assets; do not presume completion.":"Keep cutdowns and publishing on hold until human review and rights approval."},
-   {label:"Partner outreach",value:campaignReady?"Record each pitch's source, date and response.":"Do not pitch curators until identity, genre and listening gates are cleared."}
-  ],shows:"Proposed milestones and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
+   {label:"Days 1–30 · Identity and rights",value:postRelease
+    ?"Owner: metadata/rights coordinator (TBD), with artist/management approval. Resolve the album/version discrepancy; retain field-level Apple Music and ID3 values; verify identifiers, master and rights. Evidence: source-linked metadata log and rights/ownership checklist."
+    :"Owner: artist/management and A&R lead (TBD). Confirm artist story, release plan, approved master, rights and delivery metadata. Evidence: signed readiness checklist and approved asset brief."},
+   {label:"Days 31–60 · Research and assets",value:campaignReady
+    ?"Owner: campaign coordinator and designer/editor (TBD). Prepare the approved EPK, one-sheet, visualizer and captioned vertical edits; submit only to researched named targets and log route, date and response."
+    :"Owner: campaign coordinator and designer/editor (TBD). Prepare an approval-ready EPK, one-sheet, visualizer and three captioned vertical edits; research five named playlist/press targets with curator, route and fit. Keep public activity and pitches on hold until identity, rights and master gates clear."},
+   {label:"Days 61–90 · Go/no-go and follow-up",value:campaignReady
+    ?"Owner: A&R lead and artist/management (TBD). Follow up only with named targets actually contacted; log responses and platform-supplied metrics with source, territory and reporting period; record the next-cycle decision."
+    :"Owner: A&R lead and artist/management (TBD). Close remaining blockers and sign a go/no-go decision. If cleared, log actual submissions and responses with source and date; if not, retain the hold. Do not estimate streams, reach or revenue."}
+  ],shows:"Three distinct proposed phases with owners to appoint, deliverables and evidence gates; no action is presented as completed.",cantShow:"Calendar dates, completed delivery, confirmed placements or guaranteed commercial outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
 }
