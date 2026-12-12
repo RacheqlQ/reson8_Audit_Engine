@@ -10,6 +10,7 @@ import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommer
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { buildPredictiveOutlookBlocks } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 
@@ -2358,7 +2359,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input)]},
+  {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:[...buildPredictiveOutlookBlocks(input),{label:"A&R DECISION CONTEXT",value:buildMandatoryArAnswerLines(input).join("\n"),provenance:"STRATEGIC RECOMMENDATION · grounded in the existing assessment"}]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
    ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
   ]},
@@ -3400,6 +3401,21 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     page.drawText(String(i+2).padStart(2,"0"),{x,y,size:6.8,font:fonts.bold,color:C.gold});
     drawWrapped(page,p.title,x+28,y,205,fonts.regular,6.6,C.ink,7.4);
    });
+  }else if(spec.kind==="predictive-outlook"){
+   let y=H-92;
+   for(const block of spec.blocks){
+    const height=card(page,M,y,W-2*M,block.label,[block.value],fonts,{
+     accent:block.label==="REGIONAL MARKET INTELLIGENCE"?C.teal:C.gold,
+     provenance:block.provenance,
+     compact:true,
+     bodyFontSize:6.1,
+     bodyLineHeight:7.1,
+     bodyGap:1.4
+    });
+    y-=height+5;
+   }
+   if(y<76)throw new Error("Predictive A&R outlook exceeds the existing report page allocation.");
+   chartCursor=y-12;
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
