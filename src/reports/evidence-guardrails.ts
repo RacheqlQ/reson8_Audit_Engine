@@ -527,6 +527,32 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   return value;
 }
 
+function sanitizeHumanReviewedArrangementClaims<T>(value:T,evidence?:Record<string,unknown>|null):T{
+ const review=evidence?.humanListeningReview&&typeof evidence.humanListeningReview==="object"&&!Array.isArray(evidence.humanListeningReview)
+  ?evidence.humanListeningReview as Record<string,unknown>:{};
+ const decisions=Array.isArray(review.decisions)?review.decisions.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))):[];
+ const accepted=decisions.filter(item=>{
+  const category=String(item.category??"").toLowerCase();
+  const decision=String(item.decision??item.action??"").toLowerCase();
+  return category==="section"&&["confirm","confirmed","correct","corrected","override"].includes(decision);
+ }).sort((a,b)=>Number(a.timeSeconds??0)-Number(b.timeSeconds??0));
+ const ending=accepted.slice(-2).map(item=>String(item.correctedLabel??item.automatedLabel??"").trim());
+ const reviewedFinalChorus=ending.length===2&&/final chorus/i.test(ending[0])&&/^outro$/i.test(ending[1]);
+ if(!reviewedFinalChorus)return value;
+ const rewrite=(item:unknown):unknown=>{
+  if(typeof item==="string"){
+   return item.replace(/Final Chorus\\s*(?:→|->|>|then|followed by|to)\\s*Verse\\s*\\d+/gi,
+    "Final Chorus → Outro (human listening review; not independently established by DSP)")
+    .replace(/final chorus\\s+(?:is followed by|followed by|then)\\s+verse\\s*\\d+/gi,
+    "Final Chorus → Outro (human listening review; not independently established by DSP)");
+  }
+  if(Array.isArray(item))return item.map(rewrite);
+  if(item&&typeof item==="object")return Object.fromEntries(Object.entries(item as Record<string,unknown>).map(([key,child])=>[key,rewrite(child)]));
+  return item;
+ };
+ return rewrite(value) as T;
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
@@ -564,6 +590,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
+  result = sanitizeHumanReviewedArrangementClaims(result, evidence);
   const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
     ?result.humanVocalReview as Record<string,unknown>:{};
   const humanVocalReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";
