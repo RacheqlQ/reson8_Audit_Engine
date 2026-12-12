@@ -231,6 +231,34 @@ describe("PDF text normalization regressions", () => {
 });
 
 describe("Page 8 dual energy contour model", () => {
+  it("uses a human-reviewed Phillo ending as the canonical sequence without attributing it to DSP", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna.vocalFeatures.arrangementReview = {
+      status: "CONFIRMED",
+      source: "USER_REVIEW",
+      reviewedAt: "2026-12-12T13:45:00.000Z",
+      note: "Terminal section role corrected by human listening review; DSP did not independently establish this role.",
+      sections: [
+        { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, status: "HUMAN_REVIEWED", provisional: true, ruleFired: "USER_LISTENING_REVIEW", reason: "Role confirmed by human listening review; not independently established by DSP." },
+        { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, status: "HUMAN_REVIEWED", provisional: true, ruleFired: "USER_LISTENING_REVIEW", reason: "Terminal role corrected by human listening review; not independently established by DSP." },
+      ],
+    };
+
+    const data = adaptReportV2(input);
+    const model = reportV2Render.buildPage8EnergyContourModel(input, data);
+    const ending = data.structure?.slice(-2) ?? [];
+
+    expect(ending.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(ending.map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [159.289, 179.397],
+      [179.397, 192.037],
+    ]);
+    expect(ending.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+    expect(model.suggested.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(model.suggested.sections.at(-1)?.startSeconds).toBe(179.397);
+    expect(model.suggested.sections.at(-1)?.endSeconds).toBe(192.037);
+  });
+
   it("builds a visible editorial target arc for the Phillo fixture while retaining its measured contour", () => {
     const input = structuredClone(philloAuditInput) as any;
     const model = reportV2Render.buildPage8EnergyContourModel(input);
