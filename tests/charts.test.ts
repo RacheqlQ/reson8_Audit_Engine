@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFPage } from "@cantoo/pdf-lib";
+import { normalizeChartText, PDFDocument, StandardFonts, rgb, type PDFPage } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildStrengthRiskChartRows, compactChartItemSummary, parseChartMetricValue, strengthRiskItemsForColumn, chartPanelStatus, chartPanelDisplayStatus, chartEvidenceIntegrityErrors, constellationLaneColor, chartPanelHeight, chartPanelLayoutErrors, chartPanelLayoutRects, chartShapeBoundsErrors, countEvidenceLayers, draw3DSolidBar, drawChartPanel, radarScoreDisplayValue, wrapChartSummary, type ChartKind, type ChartRow } from "../src/reports/charts.js";
 import { checkLayout, reconciledAssessmentItems } from "../src/reports/generate-audit-report.js";
@@ -410,5 +410,17 @@ describe("chart-wide label and caption collision acceptance", () => {
       const height = chartPanelHeight(kind, rows, 511);
       expect(chartPanelLayoutErrors(kind, rows, 42, 700, height, 511), kind).toEqual([]);
     }
+  });
+});
+
+
+describe("chart text glyph safety", () => {
+  it("normalizes unsupported symbols without inserting question-mark corruption", () => {
+    const copy = normalizeChartText("Amapiano → Kwaito; ≥3; Δ; Beyoncé; 東京");
+    expect(copy).toContain("Amapiano -> Kwaito");
+    expect(copy).toContain(">=3");
+    expect(copy).toContain("Δ");
+    expect(copy).toContain("Beyoncé");
+    expect(copy).not.toContain("?");
   });
 });
