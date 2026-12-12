@@ -697,7 +697,7 @@ describe("canonical arrangement evidence precedence", () => {
       humanListeningReview: {
         decisions: [{
           timeSeconds: 179,
-          category: "arrangement",
+          category: "section",
           decision: "correct",
           correctedLabel: "Outro",
           note: "Human listening review confirms the closing section is an outro.",
@@ -724,7 +724,7 @@ describe("canonical arrangement evidence precedence", () => {
       toLabel: "Outro",
     });
     expect(reportV2Render.buildHumanListeningReviewLines(input).join(" ")).toContain(
-      "Human review @ 02:59 - arrangement: correct (Outro)",
+      "Human review @ 02:59 - section: correct (Outro)",
     );
   });
 });
