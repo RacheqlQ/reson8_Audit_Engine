@@ -2301,7 +2301,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  return {strengths,risks};
 }
 export function formatPlaylistArchetypes(values:unknown[]):string{
- return values.map(value=>compact(str(value,""),70)).filter(Boolean).slice(0,3).join(" · ");
+ return values.map(value=>String(value??"").replace(/\s+/g," ").trim().slice(0,70)).filter(Boolean).slice(0,3).join(" · ");
 }
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
