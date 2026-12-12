@@ -4,6 +4,7 @@ import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, b
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
+import { sanitizePublicReportLine } from "../src/reports/v2/public-language.js";
 
 
 const testCueEvidence = {
@@ -1006,7 +1007,7 @@ describe("public report language sanitization", () => {
 
 
   it("routes YouTube publishing through YouTube Studio, not YouTube for Artists", () => {
-    expect(reportV2Render.sanitizePublicReportLine(
+    expect(sanitizePublicReportLine(
       "Schedule video releases on YouTube for Artists and Instagram Reels.",
     )).toBe(
       "Publish and schedule video content through YouTube Studio; use YouTube for Artists for artist-channel resources and analytics and Instagram Reels.",
