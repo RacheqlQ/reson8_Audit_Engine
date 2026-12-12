@@ -414,7 +414,8 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
         const disclosure = "Title and release-date source values are listed separately; a cross-source match is not asserted without field-level evidence.";
         result = result
           .replace(/[^.!?]*(?:title|release date)[^.!?]*(?:matched|reconciled|confirmed)[^.!?]*(?:Apple Music|ID3)[^.!?]*[.!?]?/gi, disclosure)
-          .replace(/[^.!?]*(?:Apple Music|ID3)[^.!?]*(?:title|release date)[^.!?]*(?:matched|reconciled|confirmed)[^.!?]*[.!?]?/gi, disclosure);
+          .replace(/[^.!?]*(?:Apple Music|ID3)[^.!?]*(?:title|release date)[^.!?]*(?:matched|reconciled|confirmed)[^.!?]*[.!?]?/gi, disclosure)
+          .replace(/[^.!?]*(?:Apple Music|ID3)[^.!?]*(?:confirm(?:ed)?|matched|reconciled|verified)[^.!?]*(?:title|release date)[^.!?]*[.!?]?/gi, disclosure);
       }
       if (!genreReconciled) {
         result = result
