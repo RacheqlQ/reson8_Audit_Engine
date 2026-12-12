@@ -2460,7 +2460,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
 }
 function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:string[];risks:string[]}{
  const rows=buildIdentityReconciliationRows(input);
- const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
+ const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&row.status==="Cross-checked");
  const album=rows.find(row=>row.field==="Album");
  const releaseDate=rows.find(row=>row.field==="Release date");
  const recordingCode=rows.find(row=>row.field==="Recording code");
