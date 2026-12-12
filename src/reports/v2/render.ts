@@ -1591,7 +1591,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const arrangementSource=mergedVocalArrangementSource(input);
    const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
-   if(recognizedCount){
+   if(hasUsableArrangementSequence(sections)&&recognizedCount){
     const unclassified=sections.length-recognizedCount;
     answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):"")+answer;
    }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
@@ -2052,7 +2052,7 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else if(signal.vocalActivityIntervals.length)
   checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
- const detectedLabels=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input))).map(section=>section.label).filter(Boolean);
+ const detectedLabels=arrangementSectionsFrom(mergedVocalArrangementSource(input)).map(value=>str(rec(value).label,"").trim()).filter(Boolean);
  const sectionGuide=detectedLabels.length?detectedLabels.join(", "):"the proposed section structure";
  if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
  else checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
@@ -2088,7 +2088,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
    ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const arrangementSource=mergedVocalArrangementSource(input);
- const detectedSections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)).map(section=>String(section.label??"").trim()).filter(Boolean);
+ const detectedSections=arrangementSectionsFrom(arrangementSource).map(value=>str(rec(value).label,"").trim()).filter(Boolean);
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
  let inserted=false;
