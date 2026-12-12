@@ -141,9 +141,10 @@ describe("track-specific A&R recommendations", () => {
         },
       },
     });
-    expect(blocks[3]?.value).toContain("FIRST-CHORUS SECTION MARKER: 24 seconds");
-    expect(blocks[3]?.value).toContain("short-form edit");
-    expect(blocks[3]?.value).toContain("human listener confirms the hook");
+    const recommendations = blocks.find((block) => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("FIRST-CHORUS SECTION MARKER: 24 seconds");
+    expect(recommendations).toContain("short-form edit");
+    expect(recommendations).toContain("human A&R listener must confirm the actual hook");
   });
 
   it("does not invent hook timing when no measured chorus entry is available", () => {
@@ -152,8 +153,9 @@ describe("track-specific A&R recommendations", () => {
       evidence: { fixture: false },
       sonicDna: { durationSeconds: 180, vocalFeatures: {}, rhythmFeatures: {}, energyOverTime: [] },
     });
-    expect(blocks[3]?.value).not.toContain("FIRST-CHORUS ENTRY:");
-    expect(blocks[3]?.value).toContain("exact timestamps");
+    const recommendations = blocks.find((block) => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).not.toContain("FIRST-CHORUS SECTION MARKER:");
+    expect(recommendations).toContain("exact timestamps");
   });
 });
 
