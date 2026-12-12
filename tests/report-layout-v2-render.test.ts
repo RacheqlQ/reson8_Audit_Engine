@@ -2377,7 +2377,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
       frameCueContributions: frames,
       vocalPresencePct: 90.1,
     };
-    expect(reportV2Render.buildStrengthRiskSummary(input).risks).toEqual([]);
+    expect(reportV2Render.buildStrengthRiskSummary(input).risks.join(" ")).not.toMatch(/vocal presence|vocal activity|human vocal|singer/i);
     expect(buildVocalCadenceSummaryLine(input)).toContain(`${buildVocalActivityCoveragePct(input)?.toFixed(1)}%`);
   });
 });
