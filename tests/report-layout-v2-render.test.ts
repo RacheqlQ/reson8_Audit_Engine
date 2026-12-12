@@ -2708,6 +2708,20 @@ describe("v2 provider-derived genre identity row", () => {
   });
 });
 
+describe("A&R positioning development brief", () => {
+ it("turns missing artist-market inputs into explicit research, pitch and asset deliverables", () => {
+  const input = structuredClone(philloAuditInput) as any;
+  const brief = reportV2Render.buildAandRDevelopmentBrief(input).join(" ");
+  expect(brief).toMatch(/artist proposition/i);
+  expect(brief).toMatch(/audience hypotheses/i);
+  expect(brief).toMatch(/playlist archetypes to investigate/i);
+  expect(brief).toMatch(/one-page EPK/i);
+  expect(brief).toMatch(/visual treatment/i);
+  expect(brief).toMatch(/human-listen/i);
+  expect(brief).not.toMatch(/confirmed audience demand/i);
+ });
+});
+
 describe("post-release 30/60/90-day execution phases", () => {
  it("assigns distinct deliverables, proposed owner roles and a decision gate to each phase", () => {
   const input = structuredClone(philloAuditInput) as any;
