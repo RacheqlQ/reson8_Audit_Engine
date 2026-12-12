@@ -3290,7 +3290,12 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
 
 describe("Phillo page-by-page evidence and execution corrections", () => {
   it("does not overstate Apple Music and ID3 identity matching on the cover", () => {
-    const nextStep = buildNextActionLine(philloAuditInput);
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment.releaseStrategy = {
+      ...(input.assessment.releaseStrategy ?? {}),
+      recommendation: "The track Phillo by Stunixx was released on 2025-08-24 and is confirmed (matched) across Apple Music and ID3 metadata.",
+    };
+    const nextStep = buildNextActionLine(input);
     expect(nextStep).not.toMatch(/confirmed\s*\(matched\)\s*across Apple Music and ID3/i);
     expect(nextStep).toMatch(/confirm the recording identifier|recording version|release-version mapping/i);
   });
@@ -3312,15 +3317,32 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
   });
 
   it("keeps SWOT items evidence-linked and removes unsupported Apple Music/ID3 match claims", () => {
-    const swot = buildSwotSmartLines(philloAuditInput).join(" ");
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment.strengths = [
+      "The release date (2025-08-24) and title are matched across Apple Music and ID3 metadata, providing a reliable release context for planning.",
+      "Catalogue identity: artist, track are matched to source records.",
+    ];
+    input.assessment.risks = [
+      "Vocal activity is undetermined due to signal-diagnostic limitations, creating uncertainty around lyrical content and vocal-centric promotion.",
+      "Rights and delivery readiness: check label or self-releasing imprint attribution against the live catalogue and distributor record.",
+    ];
+    const swot = buildSwotSmartLines(input).join(" ");
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
+    expect(swot).toMatch(/Apple Music returns artist, track and release-date metadata/i);
+    expect(swot).toMatch(/mixed-master vocal-range activity/i);
     expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
   });
 
   it("does not infer frequency balance or compression from integrated loudness and LRA", () => {
-    const guidance = (reportV2Render as any).buildProductionArrangementGuidance(philloAuditInput);
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment.productionArrangementGuidance = "The observed master exhibits a robust integrated loudness of -11.37 LUFS with a 5.08 LU LUFS dynamic range, suggesting balanced compression across the frequency spectrum.";
+    input.sonicDna.loudnessLufs = -11.37;
+    input.sonicDna.loudnessRangeLu = 5.08;
+    const guidance = (reportV2Render as any).buildProductionArrangementGuidance(input);
     expect(guidance).toMatch(/do not establish frequency balance or compression settings/i);
     expect(guidance).not.toMatch(/balanced compression across the frequency spectrum/i);
+    expect(guidance).toContain("-11.37 LUFS");
+    expect(guidance).toContain("5.08 LU");
   });
 
   it("gives each 30/60/90-day phase distinct owners, deliverables and exit criteria", () => {
@@ -3363,4 +3385,29 @@ it("keeps the 30/60/90-day visual milestones distinct and evidence-gated", () =>
   expect(rows.find(row => row.label === "Days 61–90")?.value).toMatch(/conditional|outreach|publish|decision/i);
   expect(rows.find(row => row.label === "Days 31–60")?.value).not.toBe(rows.find(row => row.label === "Days 1–30")?.value);
   expect(rows.find(row => row.label === "Days 61–90")?.value).not.toBe(rows.find(row => row.label === "Days 31–60")?.value);
+});
+
+
+it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement copy", () => {
+  const input = structuredClone(philloAuditInput) as any;
+  input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
+  input.vocalAndSectionPageData = {
+    ...input.vocalAndSectionPageData,
+    inferredSections: [
+      { label: "Intro", startSeconds: 0, endSeconds: 18, provisional: true, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 1", startSeconds: 57, endSeconds: 76, provisional: true, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 76, endSeconds: 131, provisional: true, ...testSectionEvidence },
+      { label: "Chorus 2", startSeconds: 131, endSeconds: 159, provisional: true, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
+      { label: "Verse 3", startSeconds: 179, endSeconds: 192, provisional: true, ...testSectionEvidence },
+    ],
+  };
+  const page4 = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
+  const page7 = reportV2Render.buildArrangementGuidanceSummary(input);
+  expect(page4).toContain("Final Chorus, Outro");
+  expect(page4).not.toContain("Verse 3");
+  expect(page7).toContain("Final Chorus");
+  expect(page7).toContain("Outro");
+  expect(page7).not.toContain("Verse 3");
 });
