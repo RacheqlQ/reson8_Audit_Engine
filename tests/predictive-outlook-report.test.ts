@@ -32,8 +32,8 @@ describe("Predictive A&R report integration", () => {
       marketObservations: [],
     });
     expect(blocks[0]?.value).toContain("No curated regional reference profile");
-    expect(blocks[0]?.value).toContain("Nigerian Afrobeats / Street-Pop");
-    expect(blocks[0]?.value).toContain("Nigerian Alté / Alternative R&B");
+    expect(blocks[0]?.value).toContain("Nigeria — Afrobeats / Street-Pop");
+    expect(blocks[0]?.value).toContain("Nigeria — Alté / Alternative R&B");
     expect(blocks[0]?.value).toContain("Senegal — Mbalax");
     expect(blocks[0]?.value).toContain("South Africa — Amapiano");
     expect(blocks[0]?.value).toContain("East Africa — Gengetone");
