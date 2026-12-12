@@ -2348,7 +2348,15 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
  return fields.map(([key,label])=>{
   const conflict=conflicts.find(item=>item.field===key);
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
-  const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const differingValues=conflict??releaseDifference;
+  const differenceValues=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean):[];
+  const providerOrder=["spotify","musicbrainz","tidal","apple_music","deezer","youtube_music","audiomack","audd","id3"];
+  const checkedProviders=providerOrder.filter(provider=>arr(e.sourceProviders).some(value=>String(value).toLowerCase()===provider));
+  const value=differingValues
+   ?differenceValues.length>1&&differenceValues.length===checkedProviders.length
+    ?differenceValues.map((entry,index)=>metadataFieldSource({fieldProvenance:{[key]:checkedProviders[index]}},key).replace("Field source: ","")+": "+entry).join("; ")
+    :differenceValues.join(" vs ")
+   :Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
   const checkedSources=arr(e.metadataSourcesChecked);
   const source=(conflict||releaseDifference)&&checkedSources.length>1
