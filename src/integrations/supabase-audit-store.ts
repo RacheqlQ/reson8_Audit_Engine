@@ -450,7 +450,7 @@ export function createSupabaseAuditStore(
         const version = (Number(latestReport?.version) || 0) + 1;
         const { error: insertError } = await admin.from("audit_reports").insert({
           audit_job_id: jobId, tier, version, access_status: "available",
-          storage_path: storagePath, sha256: item.digest, content_type: "application/pdf",
+          storage_path: storagePath, sha256: digest, content_type: "application/pdf",
         });
         if (insertError) {
           await admin.storage.from("audit-reports").remove([storagePath]);
@@ -533,7 +533,7 @@ export function createSupabaseAuditStore(
           const version = (Number(latestReport?.version) || 0) + 1;
           const { error: insertError } = await admin.from("audit_reports").insert({
             audit_job_id: jobId, tier: item.tier, version, access_status: "available",
-            storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+            storage_path: storagePath, sha256: item.digest, content_type: "application/pdf",
           });
           if (insertError) throw new Error(`Unable to persist regenerated ${item.tier} report version`);
           insertedReports.push({ tier: item.tier, version });
