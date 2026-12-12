@@ -475,7 +475,7 @@ export function analyzeEnergyFirstArrangement(
     // reporting floor; weaker hypotheses keep their measured boundaries but
     // become neutral Section labels. Preserve the actual score in the output.
     const minimumRoleConfidence = 0.63;
-    return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25, ruleFired: undefined as string | undefined, reason: undefined as string | undefined, status: undefined as string | undefined };
+    return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25, ruleFired: undefined as string | undefined, reason: undefined as string | undefined, status: undefined as "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED" | undefined };
   }), Math.max(0.15, step * 1.5), 0.9);
   scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
   scored.splice(0, scored.length, ...promoteTerminalOutro(scored, duration, clusterCounts));
