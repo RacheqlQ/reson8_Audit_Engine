@@ -78,7 +78,7 @@ describe("executive summary identity truth guard", () => {
       sonicDna: {},
       assessment: {
         strengths: [
-          "Genre classification as Afro Soul is confirmed with confidence 1 by Apple Music, giving a clear stylistic lane for targeted curation and playlist placement.",
+          "The track maintains a strong primary genre classification alignment within Afro Soul supported by source-backed platform data.",
         ],
         risks: [],
       },
