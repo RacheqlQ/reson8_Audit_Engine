@@ -122,14 +122,23 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  );
  if(!reviewed.length)return sections;
  const reason=str(review.reason,"Terminal section roles supplied by human listening review; not inferred by DSP.");
- return sections.map(value=>{
+ const terminalStart=Math.min(...reviewed.map(section=>Number(section.startSeconds)));
+ const retained=sections.flatMap(value=>{
   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
-  const match=reviewed.find(candidate=>Math.abs(start-Number(candidate.startSeconds))<=3&&Math.abs(end-Number(candidate.endSeconds))<=3);
-  if(!match)return value;
-  return {...section,label:String(match.label),displayLabel:String(match.label),role:String(match.label),
-   provisional:false,abstained:false,confidence:1,status:"HUMAN_REVIEWED",
-   ruleFired:"USER_LISTENING_REVIEW",reason,humanReviewSource:"USER_REVIEW"};
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start>=terminalStart)return [];
+  if(end<=terminalStart)return [value];
+  // The reviewed start boundary supersedes an overlapping inferred terminal block.
+  // Keep its earlier measured onset and trim only its end to the human-reviewed cue.
+  return [{...section,endSeconds:terminalStart,endSec:terminalStart}];
  });
+ const reviewedSections=reviewed.map(section=>({
+  ...section,label:String(section.label),displayLabel:String(section.label),role:String(section.label),
+  provisional:false,abstained:false,confidence:1,status:"HUMAN_REVIEWED",
+  ruleFired:"USER_LISTENING_REVIEW",reason,humanReviewSource:"USER_REVIEW"
+ }));
+ return [...retained,...reviewedSections].sort((left,right)=>
+  Number(rec(left).startSeconds??rec(left).startSec)-Number(rec(right).startSeconds??rec(right).startSec)
+ );
 }
 function arrangementSectionsFrom(value:unknown):unknown[]{
  const record=rec(value),arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
