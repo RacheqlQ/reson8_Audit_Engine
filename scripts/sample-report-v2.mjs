@@ -246,9 +246,10 @@ if(/Tempo and confidence metrics could not be fully determined|Tempo could not b
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
 if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");
 if(/Not supplied/i.test(page9)||/Not supplied|NOT AVAILABLE/i.test(page11))throw new Error("Page 9 or Page 11 contains a placeholder or unavailable status despite populated proposal content.");
+if(/Final Chorus\\s*(?:->|→)\\s*Verse 3/i.test(philloFullText)||/Final Chorus\\s+Verse 3/i.test(page3))throw new Error("The generated Phillo report retained the incorrect Final Chorus → Verse 3 ending.");
 if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
-if(/PROPOSED ARRANGEMENT & ENERGY CONTOUR|SECTION FLOW/.test(page8))throw new Error("Page 8 must omit the chart heading entirely when no timestamped measured master-energy series exists.");
+if(!page8.includes("SECTION FLOW · EDITORIAL ENERGY TARGET")||!page8.includes("02 PROPOSED EDITORIAL ARC")||page8.includes("02 PROPOSED ARC · NOT DRAWN"))throw new Error("Phillo Page 8 must render both the measured master contour and its separate section-level editorial target when timestamped master energy and valid sections are available.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE")||!page9.includes("DSP PLAYLIST ARCHETYPES TO INVESTIGATE"))throw new Error("Page 9 is missing its post-release strategy heading or playlist archetype research section.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
@@ -291,8 +292,8 @@ const page8Required=["01 UPLOADED MASTER","RELATIVE RMS","TRACK TIME","SECTION F
 const page8Missing=page8Required.filter(label=>!page8Normalized.includes(label));
 if(page8Missing.length)throw new Error("Page 8 missing labels: "+page8Missing.join(", ")+"; extracted text: "+page8Normalized.slice(0,2600));
 const page8ExplainerText=page8ContractText.replace(/\s+/g," ");
-const hasVioletTarget=page8ExplainerText.includes("Violet terrain is a role-aware editorial energy target")&&page8ExplainerText.includes("not a new audio render");
-const hasWithheldTarget=page8ExplainerText.includes("No violet target is drawn because the measured section evidence does not support a defensible role-aware adjustment");
+const hasVioletTarget=page8ExplainerText.includes("Violet terrain is a section-level editorial target")&&page8ExplainerText.includes("not a new audio render");
+const hasWithheldTarget=page8ExplainerText.includes("No violet target is drawn because timestamped measured master energy or a valid section sequence is unavailable");
 if(!page8ExplainerText.includes("Blue terrain tracks the uploaded master")||!page8ExplainerText.includes("measured relative RMS energy over time")||!page8ExplainerText.includes("Gold markers show stronger measured energy carry-through between sections")||!page8ExplainerText.includes("not listener retention")||hasVioletTarget===hasWithheldTarget)throw new Error("Page 8 must accurately explain either the evidence-backed violet target or why that target was withheld, while distinguishing signal energy continuity from audience retention.");
 if(hasVioletTarget&&!page8Normalized.includes("EDITORIAL ENERGY TARGET"))throw new Error("Page 8 describes a violet target that is not present in the chart.");
 if(hasWithheldTarget&&page8Normalized.includes("EDITORIAL ENERGY TARGET"))throw new Error("Page 8 shows a violet target despite withholding the proposal.");
