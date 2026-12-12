@@ -1464,9 +1464,9 @@ function drawOutlookTile(page:PDFPage, block:Block, x:number, top:number, width:
  while(bodyFont>=4.75){
   lineHeight=bodyFont*1.215;
   bodyLines=paragraphs.map(paragraph=>wrap(paragraph,fonts.regular,bodyFont,width-18));
-  const paragraphGaps=Math.max(0,bodyLines.filter(lines=>lines.length>0).length-1)*2;
+  const paragraphGaps=bodyLines.filter(lines=>lines.length>0).length*2;
   bodyHeight=bodyLines.reduce((sum,lines)=>sum+lines.length*lineHeight,0)+paragraphGaps+
-    provenance.length*(4.6*1.2)+ (provenance.length?3:0);
+    provenance.length*(4.6*1.2)+ (provenance.length?1:0);
   if(bodyHeight<=availableHeight)break;
   bodyFont=Number((bodyFont-0.15).toFixed(2));
  }
