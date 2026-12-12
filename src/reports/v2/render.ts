@@ -922,7 +922,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  // none of the narrow intervention rules fires, retain a visible editorial
  // target. This is a small role-shaped design envelope around measured section
  // means, not a claim that these changes were measured in the uploaded audio.
- if(originalAvailable&&proposedSections.length>=2&&!hasEvidenceLedAdjustment){
+ const lateHookWithStrongNovelty=proposedSections.some((section,index)=>roleFor(section.label)==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus")&&section.startSeconds>Math.min(30,duration*.18)&&(finite(transitionAt(section)?.noveltyScore)&&Number(transitionAt(section)?.noveltyScore)>=.6));
+ if(originalAvailable&&proposedSections.length>=2&&!hasEvidenceLedAdjustment&&!lateHookWithStrongNovelty){
   const roleEnvelope:Record<string,number>={
    Intro:-.08,Verse:-.08,"Pre-Chorus":.06,Chorus:.14,
    "Final Chorus":.20,Bridge:-.12,Breakdown:-.14,Outro:-.18
@@ -1808,7 +1809,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput, includeLan
   :"Sync suitability: review against the brief, lyrical context and usage before proposing a placement";
  const rightsSummary=rightsGates.length?completeCardCopy(rightsGates.join(" "),65)
   :"confirm master/composition ownership, splits and samples";
- const partnerLine=syncLine+" Rights clearance: "+rightsSummary+"; partner fit: "+(partnerCriteria[0]??"qualify roster, deliverables and terms")+".";
+ const partnerLine=syncLine+" Rights: "+rightsSummary+"; partner fit: "+(partnerCriteria[0]??"qualify roster and terms")+".";
  const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
@@ -1889,7 +1890,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // In particular, a single provider result plus embedded tags is not a
  // cross-source match and must not become a cover-page approval statement.
  const lifecycleAlignedRecommendation=!identityNeedsIndependentReview&&safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
- const lifecycleAlignedGap=!identityNeedsIndependentReview&&safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
+ const lifecycleAlignedGap=safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
  const fallback=lifecycle==="POST_RELEASE"
   ?"Confirm the recording identifier and release-version mapping; resolve release-date differences, verify rights and master clearance, complete human listening review, then prepare a source-checked post-release catalogue reactivation. Keep pitches and cutdowns on hold until those gates close."
   :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
@@ -2114,7 +2115,7 @@ export function buildDays6190Plan(input: AuditReportInput): string {
   return "Pre-release launch readiness, anchored to "+anchor+": finalize distributor delivery and metadata; confirm rights, ownership, approved master, artwork, credits and platform delivery specifications; complete eligible DSP/editorial pitch submissions within published deadlines; coordinate approved EPK, creator and short-form assets for release week; document delivery receipts and pitch outcomes; schedule the post-release baseline only after the release is live, and do not invent catalogue availability or performance.";
  }
  const campaignReady=isPostReleaseCampaignReady(input);
- if(!campaignReady)return "Post-release hold — Days 61–90: complete the identity, rights, genre and human-listening gate; reconcile artist, title, recording version, EP-versus-album mapping and release date against distributor and DSP records. Do not send curator or playlist pitches, activate creator/UGC outreach, or report campaign outcomes before approval. Go/hold decision by day 90: clear every gate before authorizing a limited DSP/creator pilot; otherwise maintain the hold and set the next review date. Proposed owner: campaign lead (to be assigned), with rights and A&R reviewers named before the hold is lifted. Source evidence: distributor/DSP identity records, rights/splits documentation, and dated listening approval. Remaining blockers by day 90: list each unresolved field, its owner and the next review date. Deliverables: source-linked identity/rights checklist, curator and playlist target shortlist marked research-only, approved hook/visual asset list, and dated decision log. Establish a provider-attributed baseline only after approval; report unavailable metrics as unavailable.";
+ if(!campaignReady)return "Post-release hold — Days 61–90: complete the identity, rights, genre and human-listening gate; reconcile artist, title, recording version, EP-versus-album mapping, ISRC, UPC and release date against distributor and DSP metadata. Do not send curator or playlist pitches, activate creator/UGC outreach, or report campaign outcomes before approval. Complete a formal go/hold review by day 90: clear every gate before authorizing a limited DSP/creator pilot; otherwise maintain the hold and set the next review date. Proposed owner: campaign lead (to be assigned), with rights and A&R reviewers named before the hold is lifted. Source evidence: distributor/DSP identity records, rights/splits documentation, and dated listening approval. Remaining blockers by day 90: list each unresolved field, its owner and the next review date. Deliverables: source-linked identity/rights checklist, curator and playlist target shortlist marked research-only, approved hook/visual asset list, and dated decision log. Establish a provider-attributed baseline only after approval; report unavailable metrics as unavailable.";
  const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date and recording version supplied by the distributor";
  return "Post-release catalog momentum, anchored to "+anchor+": review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around listener-reviewed hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
