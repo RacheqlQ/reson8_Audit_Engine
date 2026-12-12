@@ -74,6 +74,9 @@ function drawPdfPolygon(p:PDFPage,points:Array<{x:number;y:number}>,style:PdfPol
 export function normalizeChartText(value:string):string{
  return value.normalize("NFKC")
   .replace(/→|⇒|➜/g,"->")
+  .replace(/≥/g,">=").replace(/≤/g,"<=").replace(/≠/g,"!=")
+  .replace(/[×]/g,"x").replace(/[÷]/g,"/").replace(/±/g,"+/-")
+  .replace(/Δ/g,"DELTA").replace(/★|☆/g,"*")
   .replace(/[\u2018\u2019]/g,"'")
   .replace(/[\u201C\u201D]/g,'"')
   .replace(/[\u2010-\u2015\u2212]/g,"-")
