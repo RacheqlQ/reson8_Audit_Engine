@@ -467,7 +467,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
-  it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target", () => {
+  it("draws a section-level target for a late first-chorus review without forcing a role-template peak", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
       ...input.sonicDna,
@@ -492,7 +492,8 @@ describe("Page 8 dual energy contour model", () => {
       transitions: [{ timestampSeconds: 60, noveltyScore: 0.9 }],
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
-    expect(model.suggested.available).toBe(false);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
     expect(model.summary).toContain("First chorus arrives at 60.00s");
     expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
