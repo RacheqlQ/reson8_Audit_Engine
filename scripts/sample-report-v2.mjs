@@ -56,8 +56,11 @@ phillo.vocalAndSectionPageData={...phillo.vocalAndSectionPageData,arrangementAna
 phillo.sonicDna={...phillo.sonicDna,vocalArrangementAnalysis:{...phillo.sonicDna.vocalArrangementAnalysis,arrangementAnalysis:philloArrangement}};
 phillo.evidence={...phillo.evidence,humanListeningReview:{
   reviewer:"human_listener",
-  overallNotes:"Human listening review confirms the final section is an outro, not another verse.",
-  decisions:[{timeSeconds:philloOutroStart,category:"section",decision:"correct",automatedLabel:"Verse 5",correctedLabel:"Outro",note:"The final section is an outro, not another verse."}],
+  overallNotes:"Human listening review confirms the final chorus resolves into an outro.",
+  decisions:[
+    {timeSeconds:philloFinalChorusStart,category:"section",decision:"confirm",automatedLabel:"Final Chorus",correctedLabel:"Final Chorus",note:"Listening review confirms the final chorus occupies 2:39–2:59."},
+    {timeSeconds:philloOutroStart,category:"section",decision:"correct",automatedLabel:"Verse 5",correctedLabel:"Outro",note:"The final section is an outro, not another verse."},
+  ],
 }};
 const philloPage8Model=buildPage8EnergyContourModel(phillo);
 if(!philloPage8Model.original.available||!philloPage8Model.suggested.available||philloPage8Model.suggested.points.length!==201)throw new Error("Phillo Page 8 must produce both the measured master contour and the proposed editorial contour.");
