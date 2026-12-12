@@ -953,9 +953,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   }
   editorialRoleContourApplied=proposedSections.some(section=>section.ruleFired==="EDITORIAL_ROLE_ENVELOPE"&&Math.abs(section.adjustment)>=.04);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&(
-  hasEvidenceLedAdjustment||editorialRoleContourApplied
- );
+ const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>isRecognizedArrangementLabel(section.label));
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
