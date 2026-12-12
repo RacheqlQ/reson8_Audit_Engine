@@ -1604,7 +1604,7 @@ export function buildAandRDevelopmentBrief(input:AuditReportInput):string[]{
   :"Audience hypotheses to research: 2–3 segments using artist-owned analytics, comparable releases and relevant scene communities; do not infer listeners or demand from genre alone.";
  const playlistCategories=arr(rec(assessment.promotionPlan).playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
  const playlist=playlistCategories.length
-  ?"Playlist archetypes to research: "+playlistCategories.map(value=>completeCardCopy(value,34)).join("; ")+". Verify fit and submission routes; no placement is implied."
+  ?"DSP playlist archetypes to investigate: "+playlistCategories.map(value=>completeCardCopy(value,34)).join("; ")+". Verify fit and submission routes; no placement is implied."
   :"Playlist research: shortlist up to three repertoire-fit archetypes and verify submission routes; no placement is implied.";
  const assets="Press and visual package: one-page EPK, short/long artist biographies, approved press images, visual treatment and three repeatable content formats; leave unapproved story, credits and contact fields blank.";
  const review="A&R review gate: human-listen to the hook, vocal identity and section labels; build 3–5 comparable releases by arrangement, vocal treatment and production fit. Hold external outreach until recording version, rights and approved master are cleared.";
