@@ -1817,6 +1817,9 @@ export function buildCommercialStrategyLines(input: AuditReportInput): string[] 
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
   territoryLine+" "+playlistLine,
   partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
+  "Proposed owners (appointments pending): artist/management — creative, rights and asset approvals; campaign coordinator — calendar, target log and follow-up; designer/editor — visual assets; A&R lead — positioning and pitch copy.",
+  "Pre-activation deliverables: approved EPK/one-sheet, rights and metadata sheet, clean audio, cover/visualizer, three captioned vertical edits and a target-specific pitch note. Hook clips require listening and rights approval.",
+  "YouTube roles: YouTube is the public video destination; YouTube Studio manages uploads, channel, rights and analytics; YouTube for Artists provides artist-facing resources and insights, not a separate upload destination.",
  ];
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
