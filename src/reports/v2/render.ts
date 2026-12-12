@@ -2243,7 +2243,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  }
  return parts.length?parts.join(" "):"Arrangement observations were not measured from an uploaded master.";
 }
-function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<Record<string,unknown>>;transitions:Array<Record<string,unknown>>}{
+export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<Record<string,unknown>>;transitions:Array<Record<string,unknown>>}{
  const audio=rec(input.sonicDna),evidence=rec(input.evidence);
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
  const source=mergedVocalArrangementSource(input);
@@ -2558,8 +2558,27 @@ export function buildSignalMeasurementTimestampLine(input: AuditReportInput): st
  return "Signal measurements captured (UTC): " + unique[0] + " to " + unique[unique.length - 1] + ".";
 }
 
+export function buildPage3ArrangementReviewNote(input:AuditReportInput):string|null{
+ const {sections}=buildPage3ArrangementEvidence(input);
+ const outro=sections.find(section=>section.reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
+ if(!outro)return null;
+ const outroIndex=sections.indexOf(outro),previous=sections[outroIndex-1];
+ const clock=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+ const boundary=previous
+  ?String(previous.label)+" "+clock(Number(previous.startSeconds))+"–"+clock(Number(previous.endSeconds))+" → "+String(outro.label)+" "+clock(Number(outro.startSeconds))+"–"+clock(Number(outro.endSeconds))
+  :String(outro.label)+" "+clock(Number(outro.startSeconds))+"–"+clock(Number(outro.endSeconds));
+ return "Human listening review confirms "+boundary+"; the measured section boundaries are retained. The DSP did not establish the Outro role.";
+}
+
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
+ const page3Arrangement=buildPage3ArrangementEvidence(input);
+ if(page3Arrangement.sections.length){
+  data.structure=page3Arrangement.sections.map((section,index)=>({
+   ...section,index:index+1,label:str(section.label,"Section"),
+   startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds),
+  })) as NonNullable<ReportV2Data["structure"]>;
+ }
  const campaignReady=buildArIntelligence(input).marketingContext.lifecycle!=="POST_RELEASE"||isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
  const promotionPlan=campaignReady?rawPromotion:{
@@ -2588,6 +2607,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Recording identity and release details",kind:"identity",blocks:[],lines:[...buildCatalogueAnswerLines(input)]},
   {title:"Track snapshot",kind:"snapshot",blocks:[],lines:[
    ...(data.structure?["STRUCTURE — "+data.structure.map(s=>s.index+". "+s.label+" ("+s.startSeconds+"–"+s.endSeconds+"s)").join(" | ")]:[]),
+   ...(buildPage3ArrangementReviewNote(input)?[buildPage3ArrangementReviewNote(input)!]:[]),
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
