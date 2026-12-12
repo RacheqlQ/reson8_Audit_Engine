@@ -1003,6 +1003,68 @@ import { partialAudioFixture, fullAudioFixture, metadataOnlyFixture } from "../s
 import { humanNatureAuditInput } from "../scripts/fixtures/human-nature-audit-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
+function philloWithHumanReviewedOutro() {
+  const input = structuredClone(philloAuditInput) as any;
+  const start = 179.39736961451248;
+  const end = 192.0370068027211;
+  input.evidence = {
+    ...input.evidence,
+    humanListeningReview: {
+      reviewer: "human_listener",
+      revision: 1,
+      submittedAt: "2026-12-12T17:00:00.000Z",
+      overallNotes: "Human listening review confirms the final section is an Outro; preserve the 2:59–3:12 measured boundary.",
+      decisions: [{
+        timeSeconds: start,
+        category: "section",
+        decision: "correct",
+        automatedLabel: "Verse 5",
+        correctedLabel: "Outro",
+        note: "Final Chorus ends at 2:59; Outro runs 2:59–3:12. Preserve both measured boundaries.",
+      }],
+    },
+  };
+  input.sonicDna = {
+    ...input.sonicDna,
+    provenance: "uploaded_audio_master",
+    durationSeconds: end,
+    sampleRate: 48000,
+    channels: 2,
+    energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+    energyOverTime: Array.from({ length: 385 }, (_, index) => ({
+      timeSeconds: index * 0.5,
+      value: -30 + Math.sin(index / 19),
+    })),
+  };
+  input.vocalAndSectionPageData = {
+    ...input.vocalAndSectionPageData,
+    arrangementAnalysis: {
+      status: "PROVISIONAL",
+      sections: [
+        {
+          id: "S8", label: "Final Chorus", role: "Final Chorus",
+          startSeconds: 159.2889, endSeconds: start,
+          confidence: 0.82, ruleFired: "TEST_SECTION_RULE",
+          reason: "Signal-derived boundary retained.", status: "PROVISIONAL",
+        },
+        {
+          id: "S9", label: "Verse 5", role: "Verse",
+          startSeconds: start, endSeconds: end,
+          confidence: 0.82, ruleFired: "TEST_SECTION_RULE",
+          reason: "Signal-derived boundary retained.", status: "PROVISIONAL",
+        },
+      ],
+      transitions: [{
+        id: "T8", fromSectionId: "S8", toSectionId: "S9",
+        timestampSeconds: start, confidence: 0.59,
+        ruleFired: "TEST_TRANSITION_RULE",
+        reason: "Signal boundary transition.", evidenceRef: "test:final-boundary",
+      }],
+    },
+  };
+  return input;
+}
+
 
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 import { chartEvidenceIntegrityErrors } from "../src/reports/charts.js";
@@ -3483,8 +3545,7 @@ describe("Page 10 arrangement reference consistency", () => {
   });
 
   it("builds an artist-positioning hypothesis from supplied identity and the human-reviewed arrangement without inventing biography", () => {
-    const input = structuredClone(philloAuditInput) as any;
-    input.evidence.humanListeningReview = { reviewer: "human_listener", overallNotes: "Final Chorus to Outro confirmed.", decisions: [{ timeSeconds: 179.4, category: "section", decision: "correct", automatedLabel: "Verse 3", correctedLabel: "Outro", note: "Final Chorus ends at 2:59; Outro runs 2:59–3:12." }] };
+    const input = philloWithHumanReviewedOutro();
     const lines = reportV2Render.buildAandRCreativeLines(input).join(" ");
     expect(lines).toMatch(/Working artist-positioning hypothesis: Stunixx's Phillo/);
     expect(lines).toMatch(/Apple Music Afro Soul cue.*human-reviewed Final Chorus → Outro close/i);
@@ -3493,34 +3554,7 @@ describe("Page 10 arrangement reference consistency", () => {
   });
 describe("human-reviewed arrangement role overrides", () => {
   it("applies the user's reviewed Outro role and rebuilds shared section and transition labels", () => {
-    const input = structuredClone(philloAuditInput) as any;
-    input.evidence = {
-      ...input.evidence,
-      humanListeningReview: {
-        reviewer: "human_listener",
-        overallNotes: "Human listening review confirms the final section is an Outro; preserve the 2:59–3:12 measured boundary.",
-        decisions: [{
-          timeSeconds: 179.39736961451248,
-          category: "section",
-          decision: "correct",
-          automatedLabel: "Verse 5",
-          correctedLabel: "Outro",
-          note: "Final Chorus ends at 2:59; Outro runs 2:59–3:12. Preserve both measured boundaries.",
-        }],
-      },
-    };
-    input.sonicDna = {
-      ...input.sonicDna,
-      provenance: "uploaded_audio_master",
-      durationSeconds: 192.0370068027211,
-      sampleRate: 48000,
-      channels: 2,
-      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
-      energyOverTime: Array.from({ length: 385 }, (_, index) => ({
-        timeSeconds: index * 0.5,
-        value: -30 + Math.sin(index / 19),
-      })),
-    };
+    const input = philloWithHumanReviewedOutro();
     const source = reportV2Render.mergedVocalArrangementSource(input);
     const canonicalSections = source.arrangementAnalysis.sections;
     expect(canonicalSections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
