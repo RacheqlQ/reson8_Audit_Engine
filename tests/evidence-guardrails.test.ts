@@ -637,6 +637,63 @@ describe("Phillo evidence guardrails", () => {
 
 });
  
+describe("field-level metadata provenance guardrails", () => {
+  it("removes cross-source title and release-date claims when ID3 field values were not retained", () => {
+    const assessment = {
+      executiveSummary: "Phillo is a reconciled release dated 2025-08-24.",
+      strengths: ["The release date and title are reconciled across Apple Music and ID3 metadata."],
+      releaseStrategy: {
+        recommendation: "Phillo is confirmed (RECONCILED) across Apple Music and ID3 metadata.",
+      },
+      evidenceLabels: [
+        { claim: 'Title "Phillo" confirmed by Apple Music and ID3 providers.', label: "RECONCILED", source: "apple_music" },
+        { claim: 'Album "Hole-Hearted - EP" recorded by Apple Music; discrepancy noted with ID3.', label: "RECONCILED", source: "apple_music" },
+      ],
+    };
+    const evidence = {
+      title: "Phillo",
+      artist: "Stunixx",
+      album: "Hole-Hearted - EP",
+      releaseDate: "2025-08-24",
+      fieldProvenance: { title: "apple_music", artist: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+      sourceProviders: ["apple_music", "id3"],
+      metadataSourcesChecked: ["apple_music", "id3"],
+      reconciliation: {
+        reconciledFields: ["title", "artist", "releaseDate"],
+        releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+      },
+    };
+
+    const result = sanitizeAssessmentForEvidence(assessment, {}, evidence);
+    expect(result.strengths[0]).toContain("ID3 was checked");
+    expect(result.strengths[0]).toContain("field-level values are not retained");
+    expect(result.executiveSummary).toContain("Apple Music-listed release");
+    expect(result.releaseStrategy.recommendation).not.toMatch(/confirmed.*Apple Music.*ID3/i);
+    expect(result.evidenceLabels.map(item => item.label)).toEqual(["RECOGNIZED", "RECOGNIZED"]);
+  });
+
+  it("preserves a cross-source claim only when matching field values and provider identities are retained", () => {
+    const assessment = {
+      strengths: ["Title and release date are confirmed across Apple Music and ID3 metadata."],
+    };
+    const evidence = {
+      title: "Phillo",
+      releaseDate: "2025-08-24",
+      reconciliation: {
+        reconciledFields: ["title", "releaseDate"],
+        fieldSources: { title: ["apple_music", "id3"], releaseDate: ["apple_music", "id3"] },
+        fieldSourceValues: {
+          title: [{ provider: "apple_music", value: "Phillo" }, { provider: "id3", value: "Phillo" }],
+          releaseDate: [{ provider: "apple_music", value: "2025-08-24" }, { provider: "id3", value: "2025-08-24" }],
+        },
+      },
+    };
+
+    const result = sanitizeAssessmentForEvidence(assessment, {}, evidence);
+    expect(result.strengths[0]).toBe(assessment.strengths[0]);
+  });
+});
+
 describe("deterministic evidence scorecard",()=>{
  it("scores source-backed metadata completeness and discounts conflicting identity fields",()=>{
   const result=sanitizeAssessmentForEvidence(baseAssessment,{
