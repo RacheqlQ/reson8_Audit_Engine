@@ -186,6 +186,8 @@ function stripUnsupportedTechnicalClaims(
      && /\b(?:balanced compression|compression across|frequency spectrum|frequency balance|spectral balance)\b/i.test(sentence)) return [];
    if (/\b(?:RMS|crest factor|spectral centroid|spectral bandwidth)\b/i.test(sentence)
      && /\b(?:well[- ]controlled|balanced mix|mix quality|suitable for mastering|mastering refinement|mastering[- ]ready)\b/i.test(sentence)) return [];
+   if (/\b(?:spectral centroid|spectral bandwidth)\b/i.test(sentence)
+     && /\b(?:low[- ]end|frequency balance|across playback systems|translation)\b/i.test(sentence)) return [];
    if (suppressBrightTimbre && /\bbright(?:ness)?\b/i.test(sentence)) return [];
    // The stored dynamicRangeDb field is an RMS-envelope proxy, not EBU LRA or mastering dynamic range.
    if (/\bdynamic range\b/i.test(sentence) && /\b\d+(?:\.\d+)?\s*dB\b/i.test(sentence)) {
