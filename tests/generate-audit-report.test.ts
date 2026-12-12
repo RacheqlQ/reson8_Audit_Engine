@@ -55,7 +55,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).toContain("The chorus lacks a clear lift into the refrain.");
   expect(report).toContain("Publishing splits remain undocumented and require rights-holder confirmation.");
-  expect(report).toContain("Confirm distributor album/version mapping before catalogue-level outreach.");
+  expect(report).toContain("Album/version discrepancy remains unresolved");
   expect(report).not.toMatch(/Album\/version discrepancy remains unresolved/i);
   expect(report).not.toMatch(/ISRC is not supplied|Territory audience data is unavailable|Commercial marketability cannot be scored/);
  });
@@ -246,7 +246,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const identity=planAuditReportPages(input,"full").find(page=>page.title==="Recording identity and source details");
   expect(identity?.text.join(" ")).toContain("Track: ");
   expect(identity?.text.join(" ")).toContain("Field source: Spotify");
-  expect(identity?.text.join(" ")).toContain("Field source: Embedded audio tags");
+  expect(identity?.text.join(" ")).toContain("Field source: Embedded ID3 metadata");
  });
  it("collapses all missing audio measurements into one empty state without master-derived provenance claims",()=>{
   const report=planAuditReportPages(fixtures[2],"full").flatMap(p=>p.text).join(" ");
