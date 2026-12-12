@@ -79,7 +79,7 @@ export function buildStoredAuditReportInput(input: {
   const sources = array(reconciliation.sources);
   const fieldSources = record(reconciliation.fieldSources);
   const releaseDateFieldSources = array(fieldSources.releaseDate);
-  const releaseDateCrossChecked = array(reconciliation.reconciledFields).includes("releaseDate") && releaseDateFieldSources.length >= 2;
+  const releaseDateReconciled = array(reconciliation.reconciledFields).includes("releaseDate");
   const canonicalEvidence = {
     schemaVersion: "1.0.0",
     evidenceStatus,
@@ -104,7 +104,7 @@ export function buildStoredAuditReportInput(input: {
     title: string(identity.title) || string(catalogMetadata.title),
     album: string(identity.album) || string(catalogMetadata.album),
     releaseDate: releaseDate || null,
-    releaseDateStatus: releaseDate ? (releaseDateCrossChecked ? "DETERMINED" : "SOURCE_RETURNED") : "NOT_DETERMINED",
+    releaseDateStatus: releaseDate ? (releaseDateReconciled ? "DETERMINED" : "SOURCE_RETURNED") : "NOT_DETERMINED",
     releaseContext,
     isrc: string(identity.isrc) || string(catalogMetadata.isrc) || null,
     upc: string(identity.upc) || string(catalogMetadata.upc) || null,
