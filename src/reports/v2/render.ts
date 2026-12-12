@@ -2016,7 +2016,7 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
  }).join(" ").trim();
 }
 
-export export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
+export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
  const isrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
  const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc);
