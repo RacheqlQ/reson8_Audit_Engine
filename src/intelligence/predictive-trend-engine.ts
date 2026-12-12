@@ -98,6 +98,40 @@ export interface MarketMomentumResult {
   limitations: string[];
 }
 
+export interface RegionalOpportunityResult {
+  rank: number;
+  pocketId: string;
+  pocketName: string;
+  territory: string;
+  city: string | null;
+  metric: MarketMetric;
+  sonicAlignmentScore: number;
+  growthRate: number;
+  acceleration: number;
+  persistentGrowth: boolean;
+  observationCount: number;
+  sources: string[];
+}
+
+export interface CrossBorderOpportunityResult {
+  pocketId: string;
+  pocketName: string;
+  territories: string[];
+  status: "PROPOSED";
+  basis: string[];
+}
+
+export interface AandRRecommendation {
+  id: string;
+  category: "SONIC_POSITIONING" | "REGIONAL_TEST" | "CROSS_BORDER_RESEARCH" | "MARKET_DATA_COLLECTION";
+  title: string;
+  recommendation: string;
+  territory: string | null;
+  pocketId: string | null;
+  status: "PROPOSED";
+  basis: string[];
+}
+
 export interface PredictiveTrendInput {
   generatedAt: string;
   audioFeatures: SonicFeatureVector;
@@ -442,6 +476,136 @@ export function calculateRegionalMarketMomentum(
     (left.city ?? "").localeCompare(right.city ?? "") ||
     left.metric.localeCompare(right.metric)
   );
+}
+
+function buildRegionalOpportunities(
+  sonicPocketFit: readonly SonicPocketFitResult[],
+  marketMomentum: readonly MarketMomentumResult[],
+): RegionalOpportunityResult[] {
+  const fits = new Map(sonicPocketFit
+    .filter((fit) => fit.status === "PROVISIONAL" && fit.alignmentScore !== null)
+    .map((fit) => [fit.pocketId + "|" + fit.territory, fit]));
+  const opportunities = marketMomentum.flatMap((momentum) => {
+    if (momentum.status !== "OBSERVED" || momentum.growthRate === null ||
+      momentum.acceleration === null || !momentum.persistentGrowth) return [];
+    if (momentum.metric !== "listeners" && momentum.metric !== "streams") return [];
+    const fit = fits.get(momentum.pocketId + "|" + momentum.territory);
+    if (!fit || fit.alignmentScore === null) return [];
+    return [{
+      rank: 0,
+      pocketId: fit.pocketId,
+      pocketName: fit.name,
+      territory: momentum.territory,
+      city: momentum.city,
+      metric: momentum.metric,
+      sonicAlignmentScore: fit.alignmentScore,
+      growthRate: momentum.growthRate,
+      acceleration: momentum.acceleration,
+      persistentGrowth: momentum.persistentGrowth,
+      observationCount: momentum.observationCount,
+      sources: momentum.sources,
+    }];
+  }).sort((left, right) =>
+    right.growthRate - left.growthRate ||
+    right.acceleration - left.acceleration ||
+    right.sonicAlignmentScore - left.sonicAlignmentScore ||
+    left.territory.localeCompare(right.territory)
+  );
+  return opportunities.map((item, index) => ({ ...item, rank: index + 1 }));
+}
+
+function buildCrossBorderOpportunities(
+  opportunities: readonly RegionalOpportunityResult[],
+): CrossBorderOpportunityResult[] {
+  const byPocket = new Map<string, RegionalOpportunityResult[]>();
+  for (const item of opportunities) {
+    const group = byPocket.get(item.pocketId) ?? [];
+    group.push(item);
+    byPocket.set(item.pocketId, group);
+  }
+  return [...byPocket.entries()].flatMap(([pocketId, items]) => {
+    const territories = [...new Set(items.map((item) => item.territory))].sort();
+    if (territories.length < 2) return [];
+    return [{
+      pocketId,
+      pocketName: items[0]!.pocketName,
+      territories,
+      status: "PROPOSED" as const,
+      basis: [
+        "The same curated sonic pocket has matching audio alignment and sustained observed listener/stream growth in multiple territories.",
+        ...[...new Set(items.flatMap((item) => item.sources))].map((source) => "Market source: " + source),
+      ],
+    }];
+  });
+}
+
+function buildAandRRecommendations(
+  sonicPocketFit: readonly SonicPocketFitResult[],
+  regionalOpportunities: readonly RegionalOpportunityResult[],
+  crossBorderOpportunities: readonly CrossBorderOpportunityResult[],
+  marketMomentum: readonly MarketMomentumResult[],
+): AandRRecommendation[] {
+  const recommendations: AandRRecommendation[] = [];
+  const topFits = sonicPocketFit.filter((fit) =>
+    fit.status === "PROVISIONAL" && fit.alignmentScore !== null
+  ).slice(0, 2);
+  for (const fit of topFits) {
+    recommendations.push({
+      id: "sonic-positioning-" + fit.pocketId,
+      category: "SONIC_POSITIONING",
+      title: "Evaluate " + fit.name + " positioning",
+      recommendation: "Treat this pocket as a provisional sonic-positioning hypothesis. Validate it against the artist catalogue, creative identity and human A&R review before using it as a public genre claim.",
+      territory: fit.territory,
+      pocketId: fit.pocketId,
+      status: "PROPOSED",
+      basis: ["Reference-profile comparison", "Sonic alignment " + fit.alignmentScore + "/100", "Profile version " + fit.profileVersion],
+    });
+  }
+  for (const opportunity of regionalOpportunities.slice(0, 3)) {
+    recommendations.push({
+      id: "regional-test-" + opportunity.pocketId + "-" + opportunity.territory + "-" + opportunity.metric,
+      category: "REGIONAL_TEST",
+      title: "Validate audience response in " + opportunity.territory,
+      recommendation: "Consider a bounded audience-validation test in " + opportunity.territory +
+        (opportunity.city ? " / " + opportunity.city : "") +
+        ". The supplied " + opportunity.metric + " observations show persistent growth; this supports further testing, not a breakout or spend guarantee.",
+      territory: opportunity.territory,
+      pocketId: opportunity.pocketId,
+      status: "PROPOSED",
+      basis: [
+        "Sonic alignment " + opportunity.sonicAlignmentScore + "/100",
+        "Observed growth " + (opportunity.growthRate * 100).toFixed(1) + "%",
+        "Observed acceleration " + (opportunity.acceleration * 100).toFixed(1) + " percentage points",
+        ...opportunity.sources.map((source) => "Market source: " + source),
+      ],
+    });
+  }
+  for (const opportunity of crossBorderOpportunities) {
+    recommendations.push({
+      id: "cross-border-" + opportunity.pocketId,
+      category: "CROSS_BORDER_RESEARCH",
+      title: "Research cross-border adoption",
+      recommendation: "Investigate whether the observed pocket can support a cross-border positioning test across " +
+        opportunity.territories.join(", ") + ". Confirm audience overlap and local partner fit before campaign commitments.",
+      territory: null,
+      pocketId: opportunity.pocketId,
+      status: "PROPOSED",
+      basis: opportunity.basis,
+    });
+  }
+  if (marketMomentum.length === 0 || marketMomentum.every((item) => item.status === "INSUFFICIENT_EVIDENCE")) {
+    recommendations.push({
+      id: "market-data-collection",
+      category: "MARKET_DATA_COLLECTION",
+      title: "Establish a regional evidence baseline",
+      recommendation: "Do not rank territories by demand yet. Supply at least three comparable, non-overlapping, sample-qualified observation windows from traceable sources before describing regional momentum or allocating territory-specific promotional spend.",
+      territory: null,
+      pocketId: null,
+      status: "PROPOSED",
+      basis: ["Regional market telemetry is absent or insufficient."],
+    });
+  }
+  return recommendations;
 }
 
 export function buildPredictiveTrendResult(input: PredictiveTrendInput): PredictiveTrendResult {
