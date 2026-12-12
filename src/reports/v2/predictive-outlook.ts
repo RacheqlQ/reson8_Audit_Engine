@@ -162,7 +162,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       "GLOBAL RESEARCH LANES: West Africa (Nigeria, Ghana, Senegal, Côte d’Ivoire and neighbouring markets); Southern Africa (South Africa and regional markets); East Africa (Kenya, Tanzania, Uganda); Central Africa (including DR Congo and Cameroon); North Africa; African diaspora (UK, Europe and North America); wider Latin American, Caribbean, Middle Eastern, South Asian, East Asian, Southeast Asian and Pacific markets.",
       "SELECTION RULE: Prioritise only territories supported by the track’s measured musical characteristics, language, lyrical/cultural context, artist identity and realistic distribution or campaign access. Where those signals do not support a territory, do not recommend it merely because it appears in the global coverage library.",
       "VALIDATION: Start with low-cost organic tests and artist-owned channels. Record territory, source, date, sample and observation window. Reassess after comparable observations exist; do not infer demand from sonic similarity."
-    ].join("\\n");
+    ].join("\n");
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
     if (item.status !== "OBSERVED" || item.growthRate === null || item.acceleration === null) {
