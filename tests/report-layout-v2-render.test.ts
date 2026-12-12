@@ -3247,6 +3247,9 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
       .toEqual(["Final Chorus", "Outro"]);
     expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.sections.slice(-2).map((section: any) => [section.startSeconds, section.endSeconds]))
       .toEqual([[159, 179], [179, 192.048]]);
+    const canonical = reviewed.sonicDna.vocalArrangementAnalysis.arrangementAnalysis;
+    expect(canonical.sections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(canonical.transitions.at(-1)).toMatchObject({ fromLabel: "Final Chorus", toLabel: "Outro", reviewSource: "USER_LISTENING_REVIEW" });
 
     const unrelated = structuredClone(input);
     unrelated.evidence = { ...unrelated.evidence, title: "Different Recording" };
