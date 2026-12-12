@@ -12,6 +12,7 @@ import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-la
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
+import { applyReviewedArrangementOverrides } from "../../audio/reviewed-arrangement-overrides.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -114,7 +115,9 @@ export function normalizePdfText(value:string):string {
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 function arrangementSectionsFrom(value:unknown):unknown[]{
- const record=rec(value),arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
+ const record=rec(value),reviewed=rec(record.humanReviewedArrangement),reviewedSections=arr(reviewed.sections);
+ if(reviewed.source==="USER_LISTENING_REVIEW"&&reviewedSections.length)return reviewedSections;
+ const arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
  if(!canonical.length)return arr(record.inferredSections);
  const normalized=canonical.map((value,index)=>{
   const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
@@ -135,7 +138,9 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  return normalized;
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
- const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
+ const record=rec(value),reviewed=rec(record.humanReviewedArrangement),reviewedTransitions=arr(reviewed.transitions);
+ if(reviewed.source==="USER_LISTENING_REVIEW"&&reviewedTransitions.length)return reviewedTransitions;
+ const canonical=arr(rec(record.arrangementAnalysis).transitions);
  if(!canonical.length)return arr(record.detectedTransitions);
  return canonical.map((value,index)=>{
   const transition=rec(value);
@@ -271,9 +276,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  .map((item,index)=>{
   // Preserve measured boundaries, but never promote a sub-threshold role
   // hypothesis into a named song-form claim in the report.
-  const abstained= item.abstained===true ||
+  const humanReviewed=item.reviewSource==="USER_LISTENING_REVIEW";
+  const abstained=!humanReviewed&&(item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.63);
+   (finite(item.confidence)&&Number(item.confidence)<0.63));
   return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
  });
  const merged:Array<Record<string,unknown>>=[];
@@ -916,7 +922,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   section.recommendation=recommendation;
   if(recommendation)recommendations.push(section.label+": "+recommendation);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
+ const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.every(section=>isRecognizedArrangementLabel(section.label));
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -951,7 +957,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const targetMethod="Violet terrain is a section-level editorial target built from measured section means. Supported role-specific adjustments move only their corresponding section anchors; where no adjustment is supported, the measured section mean is retained. The curve between anchors is interpolated. It is not a new audio render.";
+ const reviewNote=rec(vocalPage.humanReviewedArrangement).source==="USER_LISTENING_REVIEW"?" The terminal Final Chorus → Outro role and timing follow human listening review, not independent DSP classification.":"";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. "+(suggestedAvailable?targetMethod:"No violet target is drawn because a complete recognized section sequence and measured master-energy series are both required.")+(exactReference?" Role-level priors from an exact artist/title arrangement-library match were available.":" No exact artist/title arrangement-library match was available.")+". Section order and measured boundaries are preserved; no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"Testable editorial review: "+summaryRecommendations.join(" "):"No additional role-specific level change is recommended; the proposed section-level envelope preserves the measured section means.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+reviewNote;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -970,7 +978,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   suggested:{available:suggestedAvailable,rhythmBasis:beatGridAvailable?"TENTATIVE_BEAT_GRID":"NO_RELIABLE_BEAT_GRID",recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
-   ?"Measured timestamped energy from the uploaded master is normalized relative to this recording; it is not LUFS. Any proposed contour is a separate editorial hypothesis, not a new audio render."
+   ?"Blue contour: measured timestamped relative RMS from the uploaded master, not LUFS. Violet contour: section-level editorial target based on measured section means, with only supported role-specific adjustments; it is not a new audio render."
    :"Unavailable: no timestamped measured master-energy series was persisted.",
   transitions
  };
@@ -1251,8 +1259,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  provenanceLines.forEach((line,index)=>page.drawText(line,{x,y:provenanceY-index*provenanceLineGap,size:4.8,font:fonts.italic,color:C.muted}));
  const measuredPeak=model.original.points.reduce((best,point)=>point.energy>best.energy?point:best,model.original.points[0]!);
  const targetExplanation=model.suggested.available
-  ?"02 Violet terrain is a role-aware editorial energy target, not a new audio render."
-  :"02 No violet target is drawn because the measured section evidence does not support a defensible role-aware adjustment.";
+  ?"02 Violet terrain is a section-level editorial target: measured section means are retained unless a supported role-specific adjustment is proposed; this is not a new audio render."
+  :"02 No violet target is drawn because a complete recognized section sequence and measured master-energy series are not both available.";
  const explainer="HOW TO READ THIS VIEW · 01 Blue terrain tracks the uploaded master’s measured relative RMS energy over time. "+targetExplanation+" 03 Gold markers show stronger measured energy carry-through between sections; this is not listener retention. Track peak: "+timeLabel(measuredPeak.timeSeconds??0)+". Unlabelled spans remain unclassified; energy is not an emotional or quality score.";
  const explainerLines=wrap(explainer,fonts.regular,5.8,width);
  const explainerY=provenanceY-provenanceLines.length*provenanceLineGap-8,explainerLineGap=7.1,explainerHeight=explainerLines.length*explainerLineGap+7;
@@ -2080,6 +2088,8 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
   parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
+  const humanReview=rec(arrangementSource.humanReviewedArrangement);
+  if(humanReview.source==="USER_LISTENING_REVIEW")parts.push(str(humanReview.note,"The terminal arrangement sequence follows human listening review; signal analysis did not independently establish the ending."));
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -2114,7 +2124,10 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
  const reportableSections=buildPage3ArrangementEvidence(input).sections;
  const sectionGuide=reportableSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
- if(reportableSections.length&&page3Transitions.length)
+ const arrangementReview=rec(mergedVocalArrangementSource(input).humanReviewedArrangement);
+ if(arrangementReview.source==="USER_LISTENING_REVIEW")
+  checks.push("The terminal sequence Final Chorus → Outro follows human listening review. Recheck earlier section boundaries and transition cues against the master; do not attribute the reviewed ending to DSP classification.");
+ else if(reportableSections.length&&page3Transitions.length)
   checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
  else if(reportableSections.length)
   checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
@@ -3242,7 +3255,8 @@ async function yieldRenderTurn(signal?:AbortSignal):Promise<void>{
 
 export async function generateAuditReportV2(source:AuditReportInput,tier:AuditReportTier="sample",signal?:AbortSignal):Promise<Uint8Array>{
  assertRenderActive(signal);
- const input:AuditReportInput={...source,assessment:sanitizeAssessmentForEvidence(rec(source.assessment),rec(source.sonicDna),rec(source.evidence)) as AuditReportInput["assessment"]};
+ const reviewedSource=applyReviewedArrangementOverrides(source);
+ const input:AuditReportInput={...reviewedSource,assessment:sanitizeAssessmentForEvidence(rec(reviewedSource.assessment),rec(reviewedSource.sonicDna),rec(reviewedSource.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
  const reportSections=buildReportSections(input,data,tier);
  // Resolve explicit contradictions across the entire report before rendering any page.
