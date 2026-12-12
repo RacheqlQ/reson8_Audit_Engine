@@ -1,31 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 
-describe("floating audit library", () => {
-  it("provides an accessible library scene, detail drawer, and private report controls", async () => {
+describe("brain-centred audit history", () => {
+  it("places the glowing Reson8 brain at the centre of a connected audit orbit", async () => {
     const html = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
     expect(html).toContain('id="libraryScene"');
+    expect(html).toContain('id="brainCore"');
+    expect(html).toContain('id="auditOrbit"');
     expect(html).toContain('id="libraryBooks"');
+    expect(html).toContain('id="orbitPrevious"');
+    expect(html).toContain('id="orbitNext"');
     expect(html).toContain('id="auditDetail"');
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('id="auditPrivateKey"');
     expect(html).toContain('id="loadSampleReport"');
     expect(html).toContain('id="loadFullReport"');
     expect(html).toContain('id="detailReportViewer"');
+    expect(html).not.toContain("floating book");
+    expect(html).not.toContain("VOLUME DETAILS");
   });
 
-  it("renders keyboard-operable books and supports reduced motion", async () => {
+  it("renders keyboard-operable audit nodes and preserves private report retrieval", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     const css = await readFile(new URL("../public/ui-effects.css", import.meta.url), "utf8");
     expect(script).toContain('button.type = "button"');
+    expect(script).toContain('data-audit-node');
     expect(script).toContain('aria-expanded');
-    expect(script).toContain('data-book-id');
     expect(script).toContain('loadAuditReport("sample")');
     expect(script).toContain('"x-reson8-report-token": token');
     expect(script).toContain('cache: "no-store"');
     expect(script).toContain("URL.revokeObjectURL");
-    expect(css).toContain(".library-book");
+    expect(script).toContain("ORBIT_PAGE_SIZE");
+    expect(script).toContain("orbitPrevious");
+    expect(script).toContain("orbitNext");
+    expect(css).toContain(".audit-node");
+    expect(css).toContain(".library-brain");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(css).toContain("@media (max-width:520px)");
   });
 
   it("connects intake events to the shared metadata-only history store", async () => {
