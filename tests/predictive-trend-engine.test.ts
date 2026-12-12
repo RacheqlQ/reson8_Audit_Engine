@@ -120,6 +120,17 @@ describe("calculateRegionalMarketMomentum", () => {
     });
   });
 
+  it("compares regional growth with a supplied global baseline for the same pocket and metric", () => {
+    const regional = [observation(100, 0), observation(120, 1), observation(180, 2)];
+    const global = [observation(100, 0), observation(110, 1), observation(120, 2)]
+      .map((item) => ({ ...item, territory: "GLOBAL", city: undefined, sourceRecordId: "global-" + item.sourceRecordId }));
+    const result = calculateRegionalMarketMomentum([...regional, ...global]);
+    expect(result.find((item) => item.territory === "Nigeria")).toMatchObject({
+      growthRate: 0.5,
+      regionalOutperformance: 0.409091,
+    });
+  });
+
   it("rejects invalid, duplicated and non-comparable observations", () => {
     const first = observation(100, 0);
     const duplicate = { ...first, value: 120, sourceRecordId: "duplicate" };
