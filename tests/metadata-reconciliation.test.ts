@@ -144,10 +144,10 @@ describe("Metadata reconciliation", () => {
     expect(result.reconciledRecordingFields).toEqual(["title", "artist", "isrc"]);
     expect(result.releaseContextFields).toEqual([]);
     expect(result.releaseContextDifferences).toEqual([
-      { field: "album", values: ["Original Album", "Deluxe Edition"] },
-      { field: "upc", values: ["111111111111", "222222222222"] },
-      { field: "label", values: ["Original Label", "Deluxe Label"] },
-      { field: "releaseDate", values: ["2024-01-01", "2025-02-01"] },
+      { field: "album", values: ["Original Album", "Deluxe Edition"], sources: ["spotify", "tidal"] },
+      { field: "upc", values: ["111111111111", "222222222222"], sources: ["spotify", "tidal"] },
+      { field: "label", values: ["Original Label", "Deluxe Label"], sources: ["spotify", "tidal"] },
+      { field: "releaseDate", values: ["2024-01-01", "2025-02-01"], sources: ["spotify", "tidal"] },
     ]);
     expect(result.identity).toMatchObject({
       title: "Don't Stop", artist: "Example Artist", isrc: "USABC2400001", album: "Original Album",
