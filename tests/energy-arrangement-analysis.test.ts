@@ -114,7 +114,7 @@ describe("energy-first arrangement analysis", () => {
       { role: "Final Chorus", start: 159.2888888888889, end: 179.39736961451248, relativeEnergy: 0.75, cluster: 1, confidence: 0.82, status: "PROVISIONAL" },
       { role: "Verse", start: 179.39736961451248, end: 192.0370068027211, relativeEnergy: 0.375, cluster: 0, confidence: 0.641775, status: "PROVISIONAL" },
     ];
-    const result = promoteTerminalOutro(sections, 192.0370068027211, new Map([[0, 4], [1, 3]]));
+    const result = promoteTerminalOutro(sections, 192.0370068027211, new Map([[0, 4], [1, 3]])) as any;
     expect(result.map(section => section.role)).toEqual(["Final Chorus", "Outro"]);
     expect(result[1]).toMatchObject({
       start: sections[1]!.start,
@@ -130,7 +130,7 @@ describe("energy-first arrangement analysis", () => {
       { role: "Final Chorus", start: 120, end: 140, relativeEnergy: 0.8, cluster: 1, confidence: 0.82 },
       { role: "Verse", start: 140, end: 192, relativeEnergy: 0.35, cluster: 0, confidence: 0.67 },
     ];
-    const result = promoteTerminalOutro(sections, 192, new Map([[0, 3], [1, 3]]));
+    const result = promoteTerminalOutro(sections, 192, new Map([[0, 3], [1, 3]])) as any;
     expect(result[1]!.role).toBe("Verse");
     expect(result[1]!.ruleFired).toBeUndefined();
   });
