@@ -253,7 +253,7 @@ function upsert(detailEvent, statusOverride) {
   const nextStatus = normalizedStatus(statusOverride || detailEvent.status || current.status);
   const next = {
     jobId: detailEvent.jobId,
-    displayName: String(detailEvent.displayName || current.displayName || "Untitled audit").slice(0, 100),
+    displayName: String(detailEvent.displayName || detailEvent.trackTitle || current.displayName || "Untitled audit").slice(0, 100),
     artistName: String(detailEvent.artistName || detailEvent.artist || current.artistName || "").slice(0, 100),
     sourceType: ["master", "catalog", "combined"].includes(detailEvent.sourceType) ? detailEvent.sourceType : current.sourceType || "master",
     submittedAt: detailEvent.submittedAt || current.submittedAt || new Date().toISOString(),
