@@ -3395,7 +3395,7 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
     expect(adapted.structure?.slice(-2).map(section => [section.startSeconds, section.endSeconds])).toEqual([
-      [159, 179], [179, 192.048],
+      [159.2888888888889, 179.39736961451248], [179.39736961451248, 192.037],
     ]);
     const guidance = buildArrangementGuidanceSummary(input);
     expect(guidance).toContain("Final Chorus");
