@@ -954,11 +954,12 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
+ const humanReviewedEnding=rec(vocalPage.humanReviewedArrangement).source==="USER_LISTENING_REVIEW";
  const sectionSummary=sections.length
-  ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
+  ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):(humanReviewedEnding?"Earlier role labels remain provisional; terminal ending follows human listening review.":"Displayed role labels remain provisional pending listening review."))
   :"No provisional section blocks were persisted.";
  const targetMethod="Violet terrain is a section-level editorial target built from measured section means. Supported role-specific adjustments move only their corresponding section anchors; where no adjustment is supported, the measured section mean is retained. The curve between anchors is interpolated. It is not a new audio render.";
- const reviewNote=rec(vocalPage.humanReviewedArrangement).source==="USER_LISTENING_REVIEW"?" The terminal Final Chorus → Outro role and timing follow human listening review, not independent DSP classification.":"";
+ const reviewNote=humanReviewedEnding?" The terminal Final Chorus → Outro role and timing follow human listening review, not independent DSP classification.":"";
  const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. "+(suggestedAvailable?targetMethod:"No violet target is drawn because at least two measured sections, one recognized musical role and a measured master-energy series are required.")+(exactReference?" Role-level priors from an exact artist/title arrangement-library match were available.":" No exact artist/title arrangement-library match was available.")+". Section order and measured boundaries are preserved; no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"Testable editorial review: "+summaryRecommendations.join(" "):"No additional role-specific level change is recommended; the proposed section-level envelope preserves the measured section means.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+reviewNote;
  return {
   durationSeconds:duration,
@@ -2087,7 +2088,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
+  parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):(rec(arrangementSource.humanReviewedArrangement).source==="USER_LISTENING_REVIEW"?"Earlier role labels remain provisional; terminal ending follows human listening review.":"Role labels remain provisional pending listening review."))+" Detailed section timestamps and transition cues appear on page 3.");
   const humanReview=rec(arrangementSource.humanReviewedArrangement);
   if(humanReview.source==="USER_LISTENING_REVIEW")parts.push(str(humanReview.note,"The terminal arrangement sequence follows human listening review; signal analysis did not independently establish the ending."));
  }else{
