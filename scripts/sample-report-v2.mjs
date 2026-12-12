@@ -193,11 +193,19 @@ if(forbiddenImplementationDisclosure.test(philloFullText))throw new Error("Phill
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
 if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
 if(/No definitive platform-backed primary genre|Keep lane positioning unconfirmed/i.test(philloFullText))throw new Error("Phillo full fixture contains dead-end lane positioning copy");
+const normalizedPage9=(philloFullPages[8]??"").replace(/\s+/g," ");
+if(!/No Last\.fm community-tag result is included in this audit/i.test(normalizedPage9)||
+ !/qualitative discovery context only/i.test(normalizedPage9))throw new Error("Phillo Full page 9 must disclose the absence of Last.fm tags and limit their use to qualitative discovery context.");
+if(!/Illustrative playlist archetypes · research directions/i.test(normalizedPage9)||
+ !/No actual playlist target is documented in this audit/i.test(normalizedPage9))throw new Error("Phillo Full page 9 must distinguish research archetypes from actual researched pitch targets.");
 if(philloFullPdf.getForm().getFields().some(field=>field.getName().startsWith("ar_")))throw new Error("Phillo full fixture unexpectedly contains A&R Notes form fields");
 const normalizedPhilloText=philloFullText.replace(/\s+/g," ").toUpperCase().replace(/[–—]/g,"-");
 if(/Confirm this item against source records before external outreach|Commercial thesis:|Commercial sync\/partner gate|Commercial partner fit criteria|Commercial verification gates|No source-backed audience metrics|No approved content concept/i.test(philloFullText))throw new Error("Report contains an unsupported positioning card or placeholder fallback.");
 if(phillo.sonicDna.tempoCandidateBpm!==100||phillo.tonalResolution?.status!=="PROVISIONAL"||phillo.tonalResolution?.tonic!=="F#"||phillo.tonalResolution?.windowAgreement!==0.5)throw new Error("Phillo fixture must use the persisted 100 BPM candidate and provisional F# major evidence.");
 if(phillo.vocalAndSectionPageData?.vocalActivityIntervals?.length!==272||phillo.vocalAndSectionPageData?.inferredSections?.length!==24||phillo.vocalAndSectionPageData?.detectedTransitions?.length!==23)throw new Error("Phillo fixture must retain the persisted vocal and arrangement source windows.");const samplePages=philloFullPages;const page1=samplePages[0]??"",page2=samplePages[1]??"",page3=samplePages[2]??"",page4=samplePages[3]??"",page5=samplePages[4]??"",page6=samplePages[5]??"",page7=samplePages[6]??"",page8=samplePages[7]??"",page9=samplePages[8]??"",page11=samplePages[10]??"";
+if(!page8.includes("ARRANGEMENT ENERGY PROPOSAL · TARGET ARC")||
+ !page8.includes("02  PROPOSED EDITORIAL ARC")||
+ page8.includes("02  PROPOSED ARC · NOT DRAWN"))throw new Error("Phillo Full page 8 must render the violet proposed editorial arc alongside the measured master contour.");
 const missingCoverFields=[["Audit Date",page1.includes("Audit Date: 2026-11-29")],["Release Date",page1.includes("Release Date: Release date pending")],["negative LUFS",/-\s*11\.4 LUFS/.test(page1)],["RMS",page1.includes("RMS -13.2 dBFS")],["provisional key",page1.includes("F# major")]].filter(([,present])=>!present).map(([label])=>label);
 if(missingCoverFields.length)throw new Error("Page 1 missing cover fields: "+missingCoverFields.join(", ")+"; extracted: "+page1.slice(0,900));
 if(!page2.includes("MUSIC PLATFORM COVERAGE")||!page2.includes("Recognized")||!page2.includes("Apple Music")||!page2.includes("Unchecked / pending"))throw new Error("Page 2 must show the recognized and unenumerated pending platform coverage breakdown.");

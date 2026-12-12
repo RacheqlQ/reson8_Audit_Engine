@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, buildStrengthRiskSummary, filterReleasePrioritiesForLifecycle, buildDays030Plan, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildPlaylistPitchExecutionLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -231,6 +231,91 @@ describe("PDF text normalization regressions", () => {
 });
 
 describe("Page 8 dual energy contour model", () => {
+  it("uses a human-reviewed Phillo ending as the canonical sequence without attributing it to DSP", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna.vocalFeatures.arrangementAnalysis = {
+      status: "PROVISIONAL",
+      sections: [
+        { id: "S1", label: "Intro", role: "Intro", startSeconds: 0, endSeconds: 17.554, confidence: 0.743, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S2", label: "Verse 1", role: "Verse", startSeconds: 17.554, endSeconds: 37.338, confidence: 0.677, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S3", label: "Verse 2", role: "Verse", startSeconds: 37.338, endSeconds: 56.982, confidence: 0.679, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S4", label: "Chorus 1", role: "Chorus", startSeconds: 56.982, endSeconds: 76.208, confidence: 0.820, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S5", label: "Verse 3", role: "Verse", startSeconds: 76.208, endSeconds: 95.434, confidence: 0.673, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S6", label: "Verse 4", role: "Verse", startSeconds: 95.434, endSeconds: 131.425, confidence: 0.674, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S7", label: "Chorus 2", role: "Chorus", startSeconds: 131.425, endSeconds: 159.289, confidence: 0.820, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S8", label: "Final Chorus", role: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, confidence: 0.820, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S9", label: "Verse 5", role: "Verse", startSeconds: 179.397, endSeconds: 192.037, confidence: 0.642, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+      ],
+    };
+    input.sonicDna.vocalFeatures.arrangementReview = {
+      status: "CONFIRMED",
+      source: "USER_REVIEW",
+      reviewedAt: "2026-12-12T13:45:00.000Z",
+      note: "The terminal section is an outro based on human listening review; DSP did not independently establish this role.",
+      corrections: [{
+        startSeconds: 179.397,
+        endSeconds: 192.037,
+        expectedRole: "Verse",
+        label: "Outro",
+        role: "Outro",
+        reason: "Human listening review corrected the terminal role to Outro; this is not a DSP classification.",
+      }],
+    };
+
+    const data = adaptReportV2(input);
+    const model = reportV2Render.buildPage8EnergyContourModel(input, data);
+    const page3 = reportV2Render.buildPage3ArrangementEvidence(input);
+    const ending = data.structure?.slice(-2) ?? [];
+    const transitions = normalizeTransitions([], normalizeArrangementSections(data.structure ?? []));
+
+    expect(ending.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(ending.map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [159.289, 179.397],
+      [179.397, 192.037],
+    ]);
+    expect(ending.at(-1)?.status).toBe("HUMAN_REVIEWED");
+    expect(ending.at(-1)?.ruleFired).toBe("USER_LISTENING_REVIEW");
+    expect(String(ending.at(-1)?.reason)).toMatch(/human listening review/i);
+    expect(model.suggested.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(model.suggested.sections.at(-1)?.startSeconds).toBe(179.397);
+    expect(model.suggested.sections.at(-1)?.endSeconds).toBe(192.037);
+    expect(transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      status: "HUMAN_REVIEWED",
+      ruleFired: "USER_LISTENING_REVIEW",
+    });
+    expect(page3.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(page3.transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      status: "HUMAN_REVIEWED",
+      ruleFired: "USER_LISTENING_REVIEW",
+    });
+  });
+
+  it("builds a visible editorial target arc for the Phillo fixture while retaining its measured contour", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+
+    expect(model.original.available).toBe(true);
+    expect(model.original.points.length).toBeGreaterThanOrEqual(2);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    const proposedDiffersFromMeasured = model.suggested.points.some(point => {
+      const nearestMeasured = model.original.points.reduce((best, candidate) =>
+        Math.abs(candidate.progress - point.progress) < Math.abs(best.progress - point.progress) ? candidate : best,
+      model.original.points[0]!);
+      return Math.abs(point.energy - nearestMeasured.energy) >= 0.04;
+    });
+    expect(proposedDiffersFromMeasured).toBe(true);
+    expect(model.summary).toMatch(/editorial target/i);
+    expect(model.summary).toMatch(/Violet terrain.*editorial target/i);
+    expect(model.summary).not.toMatch(/Violet terrain.*measured/i);
+    expect(model.summary).toMatch(/no exact artist\/title arrangement-library match was available/i);
+    expect(model.summary).toMatch(/24%.*0–5 relative-energy scale.*0.05 minimum visible offset/i);
+  });
+
   it("places dense section labels inside chart bounds without row collisions", () => {
     const labels = Array.from({ length: 12 }, (_, index) => ({
       center: 80 + index * 4,
@@ -613,6 +698,17 @@ describe("Page 8 dual energy contour model", () => {
 });
 
 describe("canonical arrangement evidence precedence", () => {
+  it("safely handles absent nested arrangement and human-review records", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = null;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: null,
+      vocalFeatures: null,
+    };
+    expect(() => adaptReportV2(input)).not.toThrow();
+  });
+
   it("does not resurrect unsupported legacy Verse labels when canonical boundaries intentionally use neutral labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const canonical = {
@@ -2013,22 +2109,29 @@ describe("v2 report structure and release framing regressions", () => {
     expect(full).not.toContain("Tempo and energy spectrum");
   });
 
-  it("always supplies a post-release Days 61-90 plan when the assessment omits it", () => {
+  it("gives the post-release 30/60/90-day phases distinct deliverables, owners and exit evidence", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
-    const plan = reportV2Render.buildDays6190Plan(input);
-    expect(plan).toMatch(/post-release/i);
-    expect(plan).toMatch(/curator|playlist/i);
-    expect(plan).toMatch(/creator|UGC/i);
-    expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
-    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
-    expect(plan).not.toMatch(/performance review|compare.*baseline/i);
-    expect(plan).not.toMatch(/not supplied/i);
+    const plan30 = reportV2Render.buildDays030Plan(input);
+    const plan60 = reportV2Render.buildDays3160Plan(input);
+    const plan90 = reportV2Render.buildDays6190Plan(input);
+    expect(plan30).toMatch(/0–30 DAYS.*IDENTITY AND RIGHTS PACK/i);
+    expect(plan30).toMatch(/ISRC.*UPC|UPC.*ISRC/i);
+    expect(plan30).toMatch(/appointments pending/i);
+    expect(plan30).toMatch(/Exit evidence/i);
+    expect(plan60).toMatch(/31–60 DAYS.*CREATIVE ASSET AND DISCOVERY PACK/i);
+    expect(plan60).toMatch(/EPK|15-second/i);
+    expect(plan60).toMatch(/YouTube Studio/i);
+    expect(plan60).toMatch(/Exit evidence/i);
+    expect(plan90).toMatch(/61–90 DAYS.*CONDITIONAL ACTIVATION AND DECISION/i);
+    expect(plan90).toMatch(/researched curator|outreach log/i);
+    expect(plan90).toMatch(/continue \/ adjust \/ pause decision/i);
+    expect(new Set([plan30, plan60, plan90]).size).toBe(3);
+    expect(plan90).not.toMatch(/estimate streams|reach, revenue or conversion/i);
   });
 
   it("marks a source-attributed valid release date as determined and post-release", () => {
@@ -2610,7 +2713,148 @@ describe("v2 transition energy retention bounds", () => {
   });
 });
 
+describe("measured loudness interpretation", () => {
+  it("explains integrated loudness and loudness range without inferring frequency balance or compression", () => {
+    const input = {
+      sonicDna: { integratedLoudnessLufs: -11.37, loudnessRangeLu: 5.08 },
+      evidence: { sourceCombination: "master_audio" },
+    } as any;
+    const line = reportV2Render.buildLoudnessInterpretationLine(input);
+    expect(line).toContain("-11.37 LUFS");
+    expect(line).toContain("5.08 LU");
+    expect(line).toMatch(/average perceived loudness/i);
+    expect(line).toMatch(/variation in loudness/i);
+    expect(line).toMatch(/does not establish frequency balance/i);
+    expect(line).toMatch(/does not prove compression/i);
+  });
+});
+
+describe("Phillo positioning and audience hypotheses", () => {
+  it("builds a source-qualified creative proposition and labels audience segments as hypotheses", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.genre = "Afro Soul";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), genre: "apple_music" };
+    input.evidence.metadataSourcesChecked = ["apple_music"];
+    input.sonicDna.vocalFeatures.arrangementAnalysis = {
+      sections: [
+        { id: "S8", label: "Final Chorus", role: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, confidence: 0.82, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S9", label: "Verse 5", role: "Verse", startSeconds: 179.397, endSeconds: 192.037, confidence: 0.642, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+      ],
+    };
+    input.sonicDna.vocalFeatures.arrangementReview = {
+      status: "CONFIRMED",
+      source: "USER_REVIEW",
+      note: "Terminal Outro role corrected by human listening review; DSP did not independently establish it.",
+      corrections: [{ startSeconds: 179.397, endSeconds: 192.037, expectedRole: "Verse", label: "Outro", role: "Outro" }],
+    };
+    const answers = buildMandatoryArAnswerLines(input);
+    expect(answers[3]).toMatch(/Afro Soul.*single-source genre cue/i);
+    expect(answers[3]).toMatch(/human-reviewed Final Chorus → Outro/i);
+    expect(answers[4]).toMatch(/Audience hypotheses to validate.*not established listener analytics/i);
+    expect(answers[4]).toMatch(/no territory or demographic profile/i);
+  });
+});
+
+describe("Phillo SWOT evidence and count integrity", () => {
+  it("shows submitted-master evidence and source-specific version risks as itemized evidence", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      artist: "Stunixx",
+      title: "Phillo",
+      album: "Hole-Hearted - EP",
+      reconciliation: {
+        ...(input.evidence.reconciliation ?? {}),
+        releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+      },
+    };
+    const summary = buildStrengthRiskSummary(input);
+    const swot = buildSwotSmartLines(input).join(" ");
+
+    expect(summary.strengths.some(item => /submitted master is available for direct audio review/i.test(item))).toBe(true);
+    expect(summary.risks.some(item => /album\/version discrepancy/i.test(item))).toBe(true);
+    expect(summary.risks.some(item => /ISRC or UPC/i.test(item))).toBe(true);
+    expect(swot).toMatch(/STRENGTHS.*submitted master is available for direct audio review/i);
+    expect(swot).toMatch(/WEAKNESSES.*album\/version discrepancy/i);
+    expect(summary.strengthCount).toBe(summary.strengths.length);
+    expect(summary.riskCount).toBe(summary.risks.length);
+  });
+});
+
 describe("v2 field-level catalogue provenance", () => {
+  it("removes cross-source cover wording unless both title and release date have field-level matches", () => {
+    const summary = "The release date (2025-08-24) and title are reconciled across Apple Music and ID3 metadata, providing a reliable release context for planning.";
+    const baseEvidence = {
+      artist: "Stunixx",
+      title: "Phillo",
+      album: "Hole-Hearted - EP",
+      releaseDate: "2025-08-24",
+      fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+      metadataSourcesChecked: ["apple_music", "id3"],
+      reconciliation: {
+        reconciledFields: ["artist", "title", "releaseDate"],
+        fieldSources: {
+          artist: [{ provider: "apple_music", value: "Stunixx" }, { provider: "id3", value: "Stunixx" }],
+          title: [{ provider: "apple_music", value: "Phillo" }, { provider: "id3", value: "Phillo" }],
+          releaseDate: [{ provider: "apple_music", value: "2025-08-24" }],
+        },
+      },
+    };
+    const singleSourceDate = sanitizeExecutiveSummaryIdentityClaims(summary, { evidence: baseEvidence, sonicDna: {} } as any);
+    expect(singleSourceDate).not.toMatch(/reconciled across Apple Music and ID3/i);
+
+    const crossCheckedDate = sanitizeExecutiveSummaryIdentityClaims(summary, {
+      evidence: {
+        ...baseEvidence,
+        reconciliation: {
+          ...baseEvidence.reconciliation,
+          fieldSources: {
+            ...baseEvidence.reconciliation.fieldSources,
+            releaseDate: [{ provider: "apple_music", value: "2025-08-24" }, { provider: "id3", value: "2025-08-24" }],
+          },
+        },
+      },
+      sonicDna: {},
+    } as any);
+    expect(crossCheckedDate).toMatch(/reconciled across Apple Music and ID3/i);
+  });
+
+  it("shows exact provider values for cross-checked recording fields and album-version differences", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+        fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+        metadataSourcesChecked: ["apple_music", "id3"],
+        reconciliation: {
+          reconciledFields: ["artist", "title", "releaseDate"],
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+          fieldSources: {
+            artist: [{ provider: "apple_music", value: "Stunixx" }, { provider: "id3", value: "Stunixx" }],
+            title: [{ provider: "apple_music", value: "Phillo" }, { provider: "id3", value: "Phillo" }],
+            releaseDate: [{ provider: "apple_music", value: "2025-08-24" }, { provider: "id3", value: "2025-08-24" }],
+            album: [{ provider: "apple_music", value: "Hole-Hearted - EP" }, { provider: "id3", value: "Hole-Hearted" }],
+          },
+        },
+      },
+      sonicDna: {},
+    } as any;
+
+    const rows = buildIdentityReconciliationRows(input);
+    expect(rows.find(row => row.field === "Track")).toMatchObject({
+      value: "Apple Music: Phillo · Audio file tags: Phillo",
+      status: "Cross-checked",
+      source: "Apple Music + Audio file tags",
+    });
+    expect(rows.find(row => row.field === "Album")).toMatchObject({
+      value: "Apple Music: Hole-Hearted - EP · Audio file tags: Hole-Hearted",
+      status: "Release variant",
+      source: "Apple Music + Audio file tags",
+    });
+  });
+
   it("labels field provenance as source-returned without claiming an independent cross-check", () => {
     const input = {
       evidence: {
@@ -2656,6 +2900,20 @@ describe("v2 provider-derived genre identity row", () => {
 });
 
 describe("reader-facing report copy boundaries", () => {
+  it("does not turn playlist archetypes into pitch targets without researched playlist records", () => {
+    const input = {
+      evidence: {
+        playlistDiscovery: {
+          outcomes: [{ provider: "spotify", status: "no_matches", reason: "No matching public playlist metadata was returned." }],
+        },
+      },
+    } as any;
+    const line = buildPlaylistPitchExecutionLine(input);
+    expect(line).toMatch(/No actual playlist target is documented/i);
+    expect(line).toMatch(/archetypes are research directions, not pitch targets/i);
+    expect(line).toMatch(/playlist name, curator\/owner, current fit, eligibility and submission route/i);
+  });
+
   it("does not split the Last.fm domain at its internal period", () => {
     expect(completeCardCopy("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners. Verify current submission guidance.", 200))
       .toBe("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners.");
@@ -2664,6 +2922,14 @@ describe("reader-facing report copy boundaries", () => {
   it("keeps unsupported market claims as explicit evidence limitations", () => {
     expect(readerFacingCopy("Audience demand and commercial performance are not established by the supplied evidence; do not use them to justify spend."))
       .toBe("Audience demand and commercial performance are not supported by the supplied evidence; do not use them to justify spend.");
+  });
+
+  it("separates YouTube publishing, YouTube Studio scheduling and YouTube for Artists resources", () => {
+    const copy = readerFacingCopy("Schedule releases on YouTube for Artists and Instagram Reels.");
+    expect(copy).toMatch(/publish videos on YouTube/i);
+    expect(copy).toMatch(/YouTube Studio/i);
+    expect(copy).toMatch(/YouTube for Artists resources/i);
+    expect(copy).not.toMatch(/schedule releases on YouTube for Artists/i);
   });
 
   it("uses a plain listening-guide label instead of an internal signal status", () => {

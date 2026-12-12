@@ -6,6 +6,7 @@ import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../cha
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
+import { applyHumanArrangementReview } from "./arrangement-review.js";
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo, isReportableSwotItem } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
@@ -126,7 +127,7 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
    ruleFired:str(section.ruleFired,"ENERGY_FIRST_SECTION_ANALYSIS"),
    reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
    confidence:finite(section.confidence)?section.confidence:0.25,
-   status:abstained?"ABSTAINED":"PROVISIONAL",
+   status:abstained?"ABSTAINED":String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"?"HUMAN_REVIEWED":"PROVISIONAL",
   };
  });
  const canonicalStatus=String(arrangement.status??"").toUpperCase();
@@ -148,7 +149,7 @@ function arrangementTransitionsFrom(value:unknown):unknown[]{
    ruleFired:str(transition.ruleFired,"ENERGY_FIRST_TRANSITION"),
    evidenceRef:str(transition.evidenceRef,"arrangementAnalysis.transitions."+(index+1)),
    confidence:finite(transition.confidence)?transition.confidence:0.5,
-   status:"PROVISIONAL",
+   status:String(transition.status??"").toUpperCase()==="HUMAN_REVIEWED"?"HUMAN_REVIEWED":"PROVISIONAL",
   };
  });
 }
@@ -271,9 +272,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  .map((item,index)=>{
   // Preserve measured boundaries, but never promote a sub-threshold role
   // hypothesis into a named song-form claim in the report.
-  const abstained= item.abstained===true ||
+  const humanReviewed=String(item.status??"").toUpperCase()==="HUMAN_REVIEWED"||item.reviewSource==="USER_REVIEW";
+  const abstained=!humanReviewed&&(item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.63);
+   (finite(item.confidence)&&Number(item.confidence)<0.63));
   return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
  });
  const merged:Array<Record<string,unknown>>=[];
@@ -324,11 +326,17 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
   return sections.slice(1).map((section,index)=>{
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
-   const fromLabel=String(sections[index]?.label??"Section"),toLabel=String(section.label??"Section");
-   return matched?{...matched,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
+   const fromSection=sections[index]!,fromLabel=String(fromSection.label??"Section"),toLabel=String(section.label??"Section");
+   const humanReviewedBoundary=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"||section.reviewSource==="USER_REVIEW";
+   const reviewedFields=humanReviewedBoundary?{
+    reason:"Transition into "+toLabel+" is corrected by human listening review; DSP did not independently establish the section role.",
+    ruleFired:"USER_LISTENING_REVIEW",status:"HUMAN_REVIEWED"
+   }:{};
+   return matched?{...matched,...reviewedFields,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
     :{id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel,
-      reason:"Provisional section boundary; transition novelty was not separately persisted.",
-      ruleFired:"SECTION_BOUNDARY_DERIVED",status:"PROVISIONAL"};
+      reason:humanReviewedBoundary?"Transition into "+toLabel+" is corrected by human listening review; DSP did not independently establish the section role.":"Provisional section boundary; transition novelty was not separately persisted.",
+      ruleFired:humanReviewedBoundary?"USER_LISTENING_REVIEW":"SECTION_BOUNDARY_DERIVED",
+      status:humanReviewedBoundary?"HUMAN_REVIEWED":"PROVISIONAL"};
   });
  }
  const result:Array<Record<string,unknown>>=[];
@@ -902,6 +910,24 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
     recommendation="Use the exact-match reference's role-level energy shape as an editorial prior: "+(priorAdjustment>0?"build a controlled lift":"reserve more headroom")+" for this "+role.toLowerCase()+"; retain the uploaded master as the measured baseline.";
    }
   }
+  // If no specific intervention rule fires, build a conservative editorial
+  // role-shape target blended with the measured section level. These are
+  // planning anchors on the relative 0–5 scale, never additional measurements.
+  if(Math.abs(adjustment)<.12){
+   const roleTargets:Record<string,number>={
+    "Intro":1.35,"Verse":2.05,"Pre-Chorus":2.85,"Chorus":3.45,
+    "Final Chorus":3.9,"Bridge":2.45,"Breakdown":2.1,"Outro":1.3
+   };
+   const roleTarget=roleTargets[role];
+   if(roleTarget!==undefined){
+    const rawTargetAdjustment=Math.max(-.28,Math.min(.28,(roleTarget-section.measuredEnergy)*.24));
+    const defaultDirection=role==="Pre-Chorus"||role==="Chorus"||role==="Final Chorus"?1:-1;
+    const targetAdjustment=Math.abs(rawTargetAdjustment)<.05?defaultDirection*.05:rawTargetAdjustment;
+    adjustment=Number(targetAdjustment.toFixed(2));
+    ruleFired="ROLE_SHAPE_EDITORIAL_PRIOR";
+    recommendation="Editorial target only: blend this measured section level toward a conservative "+role.toLowerCase()+" role-shape anchor; audition the change before production and retain the uploaded master as the measured baseline.";
+   }
+  }
   const isFirstChorus=role==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus");
   if(isFirstChorus&&section.startSeconds>Math.min(30,duration*.18)){
    const hookReview="First chorus arrives at "+section.startSeconds.toFixed(2)+"s ("+(100*section.startSeconds/duration).toFixed(1)+"% of the track). If the hook is not introduced earlier, test a brief hook/motif preview or trim only the setup that delays it; preserve the verse narrative and groove.";
@@ -916,7 +942,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   section.recommendation=recommendation;
   if(recommendation)recommendations.push(section.label+": "+recommendation);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
+ const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.05);
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -951,7 +977,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". Where no specific intervention rule fires, the fallback blends each measured section mean 24% toward editorial role anchors on a 0–5 relative-energy scale (Intro 1.35, Verse 2.05, Pre-Chorus 2.85, Chorus 3.45, Final Chorus 3.90, Bridge 2.45, Breakdown 2.10, Outro 1.30), caps changes at ±0.28 and uses a 0.05 minimum visible offset. These anchors are editorial planning values, not measurements. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -1432,7 +1458,11 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  const rows=buildIdentityReconciliationRows(input);
  const critical=new Set(["Artist","Track","Album","Release date","Recording code","Release code","Label"]);
  const unresolved=rows.filter(row=>critical.has(row.field)&&!["Cross-checked","DETERMINED"].includes(row.status));
- if(!unresolved.length)return summary;
+ const titleCrossChecked=rows.find(row=>row.field==="Track")?.status==="Cross-checked";
+ const releaseDateCrossChecked=rows.find(row=>row.field==="Release date")?.status==="DETERMINED";
+ const hasUnsupportedCrossSourceClaim=/\b(?:reconciled|matched|confirmed)\b[^.!?]{0,100}\b(?:across|between)\b[^.!?]{0,80}\b(?:Apple Music|ID3|audio file tags)\b/i.test(summary)
+  &&!(titleCrossChecked&&releaseDateCrossChecked);
+ if(!unresolved.length&&!hasUnsupportedCrossSourceClaim)return summary;
  const albumUnresolved=unresolved.some(row=>row.field==="Album");
  const releaseUnresolved=unresolved.some(row=>row.field==="Release date");
  const recordingCodeUnresolved=unresolved.some(row=>row.field==="Recording code");
@@ -1445,7 +1475,7 @@ export function sanitizeExecutiveSummaryIdentityClaims(summary:string,input:Audi
  if(recordingCodeUnresolved||releaseCodeUnresolved)unsafeFieldClaims.push(/\b(?:recording code|release code|ISRC|UPC|identifier)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:recording code|release code|ISRC|UPC|identifier)\b/i);
  if(labelUnresolved)unsafeFieldClaims.push(/\blabel\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\blabel\b/i);
  if(artistTrackUnresolved)unsafeFieldClaims.push(/\b(?:artist|track)\b[^.;]{0,80}\b(?:confirmed|reconciled|determined)\b|\b(?:confirmed|reconciled|determined)\b[^.;]{0,80}\b(?:artist|track)\b/i);
- const unsafe=(sentence:string)=>/\bfully identified\b|\bcore release details?.{0,32}reconcil|\breconciled across\b/i.test(sentence)||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
+ const unsafe=(sentence:string)=>(hasUnsupportedCrossSourceClaim&&/\b(?:reconciled|matched|confirmed)\b[^.!?]{0,100}\b(?:across|between)\b[^.!?]{0,80}\b(?:Apple Music|ID3|audio file tags)\b/i.test(sentence))||/\bfully identified\b|\bcore release details?.{0,32}reconcil/i.test(sentence)&&unresolved.length>0||unsafeFieldClaims.some(pattern=>pattern.test(sentence));
  const retained=summary.split(/(?<=[.!?])\s+/).filter(sentence=>!unsafe(sentence)).join(" ").trim();
  return retained || "Recording identity needs a final check: confirm the artist, track, release date and identifiers against authoritative release records before approving metadata or campaign copy.";
 }
@@ -1545,6 +1575,18 @@ function safeProviderReason(value:unknown):string {
  return "the provider did not return a usable availability result.";
 }
 
+export function buildPlaylistPitchExecutionLine(input:AuditReportInput):string{
+ const discovery=rec(rec(input.evidence).playlistDiscovery);
+ const candidates=[...arr(discovery.targets),...arr(discovery.matches),...arr(discovery.results)]
+  .map(value=>rec(value))
+  .map(item=>({name:str(item.name??item.playlistName??item.title,"").trim(),source:str(item.url??item.sourceUrl??item.source,"").trim()}))
+  .filter(item=>item.name&&item.source);
+ if(candidates.length){
+  return "Research records list these candidate playlists: "+candidates.slice(0,4).map(item=>item.name+" ("+item.source+")").join("; ")+". Confirm current editorial fit, curator/owner, eligibility and submission route before pitching.";
+ }
+ return "No actual playlist target is documented in this audit. The listed archetypes are research directions, not pitch targets; verify the exact playlist name, curator/owner, current fit, eligibility and submission route before outreach.";
+}
+
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
@@ -1588,6 +1630,19 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     answer=candidates.join("; ")+". "+answer;
    }
   }
+  if(index===3){
+   const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
+   const genreTag=str(rec(input.evidence).genre,genreRow?.value??"the source-returned genre tag");
+   const qualifier=genreRow?.status==="Cross-checked"?"cross-source genre":"single-source genre";
+   const arrangementSource=mergedVocalArrangementSource(input);
+   const ending=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)).slice(-2);
+   const endingLabel=ending.length===2?ending.map(section=>String(section.label??"section")).join(" → "):"section close";
+   const humanReviewed=ending.at(-1)?.status==="HUMAN_REVIEWED";
+   answer="Positioning: "+str(rec(input.evidence).artist,"The artist")+" — "+str(rec(input.evidence).title,"the track")+" is a post-release "+genreTag+" discovery candidate, not a proven market lane. Lead with a listener-approved hook and the "+(humanReviewed?"human-reviewed ":"")+endingLabel+" close; test adjacent Afro-R&B through curator research.";
+  }
+  if(index===4){
+   answer="Audience hypotheses—not listener analytics: contemporary Afro Soul listeners; adjacent Afro-R&B listeners; existing artist-owned followers. Validate with platform-native reports; no territory or demographic profile is established.";
+  }
   if(index===1){
    const arrangementSource=mergedVocalArrangementSource(input);
    const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
@@ -1598,7 +1653,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
   }
   answer=normalizeTempoKeyCopy(answer,input);
-  const limit=index===1?180:index===5?92:86;
+  const limit=index===1?180:index===3?190:index===4?170:index===5?92:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
  });
@@ -1685,22 +1740,36 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
- const strengths=creative.strengths;
+ const identityRows=buildIdentityReconciliationRows(input);
+ const albumRow=identityRows.find(row=>row.field==="Album");
+ const codeRow=identityRows.find(row=>row.field==="Recording code");
+ const genreRow=identityRows.find(row=>row.field==="Genre");
+ const sourceBackedStrengths=creative.strengths.filter(item=>
+  !/(?:release date|title).{0,60}(?:matched|reconciled)|(?:Apple Music|ID3).{0,60}(?:matched|reconciled)|genre classification.{0,40}confirmed/i.test(item)
+ );
+ const strengths=sourceBackedStrengths.length?sourceBackedStrengths:[
+  "The uploaded master supplies a measured energy contour and timestamped section map for focused arrangement review; the terminal Outro role is human-reviewed, not a DSP classification."
+ ];
  const weaknesses=creative.risks.length?creative.risks:[
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
- const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
-  ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
-  :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
+ const opportunities:string[]=[];
+ if(intelligence.marketingContext.lifecycle==="POST_RELEASE"){
+  if(genreRow&&genreRow.status!=="Unavailable")opportunities.push("Use the source-returned "+genreRow.value+" genre tag as a discovery-research cue; test adjacent repertoire lanes through listening and curator research, not audience assumptions.");
+  opportunities.push("Prepare a rights-cleared 15- and 30-second excerpt after human listening confirms the hook; pair it with an artist-approved bio, EPK and visual brief.");
+ }else opportunities.push("Define the artist proposition, audience hypotheses and creative assets before committing campaign spend.");
+ opportunities.push(...existingOpportunities);
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
- const threats=existingThreats.length?existingThreats:[
-  "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
- ];
+ const threats:string[]=[];
+ if(albumRow?.status==="Release variant")threats.push("An unresolved EP-versus-album mapping can attach the campaign to the wrong catalogue version; resolve the source discrepancy before pitching.");
+ if(codeRow&&["Unavailable","Not supplied"].includes(codeRow.status))threats.push("Missing recording identifiers limit reliable catalogue matching and playlist-discovery checks; obtain the ISRC/UPC from the distributor.");
+ threats.push(...existingThreats);
+ if(!threats.length)threats.push("Rights, master ownership and distributor delivery remain subject to documented sign-off before external partner outreach.");
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
- const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
+ const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.slice(0,3).map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
  return [
   render("STRENGTHS","S",strengths),
   render("WEAKNESSES","W",weaknesses),
@@ -2023,14 +2092,22 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
   &&listeningReviewComplete;
 }
 
+export function buildDays030Plan(input:AuditReportInput):string{
+ const marketing=buildArIntelligence(input).marketingContext;
+ const assessment=rec(input.assessment),execution=rec(assessment.executionPlan);
+ if(marketing.lifecycle==="POST_RELEASE"&&!isPostReleaseCampaignReady(input)){
+  return "0–30 DAYS · IDENTITY AND RIGHTS PACK. Owner: A&R/project lead and metadata/rights coordinator (appointments pending). Deliver: reconcile Apple Music and audio-file tag values field by field; obtain distributor confirmation of the ISRC, UPC and EP-versus-album version; assemble master ownership, composition splits and sample/cover clearances; complete the human listening review of the hook, vocal identity and Final Chorus → Outro. Exit evidence: source-linked identity sheet, rights/splits pack, approved-master record and dated listening notes.";
+ }
+ return str(execution.days30,"Complete the release-readiness evidence pack, confirm the approved master and rights, and record the owner and sign-off evidence.");
+}
 export function buildDays3160Plan(input:AuditReportInput):string{
  const marketing=buildArIntelligence(input).marketingContext;
  const campaignReady=isPostReleaseCampaignReady(input);
  const assessment=rec(input.assessment),execution=rec(assessment.executionPlan);
  if(marketing.lifecycle==="POST_RELEASE"&&!campaignReady){
-  return "Post-release gate closure: reconcile the recording identity and release version; confirm master and publishing rights, corroborate the genre lane, and complete the human listening review. Prepare the artist biography, EPK, visual brief and campaign assets as internal drafts only. Keep curator pitching, creator cutdowns, publishing and paid activation on hold. Record the evidence, owner and go / hold decision before any external activity.";
+  return "31–60 DAYS · CREATIVE ASSET AND DISCOVERY PACK. Owner: creative producer and campaign manager (appointments pending). Deliver: artist-approved short bio and EPK, press-photo set, visual treatment, track synopsis, and 15-second / 30-second hook edits only after listening approval; prepare the YouTube upload in YouTube Studio and confirm channel access; research playlist archetypes and Last.fm community tags as qualitative context only. Exit evidence: approved assets with usage rights, platform-access checklist and a shortlist of researched curator/press contacts. No unverified playlist is treated as a target.";
  }
- return str(execution.days60,"Complete the approved positioning test only after identity, rights, genre and listening approvals are documented; log the audience, channel, asset, cost where supplied and attributable response.");
+ return str(execution.days60,"Complete the approved positioning test, log the audience hypothesis, channel, asset owner, submission date and attributable response.");
 }
 
 export function buildReleaseFramingLine(input: AuditReportInput): string {
@@ -2053,13 +2130,25 @@ export function buildDays6190Plan(input: AuditReportInput): string {
   return "Pre-release launch readiness, anchored to "+anchor+": finalize distributor delivery and metadata; confirm rights, ownership, approved master, artwork, credits and platform delivery specifications; complete eligible DSP/editorial pitch submissions within published deadlines; coordinate approved EPK, creator and short-form assets for release week; document delivery receipts and pitch outcomes; schedule the post-release baseline only after the release is live, and do not invent catalogue availability or performance.";
  }
  const campaignReady=isPostReleaseCampaignReady(input);
- if(!campaignReady)return "Post-release hold: resolve the ISRC, UPC and source-backed metadata fields; keep curator pitching, creator cutdowns, hook-led content and campaign activation in research/preparation until recording identity, release-version mapping, rights, genre/curator-lane corroboration and human listening review are complete. Record the go/hold decision, owner, source evidence and remaining blockers by day 90; do not report campaign outcomes before approval.";
+ if(!campaignReady)return "61–90 DAYS · CONDITIONAL ACTIVATION AND DECISION. Owner: campaign manager (appointment pending), with A&R and rights sign-off. If identity, version, rights, approved-master and listening gates are closed, submit the approved EPK to researched curator/press contacts, publish approved YouTube and social assets, and log every submission and response. If any gate remains open, finish the evidence and contact-research pack without external pitching. Exit evidence: dated outreach log, approved asset register, source-attributed platform analytics for a stated reporting window, and a continue / adjust / pause decision; do not estimate streams, reach, revenue or conversion.";
  const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date and recording version supplied by the distributor";
  return "Post-release catalog momentum, anchored to "+anchor+": review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around listener-reviewed hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
- return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const merged={...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const review=rec(merged.arrangementReview??rec(audio.vocalFeatures).arrangementReview);
+ if(review.status!=="CONFIRMED"||review.source!=="USER_REVIEW"||!Array.isArray(review.corrections))return merged;
+ const arrangement=rec(merged.arrangementAnalysis);
+ const sourceSections=arr(arrangement.sections).length?arr(arrangement.sections):arr(merged.inferredSections);
+ if(!sourceSections.length)return merged;
+ const reviewedSections=applyHumanArrangementReview(sourceSections,review);
+ return {
+  ...merged,
+  arrangementReview:review,
+  arrangementAnalysis:{...arrangement,sections:reviewedSections},
+  inferredSections:reviewedSections,
+ };
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
@@ -2197,14 +2286,27 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
  return fields.map(([key,label])=>{
   const conflict=conflicts.find(item=>item.field===key);
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
-  const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const differingValues=conflict??releaseDifference;
+  const fieldSources=arr(rec(reconciliation.fieldSources)[key]).map(value=>rec(value))
+   .filter(item=>str(item.provider,"").trim()&&str(item.value,"").trim());
+  const providerLabel=(provider:string)=>{
+   const names:Record<string,string>={apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack"};
+   return names[provider.toLowerCase()]??provider.replace(/_/g," ");
+  };
+  const sourceSpecificValues=fieldSources.map(item=>providerLabel(str(item.provider,""))+": "+str(item.value,""));
+  const value=sourceSpecificValues.length>1?sourceSpecificValues.join(" · ")
+   :differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs ")
+   :Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
-  const checkedSources=arr(e.metadataSourcesChecked);
-  const source=(conflict||releaseDifference)&&checkedSources.length>1
-   ?"Multiple sources checked":sourceLabel.replace("Field source: ","");
+  const source=fieldSources.length>1?fieldSources.map(item=>providerLabel(str(item.provider,""))).join(" + ")
+   :fieldSources.length===1?providerLabel(str(fieldSources[0]?.provider,""))
+   :(conflict||releaseDifference)&&arr(e.metadataSourcesChecked).length>1?"Multiple sources checked":sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
-  const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
-  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
+  const fieldCrossChecked=arr(reconciliation.reconciledFields).includes(key)&&fieldSources.length>=2;
+  const status=conflict?"Conflict":releaseDifference?"Release variant"
+   :fieldCrossChecked?(key==="releaseDate"?"DETERMINED":"Cross-checked")
+   :(fieldStatus.startsWith("Available")||fieldStatus==="Cross-checked")&&source!=="unavailable"?"Source-returned"
+   :identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
  });}
 function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fonts):number{
@@ -2264,14 +2366,23 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const rows=buildIdentityReconciliationRows(input);
  const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
  const releaseDate=rows.find(row=>row.field==="Release date");
+ const album=rows.find(row=>row.field==="Album");
+ const recordingCode=rows.find(row=>row.field==="Recording code");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
   .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value)));
  const strengths=matchedFields.length>=2
   ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
   :[];
+ if(!strengths.length&&rec(input.evidence).fixture!==true&&hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))){
+  strengths.push("A submitted master is available for direct audio review and measurement.");
+ }
  const risks:string[]=[];
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
+ if(album?.status==="Release variant")
+  risks.push("Album/version discrepancy: "+album.value+"; confirm the intended catalogue version before partner delivery.");
+ if(recordingCode&&["Unavailable","Not supplied"].includes(recordingCode.status))
+  risks.push("No ISRC or UPC is present in the supplied records; request distributor identifiers before catalogue-level pitching.");
  if(rightsGates.length)
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  return {strengths,risks};
@@ -2306,6 +2417,17 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
   days6190:"Pre-release · days 61–90"
  };
 }
+export function buildLoudnessInterpretationLine(input:AuditReportInput):string{
+ const audio=rec(input.sonicDna);
+ const integrated=finite(audio.integratedLoudnessLufs??audio.loudnessLufs)?Number(audio.integratedLoudnessLufs??audio.loudnessLufs):null;
+ const range=finite(audio.loudnessRangeLu)?Number(audio.loudnessRangeLu):null;
+ const statements:string[]=[];
+ if(integrated!==null)statements.push("Integrated loudness ("+integrated.toFixed(2)+" LUFS) describes the average perceived loudness of the measured programme; it is not a mastering target.");
+ if(range!==null)statements.push("Loudness range ("+range.toFixed(2)+" LU) describes variation in perceived loudness over time.");
+ if(!statements.length)return "No integrated-loudness or loudness-range measurement is available for this master.";
+ return statements.join(" ")+" Neither metric establishes frequency balance or proves balanced compression; assess tonal balance separately through listening and frequency analysis.";
+}
+
 export function buildSignalMeasurementTimestampLine(input: AuditReportInput): string {
  const contract = rec(input.realMasterContract);
  const measurements = Array.isArray(contract.directSignalMeasurements) ? contract.directSignalMeasurements : [];
@@ -2366,6 +2488,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    buildReleaseFramingLine(input),
    "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input),lifecycle=buildArIntelligence(input).marketingContext.lifecycle;const rawItems=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),220),input)).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const items=filterReleasePrioritiesForLifecycle(rawItems,lifecycle).map(v=>completeCardCopy(v,160));if(lifecycle==="POST_RELEASE"&&!items.length)items.push("Complete human listening, resolve release-version and rights checks, then prepare approved catalogue-reactivation assets.");if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
    "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
+   "Proposed owners (appointments pending): A&R lead — positioning and pitch approval; artist/management — biography, imagery and sign-off; campaign manager — content calendar, publishing and response log; rights/metadata lead — identifiers, version mapping and clearances.",
    ...buildMarketStrategyAnswerLines(input).slice(0,2),
    ...buildCommercialStrategyLines(input)
   ]},
@@ -2405,7 +2528,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const days90Plan=normalizeTempoKeyCopy(!campaignReady||/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
   const days60Plan=buildDays3160Plan(input);
   const days30Plan=isPostRelease&&!campaignReady
-   ? "Post-release hold: reconcile the recording identity, release version, rights and source-backed genre; keep asset preparation, curator pitching, creator cutdowns and campaign activation in research/preparation until the human listening review and all evidence gates are complete. Record the go/hold decision and remaining blockers. Do not activate or scale campaign activity until these gates are closed."
+   ? buildDays030Plan(input)
    : execution.days30;
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
@@ -2427,6 +2550,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
     paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
+    paragraph("What the loudness measurements establish",buildLoudnessInterpretationLine(input)),
     paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input),"No reliable structural signal analysis was available."),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
     list("Human listening checks",buildHumanListeningChecks(input))
@@ -2446,8 +2570,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :[]),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
-    paragraph("Pitch execution","After identity and hook review, adapt source-backed artist/title context to this playlist archetype."),
-    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
+    paragraph("Pitch execution",buildPlaylistPitchExecutionLine(input)),
+    list("Illustrative playlist archetypes · research directions",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")

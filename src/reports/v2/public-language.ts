@@ -46,6 +46,7 @@ export function sanitizePublicReportLine(value: string): string {
 
   // Translate internal confidence/provenance labels into direct reader language.
   let result = line
+    .replace(/\bschedule releases on YouTube for Artists\b/gi, "publish videos on YouTube and upload or schedule them through YouTube Studio; use YouTube for Artists resources for artist-channel development")
     .replace(/^No matched recording identifier is present in the supplied records\.?$/i, "No recording identifier is present in the supplied records.")
     .replace(/The section label is provisional and should be reviewed\.?/gi, "The section label is a listening guide and requires review.")
     .replace(/The tonal centre:\s*Provisional:\s*([^,.;]+), which may impact downstream tonal compatibility mapping\.?/gi, "The tonal centre is a candidate ($1); treat downstream tonal-compatibility matching as tentative.")
