@@ -159,8 +159,12 @@ describe("native PDF chart helpers", () => {
     expect(rows[2].label).toBe(strength);
     expect(rows[2].summary).toBe(compactChartItemSummary(strength));
     expect(rows[2].summary!.length).toBeLessThan(strength.length);
+    expect(rows[2].summary).toMatch(/^The vocal performance carries/);
+    expect(rows[2].summary).not.toBe("See full assessment narrative.");
     expect(rows[3].label).toBe(risk);
     expect(rows[3].summary!.length).toBeLessThan(risk.length);
+    expect(rows[3].summary).toMatch(/^The second verse repeats/);
+    expect(rows[3].summary).not.toBe("See full assessment narrative.");
   });
 
   it("keeps the generic ambiguous-audio fixture aligned with the abstaining estimator", () => {
