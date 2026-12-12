@@ -3304,7 +3304,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
   });
 
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
-    const lines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
+    const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     expect(lines).toMatch(/audience hypotheses/i);
     expect(lines).toMatch(/Afro Soul/i);
     expect(lines).toMatch(/not supplied|not provided/i);
@@ -3333,5 +3333,23 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect([first30, days3160, days6190].join(" ")).toMatch(/owner.*pending|appointment pending/i);
     expect(first30).not.toBe(days3160);
     expect(days3160).not.toBe(days6190);
+  });
+});
+
+
+describe("Phillo promotion ownership and playlist research clarity", () => {
+  it("separates YouTube publishing, Studio management and YouTube for Artists resources", () => {
+    const roles = (reportV2Render as any).buildPublishingRolesLine(philloAuditInput);
+    expect(roles).toMatch(/YouTube is the public destination/i);
+    expect(roles).toMatch(/YouTube Studio.*uploads.*analytics/i);
+    expect(roles).toMatch(/YouTube for Artists.*Official Artist Channel/i);
+    expect(roles).toMatch(/campaign lead.*appointment pending/i);
+  });
+
+  it("separates playlist archetypes and labels them as research directions, not verified targets", () => {
+    const archetypes = (reportV2Render as any).buildPlaylistArchetypesLine(philloAuditInput);
+    expect(archetypes).toMatch(/ · /);
+    expect(archetypes).toMatch(/research directions|illustrative archetypes/i);
+    expect(archetypes).toMatch(/not verified.*targets|not confirmed.*targets/i);
   });
 });
