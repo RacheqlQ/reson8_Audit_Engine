@@ -116,7 +116,8 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
       status: nonEmpty(item.status) ?? "PROVISIONAL",
       ...(item.abstained === true ? { abstained: true } : {}),
-      ...(nonEmpty(item.reviewSource) ? { reviewSource: String(item.reviewSource) } : {}),\n      ...(nonEmpty(item.reviewNote) ? { reviewNote: String(item.reviewNote) } : {}),
+      ...(nonEmpty(item.reviewSource) ? { reviewSource: String(item.reviewSource) } : {}),
+      ...(nonEmpty(item.reviewNote) ? { reviewNote: String(item.reviewNote) } : {}),
     });
   }
   return result;
