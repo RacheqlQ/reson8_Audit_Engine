@@ -55,6 +55,24 @@ describe("Phillo evidence guardrails", () => {
     expect(sanitized.strengths.join(" ")).toMatch(/cross-source matching is not asserted/i);
   });
 
+  it("does not promote a single-source genre tag or signal descriptors into quality verdicts", () => {
+    const assessment = {
+      ...baseAssessment,
+      strengths: [
+        "Afro Soul genre classification is confirmed with confidence 1 by Apple Music.",
+        "RMS -15.6 dBFS, moderate crest factor and a 3.1 kHz spectral centroid indicate a well-controlled mix suitable for mastering refinement.",
+      ],
+    };
+    const sanitized = sanitizeAssessmentForEvidence(
+      assessment,
+      { rmsLevelDbfs: -15.6, spectralCentroidHz: 3100, crestFactorDb: 10.2 },
+      { genre: "Afro Soul", metadataSourcesChecked: ["apple_music"], reconciliation: { reconciledFields: [] } },
+    );
+    expect(sanitized.strengths.join(" ")).toMatch(/source-returned genre tag is a discovery cue/i);
+    expect(sanitized.strengths.join(" ")).not.toMatch(/genre classification is confirmed/i);
+    expect(sanitized.strengths.join(" ")).not.toMatch(/well-controlled mix|suitable for mastering/i);
+  });
+
   it("does not infer frequency balance or balanced compression from loudness metrics", () => {
     const guidance = "The observed master exhibits a robust integrated loudness of -11.37 LUFS with a 5.08 LU LUFS dynamic range, suggesting balanced compression across the frequency spectrum. To preserve transient impact and prevent unnecessary inter-sample peaks, evaluate limiting thresholds during final delivery preparation.";
     const sanitized = sanitizeAssessmentForEvidence(
