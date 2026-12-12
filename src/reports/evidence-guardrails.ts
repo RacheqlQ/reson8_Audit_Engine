@@ -184,6 +184,10 @@ function stripUnsupportedTechnicalClaims(
    // Integrated loudness and EBU loudness range describe programme loudness; neither measures compressor behaviour or frequency-dependent gain reduction.
    if (/\b(?:LUFS|integrated loudness|loudness range|\bLRA\b)\b/i.test(sentence)
      && /\b(?:balanced compression|compression across (?:the )?frequency spectrum|frequency[- ]balanced compression)\b/i.test(sentence)) return [];
+   if (/\b(?:RMS|crest factor|spectral centroid|spectral bandwidth)\b/i.test(sentence)
+     && /\b(?:well[- ]controlled|balanced mix|mix quality|suitable for mastering|mastering refinement|mastering[- ]ready)\b/i.test(sentence)) return [];
+   if (/\b(?:spectral centroid|spectral bandwidth)\b/i.test(sentence)
+     && /\b(?:low[- ]end|frequency balance|across playback systems|translation)\b/i.test(sentence)) return [];
    // The stored dynamicRangeDb field is an RMS-envelope proxy, not EBU LRA or mastering dynamic range.
    if (/\bdynamic range\b/i.test(sentence) && /\b\d+(?:\.\d+)?\s*dB\b/i.test(sentence)) {
     if (/\b(?:healthy|excellent|great|good|wide|strong|impressive)\b/i.test(sentence)) return [];
@@ -385,6 +389,11 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     ? evidence.reconciliation as Record<string, unknown> : {};
   const reconciled = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields.filter((field): field is string => typeof field === "string") : [];
+  const fieldSources = reconciliation.fieldSources && typeof reconciliation.fieldSources === "object" && !Array.isArray(reconciliation.fieldSources)
+    ? reconciliation.fieldSources as Record<string, unknown> : {};
+  const hasFieldSourceMatch = (field:string) => reconciled.includes(field)
+    && Array.isArray(fieldSources[field]) && (fieldSources[field] as unknown[]).length >= 2;
+  const titleDateCrossChecked = hasFieldSourceMatch("title") && hasFieldSourceMatch("releaseDate");
   const conflicts = Array.isArray(reconciliation.conflicts)
     ? reconciliation.conflicts.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
   const required = ["album", "releaseDate", "isrc", "upc", "label"];
@@ -401,12 +410,20 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
         /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
         "Release details remain subject to independent source reconciliation.",
       );
+      if (!titleDateCrossChecked) {
+        const disclosure = "Title and release-date source values are listed separately; a cross-source match is not asserted without field-level evidence.";
+        result = result
+          .replace(/[^.!?]*(?:title|release date)[^.!?]*(?:matched|reconciled|confirmed)[^.!?]*(?:Apple Music|ID3)[^.!?]*[.!?]?/gi, disclosure)
+          .replace(/[^.!?]*(?:Apple Music|ID3)[^.!?]*(?:title|release date)[^.!?]*(?:matched|reconciled|confirmed)[^.!?]*[.!?]?/gi, disclosure);
+      }
       if (!genreReconciled) {
         result = result
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
             "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
-            "No platform genre consensus is established while Page 2 records genre as unavailable.");
+            "No platform genre consensus is established while Page 2 records genre as unavailable.")
+          .replace(/[^.!?]*\bgenre(?: classification| tag)?[^.!?]*\b(?:confirmed|confidence|consensus|matched|verified)\b[^.!?]*[.!?]?/gi,
+            "The source-returned genre tag is a discovery cue; cross-platform genre consensus is not established.");
       }
       return result;
     }
