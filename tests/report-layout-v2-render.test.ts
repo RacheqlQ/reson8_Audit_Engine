@@ -313,6 +313,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).toMatch(/Violet terrain.*editorial target/i);
     expect(model.summary).not.toMatch(/Violet terrain.*measured/i);
     expect(model.summary).toMatch(/no exact artist\/title arrangement-library match was available/i);
+    expect(model.summary).toMatch(/24%.*0–5 relative-energy scale.*0.05 minimum visible offset/i);
   });
 
   it("places dense section labels inside chart bounds without row collisions", () => {
