@@ -116,8 +116,9 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
     },
   ];
   const sections = [...retained, ...reviewedTail];
-  const oldTransitions = list(pageArrangement.transitions ?? page.detectedTransitions ?? persistedArrangement.transitions)
-    .map(record);
+  const oldTransitionSource = [pageArrangement.transitions, page.detectedTransitions, persistedArrangement.transitions]
+    .find(value => Array.isArray(value) && value.length) ?? [];
+  const oldTransitions = list(oldTransitionSource).map(record);
   const transitions = sections.slice(1).map((section, index) => {
     const boundary = Number(section.startSeconds);
     const previous = sections[index]!;
