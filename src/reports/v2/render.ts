@@ -2554,16 +2554,17 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
  };
 }
 export function buildLoudnessInterpretationLine(input:AuditReportInput):string{
- const audio=rec(input.sonicDna),parts:string[]=[];
- if(finite(audio.loudnessLufs))
-  parts.push("Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
- if(finite(audio.loudnessRangeLu))
-  parts.push("Loudness range "+Number(audio.loudnessRangeLu).toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compressor gain reduction.");
- if(finite(audio.dynamicRangeDb))
-  parts.push("RMS-envelope spread "+Number(audio.dynamicRangeDb).toFixed(2)+" dB is a separate internal signal-level proxy.");
- if(finite(audio.truePeakDbfs))
-  parts.push("True peak "+Number(audio.truePeakDbfs).toFixed(2)+" dBFS describes peak level; confirm delivery headroom against the distributor and destination format.");
- parts.push("Assess frequency balance with spectral review and listening; assess compression with gain-reduction or dynamics measurements, not integrated loudness alone.");
+ const audio=rec(input.sonicDna);
+ const integrated=finite(audio.loudnessLufs);
+ const loudnessRange=finite(audio.loudnessRangeLu);
+ const rmsSpread=finite(audio.rmsEnvelopeSpreadDb??audio.dynamicRangeDb);
+ const truePeak=finite(audio.truePeakDbfs);
+ const parts:string[]=[];
+ if(integrated!==null)parts.push("Integrated loudness "+integrated.toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
+ if(loudnessRange!==null)parts.push("Loudness range "+loudnessRange.toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compression behavior.");
+ if(rmsSpread!==null)parts.push("RMS-envelope spread "+rmsSpread.toFixed(2)+" dB is a separate internal signal-level proxy, not a compressor or spectral-balance measurement.");
+ if(truePeak!==null)parts.push("True peak "+(truePeak>0?"+":"")+truePeak.toFixed(2)+" dBTP should be checked against the destination's delivery ceiling and codec headroom before release.");
+ parts.push("Assess frequency balance separately with spectral review and listening; no compression or frequency-balance verdict is inferred from these loudness figures.");
  return parts.join(" ");
 }
 
