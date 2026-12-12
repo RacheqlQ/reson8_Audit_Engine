@@ -303,6 +303,41 @@ describe("Phillo evidence guardrails", () => {
     expect(result.commercialRead.marketability).toBe("high");
   });
 
+  it("removes unsupported Apple Music and ID3 cross-source identity claims without field-level source matches", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "The title and release date were matched across Apple Music and ID3 metadata.",
+      strengths: ["Apple Music and ID3 confirm the title and release date."],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, {
+      fieldProvenance: { title: "apple_music", releaseDate: "apple_music" },
+      reconciliation: {
+        reconciledFields: ["title", "releaseDate"],
+        fieldSources: {
+          title: [{ provider: "apple_music", value: "Phillo" }],
+          releaseDate: [{ provider: "apple_music", value: "2025-08-24" }],
+        },
+      },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/matched across Apple Music and ID3|Apple Music and ID3 confirm/i);
+    expect(JSON.stringify(result)).toContain("cross-source match is not asserted");
+  });
+
+  it("does not infer mix quality or low-end translation from RMS and spectral summary metrics", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "RMS and spectral centroid indicate a balanced mix with controlled low-end energy distribution across playback systems.",
+      productionArrangementGuidance: "The spectral centroid confirms a strong low-end translation profile.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      rmsDbfs: -15.6,
+      spectralCentroidHz: 1900,
+      spectralBandwidthHz: 3200,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/balanced mix|controlled low-end energy distribution|strong low-end translation profile/i);
+  });
+
   it("removes unsupported claims that LUFS and loudness range prove frequency balance or compression", () => {
     const assessment = {
       ...baseAssessment,
