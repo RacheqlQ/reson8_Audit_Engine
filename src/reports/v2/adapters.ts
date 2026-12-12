@@ -457,27 +457,10 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     .find((sections): sections is TrackSection[] => sections !== null) ?? null;
   // Explicit, timestamped human listening decisions outrank automated role
   // labels while preserving the uploaded-master section boundaries.
-  const listeningReview = record(record(input.evidence)?.humanListeningReview);
-  const listeningDecisions = Array.isArray(listeningReview?.decisions) ? listeningReview.decisions : [];
-  const structure = measuredStructure?.map(section => {
-    const correction = listeningDecisions
-      .map(record)
-      .filter((decision): decision is UnknownRecord => !!decision
-        && decision.category === "section"
-        && decision.decision === "correct"
-        && finite(decision.timeSeconds)
-        && Math.abs(Number(decision.timeSeconds) - section.startSeconds) <= 1.5
-        && nonEmpty(decision.correctedLabel) !== null)
-      .sort((left, right) => Math.abs(Number(left.timeSeconds) - section.startSeconds)
-        - Math.abs(Number(right.timeSeconds) - section.startSeconds))[0];
-    if (!correction) return section;
-    return {
-      ...section,
-      label: nonEmpty(correction.correctedLabel)!,
-      humanReviewed: true,
-      labelProvenance: "HUMAN_LISTENING_REVIEW" as const,
-    };
-  }) ?? null;
+  const structure = applyHumanReviewedArrangementCorrections(
+    measuredStructure,
+    record(record(input.evidence)?.humanListeningReview),
+  );
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
