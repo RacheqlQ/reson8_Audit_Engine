@@ -78,7 +78,6 @@ export function buildStoredAuditReportInput(input: {
   const evidenceClass = string(reconciliation.evidenceClass) || "NOT_ESTABLISHED";
   const sources = array(reconciliation.sources);
   const fieldSources = record(reconciliation.fieldSources);
-  const releaseDateFieldSources = array(fieldSources.releaseDate);
   const releaseDateReconciled = array(reconciliation.reconciledFields).includes("releaseDate");
   const canonicalEvidence = {
     schemaVersion: "1.0.0",
