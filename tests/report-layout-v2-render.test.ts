@@ -1150,6 +1150,17 @@ describe("tempo candidate confidence guard", () => {
     expect(album?.status).toBe("Release variant");
     expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Audio file tags: Hole-Hearted");
   });
+
+  it("distinguishes MusicBrainz lookup not attempted, unavailable and explicit no-match states", () => {
+    const base = structuredClone(philloAuditInput) as any;
+    expect(reportV2Render.buildMusicBrainzLookupNote(base)).toMatch(/lookup not attempted.*no valid recording code/i);
+    base.evidence.isrc = "USABC2500001";
+    base.evidence.metadataSourcesUnavailable = [{ provider: "musicbrainz", status: "unavailable" }];
+    expect(reportV2Render.buildMusicBrainzLookupNote(base)).toMatch(/lookup unavailable.*no absence/i);
+    base.evidence.metadataSourcesUnavailable = [];
+    base.evidence.musicBrainzLookup = { status: "not_found" };
+    expect(reportV2Render.buildMusicBrainzLookupNote(base)).toMatch(/no matching recording was returned.*not proof of absence/i);
+  });
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
