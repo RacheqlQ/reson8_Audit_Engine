@@ -706,15 +706,25 @@ describe("canonical arrangement evidence precedence", () => {
       ...input.evidence,
       humanListeningReview: {
         reviewer: "human_listener",
-        overallNotes: "Listening review confirms the closing section resolves as an outro.",
-        decisions: [{
-          timeSeconds: outroStart,
-          category: "section",
-          decision: "correct",
-          automatedLabel: "Verse 5",
-          correctedLabel: "Outro",
-          note: "The final section is an outro, not another verse.",
-        }],
+        overallNotes: "Listening review confirms the final chorus resolves into an outro.",
+        decisions: [
+          {
+            timeSeconds: finalChorusStart,
+            category: "section",
+            decision: "confirm",
+            automatedLabel: "Final Chorus",
+            correctedLabel: "Final Chorus",
+            note: "Listening review confirms the final chorus occupies the 2:39–2:59 interval.",
+          },
+          {
+            timeSeconds: outroStart,
+            category: "section",
+            decision: "correct",
+            automatedLabel: "Verse 5",
+            correctedLabel: "Outro",
+            note: "The final section is an outro, not another verse.",
+          },
+        ],
       },
     };
 
@@ -723,6 +733,7 @@ describe("canonical arrangement evidence precedence", () => {
     const finalSections = adapted.structure?.slice(-2) ?? [];
 
     expect(finalSections.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(finalSections[0]).toMatchObject({ startSeconds: finalChorusStart, endSeconds: outroStart, humanReviewed: true, labelProvenance: "HUMAN_LISTENING_REVIEW" });
     expect(finalSections[1]).toMatchObject({
       startSeconds: outroStart,
       endSeconds: duration,
@@ -731,14 +742,16 @@ describe("canonical arrangement evidence precedence", () => {
     });
     expect(buildArrangementGuidanceSummary(input)).toContain("Final Chorus, Outro");
     expect(model.suggested.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(model.suggested.sections.slice(-2).every(section => section.humanReviewed)).toBe(true);
+    expect(model.summary).toMatch(/human listening review/i);
     expect(model.transitions.transitions.at(-1)).toMatchObject({
       timestampSeconds: outroStart,
       fromLabel: "Final Chorus",
       toLabel: "Outro",
     });
-    expect(reportV2Render.buildHumanListeningReviewLines(input).join(" ")).toContain(
-      "Human review @ 02:59 - section: correct (Outro)",
-    );
+    const reviewLines=reportV2Render.buildHumanListeningReviewLines(input).join(" ");
+    expect(reviewLines).toContain("Human review @ 02:39 - section: confirm (Final Chorus)");
+    expect(reviewLines).toContain("Human review @ 02:59 - section: correct (Outro)");
   });
 });
 
