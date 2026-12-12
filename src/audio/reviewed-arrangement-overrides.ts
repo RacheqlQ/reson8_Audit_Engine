@@ -43,12 +43,15 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
   const artist = normalized(evidence.artist);
   const title = normalized(evidence.title);
   const metadata = record(evidence.catalogMetadata);
-  const catalogIds = [evidence.catalogId, metadata.trackId]
+  const externalIds = record(metadata.externalIds);
+  const catalogIds = [evidence.catalogId, evidence.appleMusicTrackId, metadata.trackId, externalIds.apple_music, externalIds.appleMusic]
     .filter(value => value !== null && value !== undefined)
     .map(String);
   const durationValue = finite(audio.durationSeconds)
     ? audio.durationSeconds
-    : record(evidence.masterAudio).durationSeconds;
+    : finite(evidence.durationSeconds)
+      ? evidence.durationSeconds
+      : record(evidence.masterAudio).durationSeconds;
   const duration = Number(durationValue);
 
   if (artist !== PHILLO_REVIEW.artist || title !== PHILLO_REVIEW.title ||
