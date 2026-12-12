@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays030Plan, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays030Plan, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine, buildPlaylistPitchExecutionLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2811,6 +2811,20 @@ describe("v2 provider-derived genre identity row", () => {
 });
 
 describe("reader-facing report copy boundaries", () => {
+  it("does not turn playlist archetypes into pitch targets without researched playlist records", () => {
+    const input = {
+      evidence: {
+        playlistDiscovery: {
+          outcomes: [{ provider: "spotify", status: "no_matches", reason: "No matching public playlist metadata was returned." }],
+        },
+      },
+    } as any;
+    const line = buildPlaylistPitchExecutionLine(input);
+    expect(line).toMatch(/No actual playlist target is documented/i);
+    expect(line).toMatch(/archetypes are research directions, not pitch targets/i);
+    expect(line).toMatch(/playlist name, curator\/owner, current fit, eligibility and submission route/i);
+  });
+
   it("does not split the Last.fm domain at its internal period", () => {
     expect(completeCardCopy("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners. Verify current submission guidance.", 200))
       .toBe("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners.");
