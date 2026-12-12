@@ -1394,7 +1394,6 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x
   drawWrapped(page,message,mapX+10,mapY+mapH*.58,mapW-20,fonts.italic,5.8,rgb(.83,.86,.86),7);
  }
  const legend=buildRegionalMapLegendLayout(mapped,mapW);
- const columnWidth=mapW/2;
  for(const item of legend){
   const label=normalizePdfText(item.markerNumber+". "+regionalMapLegendLabel(item.territory));
   page.drawText(label,{x:mapX+item.x,y:bottom+52+item.y,size:5.0,font:fonts.regular,color:C.white});
