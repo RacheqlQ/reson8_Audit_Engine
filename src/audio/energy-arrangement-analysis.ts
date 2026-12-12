@@ -300,6 +300,50 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
   return merged;
 }
 
+type TerminalOutroCandidate = {
+  role: string;
+  start: number;
+  end: number;
+  relativeEnergy: number;
+  cluster: number;
+  confidence: number;
+  ruleFired?: string;
+  reason?: string;
+  status?: string;
+};
+
+/**
+ * A short terminal section after a repeated, high-energy chorus is more
+ * plausibly an Outro than another verse. This is deliberately a provisional
+ * role rule: it preserves the measured boundary and records why the role was
+ * changed. Longer terminal sections are left untouched.
+ */
+export function promoteTerminalOutro<T extends TerminalOutroCandidate>(
+  sections: T[],
+  durationSeconds: number,
+  clusterCounts: ReadonlyMap<number, number>,
+): T[] {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || sections.length < 2) return sections;
+  const lastIndex = sections.length - 1;
+  const terminal = sections[lastIndex]!;
+  const previous = sections[lastIndex - 1]!;
+  const terminalDuration = terminal.end - terminal.start;
+  const isShortClosingBlock = terminalDuration > 0 && terminalDuration <= Math.min(18, durationSeconds * 0.1)
+    && terminal.start / durationSeconds >= 0.85;
+  const followsRepeatedChorus = (previous.role === "Chorus" || previous.role === "Final Chorus")
+    && previous.relativeEnergy >= 0.72
+    && (clusterCounts.get(previous.cluster) ?? 0) >= 2;
+  if (terminal.role !== "Verse" || !isShortClosingBlock || !followsRepeatedChorus) return sections;
+  return sections.map((section, index) => index === lastIndex ? {
+    ...section,
+    role: "Outro",
+    confidence: Math.max(section.confidence, 0.68),
+    ruleFired: "SHORT_TERMINAL_AFTER_REPEATED_CHORUS",
+    status: "PROVISIONAL",
+    reason: "Short terminal section follows a repeated high-energy chorus; Outro is a provisional role hypothesis.",
+  } as T : section);
+}
+
 /** A Pre-Chorus is only labelled as such when it leads directly into a Chorus. */
 export function normalizePreChorusSequence<T extends { role: string; confidence: number }>(sections: T[]): T[] {
   return sections.map((section, index) => {
@@ -434,6 +478,7 @@ export function analyzeEnergyFirstArrangement(
     return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
   scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
+  scored.splice(0, scored.length, ...promoteTerminalOutro(scored, duration, clusterCounts));
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
   const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
   if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
@@ -450,11 +495,11 @@ export function analyzeEnergyFirstArrangement(
       relativeEnergy: Number(section.relativeEnergy.toFixed(3)), energySlope: Number(section.slope.toFixed(4)),
       recurrenceCluster: section.cluster, vocalLikeCoverage: Number(section.vocal.toFixed(3)),
       provisional: true, abstained: section.role === "Section",
-      ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR",
+      ruleFired: section.ruleFired ?? (section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR"),
       confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: null,
-      status: section.role === "Section" ? "ABSTAINED" : "PROVISIONAL",
-      reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
-        "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
+      status: section.role === "Section" ? "ABSTAINED" : section.status ?? "PROVISIONAL",
+      reason: section.reason ?? (section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
+        "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior.") };
   });
   const transitions: CanonicalArrangementTransition[] = sections.slice(1).map((section, index) => {
     const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;
