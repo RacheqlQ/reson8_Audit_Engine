@@ -466,7 +466,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
-  it("uses tentative beat-grid anchors for a late first-chorus review while retaining the editorial target", () => {
+  it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target when measured master energy is unavailable", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
       ...input.sonicDna,
