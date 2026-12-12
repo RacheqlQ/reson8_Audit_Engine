@@ -1725,7 +1725,7 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
 function sanitizeCrossSourceIdentityClaim(value:string,input:AuditReportInput):string{
  const albumConflict=buildIdentityReconciliationRows(input).some(row=>row.field==="Album"&&["Conflict","Release variant"].includes(row.status));
  if(!albumConflict)return value;
- return value.replace(/(?:the )?release date and title (?:are|were|is) (?:matched|confirmed|cross-checked) across Apple Music and ID3(?: metadata)?/i,
+ return value.replace(/(?:the )?release date[^.]*?and title[^.]*?(?:matched|confirmed|cross-checked)[^.]*?(?:Apple Music|ID3)[^.]*\.?/i,
   "Apple Music supplies the release date and track title; the album/version difference remains unresolved, and this report does not establish a field-level Apple Music/ID3 match for those fields");
 }
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
@@ -2342,14 +2342,18 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
 }
 function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:string[];risks:string[]}{
  const rows=buildIdentityReconciliationRows(input);
- const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
+ const providerFields=rows.filter(row=>["Artist","Track","Release date"].includes(row.field)&&
+  ["Cross-checked","Matched","DETERMINED","Source-returned"].includes(row.status)&&row.source==="Apple Music");
  const releaseDate=rows.find(row=>row.field==="Release date");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
   .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value)));
- const strengths=matchedFields.length>=2
-  ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
+ const strengths=providerFields.length>=2
+  ?["Apple Music returns artist, track and release-date metadata for this submission; cross-platform field parity is not established."]
   :[];
  const risks:string[]=[];
+ const coverage=buildVocalActivityCoveragePct(input);
+ if(coverage!==null&&!hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview))
+  risks.push("Mixed-master vocal-range activity is detected across "+coverage.toFixed(1)+"% of analysis windows, but this does not confirm human vocals; review voice versus instrumentation before vocal-led promotion.");
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
  if(rightsGates.length)
@@ -2360,9 +2364,13 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const business=buildBusinessStrengthRiskItems(input);
- const strengths=[...new Set([...reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem),...business.strengths])];
+ const unsupportedIdentityStrength=/release date[^.]*title[^.]*matched across Apple Music and ID3|catalogue identity:\s*artist,?\s*track[^.]*matched to source records/i;
+ const sourceBackedStrengths=clean(assessment.strengths).filter(item=>!unsupportedIdentityStrength.test(item));
+ const unsupportedVocalRisk=/vocal activity is undetermined due to signal-diagnostic limitations/i;
+ const sourceBackedRisks=clean(assessment.risks).filter(item=>!unsupportedVocalRisk.test(item)&&!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
+ const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths])];
  const risks=[...new Set([
-  ...reconciledAssessmentItems(clean(assessment.risks).filter(item=>!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item))).filter(isReportableSwotItem),
+  ...reconciledAssessmentItems(sourceBackedRisks).filter(isReportableSwotItem),
   ...business.risks
  ])];
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
