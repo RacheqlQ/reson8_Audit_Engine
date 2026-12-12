@@ -58,7 +58,7 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bconfidence[- ]qualified\b/gi, "")
     .replace(/\buploaded-master(?: tempo| harmonic| energy)? evidence\b/gi, "Measured from the uploaded recording")
     .replace(/\b(?:fft[_ -]?harmonic[_ -]?chroma[_ -]?ensemble|goertzel[_ -]?pitch[_ -]?frequency[_ -]?bank|high[_ -]?frequency[_ -]?transient[_ -]?autocorrelation)\b/gi, "")
-    .replace(/\b(?:schedule|publish|upload|post)\s+(?:new\s+)?(?:releases?|videos?|content)\s+(?:on|through)\s+YouTube for Artists\b/gi, "Publish and schedule video content through YouTube Studio; use YouTube for Artists for artist-channel resources and analytics")
+    .replace(/\b(?:schedule|publish|upload|post)\s+(?:new\s+)?(?:(?:video|music)\s+)?(?:releases?|videos?|content)\s+(?:on|through)\s+YouTube for Artists\b/gi, "Publish and schedule video content through YouTube Studio; use YouTube for Artists for artist-channel resources and analytics")
     .replace(/\bDSPs?\b/gi, "music platform")
     .replace(/\bprovider(?:-recognized)?\b/gi, "platform")
     .replace(/\bhuman-vocal identity remains (?:unconfirmed|pending)\b/gi, "Performer attribution follows the identified song artist; singer count was not assessed")
