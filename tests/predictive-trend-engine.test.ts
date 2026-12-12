@@ -19,6 +19,17 @@ const profile: RegionalPocketProfile = {
   status: "CURATED",
   curatedAt: "2026-10-01T00:00:00.000Z",
   provenance: ["curation:label-panel-2026-10", "reference:rights-cleared-audio-set"],
+  referenceSet: {
+    id: "ng-afrofusion-reference-set-2026-10",
+    referenceTrackCount: 12,
+    sourceUrls: ["https://example.org/ng-afrofusion-reference-set"],
+    rightsStatus: "CC0",
+    rightsEvidenceUrl: "https://example.org/ng-afrofusion-license",
+    curator: "Reson8 A&R research",
+    reviewer: "Independent A&R reviewer",
+    reviewedAt: "2026-10-02T00:00:00.000Z",
+    featureExtractionVersion: "sonic-dna-test-v1",
+  },
   features: {
     tempoBpm: { center: 104, tolerance: 18, weight: 1 },
     rhythmicDensity: { center: 0.72, tolerance: 0.25, weight: 1 },
