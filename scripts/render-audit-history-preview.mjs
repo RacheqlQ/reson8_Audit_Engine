@@ -164,8 +164,10 @@ async function runBrowserInteractionChecks() {
     }
     if (!ready) throw new Error("Audit History did not finish loading in headless Chrome.");
 
-    const initial = await evaluate("({collapsed:!document.querySelector('.detail-market-import').open, focusable:document.querySelector('.detail-market-import > summary').tabIndex >= 0})");
-    if (!initial.collapsed || !initial.focusable) throw new Error("Market telemetry disclosure must be collapsed by default and keyboard focusable.");
+    await evaluate("document.querySelectorAll('.history-node')[0].click()");
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const initial = await evaluate("({collapsed:!document.querySelector('.detail-market-import').open, focusable:document.querySelector('.detail-market-import > summary').tabIndex >= 0, visible:!document.querySelector('#auditDetail').hidden})");
+    if (!initial.collapsed || !initial.focusable || !initial.visible) throw new Error("Market telemetry disclosure must be collapsed by default, visible and keyboard focusable.");
 
     await evaluate("document.querySelector('.detail-market-import > summary').focus()");
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 }, sessionId);
@@ -177,7 +179,6 @@ async function runBrowserInteractionChecks() {
     const spaceClosed = await evaluate("!document.querySelector('.detail-market-import').open");
     if (!spaceClosed) throw new Error("Space did not collapse the native telemetry disclosure.");
 
-    await evaluate("document.querySelectorAll('.history-node')[0].click()");
     await evaluate("document.querySelector('#auditPrivateKey').value = " + JSON.stringify(previewToken));
     await evaluate("document.querySelector('#loadSampleReport').click()");
     let reportLoaded = false;
