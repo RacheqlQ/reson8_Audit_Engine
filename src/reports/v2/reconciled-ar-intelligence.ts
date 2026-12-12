@@ -389,7 +389,7 @@ export function buildReconciledArIntelligence(input: {
     ].join(" ") },
     { question: "8. What is the next market-strategy decision?", answer: artistPosition && audienceSegments.length
       ? "Approve a focused campaign test against the stated positioning and audience segments; define the baseline, channel, creative asset, owner and decision threshold before activation. Expand only when attributable response supports it."
-      : "Complete the artist positioning statement, audience hypotheses and competitive/territory research before choosing campaign channels, promotional spend or commercial partners." }
+      : "Working A&R direction: use the source-returned genre tag as a repertoire hypothesis, not proof of audience demand. Build a "+(marketingContext.lifecycle==="POST_RELEASE"?"post-release catalogue-reactivation":"release-positioning")+" narrative around a human-approved hook and artist-approved story; validate audience and territory with source-attributed listener or scene evidence before choosing channels, spend or partners." }
   ];
   return { answers, releaseDate: release, marketingContext, marketVerdict: commercial ? "PERFORMANCE VERIFIED" : "PROPOSED", vocalCadence: signal, swot: buildSwot(assessment, evidence, marketingContext), smartActions: buildSmartActions(release, evidence, marketingContext) };
 }
