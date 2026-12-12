@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildPredictiveTrendResult,
+  calculateRegionalMarketMomentum,
+  evaluateSonicPocketFit,
+  type MarketObservation,
+  type RegionalPocketProfile,
+} from "../src/intelligence/predictive-trend-engine.js";
+
+const profile: RegionalPocketProfile = {
+  id: "ng-afrofusion-reference-v1",
+  name: "Contemporary Afrofusion",
+  territory: "Nigeria",
+  genreLane: "Afro-fusion",
+  version: "1.0.0",
+  status: "CURATED",
+  curatedAt: "2026-10-01T00:00:00.000Z",
+  provenance: ["curation:label-panel-2026-10", "reference:rights-cleared-audio-set"],
+  features: {
+    tempoBpm: { center: 104, tolerance: 18, weight: 1 },
+    rhythmicDensity: { center: 0.72, tolerance: 0.25, weight: 1 },
+    spectralCentroidHz: { center: 2400, tolerance: 1100, weight: 0.8 },
+    lowBandEnergyRatio: { center: 0.31, tolerance: 0.2, weight: 0.8 },
+  },
+};
+
+function observation(value: number, period: number): MarketObservation {
+  const start = new Date(Date.UTC(2026, 10, period * 7 + 1)).toISOString();
+  const end = new Date(Date.UTC(2026, 10, period * 7 + 7)).toISOString();
+  return {
+    pocketId: "ng-afrofusion-reference-v1",
+    territory: "Nigeria",
+    city: "Lagos",
+    metric: "listeners",
+    value,
+    periodStart: start,
+    periodEnd: end,
+    source: "user_supplied_csv",
+    sourceRecordId: "lagos-listeners-" + period,
+    observedAt: end,
+    sampleSize: 250,
+  };
+}
+
+describe("evaluateSonicPocketFit", () => {
+  it("scores a curated profile from matching measured features and retains provenance", () => {
+    const result = evaluateSonicPocketFit({
+      tempoBpm: 104,
+      rhythmicDensity: 0.72,
+      spectralCentroidHz: 2400,
+      lowBandEnergyRatio: 0.31,
+    }, [profile]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      pocketId: profile.id,
+      territory: "Nigeria",
+      alignmentScore: 100,
+      status: "PROVISIONAL",
+      matchedFeatures: ["tempoBpm", "rhythmicDensity", "spectralCentroidHz", "lowBandEnergyRatio"],
+      profileVersion: "1.0.0",
+      provenance: profile.provenance,
+    });
+  });
+
+  it("does not score draft or provenance-incomplete regional profiles", () => {
+    const draft = { ...profile, status: "DRAFT" as const };
+    const unprovenanced = { ...profile, provenance: [] };
+    expect(evaluateSonicPocketFit({
+      tempoBpm: 104,
+      rhythmicDensity: 0.72,
+      spectralCentroidHz: 2400,
+    }, [draft, unprovenanced])).toEqual([]);
+  });
+
+  it("withholds an alignment score when too few profile features are measured", () => {
+    const result = evaluateSonicPocketFit({ tempoBpm: 104, rhythmicDensity: 0.72 }, [profile]);
+    expect(result[0]).toMatchObject({
+      alignmentScore: null,
+      status: "INSUFFICIENT_EVIDENCE",
+    });
+  });
+
+  it("does not turn absent regional profiles into guessed regional classifications", () => {
+    expect(evaluateSonicPocketFit({ tempoBpm: 104, rhythmicDensity: 0.72 }, [])).toEqual([]);
+  });
+});
+
+describe("calculateRegionalMarketMomentum", () => {
+  it("calculates growth, acceleration and persistence from three comparable observations", () => {
+    const result = calculateRegionalMarketMomentum([
+      observation(100, 0),
+      observation(120, 1),
+      observation(180, 2),
+    ]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      pocketId: "ng-afrofusion-reference-v1",
+      territory: "Nigeria",
+      city: "Lagos",
+      metric: "listeners",
+      status: "OBSERVED",
+      observationCount: 3,
+      growthRate: 0.5,
+      acceleration: 0.3,
+      persistentGrowth: true,
+      sources: ["user_supplied_csv"],
+    });
+  });
+
+  it("does not infer velocity from one market snapshot", () => {
+    const result = calculateRegionalMarketMomentum([observation(100, 0)]);
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      observationCount: 1,
+      growthRate: null,
+      acceleration: null,
+      persistentGrowth: null,
+    });
+  });
+
+  it("rejects invalid, duplicated and non-comparable observations", () => {
+    const first = observation(100, 0);
+    const duplicate = { ...first, value: 120, sourceRecordId: "duplicate" };
+    const invalid = { ...observation(-4, 1) };
+    const result = calculateRegionalMarketMomentum([first, duplicate, invalid]);
+    expect(result[0]?.status).toBe("INSUFFICIENT_EVIDENCE");
+    expect(result[0]?.growthRate).toBeNull();
+  });
+});
+
+describe("buildPredictiveTrendResult", () => {
+  it("keeps sonic alignment, market momentum and breakout forecasts separate", () => {
+    const result = buildPredictiveTrendResult({
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      audioFeatures: { tempoBpm: 104, rhythmicDensity: 0.72, spectralCentroidHz: 2400 },
+      regionalProfiles: [profile],
+      marketObservations: [],
+    });
+
+    expect(result.sonicPocketFit[0]?.status).toBe("PROVISIONAL");
+    expect(result.marketMomentum).toEqual([]);
+    expect(result.breakoutForecasts).toEqual([]);
+    expect(result.breakoutForecastStatus).toBe("UNSCORED");
+    expect(result.evidenceLimitations).toContain("No regional market telemetry was supplied.");
+    expect(result.evidenceLimitations).toContain("No validated breakout forecasting model is configured.");
+  });
+});
