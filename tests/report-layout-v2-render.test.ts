@@ -3286,3 +3286,52 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
     expect(model.summary).toMatch(/human listening review|editorial target/i);
   });
 });
+
+
+describe("Phillo page-by-page evidence and execution corrections", () => {
+  it("does not overstate Apple Music and ID3 identity matching on the cover", () => {
+    const nextStep = buildNextActionLine(philloAuditInput);
+    expect(nextStep).not.toMatch(/confirmed\s*\(matched\)\s*across Apple Music and ID3/i);
+    expect(nextStep).toMatch(/confirm the recording identifier|recording version|release-version mapping/i);
+  });
+
+  it("shows the album conflict sources and discloses missing value-level attribution", () => {
+    const album = buildIdentityReconciliationRows(philloAuditInput).find(row => row.field === "Album");
+    expect(album?.value).toContain("Hole-Hearted - EP");
+    expect(album?.value).toContain("Hole-Hearted");
+    expect(album?.source).toMatch(/Apple Music.*Audio file tags/i);
+    expect(album?.source).toMatch(/value-level attribution unavailable/i);
+  });
+
+  it("states positioning and audience groups as hypotheses rather than analytics", () => {
+    const lines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
+    expect(lines).toMatch(/audience hypotheses/i);
+    expect(lines).toMatch(/Afro Soul/i);
+    expect(lines).toMatch(/not supplied|not provided/i);
+    expect(lines).not.toMatch(/established audience|confirmed audience segment/i);
+  });
+
+  it("keeps SWOT items evidence-linked and removes unsupported Apple Music/ID3 match claims", () => {
+    const swot = buildSwotSmartLines(philloAuditInput).join(" ");
+    expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
+    expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
+  });
+
+  it("does not infer frequency balance or compression from integrated loudness and LRA", () => {
+    const guidance = (reportV2Render as any).buildProductionArrangementGuidance(philloAuditInput);
+    expect(guidance).toMatch(/do not establish frequency balance or compression settings/i);
+    expect(guidance).not.toMatch(/balanced compression across the frequency spectrum/i);
+  });
+
+  it("gives each 30/60/90-day phase distinct owners, deliverables and exit criteria", () => {
+    const first30 = (reportV2Render as any).buildDays130Plan(philloAuditInput);
+    const days3160 = buildDays3160Plan(philloAuditInput);
+    const days6190 = reportV2Render.buildDays6190Plan(philloAuditInput);
+    expect(first30).toMatch(/identity|rights|listening review/i);
+    expect(days3160).toMatch(/EPK|artwork|visual|asset/i);
+    expect(days6190).toMatch(/outreach|publish|report|decision/i);
+    expect([first30, days3160, days6190].join(" ")).toMatch(/owner.*pending|appointment pending/i);
+    expect(first30).not.toBe(days3160);
+    expect(days3160).not.toBe(days6190);
+  });
+});
