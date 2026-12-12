@@ -67,9 +67,11 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
   const pageArrangement = record(page.arrangementAnalysis);
   const persistedArrangement = record(persisted.arrangementAnalysis);
   const legacy = record(audio.vocalFeatures);
+  const legacyArrangement = record(legacy.arrangementAnalysis);
   const candidates = [
     pageArrangement.sections,
     persistedArrangement.sections,
+    legacyArrangement.sections,
     legacy.inferredSections,
     persisted.inferredSections,
     page.inferredSections,
@@ -126,7 +128,7 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
     },
   ];
   const sections = [...retained, ...reviewedTail];
-  const oldTransitionSource = [pageArrangement.transitions, page.detectedTransitions, persistedArrangement.transitions, persisted.detectedTransitions, legacy.detectedTransitions]
+  const oldTransitionSource = [pageArrangement.transitions, page.detectedTransitions, persistedArrangement.transitions, persisted.detectedTransitions, legacyArrangement.transitions, legacy.detectedTransitions]
     .find(value => Array.isArray(value) && value.length) ?? [];
   const oldTransitions = list(oldTransitionSource).map(record);
   const transitions = sections.slice(1).map((section, index) => {
@@ -165,9 +167,10 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
     transitions,
   };
   const arrangementAnalysis = {
-    ...pageArrangement,
+    ...legacyArrangement,
     ...persistedArrangement,
-    status: pageArrangement.status ?? persistedArrangement.status ?? "INFERRED_PROVISIONAL",
+    ...pageArrangement,
+    status: pageArrangement.status ?? persistedArrangement.status ?? legacyArrangement.status ?? "INFERRED_PROVISIONAL",
     sections,
     transitions,
     humanReviewSource: "USER_LISTENING_REVIEW",
