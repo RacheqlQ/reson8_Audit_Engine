@@ -1626,19 +1626,26 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   return (labels[index]??item.question+" ")+compact;
  });
  const evidence=rec(input.evidence),positioning=rec(rec(input.assessment).aAndRPositioning);
- const artist=str(evidence.artist,"Stunixx"),title=str(evidence.title,"Phillo");
+ const artist=str(evidence.artist,"the supplied artist"),title=str(evidence.title,"this track");
+ const artistTrack=artist!=="the supplied artist"&&title!=="this track"?artist+"'s “"+title+"”":title!=="this track"?"“"+title+"”":artist;
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
- const genre=str(genreRow?.value,"Afro Soul");
+ const genre=str(genreRow?.value,"the source-returned genre tag");
  const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
- const adjacentCopy=adjacent.length?adjacent.join(", "):"Afro-R&B and contemporary Highlife";
+ const adjacentCopy=adjacent.length?adjacent.join(", "):"adjacent repertoire lanes to research";
  const ending=buildPage3ArrangementEvidence(input).sections.slice(-2);
  const reviewedEnding=ending.filter(section=>section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW").map(section=>str(section.label,"")).filter(Boolean);
  const endingCopy=ending.length===2?ending.map(section=>str(section.label,"")).join(" → "):"the final arrangement sequence";
- const endingProvenance=reviewedEnding.length?" Human listening review confirms "+reviewedEnding.join(" and ")+", not an independent DSP classification.":"";
+ const endingPrefix=reviewedEnding.length?"The human-reviewed ending is ":"The provisional section map ends ";
+ const endingProvenance=reviewedEnding.length?" This ending reflects human listening review, not an independent DSP classification.":"";
  const tempoLabel=buildCoverTempoLabel(adaptReportV2(input),input);
- lines.push(readerFacingCopy(completeCardCopy("POSITIONING HYPOTHESIS: "+artist+"'s “"+title+"” is a post-release catalogue record with an Apple Music-returned "+genre+" genre tag; use "+adjacentCopy+" as adjacent repertoire-research lanes, not proven audience segments. The ending is "+endingCopy+"."+endingProvenance+" "+tempoLabel+" remains a candidate, not a confirmed tempo.",210)));
- lines.push(readerFacingCopy(completeCardCopy("AUDIENCE HYPOTHESES (NOT ANALYTICS): listeners exploring contemporary Afro Soul and Afro-R&B; listeners following Highlife-influenced African R&B; and listeners using independent African-music discovery playlists. No demographic, territory, streaming or direct-to-fan audience evidence is supplied.",210)));
- lines.push(readerFacingCopy(completeCardCopy("VALIDATION ACTION: confirm the artist-approved biography and track story, review the hook and mood by listening, research current named curator targets, and validate any audience hypothesis against artist-owned or platform-supplied data before external activation.",210)));
+ const tempoCopy=/pending|not measured|unavailable/i.test(tempoLabel)?"Tempo remains undetermined.":"Tempo readout: "+tempoLabel+"; not confirmed.";
+ const releasePhase=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE"?"post-release catalogue record":"proposed release";
+ const audienceHypotheses=genreRow?.value
+  ?"listeners exploring "+genre+" and adjacent repertoire such as "+adjacentCopy+"; listeners following independent discovery playlists for related music. These are research hypotheses, not measured audience cohorts."
+  :"listeners who follow the artist's existing repertoire and adjacent styles; no audience segments are established by the supplied records.";
+ lines.push(readerFacingCopy(completeCardCopy("POSITIONING HYPOTHESIS: "+artistTrack+" is a "+releasePhase+" with "+genre+" as a source-returned genre cue. Treat "+adjacentCopy+" as repertoire-research lanes, not proven audience segments. "+endingPrefix+endingCopy+"."+endingProvenance+" "+tempoCopy,210)));
+ lines.push(readerFacingCopy(completeCardCopy("AUDIENCE HYPOTHESES (NOT ANALYTICS): "+audienceHypotheses+" No demographic, territory, streaming or direct-to-fan audience evidence is supplied.",210)));
+ lines.push(readerFacingCopy(completeCardCopy("VALIDATION ACTION: confirm the artist-approved biography and track story, review the hook and mood by listening, research current named curator targets, and validate each audience hypothesis against artist-owned or platform-supplied data before external activation.",210)));
  return lines;
 }
 
