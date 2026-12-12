@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
 const ACCESS_TOKEN = "a".repeat(64);
 const store = {
@@ -91,5 +91,42 @@ describe("anonymous capability API surface", () => {
     expect(accepted.json()).toMatchObject({ status: "saved", revision: 1, sampleVersion: 2, fullVersion: 2 });
     expect(saved).toEqual(body);
     await app.close();
+  });
+});
+
+
+describe("operator audit replay", () => {
+  it("fails closed when operator authorization is missing", async () => {
+    const replayAuditJob = async () => { throw new Error("must not replay"); };
+    const app = buildServer({ ...store, replayAuditJob } as any);
+    const response = await app.inject({ method: "POST", url: "/v1/operator/audits/job-1/replay" });
+    expect(response.statusCode).toBe(404);
+    await app.close();
+  });
+
+  it("replays only after operator authorization and returns the new capability", async () => {
+    vi.stubEnv("RESON8_OPERATOR_KEY", "operator-secret-".padEnd(40, "x"));
+    const replayAuditJob = vi.fn(async () => ({
+      jobId: "job-replay-2",
+      sha256: "c".repeat(64),
+      reportAccessToken: "d".repeat(64),
+    }));
+    const app = buildServer({ ...store, replayAuditJob } as any);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/operator/audits/job-1/replay",
+      headers: { "x-reson8-operator-key": "operator-secret-".padEnd(40, "x") },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(replayAuditJob).toHaveBeenCalledWith("job-1");
+    expect(response.json()).toMatchObject({
+      jobId: "job-replay-2",
+      status: "queued",
+      sha256: "c".repeat(64),
+      reportAccessToken: "d".repeat(64),
+      replayOf: "job-1",
+    });
+    await app.close();
+    vi.unstubAllEnvs();
   });
 });

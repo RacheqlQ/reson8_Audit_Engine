@@ -37,6 +37,7 @@ export interface AuditStore {
   saveListeningReview?(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
   checkDatabaseReadiness?(): Promise<void>;
+  replayAuditJob?(jobId: string): Promise<{ jobId: string; sha256: string; reportAccessToken: string }>;
 }
 
 const PUBLIC_RATE_LIMIT = Number(process.env.PUBLIC_AUDIT_RATE_LIMIT_PER_HOUR ?? 30);
@@ -418,6 +419,31 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     }
   });
 
+
+
+  app.post<{
+    Params: { jobId: string };
+    Headers: { "x-reson8-operator-key"?: string };
+  }>("/v1/operator/audits/:jobId/replay", async (request, reply) => {
+    if (!operatorAuthorized(request.headers["x-reson8-operator-key"])) {
+      return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+    }
+    if (!store.replayAuditJob) {
+      return reply.code(503).send({ error: "AUDIT_REPLAY_UNAVAILABLE", message: "Operator replay is unavailable" });
+    }
+    try {
+      const replay = await store.replayAuditJob(request.params.jobId);
+      request.log.info({ event: "operator_audit_replay_queued", originalAuditId: request.params.jobId, replayAuditId: replay.jobId }, "operator audit replay queued");
+      return reply.code(201).send({ ...replay, status: "queued", replayOf: request.params.jobId });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Audit job not found" || message === "Audit replay is not allowed for this job" || message === "Stored audio checksum mismatch" || message === "Stored audio master is unavailable") {
+        return reply.code(409).send({ error: "AUDIT_REPLAY_REJECTED", message });
+      }
+      request.log.error({ err: error, auditId: request.params.jobId }, "operator audit replay failed");
+      return reply.code(500).send({ error: "AUDIT_REPLAY_FAILED", message: "Unable to replay audit" });
+    }
+  });
 
   app.post<{
     Headers: {
