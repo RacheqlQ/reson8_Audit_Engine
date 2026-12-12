@@ -3244,7 +3244,7 @@ describe("human-reviewed canonical arrangement and Page 8 editorial target", () 
       inferredSections: [
         { label: "Verse 1", startSeconds: 0, endSeconds: 80, ...testSectionEvidence },
         { label: "Verse 2", startSeconds: 80, endSeconds: 151, ...testSectionEvidence },
-        { label: "Verse 3", startSeconds: 151, endSeconds: 192.048, ...testSectionEvidence },
+        { label: "Bridge", startSeconds: 151, endSeconds: 192.048, ...testSectionEvidence },
       ],
     };
     input.evidence = {
@@ -3262,7 +3262,7 @@ describe("human-reviewed canonical arrangement and Page 8 editorial target", () 
 
     const structure = adaptReportV2(input).structure!;
     expect(structure.slice(-3).map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual([
-      ["Verse 3", 151, 159],
+      ["Bridge", 151, 159],
       ["Final Chorus", 159, 179],
       ["Outro", 179, 192.048],
     ]);
