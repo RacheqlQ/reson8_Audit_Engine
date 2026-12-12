@@ -60,6 +60,23 @@ describe("chart data and label reconciliation",()=>{
  it("accepts reconciled provider/evidence/strength totals and requires all three execution windows",()=>{
   expect(reconcileChartCrossChecks({platformLookupCount:4,platformChartCount:4,evidenceClaimCount:7,evidenceChartCount:7,strengthCount:12,strengthChartCount:12,riskCount:2,riskChartCount:2,executionLabels:["Days 1–30","Days 31–60","Days 61–90"]})).toEqual([]);
  });
+ it("prints concise strength and risk evidence inside their comparison panels",async()=>{
+  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),page=pdf.addPage([612,792]);
+  const renderedText:string[]=[];
+  const originalDrawText=page.drawText.bind(page);
+  page.drawText=((value:string,options?:Parameters<typeof page.drawText>[1])=>{
+   renderedText.push(value);
+   return originalDrawText(value,options);
+  }) as typeof page.drawText;
+  drawChartPanel(page,{title:"Strengths versus risks",kind:"tension",rows:[
+   {label:"Strengths",value:1},{label:"Risks",value:1},
+   {label:"The vocal performance carries a distinctive melodic contour",summary:"The vocal performance carries a distinctive melodic contour",value:null,group:"strength"},
+   {label:"The second verse repeats the same rhythmic pattern",summary:"The second verse repeats the same rhythmic pattern",value:null,group:"risk"},
+  ],shows:"Item-level evidence",cantShow:"Commercial outcomes",evidenceClass:"assessment-derived",evidenceRefs:["assessment.swot"]},font,bold);
+  expect(renderedText.join(" ")).toContain("The vocal performance carries");
+  expect(renderedText.join(" ")).toContain("The second verse repeats");
+ });
+
  it("renders the reconciled series as deterministic vector output without changing the chart container",async()=>{
   const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),page=pdf.addPage([612,792]);
   expect(()=>drawChartPanel(page,{title:"Reconciled strengths and risks",kind:"tension",rows:[{label:"Strengths",value:3},{label:"Risks",value:4},{label:"Clear hook",value:null,group:"strength"},{label:"Metadata conflict",value:null,group:"risk"}],shows:"Exact assessment count",cantShow:"Commercial outcomes",evidenceClass:"assessment-derived",evidenceRefs:["assessment.swot"]},font,bold)).not.toThrow();

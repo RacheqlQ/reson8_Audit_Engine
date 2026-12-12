@@ -71,12 +71,24 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const date = text(evidence.releaseDate) ?? "";
   const provenance = record(evidence.fieldProvenance);
   const reconciliation = record(evidence.reconciliation);
-  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const source = text(provenance.releaseDate) ?? text(evidence.releaseDateSource) ?? "";
   const attributed = Boolean(source) && !/^(?:unknown|unavailable|unverified)$/i.test(source);
-  const independentlyReconciled = reconciledFields.includes("releaseDate");
-  if (!validCalendarDate(date) || !attributed || !independentlyReconciled) {
+  if (!validCalendarDate(date) || !attributed) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
+  }
+  const reconciledFields = list(reconciliation.reconciledFields);
+  // Keep release-date determination separate from source breadth: the date
+  // may frame PRE/POST-release context, while Page 2 independently shows
+  // whether the field itself has two matching provider values.
+  if (!reconciledFields.includes("releaseDate")) {
+    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date, source };
+  }
+  const releaseDateConflicts = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ].some((value) => record(value).field === "releaseDate");
+  if (releaseDateConflicts) {
+    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date, source: "Conflicting source records" };
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);

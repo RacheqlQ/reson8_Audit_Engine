@@ -431,7 +431,7 @@ export function analyzeEnergyFirstArrangement(
     // reporting floor; weaker hypotheses keep their measured boundaries but
     // become neutral Section labels. Preserve the actual score in the output.
     const minimumRoleConfidence = 0.63;
-    return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25 };
+    return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25, ruleFired: undefined as string | undefined, reason: undefined as string | undefined, status: undefined as string | undefined };
   }), Math.max(0.15, step * 1.5), 0.9);
   scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
@@ -450,11 +450,11 @@ export function analyzeEnergyFirstArrangement(
       relativeEnergy: Number(section.relativeEnergy.toFixed(3)), energySlope: Number(section.slope.toFixed(4)),
       recurrenceCluster: section.cluster, vocalLikeCoverage: Number(section.vocal.toFixed(3)),
       provisional: true, abstained: section.role === "Section",
-      ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR",
+      ruleFired: section.ruleFired ?? (section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR"),
       confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: null,
-      status: section.role === "Section" ? "ABSTAINED" : "PROVISIONAL",
-      reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
-        "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
+      status: (section.role === "Section" ? "ABSTAINED" : section.status ?? "PROVISIONAL") as CanonicalArrangementSection["status"],
+      reason: section.reason ?? (section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
+        "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior.") };
   });
   const transitions: CanonicalArrangementTransition[] = sections.slice(1).map((section, index) => {
     const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;

@@ -51,10 +51,11 @@ describe("A4 report layout and fixture coverage",()=>{
    risks:["Vocal presence is undetermined and requires a human listening review.","The ISRC is not supplied.","Territory audience data is unavailable.","Commercial marketability cannot be scored.","The chorus lacks a clear lift into the refrain.","Publishing splits remain undocumented and require rights-holder confirmation."]};
   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
   expect(panel?.rows[0]?.value).toBe(1);
-  expect(panel?.rows[1]?.value).toBe(2);
+  expect(panel?.rows[1]?.value).toBe(3);
   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
   expect(report).toContain("The chorus lacks a clear lift into the refrain.");
   expect(report).toContain("Publishing splits remain undocumented and require rights-holder confirmation.");
+  expect(report).not.toMatch(/Album\/version discrepancy remains unresolved/i);
   expect(report).not.toMatch(/ISRC is not supplied|Territory audience data is unavailable|Commercial marketability cannot be scored/);
  });
  it("does not attach measured status to unavailable metadata-only charts",()=>{
@@ -235,7 +236,7 @@ describe("A4 report layout and fixture coverage",()=>{
  });
  it("prints field-level source attribution and leaves absent provenance explicitly unavailable",()=>{
   expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "title")).toBe("Field source: Spotify");
-  expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "artist")).toBe("Field source: Embedded audio tags");
+  expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "artist")).toBe("Field source: Embedded ID3 metadata");
   expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "album")).toBe("Field source: Uploaded filename");
   expect(metadataFieldSource({fieldProvenance:{}}, "isrc")).toBe("Field source: unavailable");
   expect(metadataFieldSource({fieldProvenance:{genre:"apple_music"}}, "genre")).toBe("Field source: Apple Music");
@@ -244,7 +245,7 @@ describe("A4 report layout and fixture coverage",()=>{
   const identity=planAuditReportPages(input,"full").find(page=>page.title==="Recording identity and source details");
   expect(identity?.text.join(" ")).toContain("Track: ");
   expect(identity?.text.join(" ")).toContain("Field source: Spotify");
-  expect(identity?.text.join(" ")).toContain("Field source: Embedded audio tags");
+  expect(identity?.text.join(" ")).toContain("Field source: Embedded ID3 metadata");
  });
  it("collapses all missing audio measurements into one empty state without master-derived provenance claims",()=>{
   const report=planAuditReportPages(fixtures[2],"full").flatMap(p=>p.text).join(" ");

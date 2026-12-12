@@ -25,7 +25,7 @@ describe("PR #39 reconciliation winner and conflict provenance", () => {
   it("keeps provider priority, reports conflicting claims, and never attributes fallback fields to another provider", () => {
     const reconciliation = reconcileMetadata({ spotify: { title: "Spotify Title" }, tidal: { title: "TIDAL Title" }, id3: { album: "Embedded Album" }, filename: "Filename Artist - Filename Title.mp3" });
     expect(reconciliation.identity).toMatchObject({ title: "Spotify Title", artist: "Filename Artist", album: "Embedded Album", fieldProvenance: { title: "spotify", artist: "filename", album: "id3", isrc: null, upc: null, label: null, releaseDate: null } });
-    expect(reconciliation.conflicts).toContainEqual({ field: "title", values: ["Spotify Title", "TIDAL Title"] });
+    expect(reconciliation.conflicts).toContainEqual({ field: "title", values: ["Spotify Title", "TIDAL Title"], sources: ["spotify", "tidal"] });
   });
 });
 

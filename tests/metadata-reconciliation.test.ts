@@ -61,6 +61,11 @@ describe("Metadata reconciliation", () => {
       artist: "musicbrainz",
       isrc: "musicbrainz",
     });
+    expect(result.fieldSources).toMatchObject({
+      title: [{ provider: "musicbrainz", value: "Free Mind" }, { provider: "tidal", value: "Free Mind" }],
+      artist: [{ provider: "musicbrainz", value: "Tems" }, { provider: "tidal", value: "Tems" }],
+      isrc: [{ provider: "musicbrainz", value: "NGABC2000001" }, { provider: "tidal", value: "NG-ABC-20-00001" }],
+    });
   });
 
   it("does not call conflicting provider claims reconciled", () => {
@@ -79,9 +84,9 @@ describe("Metadata reconciliation", () => {
 
     expect(result.status).toBe("conflict");
     expect(result.conflicts).toEqual([
-      { field: "title", values: ["Dock of the Bay", "Wrong Track"] },
-      { field: "artist", values: ["Otis Redding", "Wrong Artist"] },
-      { field: "isrc", values: ["USAT26600001", "USAT26600002"] },
+      { field: "title", values: ["Dock of the Bay", "Wrong Track"], sources: ["spotify", "tidal"] },
+      { field: "artist", values: ["Otis Redding", "Wrong Artist"], sources: ["spotify", "tidal"] },
+      { field: "isrc", values: ["USAT26600001", "USAT26600002"], sources: ["spotify", "tidal"] },
     ]);
     expect(result.identity.title).toBe("Dock of the Bay");
     expect(result.identity.artist).toBe("Otis Redding");
@@ -144,10 +149,10 @@ describe("Metadata reconciliation", () => {
     expect(result.reconciledRecordingFields).toEqual(["title", "artist", "isrc"]);
     expect(result.releaseContextFields).toEqual([]);
     expect(result.releaseContextDifferences).toEqual([
-      { field: "album", values: ["Original Album", "Deluxe Edition"] },
-      { field: "upc", values: ["111111111111", "222222222222"] },
-      { field: "label", values: ["Original Label", "Deluxe Label"] },
-      { field: "releaseDate", values: ["2024-01-01", "2025-02-01"] },
+      { field: "album", values: ["Original Album", "Deluxe Edition"], sources: ["spotify", "tidal"] },
+      { field: "upc", values: ["111111111111", "222222222222"], sources: ["spotify", "tidal"] },
+      { field: "label", values: ["Original Label", "Deluxe Label"], sources: ["spotify", "tidal"] },
+      { field: "releaseDate", values: ["2024-01-01", "2025-02-01"], sources: ["spotify", "tidal"] },
     ]);
     expect(result.identity).toMatchObject({
       title: "Don't Stop", artist: "Example Artist", isrc: "USABC2400001", album: "Original Album",

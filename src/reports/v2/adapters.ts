@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; reviewSource?: string; reviewNote?: string; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -116,6 +116,8 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
       status: nonEmpty(item.status) ?? "PROVISIONAL",
       ...(item.abstained === true ? { abstained: true } : {}),
+      ...(nonEmpty(item.reviewSource) ? { reviewSource: String(item.reviewSource) } : {}),
+      ...(nonEmpty(item.reviewNote) ? { reviewNote: String(item.reviewNote) } : {}),
     });
   }
   return result;
@@ -366,17 +368,26 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const energyDisplay = loudnessMetrics.length
     ? loudnessMetrics.join(" · ") + (energyValue === null ? "" : " · Energy index " + Number(energyValue).toFixed(1))
     : energyValue === null ? null : energyValue;
-  const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
+  const pageVocal = record(input.vocalAndSectionPageData);
+  const pageArrangement = record(pageVocal?.arrangementAnalysis);
   const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
-  const pageCanonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
-    ? pageArrangement.sections : null;
-  const pageInferredSections = record(input.vocalAndSectionPageData)?.inferredSections;
+  const legacyVocalFeatures = record(audio?.vocalFeatures);
+  const legacyArrangement = record(legacyVocalFeatures?.arrangementAnalysis);
+  const humanReviewedArrangement = record(pageVocal?.humanReviewedArrangement);
+  const humanReviewedSections = Array.isArray(humanReviewedArrangement?.sections) && humanReviewedArrangement.sections.length
+    ? humanReviewedArrangement.sections : null;
+  const pageCanonicalSections = humanReviewedSections ?? (Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
+    ? pageArrangement.sections : null);
+  const pageInferredSections = pageVocal?.inferredSections;
   const masterStructure = Array.isArray(audio?.structure) && audio.structure.length
     ? audio.structure
     : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
     ? audioArrangement.sections : null;
-  // Prefer the canonical page projection and persisted canonical analyzer.
+  const legacyCanonicalSections = Array.isArray(legacyArrangement?.sections) && legacyArrangement.sections.length
+    ? legacyArrangement.sections : null;
+  // Prefer the canonical page projection and persisted canonical analyzer, including
+  // the canonical arrangement stored under vocalFeatures.arrangementAnalysis.
   // Between compatibility candidates, choose the source with more complete
   // role evidence; a bare legacy page timeline must not override a measured
   // master structure, while a richer page analysis must not be discarded.
@@ -391,6 +402,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const measuredCandidates: UnknownRecord[] = [
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
     ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
+    ...(legacyCanonicalSections ? [{ sections: legacyCanonicalSections }] : []),
     ...(preferPageInferred ? inferredCandidate : masterCandidate),
     ...(preferPageInferred ? masterCandidate : inferredCandidate),
     ...(audio ? [audio] : []),

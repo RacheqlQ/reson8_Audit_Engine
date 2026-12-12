@@ -109,6 +109,12 @@ describe("energy-first arrangement analysis", () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
+  it("does not infer a terminal Outro from a short verse-like block without a human listening review", () => {
+    const windows = windowsForTrack(192.037, [-28, -24, -20, -19, -24, -19, -20, -19, -20, -20, -20, -20, -20, -19, -20, -20, -20], 12);
+    const result = analyzeEnergyFirstArrangement(windows, 192.037, []);
+    expect(result.sections.some(section => section.ruleFired === "SHORT_TERMINAL_AFTER_REPEATED_CHORUS")).toBe(false);
+  });
+
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
     const flat = windowsForTrack(30, Array(3).fill(-18));
     const result = analyzeEnergyFirstArrangement(flat, 30, []);

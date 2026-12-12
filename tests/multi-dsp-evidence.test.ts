@@ -13,7 +13,7 @@ describe("five-platform DSP evidence fixture", () => {
 
     expect(result.status).toBe("conflict");
     expect(result.identity.sourceProviders).toEqual(["spotify", "tidal", "apple_music", "deezer", "youtube_music"]);
-    expect(result.conflicts).toEqual([{ field: "artist", values: ["Tems", "Wrong Artist"] }]);
+    expect(result.conflicts).toEqual([{ field: "artist", values: ["Tems", "Wrong Artist"], sources: ["spotify", "tidal"] }]);
     expect(result.identity.artist).toBe("Tems");
     expect(result.reconciledFields).toContain("title");
     expect(result.reconciledFields).toContain("isrc");

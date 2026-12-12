@@ -39,17 +39,22 @@ export function compactChartItemSummary(value:string,maxLength=58):string{
  const clean=value.replace(/\s+/g," ").trim();
  const first=clean.split(/(?<=[.!?])\s+/)[0]??clean;
  if(first.length<=maxLength)return first;
- return "See full assessment narrative.";
+ const limit=Math.max(8,maxLength-1);
+ let shortened=first.slice(0,limit);
+ const boundary=shortened.lastIndexOf(" ");
+ if(boundary>=Math.floor(limit*.6))shortened=shortened.slice(0,boundary);
+ return shortened.trimEnd()+"…";
 }
 export function buildStrengthRiskChartRows(strengths:string[],risks:string[],maxDetailsPerGroup=10):ChartRow[]{
  const limit=Math.max(0,Math.floor(maxDetailsPerGroup));
+ const visibleStrengths=strengths.slice(0,limit);
+ const visibleRisks=risks.slice(0,limit);
  return [
-  // Counts always represent the complete reconciled source lists. Only the
-  // explanatory detail rows are capped to protect the fixed report layout.
-  {label:"Strengths",value:strengths.length},
-  {label:"Risks",value:risks.length},
-  ...strengths.slice(0,limit).map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"strength" as const})),
-  ...risks.slice(0,limit).map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"risk" as const})),
+  // Bar counts equal the visible, individually named detail rows below.
+  {label:"Strength items shown",value:visibleStrengths.length},
+  {label:"Risk items shown",value:visibleRisks.length},
+  ...visibleStrengths.map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"strength" as const})),
+  ...visibleRisks.map(label=>({label,summary:compactChartItemSummary(label),value:null,group:"risk" as const})),
  ];
 }
 export function strengthRiskItemsForColumn(rows:ChartRow[],group:"strength"|"risk"):ChartRow[]{
@@ -71,7 +76,7 @@ function drawPdfPolygon(p:PDFPage,points:Array<{x:number;y:number}>,style:PdfPol
  const path=points.map((point,index)=>(index?"L ":"M ")+(point.x-origin.x).toFixed(2)+" "+(origin.y-point.y).toFixed(2)).join(" ")+" Z";
  p.drawSvgPath(path,{x:origin.x,y:origin.y,...style});
 }
-function normalizeChartText(value:string):string{return value.normalize("NFKC").replace(/→|⇒|➜/g,"->").replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u00A0\u202F]/g," ").replace(/\u2026/g,"...").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,"?");}
+function normalizeChartText(value:string):string{return value.normalize("NFKC").replace(/→|⇒|➜/g,"->").replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u00A0\u202F]/g," ").replace(/\u2026/g,"...").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,"-");}
 function wrap(s:string,font:PDFFont,size:number,width:number):string[]{
  s=normalizeChartText(s);
  const out:string[]=[];let current="";
@@ -470,9 +475,21 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   tracked(p,title,x+9,panelTop-12,b,7,C.white,.5);
   text(p,String(count)+" documented",x+9,panelTop-37,b,9,accent);
   shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
-  // The assessment above already contains the itemized SWOT copy. Keep this
-  // panel comparative: counts and bars only, without repeating the same prose.
-  text(p,count>0?"Itemized detail appears in the assessment above.":"No item recorded.",x+9,panelTop-91,f,6.2,C.muted);
+  const group=c===0?"strength":"risk";
+  const details=strengthRiskItemsForColumn(rows,group),visible=details.slice(0,3);
+  let detailY=panelTop-91;
+  for(const item of visible){
+   const summary=item.summary??compactChartItemSummary(item.label);
+   const detailLines=wrap(summary,f,5.8,colW-20).slice(0,2);
+   for(const detailLine of detailLines){
+    text(p,"- "+detailLine,x+9,detailY,f,5.8,C.muted);
+    detailY-=8;
+   }
+   detailY-=3;
+  }
+  const remaining=details.length-visible.length;
+  if(remaining>0)text(p,"+"+remaining+" more in assessment",x+9,detailY,f,5.6,C.muted);
+  if(!count)text(p,"No item recorded.",x+9,panelTop-91,f,6.2,C.muted);
  }
 }
 export interface SpectrumScale { min:number; max:number; unit:string; }

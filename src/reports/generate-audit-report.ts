@@ -14,7 +14,7 @@ import { adaptReportV2 } from "./v2/adapters.js";
 import { buildStrengthRiskSummary, isPostReleaseCampaignReady } from "./v2/render.js";
 
 export function strengthRiskChartDisclosure():string{
- return "Counts evidence-backed strength and risk items used in the assessment summary. Generic fallback threat statements and proposed opportunities shown in the written SWOT are not counted. Displayed detail is capped at ten items per group.";
+ return "Bars count only the individually named strength and risk rows visible below (maximum ten per group). Each row includes a concise item-level explanation; the bars do not represent severity, weighting, probability or commercial outcomes.";
 }
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
@@ -371,11 +371,25 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
  const conflicts=Array.isArray(reconciliation.conflicts)?reconciliation.conflicts as Array<Record<string,unknown>>:[];
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
- const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
- if(reconciled.includes(field))return "Matched across independent sources";
  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const fieldSource=text(fieldProvenance[field])?.toLowerCase()??"";
- const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...(Array.isArray(e.sources)?e.sources:[])]
+ const fieldSources=reconciliation.fieldSources&&typeof reconciliation.fieldSources==="object"?reconciliation.fieldSources as Record<string,unknown>:{};
+ const fieldClaims=Array.isArray(fieldSources[field])?fieldSources[field] as Array<Record<string,unknown>>:[];
+ const fieldMatchingProviders=new Set(fieldClaims.map(claim=>String(claim.provider??"").toLowerCase()).filter(Boolean));
+ const sourceRecords=[...(Array.isArray(e.metadataSources)?e.metadataSources:[]),...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...sources]
+  .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
+ const aliases:Record<string,string[]>={artist:["artist","performer"],title:["title","trackTitle"],album:["album","releaseTitle"],genre:["genre","genres"],releaseDate:["releaseDate","release_date"],isrc:["isrc","recordingCode"],upc:["upc","ean"],label:["label","recordLabel"]};
+ const expected=value.trim().toLowerCase();
+ const matchingProviders=new Set(sourceRecords.filter(source=>{
+  const candidate=(aliases[field]??[field]).map(key=>text(source[key])).find(Boolean);
+  return Boolean(candidate&&candidate.trim().toLowerCase()===expected);
+ }).map(source=>String(source.provider??source.platform??source.source??"").trim().toLowerCase()).filter(Boolean));
+ const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
+ // A global reconciledFields flag is not field-level proof. Accept it only
+ // when the actual source records show the same value from two independent
+ // providers, or the field is explicitly sourced from the reconciled catalogue.
+ if(reconciled.includes(field)&&(fieldSource==="reconciled_tracks"||fieldMatchingProviders.size>=2||matchingProviders.size>=2))return "Matched across independent sources";
+ const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...sources]
   .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
  const hasAttributedCatalogueRecord=Boolean(fieldSource)&&catalogueRecords.some(source=>{
   const status=String(source.status??source.evidenceClass??"").toLowerCase();
@@ -396,7 +410,13 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
 export function metadataFieldSource(e:Record<string,unknown>,field:string):string{
  const provenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const provider=provenance[field];
- const labels:Record<string,string>={spotify:"Spotify",musicbrainz:"MusicBrainz",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD recognition",id3:"Embedded audio tags",filename:"Uploaded filename",reconciled_tracks:"Catalogue records"};
+ const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
+ const fieldSources=reconciliation.fieldSources&&typeof reconciliation.fieldSources==="object"?reconciliation.fieldSources as Record<string,unknown>:{};
+ const claims=Array.isArray(fieldSources[field])?fieldSources[field] as Array<Record<string,unknown>>:[];
+ const labels:Record<string,string>={spotify:"Spotify",musicbrainz:"MusicBrainz",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD recognition",id3:"Embedded ID3 metadata",filename:"Uploaded filename",reconciled_tracks:"Catalogue records"};
+ const providers=[...new Set(claims.map(claim=>String(claim.provider??"").toLowerCase()).filter(Boolean))].map(source=>labels[source]??source);
+ if(providers.length>1)return "Field sources: "+providers.join(" + ");
+ if(providers.length===1)return "Field source: "+providers[0];
  return typeof provider==="string"&&labels[provider]? "Field source: "+labels[provider] : "Field source: unavailable";
 }
 function windowConsensusSummary(value:unknown,_independent?:unknown):string|null {
@@ -798,7 +818,7 @@ const curatorCampaignBody=[
  "When source records differ: the report shows the conflicting values side by side; a preferred identity value does not prove the other source was wrong.",
  "Conflict details: "+conflictSummary,
  "External identifiers: "+(externalIdentifiers(e.externalIds)?(e.fixture?"Synthetic test identifiers — ":"Available — ")+externalIdentifiers(e.externalIds):"Unavailable — no external identifiers returned"),
- "Sources checked: "+val((Array.isArray(e.metadataSourcesChecked)?e.metadataSourcesChecked:Array.isArray(e.sourceProviders)?e.sourceProviders:Array.isArray(e.sources)?e.sources:null)?.filter((provider)=>provider!=="synthetic_audio_fixture").map((provider)=>({spotify:"Spotify",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",musicbrainz:"MusicBrainz",id3:"Embedded audio tags",filename:"Uploaded filename",audd:"Audio recognition"} as Record<string,string>)[String(provider)]??String(provider)).join(", ")||"No external metadata sources were checked"),
+ "Sources checked: "+val((Array.isArray(e.metadataSourcesChecked)?e.metadataSourcesChecked:Array.isArray(e.sourceProviders)?e.sourceProviders:Array.isArray(e.sources)?e.sources:null)?.filter((provider)=>provider!=="synthetic_audio_fixture").map((provider)=>({spotify:"Spotify",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",musicbrainz:"MusicBrainz",id3:"Embedded ID3 metadata",filename:"Uploaded filename",audd:"Audio recognition"} as Record<string,string>)[String(provider)]??String(provider)).join(", ")||"No external metadata sources were checked"),
  "Coverage status: "+val(e.evidenceStatus??e.status,"Partial — one or more identity fields remain unavailable"),
  "Review note: unavailable fields are not inferred or fabricated. Analytical recommendations remain hypotheses and are not presented as confirmed identity details.",
  e.isrc ? "ISRC-led catalogue read: the recording code is used to join MusicBrainz and configured DSP catalogue records; source-specific conflicts and field provenance are retained above." : "No ISRC-led catalogue join was available for this recording.",

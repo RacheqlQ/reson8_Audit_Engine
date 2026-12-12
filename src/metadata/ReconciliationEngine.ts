@@ -9,6 +9,8 @@ export type ReconciliationStatus = "reconciled" | "conflict" | "partial";
 export interface MetadataConflict {
   field: "title" | "artist" | "album" | "isrc" | "upc" | "label" | "releaseDate";
   values: readonly string[];
+  /** Provider aligned to each distinct value, preserving source-level provenance. */
+  sources?: readonly string[];
 }
 
 export interface MetadataReconciliation {
@@ -24,6 +26,8 @@ export interface MetadataReconciliation {
   conflicts: readonly MetadataConflict[];
   /** Release-edition differences that do not imply different recordings. */
   releaseContextDifferences: readonly MetadataConflict[];
+  /** Provider-specific values for each field, including fields that matched. */
+  fieldSources: Readonly<Record<string, ReadonlyArray<{ provider: string; value: string }>>>;
 }
 
 const PROVIDERS = ["spotify", "musicbrainz", "tidal", "apple_music", "deezer", "youtube_music", "audiomack", "audd", "id3"] as const;
@@ -88,6 +92,7 @@ export function reconcileMetadata(
   const releaseContextFields: Array<"album" | "upc" | "label" | "releaseDate"> = [];
   const conflicts: MetadataConflict[] = [];
   const releaseContextDifferences: MetadataConflict[] = [];
+  const fieldSources: Record<string, Array<{ provider: string; value: string }>> = {};
 
   for (const field of FIELDS) {
     const claims = PROVIDERS
@@ -101,6 +106,7 @@ export function reconcileMetadata(
       .filter((claim): claim is { provider: typeof PROVIDERS[number]; value: string } =>
         Boolean(claim.value),
       );
+    if (claims.length) fieldSources[field] = claims.map((claim) => ({ provider: claim.provider, value: clean(providerMetadata(input, claim.provider)?.[field]) ?? claim.value }));
 
     const uniqueValues = [...new Set(claims.map((claim) => claim.value))];
 
@@ -114,6 +120,9 @@ export function reconcileMetadata(
             return clean(original) ?? claim.value;
           })
           .filter((value): value is string => Boolean(value)),
+        sources: claims
+          .filter((claim, index) => claims.findIndex((other) => other.value === claim.value) === index)
+          .map((claim) => claim.provider),
       };
       if (RELEASE_CONTEXT_FIELDS.has(field)) releaseContextDifferences.push(difference);
       else conflicts.push(difference);
@@ -143,10 +152,16 @@ export function reconcileMetadata(
     conflicts: Object.freeze(conflicts.map((conflict) => Object.freeze({
       ...conflict,
       values: Object.freeze([...conflict.values]),
+      ...(conflict.sources ? { sources: Object.freeze([...conflict.sources]) } : {}),
     }))),
     releaseContextDifferences: Object.freeze(releaseContextDifferences.map((difference) => Object.freeze({
       ...difference,
       values: Object.freeze([...difference.values]),
+      ...(difference.sources ? { sources: Object.freeze([...difference.sources]) } : {}),
     }))),
+    fieldSources: Object.freeze(Object.fromEntries(Object.entries(fieldSources).map(([field, claims]) => [
+      field,
+      Object.freeze(claims.map((claim) => Object.freeze({ ...claim }))),
+    ]))),
   });
 }

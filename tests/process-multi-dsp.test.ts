@@ -70,7 +70,7 @@ describe("multi-DSP audit processing", () => {
         expect(metadataSources).toHaveLength(6);
         expect((metadataSources as CatalogMetadata[]).map((item) => item.platform)).toEqual(["spotify", "apple_music", "deezer", "tidal", "youtube_music", "musicbrainz"]);
         expect(reconciliation.status).toBe("conflict");
-        expect(reconciliation.conflicts).toEqual([{ field: "artist", values: ["Tems", "Wrong Artist"] }]);
+        expect(reconciliation.conflicts).toEqual([{ field: "artist", values: ["Tems", "Wrong Artist"], sources: ["spotify", "tidal"] }]);
       },
       saveCatalogMetadata: async (_jobId, _claimToken, metadata) => { saved.push(metadata.platform); },
       decode: async () => ({ samples: new Float32Array(), sampleRate: 44100, channels: 1 }),

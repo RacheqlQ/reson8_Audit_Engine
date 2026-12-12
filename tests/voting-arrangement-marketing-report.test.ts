@@ -183,7 +183,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
     expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST-RELEASE/);
     expect(buildReleaseFramingLine(input)).toMatch(/POST-RELEASE REVIEW/);
     expect(buildReleaseCampaignLabels(input).days6190).toMatch(/post-release/i);
-    expect(buildDays6190Plan(input)).toMatch(/Post-release hold/i);
+    expect(buildDays6190Plan(input)).toMatch(/Post-release.*Decision and controlled pilot/i);
     expect(buildReleaseFramingLine(input)).toMatch(/campaign baseline and curator follow-up on hold/i);
   });
 
@@ -314,11 +314,18 @@ describe("DSP-driven release lifecycle decision tree", () => {
       artist: "tidal", title: "tidal", album: "tidal", releaseDate: "tidal",
       isrc: "musicbrainz", upc: "tidal", label: "tidal",
     };
+    input.evidence.catalogSources = [
+      { platform: "tidal", status: "recognized", artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", upc: "07464381152", label: "Sony Music" },
+      { platform: "musicbrainz", status: "recognized", isrc: "USSM19902992" },
+    ];
     input.evidence.reconciliation = {
       reconciledFields: ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"],
       conflicts: [],
     };
-    expect(buildCampaignIdentityDisclosure(input)).toBe("");
+    const coverage = buildRecordingIdentityCoverageLine(input);
+    expect(coverage).toContain("A recording identifier was returned by a catalogue source");
+    expect(coverage).toContain("independent cross-source match is not established");
+    expect(coverage).not.toContain("No matched recording identifier is present");
   });
 
   it("keeps mixed-master signal observations out of the documented-strength count", () => {

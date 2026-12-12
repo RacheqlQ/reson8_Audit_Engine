@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { generateAuditReportV2, getReportableArrangementSequence, normalizeArrangementSections, normalizeTransitions, normalizeVocalPhrases, normalizeVocalIntervals, buildPage8EnergyContourModel, projectEnergySurface } from "../dist/reports/v2/render.js";
+import { adaptReportV2 } from "../dist/reports/v2/adapters.js";
+import { applyReviewedArrangementOverrides } from "../dist/audio/reviewed-arrangement-overrides.js";
 import { philloAuditInput } from "./fixtures/phillo-audit-input.mjs";
 import { humanNaturePage8ContractInput, humanNaturePage8ExpectedSections } from "./fixtures/human-nature-page8-contract.mjs";
 import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-input.mjs";
@@ -33,6 +35,11 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+const philloReviewed=applyReviewedArrangementOverrides(phillo);
+const philloReviewedData=adaptReportV2(philloReviewed);
+const philloPage8Model=buildPage8EnergyContourModel(philloReviewed,philloReviewedData);
+const philloPage8Delta=Math.max(...philloPage8Model.suggested.points.map((point,index)=>Math.abs(point.energy-(philloPage8Model.original.points[index]?.energy??point.energy))));
+if(!philloPage8Model.original.available||!philloPage8Model.suggested.available||philloPage8Model.suggested.points.length!==201||philloPage8Delta<0.05||philloPage8Model.suggested.sections.slice(-2).map(section=>section.label).join("|")!=="Final Chorus|Outro")throw new Error("Phillo Page 8 must retain the measured blue contour and draw a visibly distinct violet editorial target over the human-reviewed Final Chorus → Outro sequence.");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
@@ -103,7 +110,7 @@ const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.path
 const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
 const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
-if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: Release date pending")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover must show its audit date, explicitly unreconciled release date and signed -11.4 LUFS measurement.");
+if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: 2025-08-24 · Apple Music only")||!samplePage1.includes("independent second-source match is not established")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover must attribute the source-returned release date to Apple Music without claiming an ID3 cross-source match, and retain the signed -11.4 LUFS measurement.");
 if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||!samplePage2.includes("Recognized")||!samplePage2.includes("Apple Music")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show the platform coverage breakdown.");
 if(/\?/.test(philloSampleText)||/\w\.\.\.\w/.test(philloSampleText))throw new Error("Phillo Sample contains an unsupported-glyph fallback or mid-word ellipsis.");
 if(!samplePage3.includes("CIRCLE OF FIFTHS")||!samplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Phillo Sample page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
@@ -161,12 +168,12 @@ if(humanNatureFullPage9.includes("Quincy Jones")||humanNatureFullPage9.includes(
 if(!humanNatureFullPage9.includes("Last.fm community tags")||!humanNatureFullPage9.includes("qualitative discovery context"))throw new Error("Page 9 must retain Last.fm only as qualified qualitative context, not commercial performance evidence.");
 const normalizedHumanNatureFullPage9=humanNatureFullPage9.replace(/\s+/g," ");
 const normalizedHumanNatureFullPage9Raw=execFileSync("pdftotext",["-f","9","-l","9","-raw",humanNatureFullFile.pathname,"-"],{encoding:"utf8"}).replace(/\s+/g," ");
-if(!normalizedHumanNatureFullPage9.includes("Last.fm community tags may be reviewed as qualitative discovery context only")||!normalizedHumanNatureFullPage9.includes("not evidence of streams, listeners or commercial performance")||!normalizedHumanNatureFullPage9Raw.includes("After identity and hook review, adapt source-backed artist/title context to this playlist archetype."))throw new Error("Page 9 must preserve the complete qualified Last.fm disclosure and source-backed playlist pitch copy conditional on identity and human review.");
+if(!normalizedHumanNatureFullPage9.includes("No Last.fm community-tag result is included in this audit")||!normalizedHumanNatureFullPage9.includes("qualitative discovery context only")||!normalizedHumanNatureFullPage9.includes("not evidence of streams, listeners or commercial performance")||!normalizedHumanNatureFullPage9Raw.includes("official submission route")||!normalizedHumanNatureFullPage9Raw.includes("no named target or placement is currently verified")||normalizedHumanNatureFullPage9Raw.includes("this playlist archetype"))throw new Error("Page 9 must disclose unavailable Last.fm context, keep it qualitative, and require real target research before pitching.");
 const energyContinuityValues=[...humanNatureFullPage8.matchAll(/([0-9]+[.][0-9]{2})[ ]+(?:STRONG|LOW|MID)/g)].map(match=>Number(match[1]));
 if(!energyContinuityValues.length||energyContinuityValues.some(value=>value>1))throw new Error("Page 8 energy-continuity values must remain within the 0.00–1.00 range.");
 const normalizedHumanNatureFullPage10Text=humanNatureFullPage10.toLowerCase();
 if(!normalizedHumanNatureFullPage10Text.includes("tempo and pulse diagnostics")||!normalizedHumanNatureFullPage10Text.includes("song key and tuning diagnostics")||!normalizedHumanNatureFullPage10Text.includes("human listening actions"))throw new Error("Page 10 must separate tempo, key, arrangement and listening actions into readable sections.");
-if(!humanNatureFullPage11.includes("Post-release hold:")||!humanNatureFullPage11.toLowerCase().includes("do not activate or scale")||!humanNatureFullPage11.includes("Close identity, rights and listening gates")||humanNatureFullPage11.includes("Prepare approved assets and delivery"))throw new Error("Page 11 narrative and timeline must both hold campaign activation until all evidence gates are closed.");
+if(!humanNatureFullPage11.includes("30 / 60 / 90-DAY EXECUTION PLAN")||!humanNatureFullPage11.includes("Identity and rights close-out")||!humanNatureFullPage11.includes("Creative and target preparation")||!humanNatureFullPage11.includes("Decision and controlled pilot")||!humanNatureFullPage11.includes("formal go/hold decision by day 90")||!humanNatureFullPage11.includes("Proposed owner roles")||!humanNatureFullPage11.includes("Remaining blockers by day 90"))throw new Error("Page 11 must give each phase distinct deliverables, owners, evidence and a day-90 decision.");
 
 if(humanNatureFullPage9.includes("PROPOSED continuation: re-frame the human-reviewed hook")||!humanNatureFullPage9.includes("HOLD: keep curator pitching"))throw new Error("Page 9 must hold campaign activation until identity, rights, genre and human-listening gates are cleared.");
 if((humanNatureFullPage11.match(/Post-release context follows the supplied DSP link/g)||[]).length>1)throw new Error("Page 11 must state the post-release evidence caveat once, not repeat it in every phase.");

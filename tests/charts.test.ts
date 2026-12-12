@@ -23,7 +23,7 @@ describe("DSP playlist matrix layout", () => {
 });
 
 describe("strength and risk chart count reconciliation", () => {
-  it("retains complete source counts while limiting visible detail to ten items per group", () => {
+  it("counts exactly the visible item rows rather than hidden source-list entries", () => {
     const strengths = reconciledAssessmentItems([
       ...Array.from({ length: 12 }, (_, index) => "Strength item " + (index + 1)),
       "Not supplied in the assessment."
@@ -35,11 +35,18 @@ describe("strength and risk chart count reconciliation", () => {
     const rows = buildStrengthRiskChartRows(strengths, risks, 10);
 
     expect(rows.slice(0, 2)).toEqual([
-      { label: "Strengths", value: 12 },
-      { label: "Risks", value: 13 }
+      { label: "Strength items shown", value: 10 },
+      { label: "Risk items shown", value: 10 }
     ]);
     expect(strengthRiskItemsForColumn(rows, "strength")).toHaveLength(10);
     expect(strengthRiskItemsForColumn(rows, "risk")).toHaveLength(10);
+  });
+
+  it("keeps a concise item-level explanation when the source sentence exceeds the chart width", () => {
+    const summary = compactChartItemSummary("Resolve the album/version discrepancy between Apple Music and audio-file tags before catalogue pitching.", 58);
+    expect(summary).not.toBe("See full assessment narrative.");
+    expect(summary.length).toBeLessThanOrEqual(58);
+    expect(summary).toMatch(/album\/version/);
   });
 });
 
@@ -159,8 +166,12 @@ describe("native PDF chart helpers", () => {
     expect(rows[2].label).toBe(strength);
     expect(rows[2].summary).toBe(compactChartItemSummary(strength));
     expect(rows[2].summary!.length).toBeLessThan(strength.length);
+    expect(rows[2].summary).toMatch(/^The vocal performance carries/);
+    expect(rows[2].summary).not.toBe("See full assessment narrative.");
     expect(rows[3].label).toBe(risk);
     expect(rows[3].summary!.length).toBeLessThan(risk.length);
+    expect(rows[3].summary).toMatch(/^The second verse repeats/);
+    expect(rows[3].summary).not.toBe("See full assessment narrative.");
   });
 
   it("keeps the generic ambiguous-audio fixture aligned with the abstaining estimator", () => {

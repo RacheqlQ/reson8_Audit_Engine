@@ -303,6 +303,54 @@ describe("Phillo evidence guardrails", () => {
     expect(result.commercialRead.marketability).toBe("high");
   });
 
+  it("removes unsupported Apple Music and ID3 cross-source identity claims without field-level source matches", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "The title and release date were matched across Apple Music and ID3 metadata.",
+      strengths: ["Apple Music and ID3 confirm the title and release date."],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {}, {
+      fieldProvenance: { title: "apple_music", releaseDate: "apple_music" },
+      reconciliation: {
+        reconciledFields: ["title", "releaseDate"],
+        fieldSources: {
+          title: [{ provider: "apple_music", value: "Phillo" }],
+          releaseDate: [{ provider: "apple_music", value: "2025-08-24" }],
+        },
+      },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/matched across Apple Music and ID3|Apple Music and ID3 confirm/i);
+    expect(JSON.stringify(result)).toContain("cross-source match is not asserted");
+  });
+
+  it("does not infer mix quality or low-end translation from RMS and spectral summary metrics", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "RMS and spectral centroid indicate a balanced mix with controlled low-end energy distribution across playback systems.",
+      productionArrangementGuidance: "The spectral centroid confirms a strong low-end translation profile.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      rmsDbfs: -15.6,
+      spectralCentroidHz: 1900,
+      spectralBandwidthHz: 3200,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/balanced mix|controlled low-end energy distribution|strong low-end translation profile/i);
+  });
+
+  it("removes unsupported claims that LUFS and loudness range prove frequency balance or compression", () => {
+    const assessment = {
+      ...baseAssessment,
+      productionArrangementGuidance: "Observed master exhibits integrated loudness of -11.37 LUFS with a 5.08 LU loudness range, suggesting balanced compression across the frequency spectrum.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      loudnessLufs: -11.37,
+      loudnessRangeLu: 5.08,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/suggesting balanced compression across the frequency spectrum/i);
+  });
+
   it("blocks loudness optimisation claims near -11 LUFS and brightness claims below 2 kHz", () => {
     const assessment = {
       ...baseAssessment,
@@ -317,6 +365,20 @@ describe("Phillo evidence guardrails", () => {
       genreClassification: { primaryGenre: "Pop", abstained: false, genres: [{ label: "Pop" }] },
     });
     expect(JSON.stringify(result)).not.toMatch(/loudness optimisation|increase loudness|1\.9 kHz.*bright|makes the recording bright|spectrum brighter/i);
+  });
+
+  it("does not infer frequency-balanced compression from integrated loudness and loudness range", () => {
+    const assessment = {
+      ...baseAssessment,
+      productionArrangementGuidance: "The observed master measures -11.37 LUFS integrated loudness with a 5.08 LU loudness range, suggesting balanced compression across the frequency spectrum.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      loudnessLufs: -11.37,
+      loudnessRangeLu: 5.08,
+      channels: 2,
+    });
+    expect(result.productionArrangementGuidance).not.toMatch(/suggesting balanced compression across the frequency spectrum/i);
   });
 
   it("flags a mono master as a delivery compatibility risk", () => {
