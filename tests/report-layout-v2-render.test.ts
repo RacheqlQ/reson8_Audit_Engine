@@ -2692,6 +2692,22 @@ describe("v2 transition energy retention bounds", () => {
   });
 });
 
+describe("measured loudness interpretation", () => {
+  it("explains integrated loudness and loudness range without inferring frequency balance or compression", () => {
+    const input = {
+      sonicDna: { integratedLoudnessLufs: -11.37, loudnessRangeLu: 5.08 },
+      evidence: { sourceCombination: "master_audio" },
+    } as any;
+    const line = reportV2Render.buildLoudnessInterpretationLine(input);
+    expect(line).toContain("-11.37 LUFS");
+    expect(line).toContain("5.08 LU");
+    expect(line).toMatch(/average perceived loudness/i);
+    expect(line).toMatch(/variation in loudness/i);
+    expect(line).toMatch(/does not establish frequency balance/i);
+    expect(line).toMatch(/does not prove compression/i);
+  });
+});
+
 describe("Phillo positioning and audience hypotheses", () => {
   it("builds a source-qualified creative proposition and labels audience segments as hypotheses", () => {
     const input = structuredClone(philloAuditInput) as any;
