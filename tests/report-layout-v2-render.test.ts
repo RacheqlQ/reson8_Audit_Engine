@@ -2693,6 +2693,22 @@ describe("v2 provider-derived genre identity row", () => {
   });
 });
 
+describe("post-release 30/60/90-day execution phases", () => {
+ it("assigns distinct deliverables, proposed owner roles and a decision gate to each phase", () => {
+  const input = structuredClone(philloAuditInput) as any;
+  const day30 = reportV2Render.buildDays130Plan(input);
+  const day60 = buildDays3160Plan(input);
+  const day90 = reportV2Render.buildDays6190Plan(input);
+  expect(day30).toMatch(/identity\/version sheet/i);
+  expect(day30).toMatch(/proposed owner roles/i);
+  expect(day60).toMatch(/draft asset pack/i);
+  expect(day60).toMatch(/creative lead/i);
+  expect(day90).toMatch(/formal go\/hold review/i);
+  expect(day90).toMatch(/next review date/i);
+  expect(new Set([day30, day60, day90]).size).toBe(3);
+ });
+});
+
 describe("Page 9 playlist archetype readability", () => {
  it("separates each proposed playlist archetype with a visible delimiter", () => {
   expect(reportV2Render.formatPlaylistArchetypes([
