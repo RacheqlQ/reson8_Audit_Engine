@@ -1153,6 +1153,13 @@ describe("tempo candidate confidence guard", () => {
 });
 
 
+
+  it("labels single-provider artist, title and genre fields as source-returned rather than cross-checked", () => {
+    const rows = reportV2Render.buildIdentityReconciliationRows(philloAuditInput);
+    for (const field of ["Artist", "Track", "Genre"]) {
+      expect(rows.find(row => row.field === field)?.status).toBe("Source-returned");
+    }
+  });
   it("shows the source attached to each side of an album-version difference", () => {
     const input = {
       ...philloAuditInput,
