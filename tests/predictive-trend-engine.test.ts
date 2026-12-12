@@ -184,3 +184,41 @@ describe("buildPredictiveTrendResult", () => {
     expect(result.evidenceLimitations).toContain("No validated breakout forecasting model is configured.");
   });
 });
+
+describe("parseMarketTelemetry", () => {
+  it("accepts valid JSON observations and reports malformed rows", () => {
+    const result = parseMarketTelemetry(JSON.stringify({
+      observations: [
+        observation(100, 0),
+        { pocketId: "x", territory: "Nigeria", metric: "listeners", value: -1 },
+      ],
+    }), "json");
+    expect(result.observations).toHaveLength(1);
+    expect(result.rejectedRows).toBe(1);
+    expect(result.errors).toHaveLength(1);
+  });
+
+  it("parses quoted CSV fields and normalizes snake_case headers", () => {
+    const csv = [
+      "pocket_id,territory,city,metric,value,period_start,period_end,source,observed_at,sample_size",
+      'ng-afrofusion-reference-v1,Nigeria,"Lagos, Mainland",listeners,100,2026-11-01,2026-11-07,manual,2026-11-07,250',
+    ].join("\\n");
+    const result = parseMarketTelemetry(csv, "csv");
+    expect(result.rejectedRows).toBe(0);
+    expect(result.observations[0]).toMatchObject({
+      pocketId: "ng-afrofusion-reference-v1",
+      city: "Lagos, Mainland",
+      metric: "listeners",
+      value: 100,
+      sampleSize: 250,
+    });
+  });
+
+  it("rejects malformed CSV and unsupported JSON shapes without fabricating observations", () => {
+    expect(parseMarketTelemetry('pocket_id,territory\\n"unfinished,Nigeria', "csv").observations).toEqual([]);
+    expect(parseMarketTelemetry('{"results":[]}', "json")).toMatchObject({
+      observations: [],
+      errors: ["JSON telemetry must be an array or an object with an observations array."],
+    });
+  });
+});
