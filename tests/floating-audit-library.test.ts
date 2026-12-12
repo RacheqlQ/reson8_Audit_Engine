@@ -31,6 +31,8 @@ describe("brain-centred audit history", () => {
     expect(script).toContain('cache: "no-store"');
     expect(script).toContain("URL.revokeObjectURL");
     expect(script).toContain("ORBIT_PAGE_SIZE");
+    expect(script).toContain("entry.trackTitle");
+    expect(script).toContain("artistName: String");
     expect(script).toContain("orbitPrevious");
     expect(script).toContain("orbitNext");
     expect(css).toContain(".audit-node");
