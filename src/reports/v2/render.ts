@@ -2736,7 +2736,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     paragraph("Pitch execution",buildPitchExecutionLine(input)),
-    paragraph("DSP playlist archetypes to investigate",formatPlaylistArchetypes(arr(promotion.playlistCategories)),"No playlist archetypes were supplied; research the verified genre lane before selecting targets."),
+    list("Playlist archetypes — research categories, not verified targets",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,90))),
+    ...(!arr(promotion.playlistCategories).length?[paragraph("Playlist research","No playlist archetypes were supplied; research current repertoire fit and official submission routes before selecting real targets.")]:[]),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     paragraph("Discovery context",buildDiscoveryContextLine(input))
