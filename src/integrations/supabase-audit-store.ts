@@ -450,7 +450,7 @@ export function createSupabaseAuditStore(
         const version = (Number(latestReport?.version) || 0) + 1;
         const { error: insertError } = await admin.from("audit_reports").insert({
           audit_job_id: jobId, tier, version, access_status: "available",
-          storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+          storage_path: storagePath, sha256: item.digest, content_type: "application/pdf",
         });
         if (insertError) {
           await admin.storage.from("audit-reports").remove([storagePath]);
@@ -506,15 +506,17 @@ export function createSupabaseAuditStore(
       const submittedAt = new Date().toISOString();
       const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
       const tiers = ["sample", "full"] as const;
-      const rendered = await Promise.all(tiers.map(async (tier) => ({
-        tier,
-        pdf: await ensurePdfReport(reportInput, tier),
-      })));
+      const rendered: Array<{ tier: "sample" | "full"; pdf: Uint8Array; digest: string }> = [];
+      // Keep PDF generation sequential to bound in-process memory on the
+      // existing Render service; both tiers are rendered before persistence.
+      for (const tier of tiers) {
+        const pdf = await ensurePdfReport(reportInput, tier);
+        rendered.push({ tier, pdf, digest: await sha256(pdf) });
+      }
       const uploadedPaths: string[] = [];
       const insertedReports: Array<{ tier: "sample" | "full"; version: number }> = [];
       try {
         for (const item of rendered) {
-          const digest = await sha256(item.pdf);
           const storagePath = `${jobId}/market-observations-${importRevision}/${item.tier}.pdf`;
           const { error: uploadError } = await admin.storage.from("audit-reports").upload(
             storagePath,
@@ -547,7 +549,7 @@ export function createSupabaseAuditStore(
             payload: {
               tier: item.tier,
               accessStatus: "available",
-              sha256: await sha256(item.pdf),
+              sha256: item.digest,
               marketObservationImport: importRevision,
               ...(item.tier === "full" ? {
                 reportInput,
