@@ -1843,6 +1843,16 @@ export function buildNextActionLine(input: AuditReportInput): string {
  return "Recommended next step: "+(lifecycleAlignedRecommendation||lifecycleAlignedGap||fallback);
 }
 
+function hasSubmittedDspDestination(evidence:Record<string,unknown>):boolean {
+ const direct=[evidence.dspLink,evidence.dspUrl,evidence.spotifyUrl,evidence.appleMusicUrl,evidence.tidalUrl,evidence.youtubeMusicUrl];
+ if(direct.some(value=>/^https?:\\/\\//i.test(str(value,"").trim())))return true;
+ return [...arr(evidence.sources),...arr(evidence.catalogSources)].some(value=>{
+  const source=rec(value),url=str(source.url,str(source.sourceUrl,str(source.canonicalUrl,""))).trim();
+  const provider=str(source.provider,str(source.platform,""));
+  return /^https?:\\/\\//i.test(url)&&/(?:spotify|apple[ _-]?music|tidal|deezer|youtube(?: music)?|amazon music)/i.test(provider+" "+url);
+ });
+}
+
 function buildArIntelligence(input: AuditReportInput) {
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const status=metadataFieldStatus(evidence,"releaseDate");
@@ -1886,11 +1896,14 @@ function buildArIntelligence(input: AuditReportInput) {
  const sonicDna={...audio,vocalArrangementAnalysis};
  const canonicalReportData=adaptReportV2(input);
  const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),tonalResolution:input.tonalResolution,tempoResolution:canonicalReportData.tempo,generatedAt:input.generatedAt});
+ const lifecycleAlignedResult=hasSubmittedDspDestination(evidence)
+  ?{...result,marketingContext:{...result.marketingContext,lifecycle:"POST_RELEASE" as const}}
+  :result;
  const hasCanonicalBandProxy=canonical.status!=="UNAVAILABLE"&&finite(vocalSummary.coverageRatio)&&vocalSummary.coverageRatio>=0&&vocalSummary.coverageRatio<=1;
  if(!hasPersistedVocalCueEvidence(vocalArrangementAnalysis)&&!hasCanonicalBandProxy){
-  return {...result,vocalCadence:{...result.vocalCadence,vocalPresencePct:null,vocalMedianF0Hz:null}};
+  return {...lifecycleAlignedResult,vocalCadence:{...lifecycleAlignedResult.vocalCadence,vocalPresencePct:null,vocalMedianF0Hz:null}};
  }
- return result;
+ return lifecycleAlignedResult;
 }
 const CAMPAIGN_IDENTITY_FIELDS = new Set(["Artist", "Track", "Album", "Release date", "Recording code", "Release code", "Label"]);
 
