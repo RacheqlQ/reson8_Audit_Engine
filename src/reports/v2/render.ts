@@ -1707,7 +1707,14 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
   formatAssessmentAnswer(input,1,"Arrangement development assessment",180),
   formatAssessmentAnswer(input,2,"Production craft assessment",180),
  ].filter((line):line is string=>Boolean(line));
- const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
+ const evidence=rec(input.evidence);
+ const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+ const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
+  .find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
+ const artist=str(evidence.artist,""),title=str(evidence.title,"");
+ if(artist&&title&&genreRow&&reviewedOutro)
+  lines.push("Working artist-positioning hypothesis: "+artist+"'s "+title+" carries the supplied "+genreRow.value+" genre cue and a human-reviewed Final Chorus → Outro close. Build distinctiveness from artist-approved biography, lyrics and production review; audience demand is not established.");
+ const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence);
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  if(zeroConfidence){
   const releaseRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Release date");
