@@ -141,8 +141,8 @@ describe("track-specific A&R recommendations", () => {
         },
       },
     });
-    expect(blocks[3]?.value).toContain("FIRST-CHORUS ENTRY: 24 seconds");
-    expect(blocks[3]?.value).toContain("short-form excerpt");
+    expect(blocks[3]?.value).toContain("FIRST-CHORUS SECTION MARKER: 24 seconds");
+    expect(blocks[3]?.value).toContain("short-form edit");
     expect(blocks[3]?.value).toContain("human listener confirms the hook");
   });
 
