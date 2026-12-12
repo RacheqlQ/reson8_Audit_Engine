@@ -1618,11 +1618,27 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
    if(hasUsableArrangementSequence(sections)&&recognizedCount){
     const unclassified=sections.length-recognizedCount;
-    answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):"")+answer;
+    const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
+    answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):humanReviewedEnding?"The terminal roles Final Chorus and Outro reflect user listening review, not DSP classification. ":"")+answer;
    }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
   }
+  if(index===3){
+   const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
+   const positioning=rec(rec(input.assessment).aAndRPositioning);
+   const lane=genre?.value||str(positioning.primaryLane,"Afro Soul");
+   const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean).slice(0,3);
+   answer="Working track position: "+lane+" is a source-returned discovery cue, not a verified artist identity or cross-platform genre match. Adjacent repertoire hypotheses to test: "+(adjacent.join(", ")||"not yet established")+". Validate the lane against lyrics, hook, arrangement, artist story and comparable releases.";
+  }
+  if(index===4){
+   const positioning=rec(rec(input.assessment).aAndRPositioning);
+   const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"")).filter(Boolean).slice(0,3);
+   const lane=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre")?.value||"the proposed creative lane";
+   const artistContext=rec(rec(input.assessment).artistMarketPositioning);
+   const suppliedSegments=arr(artistContext.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
+   answer="Audience hypotheses to validate: listeners exploring "+lane+(adjacent.length?"; adjacent Afro-R&B / "+adjacent.join(" / ")+" discovery contexts":" discovery contexts")+". "+(suppliedSegments.length?"Supplied audience context (not analytics): "+suppliedSegments.join(", ")+". ":"No artist-approved audience segments or territory analytics were supplied. ")+"Validate through artist-owned platform insights, listener geography and qualitative community research.";
+  }
   answer=normalizeTempoKeyCopy(answer,input);
-  const limit=index===1?180:index===5?92:86;
+  const limit=index===1?180:index===3||index===4?170:index===5?92:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
  });
