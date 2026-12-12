@@ -3030,12 +3030,20 @@ describe("cover and identity-source consistency regressions", () => {
         fieldProvenance: { album: "apple_music" },
         reconciliation: {
           conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+          fieldSources: { album: ["apple_music", "id3"] },
+          fieldSourceValues: {
+            album: [
+              { provider: "apple_music", value: "Hole-Hearted - EP" },
+              { provider: "id3", value: "Hole-Hearted" },
+            ],
+          },
         },
       },
       sonicDna: {},
     } as any;
-    expect(buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.source)
-      .toBe("Multiple sources checked");
+    const albumRow = buildIdentityReconciliationRows(input).find(row => row.field === "Album");
+    expect(albumRow?.source).toBe("Apple Music + Audio file tags");
+    expect(albumRow?.value).toBe("Apple Music: Hole-Hearted - EP; Audio file tags: Hole-Hearted");
   });
 });
 
