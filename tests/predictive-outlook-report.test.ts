@@ -13,7 +13,7 @@ describe("Predictive A&R report integration", () => {
       "BREAKOUT & OPPORTUNITY OUTLOOK",
       "A&R RECOMMENDATIONS",
     ]);
-    expect(blocks[0]?.value).toContain("PROVISIONAL");
+    expect(blocks[0]?.label).toContain("PROVISIONAL");
     expect(blocks[1]?.value).toContain("UNSCORED");
     expect(blocks[1]?.value).toContain("TELEMETRY REQUIRED");
     expect(blocks[2]?.value).toContain("UNAVAILABLE");
