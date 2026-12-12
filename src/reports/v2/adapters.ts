@@ -389,7 +389,9 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const reviewBaseSections = pageCanonicalSections ?? persistedCanonicalSections ?? masterStructure ??
     (Array.isArray(pageInferredSections) ? pageInferredSections : []);
   const reviewedSections = applyHumanArrangementReview(reviewBaseSections, arrangementReview);
-  const reviewedCandidate = Array.isArray(record(arrangementReview).corrections) && reviewedSections.length
+  const reviewRecord = record(arrangementReview);
+  const reviewedCandidate = reviewRecord.status === "CONFIRMED" && reviewRecord.source === "USER_REVIEW" &&
+    Array.isArray(reviewRecord.corrections) && reviewedSections.length
     ? [{ sections: reviewedSections }] : [];
   // Prefer explicit human review, then the canonical page projection and persisted
   // canonical analyzer. Compatibility candidates are ranked by evidence completeness.
