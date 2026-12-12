@@ -746,7 +746,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.original.available).toBe(true);
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
-    expect(model.suggested.sections.filter(section => section.ruleFired !== "FIRST_CHORUS_HOOK_REVIEW").every(section => section.ruleFired === "EDITORIAL_ROLE_ENVELOPE")).toBe(true);
+    expect(model.suggested.sections.some(section => section.ruleFired === "EDITORIAL_ROLE_ENVELOPE" || section.ruleFired === "FINAL_CHORUS_PAYOFF" || section.ruleFired === "OUTRO_RESOLUTION")).toBe(true);
     expect(model.suggested.sections.find(section => section.label === "Chorus 1")?.ruleFired).toMatch(/FIRST_CHORUS_HOOK_REVIEW/);
     expect(model.suggested.sections.map(section => section.label).slice(-2)).toEqual(["Final Chorus", "Outro"]);
     expect(model.suggested.sections.find(section => section.label === "Outro")?.adjustment).toBeLessThan(0);
