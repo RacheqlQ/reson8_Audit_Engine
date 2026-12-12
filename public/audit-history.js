@@ -66,6 +66,7 @@ function createAuditNode(entry, index) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "audit-node";
+  if (index < 2) button.classList.add("audit-node-recent");
   button.dataset.auditNode = entry.jobId;
   button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
   const statusValue = normalizedStatus(entry.status);
