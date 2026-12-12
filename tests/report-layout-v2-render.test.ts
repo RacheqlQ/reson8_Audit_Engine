@@ -2756,7 +2756,7 @@ describe("Phillo positioning and audience hypotheses", () => {
 });
 
 describe("Phillo SWOT evidence and count integrity", () => {
-  it("shows measured audio strengths and source-specific version risks as itemized evidence", () => {
+  it("shows submitted-master evidence and source-specific version risks as itemized evidence", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = {
       ...input.evidence,
@@ -2771,10 +2771,10 @@ describe("Phillo SWOT evidence and count integrity", () => {
     const summary = buildStrengthRiskSummary(input);
     const swot = buildSwotSmartLines(input).join(" ");
 
-    expect(summary.strengths.some(item => /measured master-energy contour/i.test(item))).toBe(true);
+    expect(summary.strengths.some(item => /submitted master is available for direct audio review/i.test(item))).toBe(true);
     expect(summary.risks.some(item => /album\/version discrepancy/i.test(item))).toBe(true);
     expect(summary.risks.some(item => /ISRC or UPC/i.test(item))).toBe(true);
-    expect(swot).toMatch(/STRENGTHS.*measured master-energy contour/i);
+    expect(swot).toMatch(/STRENGTHS.*submitted master is available for direct audio review/i);
     expect(swot).toMatch(/WEAKNESSES.*album\/version discrepancy/i);
     expect(summary.strengthCount).toBe(summary.strengths.length);
     expect(summary.riskCount).toBe(summary.risks.length);
