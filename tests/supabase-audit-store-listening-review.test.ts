@@ -179,3 +179,90 @@ describe("persisted market observation report regeneration", () => {
     expect((fullEvent?.payload as any)?.reportInput.marketObservations).toEqual(observations);
   });
 });
+
+
+describe("market observation report regeneration rollback", () => {
+  it("removes the already-uploaded Sample report when Full report upload fails", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const reportInput = {
+      auditId: "job-market-rollback",
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      executionMode: "master",
+      evidence: { sourceCombination: "master_audio" },
+      sonicDna: { durationSeconds: 60 },
+      assessment: { executiveSummary: "Original assessment remains preserved." },
+      marketPlacement: {},
+    };
+    const events: Array<Record<string, unknown>> = [{
+      event_type: "report_generated",
+      status: "completed",
+      created_at: "2026-12-12T12:01:00.000Z",
+      payload: { tier: "full", reportInput },
+    }];
+    const reports: Array<Record<string, unknown>> = [];
+    const deletedReportQueries: string[] = [];
+    const removedStorageBodies: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const method = init?.method ?? "GET";
+      if (url.pathname.endsWith("/rest/v1/audit_jobs")) {
+        return new Response(JSON.stringify([{ status: "completed" }]), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        if (method === "GET") return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
+        if (method === "POST") {
+          events.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          return new Response(null, { status: 201 });
+        }
+        if (method === "DELETE") return new Response(null, { status: 204 });
+      }
+      if (url.pathname.endsWith("/rest/v1/audit_reports")) {
+        if (method === "GET") return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } });
+        if (method === "POST") {
+          reports.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          return new Response(null, { status: 201 });
+        }
+        if (method === "DELETE") {
+          deletedReportQueries.push(url.search);
+          return new Response(null, { status: 204 });
+        }
+      }
+      if (url.pathname.includes("/storage/v1/object/audit-reports") && method === "POST") {
+        if (url.pathname.endsWith("/full.pdf")) {
+          return new Response(JSON.stringify({ message: "simulated Full upload failure" }), { status: 500, headers: { "content-type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ Key: url.pathname }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.pathname.includes("/storage/v1/object/audit-reports") && method === "DELETE") {
+        removedStorageBodies.push(String(init?.body ?? ""));
+        return new Response(null, { status: 200 });
+      }
+      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const observations = [{
+      pocketId: "ng-afrobeats-street-pop-v1",
+      territory: "Nigeria",
+      city: "Lagos",
+      metric: "listeners" as const,
+      value: 100,
+      periodStart: "2026-11-01T00:00:00.000Z",
+      periodEnd: "2026-11-07T00:00:00.000Z",
+      source: "artist_owned_dsp_export",
+      observedAt: "2026-11-08T00:00:00.000Z",
+      sampleSize: 250,
+    }];
+
+    await expect(createSupabaseAuditStore().saveMarketObservations("job-market-rollback", observations, {
+      format: "csv",
+      sourceLabel: "artist-owned export",
+    })).rejects.toThrow("Unable to upload regenerated full report");
+
+    expect(reports).toHaveLength(1);
+    expect(deletedReportQueries).toHaveLength(1);
+    expect(removedStorageBodies).toHaveLength(1);
+    expect(events.filter(event => event.event_type === "report_generated")).toHaveLength(1);
+    expect(events.some(event => event.event_type === "market_observations_imported")).toBe(false);
+  });
+});
