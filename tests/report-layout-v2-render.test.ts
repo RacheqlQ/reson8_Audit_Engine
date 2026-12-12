@@ -3234,3 +3234,54 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/transition cues are shown on page 3/i);
   });
 });
+
+
+describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour", () => {
+  it("uses the supplied human listening review for Final Chorus -> Outro without changing the reviewed boundaries", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 18, provisional: true, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 57, endSeconds: 76, provisional: true, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 76, endSeconds: 131, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 2", startSeconds: 131, endSeconds: 159, provisional: true, ...testSectionEvidence },
+        { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
+        { label: "Verse 3", startSeconds: 179, endSeconds: 192, provisional: true, ...testSectionEvidence },
+      ],
+    };
+
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("Final Chorus");
+    expect(checks).toContain("Outro");
+    expect(checks).not.toContain("Verse 3");
+  });
+
+  it("draws a distinct proposed editorial curve over the measured Phillo master contour", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 18, provisional: true, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 18, endSeconds: 57, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 57, endSeconds: 76, provisional: true, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 76, endSeconds: 131, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 2", startSeconds: 131, endSeconds: 159, provisional: true, ...testSectionEvidence },
+        { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
+        { label: "Verse 3", startSeconds: 179, endSeconds: 192, provisional: true, ...testSectionEvidence },
+      ],
+    };
+
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(model.suggested.sections.slice(-2).map(section => [section.startSeconds, section.endSeconds])).toEqual([[159, 179], [179, 192]]);
+    expect(model.suggested.points.some((point, index) => Math.abs(point.energy - model.original.points[index]!.energy) >= 0.05)).toBe(true);
+    expect(model.summary).toMatch(/human listening review|editorial target/i);
+  });
+});
