@@ -910,6 +910,24 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
     recommendation="Use the exact-match reference's role-level energy shape as an editorial prior: "+(priorAdjustment>0?"build a controlled lift":"reserve more headroom")+" for this "+role.toLowerCase()+"; retain the uploaded master as the measured baseline.";
    }
   }
+  // If no specific intervention rule fires, build a conservative editorial
+  // role-shape target blended with the measured section level. These are
+  // planning anchors on the relative 0–5 scale, never additional measurements.
+  if(Math.abs(adjustment)<.12){
+   const roleTargets:Record<string,number>={
+    "Intro":1.35,"Verse":2.05,"Pre-Chorus":2.85,"Chorus":3.45,
+    "Final Chorus":3.9,"Bridge":2.45,"Breakdown":2.1,"Outro":1.3
+   };
+   const roleTarget=roleTargets[role];
+   if(roleTarget!==undefined){
+    const rawTargetAdjustment=Math.max(-.28,Math.min(.28,(roleTarget-section.measuredEnergy)*.24));
+    const defaultDirection=role==="Pre-Chorus"||role==="Chorus"||role==="Final Chorus"?1:-1;
+    const targetAdjustment=Math.abs(rawTargetAdjustment)<.05?defaultDirection*.05:rawTargetAdjustment;
+    adjustment=Number(targetAdjustment.toFixed(2));
+    ruleFired="ROLE_SHAPE_EDITORIAL_PRIOR";
+    recommendation="Editorial target only: blend this measured section level toward a conservative "+role.toLowerCase()+" role-shape anchor; audition the change before production and retain the uploaded master as the measured baseline.";
+   }
+  }
   const isFirstChorus=role==="Chorus"&&!proposedSections.slice(0,index).some(candidate=>roleFor(candidate.label)==="Chorus");
   if(isFirstChorus&&section.startSeconds>Math.min(30,duration*.18)){
    const hookReview="First chorus arrives at "+section.startSeconds.toFixed(2)+"s ("+(100*section.startSeconds/duration).toFixed(1)+"% of the track). If the hook is not introduced earlier, test a brief hook/motif preview or trim only the setup that delays it; preserve the verse narrative and groove.";
@@ -924,7 +942,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   section.recommendation=recommendation;
   if(recommendation)recommendations.push(section.label+": "+recommendation);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
+ const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.05);
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -959,7 +977,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". When no specific intervention rule fires, a conservative role-shape prior is blended with measured section levels; this is an editorial target, not an audio measurement. It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
