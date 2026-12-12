@@ -39,6 +39,8 @@ describe("brain-centred audit history", () => {
     expect(css).toContain(".library-brain");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("@media (max-width:520px)");
+    const reducedMotion = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reducedMotion).not.toContain("transform: none !important");
   });
 
   it("connects intake events to the shared metadata-only history store", async () => {
