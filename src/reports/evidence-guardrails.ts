@@ -399,7 +399,10 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
           && String((entry as Record<string, unknown>).value).trim()))
       : [];
     const valueProviders = values.map(entry => String(entry.provider));
-    return new Set([...providers, ...valueProviders]).size >= 2 && new Set(valueProviders).size >= 2;
+    const distinctValues = new Set(values.map(entry => String(entry.value).trim().toLowerCase().replace(/\s+/g, " ")));
+    const fieldHasConflict = conflicts.some(item => String(item.field ?? "") === field);
+    return !fieldHasConflict && new Set([...providers, ...valueProviders]).size >= 2
+      && new Set(valueProviders).size >= 2 && distinctValues.size === 1;
   };
   const required = ["album", "releaseDate", "isrc", "upc", "label"];
   const fullyReconciled = required.every(field => reconciled.includes(field)
@@ -412,17 +415,17 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
     && hasFieldLevelCrossSourceMatch("genre")
     && !conflicts.some(item => String(item.field ?? "") === "genre");
   const identityFieldMatchers: Array<[string, RegExp]> = [
-    ["artist", /\\bartist\\b/i], ["title", /\\b(?:title|track)\\b/i],
-    ["album", /\\balbum\\b/i], ["releaseDate", /\\brelease date\\b/i],
-    ["isrc", /\\bisrc\\b/i], ["upc", /\\bupc\\b/i],
-    ["label", /\\blabel\\b/i], ["genre", /\\bgenre\\b/i],
+    ["artist", /\bartist\b/i], ["title", /\b(?:title|track)\b/i],
+    ["album", /\balbum\b/i], ["releaseDate", /\brelease date\b/i],
+    ["isrc", /\bisrc\b/i], ["upc", /\bupc\b/i],
+    ["label", /\blabel\b/i], ["genre", /\bgenre\b/i],
   ];
   const namedFieldsIn = (text: string): string[] => identityFieldMatchers
     .filter(([, pattern]) => pattern.test(text)).map(([field]) => field);
   const hasAppleMusicId3Pair = (text: string): boolean =>
-    /\\bApple Music\\b/i.test(text) && /\\bID3\\b/i.test(text);
+    /\bApple Music\b/i.test(text) && /\bID3\b/i.test(text);
   const hasCrossSourceVerb = (text: string): boolean =>
-    /\\b(?:reconciled|matched|confirmed|corroborated)\\b/i.test(text);
+    /\b(?:reconciled|matched|confirmed|corroborated)\b/i.test(text);
   const isUnsupportedCrossSourceClaim = (text: string): boolean => {
     if (!hasAppleMusicId3Pair(text) || !hasCrossSourceVerb(text)) return false;
     const namedFields = namedFieldsIn(text);
@@ -432,16 +435,16 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   };
   const safeCrossSourceWording = (text: string): string => {
     let result = text
-      .replace(/\\b(?:confirmed|matched|reconciled|corroborated)(?:\\s*\\(RECONCILED\\))?\\s+across\\s+Apple Music and ID3(?:\\s+metadata)?/gi,
+      .replace(/\b(?:confirmed|matched|reconciled|corroborated)(?:\s*\(RECONCILED\))?\s+across\s+Apple Music and ID3(?:\s+metadata)?/gi,
         "listed by Apple Music; ID3 was checked, but its field-level values are not retained here, so no cross-source match is established")
-      .replace(/\\b(?:confirmed|matched|reconciled|corroborated)\\s+by\\s+Apple Music and ID3 providers/gi,
+      .replace(/\b(?:confirmed|matched|reconciled|corroborated)\s+by\s+Apple Music and ID3 providers/gi,
         "returned by Apple Music; ID3 was checked, but its field-level value is not retained here, so no cross-source match is established");
     if (result === text && isUnsupportedCrossSourceClaim(text)) {
       return "Apple Music supplied the recorded metadata values; ID3 was checked, but its field-level values are not retained here, so cross-source matches are not established.";
     }
     if (!fullyReconciled) {
-      result = result.replace(/\\b(?:a|the)\\s+reconciled release\\b/gi, "an Apple Music-listed release")
-        .replace(/\\breconciled release\\b/gi, "Apple Music-listed release");
+      result = result.replace(/\b(?:a|the)\s+reconciled release\b/gi, "an Apple Music-listed release")
+        .replace(/\breconciled release\b/gi, "Apple Music-listed release");
     }
     return result;
   };
@@ -450,15 +453,15 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       let result = safeCrossSourceWording(item);
       if (!fullyReconciled) {
         result = result.replace(
-          /[^.!?]*\\b(?:RECONCILED|reconciled)\\s+(?:release|catalog(?:ue)?)\\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
+          /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
           "Release details remain subject to independent source reconciliation.",
         );
       }
       if (!genreReconciled) {
         result = result
-          .replace(/First,\\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
+          .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
             "Page 2 records genre as a source-returned tag; provider genre tags have not been cross-source reconciled.")
-          .replace(/[^.!?]*\\bstrong platform consensus\\b[^.!?]*[.!?]?/gi,
+          .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
             "No cross-platform genre consensus is established by the retained field-level source records.");
       }
       return result;
@@ -469,7 +472,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       const claim = typeof source.claim === "string" ? source.claim : "";
       const claimFields = namedFieldsIn(claim);
       const fieldClaimUnsupported = claimFields.some(field => !hasFieldLevelCrossSourceMatch(field));
-      const albumVariantClaim = hasAlbumConflict(evidence) && /\\balbum\\b/i.test(claim);
+      const albumVariantClaim = hasAlbumConflict(evidence) && /\balbum\b/i.test(claim);
       const output = Object.fromEntries(Object.entries(source).map(([key, child]) => [key, rewrite(child)])) as Record<string, unknown>;
       if (source.label === "RECONCILED" && (isUnsupportedCrossSourceClaim(claim) || fieldClaimUnsupported || albumVariantClaim)) {
         output.label = "RECOGNIZED";
