@@ -138,7 +138,7 @@ describe("persisted market observation report regeneration", () => {
           reports.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
           return new Response(null, { status: 201 });
         }
-        const tier = url.searchParams.get("tier")?.replace(/^eq\\./, "");
+        const tier = url.searchParams.get("tier")?.replace(/^eq\./, "");
         const latest = reports.filter(row => row.tier === tier).sort((a, b) => Number(b.version) - Number(a.version)).slice(0, 1);
         return new Response(JSON.stringify(latest), { status: 200, headers: { "content-type": "application/json" } });
       }
