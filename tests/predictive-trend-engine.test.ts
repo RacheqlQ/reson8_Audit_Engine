@@ -97,7 +97,7 @@ describe("parseMarketObservations", () => {
     const csv = [
       "pocket_id,territory,city,metric,value,period_start,period_end,source,observed_at,sample_size",
       'ng-afrofusion-reference-v1,Nigeria,"Lagos, Nigeria",listeners,123,2026-11-01T00:00:00.000Z,2026-11-07T00:00:00.000Z,user_csv,2026-11-07T00:00:00.000Z,250',
-    ].join("\\n");
+    ].join("\n");
     expect(parseMarketObservations(csv)[0]).toMatchObject({
       pocketId: "ng-afrofusion-reference-v1",
       city: "Lagos, Nigeria",
