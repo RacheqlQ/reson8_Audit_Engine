@@ -110,7 +110,7 @@ export function normalizePdfText(value:string):string {
   .replace(/[–—]/g,"-")
   .replace(/[‘’]/g,"\'")
   .replace(/[“”]/g,'"')
-  .replace(/[^\u0000-\u00ff]/gu,"?");
+  .replace(/[^\u0000-\u00ff]/gu," ")\n  .replace(/[ \\t]{2,}/g," ");
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
