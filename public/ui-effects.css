@@ -989,7 +989,6 @@ html.ui-cursor-pressed .ui-cursor-ring {
   .audit-node[aria-expanded="true"] {
     animation: none !important;
     transition: none !important;
-    transform: none !important;
   }
 }
 
