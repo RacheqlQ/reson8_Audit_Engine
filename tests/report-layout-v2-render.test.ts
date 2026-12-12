@@ -3441,6 +3441,16 @@ describe("Page 10 arrangement reference consistency", () => {
     const page6Commercial = reportV2Render.buildCommercialStrategyLines(input, false, false).join(" ");
     expect(page6Commercial).not.toMatch(/Creative lane to research|Artist proposition|Audience hypotheses/i);
   });
+
+  it("builds an artist-positioning hypothesis from supplied identity and the human-reviewed arrangement without inventing biography", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.humanListeningReview = { reviewer: "human_listener", overallNotes: "Final Chorus to Outro confirmed.", decisions: [{ timeSeconds: 179.4, category: "section", decision: "correct", automatedLabel: "Verse 3", correctedLabel: "Outro", note: "Final Chorus ends at 2:59; Outro runs 2:59–3:12." }] };
+    const lines = reportV2Render.buildAandRCreativeLines(input).join(" ");
+    expect(lines).toMatch(/Working artist-positioning hypothesis: Stunixx's Phillo/);
+    expect(lines).toMatch(/supplied Afro Soul genre cue.*human-reviewed Final Chorus → Outro close/i);
+    expect(lines).toMatch(/artist-approved biography, lyrics and production review/i);
+    expect(lines).not.toMatch(/established audience demand/i);
+  });
 describe("human-reviewed arrangement role overrides", () => {
   it("applies the user's reviewed Outro role and rebuilds shared section and transition labels", () => {
     const input = structuredClone(philloAuditInput) as any;
