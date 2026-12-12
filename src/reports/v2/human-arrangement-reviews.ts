@@ -4,6 +4,8 @@
  */
 export type HumanArrangementReview = {
   auditId?: string;
+  expectedArtist?: string;
+  expectedTitle?: string;
   source: "USER_REVIEW";
   status: "CONFIRMED";
   scope: "terminal_sections";
@@ -13,6 +15,8 @@ export type HumanArrangementReview = {
 
 const reviews: Record<string, HumanArrangementReview> = {
   "45cdc1e9-547f-40e4-a5da-d7a357d71523": {
+    expectedArtist: "Stunixx",
+    expectedTitle: "Phillo",
     source: "USER_REVIEW",
     status: "CONFIRMED",
     scope: "terminal_sections",
@@ -23,6 +27,8 @@ const reviews: Record<string, HumanArrangementReview> = {
     ]
   },
   "d2790023-0b4d-431b-a00a-3d7b484ebf33": {
+    expectedArtist: "Stunixx",
+    expectedTitle: "Phillo",
     source: "USER_REVIEW",
     status: "CONFIRMED",
     scope: "terminal_sections",
@@ -34,7 +40,9 @@ const reviews: Record<string, HumanArrangementReview> = {
   }
 };
 
-export function humanArrangementReviewForAudit(auditId: string): HumanArrangementReview | null {
+export function humanArrangementReviewForAudit(auditId: string,artist:string,title:string): HumanArrangementReview | null {
   const review=reviews[auditId];
-  return review?{...review,auditId}:null;
+  const normalize=(value:string)=>value.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g,"");
+  if(!review||normalize(artist)!==normalize(review.expectedArtist??"")||normalize(title)!==normalize(review.expectedTitle??""))return null;
+  return {...review,auditId};
 }
