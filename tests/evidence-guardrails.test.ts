@@ -303,6 +303,19 @@ describe("Phillo evidence guardrails", () => {
     expect(result.commercialRead.marketability).toBe("high");
   });
 
+  it("removes unsupported claims that LUFS and loudness range prove frequency balance or compression", () => {
+    const assessment = {
+      ...baseAssessment,
+      productionArrangementGuidance: "Observed master exhibits integrated loudness of -11.37 LUFS with a 5.08 LU loudness range, suggesting balanced compression across the frequency spectrum.",
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      loudnessLufs: -11.37,
+      loudnessRangeLu: 5.08,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/suggesting balanced compression across the frequency spectrum/i);
+  });
+
   it("blocks loudness optimisation claims near -11 LUFS and brightness claims below 2 kHz", () => {
     const assessment = {
       ...baseAssessment,
