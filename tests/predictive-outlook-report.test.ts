@@ -15,7 +15,8 @@ describe("Predictive A&R report integration", () => {
     ]);
     expect(blocks[0]?.label).toContain("PROVISIONAL");
     expect(blocks[1]?.value).toContain("UNSCORED");
-    expect(blocks[1]?.value).toContain("TELEMETRY REQUIRED");
+    expect(blocks[1]?.value).toContain("OPPORTUNITY-LED");
+    expect(blocks[1]?.value).toContain("MARKET EVIDENCE: NOT YET AVAILABLE");
     expect(blocks[1]?.marketVisuals).toEqual([]);
     expect(blocks[2]?.value).toContain("UNAVAILABLE");
     expect(blocks[2]?.value).toContain("validated forecast model");
