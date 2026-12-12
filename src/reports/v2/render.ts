@@ -1494,12 +1494,18 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
  const albumConfirmed=albumRow?.status==="Cross-checked";
+ const releaseRow=identityRows.find(row=>row.field==="Release date");
+ const releaseSource=releaseRow?.source&&releaseRow.source!=="unavailable"?releaseRow.source:"";
+ const releaseDateCopy=release.verdict==="DETERMINED"
+  ?releaseRow?.status==="Cross-checked"
+   ?"Release date: "+release.date+" (cross-checked across independent source records)."
+   :releaseSource?releaseSource+" lists the release date as "+release.date+"; an independent second-source match is not established."
+   :"A release date of "+release.date+" was returned, but its source is not established."
+  :"Confirm the release date against the distributor and DSP catalogue before setting campaign targets.";
  const releaseClause=marketing.lifecycle==="POST_RELEASE"
-  ?release.verdict==="DETERMINED"
-   ?"Release context: post-release. Release date: "+release.date+"."
-   :"Release context: post-release. Confirm the recording version and release date against the distributor and DSP catalogue before setting campaign targets."
+  ?"Release context: post-release. "+releaseDateCopy
   :release.verdict==="DETERMINED"
-   ?"Release context: pre-release. Target release date: "+release.date+"."
+   ?"Release context: pre-release. "+(releaseSource?releaseSource+" lists the target release date as "+release.date+"; an independent second-source match is not established.":"Target release date: "+release.date+".")
    :"Release context: pre-release. Prepare distribution, rights, artwork, credits and DSP pitching; confirm the release date with the distributor.";
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalCadence=buildVocalCadenceSummaryLine(input);
