@@ -474,14 +474,23 @@ export function calculateRegionalMarketMomentum(
     const sampleSizeStatus = values.length > 0 && values.every((item) =>
       item.sampleSize !== undefined && item.sampleSize >= minimumSampleSize
     ) ? "ADEQUATE" as const : "LIMITED" as const;
+    const durations = values.map((item) => Date.parse(item.periodEnd) - Date.parse(item.periodStart));
+    const comparableWindows = durations.length > 0 &&
+      Math.max(...durations) - Math.min(...durations) <= 1_000;
+    const nonOverlappingWindows = values.every((item, index) =>
+      index === 0 || Date.parse(item.periodStart) >= Date.parse(values[index - 1]!.periodEnd)
+    );
     const enough = values.length >= minimumObservations && Boolean(last && previous && beforePrevious) &&
-      previous!.value > 0 && beforePrevious!.value > 0;
+      previous!.value > 0 && beforePrevious!.value > 0 &&
+      sampleSizeStatus === "ADEQUATE" && comparableWindows && nonOverlappingWindows;
     const latestGrowth = enough ? last!.value / previous!.value - 1 : null;
     const previousGrowth = enough ? previous!.value / beforePrevious!.value - 1 : null;
     const limitations: string[] = [];
     if (group.invalidCount) limitations.push("One or more malformed observations were excluded.");
     if (group.duplicates) limitations.push("Duplicate measurement windows were excluded rather than arbitrarily selected.");
     if (sampleSizeStatus === "LIMITED") limitations.push("Sample-size evidence is missing or below the configured minimum.");
+    if (!comparableWindows) limitations.push("Observation windows have inconsistent durations and cannot be compared safely.");
+    if (!nonOverlappingWindows) limitations.push("Observation windows overlap and cannot be treated as independent time-series points.");
     if (!enough) limitations.push("At least three comparable, unique, positive-baseline observations are required to calculate velocity.");
     const status = enough ? "OBSERVED" as const : "INSUFFICIENT_EVIDENCE" as const;
     if (status === "OBSERVED" && group.territory.toUpperCase() === "GLOBAL" && latestGrowth !== null) {
