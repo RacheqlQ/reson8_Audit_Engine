@@ -128,7 +128,7 @@ function sonicPocketBlock(result: ReturnType<typeof buildPredictiveTrendResult>,
     lines.push("PRIMARY / SECONDARY POCKET: NOT ESTABLISHED. No curated regional reference profile is approved for scoring.");
     lines.push("The initial regional lanes are research coverage only: " +
       result.regionalProfileCoverage.map((profile) => profile.name + " (" + profile.status + ")").join("; ") + ".");
-    lines.push("Any future alignment score will be labelled PROVISIONAL and require at least three measured feature matches plus 50% weighted profile coverage.");
+    lines.push("Scoring remains unavailable until at least three measured feature matches and 50% weighted profile coverage are available.");
   }
   const featureLabels: Array<[keyof SonicFeatureVector, string, string]> = [
     ["tempoBpm", "Tempo", " BPM"],
@@ -197,7 +197,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
 
 function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): string {
   const lines = [
-    "BREAKOUT FORECAST: UNAVAILABLE. No validated forecasting model, calibrated model confidence or defensible forecast horizon is configured.",
+    "BREAKOUT FORECAST: UNAVAILABLE. No validated forecast model exists; no breakout probability or forecast horizon is reported.",
     "Sonic pocket alignment is not a demand signal and must not be presented as proof of popularity, streams, audience size or breakout probability.",
   ];
   if (result.regionalOpportunities.length) {
@@ -222,7 +222,7 @@ function recommendationsBlock(result: ReturnType<typeof buildPredictiveTrendResu
   );
   const actions = [
     "ARTIST POSITIONING: retain a clear artist-approved identity; treat any sonic pocket as a creative reference until human A&R review and catalogue context agree.",
-    "DSP PITCHING: research eligible playlist archetypes and current submission criteria only after recording identity, release timing, rights and genre are supported; no placement, contact or target is asserted.",
+    "PLAYLIST PITCHING: research eligible playlist archetypes and current submission criteria only after recording identity, release timing, rights and genre are supported; no placement, contact or target is asserted.",
     "PRESS KIT: prepare an artist-approved biography, track synopsis, credits, contact details, cleared artwork and verified DSP links; leave unavailable fields blank.",
     "VISUALS / SHORT FORM: develop a rights-cleared performance-led visual direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.",
     "REGIONAL MARKETING / ROLLOUT: do not rank territories or allocate regional spend without comparable telemetry. Use the existing 30 / 60 / 90-day plan with documented go / hold gates."

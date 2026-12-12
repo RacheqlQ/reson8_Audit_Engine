@@ -3405,12 +3405,12 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    let y=H-92;
    for(const block of spec.blocks){
     const height=card(page,M,y,W-2*M,block.label,[block.value],fonts,{
-     accent:block.label==="REGIONAL MARKET INTELLIGENCE"?C.teal:C.gold,
+     accent:block.label==="REGIONAL MARKET INTELLIGENCE"||block.label==="A&R RECOMMENDATIONS"?C.teal:C.gold,
      provenance:block.provenance,
-     compact:true,
-     bodyFontSize:6.8,
-     bodyLineHeight:7.9,
-     bodyGap:1.7
+     compact:false,
+     bodyFontSize:7.8,
+     bodyLineHeight:9.3,
+     bodyGap:2.0
     });
     y-=height+5;
    }
