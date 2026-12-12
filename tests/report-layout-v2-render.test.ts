@@ -1263,6 +1263,23 @@ describe("tempo candidate confidence guard", () => {
     expect(summary).not.toMatch(/Field source:/i);
     expect(summary).toMatch(/independent second-source match is not established/i);
   });
+  it("recovers source attribution for legacy two-provider album differences when one value has field provenance", () => {
+    const input = {
+      ...philloAuditInput,
+      evidence: {
+        ...philloAuditInput.evidence,
+        album: "Hole-Hearted - EP",
+        fieldProvenance: { ...philloAuditInput.evidence.fieldProvenance, album: "apple_music" },
+        sourceProviders: ["apple_music", "id3"],
+        reconciliation: {
+          ...philloAuditInput.evidence.reconciliation,
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+    } as any;
+    const album = reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album");
+    expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Embedded audio tags: Hole-Hearted");
+  });
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
