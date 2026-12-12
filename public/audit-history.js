@@ -73,9 +73,10 @@ function createAuditNode(entry, index) {
   const dateLabel = Number.isNaN(submitted.getTime())
     ? "Date unavailable"
     : submitted.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  const title = entry.displayName || "Untitled audit";
-  button.setAttribute("aria-label", `Open audit ${title}, ${statusLabel(statusValue)}, ${dateLabel}`);
-  button.title = title + " · " + statusLabel(statusValue) + " · " + dateLabel;
+  const title = entry.trackTitle || entry.displayName || "Untitled audit";
+  const artist = entry.artistName || "Artist not yet identified";
+  button.setAttribute("aria-label", `Open audit ${title} by ${artist}, ${statusLabel(statusValue)}, ${dateLabel}`);
+  button.title = title + " · " + artist + " · " + statusLabel(statusValue) + " · " + dateLabel;
 
   const marker = document.createElement("span");
   marker.className = "audit-node-marker";
@@ -87,10 +88,13 @@ function createAuditNode(entry, index) {
   const heading = document.createElement("strong");
   heading.className = "audit-node-title";
   heading.textContent = title;
+  const artistLine = document.createElement("span");
+  artistLine.className = "audit-node-artist";
+  artistLine.textContent = artist;
   const meta = document.createElement("span");
   meta.className = "audit-node-meta";
   meta.textContent = statusLabel(statusValue) + " · " + dateLabel;
-  copy.append(heading, meta);
+  copy.append(heading, artistLine, meta);
   button.append(marker, copy);
   button.style.setProperty("--node-angle", String(-90 + index * (360 / ORBIT_PAGE_SIZE)) + "deg");
   button.style.setProperty("--node-order", String(index));
@@ -146,6 +150,8 @@ function selectAudit(jobId) {
   selectedId = jobId;
   detailTitle.textContent = entry.displayName || "Untitled audit";
   detailMeta.replaceChildren();
+  addMeta("Track", entry.trackTitle || entry.displayName || "Not identified");
+  addMeta("Artist", entry.artistName || "Not identified");
   addMeta("Submitted", new Date(entry.submittedAt).toLocaleString());
   addMeta("Source", sourceLabel(entry.sourceType));
   addMeta("Status", statusLabel(normalizedStatus(entry.status)));
@@ -229,6 +235,8 @@ function upsert(detailEvent, statusOverride) {
   const next = {
     jobId: detailEvent.jobId,
     displayName: String(detailEvent.displayName || current.displayName || "Untitled audit").slice(0, 100),
+    trackTitle: String(detailEvent.trackTitle || detailEvent.title || current.trackTitle || "").slice(0, 100),
+    artistName: String(detailEvent.artistName || detailEvent.artist || current.artistName || "").slice(0, 100),
     sourceType: ["master", "catalog", "combined"].includes(detailEvent.sourceType) ? detailEvent.sourceType : current.sourceType || "master",
     submittedAt: detailEvent.submittedAt || current.submittedAt || new Date().toISOString(),
     status: nextStatus,
@@ -236,6 +244,7 @@ function upsert(detailEvent, statusOverride) {
   if (index >= 0) entries.splice(index, 1);
   entries.unshift(next);
   entries = entries.slice(0, MAX_ENTRIES);
+  orbitPage = 0;
   saveEntries();
   render();
 }
