@@ -2205,15 +2205,26 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
  }:e;
  const conflicts=arr(reconciliation.conflicts).map(v=>rec(v));
  const releaseDifferences=arr(reconciliation.releaseContextDifferences).map(v=>rec(v));
+ const fieldSources=rec(reconciliation.fieldSources),fieldSourceValues=rec(reconciliation.fieldSourceValues);
+ const sourceName=(value:unknown):string=>{
+  const key=str(value,"").toLowerCase().replace(/\s+/g,"_");
+  const known:Record<string,string>={apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack"};
+  return known[key]??(key?key.replace(/_/g," "):"");
+ };
  const fields:[string,string][]=[["artist","Artist"],["title","Track"],["album","Album"],["genre","Genre"],["releaseDate","Release date"],["isrc","Recording code"],["upc","Release code"],["label","Label"]];
  return fields.map(([key,label])=>{
   const conflict=conflicts.find(item=>item.field===key);
-  const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
-  const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const releaseDifference=releaseDifferences.find(item=>item.field===key);
+  const sourceEvidence=key==="genre"?genreEvidence:e;
+  const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
+  const differingValues=conflict??releaseDifference;
+  const claims=arr(fieldSourceValues[key]).map(value=>rec(value)).filter(item=>str(item.provider,"")&&str(item.value,""));
+  const attributedValues=claims.map(item=>sourceName(item.provider)+": "+str(item.value,"")).join("; ");
+  const value=differingValues&&attributedValues?attributedValues:differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
+  const sourceProviders=arr(fieldSources[key]).map(sourceName).filter(Boolean);
   const checkedSources=arr(e.metadataSourcesChecked);
-  const source=(conflict||releaseDifference)&&checkedSources.length>1
-   ?"Multiple sources checked":sourceLabel.replace("Field source: ","");
+  const source=sourceProviders.length?[...new Set(sourceProviders)].join(" + "):(conflict||releaseDifference)&&checkedSources.length>1?"Multiple sources checked":sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
