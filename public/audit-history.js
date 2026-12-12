@@ -1,6 +1,8 @@
 const STORAGE_KEY = "reson8.audit-history.v1";
 const MAX_ENTRIES = 40;
 const list = document.querySelector("#libraryBooks");
+const historyOverflow = document.querySelector("#historyOverflow");
+const MAX_ORBIT_NODES = 8;
 const empty = document.querySelector("#auditHistoryEmpty");
 const filterLabel = document.querySelector("#historyFilterLabel");
 const count = document.querySelector("#libraryCount");
@@ -57,38 +59,74 @@ function matchesFilter(entry) {
   return filter === "all" || entry.status === filter;
 }
 
-function createBook(entry, index) {
+function progressForStatus(status) {
+  return status === "completed" ? 100 : status === "processing" ? 68 : status === "queued" ? 24 : 100;
+}
+
+function createHistoryNode(entry, index) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "library-book";
+  button.className = "history-node";
   button.dataset.bookId = entry.jobId;
+  button.dataset.orbitIndex = String(index);
   button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
-  button.setAttribute("aria-label", `Open ${entry.displayName || "Untitled audit"}, ${statusLabel(normalizedStatus(entry.status))}`);
+  button.setAttribute("aria-label", `Open ${entry.displayName || "Untitled audit"} by ${entry.artistName || "artist not supplied"}, ${statusLabel(normalizedStatus(entry.status))}, submitted ${new Date(entry.submittedAt).toLocaleDateString()}`);
 
-  const cover = document.createElement("span");
-  cover.className = "book-cover";
-  cover.setAttribute("aria-hidden", "true");
-  const emblem = document.createElement("span");
-  emblem.className = "book-emblem";
-  emblem.textContent = "R8";
-  const coverTitle = document.createElement("span");
-  coverTitle.className = "book-cover-title";
-  coverTitle.textContent = entry.displayName || "Untitled audit";
-  const coverSub = document.createElement("span");
-  coverSub.className = "book-cover-sub";
-  coverSub.textContent = "A&R FIELD NOTES";
+  const angle = -Math.PI / 2 + (index * Math.PI * 2 / MAX_ORBIT_NODES);
+  const x = 50 + Math.cos(angle) * 37;
+  const y = 50 + Math.sin(angle) * 39;
+  button.style.setProperty("--node-x", x.toFixed(2) + "%");
+  button.style.setProperty("--node-y", y.toFixed(2) + "%");
+  button.style.setProperty("--node-progress", progressForStatus(entry.status) + "%");
+
+  const title = document.createElement("span");
+  title.className = "history-node-title";
+  title.textContent = entry.displayName || "Untitled audit";
+  const artist = document.createElement("span");
+  artist.className = "history-node-artist";
+  artist.textContent = entry.artistName || "Artist not supplied";
+  const meta = document.createElement("span");
+  meta.className = "history-node-meta";
+  meta.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const status = document.createElement("span");
-  status.className = "book-status";
+  status.className = "history-node-status";
   status.dataset.status = normalizedStatus(entry.status);
   status.textContent = statusLabel(status.dataset.status);
-  cover.append(emblem, coverTitle, coverSub, status);
+  const progress = document.createElement("span");
+  progress.className = "history-node-progress";
+  progress.setAttribute("aria-hidden", "true");
+  const progressFill = document.createElement("span");
+  progressFill.className = "history-node-progress-fill";
+  progress.append(progressFill);
+  button.append(title, artist, meta, status, progress);
+  button.addEventListener("click", () => selectAudit(entry.jobId));
+  return button;
+}
 
-  const caption = document.createElement("span");
-  caption.className = "book-caption";
-  caption.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  button.append(cover, caption);
-  button.style.setProperty("--book-hue", String((95 + index * 29) % 360));
-  button.style.setProperty("--book-delay", String(index * 45) + "ms");
+function createHistoryListItem(entry) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "history-node-list-item";
+  button.dataset.bookId = entry.jobId;
+  button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
+  const title = document.createElement("strong");
+  title.textContent = entry.displayName || "Untitled audit";
+  const artist = document.createElement("span");
+  artist.textContent = entry.artistName || "Artist not supplied";
+  const date = document.createElement("time");
+  date.dateTime = entry.submittedAt;
+  date.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const status = document.createElement("span");
+  status.className = "history-node-status";
+  status.dataset.status = normalizedStatus(entry.status);
+  status.textContent = statusLabel(status.dataset.status);
+  const progress = document.createElement("span");
+  progress.className = "history-node-list-progress";
+  progress.style.setProperty("--node-progress", progressForStatus(entry.status) + "%");
+  const progressFill = document.createElement("span");
+  progressFill.className = "history-node-progress-fill";
+  progress.append(progressFill);
+  button.append(title, artist, date, status, progress);
   button.addEventListener("click", () => selectAudit(entry.jobId));
   return button;
 }
@@ -96,19 +134,22 @@ function createBook(entry, index) {
 function render() {
   if (!list || !empty) return;
   list.replaceChildren();
+  historyOverflow?.replaceChildren();
   const visible = entries.filter(matchesFilter);
   if (count) count.textContent = String(entries.length).padStart(2, "0");
   empty.hidden = visible.length > 0;
-  if (!entries.length) empty.textContent = "Your library is waiting for its first volume. Complete an audit and it will appear here.";
-  else if (!visible.length) empty.textContent = "No volumes match this filter.";
+  if (!entries.length) empty.textContent = "Your history is waiting for its first audit. Complete an audit and it will appear here.";
+  else if (!visible.length) empty.textContent = "No audits match this filter.";
 
-  visible.forEach((entry, index) => list.append(createBook(entry, index)));
+  visible.slice(0, MAX_ORBIT_NODES).forEach((entry, index) => list.append(createHistoryNode(entry, index)));
+  visible.slice(MAX_ORBIT_NODES).forEach((entry) => historyOverflow?.append(createHistoryListItem(entry)));
+  if (historyOverflow) historyOverflow.hidden = visible.length <= MAX_ORBIT_NODES;
   if (selectedId && !visible.some((entry) => entry.jobId === selectedId)) closeAudit();
   else if (selectedId) updateSelectedBook();
 }
 
 function updateSelectedBook() {
-  list?.querySelectorAll("[data-book-id]").forEach((book) => {
+  document.querySelectorAll("[data-book-id]").forEach((book) => {
     book.setAttribute("aria-expanded", String(book.dataset.bookId === selectedId));
   });
 }
@@ -213,6 +254,7 @@ function upsert(detailEvent, statusOverride) {
   const next = {
     jobId: detailEvent.jobId,
     displayName: String(detailEvent.displayName || current.displayName || "Untitled audit").slice(0, 100),
+    artistName: String(detailEvent.artistName || detailEvent.artist || current.artistName || "").slice(0, 100),
     sourceType: ["master", "catalog", "combined"].includes(detailEvent.sourceType) ? detailEvent.sourceType : current.sourceType || "master",
     submittedAt: detailEvent.submittedAt || current.submittedAt || new Date().toISOString(),
     status: nextStatus,

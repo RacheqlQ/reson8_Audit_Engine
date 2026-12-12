@@ -54,4 +54,9 @@ describe("separate audit history page", () => {
     expect(policies[2]).toContain("operator verification");
     expect(policies[3]).toContain("A fixed deletion deadline has not yet been established");
   });
+  it("keeps the Audit History heading directly below the compact mobile navigation", async () => {
+    const effects = await readFile(new URL("../public/ui-effects.css", import.meta.url), "utf8");
+    expect(effects).toContain(".library-page .app-shell {\n    grid-template-rows: max-content auto;\n    align-content: start;\n    min-height: 0;\n  }");
+    expect(effects).toContain(".library-page .rail {\n    height: auto;\n    min-height: 0;\n  }");
+  });
 });
