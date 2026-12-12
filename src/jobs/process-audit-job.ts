@@ -23,6 +23,31 @@ import { buildMarketPlacementPlan, buildPlaylistMoodContext } from "../strategy/
 import { sha256 } from "./content-hash.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 
+/**
+ * Public artist/release context may be researched when the artist and title
+ * each come from a recognized provider and neither field conflicts. Album,
+ * edition, date or identifier differences remain separate identity issues:
+ * Last.fm/Wikimedia results are context-only and never reconcile a recording.
+ */
+export function canResearchArtistContext(
+  identity: TrackIdentity,
+  conflictedFields: ReadonlySet<string>,
+): boolean {
+  const artistSource = identity.fieldProvenance.artist;
+  const titleSource = identity.fieldProvenance.title;
+  return Boolean(
+    identity.artist?.trim()
+    && identity.title?.trim()
+    && !conflictedFields.has("artist")
+    && !conflictedFields.has("title")
+    && artistSource
+    && artistSource !== "filename"
+    && titleSource
+    && titleSource !== "filename"
+    && identity.sourceProviders.length > 0,
+  );
+}
+
 export interface AuditJobRecord {
   id: string;
   ownerId: string | null;
@@ -937,17 +962,13 @@ export async function processAuditJob(
     });
     let externalResearch: ExternalResearchResult | null = null;
     if (deps.researchExternalContext) {
-      const artistIdentityReconciled = Boolean(
-        assessmentIdentity.artist
-        && !conflictedFields.has("artist")
-        && assessmentReconciliation.reconciledRecordingFields.includes("artist"),
-      );
-      if (!artistIdentityReconciled) {
+      const artistTitleSourceBacked = canResearchArtistContext(assessmentIdentity, conflictedFields);
+      if (!artistTitleSourceBacked) {
         externalResearch = {
           status: "not_attempted",
           query: { artist: assessmentIdentity.artist, title: assessmentIdentity.title },
           items: [],
-          limitations: ["External research was not attempted because artist identity was not independently reconciled across at least two agreeing sources."],
+          limitations: ["External context research was not attempted because source-backed artist and track-title fields were unavailable or conflicted. Album, edition, release-date and identifier differences are assessed separately; context results never establish recording identity."],
         };
       } else {
         try {
