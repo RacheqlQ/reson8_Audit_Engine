@@ -13,6 +13,17 @@ const validProfile: RegionalPocketProfile = {
   status: "CURATED",
   curatedAt: "2026-12-01T00:00:00.000Z",
   provenance: ["rights:CC0", "review:independent-panel"],
+  referenceSet: {
+    id: "test-reference-set-2026",
+    referenceTrackCount: 12,
+    sourceUrls: ["https://example.org/reference-set"],
+    rightsStatus: "CC0",
+    rightsEvidenceUrl: "https://example.org/license",
+    curator: "Reson8 test curator",
+    reviewer: "Independent test reviewer",
+    reviewedAt: "2026-12-02T00:00:00.000Z",
+    featureExtractionVersion: "sonic-dna-test-v1",
+  },
   features: {
     tempoBpm: { center: 100, tolerance: 20, weight: 1 },
     rhythmicDensity: { center: 0.6, tolerance: 0.2, weight: 1 },
@@ -50,5 +61,25 @@ describe("regional profile feature quality gates", () => {
     );
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ status: "PROVISIONAL", alignmentScore: 100 });
+  });
+});
+
+
+describe("regional reference rights and review governance", () => {
+  it("does not score a profile without a documented reference set and commercial-use rights", () => {
+    const missingReferenceSet = { ...validProfile, referenceSet: undefined };
+    const nonCommercial = {
+      ...validProfile,
+      referenceSet: { ...validProfile.referenceSet, rightsStatus: "CC_BY_NC_SA" as const },
+    };
+    expect(evaluateSonicPocketFit({ tempoBpm: 100, rhythmicDensity: 0.6 }, [missingReferenceSet, nonCommercial])).toEqual([]);
+  });
+
+  it("does not score a profile with no independent reviewer or source evidence", () => {
+    const invalid = {
+      ...validProfile,
+      referenceSet: { ...validProfile.referenceSet, reviewer: "", sourceUrls: [] },
+    };
+    expect(evaluateSonicPocketFit({ tempoBpm: 100, rhythmicDensity: 0.6 }, [invalid])).toEqual([]);
   });
 });
