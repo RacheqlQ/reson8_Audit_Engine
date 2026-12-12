@@ -977,9 +977,13 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
+ const humanReviewedRoleCount=sections.filter(section=>rec(section).reviewSource==="USER_REVIEW").length;
  const unreviewedRoleCount=sections.filter(section=>rec(section).reviewSource!=="USER_REVIEW"&&isRecognizedArrangementLabel(String(section.label??""))).length;
+ const roleStatusNote=humanReviewedRoleCount
+  ?humanReviewedRoleCount+" section role(s) were confirmed by human listening review; "+unreviewedRoleCount+" other named role(s) remain provisional."
+  :unreviewedRoleCount?"Displayed role labels remain provisional pending listening review.":"No named section roles were human reviewed.";
  const sectionSummary=sections.length
-  ?"Arrangement sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):(unreviewedRoleCount?"Other role labels remain provisional pending listening review.":"All displayed roles have a human review record."))
+  ?"Arrangement sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified. "):"")+roleStatusNote
   :"No provisional section blocks were persisted.";
  const humanReviewedSections=sections.filter(section=>rec(section).reviewSource==="USER_REVIEW");
  const humanReviewedOutro=humanReviewedSections.find(section=>String(rec(section).label??"").toLowerCase()==="outro");
@@ -2265,9 +2269,10 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
+ const humanReviewedOutro=sections.some(section=>rec(section).reviewSource==="USER_REVIEW"&&String(rec(section).label??"").toLowerCase()==="outro");
  const humanReviewed=sections.some(section=>rec(section).reviewSource==="USER_REVIEW");
  const sectionCopy=sections.length
-  ?(humanReviewed?"The Outro role was confirmed by human listening review; remaining provisional section labels are shown on page 3; DSP role inference is not claimed":"Provisional section labels are shown on page 3")
+  ?(humanReviewedOutro?"The Outro role was confirmed by human listening review; remaining provisional section labels are shown on page 3; DSP role inference is not claimed":humanReviewed?"One or more section roles were confirmed by human listening review; remaining labels are shown on page 3":"Provisional section labels are shown on page 3")
   :"No reportable section sequence cleared the evidence threshold on page 3";
  const transitionCopy=transitions.length
   ?"transition cues are shown on page 3"
@@ -2579,7 +2584,7 @@ export function buildPage3ArrangementReviewNote(input:AuditReportInput):string|n
  const boundary=previous
   ?String(previous.label)+" "+clock(Number(previous.startSeconds))+"–"+clock(Number(previous.endSeconds))+" → "+String(outro.label)+" "+clock(Number(outro.startSeconds))+"–"+clock(Number(outro.endSeconds))
   :String(outro.label)+" "+clock(Number(outro.startSeconds))+"–"+clock(Number(outro.endSeconds));
- return "Human listening review confirms "+boundary+"; the measured section boundaries are retained. The DSP did not establish the Outro role.";
+ return "Human listening review confirms "+boundary+"; the measured section boundaries are retained. The displayed confidence score describes signal-boundary estimation, not role classification; the DSP did not establish the Outro role.";
 }
 
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
