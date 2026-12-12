@@ -1635,10 +1635,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const lane=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre")?.value||"the proposed creative lane";
    const artistContext=rec(rec(input.assessment).artistMarketPositioning);
    const suppliedSegments=arr(artistContext.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
-   answer="Audience hypotheses to validate: listeners exploring "+lane+(adjacent.length?"; adjacent Afro-R&B / "+adjacent.join(" / ")+" discovery contexts":" discovery contexts")+". "+(suppliedSegments.length?"Supplied audience context (not analytics): "+suppliedSegments.join(", ")+". ":"No artist-approved audience segments or territory analytics were supplied. ")+"Validate through artist-owned platform insights, listener geography and qualitative community research.";
+   answer="Audience hypotheses to validate: listeners exploring "+lane+(adjacent.length?"; adjacent repertoire lanes "+adjacent.join(" / "):" discovery contexts")+". "+(suppliedSegments.length?"Supplied audience context (not analytics): "+suppliedSegments.join(", ")+". ":"No artist-approved audience segments or territory analytics were supplied. ")+"Validate through artist-owned platform insights, listener geography and qualitative community research.";
   }
   answer=normalizeTempoKeyCopy(answer,input);
-  const limit=index===1?180:index===3||index===4?170:index===5?92:86;
+  const limit=index===1?180:index===3||index===4?220:index===5?92:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
  });
@@ -3055,8 +3055,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
  // Reserve a fixed two-line notes lane above the register scale. Draw one
  // line per note with a measured font size; do not wrap into the register row.
+ const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
  const chartNoteOne=(sections.length
-  ? "Sections: "+sections.length+" measured blocks."
+  ? "Sections: "+sections.length+" measured blocks"+(humanReviewedEnding?"; Final Chorus → Outro ending is user-reviewed.":".")
   : "Sections: no song-form sequence cleared the evidence threshold; confirm by listening.")+
   "  "+(energyPoints.length>=2
    ? "Energy: relative whole-master RMS, not LUFS."
