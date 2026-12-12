@@ -6,6 +6,7 @@ import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../cha
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
+import { applyHumanArrangementReview } from "./arrangement-review.js";
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo, isReportableSwotItem } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
@@ -126,7 +127,7 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
    ruleFired:str(section.ruleFired,"ENERGY_FIRST_SECTION_ANALYSIS"),
    reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
    confidence:finite(section.confidence)?section.confidence:0.25,
-   status:abstained?"ABSTAINED":"PROVISIONAL",
+   status:abstained?"ABSTAINED":String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"?"HUMAN_REVIEWED":"PROVISIONAL",
   };
  });
  const canonicalStatus=String(arrangement.status??"").toUpperCase();
@@ -148,7 +149,7 @@ function arrangementTransitionsFrom(value:unknown):unknown[]{
    ruleFired:str(transition.ruleFired,"ENERGY_FIRST_TRANSITION"),
    evidenceRef:str(transition.evidenceRef,"arrangementAnalysis.transitions."+(index+1)),
    confidence:finite(transition.confidence)?transition.confidence:0.5,
-   status:"PROVISIONAL",
+   status:String(transition.status??"").toUpperCase()==="HUMAN_REVIEWED"?"HUMAN_REVIEWED":"PROVISIONAL",
   };
  });
 }
@@ -271,9 +272,10 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  .map((item,index)=>{
   // Preserve measured boundaries, but never promote a sub-threshold role
   // hypothesis into a named song-form claim in the report.
-  const abstained= item.abstained===true ||
+  const humanReviewed=String(item.status??"").toUpperCase()==="HUMAN_REVIEWED"||item.reviewSource==="USER_REVIEW";
+  const abstained=!humanReviewed&&(item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.63);
+   (finite(item.confidence)&&Number(item.confidence)<0.63));
   return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
  });
  const merged:Array<Record<string,unknown>>=[];
@@ -324,11 +326,17 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
   return sections.slice(1).map((section,index)=>{
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
-   const fromLabel=String(sections[index]?.label??"Section"),toLabel=String(section.label??"Section");
-   return matched?{...matched,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
+   const fromSection=sections[index]!,fromLabel=String(fromSection.label??"Section"),toLabel=String(section.label??"Section");
+   const humanReviewedBoundary=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"||section.reviewSource==="USER_REVIEW";
+   const reviewedFields=humanReviewedBoundary?{
+    reason:"Transition into "+toLabel+" is corrected by human listening review; DSP did not independently establish the section role.",
+    ruleFired:"USER_LISTENING_REVIEW",status:"HUMAN_REVIEWED"
+   }:{};
+   return matched?{...matched,...reviewedFields,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
     :{id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel,
-      reason:"Provisional section boundary; transition novelty was not separately persisted.",
-      ruleFired:"SECTION_BOUNDARY_DERIVED",status:"PROVISIONAL"};
+      reason:humanReviewedBoundary?"Transition into "+toLabel+" is corrected by human listening review; DSP did not independently establish the section role.":"Provisional section boundary; transition novelty was not separately persisted.",
+      ruleFired:humanReviewedBoundary?"USER_LISTENING_REVIEW":"SECTION_BOUNDARY_DERIVED",
+      status:humanReviewedBoundary?"HUMAN_REVIEWED":"PROVISIONAL"};
   });
  }
  const result:Array<Record<string,unknown>>=[];
@@ -2059,7 +2067,19 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
- return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const merged={...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const review=rec(merged.arrangementReview??rec(audio.vocalFeatures).arrangementReview);
+ if(review.status!=="CONFIRMED"||review.source!=="USER_REVIEW"||!Array.isArray(review.corrections))return merged;
+ const arrangement=rec(merged.arrangementAnalysis);
+ const sourceSections=arr(arrangement.sections).length?arr(arrangement.sections):arr(merged.inferredSections);
+ if(!sourceSections.length)return merged;
+ const reviewedSections=applyHumanArrangementReview(sourceSections,review);
+ return {
+  ...merged,
+  arrangementReview:review,
+  arrangementAnalysis:{...arrangement,sections:reviewedSections},
+  inferredSections:reviewedSections,
+ };
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
