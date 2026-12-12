@@ -2058,7 +2058,7 @@ export function buildDiscoveryContextLine(input:AuditReportInput):string{
  if(summaries.length)
   return "Last.fm community tags returned: "+summaries.join("; ")+". Qualitative discovery context only; not evidence of streams, listeners or commercial performance.";
  const limitation=arr(research.limitations).map(value=>sanitizePublicReportLine(str(value,""))).find(value=>/last\.?fm/i.test(value));
- return "No Last.fm community-tag result is included in this audit. Follow-up: retry a qualitative community-tag review when provider access is available; treat any returned tags as community annotations only, not evidence of streams, listeners or commercial performance."
+ return "No Last.fm community-tag result is included in this audit. Follow-up: retry a qualitative community-tag review when provider access is available; any returned tags are qualitative discovery context only, not evidence of streams, listeners or commercial performance."
   +(limitation?" The provider lookup was unavailable during this audit.":"");
 }
 
