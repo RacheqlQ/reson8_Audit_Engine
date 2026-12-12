@@ -2115,6 +2115,24 @@ export function buildVocalActivityCoveragePct(input:AuditReportInput):number|nul
  return finite(analysis.vocalPresencePct)
   ?Math.max(0,Math.min(100,Number(analysis.vocalPresencePct))):null;
 }
+export function buildProductionArrangementGuidance(input:AuditReportInput):string{
+ const assessment=rec(input.assessment),audio=rec(input.sonicDna);
+ const raw=str(assessment.productionArrangementGuidance,"").replace(/\\s+/g," ").trim();
+ const sentences=raw.match(/[^.!?]+[.!?]?/g)??[raw];
+ const unsupported=sentences.some(sentence=>
+  /(?:integrated loudness|LUFS|loudness range|\\bLRA\\b|dynamic range)/i.test(sentence)&&
+  /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence)
+ );
+ if(!unsupported)return readerFacingCopy(raw||"Review the approved master on full-range monitoring; no mastering-quality verdict is inferred from signal measurements alone.");
+ const retained=sentences.filter(sentence=>
+  !(/(?:integrated loudness|LUFS|loudness range|\\bLRA\\b|dynamic range)/i.test(sentence)&&
+    /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence))
+ ).join(" ").trim();
+ const loudness=finite(audio.loudnessLufs)?"Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS":"Integrated loudness";
+ const range=finite(audio.loudnessRangeLu)?"; loudness range "+Number(audio.loudnessRangeLu).toFixed(2)+" LU":"";
+ const correction=loudness+range+" describes programme loudness and variation over time; it does not establish frequency balance, compression settings or mastering quality. Assess tonal balance separately through critical listening and reference comparison.";
+ return readerFacingCopy([retained,correction].filter(Boolean).join(" "));
+}
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const parts:string[]=[];
  const arrangementSource=mergedVocalArrangementSource(input);
