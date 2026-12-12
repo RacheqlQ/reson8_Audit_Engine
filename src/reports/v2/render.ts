@@ -1662,6 +1662,22 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):"")+answer;
    }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
   }
+  if(index===3){
+   const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+   if(genreRow){
+    const adjacent=arr(rec(rec(input.assessment).aAndRPositioning).adjacentLanes).map(value=>str(value,"")).filter(Boolean).slice(0,2);
+    answer="Supplied genre cue: "+genreRow.value+" from "+genreRow.source+". Treat it as a starting point, not a confirmed audience lane. Test "+(adjacent.length?adjacent.join(" and "):"adjacent repertoire directions")+" through listening and comparable-track research; this is a creative hypothesis, not an audience-demand finding.";
+   }
+  }
+  if(index===4){
+   const positioning=rec(rec(input.assessment).aAndRPositioning);
+   const suppliedSegments=arr(positioning.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
+   if(!suppliedSegments.length){
+    const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
+    const lane=genreRow?.value||"the proposed creative lane";
+    answer="Audience hypotheses to validate, not audience analytics: listeners exploring "+lane+" and adjacent Afro-R&B repertoire; listeners seeking melodic, groove-led African soul; and global African-music discovery communities. Validate through artist-owned/platform-native reporting and qualitative listener research before targeting.";
+   }
+  }
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===5?92:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
@@ -1773,7 +1789,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   render("THREATS","T",threats),
  ];
 }
-export function buildCommercialStrategyLines(input: AuditReportInput, includeLaneSummary = true): string[] {
+export function buildCommercialStrategyLines(input: AuditReportInput, includeLaneSummary = true, includePositioningSummary = true): string[] {
  const plan=rec(input.marketPlacement),strategy=rec(plan.commercialStrategy);
  if(!Object.keys(strategy).length){
   return hasVerifiedCommercialMetrics(rec(input.evidence))
@@ -1834,7 +1850,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput, includeLan
  const lines=[
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
   ...(includeLaneSummary?[commercialLaneSummary]:[]),
-  "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
+  ...(includePositioningSummary?["Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+"."]:[]),
   territoryLine+" "+playlistLine,
   partnerLine,
   "Measurement plan: "+(kpis.join("; ")||"set provider, metric, territory and reporting period before targets")+". No performance result is assumed.",
@@ -2562,7 +2578,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...buildReleasePriorityLines(input),
    "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
    ...buildMarketStrategyAnswerLines(input).slice(0,1),
-   ...buildCommercialStrategyLines(input,false)
+   ...buildCommercialStrategyLines(input,false,false)
   ]},
  ];
  if(tier==="full"){
