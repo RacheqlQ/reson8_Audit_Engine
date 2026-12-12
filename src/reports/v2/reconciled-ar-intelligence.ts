@@ -74,7 +74,9 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const source = text(provenance.releaseDate) ?? text(evidence.releaseDateSource) ?? "";
   const attributed = Boolean(source) && !/^(?:unknown|unavailable|unverified)$/i.test(source);
-  const independentlyReconciled = reconciledFields.includes("releaseDate");
+  const fieldSources = asRecord(reconciliation.fieldSources);
+  const releaseDateSources = Array.isArray(fieldSources.releaseDate) ? fieldSources.releaseDate : [];
+  const independentlyReconciled = reconciledFields.includes("releaseDate") && releaseDateSources.length >= 2;
   if (!validCalendarDate(date) || !attributed) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
   }
