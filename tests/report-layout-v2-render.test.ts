@@ -3497,6 +3497,7 @@ describe("human-reviewed arrangement role overrides", () => {
       toLabel: "Outro",
       timestampSeconds: 179.39736961451248,
     });
+    expect(reportV2Render.buildPage3ArrangementReviewNote(input)).toMatch(/human listening review confirms Final Chorus 2:39–2:59 → Outro 2:59–3:12/i);
     expect(reportV2Render.buildArrangementGuidanceSummary(input)).toMatch(/human listening review/i);
     expect(reportV2Render.buildArrangementReferenceLine(input)).toMatch(/human listening review/i);
     const page8 = reportV2Render.buildPage8EnergyContourModel(input);
