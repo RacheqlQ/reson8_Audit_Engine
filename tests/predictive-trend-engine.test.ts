@@ -161,7 +161,7 @@ describe("calculateRegionalMarketMomentum", () => {
   it("withholds velocity when sample sizes are missing", () => {
     const result = calculateRegionalMarketMomentum([
       observation(100, 0), observation(120, 1), observation(180, 2),
-    ].map(({ sampleSize: _sampleSize, ...item }) => item as MarketObservation));
+    ].map((item) => ({ ...item, sampleSize: undefined })));
     expect(result[0]).toMatchObject({
       status: "INSUFFICIENT_EVIDENCE",
       growthRate: null,
