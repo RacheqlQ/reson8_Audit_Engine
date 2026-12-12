@@ -922,7 +922,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   section.recommendation=recommendation;
   if(recommendation)recommendations.push(section.label+": "+recommendation);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.every(section=>isRecognizedArrangementLabel(section.label));
+ const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>isRecognizedArrangementLabel(section.label));
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -959,7 +959,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   :"No provisional section blocks were persisted.";
  const targetMethod="Violet terrain is a section-level editorial target built from measured section means. Supported role-specific adjustments move only their corresponding section anchors; where no adjustment is supported, the measured section mean is retained. The curve between anchors is interpolated. It is not a new audio render.";
  const reviewNote=rec(vocalPage.humanReviewedArrangement).source==="USER_LISTENING_REVIEW"?" The terminal Final Chorus → Outro role and timing follow human listening review, not independent DSP classification.":"";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. "+(suggestedAvailable?targetMethod:"No violet target is drawn because a complete recognized section sequence and measured master-energy series are both required.")+(exactReference?" Role-level priors from an exact artist/title arrangement-library match were available.":" No exact artist/title arrangement-library match was available.")+". Section order and measured boundaries are preserved; no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"Testable editorial review: "+summaryRecommendations.join(" "):"No additional role-specific level change is recommended; the proposed section-level envelope preserves the measured section means.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+reviewNote;
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. "+(suggestedAvailable?targetMethod:"No violet target is drawn because at least two measured sections, one recognized musical role and a measured master-energy series are required.")+(exactReference?" Role-level priors from an exact artist/title arrangement-library match were available.":" No exact artist/title arrangement-library match was available.")+". Section order and measured boundaries are preserved; no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"Testable editorial review: "+summaryRecommendations.join(" "):"No additional role-specific level change is recommended; the proposed section-level envelope preserves the measured section means.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+reviewNote;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -3255,7 +3255,7 @@ async function yieldRenderTurn(signal?:AbortSignal):Promise<void>{
 
 export async function generateAuditReportV2(source:AuditReportInput,tier:AuditReportTier="sample",signal?:AbortSignal):Promise<Uint8Array>{
  assertRenderActive(signal);
- const reviewedSource=applyReviewedArrangementOverrides(source);
+ const reviewedSource=applyReviewedArrangementOverrides(source) as AuditReportInput;
  const input:AuditReportInput={...reviewedSource,assessment:sanitizeAssessmentForEvidence(rec(reviewedSource.assessment),rec(reviewedSource.sonicDna),rec(reviewedSource.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
  const reportSections=buildReportSections(input,data,tier);
