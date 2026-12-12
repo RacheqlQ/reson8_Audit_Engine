@@ -156,7 +156,13 @@ function sonicPocketBlock(result: ReturnType<typeof buildPredictiveTrendResult>,
 
 function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>): string {
   if (!result.marketMomentum.length) {
-    return "UNSCORED / TELEMETRY REQUIRED. No external regional streams, listeners, saves per listener, completion, skip, playlist-add, Shazam or creator-adoption observations were supplied. Territory and city growth, acceleration, outperformance and concentration are not inferred.";
+    return [
+      "MARKET EVIDENCE: NOT YET AVAILABLE. No attributable regional performance observations were supplied; audience size, traction, growth, acceleration and territory concentration are not established.",
+      "POSITIONING MODE: OPPORTUNITY-LED. Use the measured audio identity, release context, artist-approved identity and human A&R listening to form testable regional hypotheses. These are places to investigate, not ranked demand markets.",
+      "GLOBAL RESEARCH LANES: West Africa (Nigeria, Ghana, Senegal, Côte d’Ivoire and neighbouring markets); Southern Africa (South Africa and regional markets); East Africa (Kenya, Tanzania, Uganda); Central Africa (including DR Congo and Cameroon); North Africa; African diaspora (UK, Europe and North America); wider Latin American, Caribbean, Middle Eastern, South Asian, East Asian, Southeast Asian and Pacific markets.",
+      "SELECTION RULE: Prioritise only territories supported by the track’s measured musical characteristics, language, lyrical/cultural context, artist identity and realistic distribution or campaign access. Where those signals do not support a territory, do not recommend it merely because it appears in the global coverage library.",
+      "VALIDATION: Start with low-cost organic tests and artist-owned channels. Record territory, source, date, sample and observation window. Reassess after comparable observations exist; do not infer demand from sonic similarity."
+    ].join("\\n");
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
     if (item.status !== "OBSERVED" || item.growthRate === null || item.acceleration === null) {
@@ -207,7 +213,7 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
       " · " + item.pocketName + " · observed " + item.metric + " growth " + formatMetric(item.growthRate * 100, "%")
     ).join("; ") + ".");
   } else {
-    lines.push("No territory can be ranked for demand until a curated sonic match and sufficient comparable market observations are both available.");
+    lines.push("No territory can be ranked for demand without comparable market observations. In the absence of telemetry, provide conditional opportunity hypotheses from measured audio, language, cultural context and artist identity; never turn the global research-coverage list into a demand ranking.");
   }
   if (result.crossBorderOpportunities.length) {
     lines.push("Cross-border research: " + result.crossBorderOpportunities.map((item) =>
@@ -226,7 +232,7 @@ function recommendationsBlock(result: ReturnType<typeof buildPredictiveTrendResu
     "PLAYLIST PITCHING: research eligible playlist archetypes and current submission criteria only after recording identity, release timing, rights and genre are supported; no placement, contact or target is asserted.",
     "PRESS KIT: prepare an artist-approved biography, track synopsis, credits, contact details, cleared artwork and verified DSP links; leave unavailable fields blank.",
     "VISUAL IDENTITY / MUSIC VIDEO / SHORT FORM: develop a rights-cleared visual treatment and performance-led music-video direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.",
-    "REGIONAL MARKETING / ROLLOUT: do not rank territories or allocate regional spend without comparable telemetry. Use the existing 30 / 60 / 90-day plan with documented go / hold gates."
+    "REGIONAL MARKETING / ROLLOUT: build a small, low-cost test around the strongest audio- and identity-supported territory first; use local creator/community context and artist-owned channels. Expand to a second region only when response is observable. Do not allocate paid regional spend from sonic fit alone; use documented go / hold gates."
   ];
   return [
     ...generated,
