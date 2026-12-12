@@ -39,7 +39,11 @@ export function compactChartItemSummary(value:string,maxLength=58):string{
  const clean=value.replace(/\s+/g," ").trim();
  const first=clean.split(/(?<=[.!?])\s+/)[0]??clean;
  if(first.length<=maxLength)return first;
- return "See full assessment narrative.";
+ const limit=Math.max(8,maxLength-1);
+ let shortened=first.slice(0,limit);
+ const boundary=shortened.lastIndexOf(" ");
+ if(boundary>=Math.floor(limit*.6))shortened=shortened.slice(0,boundary);
+ return shortened.trim()+"…";
 }
 export function buildStrengthRiskChartRows(strengths:string[],risks:string[],maxDetailsPerGroup=10):ChartRow[]{
  const limit=Math.max(0,Math.floor(maxDetailsPerGroup));
@@ -470,9 +474,21 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   tracked(p,title,x+9,panelTop-12,b,7,C.white,.5);
   text(p,String(count)+" documented",x+9,panelTop-37,b,9,accent);
   shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
-  // The assessment above already contains the itemized SWOT copy. Keep this
-  // panel comparative: counts and bars only, without repeating the same prose.
-  text(p,count>0?"Itemized detail appears in the assessment above.":"No item recorded.",x+9,panelTop-91,f,6.2,C.muted);
+  const group=c===0?"strength":"risk";
+  const details=strengthRiskItemsForColumn(rows,group),visible=details.slice(0,3);
+  let detailY=panelTop-91;
+  for(const item of visible){
+   const summary=item.summary??compactChartItemSummary(item.label);
+   const detailLines=wrap(summary,f,5.8,colW-20).slice(0,2);
+   for(const detailLine of detailLines){
+    text(p,"• "+detailLine,x+9,detailY,f,5.8,C.muted);
+    detailY-=8;
+   }
+   detailY-=3;
+  }
+  const remaining=details.length-visible.length;
+  if(remaining>0)text(p,"+"+remaining+" more in assessment",x+9,detailY,f,5.6,C.muted);
+  if(!count)text(p,"No item recorded.",x+9,panelTop-91,f,6.2,C.muted);
  }
 }
 export interface SpectrumScale { min:number; max:number; unit:string; }
