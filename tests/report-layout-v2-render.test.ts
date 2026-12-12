@@ -3353,3 +3353,14 @@ describe("Phillo promotion ownership and playlist research clarity", () => {
     expect(archetypes).toMatch(/not verified.*targets|not confirmed.*targets/i);
   });
 });
+
+
+it("keeps the 30/60/90-day visual milestones distinct and evidence-gated", () => {
+  const timeline = chartsForSection(philloAuditInput, "30 / 60 / 90-day execution plan")[0] as any;
+  const rows = timeline.rows as Array<{label:string;value:string}>;
+  expect(rows.find(row => row.label === "Days 1–30")?.value).toMatch(/identity|rights|master/i);
+  expect(rows.find(row => row.label === "Days 31–60")?.value).toMatch(/EPK|asset|visual|shortlist/i);
+  expect(rows.find(row => row.label === "Days 61–90")?.value).toMatch(/conditional|outreach|publish|decision/i);
+  expect(rows.find(row => row.label === "Days 31–60")?.value).not.toBe(rows.find(row => row.label === "Days 1–30")?.value);
+  expect(rows.find(row => row.label === "Days 61–90")?.value).not.toBe(rows.find(row => row.label === "Days 31–60")?.value);
+});
