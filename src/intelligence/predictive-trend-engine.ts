@@ -485,9 +485,12 @@ function buildRegionalOpportunities(
   sonicPocketFit: readonly SonicPocketFitResult[],
   marketMomentum: readonly MarketMomentumResult[],
 ): RegionalOpportunityResult[] {
-  const fits = new Map(sonicPocketFit
-    .filter((fit) => fit.status === "PROVISIONAL" && fit.alignmentScore !== null)
-    .map((fit) => [fit.pocketId + "|" + fit.territory, fit]));
+  const fits = new Map<string, SonicPocketFitResult>();
+  for (const fit of sonicPocketFit) {
+    if (fit.status === "PROVISIONAL" && fit.alignmentScore !== null) {
+      fits.set(fit.pocketId + "|" + fit.territory, fit);
+    }
+  }
   const opportunities = marketMomentum.flatMap((momentum) => {
     if (momentum.status !== "OBSERVED" || momentum.growthRate === null ||
       momentum.acceleration === null || !momentum.persistentGrowth) return [];
