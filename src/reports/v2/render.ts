@@ -2457,6 +2457,10 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const releaseDate=rows.find(row=>row.field==="Release date");
  const recordingCode=rows.find(row=>row.field==="Recording code");
  const releaseCode=rows.find(row=>row.field==="Release code");
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna);
+ const isSyntheticFixture=evidence.fixture===true||arr(evidence.sources).includes("synthetic_audio_fixture");
+ const review=rec(evidence.humanListeningReview);
+ const coverage=buildVocalActivityCoveragePct(input);
  const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
   .find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
