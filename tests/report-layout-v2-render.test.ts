@@ -2692,6 +2692,32 @@ describe("v2 transition energy retention bounds", () => {
   });
 });
 
+describe("Phillo positioning and audience hypotheses", () => {
+  it("builds a source-qualified creative proposition and labels audience segments as hypotheses", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.genre = "Afro Soul";
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), genre: "apple_music" };
+    input.evidence.metadataSourcesChecked = ["apple_music"];
+    input.sonicDna.vocalFeatures.arrangementAnalysis = {
+      sections: [
+        { id: "S8", label: "Final Chorus", role: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, confidence: 0.82, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S9", label: "Verse 5", role: "Verse", startSeconds: 179.397, endSeconds: 192.037, confidence: 0.642, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+      ],
+    };
+    input.sonicDna.vocalFeatures.arrangementReview = {
+      status: "CONFIRMED",
+      source: "USER_REVIEW",
+      note: "Terminal Outro role corrected by human listening review; DSP did not independently establish it.",
+      corrections: [{ startSeconds: 179.397, endSeconds: 192.037, expectedRole: "Verse", label: "Outro", role: "Outro" }],
+    };
+    const answers = buildMandatoryArAnswerLines(input);
+    expect(answers[3]).toMatch(/Afro Soul.*single-source genre cue/i);
+    expect(answers[3]).toMatch(/human-reviewed Final Chorus → Outro/i);
+    expect(answers[4]).toMatch(/Audience hypotheses to validate.*not established listener analytics/i);
+    expect(answers[4]).toMatch(/no territory or demographic profile/i);
+  });
+});
+
 describe("Phillo SWOT evidence and count integrity", () => {
   it("shows measured audio strengths and source-specific version risks as itemized evidence", () => {
     const input = structuredClone(philloAuditInput) as any;
