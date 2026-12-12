@@ -178,6 +178,120 @@ export function evaluateSonicPocketFit(
     );
 }
 
+type TelemetryRow = Record<string, unknown>;
+
+function csvRows(source: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < source.length; index++) {
+    const character = source[index]!;
+    if (character === '"') {
+      if (quoted && source[index + 1] === '"') {
+        cell += '"';
+        index++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === "," && !quoted) {
+      row.push(cell);
+      cell = "";
+    } else if ((character === "\n" || character === "\r") && !quoted) {
+      if (character === "\r" && source[index + 1] === "\n") index++;
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += character;
+    }
+  }
+  if (quoted) throw new TypeError("CSV contains an unterminated quoted field.");
+  if (cell.length || row.length) {
+    row.push(cell);
+    if (row.some((value) => value.trim())) rows.push(row);
+  }
+  return rows;
+}
+
+function rowValue(row: TelemetryRow, ...keys: string[]): unknown {
+  for (const key of keys) {
+    if (row[key] !== undefined && row[key] !== null && row[key] !== "") return row[key];
+  }
+  return undefined;
+}
+
+function numericValue(value: unknown): number {
+  if (finite(value)) return value;
+  if (typeof value === "string" && value.trim()) return Number(value.trim());
+  return Number.NaN;
+}
+
+function normalizeTelemetryRow(row: TelemetryRow): MarketObservation {
+  const city = rowValue(row, "city");
+  const sourceRecordId = rowValue(row, "sourceRecordId", "source_record_id");
+  const sampleSize = rowValue(row, "sampleSize", "sample_size");
+  return {
+    pocketId: String(rowValue(row, "pocketId", "pocket_id") ?? ""),
+    territory: String(rowValue(row, "territory", "region", "country") ?? ""),
+    ...(city === undefined ? {} : { city: String(city) }),
+    metric: String(rowValue(row, "metric") ?? "") as MarketMetric,
+    value: numericValue(rowValue(row, "value", "metric_value")),
+    periodStart: String(rowValue(row, "periodStart", "period_start") ?? ""),
+    periodEnd: String(rowValue(row, "periodEnd", "period_end") ?? ""),
+    source: String(rowValue(row, "source", "provider") ?? ""),
+    ...(sourceRecordId === undefined ? {} : { sourceRecordId: String(sourceRecordId) }),
+    observedAt: String(rowValue(row, "observedAt", "observed_at") ?? ""),
+    ...(sampleSize === undefined ? {} : { sampleSize: numericValue(sampleSize) }),
+  };
+}
+
+/** Parse user-supplied JSON or CSV without promoting malformed rows to evidence. */
+export function parseMarketObservations(
+  input: string | readonly TelemetryRow[] | { observations: readonly TelemetryRow[] },
+): MarketObservation[] {
+  if (Array.isArray(input)) return input.map((row) => normalizeTelemetryRow(row));
+  if (typeof input !== "string") {
+    if (input && Array.isArray(input.observations)) {
+      return input.observations.map((row) => normalizeTelemetryRow(row));
+    }
+    throw new TypeError("Telemetry must be a JSON array, an observations envelope, or CSV text.");
+  }
+
+  const source = input.trim();
+  if (!source) throw new TypeError("Telemetry input is empty.");
+  if (source.startsWith("[") || source.startsWith("{")) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(source);
+    } catch {
+      throw new TypeError("Telemetry input is not valid JSON.");
+    }
+    if (Array.isArray(parsed)) return parsed.map((row) => normalizeTelemetryRow(row as TelemetryRow));
+    if (parsed && typeof parsed === "object" &&
+      Array.isArray((parsed as { observations?: unknown }).observations)) {
+      return (parsed as { observations: TelemetryRow[] }).observations.map(normalizeTelemetryRow);
+    }
+    throw new TypeError("JSON telemetry must be an array or contain an observations array.");
+  }
+
+  const rows = csvRows(source);
+  const headers = rows.shift()?.map((header) => header.trim()) ?? [];
+  const normalizedHeaders = headers.map((header) => header.toLowerCase());
+  const required = ["pocket_id", "territory", "metric", "value", "period_start", "period_end", "source", "observed_at"];
+  const missing = required.filter((name) => !normalizedHeaders.includes(name) &&
+    !normalizedHeaders.includes(name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())));
+  if (headers.length < 2 || missing.length) {
+    throw new TypeError("CSV header is missing required telemetry columns: " + missing.join(", "));
+  }
+  return rows.map((values) => {
+    const row: TelemetryRow = {};
+    headers.forEach((header, index) => { row[header] = values[index] ?? ""; });
+    return normalizeTelemetryRow(row);
+  });
+}
+
 interface ObservationGroup {
   pocketId: string;
   territory: string;
