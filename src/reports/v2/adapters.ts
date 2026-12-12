@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; humanReviewed?: boolean; labelProvenance?: "HUMAN_LISTENING_REVIEW"; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -395,9 +395,32 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     ...(preferPageInferred ? masterCandidate : inferredCandidate),
     ...(audio ? [audio] : []),
   ];
-  const structure = measuredCandidates
+  const measuredStructure = measuredCandidates
     .map(candidate => sectionsFrom(candidate))
     .find((sections): sections is TrackSection[] => sections !== null) ?? null;
+  // Explicit, timestamped human listening decisions outrank automated role
+  // labels while preserving the uploaded-master section boundaries.
+  const listeningReview = record(record(input.evidence)?.humanListeningReview);
+  const listeningDecisions = Array.isArray(listeningReview?.decisions) ? listeningReview.decisions : [];
+  const structure = measuredStructure?.map(section => {
+    const correction = listeningDecisions
+      .map(record)
+      .filter((decision): decision is UnknownRecord => !!decision
+        && decision.category === "section"
+        && decision.decision === "correct"
+        && finite(decision.timeSeconds)
+        && Math.abs(Number(decision.timeSeconds) - section.startSeconds) <= 1.5
+        && nonEmpty(decision.correctedLabel) !== null)
+      .sort((left, right) => Math.abs(Number(left.timeSeconds) - section.startSeconds)
+        - Math.abs(Number(right.timeSeconds) - section.startSeconds))[0];
+    if (!correction) return section;
+    return {
+      ...section,
+      label: nonEmpty(correction.correctedLabel)!,
+      humanReviewed: true,
+      labelProvenance: "HUMAN_LISTENING_REVIEW" as const,
+    };
+  }) ?? null;
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
