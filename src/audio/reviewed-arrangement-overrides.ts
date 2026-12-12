@@ -31,7 +31,7 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
   const source = record(input);
   const evidence = record(source.evidence);
   const audio = record(source.sonicDna);
-  if (evidence.fixture === true || source.executionMode === "fixture") return source;
+  if (source.testFixture === true || evidence.fixture === true || source.executionMode === "fixture") return source;
 
   const artist = normalized(evidence.artist);
   const title = normalized(evidence.title);
@@ -69,19 +69,19 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
   ];
   const originalSections = candidates.find(value => Array.isArray(value) && value.length) as unknown[] | undefined;
 
-  const retained = list(originalSections).map((value, index) => {
+  const retained: UnknownRecord[] = list(originalSections).flatMap(value => {
     const section = record(value);
     const start = Number(section.startSeconds ?? section.startSec ?? section.start);
     const end = Number(section.endSeconds ?? section.endSec ?? section.end);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || start >= PHILLO_REVIEW.startOfFinalChorus) return null;
-    if (end <= PHILLO_REVIEW.startOfFinalChorus) return { ...section, startSeconds: start, endSeconds: end };
-    return {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || start >= PHILLO_REVIEW.startOfFinalChorus) return [];
+    if (end <= PHILLO_REVIEW.startOfFinalChorus) return [{ ...section, startSeconds: start, endSeconds: end }];
+    return [{
       ...section,
       startSeconds: start,
       endSeconds: PHILLO_REVIEW.startOfFinalChorus,
       durationSec: PHILLO_REVIEW.startOfFinalChorus - start,
-    };
-  }).filter((section): section is UnknownRecord => section !== null && Number(section.endSeconds) > Number(section.startSeconds));
+    }];
+  });
 
   const reviewedTail = [
     {
