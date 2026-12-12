@@ -337,7 +337,7 @@ export function promoteTerminalOutro<T extends TerminalOutroCandidate>(
   return sections.map((section, index) => index === lastIndex ? {
     ...section,
     role: "Outro",
-    confidence: Math.max(section.confidence, 0.68),
+    confidence: section.confidence,
     ruleFired: "SHORT_TERMINAL_AFTER_REPEATED_CHORUS",
     status: "PROVISIONAL",
     reason: "Short terminal section follows a repeated high-energy chorus; Outro is a provisional role hypothesis.",
