@@ -181,6 +181,9 @@ function stripUnsupportedTechnicalClaims(
    if (suppressLoudnessOptimisation && /\b(?:LUFS|loudness)\b/i.test(sentence)
      && /\b(?:optimis\w*|increas\w*|rais\w*|louder|target level|push the level)\b/i.test(sentence)) return [];
    if (suppressBrightTimbre && /\bbright(?:ness)?\b/i.test(sentence)) return [];
+   // Integrated loudness and EBU loudness range describe programme loudness; neither measures compressor behaviour or frequency-dependent gain reduction.
+   if (/\b(?:LUFS|integrated loudness|loudness range|\bLRA\b)\b/i.test(sentence)
+     && /\b(?:balanced compression|compression across (?:the )?frequency spectrum|frequency[- ]balanced compression)\b/i.test(sentence)) return [];
    // The stored dynamicRangeDb field is an RMS-envelope proxy, not EBU LRA or mastering dynamic range.
    if (/\bdynamic range\b/i.test(sentence) && /\b\d+(?:\.\d+)?\s*dB\b/i.test(sentence)) {
     if (/\b(?:healthy|excellent|great|good|wide|strong|impressive)\b/i.test(sentence)) return [];
