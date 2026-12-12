@@ -9,6 +9,7 @@ import {
   type MarketObservation,
   type RegionalPocketProfile,
 } from "../src/intelligence/predictive-trend-engine.js";
+import { INITIAL_REGIONAL_POCKET_COVERAGE } from "../src/intelligence/regional-pocket-profiles.js";
 
 const profile: RegionalPocketProfile = {
   id: "ng-afrofusion-reference-v1",
@@ -44,6 +45,21 @@ function observation(value: number, period: number): MarketObservation {
     sampleSize: 250,
   };
 }
+
+describe("regional profile coverage", () => {
+  it("exposes the initial research lanes but never scores draft profiles", () => {
+    const result = buildPredictiveTrendResult({
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      audioFeatures: { tempoBpm: 104, rhythmicDensity: 0.72, spectralCentroidHz: 2400 },
+      regionalProfiles: INITIAL_REGIONAL_POCKET_COVERAGE,
+      marketObservations: [],
+    });
+    expect(result.regionalProfileCoverage).toHaveLength(6);
+    expect(result.regionalProfileCoverage.every((item) => item.status === "DRAFT")).toBe(true);
+    expect(result.sonicPocketFit).toEqual([]);
+    expect(result.evidenceLimitations.join(" ")).toContain("none has approved curated feature centroids");
+  });
+});
 
 describe("evaluateSonicPocketFit", () => {
   it("scores a curated profile from matching measured features and retains provenance", () => {
