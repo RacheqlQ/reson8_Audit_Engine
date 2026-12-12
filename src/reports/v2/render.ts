@@ -2144,14 +2144,19 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
   checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
  const reportableSections=buildPage3ArrangementEvidence(input).sections;
- const sectionGuide=reportableSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
- if(reportableSections.length&&page3Transitions.length)
-  checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
- else if(reportableSections.length)
-  checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
- else if(page3Transitions.length)
+ const humanReviewedSections=reportableSections.filter(section=>section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW");
+ const provisionalSections=reportableSections.filter(section=>!(section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW"));
+ const reviewedGuide=humanReviewedSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
+ const provisionalGuide=provisionalSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
+ if(humanReviewedSections.length)
+  checks.push("Human listening review confirms the ending label(s): "+reviewedGuide+". These are human-review decisions, not independent DSP classifications; retain their reviewed boundaries unless new listening evidence changes them.");
+ if(provisionalSections.length&&page3Transitions.length)
+  checks.push("Review the remaining provisional arrangement labels and transition cues on page 3 against the recording: "+provisionalGuide+". Do not reclassify the human-reviewed ending as a verse.");
+ else if(provisionalSections.length)
+  checks.push("Review the remaining provisional section labels by listening to the full master: "+provisionalGuide+".");
+ else if(!humanReviewedSections.length&&page3Transitions.length)
   checks.push("Review the transition cues on page 3; no reportable section sequence cleared the evidence threshold. Map the arrangement by listening to the full master.");
- else
+ else if(!humanReviewedSections.length)
   checks.push("No reportable section sequence or transition cues are available; map the arrangement by listening to the full master.");
  return checks;
 }
@@ -2185,15 +2190,19 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
    ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const arrangementSource=mergedVocalArrangementSource(input);
- const detectedSections=getReportableArrangementSequence(arrangementSectionsFrom(arrangementSource)).map(section=>str(section.label,"")).filter(Boolean);
+ const detectedSectionRows=getReportableArrangementSequence(arrangementSectionsFrom(arrangementSource));
+ const detectedSections=detectedSectionRows.filter(section=>!(section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW")).map(section=>str(section.label,"")).filter(Boolean);
+ const reviewedSections=detectedSectionRows.filter(section=>section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW").map(section=>str(section.label,"")).filter(Boolean);
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
  let inserted=false;
  const reconciled=supplied.map(check=>{
   if(/(?:proposed section structure|section labels|intro, verse, chorus, bridge and outro)/i.test(check))
    return detectedSections.length
-    ?"Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+"."
-    :"No reportable section sequence cleared the evidence threshold; map the arrangement by listening to the full master.";
+    ?"Review the remaining provisional section labels against the full master: "+detectedSections.join(", ")+(reviewedSections.length?". The ending labels "+reviewedSections.join(", ")+" have already been confirmed by human listening review.":".")
+    :reviewedSections.length
+     ?"The ending labels "+reviewedSections.join(", ")+" have already been confirmed by human listening review; no additional provisional section labels are listed."
+     :"No reportable section sequence cleared the evidence threshold; map the arrangement by listening to the full master.";
   if(!keySpecific.test(check))return check;
   if(inserted)return "";
   inserted=true;
