@@ -733,18 +733,40 @@ describe("evidence-led proposed arrangement contour", () => {
         value: -30 + Math.sin(index / 19),
       })),
     };
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 17.55, ...testSectionEvidence },
+      { label: "Verse 1", startSeconds: 17.55, endSeconds: 42.10, ...testSectionEvidence },
+      { label: "Pre-Chorus 1", startSeconds: 42.10, endSeconds: 56.98, ...testSectionEvidence },
+      { label: "Chorus 1", startSeconds: 56.98, endSeconds: 82.20, ...testSectionEvidence },
+      { label: "Verse 2", startSeconds: 82.20, endSeconds: 108.40, ...testSectionEvidence },
+      { label: "Pre-Chorus 2", startSeconds: 108.40, endSeconds: 123.10, ...testSectionEvidence },
+      { label: "Chorus 2", startSeconds: 123.10, endSeconds: 148.30, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 148.30, endSeconds: 174.50, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 174.50, endSeconds: 192.03, ...testSectionEvidence },
+    ];
+    const canonicalSections = sections.map((section, index) => ({
+      ...section,
+      id: "S" + (index + 1),
+      role: section.label,
+      status: "PROVISIONAL",
+      confidence: 0.82,
+      ruleFired: "TEST_ENERGY_SECTION",
+      reason: "Synthetic regression section evidence.",
+    }));
+    const transitions = [{
+      id: "T4",
+      fromSectionId: "S3",
+      toSectionId: "S4",
+      timestampSeconds: 56.98,
+      noveltyScore: 0.9,
+      confidence: 0.82,
+      ruleFired: "SPECTRAL_NOVELTY_TRANSITION",
+      evidenceRef: "test-energy-window",
+    }];
     input.vocalAndSectionPageData = {
-      inferredSections: [
-        { label: "Intro", startSeconds: 0, endSeconds: 17.554, provisional: true, ...testSectionEvidence },
-        { label: "Verse 1", startSeconds: 17.554, endSeconds: 37.338, provisional: true, ...testSectionEvidence },
-        { label: "Verse 2", startSeconds: 37.338, endSeconds: 56.982, provisional: true, ...testSectionEvidence },
-        { label: "Chorus 1", startSeconds: 56.982, endSeconds: 76.208, provisional: true, ...testSectionEvidence },
-        { label: "Verse 3", startSeconds: 76.208, endSeconds: 95.434, provisional: true, ...testSectionEvidence },
-        { label: "Verse 4", startSeconds: 95.434, endSeconds: 131.425, provisional: true, ...testSectionEvidence },
-        { label: "Chorus 2", startSeconds: 131.425, endSeconds: 159.289, provisional: true, ...testSectionEvidence },
-        { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, provisional: true, ...testSectionEvidence },
-        { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, provisional: true, ...testSectionEvidence },
-      ],
+      arrangementAnalysis: { status: "PROVISIONAL", sections: canonicalSections, transitions },
+      inferredSections: sections,
+      transitions,
       vocalActivityIntervals: [],
     };
     const model = reportV2Render.buildPage8EnergyContourModel(input);
