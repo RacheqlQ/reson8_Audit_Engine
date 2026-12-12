@@ -337,8 +337,8 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Ghana and neighbouring West African markets",
     genreLane: "Highlife / Hiplife",
     context: "Highlife is historically associated with Ghana and wider West African popular music. Human review should distinguish contemporary highlife, hiplife and Afrobeats rather than treating them as interchangeable.",
-    sourceTitle: "UNESCO Intangible Cultural Heritage — Highlife music and dance; Cambridge University Press — The early history of West African highlife music",
-    sourceUrl: "https://ich.unesco.org/en/RL/highlife-music-and-dance-02141"
+    sourceTitle: "Cambridge University Press — Ghanaian highlife sound recordings of the 1970s: the legacy of Francis Kwakye and the Ghana Film Studio",
+    sourceUrl: "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/S0261143021000143"
   },
   {
     id: "senegal-mbalax",
@@ -347,7 +347,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     genreLane: "Mbalax",
     context: "Mbalax is documented as a Senegalese popular music form. Confirm language, rhythmic lineage and artist identity with a knowledgeable local listener before campaign positioning.",
     sourceTitle: "Cambridge University Press — The early history of West African highlife music",
-    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/the-early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
   },
   {
     id: "cote-divoire-zouglou-coupe-decale",
