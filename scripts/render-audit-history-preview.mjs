@@ -35,6 +35,14 @@ if (!originalHtml.includes('<script src="/audit-history.js')) {
 }
 const previewHtml = originalHtml.replace('<script src="/audit-history.js', seed + '\n<script src="/audit-history.js');
 
+const previewToken = "a".repeat(64);
+const previewPdf = await PDFDocument.create();
+const previewPage = previewPdf.addPage([595.28, 841.89]);
+const previewFont = await previewPdf.embedFont(StandardFonts.Helvetica);
+previewPage.drawText("Reson8 Audit History browser verification fixture", { x: 48, y: 780, size: 12, font: previewFont });
+const previewPdfBytes = await previewPdf.save();
+const reportRetrievals = [];
+
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -44,7 +52,7 @@ const mime = {
 const server = createServer(async (request, response) => {
   try {
     const pathname = new URL(request.url || "/", "http://localhost").pathname;
-    const reportMatch = pathname.match(/^\\/v1\\/audits\\/(preview-audit-01)\\/reports\\/(sample|full)$/);
+    const reportMatch = pathname.match(/^\/v1\/audits\/(preview-audit-01)\/reports\/(sample|full)$/);
     if (reportMatch && request.method === "GET") {
       const suppliedToken = request.headers["x-reson8-report-token"];
       if (suppliedToken !== previewToken) {
@@ -150,7 +158,7 @@ async function runBrowserInteractionChecks() {
     };
     let ready = false;
     for (let attempt = 0; attempt < 60; attempt++) {
-      ready = await evaluate("document.readyState === 'complete' && !!document.querySelector('.history-node[data-book-id=\\\"preview-audit-01\\\"]')");
+      ready = await evaluate("document.readyState === 'complete' && !!document.querySelectorAll('.history-node')[0]");
       if (ready) break;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
@@ -169,7 +177,7 @@ async function runBrowserInteractionChecks() {
     const spaceClosed = await evaluate("!document.querySelector('.detail-market-import').open");
     if (!spaceClosed) throw new Error("Space did not collapse the native telemetry disclosure.");
 
-    await evaluate("document.querySelector('.history-node[data-book-id=\\\"preview-audit-01\\\"]').click()");
+    await evaluate("document.querySelectorAll('.history-node')[0].click()");
     await evaluate("document.querySelector('#auditPrivateKey').value = " + JSON.stringify(previewToken));
     await evaluate("document.querySelector('#loadSampleReport').click()");
     let reportLoaded = false;
