@@ -739,3 +739,10 @@ html.ui-cursor-pressed .ui-cursor-ring {
   .detail-report-controls button { width:100%; padding-inline:8px; font-size:9px; }
   .audit-report-frame { height:70vh; }
 }
+
+/* Keep the responsive history page content attached to its navigation rail. */
+@media (max-width: 900px) {
+  .library-page .app-shell {
+    align-content: start;
+  }
+}
