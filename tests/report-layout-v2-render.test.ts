@@ -3481,6 +3481,49 @@ describe("actionable A&R positioning copy", () => {
 });
 
 
+describe("field-level identity provenance", () => {
+  it("shows a single-source release date separately from an album/version discrepancy", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+        fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+        metadataSourcesChecked: ["apple_music"],
+        reconciliation: {
+          reconciledFields: ["artist", "title", "releaseDate"],
+          fieldSources: {
+            artist: [{ provider: "apple_music", value: "Stunixx" }],
+            title: [{ provider: "apple_music", value: "Phillo" }],
+            releaseDate: [{ provider: "apple_music", value: "2025-08-24" }],
+          },
+          releaseContextDifferences: [{
+            field: "album",
+            values: ["Hole-Hearted - EP", "Hole-Hearted"],
+            sources: ["apple_music", "id3"],
+          }],
+        },
+      },
+    } as any;
+    const rows = buildIdentityReconciliationRows(input);
+    const releaseDate = rows.find(row => row.field === "Release date");
+    const album = rows.find(row => row.field === "Album");
+    expect(releaseDate?.value).toBe("2025-08-24");
+    expect(releaseDate?.source).toBe("Field source: Apple Music");
+    expect(releaseDate?.status).toMatch(/Returned by an identification or catalog source/i);
+    expect(album?.status).toBe("Release variant");
+    expect(album?.value).toContain("Hole-Hearted - EP");
+    expect(album?.value).toContain("Hole-Hearted");
+    expect(album?.source).toMatch(/Apple Music.*Embedded ID3 metadata/i);
+
+    input.evidence.reconciliation.fieldSources.releaseDate.push({ provider: "id3", value: "2025-08-24" });
+    const crossChecked = buildIdentityReconciliationRows(input).find(row => row.field === "Release date");
+    expect(crossChecked?.source).toBe("Field sources: Apple Music + Embedded ID3 metadata");
+    expect(crossChecked?.status).toBe("Matched across independent sources");
+  });
+});
+
 describe("Phillo human-reviewed canonical arrangement override", () => {
   it("applies Final Chorus to Outro only to the matching master and preserves the measured boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
