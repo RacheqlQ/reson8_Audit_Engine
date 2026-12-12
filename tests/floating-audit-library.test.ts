@@ -8,6 +8,7 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('id="brainCore"');
     expect(html).toContain('id="auditOrbit"');
     expect(html).toContain('id="libraryBooks"');
+    expect(html.match(/id="libraryBooks"/g)).toHaveLength(1);
     expect(html).toContain('id="orbitPrevious"');
     expect(html).toContain('id="orbitNext"');
     expect(html).toContain('id="auditDetail"');
