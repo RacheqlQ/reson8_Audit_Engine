@@ -560,9 +560,10 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const marketStrategy=((i.marketPlacement as Record<string,unknown>|undefined)?.commercialStrategy as Record<string,unknown>|undefined)??{};
   const usable=(value:unknown)=>typeof value==="string"&&value.trim()&&!/^(?:unconfirmed|unclassified|pending|not supplied|not established)/i.test(value.trim());
   const strategyPrimary=(marketStrategy.primaryLane as Record<string,unknown>|undefined)?.label;
-  const sourceGenre=Array.isArray(e.reconciledMetadata)?e.reconciledMetadata.find(value=>String((value as Record<string,unknown>)?.field??"").toLowerCase()==="genre"):null;
-  const identityGenre=Array.isArray(e.metadataSourcesChecked)&&e.metadataSourcesChecked.length
-   ?String((sourceGenre as Record<string,unknown>|null)?.value??"").trim():"";
+  const catalogMetadata=e.catalogMetadata&&typeof e.catalogMetadata==="object"?e.catalogMetadata as Record<string,unknown>:{};
+  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
+  const identityGenre=String(fieldProvenance.genre??"").toLowerCase()!=="not_supplied"
+   ?String(catalogMetadata.primaryGenreName??"").trim():"";
   const primaryLane=[rawPositioning.primaryLane,strategyPrimary,a.aAndRPositioning.primaryLane].find(usable);
   const rawAdjacent=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes:[];
   const strategyAdjacent=Array.isArray(marketStrategy.adjacentLanes)?marketStrategy.adjacentLanes.map(value=>(value as Record<string,unknown>)?.label):[];
