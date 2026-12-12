@@ -53,7 +53,7 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[1]?.value).toContain("CONDITIONAL TERRITORY HYPOTHESES");
     expect(blocks[1]?.value).toContain("South Africa");
     expect(blocks[1]?.value).toContain("not a demand ranking");
-    expect(blocks[1]?.value).toContain("University of Pretoria");
+    expect(blocks[1]?.value).toContain("African Music: Journal for the International Library of African Music");
     expect(blocks[1]?.marketVisuals).toEqual([]);
   });
 
