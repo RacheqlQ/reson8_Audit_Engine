@@ -752,6 +752,9 @@ describe("canonical arrangement evidence precedence", () => {
     const reviewLines=reportV2Render.buildHumanListeningReviewLines(input).join(" ");
     expect(reviewLines).toContain("Human review @ 02:39 - section: confirm (Final Chorus)");
     expect(reviewLines).toContain("Human review @ 02:59 - section: correct (Outro)");
+    const listeningChecks=reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(listeningChecks).toContain("Human listening review confirms the ending label(s): Final Chorus, Outro");
+    expect(listeningChecks).not.toContain("Confirm, revise or reject these section labels");
   });
 });
 
