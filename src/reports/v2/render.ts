@@ -2373,7 +2373,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const strengths=matchedFields.length>=2
   ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
   :[];
- if(!strengths.length&&hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))){
+ if(!strengths.length&&rec(input.evidence).fixture!==true&&hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna))){
   strengths.push("A submitted master is available for direct audio review and measurement.");
  }
  const risks:string[]=[];
