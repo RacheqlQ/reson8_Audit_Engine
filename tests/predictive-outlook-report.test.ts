@@ -156,3 +156,38 @@ describe("track-specific A&R recommendations", () => {
     expect(blocks[3]?.value).toContain("exact timestamps");
   });
 });
+
+
+describe("market telemetry report regeneration", () => {
+  it("renders imported comparable-window observations without changing the report page allocation", async () => {
+    const base = {
+      pocketId: "ng-afrobeats-street-pop-v1",
+      territory: "Nigeria",
+      city: "Lagos",
+      metric: "listeners" as const,
+      periodStart: "2026-11-01T00:00:00.000Z",
+      periodEnd: "2026-11-07T00:00:00.000Z",
+      source: "artist_owned_dsp_export",
+      observedAt: "2026-11-08T00:00:00.000Z",
+      sampleSize: 250,
+    };
+    const observations = [
+      { ...base, value: 100 },
+      { ...base, value: 120, periodStart: "2026-11-08T00:00:00.000Z", periodEnd: "2026-11-14T00:00:00.000Z", observedAt: "2026-11-15T00:00:00.000Z" },
+      { ...base, value: 180, periodStart: "2026-11-15T00:00:00.000Z", periodEnd: "2026-11-21T00:00:00.000Z", observedAt: "2026-11-22T00:00:00.000Z" },
+    ];
+    const input = {
+      ...(fullAudioFixture as any),
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      marketObservations: observations,
+    };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    expect(blocks[1]?.value).toContain("Nigeria / Lagos");
+    expect(blocks[1]?.value).toContain("listeners growth 50%");
+    expect(blocks[1]?.value).toContain("artist_owned_dsp_export");
+    const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
+    const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
+    expect(sample.getPageCount()).toBe(6);
+    expect(full.getPageCount()).toBe(11);
+  });
+});
