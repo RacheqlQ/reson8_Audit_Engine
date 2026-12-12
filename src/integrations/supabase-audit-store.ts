@@ -490,11 +490,11 @@ export function createSupabaseAuditStore(
         : [];
       const merged = new Map<string, MarketObservation>();
       for (const item of previousObservations) {
-        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd, item.source].join("\\u001f");
+        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd, item.source].join("\u001f");
         merged.set(key, item);
       }
       for (const item of observations) {
-        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd, item.source].join("\\u001f");
+        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd, item.source].join("\u001f");
         merged.set(key, item);
       }
       if (merged.size > 10_000) throw new Error("The combined market observation history exceeds the 10,000-row audit limit");
