@@ -1940,9 +1940,8 @@ export function buildDiscoveryContextLine(input:AuditReportInput):string{
  if(summaries.length)
   return "Last.fm community tags returned: "+summaries.join("; ")+". Qualitative discovery context only; not evidence of streams, listeners or commercial performance.";
  const limitation=arr(research.limitations).map(value=>sanitizePublicReportLine(str(value,""))).find(value=>/last\.?fm/i.test(value));
- return "No Last.fm community-tag result is included in this audit."
-  +(limitation?" "+limitation:"")
-  +" Community tags, when available, are qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.";
+ return "No Last.fm community-tag result is included. Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance."
+  +(limitation?" "+limitation:"");
 }
 
 export function buildRecordingIdentityCoverageLine(input: AuditReportInput): string {
@@ -2412,7 +2411,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph(campaignLabels.postRelease,isPostRelease
       ?campaignReady
         ?[compact(promotion.postRelease,180),"PROPOSED continuation: prepare rights-approved cutdowns from a human-reviewed excerpt; verify identity and genre gates before curator outreach; measure attributable response only."].filter(Boolean).join(" ")
-        :"HOLD: keep curator pitching and creator cutdowns on hold until recording identity, release version, genre lane and rights are cleared. Select an excerpt only after a human listening review confirms the hook and its timestamps."
+        :"HOLD: keep curator pitching and creator cutdowns on hold until identity, version, genre and rights clear. Select an excerpt only after a human listening review confirms the hook and its timestamps."
       :compact(promotion.postRelease,360),"Post-release reactivation: verify identity and rights before preparing approved assets or contacting curators."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
