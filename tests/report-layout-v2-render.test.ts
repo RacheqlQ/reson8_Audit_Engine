@@ -3411,3 +3411,21 @@ it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement cop
   expect(page7).toContain("Outro");
   expect(page7).not.toContain("Verse 3");
 });
+
+
+it("marks the Final Chorus to Outro transition as human-reviewed, not DSP-classified", () => {
+  const sections = [
+    { label: "Final Chorus", startSeconds: 159, endSeconds: 179, status: "HUMAN_REVIEWED", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
+    { label: "Outro", startSeconds: 179, endSeconds: 192, status: "HUMAN_REVIEWED", confidence: 1, ruleFired: "USER_LISTENING_REVIEW", reason: "User listening review." },
+  ];
+  const transitions = normalizeTransitions([
+    { timestampSeconds: 179, fromLabel: "Final Chorus", toLabel: "Verse 3", ruleFired: "ENERGY_TRANSITION", evidenceRef: "fixture:transition:6", reason: "Measured transition." },
+  ], sections);
+  expect(transitions[0]).toMatchObject({
+    fromLabel: "Final Chorus",
+    toLabel: "Outro",
+    ruleFired: "USER_LISTENING_REVIEW",
+    status: "HUMAN_REVIEWED",
+  });
+  expect(transitions[0]?.reason).toMatch(/human listening review/i);
+});
