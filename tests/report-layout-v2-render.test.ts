@@ -3269,6 +3269,45 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
     ]);
   });
 
+  it("applies the review to page-level canonical sections without losing contour metadata", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        catalogId: "1834560222",
+        masterAudio: { durationSeconds: 192.037 },
+      },
+      sonicDna: { durationSeconds: 192.037, vocalFeatures: {} },
+      vocalAndSectionPageData: {
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          durationSec: 192.037,
+          provenanceLabel: "INFERRED - PROVISIONAL LABELS",
+          contourPoints: [{ timeSeconds: 0, energy: 1.1 }, { timeSeconds: 192.037, energy: 0.7 }],
+          sections: [
+            { label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: 159.2888888888889 },
+            { label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248 },
+            { label: "Verse 3", startSeconds: 179.39736961451248, endSeconds: 192.037 },
+          ],
+          transitions: [
+            { id: "T8", timestampSeconds: 159.2888888888889, fromLabel: "Chorus 2", toLabel: "Final Chorus", reason: "Energy rise", ruleFired: "SECTION_BOUNDARY", evidenceRef: "page:T8" },
+            { id: "T9", timestampSeconds: 179.39736961451248, fromLabel: "Final Chorus", toLabel: "Verse 3", reason: "Energy drop", ruleFired: "SECTION_BOUNDARY", evidenceRef: "page:T9" },
+          ],
+        },
+      },
+    } as any;
+    const reviewed = applyReviewedArrangementOverrides(input) as any;
+    const canonical = reviewed.vocalAndSectionPageData.arrangementAnalysis;
+    expect(canonical.sections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(canonical.sections.slice(-2).map((section: any) => [section.startSeconds, section.endSeconds])).toEqual([
+      [159.2888888888889, 179.39736961451248], [179.39736961451248, 192.037],
+    ]);
+    expect(canonical.contourPoints).toEqual([{ timeSeconds: 0, energy: 1.1 }, { timeSeconds: 192.037, energy: 0.7 }]);
+    expect(canonical.transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus", toLabel: "Outro", reviewSource: "USER_LISTENING_REVIEW",
+    });
+  });
+
   it("applies the Phillo listening-review record only to the matching production master", () => {
     const input = {
       evidence: {
