@@ -858,6 +858,13 @@ html.ui-cursor-pressed .ui-cursor-ring {
   box-shadow: 0 0 0 3px rgba(217,255,79,.07), 0 0 28px rgba(102,224,208,.18), 0 12px 30px rgba(0,0,0,.42);
   transform: translate(-50%, -50%) rotate(var(--node-angle)) translateX(var(--orbit-radius)) rotate(calc(-1 * var(--node-angle))) scale(1.06);
 }
+.audit-node-recent {
+  border-color: rgba(217, 255, 79, .42);
+  box-shadow: 0 0 18px rgba(217, 255, 79, .11), 0 10px 28px rgba(0,0,0,.35);
+}
+.audit-node-recent .audit-node-marker {
+  box-shadow: 0 0 16px rgba(217,255,79,.52), 0 0 0 3px rgba(217,255,79,.08);
+}
 .audit-node-marker {
   position: relative;
   display: block;
