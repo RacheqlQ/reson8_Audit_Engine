@@ -385,11 +385,11 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
       ? legacyArrangement.sections : null;
   const arrangementReview = vocalFeatures?.arrangementReview ??
     record(audio?.vocalArrangementAnalysis)?.arrangementReview ??
-    record(input.vocalAndSectionPageData).arrangementReview;
+    record(input.vocalAndSectionPageData)?.arrangementReview;
   const reviewBaseSections = pageCanonicalSections ?? persistedCanonicalSections ?? masterStructure ??
     (Array.isArray(pageInferredSections) ? pageInferredSections : []);
   const reviewedSections = applyHumanArrangementReview(reviewBaseSections, arrangementReview);
-  const reviewRecord = record(arrangementReview);
+  const reviewRecord = record(arrangementReview) ?? {};
   const reviewedCandidate = reviewRecord.status === "CONFIRMED" && reviewRecord.source === "USER_REVIEW" &&
     Array.isArray(reviewRecord.corrections) && reviewedSections.length
     ? [{ sections: reviewedSections }] : [];
