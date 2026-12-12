@@ -231,7 +231,7 @@ export function parseMarketTelemetry(
         records = (parsed as { observations: unknown[] }).observations;
       } else errors.push("JSON telemetry must be an array or an object with an observations array.");
     } catch {
-      errors.push("The supplied JSON telemetry could not be parsed.");
+      errors.push("Telemetry input is not valid JSON.");
     }
   } else {
     const rows: string[][] = [];
