@@ -1500,7 +1500,7 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const album=str(evidence.album,"");
  const albumConfirmed=albumRow?.status==="Cross-checked";
  const releaseRow=identityRows.find(row=>row.field==="Release date");
- const releaseSource=releaseRow?.source&&releaseRow.source!=="unavailable"?releaseRow.source.replace(/^Field source:\\s*/i,""):"";
+ const releaseSource=releaseRow?.source&&releaseRow.source!=="unavailable"?releaseRow.source.replace(/^Field source:\s*/i,""):"";
  const releaseDateCopy=release.verdict==="DETERMINED"
   ?releaseRow?.status==="Cross-checked"
    ?"Release date: "+release.date+" (cross-checked across independent source records)."
@@ -1671,7 +1671,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
    if(genreRow){
     const adjacent=arr(rec(rec(input.assessment).aAndRPositioning).adjacentLanes).map(value=>str(value,"")).filter(Boolean).slice(0,2);
-    answer=genreRow.source.replace(/^Field source:\\s*/i,"")+" lists "+genreRow.value+"; treat it as a cue, not a confirmed lane. Test "+(adjacent.length?adjacent.join(" and "):"adjacent repertoire directions")+" through listening and comparable-track research, not demand claims.";
+    answer=genreRow.source.replace(/^Field source:\s*/i,"")+" lists "+genreRow.value+"; treat it as a cue, not a confirmed lane. Test "+(adjacent.length?adjacent.join(" and "):"adjacent repertoire directions")+" through listening and comparable-track research, not demand claims.";
    }
   }
   if(index===4){
@@ -1714,7 +1714,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
  ].filter((line):line is string=>Boolean(line));
  const evidence=rec(input.evidence);
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
- const genreSource=genreRow?.source?.replace(/^Field source:\\s*/i,"")||"the supplied platform";
+ const genreSource=genreRow?.source?.replace(/^Field source:\s*/i,"")||"the supplied platform";
  const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
   .find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
  const artist=str(evidence.artist,""),title=str(evidence.title,"");
@@ -1792,7 +1792,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
    ?"After identity and rights gates close, prepare one approved EPK, one visualizer/lyric video and up to three hook-led edits; publish only after excerpt approval."
    :"Before launch, prepare an approved EPK, visual treatment and up to three hook-led edit candidates; publish only after excerpt, rights and delivery approval.",
   genre
-   ?"Use "+genre.source.replace(/^Field source:\\s*/i,"")+"’s "+genre.value+" tag as a cue; test Afro-R&B/Highlife and shortlist three real curators with recent fit and official routes."
+   ?"Use "+genre.source.replace(/^Field source:\s*/i,"")+"’s "+genre.value+" tag as a cue; test Afro-R&B/Highlife and shortlist three real curators with recent fit and official routes."
    :"Build a listening-led lane hypothesis and shortlist three real curator targets with recent repertoire fit and official submission routes."
  ];
  const threats=[
