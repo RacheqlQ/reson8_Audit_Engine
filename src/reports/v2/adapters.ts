@@ -368,11 +368,15 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const energyDisplay = loudnessMetrics.length
     ? loudnessMetrics.join(" · ") + (energyValue === null ? "" : " · Energy index " + Number(energyValue).toFixed(1))
     : energyValue === null ? null : energyValue;
-  const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
+  const pageVocal = record(input.vocalAndSectionPageData);
+  const pageArrangement = record(pageVocal?.arrangementAnalysis);
   const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
-  const pageCanonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
-    ? pageArrangement.sections : null;
-  const pageInferredSections = record(input.vocalAndSectionPageData)?.inferredSections;
+  const humanReviewedArrangement = record(pageVocal?.humanReviewedArrangement);
+  const humanReviewedSections = Array.isArray(humanReviewedArrangement?.sections) && humanReviewedArrangement.sections.length
+    ? humanReviewedArrangement.sections : null;
+  const pageCanonicalSections = humanReviewedSections ?? (Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
+    ? pageArrangement.sections : null);
+  const pageInferredSections = pageVocal?.inferredSections;
   const masterStructure = Array.isArray(audio?.structure) && audio.structure.length
     ? audio.structure
     : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
