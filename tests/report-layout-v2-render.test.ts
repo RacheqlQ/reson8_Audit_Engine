@@ -3352,6 +3352,25 @@ describe("Page 10 arrangement reference consistency", () => {
 });
 
 
+
+  it("keeps playlist archetypes distinct from researched targets and assigns practical platform roles", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.dspLink = "https://music.apple.com/ng/album/phillo/1834560217?i=1834560222";
+    const archetypes = reportV2Render.formatPlaylistArchetypes(["Contemporary Afro Soul curation", "Independent Global Discovery", "Late Night Soul and R&B"]);
+    expect(archetypes).toContain("1. Contemporary Afro Soul curation; 2. Independent Global Discovery; 3. Late Night Soul and R&B");
+    const priorities = reportV2Render.buildReleasePriorityLines(input).join(" ");
+    expect(priorities).toContain("YouTube Studio");
+    expect(priorities).toContain("YouTube for Artists is an artist resource, not the publishing destination");
+    expect(priorities).toContain("Owner to appoint");
+    expect(priorities).toContain("playlist archetypes are not verified placements");
+    const pitch = reportV2Render.buildPitchExecutionLine(input);
+    expect(pitch).toContain("official submission route");
+    expect(pitch).not.toContain("this playlist archetype");
+    const discovery = reportV2Render.buildDiscoveryContextLine(input);
+    expect(discovery).toContain("No Last.fm community-tag result is included");
+    expect(discovery).toContain("Follow-up: retry a qualitative community-tag review");
+    expect(discovery).not.toMatch(/streams, listeners or commercial performance are available/i);
+  });
 describe("human-reviewed arrangement role overrides", () => {
   it("applies the user's reviewed Outro role and rebuilds shared section and transition labels", () => {
     const input = structuredClone(philloAuditInput) as any;
