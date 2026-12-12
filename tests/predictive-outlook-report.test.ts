@@ -16,6 +16,7 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[0]?.label).toContain("PROVISIONAL");
     expect(blocks[1]?.value).toContain("UNSCORED");
     expect(blocks[1]?.value).toContain("TELEMETRY REQUIRED");
+    expect(blocks[1]?.marketVisuals).toEqual([]);
     expect(blocks[2]?.value).toContain("UNAVAILABLE");
     expect(blocks[2]?.value).toContain("validated forecast model");
     expect(blocks[3]?.value).toContain("PLAYLIST PITCHING");
@@ -64,6 +65,10 @@ describe("Predictive A&R report integration", () => {
     });
     expect(blocks[1]?.value).toContain("VELOCITY UNSCORED");
     expect(blocks[1]?.value).toContain("territory share 66.67%");
+    expect(blocks[1]?.marketVisuals).toEqual(expect.arrayContaining([
+      expect.objectContaining({ territory: "Nigeria", status: "INSUFFICIENT_EVIDENCE", growthRate: null, concentrationShare: 2 / 3 }),
+      expect.objectContaining({ territory: "Ghana", status: "INSUFFICIENT_EVIDENCE", growthRate: null, concentrationShare: 1 / 3 }),
+    ]));
     expect(blocks[1]?.value).toContain("concentration index 0.56");
   });
 });
