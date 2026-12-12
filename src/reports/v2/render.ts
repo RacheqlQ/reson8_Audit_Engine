@@ -823,7 +823,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
-  endSeconds:Math.min(duration,Number(section.endSeconds))
+  endSeconds:Math.min(duration,Number(section.endSeconds)),
+  status:String(section.status??"")
  })).filter(section=>section.endSeconds>section.startSeconds);
  const meanForSection=(section:{startSeconds:number;endSeconds:number})=>{
   const values=normalized.filter(point=>point.timeSeconds>=section.startSeconds&&point.timeSeconds<section.endSeconds).map(point=>point.energy);
@@ -970,10 +971,10 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
- const sectionSummary=sections.length
-  ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
-  :"No provisional section blocks were persisted.";
  const humanReviewedEnding=sections.some(section=>String(section.status??"")==="HUMAN_REVIEWED");
+ const sectionSummary=sections.length
+  ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):humanReviewedEnding?"Terminal section roles reflect user listening review; remaining role labels are provisional.":"Displayed role labels remain provisional pending listening review.")
+  :"No provisional section blocks were persisted.";
  const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a separate section-level editorial target built by interpolating measured section means; role-specific adjustments are applied only when their section and transition conditions are supported."+(exactReference?" Exact artist/title role-level priors are also available.":" No exact artist/title arrangement-library match was available.")+". The target does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(summaryRecommendations.length?summaryRecommendations.join(" "):"No additional role-specific adjustment cleared its rule conditions; the editorial contour therefore preserves section means and smooths between their boundaries.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+(humanReviewedEnding?" The terminal section roles include a user listening review; they are not DSP-derived.":"");
   return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,fontSize),fontSize,anchor};
  });
