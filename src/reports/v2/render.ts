@@ -797,7 +797,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const originalAvailable=normalized.length>=2;
  const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  // The adapter resolves source precedence against the uploaded master. Use that canonical result first, including sparse measured sequences; never replace it with a stale nested timeline.
- const sectionSource=measuredSectionSource.length?measuredSectionSource:(data.structure??[]);
+ const sectionSource=measuredSectionSource;
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
@@ -2573,12 +2573,12 @@ export function buildPage3ArrangementReviewNote(input:AuditReportInput):string|n
 function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:AuditReportTier):PageSpec[]{
  const e=rec(input.evidence),a=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)),sonic=rec(input.sonicDna);
  const page3Arrangement=buildPage3ArrangementEvidence(input);
- if(page3Arrangement.sections.length){
-  data.structure=page3Arrangement.sections.map((section,index)=>({
+ data.structure=page3Arrangement.sections.length
+  ?page3Arrangement.sections.map((section,index)=>({
    ...section,index:index+1,label:str(section.label,"Section"),
    startSeconds:Number(section.startSeconds),endSeconds:Number(section.endSeconds),
-  })) as NonNullable<ReportV2Data["structure"]>;
- }
+  })) as NonNullable<ReportV2Data["structure"]>
+  :null;
  const campaignReady=buildArIntelligence(input).marketingContext.lifecycle!=="POST_RELEASE"||isPostReleaseCampaignReady(input);
  const rawPromotion=rec(a.promotionPlan);
  const promotionPlan=campaignReady?rawPromotion:{
