@@ -698,6 +698,17 @@ describe("Page 8 dual energy contour model", () => {
 });
 
 describe("canonical arrangement evidence precedence", () => {
+  it("safely handles absent nested arrangement and human-review records", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = null;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: null,
+      vocalFeatures: null,
+    };
+    expect(() => adaptReportV2(input)).not.toThrow();
+  });
+
   it("does not resurrect unsupported legacy Verse labels when canonical boundaries intentionally use neutral labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
     const canonical = {
