@@ -2157,7 +2157,7 @@ function applyHumanArrangementRoleOverrides(source:Record<string,unknown>,input:
    reason:"Section role confirmed by human listening review; original measured boundaries retained.",
    status:"HUMAN_REVIEW_CONFIRMED",provisional:false,reviewSource:"USER_REVIEW",
    reviewNote:str(override.note,str(review.overallNotes,"Human listening review confirmed this section role.")),
-   reviewRevision:rec(input.evidence).humanListeningReviewRevision??null};
+   reviewRevision:review.revision??null,reviewSubmittedAt:review.submittedAt??null};
  });
  if(!applied.size)return source;
  const byId=new Map(sections.map(value=>[str(rec(value).id,""),rec(value)]));
@@ -2217,7 +2217,7 @@ export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
  const humanReviewed=sections.some(section=>rec(section).reviewSource==="USER_REVIEW");
  const sectionCopy=sections.length
-  ?(humanReviewed?"Human-reviewed Outro role and provisional section labels are shown on page 3":"Provisional section labels are shown on page 3")
+  ?(humanReviewed?"Human-reviewed Outro role and provisional section labels are shown on page 3; DSP role inference is not claimed":"Provisional section labels are shown on page 3")
   :"No reportable section sequence cleared the evidence threshold on page 3";
  const transitionCopy=transitions.length
   ?"transition cues are shown on page 3"
@@ -2235,7 +2235,13 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
  const reportableSections=buildPage3ArrangementEvidence(input).sections;
  const sectionGuide=reportableSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
- if(reportableSections.length&&page3Transitions.length)
+ const humanReviewedOutro=reportableSections.find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
+ if(reportableSections.length&&page3Transitions.length&&humanReviewedOutro){
+  const start=Number(humanReviewedOutro.startSeconds),end=Number(humanReviewedOutro.endSeconds);
+  const stamp=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
+  const pending=reportableSections.filter(section=>rec(section).reviewSource!=="USER_REVIEW").map(section=>String(section.label)).join(", ");
+  checks.push("Human listening review confirms the Outro at "+stamp(start)+"–"+stamp(end)+"; retain this role and measured boundary. Review the remaining provisional section labels and transition cues by listening"+(pending?": "+pending:".")+".");
+ }else if(reportableSections.length&&page3Transitions.length)
   checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
  else if(reportableSections.length)
   checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
