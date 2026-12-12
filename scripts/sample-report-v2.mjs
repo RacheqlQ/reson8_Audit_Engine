@@ -298,3 +298,45 @@ if(hasVioletTarget&&!page8Normalized.includes("EDITORIAL ENERGY TARGET"))throw n
 if(hasWithheldTarget&&page8Normalized.includes("EDITORIAL ENERGY TARGET"))throw new Error("Page 8 shows a violet target despite withholding the proposal.");
 if(!page8ExplainerText.includes("HOW TO READ THIS VIEW")||!page8ExplainerText.includes("Unlabelled spans remain unclassified")||!page8ContractText.includes("4:08"))throw new Error("Page 8 explanation/duration check failed (heading="+page8ExplainerText.includes("HOW TO READ THIS VIEW")+", unlabelled="+page8ExplainerText.includes("Unlabelled spans remain unclassified")+", fullDuration="+page8ContractText.includes("4:08")+"); extracted page text: "+page8ContractText.replace(/\\s+/g," ").slice(0,2600));
 process.stdout.write("Human Nature page 3 and page 8: rasterised at 130 dpi; text-box overlap and section-label checks passed.\\n");
+
+// Final release gate: inspect every page of every generated V2 fixture pair.
+// Text boxes are checked against one another, not only the previously sampled
+// showcase pages, so a collision on any report page fails acceptance.
+const visualAcceptanceReports = [
+ ["Phillo Sample", philloSampleFile.pathname],
+ ["Human Nature Sample", humanNatureSampleFile.pathname],
+ ["Complete synthetic Sample", new URL("v2-complete-synthetic-fixture.pdf", out).pathname],
+ ["Minimal audio-only Sample", new URL("v2-minimal-audio-only.pdf", out).pathname],
+ ["Phillo Full", philloFullFile.pathname],
+ ["Human Nature Full", humanNatureFullFile.pathname],
+ ["Complete synthetic Full", new URL("v2-complete-synthetic-full.pdf", out).pathname],
+];
+const knownCopyDefects = [
+ /source-retumed/i,
+ /\\banly\\b/i,
+ /Tums possible/i,
+ /emotional tum/i,
+ /cat catalog fragmentation/i,
+ /release release details fields/i,
+ /supported\\.5,/i,
+ /Intra\\/Outro/i,
+ /\\ba a\\b/i,
+ /\\w\\.\\.\\.\\w/,
+ /\\uFFFD/,
+ /\\?/,
+];
+for (const [reportName, reportPath] of visualAcceptanceReports) {
+ const reportBytes = await (await import("node:fs/promises")).readFile(reportPath);
+ const reportPdf = await PDFDocument.load(reportBytes);
+ const reportText = execFileSync("pdftotext", ["-layout", reportPath, "-"], { encoding: "utf8" });
+ for (const defect of knownCopyDefects) {
+  if (defect.test(reportText)) throw new Error(reportName + " contains a known typography or text-corruption defect: " + defect);
+ }
+ for (let pageNumber = 1; pageNumber <= reportPdf.getPageCount(); pageNumber++) {
+  assertNoTextOverlaps(reportPath, pageNumber);
+  const renderedPage = new URL("all-pages/" + reportName.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-page-" + pageNumber, renderedDir);
+  await (await import("node:fs/promises")).mkdir(new URL("./", renderedPage), { recursive: true });
+  execFileSync("pdftoppm", ["-f", String(pageNumber), "-l", String(pageNumber), "-png", "-r", "110", "-singlefile", reportPath, renderedPage.pathname]);
+ }
+ process.stdout.write(reportName + ": " + reportPdf.getPageCount() + " pages; full-page text collision and typography checks passed.\\n");
+}
