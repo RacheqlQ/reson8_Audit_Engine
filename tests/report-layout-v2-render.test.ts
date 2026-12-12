@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2969,6 +2969,60 @@ describe("full-report cross-page consistency regressions", () => {
     expect(isPostReleaseCampaignReady(input)).toBe(true);
     input.evidence.rightsClearanceVerified = false;
     expect(isPostReleaseCampaignReady(input)).toBe(false);
+  });
+
+  it("does not treat a reconciled-field flag as a valid recording identifier", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/missing-isrc-fixture";
+    input.evidence.isrc = "";
+    input.evidence.catalogSources = [{ status: "recognized", platform: "Apple Music" }];
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
+    input.evidence.reconciliation = {
+      reconciledFields: ["isrc", "genre", "releaseDate"],
+      conflicts: [],
+      releaseContextDifferences: [],
+    };
+    input.evidence.rightsClearanceVerified = true;
+    input.evidence.deliveryConfirmed = true;
+    input.evidence.releaseStatusVerified = true;
+    input.evidence.masterApprovalVerified = true;
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener",
+      overallNotes: "Full master reviewed and hook timestamps confirmed.",
+      decisions: [{ timeSeconds: 32, category: "hook", decision: "approved" }],
+    };
+    expect(isPostReleaseCampaignReady(input)).toBe(false);
+    expect(buildMusicBrainzLookupNote(input)).toMatch(/not attempted because no valid recording code \(ISRC\)/i);
+  });
+
+  it("reports actual Last.fm tags only when a qualitative result is present", () => {
+    const withTags = buildDiscoveryContextLine({
+      evidence: {
+        externalResearch: {
+          items: [{
+            source: "lastfm",
+            use: "context_only",
+            summary: "Community-applied track tags: afro soul, alternative R&B",
+            retrievedAt: "2026-12-11T23:00:00.000Z",
+          }],
+          limitations: [],
+        },
+      },
+    } as any);
+    expect(withTags).toContain("afro soul, alternative R&B");
+    expect(withTags).toContain("qualitative discovery context only");
+    expect(withTags).not.toContain("streams, listeners or commercial performance are established");
+
+    const withoutTags = buildDiscoveryContextLine({
+      evidence: {
+        externalResearch: {
+          items: [],
+          limitations: ["Last.fm track context was unavailable for this audit."],
+        },
+      },
+    } as any);
+    expect(withoutTags).toContain("No Last.fm community-tag result is included");
+    expect(withoutTags).toContain("not evidence of streams, listeners or commercial performance");
   });
 
   it("uses the same winning transition path in narrative summaries and chart markers", () => {
