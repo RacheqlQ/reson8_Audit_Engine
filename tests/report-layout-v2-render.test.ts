@@ -1130,6 +1130,26 @@ describe("tempo candidate confidence guard", () => {
   });
 });
 
+
+  it("shows the source attached to each side of an album-version difference", () => {
+    const input = {
+      ...philloAuditInput,
+      evidence: {
+        ...philloAuditInput.evidence,
+        album: "Hole-Hearted - EP",
+        fieldProvenance: { ...philloAuditInput.evidence.fieldProvenance, album: "apple_music" },
+        sourceProviders: ["apple_music", "id3"],
+        metadataSourcesChecked: ["apple_music", "id3"],
+        reconciliation: {
+          ...philloAuditInput.evidence.reconciliation,
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+    } as any;
+    const album = reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album");
+    expect(album?.status).toBe("Release variant");
+    expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Audio file tags: Hole-Hearted");
+  });
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
