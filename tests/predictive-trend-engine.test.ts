@@ -322,8 +322,10 @@ describe("parseMarketTelemetry", () => {
 });
 
 describe("initial regional profile coverage", () => {
-  it("documents all six requested research lanes without activating uncurated scores", () => {
-    expect(INITIAL_REGIONAL_POCKET_COVERAGE).toHaveLength(6);
+  it("documents global research lanes without activating uncurated scores", () => {
+    expect(INITIAL_REGIONAL_POCKET_COVERAGE.length).toBeGreaterThanOrEqual(25);
+    expect(INITIAL_REGIONAL_POCKET_COVERAGE.map((profile) => profile.territory)).toContain("South Africa");
+    expect(INITIAL_REGIONAL_POCKET_COVERAGE.map((profile) => profile.territory)).toContain("Latin America");
     expect(INITIAL_REGIONAL_POCKET_COVERAGE.every((profile) => profile.status === "DRAFT")).toBe(true);
     expect(INITIAL_REGIONAL_POCKET_COVERAGE.every((profile) => profile.provenance.length === 0)).toBe(true);
     expect(evaluateSonicPocketFit({
