@@ -541,9 +541,9 @@ function sanitizeHumanReviewedArrangementClaims<T>(value:T,evidence?:Record<stri
  if(!reviewedFinalChorus)return value;
  const rewrite=(item:unknown):unknown=>{
   if(typeof item==="string"){
-   return item.replace(/Final Chorus\\s*(?:→|->|>|then|followed by|to)\\s*Verse\\s*\\d+/gi,
+   return item.replace(/Final Chorus\s*(?:→|->|>|then|followed by|to)\s*Verse\s*\d+/gi,
     "Final Chorus → Outro (human listening review; not independently established by DSP)")
-    .replace(/final chorus\\s+(?:is followed by|followed by|then)\\s+verse\\s*\\d+/gi,
+    .replace(/final chorus\s+(?:is followed by|followed by|then)\s+verse\s*\d+/gi,
     "Final Chorus → Outro (human listening review; not independently established by DSP)");
   }
   if(Array.isArray(item))return item.map(rewrite);
