@@ -43,7 +43,7 @@ export function compactChartItemSummary(value:string,maxLength=58):string{
  let shortened=first.slice(0,limit);
  const boundary=shortened.lastIndexOf(" ");
  if(boundary>=Math.floor(limit*.6))shortened=shortened.slice(0,boundary);
- return shortened.trim()+"...";
+ return shortened.trim();
 }
 export function buildStrengthRiskChartRows(strengths:string[],risks:string[],maxDetailsPerGroup=10):ChartRow[]{
  const limit=Math.max(0,Math.floor(maxDetailsPerGroup));
@@ -75,7 +75,7 @@ function drawPdfPolygon(p:PDFPage,points:Array<{x:number;y:number}>,style:PdfPol
  const path=points.map((point,index)=>(index?"L ":"M ")+(point.x-origin.x).toFixed(2)+" "+(origin.y-point.y).toFixed(2)).join(" ")+" Z";
  p.drawSvgPath(path,{x:origin.x,y:origin.y,...style});
 }
-function normalizeChartText(value:string):string{return value.normalize("NFKC").replace(/→|⇒|➜/g,"->").replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u00A0\u202F]/g," ").replace(/\u2026/g,"...").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,"?");}
+function normalizeChartText(value:string):string{return value.normalize("NFKC").replace(/→|⇒|➜/g,"->").replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u00A0\u202F]/g," ").replace(/\u2026/g,"...").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,"-");}
 function wrap(s:string,font:PDFFont,size:number,width:number):string[]{
  s=normalizeChartText(s);
  const out:string[]=[];let current="";
