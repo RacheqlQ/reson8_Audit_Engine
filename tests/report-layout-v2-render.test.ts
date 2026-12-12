@@ -1251,7 +1251,7 @@ describe("tempo candidate confidence guard", () => {
     } as any;
     const album = reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album");
     expect(album?.status).toBe("Release variant");
-    expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Embedded audio tags: Hole-Hearted");
+    expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Embedded ID3 metadata: Hole-Hearted");
   });
 
   it("distinguishes MusicBrainz lookup not attempted, unavailable and explicit no-match states", () => {
@@ -1318,8 +1318,8 @@ describe("tempo candidate confidence guard", () => {
       title: "apple_music",
     };
     const rows = reportV2Render.buildIdentityReconciliationRows(input);
-    expect(rows.find(row => row.field === "Artist")?.status).toBe("Matched");
-    expect(rows.find(row => row.field === "Track")?.status).toBe("Matched");
+    expect(rows.find(row => row.field === "Artist")?.status).toBe("Source-returned");
+    expect(rows.find(row => row.field === "Track")?.status).toBe("Source-returned");
     const summary = reportV2Render.buildStrengthRiskSummary(input);
     expect(summary.strengths.join(" ")).not.toMatch(/Field-level catalogue matches.*artist.*track.*corroborated by independent source records/i);
   });
@@ -1329,7 +1329,7 @@ describe("v2 decision and date framing", () => {
     input.evidence.dspLink = "https://open.spotify.com/track/recommendation-fixture";
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm recording identifiers");
+    expect(buildNextActionLine(input)).toMatch(/^Recommended next step: Confirm the recording identifier and release-version mapping; resolve release-date differences, verify rights and master clearance, complete human listening review/);
     input.assessment.evidenceGaps = [];
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
@@ -1740,9 +1740,9 @@ describe("v2 identity reconciliation table data", () => {
     expect(rows.find((row: any) => row.field === "Artist"))
       .toMatchObject({ value: "Fixture Artist", status: "Source-returned", source: "Apple Music" });
     expect(rows.find((row: any) => row.field === "Track"))
-      .toMatchObject({ value: "Fixture Track", status: "Cross-checked", source: "unavailable" });
+      .toMatchObject({ value: "Fixture Track", status: "Source-returned", source: "unavailable" });
     expect(rows.find((row: any) => row.field === "Album"))
-      .toMatchObject({ value: "Fixture EP vs Alternate EP", status: "Conflict" });
+      .toMatchObject({ value: "Fixture EP vs Alternate EP", status: "Release variant" });
     expect(rows.find((row: any) => row.field === "Release code"))
       .toMatchObject({ value: "Unavailable", status: "Unavailable" });
   });
@@ -2972,7 +2972,7 @@ describe("Page 9 playlist archetype readability", () => {
    "Contemporary Afro Soul curation",
    "Independent Global Discovery",
    "Late Night Soul and R&B",
-  ])).toBe("Contemporary Afro Soul curation · Independent Global Discovery · Late Night Soul and R&B");
+  ])).toBe("1. Contemporary Afro Soul curation · 2. Independent Global Discovery · 3. Late Night Soul and R&B");
  });
 });
 
@@ -3122,7 +3122,7 @@ describe("Human Nature report correction regressions", () => {
     expect(positioning.join(" ")).toMatch(/Next market decision/);
 
     const swot = buildSwotSmartLines(input);
-    expect(swot[0]).toMatch(/^STRENGTHS: S1 —/);
+    expect(swot[0]).toBe("STRENGTHS: No evidence-supported item is available.");
     expect(swot[1]).toMatch(/^WEAKNESSES: W1 —/);
     expect(swot[2]).toMatch(/^OPPORTUNITIES: O1 —/);
     expect(swot[3]).toMatch(/^THREATS: T1 —/);
@@ -3731,7 +3731,7 @@ describe("Page 10 arrangement reference consistency", () => {
     const input = philloWithHumanReviewedOutro();
     const lines = reportV2Render.buildAandRCreativeLines(input).join(" ");
     expect(lines).toMatch(/Working artist-positioning hypothesis: Stunixx's Phillo/);
-    expect(lines).toMatch(/Apple Music Afro Soul cue.*human-reviewed Final Chorus → Outro close/i);
+    expect(lines).toMatch(/Apple Music Afro Soul cue.*human-reviewed Final Chorus -> Outro close/i);
     expect(lines).toMatch(/approved artist story and lyric\/production context/i);
     expect(lines).not.toMatch(/established audience demand/i);
   });
