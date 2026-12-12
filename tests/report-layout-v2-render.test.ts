@@ -1457,6 +1457,27 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
+  it("uses three distinct evidence-gated phases in the execution timeline chart", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      dspLink: "https://open.spotify.com/track/phillo",
+      releaseDate: "2025-08-24",
+      rightsClearance: null,
+      rightsStatus: "PENDING",
+    };
+    const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
+    expect(timeline?.rows).toHaveLength(3);
+    expect(timeline?.rows?.[0]?.label).toBe("Days 1–30 · Identity and rights");
+    expect(timeline?.rows?.[0]?.value).toMatch(/source-linked metadata log.*rights\/ownership checklist/i);
+    expect(timeline?.rows?.[1]?.label).toBe("Days 31–60 · Research and assets");
+    expect(timeline?.rows?.[1]?.value).toMatch(/five named playlist\/press targets/i);
+    expect(timeline?.rows?.[2]?.label).toBe("Days 61–90 · Go/no-go and follow-up");
+    expect(timeline?.rows?.[2]?.value).toMatch(/signed a go\/no-go decision/i);
+    expect(timeline?.rows?.[2]?.value).toMatch(/do not estimate streams, reach or revenue/i);
+  });
+});
+
 describe("canonical arrangement labels in the report adapter", () => {
   it("uses chronological Verse occurrence numbers and preserves supplied Chorus labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
