@@ -346,10 +346,15 @@ export function normalizeTransitions(values:unknown[],sections?:Array<Record<str
    const boundary=Number(section.startSeconds),nearest=sorted.reduce((best,item)=>Math.abs(Number(item.timestampSeconds)-boundary)<(best===null?Infinity:Math.abs(Number(best.timestampSeconds)-boundary))?item:best,null as Record<string,unknown>|null);
    const matched=nearest&&Math.abs(Number(nearest.timestampSeconds)-boundary)<=8?nearest:null;
    const fromLabel=String(sections[index]?.label??"Section"),toLabel=String(section.label??"Section");
-   return matched?{...matched,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
+   const humanReviewedBoundary=[sections[index],section].some(item=>String(item?.status??"").toUpperCase()==="HUMAN_REVIEWED");
+   const humanReviewProvenance=humanReviewedBoundary?{
+    ruleFired:"USER_LISTENING_REVIEW",evidenceRef:"user-review:terminal-sections",status:"HUMAN_REVIEWED",
+    reason:"The section roles and this boundary reflect human listening review; measured energy values remain separate signal evidence."
+   }:{};
+   return matched?{...matched,...humanReviewProvenance,id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel}
     :{id:"T"+(index+1),timestampSeconds:boundary,fromLabel,toLabel,
       reason:"Provisional section boundary; transition novelty was not separately persisted.",
-      ruleFired:"SECTION_BOUNDARY_DERIVED",status:"PROVISIONAL"};
+      ruleFired:"SECTION_BOUNDARY_DERIVED",status:"PROVISIONAL",...humanReviewProvenance};
   });
  }
  const result:Array<Record<string,unknown>>=[];
