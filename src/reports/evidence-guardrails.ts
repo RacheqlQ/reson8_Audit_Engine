@@ -180,6 +180,10 @@ function stripUnsupportedTechnicalClaims(
   const kept = sentences.flatMap((sentence) => {
    if (suppressLoudnessOptimisation && /\b(?:LUFS|loudness)\b/i.test(sentence)
      && /\b(?:optimis\w*|increas\w*|rais\w*|louder|target level|push the level)\b/i.test(sentence)) return [];
+   // Integrated loudness and loudness range do not establish spectral balance
+   // or compression behaviour across frequency bands.
+   if (/\b(?:integrated loudness|LUFS|loudness range|LRA)\b/i.test(sentence)
+     && /\b(?:balanced compression|compression across|frequency spectrum|frequency balance|spectral balance)\b/i.test(sentence)) return [];
    if (suppressBrightTimbre && /\bbright(?:ness)?\b/i.test(sentence)) return [];
    // The stored dynamicRangeDb field is an RMS-envelope proxy, not EBU LRA or mastering dynamic range.
    if (/\bdynamic range\b/i.test(sentence) && /\b\d+(?:\.\d+)?\s*dB\b/i.test(sentence)) {
