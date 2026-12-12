@@ -1761,7 +1761,8 @@ function normalizePlatformPublishingLanguage(value:string):string{
   .replace(/social-media manager to monitor engagement rates/gi,"social-media manager (appointment pending) to report attributable engagement");
 }
 export function buildPublishingRolesLine(input:AuditReportInput):string{
- return "Publishing roles: YouTube is the public destination for the official video, visualizer, lyric video and Shorts; YouTube Studio is the channel workspace for uploads, metadata, visibility, rights checks and analytics; YouTube for Artists provides artist-specific resources and Official Artist Channel guidance, while artist insights are accessed through YouTube Studio. Proposed owners: artist/manager for story and final-asset approval; video editor/content producer for asset production; campaign lead for scheduling, captions and reporting (appointment pending).";
+ const phase=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE"?"catalogue reactivation":"release launch";
+ return "Publishing roles for the "+phase+" plan: YouTube is the public destination for the official video, visualizer, lyric video and Shorts; YouTube Studio is the channel workspace for uploads, metadata, visibility, rights checks and analytics; YouTube for Artists provides artist-specific resources and Official Artist Channel guidance, while artist insights are accessed through YouTube Studio. Proposed owners: artist/manager for story and final-asset approval; video editor/content producer for asset production; campaign lead for scheduling, captions and reporting (appointment pending).";
 }
 export function buildPlaylistArchetypesLine(input:AuditReportInput):string{
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence));
@@ -2093,7 +2094,8 @@ export function buildDays130Plan(input:AuditReportInput):string{
  return "Identity and rights foundation: reconcile the Apple Music release record with audio-file tags, resolve the EP-versus-album version mapping, confirm master ownership and publishing splits, and complete the human listening review of the remaining provisional sections. The ending Final Chorus → Outro is already a user listening review, not a DSP result. Appoint a rights/metadata owner and campaign lead (appointments pending). Deliverables: source comparison sheet, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
 }
 export function buildDays3160Plan(input:AuditReportInput):string{
- return "Asset development and discovery preparation: producer/mastering engineer (appointment pending) checks the approved master against delivery specifications; artist/manager (appointment pending) approves the artist biography, EPK, press images and visual brief; video editor/content producer (appointment pending) prepares an official video or visualizer, lyric-led asset and three platform-sized short-form edits. Campaign lead (appointment pending) builds a named playlist/press shortlist with source, contact, fit rationale, eligibility and submission deadline. Deliverables: approved asset pack, metadata/rights checklist and sourced outreach shortlist. Exit when all assets and the shortlist are approved; playlist archetypes remain research directions, not secured targets.";
+ const phase=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE"?"catalogue-reactivation":"release-launch";
+ return "Asset development and discovery preparation for the "+phase+" plan: producer/mastering engineer (appointment pending) checks the approved master against delivery specifications; artist/manager (appointment pending) approves the artist biography, EPK, press images and visual brief; video editor/content producer (appointment pending) prepares an official video or visualizer, lyric-led asset and three platform-sized short-form edits. Campaign lead (appointment pending) builds a named playlist/press shortlist with source, contact, fit rationale, eligibility and submission deadline. Deliverables: approved asset pack, metadata/rights checklist and sourced outreach shortlist. Exit when all assets and the shortlist are approved; playlist archetypes remain research directions, not secured targets.";
 }
 
 export function buildReleaseFramingLine(input: AuditReportInput): string {
@@ -2109,7 +2111,6 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
   : "POST-RELEASE REVIEW — Confirm the recording version and release date against the distributor and DSP catalogue before setting the campaign baseline and curator follow-up schedule.";
 }
 export function buildDays6190Plan(input: AuditReportInput): string {
- const release=buildReleaseDateStatus(input);
  const marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE")
   return "Conditional launch and measurement: after master, rights, metadata and asset approvals, the campaign lead (appointment pending) submits eligible DSP pitches, schedules approved artist content and coordinates press/creator outreach; the distributor owner confirms delivery receipts. Capture submission dates, response status, published asset links and platform-native reporting windows. Exit: documented delivery, outreach log and a source-attributed first review; no stream, reach or conversion target is assumed.";
