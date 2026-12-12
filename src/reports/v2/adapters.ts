@@ -140,7 +140,7 @@ export function applyHumanReviewedArrangementCorrections(
       : finite(decision?.timeSeconds) ? decision.timeSeconds : null;
     if (!correctedLabel || timestamp === null
       || !["arrangement", "arrangement_section", "section", "song_structure"].includes(category)
-      || !["correct", "corrected", "override"].includes(action)) continue;
+      || !["confirm", "confirmed", "correct", "corrected", "override"].includes(action)) continue;
 
     let targetIndex = -1;
     let nearestStartDistance = Number.POSITIVE_INFINITY;
@@ -169,7 +169,9 @@ export function applyHumanReviewedArrangementCorrections(
       labelProvenance: "HUMAN_LISTENING_REVIEW",
       reason: [
         existingReason,
-        "Section role corrected by a timestamped human listening review; measured boundaries were retained.",
+        action==="confirm"||action==="confirmed"
+          ?"Section role confirmed by a timestamped human listening review; measured boundaries were retained."
+          :"Section role corrected by a timestamped human listening review; measured boundaries were retained.",
       ].filter(Boolean).join(" "),
     };
   }
