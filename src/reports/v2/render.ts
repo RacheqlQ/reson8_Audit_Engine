@@ -1809,7 +1809,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput, includeLan
   :"Sync suitability: review against the brief, lyrical context and usage before proposing a placement";
  const rightsSummary=rightsGates.length?completeCardCopy(rightsGates.join(" "),65)
   :"confirm master/composition ownership, splits and samples";
- const partnerLine=syncLine+" Rights: "+rightsSummary+"; partner fit: "+(partnerCriteria[0]??"qualify roster and terms")+".";
+ const partnerLine="Sync: "+(syncStatus==="BLOCKED"?"blocked pending A&R and rights review":"review brief, lyrics and usage")+"; rights: "+rightsSummary+".";
  const kpis=arr(strategy.kpis).map(value=>rec(value)).slice(0,4).map(item=>{
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
@@ -1819,7 +1819,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput, includeLan
   ...(includeLaneSummary?[commercialLaneSummary]:[]),
   "Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+".",
   territoryLine+" "+playlistLine,
-  partnerLine+" Measurement plan: "+(kpis.join("; ")||"establish provider, metric definition, territory and reporting period before setting performance targets")+". No stream, listener, revenue or conversion result is assumed.",
+  partnerLine+" Measurement plan: "+(kpis.join("; ")||"set provider, metric, territory and reporting period before targets")+". No performance result is assumed.",
  ];
  return lines.map(line=>readerFacingCopy(sanitizePublicReportLine(completeCardCopy(line,230)))).filter(Boolean);
 }
