@@ -992,3 +992,18 @@ html.ui-cursor-pressed .ui-cursor-ring {
     transform: none !important;
   }
 }
+
+.audit-node-artist {
+  overflow: hidden;
+  color: rgba(217, 255, 220, .68);
+  font-size: 7px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .audit-node-artist { font-size: 6px; }
+}
+@media (max-width: 520px) {
+  .audit-node-artist { font-size: 6px; }
+}
