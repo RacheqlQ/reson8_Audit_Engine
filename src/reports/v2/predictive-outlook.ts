@@ -292,7 +292,7 @@ function recommendationsBlock(
   return [
     ...generated,
     ...actions,
-  ].join("\\n");
+  ].join("\n");
 }
 
 export function buildPredictiveOutlookBlocks(input: {
