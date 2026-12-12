@@ -74,10 +74,11 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
     const start = Number(section.startSeconds ?? section.startSec ?? section.start);
     const end = Number(section.endSeconds ?? section.endSec ?? section.end);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || start >= PHILLO_REVIEW.startOfFinalChorus) return null;
-    if (end <= PHILLO_REVIEW.startOfFinalChorus) return { ...section };
+    if (end <= PHILLO_REVIEW.startOfFinalChorus) return { ...section, startSeconds: start, endSeconds: end };
     const wasFinalChorus = normalized(sectionLabel(section)) === "final chorus";
     return {
       ...section,
+      startSeconds: start,
       endSeconds: PHILLO_REVIEW.startOfFinalChorus,
       durationSec: PHILLO_REVIEW.startOfFinalChorus - start,
       ...(wasFinalChorus ? {
