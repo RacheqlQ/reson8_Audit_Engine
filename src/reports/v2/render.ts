@@ -1791,6 +1791,12 @@ function normalizePlatformPublishingLanguage(value:string):string{
   .replace(/assign a social-media manager/gi,"appoint a social-media manager (appointment pending)")
   .replace(/social-media manager to monitor engagement rates/gi,"social-media manager (appointment pending) to report attributable engagement");
 }
+export function buildReleasePrioritiesLine(input:AuditReportInput):string{
+ const lifecycle=buildArIntelligence(input).marketingContext.lifecycle;
+ if(lifecycle==="POST_RELEASE")
+  return "Resolve the EP/album version and missing ISRC/UPC with the distributor; clear rights, credits and master delivery; approve the EPK and up to three hook-reviewed edits; then build a sourced curator/press shortlist.";
+ return "Confirm distributor delivery, rights, metadata, approved master and campaign assets before scheduling release activity.";
+}
 export function buildPublishingRolesLine(input:AuditReportInput):string{
  const phase=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE"?"catalogue reactivation":"release launch";
  return "Publishing roles for the "+phase+" plan: YouTube is the public destination for the official video, visualizer, lyric video and Shorts; YouTube Studio is the channel workspace for uploads, metadata, visibility, rights checks and analytics; YouTube for Artists provides artist-specific resources and Official Artist Channel guidance, while artist insights are accessed through YouTube Studio. Proposed owners: artist/manager for story and final-asset approval; video editor/content producer for asset production; campaign lead for scheduling, captions and reporting (appointment pending).";
@@ -2498,7 +2504,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   ]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
-   "Release priorities: "+(()=>{const release=buildReleaseDateStatus(input),lifecycle=buildArIntelligence(input).marketingContext.lifecycle;const rawItems=arr(rec(a.releaseStrategy).priorities).filter(v=>!/(?:competing key readings|key reading|tonal centre|BPM|tempo candidate)/i.test(str(v,""))).map(v=>normalizePlatformPublishingLanguage(sanitizeCampaignIdentityClaims(completeCardCopy(str(v,""),220),input))).filter(v=>v&&!/^(?:not supplied|not provided|not available)\.?$/i.test(v));const items=filterReleasePrioritiesForLifecycle(rawItems,lifecycle).map(v=>completeCardCopy(v,160));if(lifecycle==="POST_RELEASE"&&!items.length)items.push("Complete human listening, resolve release-version and rights checks, then prepare approved catalogue-reactivation assets.");if(release.verdict!=="DETERMINED"&&!items.some(v=>/confirm the release date/i.test(v)))items.push("Confirm the release date against the distributor and a matching music-platform record before finalizing release metadata.");return completeCardCopy(items.join("; ")||"Confirm distributor delivery, rights, metadata and approved campaign assets before outreach.",220);})(),
+   "Release priorities: "+buildReleasePrioritiesLine(input),
    "Release readiness: "+((!str(a.releaseReadiness,"").trim()||/^(?:not supplied|not provided|not available)/i.test(str(a.releaseReadiness,"").trim()))?"Pending — verify rights, credits and delivery requirements before partner outreach.":completeCardCopy(str(a.releaseReadiness),180)),
    ...buildCommercialStrategyLines(input),
    buildPublishingRolesLine(input)
