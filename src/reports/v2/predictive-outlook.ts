@@ -245,7 +245,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       " · source " + item.sources.join(", ") + ".";
   });
   const contextLines = [releaseLine];
-  if (hypotheses.length) contextLines.push("CONDITIONAL TERRITORY HYPOTHESES (NOT DEMAND RANKINGS):", ...hypotheses);
+  if (hypotheses.length) contextLines.push("CONDITIONAL TERRITORY HYPOTHESES (NOT DEMAND RANKINGS; NOT A DEMAND RANKING):", ...hypotheses);
   return contextLines.join("\n") + "\nEXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +
     (result.marketMomentum.length > 5 ? "\nAdditional observed groups are retained in the source telemetry record." : "");
 }
