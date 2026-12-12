@@ -1496,6 +1496,7 @@ describe("v2 evidence-led commercial strategy separation", () => {
 describe("commercial strategy fallback", () => {
   it("omits the repeated commercial lane line when Page 6 already renders its lane constellation", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.marketPlacement = { commercialStrategy: { marketVerdict: "PROPOSED", releaseLifecycle: "POST_RELEASE", releaseDateVerdict: "UNDETERMINED", primaryLane: { label: "Afro Soul" }, artistMarketPositioning: { status: "proposed", statement: "Build the proposition from the artist story and repertoire.", audienceSegments: [] }, syncFit: { status: "REVIEW_REQUIRED" }, catalogueAndRightsGates: [], partnerFitCriteria: [], kpis: [] } };
     const lines = buildCommercialStrategyLines(input, false);
     expect(lines).toHaveLength(4);
     expect(lines.join(" ")).not.toMatch(/Creative lane to research:/i);
