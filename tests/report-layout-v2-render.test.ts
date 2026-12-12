@@ -636,7 +636,7 @@ describe("canonical arrangement evidence precedence", () => {
     const proposal = reportV2Render.buildProposedArrangement(input);
     expect(guidance).toContain("Section 1, Section 2");
     expect(guidance).not.toContain("Verse 4");
-    expect(proposal.segments).toEqual([]);
+    expect(proposal.segments.map(segment => segment.label)).toEqual(["Section 1", "Section 2"]);
     expect(proposal.summary).not.toContain("Verse 4");
   });
 });
