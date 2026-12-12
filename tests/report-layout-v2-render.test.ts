@@ -1009,6 +1009,17 @@ function philloWithHumanReviewedOutro() {
   const end = 192.0370068027211;
   input.evidence = {
     ...input.evidence,
+    album: "Hole-Hearted - EP",
+    sourceProviders: ["apple_music", "id3"],
+    fieldProvenance: { ...input.evidence.fieldProvenance, album: "apple_music" },
+    metadataSources: [
+      { provider: "apple_music", album: "Hole-Hearted - EP" },
+      { provider: "id3", album: "Hole-Hearted" },
+    ],
+    reconciliation: {
+      ...input.evidence.reconciliation,
+      releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+    },
     humanListeningReview: {
       reviewer: "human_listener",
       revision: 1,
