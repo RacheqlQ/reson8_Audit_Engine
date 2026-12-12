@@ -916,7 +916,29 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   section.recommendation=recommendation;
   if(recommendation)recommendations.push(section.label+": "+recommendation);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
+ const hasEvidenceLedAdjustment=proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
+ let editorialRoleContourApplied=false;
+ // If measured master energy and a valid role-labelled arrangement exist but
+ // none of the narrow intervention rules fires, retain a visible editorial
+ // target. This is a small role-shaped design envelope around measured section
+ // means, not a claim that these changes were measured in the uploaded audio.
+ if(originalAvailable&&proposedSections.length>=2&&!hasEvidenceLedAdjustment){
+  const roleEnvelope:Record<string,number>={
+   Intro:-.08,Verse:-.08,"Pre-Chorus":.06,Chorus:.14,
+   "Final Chorus":.20,Bridge:-.12,Breakdown:-.14,Outro:-.18
+  };
+  for(const section of proposedSections){
+   const role=roleFor(section.label),adjustment=roleEnvelope[role];
+   if(!finite(adjustment))continue;
+   section.adjustment=adjustment;
+   section.energy=Math.max(0,Math.min(5,section.measuredEnergy+adjustment));
+   section.ruleFired="EDITORIAL_ROLE_ENVELOPE";
+  }
+  editorialRoleContourApplied=proposedSections.some(section=>section.ruleFired==="EDITORIAL_ROLE_ENVELOPE"&&Math.abs(section.adjustment)>=.04);
+ }
+ const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&(
+  hasEvidenceLedAdjustment||editorialRoleContourApplied
+ );
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -951,7 +973,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a separate editorial target informed by measured section levels and recognized section roles"+(exactReference?" plus role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(editorialRoleContourApplied?"The violet line uses a modest role-shaped editorial envelope around measured section means (setup and verses restrained, chorus lift, bridge contrast and outro resolution); its offsets are creative targets, not measured changes. ": "")+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
