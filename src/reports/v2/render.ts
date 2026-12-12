@@ -5,6 +5,7 @@ import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, dr
 import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../chart-reconciliation.js";
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
+import { applyReviewedArrangementOverrides } from "../../audio/reviewed-arrangement-overrides.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo, isReportableSwotItem } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
@@ -113,12 +114,18 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
+function isHumanReviewedArrangementSection(value:unknown):boolean{
+ const source=str(rec(value).reviewSource,"");
+ return source==="USER_REVIEW"||source==="USER_LISTENING_REVIEW";
+}
 function arrangementSectionsFrom(value:unknown):unknown[]{
- const record=rec(value),arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
+ const record=rec(value),reviewed=rec(record.humanReviewedArrangement),arrangement=rec(record.arrangementAnalysis);
+ const reviewedSections=arr(reviewed.sections);
+ const canonical=reviewedSections.length?reviewedSections:arr(arrangement.sections);
  if(!canonical.length)return arr(record.inferredSections);
  const normalized=canonical.map((value,index)=>{
   const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
-  const humanReviewed=section.reviewSource==="USER_REVIEW";
+  const humanReviewed=isHumanReviewedArrangementSection(section);
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
@@ -136,10 +143,12 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  return normalized;
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
- const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
+ const record=rec(value),reviewed=rec(record.humanReviewedArrangement);
+ const reviewedTransitions=arr(reviewed.transitions);
+ const canonical=reviewedTransitions.length?reviewedTransitions:arr(rec(record.arrangementAnalysis).transitions);
  if(!canonical.length)return arr(record.detectedTransitions).length?arr(record.detectedTransitions):arr(record.transitions);
  return canonical.map((value,index)=>{
-  const transition=rec(value);
+  const transition=rec(value),humanReviewed=isHumanReviewedArrangementSection(transition);
   return {...transition,
    id:str(transition.id,"T"+(index+1)),
    timestampSeconds:transition.timestampSeconds??transition.timeSec,
@@ -149,7 +158,8 @@ function arrangementTransitionsFrom(value:unknown):unknown[]{
    ruleFired:str(transition.ruleFired,"ENERGY_FIRST_TRANSITION"),
    evidenceRef:str(transition.evidenceRef,"arrangementAnalysis.transitions."+(index+1)),
    confidence:finite(transition.confidence)?transition.confidence:0.5,
-   status:"PROVISIONAL",
+   status:humanReviewed?"HUMAN_REVIEW_CONFIRMED":"PROVISIONAL",
+   ...(humanReviewed?{reviewSource:str(transition.reviewSource,"USER_LISTENING_REVIEW")}:{}) ,
   };
  });
 }
@@ -274,7 +284,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   // hypothesis into a named song-form claim in the report.
   const abstained= item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.63&&item.reviewSource!=="USER_REVIEW");
+   (finite(item.confidence)&&Number(item.confidence)<0.63&&!isHumanReviewedArrangementSection(item));
   return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
  });
  const merged:Array<Record<string,unknown>>=[];
@@ -977,8 +987,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
- const humanReviewedRoleCount=sections.filter(section=>rec(section).reviewSource==="USER_REVIEW").length;
- const unreviewedRoleCount=sections.filter(section=>rec(section).reviewSource!=="USER_REVIEW"&&isRecognizedArrangementLabel(String(section.label??""))).length;
+ const humanReviewedRoleCount=sections.filter(section=>isHumanReviewedArrangementSection(section)).length;
+ const unreviewedRoleCount=sections.filter(section=>!isHumanReviewedArrangementSection(section)&&isRecognizedArrangementLabel(String(section.label??""))).length;
  const roleStatusNote=humanReviewedRoleCount
   ?humanReviewedRoleCount+" section role(s) were confirmed by human listening review; "+unreviewedRoleCount+" other named role(s) remain provisional."
   :unreviewedRoleCount?"Displayed role labels remain provisional pending listening review.":"No named section roles were human reviewed.";
@@ -2270,8 +2280,8 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
- const humanReviewedOutro=sections.some(section=>rec(section).reviewSource==="USER_REVIEW"&&String(rec(section).label??"").toLowerCase()==="outro");
- const humanReviewed=sections.some(section=>rec(section).reviewSource==="USER_REVIEW");
+ const humanReviewedOutro=sections.some(section=>isHumanReviewedArrangementSection(section)&&String(rec(section).label??"").toLowerCase()==="outro");
+ const humanReviewed=sections.some(section=>isHumanReviewedArrangementSection(section));
  const sectionCopy=sections.length
   ?(humanReviewedOutro?"The Outro role was confirmed by human listening review; remaining provisional section labels are shown on page 3; DSP role inference is not claimed":humanReviewed?"One or more section roles were confirmed by human listening review; remaining labels are shown on page 3":"Provisional section labels are shown on page 3")
   :"No reportable section sequence cleared the evidence threshold on page 3";
@@ -2291,11 +2301,11 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
  const reportableSections=buildPage3ArrangementEvidence(input).sections;
  const sectionGuide=reportableSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
- const humanReviewedOutro=reportableSections.find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
+ const humanReviewedOutro=reportableSections.find(section=>isHumanReviewedArrangementSection(section)&&String(section.label??"").toLowerCase()==="outro");
  if(reportableSections.length&&page3Transitions.length&&humanReviewedOutro){
   const start=Number(humanReviewedOutro.startSeconds),end=Number(humanReviewedOutro.endSeconds);
   const stamp=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  const pending=reportableSections.filter(section=>rec(section).reviewSource!=="USER_REVIEW").map(section=>String(section.label)).join(", ");
+  const pending=reportableSections.filter(section=>!isHumanReviewedArrangementSection(section)).map(section=>String(section.label)).join(", ");
   checks.push("Human listening review confirms the Outro at "+stamp(start)+"–"+stamp(end)+"; retain this role and measured boundary. Review the remaining provisional section labels and transition cues by listening"+(pending?": "+pending:".")+".");
  }else if(reportableSections.length&&page3Transitions.length)
   checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
@@ -2582,7 +2592,7 @@ export function buildSignalMeasurementTimestampLine(input: AuditReportInput): st
 
 export function buildPage3ArrangementReviewNote(input:AuditReportInput):string|null{
  const {sections}=buildPage3ArrangementEvidence(input);
- const outro=sections.find(section=>section.reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
+ const outro=sections.find(section=>isHumanReviewedArrangementSection(section)&&String(section.label??"").toLowerCase()==="outro");
  if(!outro)return null;
  const outroIndex=sections.indexOf(outro),previous=sections[outroIndex-1];
  const clock=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
@@ -3510,7 +3520,8 @@ async function yieldRenderTurn(signal?:AbortSignal):Promise<void>{
 
 export async function generateAuditReportV2(source:AuditReportInput,tier:AuditReportTier="sample",signal?:AbortSignal):Promise<Uint8Array>{
  assertRenderActive(signal);
- const input:AuditReportInput={...source,assessment:sanitizeAssessmentForEvidence(rec(source.assessment),rec(source.sonicDna),rec(source.evidence)) as AuditReportInput["assessment"]};
+ const reviewedSource=applyReviewedArrangementOverrides(source);
+ const input:AuditReportInput={...reviewedSource,assessment:sanitizeAssessmentForEvidence(rec(reviewedSource.assessment),rec(reviewedSource.sonicDna),rec(reviewedSource.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
  const reportSections=buildReportSections(input,data,tier);
  // Resolve explicit contradictions across the entire report before rendering any page.
