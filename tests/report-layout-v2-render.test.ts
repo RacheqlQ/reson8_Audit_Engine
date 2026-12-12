@@ -1141,6 +1141,14 @@ describe("v2 decision and date framing", () => {
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
 
+
+  it("attributes the cover release date to its single provider without claiming a second-source match", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Apple Music lists the release date as 2025-08-24");
+    expect(summary).toContain("an independent second-source match is not established");
+    expect(summary).not.toMatch(/Release date:\\s*2025-08-24/i);
+  });
   it("holds the cover recommendation when the identity ledger still has an album conflict", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence.dspLink = "https://open.spotify.com/track/phillo-identity-gate";
