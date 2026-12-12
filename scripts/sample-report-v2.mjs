@@ -8,12 +8,20 @@ import { fullAudioFixture, metadataOnlyFixture } from "./fixtures/sample-report-
 
 function assertNoTextOverlaps(pdfPath,pageNumber){
  const html=execFileSync("pdftotext",["-f",String(pageNumber),"-l",String(pageNumber),"-bbox",pdfPath,"-"],{encoding:"utf8"});
+ const page=html.match(/<page width="([\d.]+)" height="([\d.]+)">/);
+ if(!page)throw new Error("Page "+pageNumber+" has no readable PDF text geometry.");
+ const pageWidth=Number(page[1]),pageHeight=Number(page[2]);
  const words=[...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)]
   .map(match=>({x1:Number(match[1]),y1:Number(match[2]),x2:Number(match[3]),y2:Number(match[4]),text:match[5]}));
+ for(const word of words){
+  if(word.x1<0||word.y1<0||word.x2>pageWidth+.5||word.y2>pageHeight+.5)
+   throw new Error("Page "+pageNumber+" has text outside the page bounds: "+word.text);
+ }
  for(let i=0;i<words.length;i++)for(let j=i+1;j<words.length;j++){
   const a=words[i],b=words[j];
-  if(Math.abs((a.y1+a.y2)/2-(b.y1+b.y2)/2)>3.5)continue;
-  if(Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)>.5)throw new Error("Page "+pageNumber+" overlapping text boxes: "+a.text+" / "+b.text);
+  const overlapX=Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1);
+  const overlapY=Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1);
+  if(overlapX>.5&&overlapY>1)throw new Error("Page "+pageNumber+" overlapping text boxes: "+a.text+" / "+b.text);
  }
 }
 const out=new URL("../artifacts/",import.meta.url);
