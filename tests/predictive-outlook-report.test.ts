@@ -18,6 +18,9 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[1]?.value).toContain("TELEMETRY REQUIRED");
     expect(blocks[2]?.value).toContain("UNAVAILABLE");
     expect(blocks[2]?.value).toContain("validated forecasting model");
+    expect(blocks[3]?.value).toContain("PLAYLIST PITCHING");
+    expect(blocks[3]?.value).toContain("ARTIST / GENRE POSITIONING");
+    expect(blocks[3]?.value).toContain("MUSIC VIDEO / SHORT FORM");
     expect(blocks.map((block) => block.value).join(" ")).not.toMatch(/breakout probability:\s*\d/i);
   });
 

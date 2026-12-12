@@ -221,10 +221,10 @@ function recommendationsBlock(result: ReturnType<typeof buildPredictiveTrendResu
     item.title + ": " + item.recommendation
   );
   const actions = [
-    "ARTIST POSITIONING: retain a clear artist-approved identity; treat any sonic pocket as a creative reference until human A&R review and catalogue context agree.",
+    "ARTIST / GENRE POSITIONING: retain the artist-approved primary identity; test adjacent crossover language only after human A&R listening and catalogue review.",
     "PLAYLIST PITCHING: research eligible playlist archetypes and current submission criteria only after recording identity, release timing, rights and genre are supported; no placement, contact or target is asserted.",
     "PRESS KIT: prepare an artist-approved biography, track synopsis, credits, contact details, cleared artwork and verified DSP links; leave unavailable fields blank.",
-    "VISUALS / SHORT FORM: develop a rights-cleared performance-led visual direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.",
+    "VISUAL IDENTITY / MUSIC VIDEO / SHORT FORM: develop a rights-cleared visual treatment and performance-led music-video direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.",
     "REGIONAL MARKETING / ROLLOUT: do not rank territories or allocate regional spend without comparable telemetry. Use the existing 30 / 60 / 90-day plan with documented go / hold gates."
   ];
   return [
