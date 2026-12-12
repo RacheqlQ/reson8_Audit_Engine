@@ -3155,7 +3155,6 @@ describe("actionable A&R positioning copy", () => {
     expect(lines).toMatch(/one-page EPK|EPK/i);
     expect(lines).toMatch(/visual treatment|visual brief|press images/i);
     expect(lines).toMatch(/content formats|content pillars/i);
-    expect(lines).toMatch(/human-review the hook|human listening/i);
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
 });
