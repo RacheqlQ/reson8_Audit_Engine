@@ -206,6 +206,47 @@ describe("calculateRegionalMarketMomentum", () => {
 });
 
 describe("buildPredictiveTrendResult", () => {
+  it("ranks a regional A&R opportunity only when sonic fit and sustained market growth both exist", () => {
+    const result = buildPredictiveTrendResult({
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      audioFeatures: { tempoBpm: 104, rhythmicDensity: 0.72, spectralCentroidHz: 2400 },
+      regionalProfiles: [profile],
+      marketObservations: [observation(100, 0), observation(120, 1), observation(180, 2)],
+    });
+    expect(result.regionalOpportunities[0]).toMatchObject({
+      rank: 1,
+      pocketId: profile.id,
+      territory: "Nigeria",
+      city: "Lagos",
+      sonicAlignmentScore: 100,
+      growthRate: 0.5,
+      persistentGrowth: true,
+    });
+    expect(result.aAndRRecommendations.some((item) => item.category === "REGIONAL_TEST")).toBe(true);
+    expect(result.breakoutForecastStatus).toBe("UNSCORED");
+  });
+
+  it("identifies cross-border research only when the same pocket has observed momentum in two territories", () => {
+    const ukProfile = { ...profile, territory: "UK" };
+    const ukObservations = [observation(100, 0), observation(120, 1), observation(180, 2)]
+      .map((item) => ({ ...item, territory: "UK", city: "London", source: "uk_user_csv" }));
+    const result = buildPredictiveTrendResult({
+      generatedAt: "2026-12-12T12:00:00.000Z",
+      audioFeatures: { tempoBpm: 104, rhythmicDensity: 0.72, spectralCentroidHz: 2400 },
+      regionalProfiles: [profile, ukProfile],
+      marketObservations: [
+        observation(100, 0), observation(120, 1), observation(180, 2),
+        ...ukObservations,
+      ],
+    });
+    expect(result.crossBorderOpportunities[0]).toMatchObject({
+      pocketId: profile.id,
+      territories: ["Nigeria", "UK"],
+      status: "PROPOSED",
+    });
+    expect(result.aAndRRecommendations.some((item) => item.category === "CROSS_BORDER_RESEARCH")).toBe(true);
+  });
+
   it("keeps sonic alignment, market momentum and breakout forecasts separate", () => {
     const result = buildPredictiveTrendResult({
       generatedAt: "2026-12-12T12:00:00.000Z",
@@ -217,6 +258,8 @@ describe("buildPredictiveTrendResult", () => {
     expect(result.sonicPocketFit[0]?.status).toBe("PROVISIONAL");
     expect(result.marketMomentum).toEqual([]);
     expect(result.breakoutForecasts).toEqual([]);
+    expect(result.regionalOpportunities).toEqual([]);
+    expect(result.aAndRRecommendations.some((item) => item.category === "MARKET_DATA_COLLECTION")).toBe(true);
     expect(result.breakoutForecastStatus).toBe("UNSCORED");
     expect(result.evidenceLimitations).toContain("No regional market telemetry was supplied.");
     expect(result.evidenceLimitations).toContain("No validated breakout forecasting model is configured.");
