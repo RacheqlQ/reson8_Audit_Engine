@@ -1619,8 +1619,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    if(hasUsableArrangementSequence(sections)&&recognizedCount){
     const unclassified=sections.length-recognizedCount;
     const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
-    answer="INFERRED - PROVISIONAL LABELS: Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):humanReviewedEnding?"The terminal roles Final Chorus and Outro reflect user listening review, not DSP classification. ":"")+answer;
-   }else answer="INFERRED - PROVISIONAL LABELS: No provisional macro arrangement blocks are available. "+answer;
+    answer="Arrangement guide: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):humanReviewedEnding?"Ending roles Final Chorus and Outro reflect user listening review; other labels remain provisional.":"Section labels remain provisional; confirm by listening.");
+   }else answer="Arrangement guide: no reportable macro sequence is available; complete a human listening review.";
+
   }
   if(index===3){
    const genre=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
