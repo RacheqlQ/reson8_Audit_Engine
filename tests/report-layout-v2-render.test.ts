@@ -1,8 +1,8 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -125,6 +125,13 @@ describe("Page 3 arrangement evidence gate", () => {
 });
 
 describe("Page 3 timestamp and transition ledger formatting", () => {
+  it("separates Page 3 chart notes from the vocal legend and from each other", () => {
+    const layout = snapshotPage3ChartNotesLayout(300);
+    expect(layout.headingY).toBeLessThan(300 - 8);
+    expect(layout.firstNoteY).toBeLessThan(layout.headingY - 5);
+    expect(layout.secondNoteY).toBeLessThan(layout.firstNoteY - 5);
+  });
+
   it("formats every timeline timestamp as mm:ss", () => {
     expect(formatSnapshotTime(2)).toBe("0:02");
     expect(formatSnapshotTime(62)).toBe("1:02");
@@ -328,7 +335,7 @@ describe("Page 8 dual energy contour model", () => {
     };
     const lines = buildSwotSmartLines(input).join(" ");
     expect(lines).not.toMatch(/vocal feature detection|96\.3%|limited vocal-band activity/i);
-    expect(buildVocalCadenceSummaryLine(input)).toContain("96.3%");
+    expect(buildVocalCadenceSummaryLine(input)).toContain(`${buildVocalActivityCoveragePct(input)?.toFixed(1)}%`);
   });
 
   it("explains why raw vocal intervals and section-clipped timeline spans can have different counts", () => {
@@ -343,7 +350,7 @@ describe("Page 8 dual energy contour model", () => {
         { label: "Chorus 1", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
       ],
     };
-    expect(buildVocalCadenceSummaryLine(input)).not.toMatch(/spans clipped|display count|raw interval count/i);
+    expect(buildVocalCadenceSummaryLine(input)).toMatch(/Page 3.*section boundaries.*span count can differ/i);
   });
 
   it("filters out-of-scope metadata and commercial items from the written SWOT", () => {
@@ -629,7 +636,7 @@ describe("canonical arrangement evidence precedence", () => {
     const proposal = reportV2Render.buildProposedArrangement(input);
     expect(guidance).toContain("Section 1, Section 2");
     expect(guidance).not.toContain("Verse 4");
-    expect(proposal.segments).toEqual([]);
+    expect(proposal.segments.map(segment => segment.label)).toEqual(["Section 1", "Section 2"]);
     expect(proposal.summary).not.toContain("Verse 4");
   });
 });
@@ -2144,7 +2151,7 @@ describe("PDF chart reconciliation uses public reportable strength and risk item
       vocalPresencePct: 90.1,
     };
     expect(reportV2Render.buildStrengthRiskSummary(input).risks).toEqual([]);
-    expect(buildVocalCadenceSummaryLine(input)).toContain("90.1%");
+    expect(buildVocalCadenceSummaryLine(input)).toContain(`${buildVocalActivityCoveragePct(input)?.toFixed(1)}%`);
   });
 });
 
@@ -2875,5 +2882,355 @@ describe("Human Nature A&R report regressions", () => {
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.map(section => section.label)).toEqual(["Intro", "Verse 1", "Chorus 1"]);
     expect(adapted.structure?.map(section => [section.startSeconds, section.endSeconds])).toEqual([[0, 14], [14, 48], [48, 68]]);
+  });
+});
+
+
+
+describe("reader-facing candidate tempo display", () => {
+  it("formats low-confidence tempo candidates consistently without the awkward candidate-tempo phrase", () => {
+    expect(formatTempoDisplayLabel("100 BPM candidate tempo")).toBe("100 BPM (candidate)");
+    expect(formatTempoDisplayLabel("93 BPM · review pulse")).toBe("93 BPM · review pulse");
+  });
+});
+
+describe("cover and identity-source consistency regressions", () => {
+  it("does not repeat a provisional key in the executive summary or describe a candidate tempo awkwardly", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      bpm: 100,
+      tempoConfidence: 0.32,
+      harmonicFeatures: {
+        ...(input.sonicDna.harmonicFeatures ?? {}),
+        tonalResolution: {
+          status: "PROVISIONAL",
+          tonic: "F#",
+          mode: "major",
+          windowAgreement: 0.38,
+        },
+      },
+      loudnessLufs: -11.4,
+    };
+    input.tonalResolution = input.sonicDna.harmonicFeatures.tonalResolution;
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toContain("Provisional song key: F# major.");
+    expect(summary).toContain("Key-window agreement: 38%.");
+    expect(summary).toContain("100 BPM (candidate)");
+    expect(summary).not.toMatch(/key reading provisional F# major/i);
+    expect(summary).not.toContain("candidate tempo");
+  });
+
+  it("does not attribute a conflicting album value to only one source when several sources were checked", () => {
+    const input = {
+      evidence: {
+        album: "Hole-Hearted - EP",
+        metadataSourcesChecked: ["apple_music", "id3"],
+        fieldProvenance: { album: "apple_music" },
+        reconciliation: {
+          conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    expect(buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.source)
+      .toBe("Multiple sources checked");
+  });
+});
+
+describe("full-report cross-page consistency regressions", () => {
+  it("uses the same nearest-second boundary labels as the section guide", () => {
+    expect(formatArrangementTimelineTime(17.5)).toBe("0:18");
+    expect(formatArrangementTimelineTime(56.98)).toBe("0:57");
+  });
+
+
+  it("requires identity, release, rights, genre and human-listening evidence before post-release activation", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.generatedAt = "2026-11-09T00:00:00.000Z";
+    input.evidence.dspLink = "https://open.spotify.com/track/post-release-ready-fixture";
+    input.evidence.isrc = "USFIX2600001";
+    input.evidence.catalogSources = [{ status: "recognized", platform: "Apple Music" }];
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
+    input.evidence.reconciliation = {
+      reconciledFields: ["isrc", "genre", "releaseDate"],
+      conflicts: [],
+      releaseContextDifferences: [],
+    };
+    input.evidence.rightsClearanceVerified = true;
+    input.evidence.deliveryConfirmed = true;
+    input.evidence.releaseStatusVerified = true;
+    input.evidence.masterApprovalVerified = true;
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener",
+      overallNotes: "Full master reviewed and hook timestamps confirmed.",
+      decisions: [{ timeSeconds: 32, category: "hook", decision: "approved" }],
+    };
+    expect(isPostReleaseCampaignReady(input)).toBe(true);
+    input.evidence.rightsClearanceVerified = false;
+    expect(isPostReleaseCampaignReady(input)).toBe(false);
+  });
+
+  it("does not treat a reconciled-field flag as a valid recording identifier", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/missing-isrc-fixture";
+    input.evidence.isrc = "";
+    input.evidence.catalogSources = [{ status: "recognized", platform: "Apple Music" }];
+    input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
+    input.evidence.reconciliation = {
+      reconciledFields: ["isrc", "genre", "releaseDate"],
+      conflicts: [],
+      releaseContextDifferences: [],
+    };
+    input.evidence.rightsClearanceVerified = true;
+    input.evidence.deliveryConfirmed = true;
+    input.evidence.releaseStatusVerified = true;
+    input.evidence.masterApprovalVerified = true;
+    input.evidence.humanListeningReview = {
+      reviewer: "human_listener",
+      overallNotes: "Full master reviewed and hook timestamps confirmed.",
+      decisions: [{ timeSeconds: 32, category: "hook", decision: "approved" }],
+    };
+    expect(isPostReleaseCampaignReady(input)).toBe(false);
+    expect(buildMusicBrainzLookupNote(input)).toMatch(/not attempted because no valid recording code \(ISRC\)/i);
+  });
+
+  it("reports actual Last.fm tags only when a qualitative result is present", () => {
+    const withTags = buildDiscoveryContextLine({
+      evidence: {
+        externalResearch: {
+          items: [{
+            source: "lastfm",
+            use: "context_only",
+            summary: "Community-applied track tags: afro soul, alternative R&B",
+            retrievedAt: "2026-12-11T23:00:00.000Z",
+          }],
+          limitations: [],
+        },
+      },
+    } as any);
+    expect(withTags).toContain("afro soul, alternative R&B");
+    expect(withTags).toMatch(/qualitative discovery context only/i);
+    expect(withTags).not.toContain("streams, listeners or commercial performance are established");
+
+    const withoutTags = buildDiscoveryContextLine({
+      evidence: {
+        externalResearch: {
+          items: [],
+          limitations: ["Last.fm track context was unavailable for this audit."],
+        },
+      },
+    } as any);
+    expect(withoutTags).toContain("No Last.fm community-tag result is included");
+    expect(withoutTags).toContain("not evidence of streams, listeners or commercial performance");
+  });
+
+  it("uses the same winning transition path in narrative summaries and chart markers", () => {
+    const transitions = [
+      { id: "T1", carriesEnergyToEnd: true },
+      { id: "T2", carriesEnergyToEnd: true },
+      { id: "T3", carriesEnergyToEnd: true },
+      { id: "T4", carriesEnergyToEnd: true },
+      { id: "T5", carriesEnergyToEnd: true },
+    ] as any;
+    expect(getTransitionContinuitySummaryIds({ transitions, winningPath: ["T1", "T2", "T5"] } as any))
+      .toEqual(["T1", "T2", "T5"]);
+  });
+
+  it("removes historical release-day and pre-release instructions from post-release priorities", () => {
+    const priorities = [
+      "Upload high-resolution artwork at least two weeks before 2025-08-24",
+      "On release day, activate platform editorial tools and send the press kit",
+      "After identity and rights checks, prepare a source-checked catalogue reactivation pack",
+    ];
+    expect(filterReleasePrioritiesForLifecycle(priorities, "POST_RELEASE"))
+      .toEqual(["After identity and rights checks, prepare a source-checked catalogue reactivation pack"]);
+  });
+
+
+  it("uses canonical vocal-band coverage consistently instead of a conflicting legacy percentage", () => {
+    const input = {
+      sonicDna: {
+        vocalArrangementAnalysis: {
+          arrangementAnalysis: {
+            status: "INFERRED_PROVISIONAL",
+            vocalSummary: { coverageRatio: 0.994, intervals: [], medianRegisterHz: 178.7 },
+          },
+        },
+      },
+      vocalAndSectionPageData: { vocalPresencePct: 98.6 },
+    } as any;
+    expect(buildVocalActivityCoveragePct(input)).toBe(99.4);
+  });
+
+  it("uses canonical arrangement occurrence labels in human-listening instructions instead of generic sections", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.vocalAndSectionPageData = undefined;
+    input.sonicDna.vocalArrangementAnalysis = {
+      arrangementAnalysis: {
+        status: "PROVISIONAL",
+        sections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Verse 3", startSeconds: 12, endSeconds: 36, ...testSectionEvidence },
+          { label: "Hook", startSeconds: 36, endSeconds: 52, ...testSectionEvidence },
+        ],
+        transitions: [{ id: "T1", timeSeconds: 12, ...testTransitionEvidence }],
+      },
+    };
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("Verse 1");
+    expect(checks).not.toMatch(/Intro, Verse, Chorus, Bridge and Outro/i);
+  });
+
+  it("keeps Days 31-60 in research and preparation when post-release approval gates remain open", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/post-release-gate-fixture";
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+    };
+    input.assessment.executionPlan = {
+      ...(input.assessment.executionPlan ?? {}),
+      days60: "Run a focused post-release positioning test and activate creator cutdowns.",
+    };
+    const plan = buildDays3160Plan(input);
+    expect(plan).toMatch(/hold|research|preparation/i);
+    expect(plan).not.toMatch(/activate creator cutdowns|run a focused post-release positioning test/i);
+  });
+});
+
+
+describe("uploaded-master arrangement and energy report regressions", () => {
+  it("retains measured neutral section boundaries on Page 3 when semantic song-form labels abstain", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, fixture: false, masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } };
+    input.sonicDna = { ...input.sonicDna, provenance: "uploaded_audio_master" };
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Section 1", startSeconds: 0, endSeconds: 48, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 2", startSeconds: 48, endSeconds: 96, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 3", startSeconds: 96, endSeconds: 144, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 4", startSeconds: 144, endSeconds: 192, provisional: true, status: "ABSTAINED", abstained: true },
+      ],
+      detectedTransitions: [
+        { id: "T1", timestampSeconds: 48, fromLabel: "Section 1", toLabel: "Section 2", reason: "Measured energy/novelty boundary" },
+        { id: "T2", timestampSeconds: 96, fromLabel: "Section 2", toLabel: "Section 3", reason: "Measured energy/novelty boundary" },
+      ],
+    };
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/Section 1, Section 2, Section 3, Section 4/);
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/neutral label|unclassified/i);
+  });
+
+  it("plots a persisted measured whole-master energy envelope when the explicit marker is absent but audio provenance is present", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, fixture: false, masterAudio: undefined };
+    input.vocalAndSectionPageData = {};
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis, energyOverTime: [] },
+      vocalFeatures: { ...input.sonicDna.vocalFeatures, energyOverTime: [] },
+      provenance: "uploaded_audio_master",
+      durationSeconds: 192.048,
+      sampleRate: 48000,
+      channels: 2,
+      energyOverTime: Array.from({ length: 24 }, (_, index) => ({
+        timeSeconds: index * 8 + 4,
+        value: -24 + Math.sin(index / 3) * 4,
+      })),
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.original.points.length).toBeGreaterThan(4);
+    expect(model.diagnostics.sourceField).toBe("sonicDna.energyOverTime");
+  });
+});
+
+
+describe("actionable A&R positioning copy", () => {
+  it("puts practical EPK, visual and content deliverables before unsupported market claims", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.fixture = false;
+    const lines = buildMarketStrategyAnswerLines(input).join(" ");
+    expect(lines).toMatch(/one-page EPK|EPK/i);
+    expect(lines).toMatch(/visual treatment|visual brief|press images/i);
+    expect(lines).toMatch(/content formats|content pillars/i);
+    expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
+  });
+});
+
+
+describe("Page 10 arrangement reference consistency", () => {
+  it("does not claim section labels or transition cues appear on Page 3 when the arrangement sequence abstains", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          status: "UNAVAILABLE",
+          sections: [],
+          transitions: [],
+          vocalSummary: { intervals: [], coverageRatio: null },
+        },
+      },
+    };
+    const line = reportV2Render.buildArrangementReferenceLine(input);
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(line).toMatch(/no reportable section sequence/i);
+    expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
+    expect(line).not.toMatch(/transition cues are shown on page 3/i);
+    expect(checks).not.toMatch(/Confirm, revise or reject these section labels against the recording: Section 1, Section 2/i);
+    expect(checks).toMatch(/map the arrangement by listening|no reportable section sequence/i);
+  });
+
+  it("describes section labels and transition cues only when those records are present", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          sections: [
+            { id: "S1", displayLabel: "Section 1", startSeconds: 0, endSeconds: 20 },
+            { id: "S2", displayLabel: "Section 2", startSeconds: 20, endSeconds: 40 },
+          ],
+          transitions: [
+            { id: "T1", timestampSeconds: 20, fromLabel: "Section 1", toLabel: "Section 2" },
+          ],
+          vocalSummary: { intervals: [], coverageRatio: 0 },
+        },
+      },
+    };
+    const line = reportV2Render.buildArrangementReferenceLine(input);
+    expect(line).toMatch(/no reportable section sequence.*page 3/i);
+    expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
+  });
+
+  it("reports transition cues only when Page 3 can map them to a reportable sequence", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    // This positive-path fixture must satisfy the same provenance and confidence
+    // gates as a real uploaded master; the base renderer fixture is synthetic-only.
+    input.evidence = {
+      ...input.evidence,
+      masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" },
+    };
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          sections: [
+            { id: "S1", label: "Verse 1", startSeconds: 0, endSeconds: 20, confidence: 0.72 },
+            { id: "S2", label: "Chorus", startSeconds: 20, endSeconds: 40, confidence: 0.74 },
+          ],
+          transitions: [
+            { id: "T1", timestampSeconds: 20, fromLabel: "Verse 1", toLabel: "Chorus", ruleFired: "ENERGY_SHIFT", evidenceRef: "arrangement.transitions.1" },
+          ],
+          vocalSummary: { intervals: [], coverageRatio: 0 },
+        },
+      },
+    };
+    const line = reportV2Render.buildArrangementReferenceLine(input);
+    expect(line).toMatch(/transition cues are shown on page 3/i);
   });
 });

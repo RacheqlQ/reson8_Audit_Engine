@@ -11,8 +11,11 @@ import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analys
 import { sanitizePublicReportLine } from "./v2/public-language.js";
 import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
-import { buildStrengthRiskSummary } from "./v2/render.js";
+import { buildStrengthRiskSummary, isPostReleaseCampaignReady } from "./v2/render.js";
 
+export function strengthRiskChartDisclosure():string{
+ return "Counts evidence-backed strength and risk items used in the assessment summary. Generic fallback threat statements and proposed opportunities shown in the written SWOT are not counted. Displayed detail is capped at ten items per group.";
+}
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
 export interface ReportRect { x:number;y:number;width:number;height:number;id:string; }
@@ -570,11 +573,11 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
    // renderer intentionally removes internal diagnostics and confidence-only
    // lines; chart counts must be computed after that same sanitization.
    const swot=buildStrengthRiskSummary(i,a);
-   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(swot.strengths,swot.risks,10),shows:"Counts of reportable business, rights and creative A&R strengths and risks from the same evidence set shown in the written SWOT. Displayed detail is capped at ten items per group.",cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks","catalogue.identity","catalogue.rights"]}];
+   return [{title:"Strengths versus risks",kind:"tension",evidenceClass:"assessment-derived",rows:buildStrengthRiskChartRows(swot.strengths,swot.risks,10),shows:strengthRiskChartDisclosure(),cantShow:"Relative severity, weighting, probability of success or commercial outcomes.",evidenceRefs:["assessment.strengths","assessment.risks","catalogue.identity","catalogue.rights"]}];
   }
  if(title==="Promotion plan"){
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
-  const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
+  const campaignReady=isPostReleaseCampaignReady(i);
   return [{title:"Discovery pathway",kind:"chain",evidenceClass:"illustrative",rows:[
    {label:"Content",value:campaignReady?"Human-reviewed excerpt, approved for use":"Select an excerpt after human listening review; no approved hook is asserted."},
    {label:"Discovery",value:"Research proposed DSP playlist archetypes; no provider shortlist or placement is implied."},

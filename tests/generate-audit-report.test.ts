@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe,expect,it,vi } from "vitest";
-import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,type AuditReportInput } from "../src/reports/generate-audit-report.js";
+import { buildArNotesDecisionContext,checkLayout,checkPageDensity,chartLayoutIssuesForReport,coverVerdictLabel,generateAuditReport,metadataFieldSource,normalizeReportText,paginateArNotesSummary,planAuditReportPages,sonicDashboardRowsForReport,chartsForSection,strengthRiskChartDisclosure,type AuditReportInput } from "../src/reports/generate-audit-report.js";
 import { fullAudioFixture,partialAudioFixture,metadataOnlyFixture,longFormAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { ambiguousAudioFixture } from "../scripts/fixtures/ambiguous-audio.mjs";
 import { buildStrengthRiskChartRows,chartPanelDisplayStatus,chartPanelHeight,constellationLabelLineCount } from "../src/reports/charts.js";
@@ -10,6 +10,10 @@ const reportTiers=["sample","full"] as const;
 // Embedded typography makes multi-fixture PDF rendering slower than pure unit tests.
 vi.setConfig({ testTimeout: 30_000 });
 describe("A4 report layout and fixture coverage",()=>{
+ it("clarifies that the SWOT chart excludes generic fallback threats and proposed opportunities",()=>{
+  expect(strengthRiskChartDisclosure()).toContain("Generic fallback threat statements");
+  expect(strengthRiskChartDisclosure()).toContain("proposed opportunities");
+ });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
   expect(reportTiers).toEqual(["sample","full"]);
