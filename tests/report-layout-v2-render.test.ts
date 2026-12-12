@@ -3575,6 +3575,16 @@ describe("Phillo human-reviewed canonical arrangement override", () => {
 
     const adapted = adaptReportV2(reviewed);
     expect(adapted.structure?.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    const page3 = reportV2Render.buildPage3ArrangementEvidence(reviewed);
+    expect(page3.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(page3.transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      reviewSource: "USER_LISTENING_REVIEW",
+    });
+    const listeningChecks = reportV2Render.buildHumanListeningChecks(reviewed).join(" ");
+    expect(listeningChecks).toMatch(/Final Chorus.*Outro/i);
+    expect(listeningChecks).not.toMatch(/Final Chorus.*Verse 5/i);
     const page8 = reportV2Render.buildPage8EnergyContourModel(reviewed);
     expect(page8.original.available).toBe(true);
     expect(page8.suggested.available).toBe(true);
