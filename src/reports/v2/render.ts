@@ -2382,8 +2382,6 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
   const differingValues=conflict??releaseDifference;
   const differenceValues=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean):[];
-  const providerOrder=["spotify","musicbrainz","tidal","apple_music","deezer","youtube_music","audiomack","audd","id3"];
-  const checkedProviders=providerOrder.filter(provider=>arr(e.sourceProviders).some(value=>String(value).toLowerCase()===provider));
   const differenceSources=arr(differingValues?.sources).map(value=>str(value,""));
   const value=differingValues
    ?differenceSources.length===differenceValues.length
