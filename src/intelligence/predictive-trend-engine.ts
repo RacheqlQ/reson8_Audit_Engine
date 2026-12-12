@@ -370,6 +370,9 @@ interface ObservationGroup {
   metric: MarketMetric;
   observations: MarketObservation[];
   invalidCount: number;
+  staleCount: number;
+  futureCount: number;
+  prematureCount: number;
 }
 
 function observationGroupKey(group: ObservationGroup): string {
@@ -397,10 +400,21 @@ function validObservation(observation: MarketObservation): boolean {
 
 export function calculateRegionalMarketMomentum(
   observations: readonly MarketObservation[],
-  options: { minimumObservations?: number; minimumSampleSize?: number } = {},
+  options: {
+    minimumObservations?: number;
+    minimumSampleSize?: number;
+    asOf?: string;
+    maximumObservationAgeDays?: number;
+  } = {},
 ): MarketMomentumResult[] {
   const minimumObservations = Math.max(3, Math.floor(options.minimumObservations ?? 3));
   const minimumSampleSize = Math.max(1, options.minimumSampleSize ?? 1);
+  const asOfMs = options.asOf === undefined ? null : Date.parse(options.asOf);
+  if (asOfMs !== null && !Number.isFinite(asOfMs)) {
+    throw new TypeError("Market momentum asOf must be a valid timestamp.");
+  }
+  const maximumObservationAgeDays = Math.max(1, options.maximumObservationAgeDays ?? 90);
+  const maximumObservationAgeMs = maximumObservationAgeDays * 86_400_000;
   const groups = new Map<string, ObservationGroup>();
 
   for (const observation of observations) {
@@ -414,11 +428,31 @@ export function calculateRegionalMarketMomentum(
         metric: observation.metric,
         observations: [],
         invalidCount: 0,
+        staleCount: 0,
+        futureCount: 0,
+        prematureCount: 0,
       };
       groups.set(key, group);
     }
-    if (validObservation(observation)) group.observations.push(observation);
-    else group.invalidCount += 1;
+    if (!validObservation(observation)) {
+      group.invalidCount += 1;
+      continue;
+    }
+    const observedAtMs = Date.parse(observation.observedAt);
+    const periodEndMs = Date.parse(observation.periodEnd);
+    if (observedAtMs < periodEndMs) {
+      group.prematureCount += 1;
+      continue;
+    }
+    if (asOfMs !== null && observedAtMs > asOfMs) {
+      group.futureCount += 1;
+      continue;
+    }
+    if (asOfMs !== null && asOfMs - observedAtMs > maximumObservationAgeMs) {
+      group.staleCount += 1;
+      continue;
+    }
+    group.observations.push(observation);
   }
 
   const prepared = [...groups.values()].map((group) => {
@@ -499,6 +533,9 @@ export function calculateRegionalMarketMomentum(
     const previousGrowth = enough ? previous!.value / beforePrevious!.value - 1 : null;
     const limitations: string[] = [];
     if (group.invalidCount) limitations.push("One or more malformed observations were excluded.");
+    if (group.prematureCount) limitations.push("Observations captured before the measurement window ended were excluded.");
+    if (group.futureCount) limitations.push("Future-dated observations were excluded relative to the report generation time.");
+    if (group.staleCount) limitations.push("Stale observations outside the configured freshness window were excluded.");
     if (group.duplicates) limitations.push("Duplicate measurement windows were excluded rather than arbitrarily selected.");
     if (sampleSizeStatus === "LIMITED") limitations.push("Sample-size evidence is missing or below the configured minimum.");
     if (!comparableWindows) limitations.push("Observation windows have inconsistent durations and cannot be compared safely.");
@@ -701,7 +738,9 @@ export function buildPredictiveTrendResult(input: PredictiveTrendInput): Predict
     status: profile.status,
   }));
   const sonicPocketFit = evaluateSonicPocketFit(input.audioFeatures, input.regionalProfiles);
-  const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations);
+  const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations, {
+    asOf: input.generatedAt,
+  });
   const regionalOpportunities = buildRegionalOpportunities(sonicPocketFit, marketMomentum);
   const crossBorderOpportunities = buildCrossBorderOpportunities(regionalOpportunities);
   const aAndRRecommendations = buildAandRRecommendations(
