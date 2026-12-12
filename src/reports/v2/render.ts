@@ -1666,7 +1666,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
    if(genreRow){
     const adjacent=arr(rec(rec(input.assessment).aAndRPositioning).adjacentLanes).map(value=>str(value,"")).filter(Boolean).slice(0,2);
-    answer="Supplied genre cue: "+genreRow.value+" from "+genreRow.source+". Treat it as a starting point, not a confirmed audience lane. Test "+(adjacent.length?adjacent.join(" and "):"adjacent repertoire directions")+" through listening and comparable-track research; this is a creative hypothesis, not an audience-demand finding.";
+    answer=genreRow.source+" lists "+genreRow.value+"; treat it as a cue, not a confirmed lane. Test "+(adjacent.length?adjacent.join(" and "):"adjacent repertoire directions")+" through listening and comparable-track research, not demand claims.";
    }
   }
   if(index===4){
@@ -1675,11 +1675,11 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    if(!suppliedSegments.length){
     const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
     const lane=genreRow?.value||"the proposed creative lane";
-    answer="Audience hypotheses to validate, not audience analytics: listeners exploring "+lane+" and adjacent Afro-R&B repertoire; listeners seeking melodic, groove-led African soul; and global African-music discovery communities. Validate through artist-owned/platform-native reporting and qualitative listener research before targeting.";
+    answer="Audience hypotheses, not analytics: contemporary "+lane+"/Afro-R&B listeners; melodic, groove-led African-soul listeners; global African-music discovery communities. Validate with artist-owned data and qualitative research.";
    }
   }
   answer=normalizeTempoKeyCopy(answer,input);
-  const limit=index===1?180:index===5?92:86;
+  const limit=index===1?180:index===3?160:index===4?180:index===5?92:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
  });
