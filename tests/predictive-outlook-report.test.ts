@@ -57,6 +57,19 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[1]?.marketVisuals).toEqual([]);
   });
 
+  it("uses curated East African genre context to suggest a local listening review, not a demand claim", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["Benga"] },
+      marketObservations: [],
+    });
+    expect(blocks[1]?.value).toContain("Kenya");
+    expect(blocks[1]?.value).toContain("Benga");
+    expect(blocks[1]?.value).toContain("Ian Eagleson");
+    expect(blocks[1]?.marketVisuals).toEqual([]);
+  });
+
   it("uses the supplied release date to contextualise a first-week release without treating missing telemetry as weak demand", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
