@@ -2085,6 +2085,18 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  }
  return parts.length?parts.join(" "):"Arrangement observations were not measured from an uploaded master.";
 }
+export function buildArrangementReferenceLine(input:AuditReportInput):string{
+ const source=mergedVocalArrangementSource(input);
+ const sections=normalizeArrangementSections(arrangementSectionsFrom(source));
+ const transitions=buildArIntelligence(input).vocalCadence.detectedTransitions;
+ const sectionCopy=sections.length
+  ?"Provisional section labels are shown on page 3"
+  :"No reportable section sequence cleared the evidence threshold on page 3";
+ const transitionCopy=transitions.length
+  ?"transition cues are shown on page 3"
+  :"no transition cues cleared the evidence threshold";
+ return sectionCopy+"; "+transitionCopy+". Arrangement interpretation is summarized on page 7. This page focuses on vocal activity and human listening checks.";
+}
 function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  const signal=buildArIntelligence(input).vocalCadence,checks:string[]=[];
  const humanReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
@@ -2437,7 +2449,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph("Tempo and pulse diagnostics",buildTempoDiagnosticLines(input).join(" ")),
     paragraph("Song key and tuning diagnostics",buildKeyDiagnosticLines(input).join(" ")),
     paragraph("Vocal cadence analysis",hasSubmittedMasterAudio(e,sonic)?buildVocalCadenceSummaryLine(input):"No uploaded master was supplied; vocal cadence analysis is unavailable."),
-    paragraph("Arrangement reference","Provisional section labels and transition cues are shown on page 3; arrangement interpretation is summarized on page 7. This page focuses on vocal activity and human listening checks."),
+    paragraph("Arrangement reference",buildArrangementReferenceLine(input)),
     list("Human listening actions",buildHumanListeningChecks(input)),
     ...(buildHumanListeningReviewLines(input).length?[list("Human review decisions",buildHumanListeningReviewLines(input))]:[]),
     ...(data.moments?.length?[list("Flagged audio moments",data.moments.slice(0,8).map(m=>m.timestampSeconds.toFixed(2)+"s · "+m.tag+" · "+m.title+" — "+m.note))]:[]),
