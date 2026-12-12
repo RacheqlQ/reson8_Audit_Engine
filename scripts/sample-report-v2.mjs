@@ -193,7 +193,7 @@ if(forbiddenImplementationDisclosure.test(philloFullText))throw new Error("Phill
 const philloFullPages=philloFullText.split("\f").filter(page=>page.trim().length>0);
 if(/^\s*(?:EVIDENCE AND LIMITATIONS|INSUFFICIENT EVIDENCE)\s*$/im.test(philloFullText))throw new Error("Phillo full fixture contains a forbidden dead-end verdict or limitations section");
 if(/No definitive platform-backed primary genre|Keep lane positioning unconfirmed/i.test(philloFullText))throw new Error("Phillo full fixture contains dead-end lane positioning copy");
-const normalizedPage9=(samplePages[8]??"").replace(/\s+/g," ");
+const normalizedPage9=(philloFullPages[8]??"").replace(/\s+/g," ");
 if(!/No Last\.fm community-tag result is included in this audit/i.test(normalizedPage9)||
  !/qualitative discovery context only/i.test(normalizedPage9))throw new Error("Phillo Full page 9 must disclose the absence of Last.fm tags and limit their use to qualitative discovery context.");
 if(!/Playlist archetypes to research — not verified targets/i.test(normalizedPage9)||
