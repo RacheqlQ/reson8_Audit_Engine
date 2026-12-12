@@ -23,6 +23,13 @@ function sectionLabel(section: UnknownRecord): string {
   return String(section.label ?? section.displayLabel ?? section.role ?? "Section");
 }
 
+function hasRecognizedRoleSections(value: unknown): boolean {
+  return list(value).some(item => {
+    const label = normalized(sectionLabel(record(item)));
+    return /^(intro|verse(?:\\s+\\d+)?|chorus(?:\\s+\\d+)?|final chorus|pre chorus|bridge|outro|instrumental(?: break)?|breakdown|interlude|post chorus|solo)$/.test(label);
+  });
+}
+
 /**
  * Applies the user's dated listening correction only to the matching Phillo
  * master. This is an editorial review record, not a DSP classification.
@@ -62,12 +69,15 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
   const legacy = record(audio.vocalFeatures);
   const candidates = [
     pageArrangement.sections,
-    page.inferredSections,
     persistedArrangement.sections,
-    persisted.inferredSections,
     legacy.inferredSections,
+    persisted.inferredSections,
+    page.inferredSections,
   ];
-  const originalSections = candidates.find(value => Array.isArray(value) && value.length) as unknown[] | undefined;
+  const originalSections = (
+    candidates.find(value => Array.isArray(value) && value.length && hasRecognizedRoleSections(value)) ??
+    candidates.find(value => Array.isArray(value) && value.length)
+  ) as unknown[] | undefined;
 
   const retained: UnknownRecord[] = list(originalSections).flatMap(value => {
     const section = record(value);
@@ -116,7 +126,7 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
     },
   ];
   const sections = [...retained, ...reviewedTail];
-  const oldTransitionSource = [pageArrangement.transitions, page.detectedTransitions, persistedArrangement.transitions]
+  const oldTransitionSource = [pageArrangement.transitions, page.detectedTransitions, persistedArrangement.transitions, persisted.detectedTransitions, legacy.detectedTransitions]
     .find(value => Array.isArray(value) && value.length) ?? [];
   const oldTransitions = list(oldTransitionSource).map(record);
   const transitions = sections.slice(1).map((section, index) => {
