@@ -1907,6 +1907,31 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
  }).join(" ").trim();
 }
 
+export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
+ const evidence=rec(input.evidence);
+ const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
+ if(checked)return "";
+ const isrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
+ const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\\d{7}$/.test(isrc);
+ return validIsrc
+  ?"No MusicBrainz lookup result was recorded for the available ISRC."
+  :"MusicBrainz ISRC lookup was not attempted because no valid recording code (ISRC) was supplied or identified.";
+}
+
+export function buildDiscoveryContextLine(input:AuditReportInput):string{
+ const research=rec(rec(input.evidence).externalResearch);
+ const lastFmItems=arr(research.items).map(value=>rec(value)).filter(item=>
+  /last\\.?fm/i.test(str(item.source,""))&&str(item.use,"").toLowerCase()==="context_only"
+ );
+ const summaries=lastFmItems.map(item=>str(item.summary,"").replace(/^Community-applied track tags:\\s*/i,"").trim()).filter(Boolean);
+ if(summaries.length)
+  return "Last.fm community tags returned: "+summaries.join("; ")+". Qualitative discovery context only; not evidence of streams, listeners or commercial performance.";
+ const limitation=arr(research.limitations).map(value=>sanitizePublicReportLine(str(value,""))).find(value=>/last\\.?fm/i.test(value));
+ return "No Last.fm community-tag result is included in this audit."
+  +(limitation?" "+limitation:"")
+  +" Community tags, when available, are qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.";
+}
+
 export function buildRecordingIdentityCoverageLine(input: AuditReportInput): string {
  const recordingCode=buildIdentityReconciliationRows(input).find(row=>row.field==="Recording code");
  const available=Boolean(recordingCode&&recordingCode.value.trim()&&!/^(?:Unavailable|Not supplied|Pending)$/i.test(recordingCode.value.trim()));
@@ -2174,6 +2199,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
  const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
  const coverageDetail=(recognizedSources.length?"Recognized: "+recognizedSources.join(", ")+". ":"Recognized: no music-platform record was returned. ")+ "Unchecked / pending: other platforms were not enumerated in this audit.";
+ const musicBrainzNote=buildMusicBrainzLookupNote(input);
  const identityDifferences=buildIdentityReconciliationRows(input)
   .filter(row=>["Conflict","Release variant"].includes(row.status))
   .map(row=>row.field);
@@ -2185,6 +2211,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   "Provider responses: "+providers,
   "Platform coverage: "+coverage,
   coverageDetail,
+  ...(musicBrainzNote?[musicBrainzNote]:[]),
   identitySummary,
   ...buildCatalogueAnswerLines(input)
  ],fonts,{accent:C.gold,compact:true});
@@ -2263,13 +2290,16 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   ...rawPromotion,
   postRelease:"Research-only post-release work: verify the supplied DSP destination and recording identity; do not pitch or activate a campaign until release-version, rights and genre evidence are confirmed.",
   contentIdeas:[
-   "Prepare an asset and rights checklist; do not publish track-specific history, lyrics or archival imagery until recording identity and usage rights are confirmed.",
-   "Select an excerpt only after a human listening review confirms the hook and its timestamps.",
-   "Document source-backed artwork, credits and release metadata before proposing catalogue presentation changes."
+   "Build an EPK checklist: approved artist bio, track synopsis, artwork, credits, contact and verified DSP links; leave missing fields blank.",
+   "Select a 15–30-second excerpt only after human listening confirms the hook and exact timestamps.",
+   "Prepare a performance-led visual brief using approved artwork or a neutral performance setup; clear usage rights before publication."
   ],
-  pitchingAngles:["After identity and hook review, adapt verified artist/title context to this playlist archetype."],
+  pitchingAngles:[
+   "Proposed Afro Soul catalogue-reactivation angle: lead with the source-returned genre cue and an artist-approved excerpt after identity, rights and genre checks close.",
+   "Artist-story angle: add an artist-approved creative note and press image after the biography and image-use permissions are supplied."
+  ],
   playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(Boolean).slice(0,3),
-  industryPractice:"Last.fm community tags may be reviewed as qualitative discovery context only after the recording identity is matched; they are not evidence of streams, listeners or commercial performance. Verify current platform submission guidance and eligibility before pitching."
+  industryPractice:buildDiscoveryContextLine(input)+" Verify current platform submission guidance and eligibility before pitching."
  };
  const notesContext=buildArNotesDecisionContext(input);
  const pages:PageSpec[]=[
@@ -2374,7 +2404,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
-    paragraph("Discovery context","Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.")
+    paragraph("Discovery context",buildDiscoveryContextLine(input))
    ],lines:[...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
