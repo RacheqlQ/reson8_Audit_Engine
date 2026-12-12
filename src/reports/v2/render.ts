@@ -1588,6 +1588,29 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  });
 }
 
+export function buildAandRDevelopmentBrief(input:AuditReportInput):string[]{
+ const evidence=rec(input.evidence),assessment=rec(input.assessment);
+ const positioning=rec(assessment.aAndRPositioning),artistMarket=rec(evidence.artistMarketContext);
+ const title=str(evidence.title,"the recording"),artist=str(evidence.artist,"the artist");
+ const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
+ const genreCue=genreRow?.value&&genreRow.status==="Source-returned"?genreRow.value:"";
+ const suppliedPosition=str(artistMarket.positioningStatement,str(positioning.statement,"")).trim();
+ const proposition=suppliedPosition
+  ?"Working artist proposition to validate: "+completeCardCopy(suppliedPosition,145)
+  :"Working artist proposition: develop "+title+" by "+artist+" around the source-backed musical cue"+(genreCue?" ("+genreCue+")":"")+"; confirm the artist's story, career stage, repertoire and goals before external copy.";
+ const audienceSegments=arr(artistMarket.audienceSegments).map(value=>str(rec(value).label,str(rec(value).segment,str(value,"")))).filter(Boolean).slice(0,3);
+ const audience=audienceSegments.length
+  ?"Audience hypotheses supplied for review: "+audienceSegments.join("; ")+". Confirm which are observed and which remain hypotheses."
+  :"Audience hypotheses to research: 2–3 segments using artist-owned analytics, comparable releases and relevant scene communities; do not infer listeners or demand from genre alone.";
+ const playlistCategories=arr(rec(assessment.promotionPlan).playlistCategories).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
+ const playlist=playlistCategories.length
+  ?"DSP playlist archetypes to investigate (not named playlists or placements): "+playlistCategories.join("; ")+". Verify current fit, submission route and curator details before pitching."
+  :"DSP playlist research: shortlist up to three repertoire-fit archetypes, then verify current submission routes; no placement or curator relationship is implied.";
+ const assets="Press and visual package: one-page EPK, short/long artist biographies, approved press images, visual treatment and three repeatable content formats; leave unapproved story, credits and contact fields blank.";
+ const review="A&R review gate: human-listen to the hook, vocal identity and section labels; build 3–5 comparable releases by arrangement, vocal treatment and production fit. Hold external outreach until recording version, rights and approved master are cleared.";
+ return [proposition,audience,playlist,assets,review].map(line=>readerFacingCopy(sanitizePublicReportLine(line)));
+}
+
 export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
  const intelligence = buildArIntelligence(input);
  const labels = [
@@ -2402,7 +2425,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input)]},
+  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input),...buildAandRDevelopmentBrief(input)]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
    ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
   ]},
