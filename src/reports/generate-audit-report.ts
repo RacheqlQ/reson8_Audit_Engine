@@ -371,11 +371,22 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
  const conflicts=Array.isArray(reconciliation.conflicts)?reconciliation.conflicts as Array<Record<string,unknown>>:[];
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
- const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
- if(reconciled.includes(field))return "Matched across independent sources";
  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const fieldSource=text(fieldProvenance[field])?.toLowerCase()??"";
- const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...(Array.isArray(e.sources)?e.sources:[])]
+ const sourceRecords=[...(Array.isArray(e.metadataSources)?e.metadataSources:[]),...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...sources]
+  .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
+ const aliases:Record<string,string[]>={artist:["artist","performer"],title:["title","trackTitle"],album:["album","releaseTitle"],genre:["genre","genres"],releaseDate:["releaseDate","release_date"],isrc:["isrc","recordingCode"],upc:["upc","ean"],label:["label","recordLabel"]};
+ const expected=value.trim().toLowerCase();
+ const matchingProviders=new Set(sourceRecords.filter(source=>{
+  const candidate=(aliases[field]??[field]).map(key=>text(source[key])).find(Boolean);
+  return Boolean(candidate&&candidate.trim().toLowerCase()===expected);
+ }).map(source=>String(source.provider??source.platform??source.source??"").trim().toLowerCase()).filter(Boolean));
+ const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
+ // A global reconciledFields flag is not field-level proof. Accept it only
+ // when the actual source records show the same value from two independent
+ // providers, or the field is explicitly sourced from the reconciled catalogue.
+ if(reconciled.includes(field)&&(fieldSource==="reconciled_tracks"||matchingProviders.size>=2))return "Matched across independent sources";
+ const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...sources]
   .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
  const hasAttributedCatalogueRecord=Boolean(fieldSource)&&catalogueRecords.some(source=>{
   const status=String(source.status??source.evidenceClass??"").toLowerCase();
