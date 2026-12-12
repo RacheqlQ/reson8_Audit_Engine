@@ -3406,6 +3406,21 @@ it("keeps the 30/60/90-day visual milestones distinct and evidence-gated", () =>
 });
 
 
+it("applies the listening review to the exact Phillo fixture audit ID used by PDF generation", () => {
+  const source = reportV2Render.mergedVocalArrangementSource(philloAuditInput);
+  expect(source.humanArrangementReview).toMatchObject({
+    source: "USER_REVIEW",
+    status: "CONFIRMED",
+    sections: [
+      { label: "Final Chorus", startSeconds: 159, endSeconds: 179 },
+      { label: "Outro", startSeconds: 179, endSeconds: 192 },
+    ],
+  });
+  const summary = reportV2Render.buildArrangementGuidanceSummary(philloAuditInput);
+  expect(summary).toContain("Final Chorus → Outro");
+  expect(summary).toMatch(/user listening review/i);
+});
+
 it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement copy", () => {
   const input = structuredClone(philloAuditInput) as any;
   input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
