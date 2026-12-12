@@ -2255,7 +2255,7 @@ export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
  const humanReviewed=sections.some(section=>rec(section).reviewSource==="USER_REVIEW");
  const sectionCopy=sections.length
-  ?(humanReviewed?"Human-reviewed Outro role and provisional section labels are shown on page 3; DSP role inference is not claimed":"Provisional section labels are shown on page 3")
+  ?(humanReviewed?"The Outro role was confirmed by human listening review; remaining provisional section labels are shown on page 3; DSP role inference is not claimed":"Provisional section labels are shown on page 3")
   :"No reportable section sequence cleared the evidence threshold on page 3";
  const transitionCopy=transitions.length
   ?"transition cues are shown on page 3"
