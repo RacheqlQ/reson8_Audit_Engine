@@ -2397,10 +2397,9 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ,kind:"narrative"},
    {title:"Promotion and campaign strategy",blocks:[
     paragraph(campaignLabels.postRelease,isPostRelease
-      ?[compact(promotion.postRelease,360),campaignReady
-        ?"PROPOSED continuation: prepare rights-approved cutdowns from a human-reviewed excerpt; verify identity and genre gates before curator outreach; measure attributable response only."
-        :"HOLD: keep curator pitching, creator cutdowns and hook-led activation on hold until recording identity, release version, genre lane and rights are cleared. Select an excerpt only after a human listening review confirms the hook and its timestamps."]
-         .filter(Boolean).join(" ")
+      ?campaignReady
+        ?[compact(promotion.postRelease,180),"PROPOSED continuation: prepare rights-approved cutdowns from a human-reviewed excerpt; verify identity and genre gates before curator outreach; measure attributable response only."].filter(Boolean).join(" ")
+        :"HOLD: keep curator pitching and creator cutdowns on hold until recording identity, release version, genre lane and rights are cleared. Select an excerpt only after a human listening review confirms the hook and its timestamps."
       :compact(promotion.postRelease,360),"Post-release reactivation: verify identity and rights before preparing approved assets or contacting curators."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
