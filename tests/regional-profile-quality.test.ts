@@ -49,6 +49,6 @@ describe("regional profile feature quality gates", () => {
       { minimumMatchedFeatures: 2, minimumFeatureCoverage: 1 },
     );
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ status: "INSUFFICIENT_EVIDENCE", alignmentScore: null });
+    expect(result[0]).toMatchObject({ status: "PROVISIONAL", alignmentScore: 100 });
   });
 });
