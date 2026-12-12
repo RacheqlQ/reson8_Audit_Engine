@@ -373,6 +373,9 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const fieldSource=text(fieldProvenance[field])?.toLowerCase()??"";
+ const fieldSources=reconciliation.fieldSources&&typeof reconciliation.fieldSources==="object"?reconciliation.fieldSources as Record<string,unknown>:{};
+ const fieldClaims=Array.isArray(fieldSources[field])?fieldSources[field] as Array<Record<string,unknown>>:[];
+ const fieldMatchingProviders=new Set(fieldClaims.filter(claim=>text(claim.value)?.trim().toLowerCase()===value.trim().toLowerCase()).map(claim=>String(claim.provider??"").toLowerCase()).filter(Boolean));
  const sourceRecords=[...(Array.isArray(e.metadataSources)?e.metadataSources:[]),...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...sources]
   .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
  const aliases:Record<string,string[]>={artist:["artist","performer"],title:["title","trackTitle"],album:["album","releaseTitle"],genre:["genre","genres"],releaseDate:["releaseDate","release_date"],isrc:["isrc","recordingCode"],upc:["upc","ean"],label:["label","recordLabel"]};
@@ -385,7 +388,7 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  // A global reconciledFields flag is not field-level proof. Accept it only
  // when the actual source records show the same value from two independent
  // providers, or the field is explicitly sourced from the reconciled catalogue.
- if(reconciled.includes(field)&&(fieldSource==="reconciled_tracks"||matchingProviders.size>=2))return "Matched across independent sources";
+ if(reconciled.includes(field)&&(fieldSource==="reconciled_tracks"||fieldMatchingProviders.size>=2||matchingProviders.size>=2))return "Matched across independent sources";
  const catalogueRecords=[...(Array.isArray(e.catalogSources)?e.catalogSources:[]),...sources]
   .filter((source):source is Record<string,unknown>=>Boolean(source)&&typeof source==="object"&&!Array.isArray(source));
  const hasAttributedCatalogueRecord=Boolean(fieldSource)&&catalogueRecords.some(source=>{
@@ -407,7 +410,13 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
 export function metadataFieldSource(e:Record<string,unknown>,field:string):string{
  const provenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
  const provider=provenance[field];
+ const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
+ const fieldSources=reconciliation.fieldSources&&typeof reconciliation.fieldSources==="object"?reconciliation.fieldSources as Record<string,unknown>:{};
+ const claims=Array.isArray(fieldSources[field])?fieldSources[field] as Array<Record<string,unknown>>:[];
  const labels:Record<string,string>={spotify:"Spotify",musicbrainz:"MusicBrainz",tidal:"TIDAL",apple_music:"Apple Music",deezer:"Deezer",youtube_music:"YouTube Music",audiomack:"Audiomack",audd:"AudD recognition",id3:"Embedded ID3 metadata",filename:"Uploaded filename",reconciled_tracks:"Catalogue records"};
+ const providers=[...new Set(claims.map(claim=>String(claim.provider??"").toLowerCase()).filter(Boolean))].map(source=>labels[source]??source);
+ if(providers.length>1)return "Field sources: "+providers.join(" + ");
+ if(providers.length===1)return "Field source: "+providers[0];
  return typeof provider==="string"&&labels[provider]? "Field source: "+labels[provider] : "Field source: unavailable";
 }
 function windowConsensusSummary(value:unknown,_independent?:unknown):string|null {
