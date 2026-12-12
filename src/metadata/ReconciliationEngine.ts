@@ -9,6 +9,8 @@ export type ReconciliationStatus = "reconciled" | "conflict" | "partial";
 export interface MetadataConflict {
   field: "title" | "artist" | "album" | "isrc" | "upc" | "label" | "releaseDate";
   values: readonly string[];
+  /** Provider aligned to each distinct value, preserving source-level provenance. */
+  sources?: readonly string[];
 }
 
 export interface MetadataReconciliation {
@@ -114,6 +116,9 @@ export function reconcileMetadata(
             return clean(original) ?? claim.value;
           })
           .filter((value): value is string => Boolean(value)),
+        sources: claims
+          .filter((claim, index) => claims.findIndex((other) => other.value === claim.value) === index)
+          .map((claim) => claim.provider),
       };
       if (RELEASE_CONTEXT_FIELDS.has(field)) releaseContextDifferences.push(difference);
       else conflicts.push(difference);
@@ -143,10 +148,12 @@ export function reconcileMetadata(
     conflicts: Object.freeze(conflicts.map((conflict) => Object.freeze({
       ...conflict,
       values: Object.freeze([...conflict.values]),
+      ...(conflict.sources ? { sources: Object.freeze([...conflict.sources]) } : {}),
     }))),
     releaseContextDifferences: Object.freeze(releaseContextDifferences.map((difference) => Object.freeze({
       ...difference,
       values: Object.freeze([...difference.values]),
+      ...(difference.sources ? { sources: Object.freeze([...difference.sources]) } : {}),
     }))),
   });
 }
