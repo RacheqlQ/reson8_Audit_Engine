@@ -3350,14 +3350,15 @@ describe("human-reviewed arrangement role overrides", () => {
     input.evidence = {
       ...input.evidence,
       humanListeningReview: {
-        status: "CONFIRMED",
-        scope: "arrangement_section_roles",
-        source: "USER_REVIEW",
-        sectionRoleOverrides: [{
-          startSeconds: 179.39736961451248,
-          endSeconds: 192.0370068027211,
-          role: "Outro",
-          label: "Outro",
+        reviewer: "human_listener",
+        overallNotes: "Human listening review confirms the final section is an Outro; preserve the 2:59–3:12 measured boundary.",
+        decisions: [{
+          timeSeconds: 179.39736961451248,
+          category: "section",
+          decision: "correct",
+          automatedLabel: "Verse 5",
+          correctedLabel: "Outro",
+          note: "Final Chorus ends at 2:59; Outro runs 2:59–3:12. Preserve both measured boundaries.",
         }],
       },
     };
