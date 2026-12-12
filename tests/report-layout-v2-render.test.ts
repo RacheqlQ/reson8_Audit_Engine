@@ -3491,6 +3491,8 @@ describe("field-level identity provenance", () => {
         releaseDate: "2025-08-24",
         fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
         metadataSourcesChecked: ["apple_music"],
+        sourceProviders: ["apple_music"],
+        evidenceClass: "RECOGNIZED",
         reconciliation: {
           reconciledFields: ["artist", "title", "releaseDate"],
           fieldSources: {
