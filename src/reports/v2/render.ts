@@ -1735,15 +1735,26 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
- const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
-  ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
-  :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
+ const campaignReady=isPostReleaseCampaignReady(input);
+ const opportunities=intelligence.marketingContext.lifecycle==="POST_RELEASE"&&!campaignReady
+  ?[
+   "After identity/version and rights clearance, refresh distributor/DSP metadata, artist-approved biography, credits and verified links; keep public assets internal until approved.",
+   "Research named Afro Soul/Afro-R&B/Highlife playlist and press targets; log curator, submission route and fit. Archetypes are research directions, not placements."
+  ]
+  :existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
+   ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
+   :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign activity."];
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
- const threats=existingThreats.length?existingThreats:[
-  "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
- ];
+ const threats=intelligence.marketingContext.lifecycle==="POST_RELEASE"&&!campaignReady
+  ?[
+   "The album/version discrepancy and unretained ID3 field values could cause the wrong edition or metadata to be pitched or delivered.",
+   "Rights and distributor readiness remain unverified; named playlist targets and attributable audience evidence are not present in this audit."
+  ]
+  :existingThreats.length?existingThreats:[
+   "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
+  ];
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
  return [
@@ -2372,16 +2383,37 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
 }
 function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:string[];risks:string[]}{
  const rows=buildIdentityReconciliationRows(input);
- const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&["Cross-checked","Matched"].includes(row.status));
+ const evidence=rec(input.evidence),reconciliation=rec(evidence.reconciliation);
+ const fieldSourceValues=rec(reconciliation.fieldSourceValues);
+ const id3Checked=[...arr(evidence.metadataSourcesChecked),...arr(evidence.sourceProviders),...arr(rec(evidence.identity).sourceProviders)]
+  .some(value=>/^(?:id3|audio file tags)$/i.test(str(value,"").trim()));
+ const id3FieldValuesRetained=Object.values(fieldSourceValues).some(value=>arr(value).some(claim=>str(rec(claim).provider,"").toLowerCase()==="id3"));
  const releaseDate=rows.find(row=>row.field==="Release date");
+ const album=rows.find(row=>row.field==="Album");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
-  .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value)));
- const strengths=matchedFields.length>=2
-  ?["Catalogue identity: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are matched to source records."]
-  :[];
+  .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/audience|territory|commercial performance|marketability/i.test(value)));
+ const strengths:string[]=[];
+ if(hasSubmittedMasterAudio(evidence,rec(input.sonicDna))&&buildPage8EnergyContourModel(input).original.available)
+  strengths.push("Uploaded master and timestamped energy measurements provide a direct signal-review baseline; they do not certify mix or mastering quality.");
+ const reviewedSections=buildPage3ArrangementEvidence(input).sections
+  .filter(section=>section.humanReviewed===true||section.labelProvenance==="HUMAN_LISTENING_REVIEW")
+  .map(section=>str(section.label,"")).filter(Boolean);
+ if(reviewedSections.length>=2)
+  strengths.push("Human listening review confirms the closing "+reviewedSections.join(" → ")+" sequence; this is editorial evidence, not a DSP classification.");
+ const genre=rows.find(row=>row.field==="Genre"&&row.status==="Source-returned");
+ if(genre)
+  strengths.push("Apple Music returns "+genre.value+" as a genre tag, providing a source-attributed repertoire-research cue, not audience-demand evidence.");
  const risks:string[]=[];
+ if(album&&["Conflict","Release variant","Version difference"].includes(album.status))
+  risks.push("Album/version discrepancy: "+album.value+"; resolve the canonical release version before catalogue or partner pitching.");
+ if(id3Checked&&!id3FieldValuesRetained)
+  risks.push("Metadata provenance gap: ID3 tags were checked, but field-level ID3 values are not retained; title, artist and release date are source-returned from Apple Music only, not cross-source matched.");
  if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
-  risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
+  risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release date against distributor records.");
+ const recordingCode=rows.find(row=>row.field==="Recording code");
+ const releaseCode=rows.find(row=>row.field==="Release code");
+ if([recordingCode,releaseCode].some(row=>!row||/^(?:Unavailable|Not supplied|Pending)$/i.test(row.value)))
+  risks.push("Catalogue identifiers: recording or release identifiers are not retained in this report input; confirm them with the distributor before delivery.");
  if(rightsGates.length)
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  return {strengths,risks};
@@ -2390,10 +2422,13 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const assessment=assessmentOverride??rec(input.assessment);
  const clean=(value:unknown)=>arr(value).map(item=>sanitizePublicReportLine(str(item,"")).replace(/\b(a|an|the)\s+\1\b/gi,"$1")).filter(Boolean);
  const business=buildBusinessStrengthRiskItems(input);
- const strengths=[...new Set([...reconciledAssessmentItems(clean(assessment.strengths)).filter(isReportableSwotItem),...business.strengths])];
+ const assessmentStrengths=reconciledAssessmentItems(clean(assessment.strengths))
+  .filter(isReportableSwotItem)
+  .filter(item=>!/(?:ID3 was checked|field-level values are not retained|matched to source records|reconciled across Apple Music and ID3)/i.test(item));
+ const strengths=[...new Set([...assessmentStrengths,...business.strengths])];
  const risks=[...new Set([
   ...reconciledAssessmentItems(clean(assessment.risks).filter(item=>!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item))).filter(isReportableSwotItem),
-  ...business.risks
+  ...business.risks.filter(isReportableSwotItem)
  ])];
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
