@@ -178,6 +178,10 @@ function stripUnsupportedTechnicalClaims(
  if (typeof value === "string") {
   const sentences = value.split(/(?<=[.!?])\s+(?=[A-Z])/);
   const kept = sentences.flatMap((sentence) => {
+   if (/\b(?:balanced compression|compression across (?:the )?frequency|frequency balance|balanced frequency response)\b/i.test(sentence)
+     && /\b(?:LUFS|loudness range|LRA|spectral centroid|frequency spectrum)\b/i.test(sentence)) {
+    return ["Integrated loudness and loudness range describe programme level and loudness variation; they do not establish frequency balance or prove compression characteristics."];
+   }
    if (suppressLoudnessOptimisation && /\b(?:LUFS|loudness)\b/i.test(sentence)
      && /\b(?:optimis\w*|increas\w*|rais\w*|louder|target level|push the level)\b/i.test(sentence)) return [];
    if (suppressBrightTimbre && /\bbright(?:ness)?\b/i.test(sentence)) return [];
