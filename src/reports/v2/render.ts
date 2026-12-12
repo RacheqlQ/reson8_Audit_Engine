@@ -2399,7 +2399,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     paragraph(campaignLabels.postRelease,isPostRelease
       ?[compact(promotion.postRelease,360),campaignReady
         ?"PROPOSED continuation: prepare rights-approved cutdowns from a human-reviewed excerpt; verify identity and genre gates before curator outreach; measure attributable response only."
-        :"HOLD: keep curator pitching, creator cutdowns and hook-led activation in research/preparation until recording identity, release version, genre lane, rights and human listening review are cleared."]
+        :"HOLD: keep curator pitching, creator cutdowns and hook-led activation on hold until recording identity, release version, genre lane and rights are cleared. Select an excerpt only after a human listening review confirms the hook and its timestamps."]
          .filter(Boolean).join(" ")
       :compact(promotion.postRelease,360),"Post-release reactivation: verify identity and rights before preparing approved assets or contacting curators."),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
