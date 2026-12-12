@@ -384,7 +384,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : Array.isArray(legacyArrangement?.sections) && legacyArrangement.sections.length
       ? legacyArrangement.sections : null;
   const arrangementReview = vocalFeatures?.arrangementReview ??
-    record(audio?.vocalArrangementAnalysis).arrangementReview ??
+    record(audio?.vocalArrangementAnalysis)?.arrangementReview ??
     record(input.vocalAndSectionPageData).arrangementReview;
   const reviewBaseSections = pageCanonicalSections ?? persistedCanonicalSections ?? masterStructure ??
     (Array.isArray(pageInferredSections) ? pageInferredSections : []);
