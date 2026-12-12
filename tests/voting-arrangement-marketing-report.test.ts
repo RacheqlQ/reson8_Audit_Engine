@@ -322,7 +322,10 @@ describe("DSP-driven release lifecycle decision tree", () => {
       reconciledFields: ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"],
       conflicts: [],
     };
-    expect(buildCampaignIdentityDisclosure(input)).toBe("");
+    const coverage = buildRecordingIdentityCoverageLine(input);
+    expect(coverage).toContain("A recording identifier was returned by a catalogue source");
+    expect(coverage).toContain("independent cross-source match is not established");
+    expect(coverage).not.toContain("No matched recording identifier is present");
   });
 
   it("keeps mixed-master signal observations out of the documented-strength count", () => {
