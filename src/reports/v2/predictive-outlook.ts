@@ -154,15 +154,61 @@ function sonicPocketBlock(result: ReturnType<typeof buildPredictiveTrendResult>,
   return lines.join("\n");
 }
 
-function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>): string {
+function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
+  const metadata = record(evidence);
+  if (metadata.fixture === true) return "RELEASE MATURITY: NOT ASSESSED — synthetic fixture data is excluded from release interpretation.";
+  const releaseDate = clean(metadata.releaseDate);
+  if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(releaseDate)) {
+    return releaseDate
+      ? "RELEASE MATURITY: NOT ESTABLISHED — the supplied release date is not a valid calendar date."
+      : "RELEASE MATURITY: NOT ESTABLISHED — no release date was supplied.";
+  }
+  const reportDate = new Date(generatedAt);
+  const suppliedDate = new Date(releaseDate.slice(0, 10) + "T00:00:00.000Z");
+  if (Number.isNaN(reportDate.getTime()) || Number.isNaN(suppliedDate.getTime())) {
+    return "RELEASE MATURITY: NOT ESTABLISHED — report or release date could not be interpreted.";
+  }
+  const reportDay = Date.UTC(reportDate.getUTCFullYear(), reportDate.getUTCMonth(), reportDate.getUTCDate());
+  const releaseDay = Date.UTC(suppliedDate.getUTCFullYear(), suppliedDate.getUTCMonth(), suppliedDate.getUTCDate());
+  const days = Math.floor((reportDay - releaseDay) / 86_400_000);
+  if (days < 0) return "RELEASE MATURITY: PRE-RELEASE — the supplied release date is " + Math.abs(days) + " day(s) after the report date. Confirm the date before finalising campaign timing.";
+  if (days <= 7) return "RELEASE MATURITY: EARLY RELEASE WINDOW — " + days + " day(s) since the supplied release date. A short reporting history is expected; missing telemetry is not evidence of weak demand. Begin with artist-owned response tests and compare equivalent reporting windows.";
+  if (days <= 30) return "RELEASE MATURITY: EARLY POST-RELEASE WINDOW — " + days + " days since the supplied release date. Build comparable observations before describing momentum; missing data is not evidence of weak demand.";
+  return "RELEASE MATURITY: CATALOGUE WINDOW — " + days + " days since the supplied release date. Assess current catalogue activity separately from launch-week performance.";
+}
+
+function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown): string[] {
+  if (record(evidence).fixture === true) return [];
+  const tags = array(record(sonicDna).genreContext)
+    .map((value) => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim())
+    .filter(Boolean);
+  if (!tags.length) return [];
+  const matches = CURATED_REGIONAL_CONTEXT_REFERENCES.filter((reference) => {
+    const terms = reference.matchTerms.map((term) => term.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+    return terms.some((term) => tags.some((tag) => tag === term || tag.includes(term)));
+  });
+  return matches.map((reference) =>
+    reference.territory + " — " + reference.genreLane + ". " + reference.context +
+    " Source: " + reference.sourceTitle + " (" + reference.sourceUrl + ")."
+  );
+}
+
+function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, context: { evidence: unknown; generatedAt: string; sonicDna: unknown }): string {
+  const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
+  const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence);
   if (!result.marketMomentum.length) {
-    return [
+    const fallbackLines = [
       "MARKET MOMENTUM: UNSCORED. MARKET EVIDENCE: NOT YET AVAILABLE. No attributable regional performance observations were supplied; audience size, traction, growth, acceleration and territory concentration are not established.",
       "POSITIONING MODE: OPPORTUNITY-LED. Use the measured audio identity, release context, artist-approved identity and human A&R listening to form testable regional hypotheses. These are places to investigate, not ranked demand markets.",
       "GLOBAL RESEARCH LANES: West Africa (Nigeria, Ghana, Senegal, Côte d’Ivoire and neighbouring markets); Southern Africa (South Africa and regional markets); East Africa (Kenya, Tanzania, Uganda); Central Africa (including DR Congo and Cameroon); North Africa; African diaspora (UK, Europe and North America); wider Latin American, Caribbean, Middle Eastern, South Asian, East Asian, Southeast Asian and Pacific markets.",
       "SELECTION RULE: Prioritise only territories supported by the track’s measured musical characteristics, language, lyrical/cultural context, artist identity and realistic distribution or campaign access. Where those signals do not support a territory, do not recommend it merely because it appears in the global coverage library.",
       "VALIDATION: Start with low-cost organic tests and artist-owned channels. Record territory, source, date, sample and observation window. Reassess after comparable observations exist; do not infer demand from sonic similarity."
-    ].join("\n");
+    ];
+    if (hypotheses.length) {
+      fallbackLines.push("CONDITIONAL TERRITORY HYPOTHESES (NOT DEMAND RANKINGS):", ...hypotheses);
+    }
+    fallbackLines.unshift(releaseLine);
+    return fallbackLines.join("\n");
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
     if (item.status !== "OBSERVED" || item.growthRate === null || item.acceleration === null) {
@@ -198,7 +244,9 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       windowText + observedText + sampleText +
       " · source " + item.sources.join(", ") + ".";
   });
-  return "EXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +
+  const contextLines = [releaseLine];
+  if (hypotheses.length) contextLines.push("CONDITIONAL TERRITORY HYPOTHESES (NOT DEMAND RANKINGS):", ...hypotheses);
+  return contextLines.join("\n") + "\nEXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +
     (result.marketMomentum.length > 5 ? "\nAdditional observed groups are retained in the source telemetry record." : "");
 }
 
@@ -262,7 +310,7 @@ export function buildPredictiveOutlookBlocks(input: {
     },
     {
       label: "REGIONAL MARKET INTELLIGENCE",
-      value: regionalMarketBlock(result),
+      value: regionalMarketBlock(result, { evidence: input.evidence, generatedAt: input.generatedAt, sonicDna: input.sonicDna }),
       provenance: "EXTERNAL MARKET OBSERVATION · source, observation date, geography, sample and measurement window retained where supplied",
       marketVisuals: result.marketMomentum.slice(0, 8).map((item) => ({ territory: item.territory, ...(item.city ? { city: item.city } : {}), metric: item.metric, status: item.status, growthRate: item.status === "OBSERVED" ? item.growthRate : null, acceleration: item.status === "OBSERVED" ? item.acceleration : null, concentrationShare: item.regionalConcentrationShare, observationCount: item.observationCount })),
     },
