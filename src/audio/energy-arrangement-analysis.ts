@@ -309,7 +309,7 @@ type TerminalOutroCandidate = {
   confidence: number;
   ruleFired?: string;
   reason?: string;
-  status?: string;
+  status?: "PROVISIONAL" | "ABSTAINED" | "NOT_CALCULATED";
 };
 
 /**
