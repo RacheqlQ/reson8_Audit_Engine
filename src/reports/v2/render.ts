@@ -2545,8 +2545,10 @@ export function buildLoudnessInterpretationLine(input:AuditReportInput):string{
  const audio=rec(input.sonicDna),parts:string[]=[];
  if(finite(audio.loudnessLufs))
   parts.push("Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
+ if(finite(audio.loudnessRangeLu))
+  parts.push("Loudness range "+Number(audio.loudnessRangeLu).toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compressor gain reduction.");
  if(finite(audio.dynamicRangeDb))
-  parts.push("RMS-envelope spread "+Number(audio.dynamicRangeDb).toFixed(2)+" dB is an internal level-variation proxy, not EBU Loudness Range or mastering dynamic range.");
+  parts.push("RMS-envelope spread "+Number(audio.dynamicRangeDb).toFixed(2)+" dB is a separate internal signal-level proxy.");
  if(finite(audio.truePeakDbfs))
   parts.push("True peak "+Number(audio.truePeakDbfs).toFixed(2)+" dBFS describes peak level; confirm delivery headroom against the distributor and destination format.");
  parts.push("Assess frequency balance with spectral review and listening; assess compression with gain-reduction or dynamics measurements, not integrated loudness alone.");
