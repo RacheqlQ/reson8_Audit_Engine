@@ -3625,10 +3625,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const chartAssessment={...safeAssessment,aAndRPositioning:{...rec(safeAssessment.aAndRPositioning),...originalPositioning}};
    const chartInput={...input,assessment:chartAssessment as AuditReportInput["assessment"]};
    const sectionPanels=chartsForSection(chartInput,chartSection,chartAssessment as AuditReportInput["assessment"]);
-   const laneSummaryPanels=spec.title==="Release and promotion plan"
-    ?chartsForSection(chartInput,"Promotion and campaign strategy",chartAssessment as AuditReportInput["assessment"])
-    :[];
-   for(const panel of [...sectionPanels,...laneSummaryPanels]){
+   for(const panel of sectionPanels){
     const evidenceErrors=chartEvidenceIntegrityErrors(panel);
     if(evidenceErrors.length)throw new Error("Report chart evidence integrity failed for "+panel.title+": "+evidenceErrors.join("; "));
     const panelHeight=chartPanelHeight(panel.kind,panel.rows,W-2*M),panelTop=chartCursor;
