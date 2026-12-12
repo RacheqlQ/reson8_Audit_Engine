@@ -1183,6 +1183,17 @@ describe("tempo candidate confidence guard", () => {
     base.evidence.musicBrainzLookup = { status: "not_found" };
     expect(reportV2Render.buildMusicBrainzLookupNote(base)).toMatch(/no matching recording was returned.*not proof of absence/i);
   });
+
+  it("strips the field-source prefix cleanly on the executive summary release-date statement", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.fieldProvenance = { ...input.evidence.fieldProvenance, releaseDate: "apple_music" };
+    input.evidence.metadataSourcesChecked = ["apple_music"];
+    const summary = reportV2Render.buildExecutiveSummary(input);
+    expect(summary).toMatch(/Apple Music lists the release date as 2025-08-24/i);
+    expect(summary).not.toMatch(/Field source:/i);
+    expect(summary).toMatch(/independent second-source match is not established/i);
+  });
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
