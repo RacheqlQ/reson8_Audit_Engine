@@ -2563,10 +2563,10 @@ export function buildLoudnessInterpretationLine(input:AuditReportInput):string{
  const rmsSpread=audio.rmsEnvelopeSpreadDb??audio.dynamicRangeDb;
  const truePeak=audio.truePeakDbfs;
  const parts:string[]=[];
- if(finite(integrated))parts.push("Integrated loudness "+integrated.toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
- if(finite(loudnessRange))parts.push("Loudness range "+loudnessRange.toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compression behavior.");
- if(finite(rmsSpread))parts.push("RMS-envelope spread "+rmsSpread.toFixed(2)+" dB is a separate internal signal-level proxy, not a compressor or spectral-balance measurement.");
- if(finite(truePeak))parts.push("True peak "+(truePeak>0?"+":"")+truePeak.toFixed(2)+" dBTP should be checked against the destination's delivery ceiling and codec headroom before release.");
+ if(finite(integrated))parts.push("Integrated loudness "+Number(integrated).toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
+ if(finite(loudnessRange))parts.push("Loudness range "+Number(loudnessRange).toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compression behavior.");
+ if(finite(rmsSpread))parts.push("RMS-envelope spread "+Number(rmsSpread).toFixed(2)+" dB is a separate internal signal-level proxy, not a compressor or spectral-balance measurement.");
+ if(finite(truePeak))parts.push("True peak "+(Number(truePeak)>0?"+":"")+Number(truePeak).toFixed(2)+" dBTP should be checked against the destination's delivery ceiling and codec headroom before release.");
  parts.push("Assess frequency balance separately with spectral review and listening; no compression or frequency-balance verdict is inferred from these loudness figures.");
  return parts.join(" ");
 }
