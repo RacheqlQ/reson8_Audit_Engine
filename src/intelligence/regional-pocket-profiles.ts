@@ -328,7 +328,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "South Africa",
     genreLane: "Amapiano / Kwaito",
     context: "Amapiano is documented as a South African house form, with its history connected to earlier township dance music including kwaito. Treat this as a cultural listening context, not proof of South African audience demand.",
-    sourceTitle: "African Music Journal — Kwaito as history: Complicating contemporary historiographies; University of Pretoria research on Amapiano",
+    sourceTitle: "African Music: Journal for the International Library of African Music — Kwaito as history: Complicating contemporary historiographies",
     sourceUrl: "https://journal.ru.ac.za/index.php/africanmusic/article/view/2529"
   },
   {
@@ -347,7 +347,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     genreLane: "Mbalax",
     context: "Mbalax is documented as a Senegalese popular music form. Confirm language, rhythmic lineage and artist identity with a knowledgeable local listener before campaign positioning.",
     sourceTitle: "Cambridge University Press — The early history of West African highlife music",
-    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
+    sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/abs/the-early-history-of-west-african-highlife-music/7F7BCD547E98493360371B805687D34D"
   },
   {
     id: "cote-divoire-zouglou-coupe-decale",
@@ -355,7 +355,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     territory: "Côte d’Ivoire and relevant Ivorian diaspora contexts",
     genreLane: "Zouglou / Coupé-Décalé",
     context: "Zouglou and Coupé-Décalé are documented within Ivorian popular music history and social expression. Check lyrical language, local references and diaspora context before selecting a territory test.",
-    sourceTitle: "CODESRIA — West African Popular Music; SOAS research on cosmopolitanism and Ivorian music",
+    sourceTitle: "John Collins — West African Popular Music, CODESRIA",
     sourceUrl: "https://books.codesria.org/index.php/pub/en/catalog/book/553"
   },
   {
