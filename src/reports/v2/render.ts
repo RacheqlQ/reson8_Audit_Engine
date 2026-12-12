@@ -2242,7 +2242,7 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const fieldProviders=arr(fieldSources[key]).map(value=>str(value,"").toLowerCase()).filter(Boolean);
-  const fieldValues=claims.map(item=>str(item.value,"").trim().toLowerCase().replace(/\\s+/g," "));
+  const fieldValues=claims.map(item=>str(item.value,"").trim().toLowerCase().replace(/\s+/g," "));
   const hasFieldLevelMatch=!conflict&&!releaseDifference&&new Set(fieldProviders).size>=2
     &&new Set(claims.map(item=>str(item.provider,"").toLowerCase())).size>=2
     &&new Set(fieldValues).size===1;
