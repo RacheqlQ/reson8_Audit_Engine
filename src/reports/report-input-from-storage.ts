@@ -85,6 +85,7 @@ export function buildStoredAuditReportInput(input: {
     sources,
     conflicts: array(reconciliation.conflicts),
     reconciledFields: array(reconciliation.reconciledFields),
+    fieldSources: record(reconciliation.fieldSources),
     fieldProvenance: record(identity.fieldProvenance),
   };
   const evidence: JsonRecord = {
