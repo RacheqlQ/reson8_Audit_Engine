@@ -810,6 +810,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSource=measuredSectionSource;
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
+  ...section,
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
   endSeconds:Math.min(duration,Number(section.endSeconds))
@@ -1795,7 +1796,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
  const rows=buildIdentityReconciliationRows(input);
- const album=rows.find(row=>row.field==="Album"),recordingCode=rows.find(row=>row.field==="Recording code"),releaseCode=rows.find(row=>row.field==="Release code");
+ const album=rows.find(row=>row.field==="Album");
  const genre=rows.find(row=>row.field==="Genre"&&row.status==="Source-returned");
  const isPostRelease=intelligence.marketingContext.lifecycle==="POST_RELEASE";
  const opportunities=[
@@ -1810,9 +1811,6 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   album&&["Conflict","Release variant","Version difference"].includes(album.status)
    ?"Album/version discrepancy remains unresolved ("+album.value+"); verify the distributor's canonical release mapping before pitching."
    :"Confirm distributor album/version mapping before catalogue-level outreach.",
-  (recordingCode?.status==="Unavailable"||releaseCode?.status==="Unavailable")
-   ?"ISRC and/or UPC are not supplied; verify recording and release identifiers before catalogue matching or partner delivery."
-   :"Keep recording/release identifiers source-linked before catalogue pitching.",
   "Only the recognized music-platform records listed on page 2 support the current identity; Last.fm community tags are unavailable in this audit, so broad audience or playlist-demand claims are not supported."
  ];
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
@@ -2049,7 +2047,7 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc);
  const lookup=rec(evidence.musicBrainzLookup??evidence.musicBrainzIsrcLookup);
  const status=str(lookup.status,str(evidence.musicBrainzLookupStatus,"")).toLowerCase().replace(/[ -]+/g,"_");
- if(!validIsrc)return "MusicBrainz ISRC lookup was not attempted because no valid recording code (ISRC) was supplied or identified.";
+ if(!validIsrc)return "MusicBrainz lookup not attempted: no valid recording code (ISRC) was supplied or identified.";
  if(["not_configured","unavailable","failed","error","rate_limited"].includes(status)
   ||arr(evidence.metadataSourcesUnavailable).some(value=>/music\s*brainz/i.test(str(rec(value).provider,""))))
   return "MusicBrainz lookup unavailable for the supplied ISRC; no absence or catalogue-wide non-existence can be inferred.";
@@ -2167,7 +2165,7 @@ export function buildDays3160Plan(input:AuditReportInput):string{
  const campaignReady=isPostReleaseCampaignReady(input);
  const assessment=rec(input.assessment),execution=rec(assessment.executionPlan);
  if(marketing.lifecycle==="POST_RELEASE"&&!campaignReady){
-  return "Days 31–60 — Creative and target preparation: produce an artist-approved one-page EPK, short/long biography, press-image brief, visual treatment and three repeatable short-form concepts; build a research log of up to three real curator/creator targets with recent repertoire fit and official submission routes. Proposed owner roles: creative lead and campaign researcher (appointments pending). Deliverables: approved asset pack, hook/visual options and source-linked target log. Completion criteria: assets have owner approval; every target has a source URL, eligibility window and submission route. Do not describe archetypes as secured placements.";
+  return "Days 31–60 — Creative and target preparation: produce an artist-approved one-page EPK, short/long biography, press-image brief, visual treatment and three repeatable short-form concepts; build a research log of up to three real curator/creator targets with recent repertoire fit and official submission routes. Proposed owner roles: creative lead and campaign researcher (appointments pending). Deliverables: draft asset pack for artist approval, hook/visual options and source-linked target log. Completion criteria: assets have owner approval; every target has a source URL, eligibility window and submission route. Do not describe archetypes as secured placements.";
  }
  return str(execution.days60,"Complete the approved positioning test only after identity, rights, genre and listening approvals are documented; log the audience, channel, asset, cost where supplied and attributable response.");
 }
@@ -2413,7 +2411,9 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
    ?"Multiple sources checked":sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
-  const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":/^Matched across independent sources/i.test(fieldStatus)?"Cross-checked":/^(?:Available|Returned by an identification or catalog source|Read from embedded audio tags)/i.test(fieldStatus)&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
+  const albumReleaseDifference=key==="album"?(releaseDifference??conflict):releaseDifference;
+  const identityConflict=key==="album"?null:conflict;
+  const status=releaseDateDetermined?"DETERMINED":identityConflict?"Conflict":albumReleaseDifference?"Release variant":/^Matched across independent sources/i.test(fieldStatus)?"Cross-checked":/^(?:Available|Returned by an identification or catalog source|Read from embedded audio tags)/i.test(fieldStatus)&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
   return {field:label,value,status,source};
  });}
 function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fonts):number{
@@ -2490,15 +2490,13 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   risks.push("Album/version discrepancy: "+album.value+"; resolve the EP-versus-album mapping before catalogue pitching.");
  else if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
- if(recordingCode?.status==="Unavailable"||releaseCode?.status==="Unavailable")
-  risks.push("Recording/release identifiers are not supplied; verify ISRC and UPC against distributor and DSP records before catalogue-level pitching.");
- if(rightsGates.length)
+  if(rightsGates.length)
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  return {strengths,risks};
 }
 export function formatPlaylistArchetypes(values:unknown[]):string{
  return values.map(value=>String(value??"").replace(/\s+/g," ").trim().slice(0,70)).filter(Boolean).slice(0,3)
-  .map((value,index)=>(index+1)+". "+value).join("; ");
+  .map((value,index)=>(index+1)+". "+value).join(" · ");
 }
 export function buildPitchExecutionLine(input:AuditReportInput):string{
  const categories=formatPlaylistArchetypes(arr(rec(rec(input.assessment).promotionPlan).playlistCategories));
@@ -2568,7 +2566,7 @@ export function buildLoudnessInterpretationLine(input:AuditReportInput):string{
  if(finite(loudnessRange))parts.push("Loudness range "+Number(loudnessRange).toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compression behavior.");
  if(finite(rmsSpread))parts.push("RMS-envelope spread "+Number(rmsSpread).toFixed(2)+" dB is a separate internal signal-level proxy, not a compressor or spectral-balance measurement.");
  if(finite(truePeak))parts.push("True peak "+(Number(truePeak)>0?"+":"")+Number(truePeak).toFixed(2)+" dBTP should be checked against the destination's delivery ceiling and codec headroom before release.");
- parts.push("Assess frequency balance separately with spectral review and listening; no compression or frequency-balance verdict is inferred from these loudness figures.");
+ parts.push("Assess frequency balance with spectral review and listening separately; no compression or frequency-balance verdict is inferred from these loudness figures.");
  return parts.join(" ");
 }
 
