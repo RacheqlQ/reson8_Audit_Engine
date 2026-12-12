@@ -12,6 +12,7 @@ import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-la
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
+import { humanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -113,10 +114,28 @@ export function normalizePdfText(value:string):string {
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
+function applyHumanArrangementReview(record:Record<string,unknown>,sections:unknown[]):unknown[]{
+ const review=rec(record.humanArrangementReview);
+ if(review.source!=="USER_REVIEW"||review.status!=="CONFIRMED"||review.scope!=="terminal_sections")return sections;
+ const reviewed=arr(review.sections).map(value=>rec(value)).filter(section=>
+  typeof section.label==="string"&&finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
+ );
+ if(!reviewed.length)return sections;
+ const reason=str(review.reason,"Terminal section roles supplied by human listening review; not inferred by DSP.");
+ return sections.map(value=>{
+  const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
+  const match=reviewed.find(candidate=>Math.abs(start-Number(candidate.startSeconds))<=3&&Math.abs(end-Number(candidate.endSeconds))<=3);
+  if(!match)return value;
+  return {...section,label:String(match.label),displayLabel:String(match.label),role:String(match.label),
+   provisional:false,abstained:false,confidence:1,status:"HUMAN_REVIEWED",
+   ruleFired:"USER_LISTENING_REVIEW",reason,humanReviewSource:"USER_REVIEW"};
+ });
+}
 function arrangementSectionsFrom(value:unknown):unknown[]{
  const record=rec(value),arrangement=rec(record.arrangementAnalysis),canonical=arr(arrangement.sections);
- if(!canonical.length)return arr(record.inferredSections);
- const normalized=canonical.map((value,index)=>{
+ const source=canonical.length?canonical:arr(record.inferredSections);
+ if(!source.length)return [];
+ const normalized=canonical.length?canonical.map((value,index)=>{
   const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
@@ -128,11 +147,13 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
    confidence:finite(section.confidence)?section.confidence:0.25,
    status:abstained?"ABSTAINED":"PROVISIONAL",
   };
+ }):source.map(value=>{
+  const section=rec(value);
+  return {...section,startSeconds:section.startSeconds??section.startSec,endSeconds:section.endSeconds??section.endSec};
  });
- const canonicalStatus=String(arrangement.status??"").toUpperCase();
- if(canonicalStatus==="ABSTAINED"||canonicalStatus==="UNAVAILABLE")return normalized;
- // Canonical measured boundaries win even when their role is neutral. Falling back to legacy Verse/Chorus guesses can resurrect labels the canonical analyzer intentionally withheld.
- return normalized;
+ // Canonical measured boundaries win even when their role is neutral. A separately
+ // provenance-labelled human review may correct only the roles it actually reviewed.
+ return applyHumanArrangementReview(record,normalized);
 }
 function arrangementTransitionsFrom(value:unknown):unknown[]{
  const record=rec(value),canonical=arr(rec(record.arrangementAnalysis).transitions);
@@ -766,7 +787,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  transitions:{transitions:TransitionRetentionRow[];endRetention:number|null;winningPath:string[]};
 }{
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
- const vocalPage=rec(input.vocalAndSectionPageData),nested=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
+ const vocalPage=mergedVocalArrangementSource(input),nested=rec(audio.vocalArrangementAnalysis),legacy=rec(audio.vocalFeatures);
  const canonicalModel=rec(vocalPage.arrangementAnalysis??nested.arrangementAnalysis);
  const canonicalContour=arr(canonicalModel.contourPoints).map(value=>{const point=rec(value);return {timeSeconds:point.timeSeconds??point.timeSec,value:point.normalizedEnergy};});
  const sourceCandidates=[
@@ -796,7 +817,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const originalAvailable=normalized.length>=2;
  const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  // The adapter resolves source precedence against the uploaded master. Use that canonical result first, including sparse measured sequences; never replace it with a stale nested timeline.
- const sectionSource=data.structure?.length?data.structure:measuredSectionSource;
+ const hasHumanReview=rec(vocalPage.humanArrangementReview).source==="USER_REVIEW"&&rec(vocalPage.humanArrangementReview).status==="CONFIRMED";
+ const sectionSource=hasHumanReview?arrangementSectionsFrom(vocalPage):data.structure?.length?data.structure:measuredSectionSource;
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
@@ -916,7 +938,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   section.recommendation=recommendation;
   if(recommendation)recommendations.push(section.label+": "+recommendation);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
+ const suggestedAvailable=originalAvailable&&hasUsableArrangementSequence(normalizedSections)&&proposedSections.length>=2;
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -951,281 +973,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
- return {
-  durationSeconds:duration,
-  original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
-  diagnostics:{
-   sourceField:selectedSource?.field??null,sourceMethod:sourceMethod||"LEGACY_TIMESTAMPED_RMS",
-   rawPointCount:raw.length,rawMin:raw.length?Math.min(...raw.map(point=>point.value)):null,
-   rawMax:raw.length?Math.max(...raw.map(point=>point.value)):null,
-   normalizedPointCount:normalized.length,
-   normalizedMin:normalized.length?Math.min(...normalized.map(point=>point.energy)):null,
-   normalizedMax:normalized.length?Math.max(...normalized.map(point=>point.energy)):null,
-   normalizedVariance:normalized.length?normalized.reduce((sum,point)=>sum+Math.pow(point.energy-normalized.reduce((total,item)=>total+item.energy,0)/normalized.length,2),0)/normalized.length:null,
-   projectedSamples:200,projectedDepthRows:8,
-   projectedHeightVariance:projectedYVariance,
-   projectedYRange:projectedY.length?[Math.min(...projectedY),Math.max(...projectedY)]:null
-  },
-  suggested:{available:suggestedAvailable,rhythmBasis:beatGridAvailable?"TENTATIVE_BEAT_GRID":"NO_RELIABLE_BEAT_GRID",recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
-  summary,
-  provenance:originalAvailable
-   ?"Measured timestamped energy from the uploaded master is normalized relative to this recording; it is not LUFS. Any proposed contour is a separate editorial hypothesis, not a new audio render."
-   :"Unavailable: no timestamped measured master-energy series was persisted.",
-  transitions
- };
-}
-
-export function buildTransitionEnergyContinuityLine(input:AuditReportInput):string{
- const model=buildPage8EnergyContourModel(input);
- const carried=getTransitionContinuitySummaryIds(model.transitions);
- if(!model.original.available)return "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";
- const sections=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
- if(sections.length<2||!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
- return carried.length
-  ?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean)."
-  :"Individual transitions may show strong local energy carry-through, but no sequence meets both the continuity and end-of-track criteria for a supported path.";
-}
-
-export function formatProposedArrangementContourLabel(label:string):string{
- const section=label.trim().match(/^Section\s+(\d+)$/i);
- return section?"Section "+section[1]:label;
-}
-export function getProposedArrangementContourStyle():{
- chartHeight:number;frontOpacity:number;backOpacity:number;extrusionOpacity:number;labelRows:number;labelSize:number;surfaceDepth:number;meshSamples:number;depthRows:number;
- measuredSurfaceOpacity:number;suggestedSurfaceOpacity:number;measuredRidgeOpacity:number;suggestedRidgeOpacity:number;gridOpacity:number;
-}{
- return {
-  chartHeight:62,frontOpacity:.72,backOpacity:.34,extrusionOpacity:.34,
-  labelRows:6,labelSize:5.8,surfaceDepth:4.5,meshSamples:180,depthRows:9,
-  measuredSurfaceOpacity:.46,suggestedSurfaceOpacity:.82,
-  measuredRidgeOpacity:.66,suggestedRidgeOpacity:.96,gridOpacity:.58
- };
-}
-export function distributeContourLabelPositions(items:Array<{center:number;width:number}>,left:number,right:number,gap=3,rowCount=8):Array<{x:number;row:number}>{
- const rows:Array<Array<{left:number;right:number}>>=Array.from({length:Math.max(1,rowCount)},()=>[]);
- const output:Array<{x:number;row:number}|undefined>=new Array(items.length);
- const order=items.map((item,index)=>({item,index})).sort((a,b)=>a.item.center-b.item.center);
- for(const entry of order){
-  const width=Math.min(Math.max(1,entry.item.width),Math.max(1,right-left));
-  const candidates:number[]=[];
-  const center=Math.max(left,Math.min(right-width,entry.item.center-width/2));
-  candidates.push(center);
-  for(let offset=2;offset<=right-left;offset+=2){
-   candidates.push(Math.max(left,Math.min(right-width,center+offset)));
-   candidates.push(Math.max(left,Math.min(right-width,center-offset)));
-  }
-  let placed:{x:number;row:number}|null=null;
-  for(let row=0;row<rows.length&&!placed;row++){
-   const xPos=candidates.find(candidate=>rows[row]!.every(box=>candidate+width+gap<=box.left||candidate>=box.right+gap));
-   if(xPos!==undefined){
-    rows[row]!.push({left:xPos,right:xPos+width});
-    placed={x:xPos,row};
-   }
-  }
-  if(!placed){
-   // Last-resort bounded placement: keep the label inside the chart and use the
-   // least occupied row. The caller truncates labels before reaching this path.
-   const row=rows.reduce((best,current,index)=>current.length<rows[best]!.length?index:best,0);
-   const xPos=center;
-   rows[row]!.push({left:xPos,right:xPos+width});
-   placed={x:xPos,row};
-  }
-  output[entry.index]=placed;
- }
- return output as Array<{x:number;row:number}>;
-}
-
-export function getReadableAxisLabelPlacement(
- x:number,y:number,axisX:number,axisY:number,textWidth:number
-):{x:number;y:number;rotation:number}{
- const angle=Math.atan2(axisY,axisX)*180/Math.PI;
- const rotation=angle>90?angle-180:angle< -90?angle+180:angle;
- const radians=angle*Math.PI/180,readableRadians=rotation*Math.PI/180;
- // Keep the label centre fixed while flipping an obtuse axis angle into the
- // readable -90..90 degree range.
- const centerX=x+Math.cos(radians)*textWidth/2;
- const centerY=y+Math.sin(radians)*textWidth/2;
- return {
-  x:centerX-Math.cos(readableRadians)*textWidth/2,
-  y:centerY-Math.sin(readableRadians)*textWidth/2,
-  rotation
- };
-}
-
-function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
- const model=buildPage8EnergyContourModel(input);
- const x=M+32,width=W-2*M-64;
- // Missing timestamped master energy is a report state, not a reason to leave
- // the entire comparison page visually empty. Never synthesize a contour:
- // explain the evidence gap and give the reviewer a concrete listening task.
- if(!model.original.available||model.original.points.length<2){
-  const boxTop=top-8,boxHeight=116,boxBottom=boxTop-boxHeight;
-  page.drawRectangle({x,y:boxBottom,width,height:boxHeight,color:C.white,borderColor:C.line,borderWidth:.7});
-  page.drawRectangle({x,y:boxTop-3,width,height:3,color:C.gold});
-  page.drawText("ENERGY CONTOUR · NOT PLOTTED",{x:x+12,y:boxTop-18,size:7.4,font:fonts.bold,color:C.ink});
-  page.drawText("No timestamped whole-master energy series is available for this recording.",{x:x+12,y:boxTop-36,size:6.4,font:fonts.bold,color:C.amber});
-  const fallbackLines=[
-   "No measured surface is drawn and no energy shape is inferred from genre, metadata or reference recordings.",
-   "Listening review: mark the actual intro, verse, hook/chorus, bridge and outro; note the first hook entry and each meaningful transition.",
-   "After those points are checked against the master, the arrangement can be described without substituting a template for the recording."
-  ];
-  let lineY=boxTop-51;
-  for(const line of fallbackLines){
-   const used=drawWrapped(page,line,x+12,lineY,width-24,fonts.regular,6.1,C.muted,7.2);
-   lineY-=used+5;
-  }
-  return boxHeight;
- }
- const originX=x+42,originY=top-300,scaleX=width-80,scaleY=62;
- // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
- const depthX=-28,depthY=84;
- const project=(progress:number,energy:number,depth:number)=>({
-  x:originX+progress*scaleX+depth*depthX,
-  y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
- });
- const timeLabel=(seconds:number)=>{
-  const value=Math.max(0,Math.round(seconds)),minutes=Math.floor(value/60),remaining=value%60;
-  return minutes+":"+String(remaining).padStart(2,"0");
- };
- const sections=model.suggested.sections;
- const contourStyle=getProposedArrangementContourStyle();
- const summaryLines=wrap(model.summary,fonts.regular,7.1,width);
- page.drawText(model.suggested.available?"ARRANGEMENT ENERGY PROPOSAL · TARGET ARC":"MEASURED MASTER ENERGY & STRUCTURE REVIEW",{x,y:top-8,size:8.2,font:fonts.bold,color:C.ink});
- let summaryY=top-23;
- summaryLines.forEach((line,index)=>page.drawText(line,{x,y:summaryY-index*9,size:7.1,font:fonts.regular,color:C.ink}));
- const titleY=summaryY-summaryLines.length*9-8;
- page.drawText(model.suggested.available?"SECTION FLOW · EDITORIAL ENERGY TARGET":"MEASURED ENERGY CONTOUR · NO SUPPORTED TARGET",{x,y:titleY,size:7.1,font:fonts.bold,color:C.ink});
- // Open axonometric box: cream floor, left back wall and rear wall.
- const fl=project(0,0,0),fr=project(1,0,0),bl=project(0,0,1.05),br=project(1,0,1.05);
- const flTop=project(0,5,0),blTop=project(0,5,1.05),brTop=project(1,5,1.05);
- // pdf-lib SVG paths use a local coordinate system with a downward Y axis.
- const drawPath=(points:Array<{x:number;y:number}>,style:Parameters<PDFPage["drawSvgPath"]>[1],close=true)=>{
-  if(points.length<2)return;
-  const origin=points[0]!;
-  const commands=points.map((point,index)=>(index?"L ":"M ")+(point.x-origin.x).toFixed(2)+" "+(origin.y-point.y).toFixed(2)).join(" ");
-  page.drawSvgPath(commands+(close?" Z":""),{x:origin.x,y:origin.y,...style});
- };
- drawPath([fl,fr,br,bl],{color:C.paper,opacity:.9,borderColor:C.line,borderOpacity:.5,borderWidth:.35});
- drawPath([fl,bl,blTop,flTop],{color:rgb(238/255,235/255,228/255),opacity:.68,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
- drawPath([bl,br,brTop,blTop],{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
- // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
- for(let tick=0;tick<=5;tick++){
-  const left=project(0,tick,.525),right=project(1,tick,.525);
-  page.drawLine({start:left,end:right,color:C.line,thickness:.42,opacity:contourStyle.gridOpacity});
-  const axis=project(0,tick,0);
-  page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
-  page.drawText(String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
- }
- for(let tick=0;tick<=10;tick++){
-  const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.05);
-  page.drawLine({start:a,end:b,color:C.line,thickness:.36,opacity:contourStyle.gridOpacity*.86});
- }
- for(let tick=0;tick<=4;tick++){
-  const depth=tick/4*1.05,a=project(0,0,depth),b=project(1,0,depth);
-  page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.8:.36,opacity:tick===0?.82:contourStyle.gridOpacity});
- }
- page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
- page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
- page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("RELATIVE RMS ENERGY (0–5)",{x:x+7,y:originY+scaleY/2-42,size:5.4,font:fonts.bold,color:C.muted,rotate:degrees(90)});
- page.drawText("TRACK TIME (mm:ss)",{x:originX+scaleX/2-31,y:originY-27,size:5.5,font:fonts.bold,color:C.muted});
- // Section names are already printed along the categorical depth axis. Omitting a rotated axis caption avoids collisions with those labels.
- const duration=model.durationSeconds;
- for(let tick=0;tick<=4;tick++){
-  const progress=tick/4,point=project(progress,0,0);
-  page.drawLine({start:{x:point.x,y:point.y-2},end:{x:point.x,y:point.y+2},color:C.muted,thickness:.45});
-  const label=timeLabel(duration*progress),labelWidth=fonts.regular.widthOfTextAtSize(label,5.2);
-  page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
- }
- const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-   const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:contourStyle.meshSamples,depthRows:contourStyle.depthRows,depthOffset,ribbonDepth,terrainProfile:"valley"});
-  const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
-  for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
-  // Painter's algorithm: rear depth rows first, then the front rows.
-  for(let row=mesh.rows.length-2;row>=0;row--){
-   const back=mesh.rows[row+1]!,front=mesh.rows[row]!;
-   for(let column=0;column<mesh.samples;column++){
-    const a=back[column]!,b=back[column+1]!,c=front[column+1]!,d=front[column]!;
-    const peak=Math.max(a.energy,b.energy,c.energy,d.energy)/5;
-    const tangentTime=[b.progress-a.progress,(b.energy-a.energy)/5,0];
-    const tangentDepth=[d.progress-a.progress,(d.energy-a.energy)/5,d.depth-a.depth];
-    const normal=[
-      tangentTime[1]*tangentDepth[2]-tangentTime[2]*tangentDepth[1],
-      tangentTime[2]*tangentDepth[0]-tangentTime[0]*tangentDepth[2],
-      tangentTime[0]*tangentDepth[1]-tangentTime[1]*tangentDepth[0]
-    ];
-    const normalLength=Math.sqrt(normal.reduce((sum,value)=>sum+value*value,0))||1;
-    const lightVector=[.38,.72,.58],lambert=Math.max(0,normal.reduce((sum,value,index)=>sum+(value/normalLength)*lightVector[index]!,0));
-    const light=.92-.48*peak,shadeFactor=light*(.52+.48*lambert);
-    // Keep the two terrain layers chromatically distinct under the same lighting model.
-    const shade=suggested
-      ?rgb((126+58*(1-shadeFactor))/255,(94+64*(1-shadeFactor))/255,(176+58*(1-shadeFactor))/255)
-      :rgb((67+68*(1-shadeFactor))/255,(145+66*(1-shadeFactor))/255,(177+62*(1-shadeFactor))/255);
-    drawPath([a,b,c,d],{
-     color:shade,opacity:opacity,
-     borderColor:suggested?C.page8Proposed:C.page8Measured,borderOpacity:suggested?.32:.42,borderWidth:suggested?.2:.18
-    });
-   }
-  }
-  // Silhouette outlines and a soft floor shadow keep the smooth ridge legible.
-  const ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
-  drawPath(ridge,{borderColor:suggested?C.page8Proposed:C.page8Measured,borderOpacity:suggested?contourStyle.suggestedRidgeOpacity:contourStyle.measuredRidgeOpacity,borderWidth:suggested?1.65:1.0},false);
-  if(!suggested){
-   const frontFloor=mesh.rows[0]!.map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
-   const rearFloor=mesh.rows[mesh.rows.length-1]!.slice().reverse().map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
-   const footprint=[...frontFloor,...rearFloor];
-   drawPath(footprint,{color:C.charcoal,opacity:.07});
-   drawPath(footprint.map(point=>({x:point.x,y:point.y-1.1})),{color:C.charcoal,opacity:.035});
-  }
- };
- // The measured master surface is the primary evidence: draw it first at full
- // clarity. A proposed contour is only drawn when a reliable section sequence
- // exists, and is layered on top darker so it cannot be mistaken for measured.
- if(model.original.points.length>=2)drawSurface(model.original.points,0,1.05,C.page8Measured,contourStyle.measuredSurfaceOpacity,false);
- const hasProposed=model.suggested.available&&model.suggested.points.length>=2;
- if(hasProposed)drawSurface(model.suggested.points,.22,.82,C.page8Proposed,contourStyle.suggestedSurfaceOpacity,true);
- // Direct layer labels distinguish the measured envelope from the proposed contour.
- const originalTag={x:originX+scaleX-82,y:originY+scaleY*.30};
- page.drawRectangle({x:originalTag.x-4,y:originalTag.y-2,width:82,height:10,color:C.white,opacity:.96,borderColor:C.page8Measured,borderWidth:.55});
- page.drawRectangle({x:originalTag.x,y:originalTag.y+1,width:3.5,height:3.5,color:C.page8Measured});
- page.drawText("01 MASTER ENERGY · UPLOADED",{x:originalTag.x+7,y:originalTag.y,size:4.5,font:fonts.bold,color:C.page8Measured});
- page.drawLine({start:{x:originalTag.x+54,y:originalTag.y-1},end:project(.88,model.original.points.find(point=>point.progress>=.88)?.energy??1,.05),color:C.muted,thickness:.55,opacity:.78});
- if(hasProposed){
-  const suggestedTag={x:originX+scaleX-82,y:originY+scaleY*.72};
-  page.drawRectangle({x:suggestedTag.x-4,y:suggestedTag.y-2,width:82,height:10,color:C.white,opacity:.97,borderColor:C.page8Proposed,borderWidth:.55});
-  page.drawRectangle({x:suggestedTag.x,y:suggestedTag.y+1,width:3.5,height:3.5,color:C.page8Proposed});
-  page.drawText("02 PROPOSED ARC",{x:suggestedTag.x+7,y:suggestedTag.y,size:4.9,font:fonts.bold,color:C.page8Proposed});
-  page.drawLine({start:{x:suggestedTag.x+54,y:suggestedTag.y-1},end:project(.88,model.suggested.points.find(point=>point.progress>=.88)?.energy??2,.3),color:C.page8Proposed,thickness:.65,opacity:.9});
- }
- // Winning transitions are marked on the measured time axis and connected as one retained-energy path.
- const winningPoints=model.transitions.transitions.filter(transition=>model.transitions.winningPath.includes(transition.id))
-  .map(transition=>({transition,point:project(transition.timestampSeconds/duration,0,0)}));
- for(let index=0;index<winningPoints.length;index++){
-  const current=winningPoints[index]!;
-  if(index>0)page.drawLine({start:{x:winningPoints[index-1]!.point.x,y:current.point.y+2},end:{x:current.point.x,y:current.point.y+2},color:C.gold,thickness:1.8,opacity:.95});
-  page.drawLine({start:{x:current.point.x,y:current.point.y-1},end:{x:current.point.x,y:current.point.y+scaleY*.88},color:C.gold,thickness:1.05,opacity:.9});
-  page.drawCircle({x:current.point.x,y:current.point.y+2,size:2.1,color:C.gold});
- }
- // The canonical section palette is used for the floor strip and section labels.
- const sectionType=(label:string)=>getArrangementIdentityColor(label);
- for(const section of sections){
-  const start=Math.max(0,Math.min(1,section.startSeconds/duration)),end=Math.max(start,Math.min(1,section.endSeconds/duration));
-  const a=project(start,0,0),b=project(end,0,0),swatch=C[sectionType(section.label) as keyof typeof C]??C.muted;
-  page.drawRectangle({x:a.x,y:originY-15,width:Math.max(1,b.x-a.x),height:4,color:swatch,opacity:.95});
- }
- const contourLabelSections=sections.length>10
-  ?sections.filter((_,index)=>index%2===0||index===sections.length-1)
-  :sections;
- const labelItems=contourLabelSections.map(section=>{
-  const center=(section.startSeconds+section.endSeconds)/(2*duration);
-  const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
-  const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
-  const anchor=project(center,Math.min(5,peak+.1),.55);
-  const label=section.label;
-  const sectionWidth=Math.max(8,(section.endSeconds-section.startSeconds)/duration*scaleX);
-  const naturalWidth=fonts.bold.widthOfTextAtSize(label,6.1);
-  const fontSize=Math.max(4.5,Math.min(contourStyle.labelSize,contourStyle.labelSize*sectionWidth/Math.max(1,naturalWidth)));
+ const humanReviewedEnding=sections.some(section=>String(section.status??"")==="HUMAN_REVIEWED");
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a separate section-level editorial target built by interpolating measured section means; role-specific adjustments are applied only when their section and transition conditions are supported."+(exactReference?" Exact artist/title role-level priors are also available.":" No exact artist/title arrangement-library match was available.")+". The target does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(summaryRecommendations.length?summaryRecommendations.join(" "):"No additional role-specific adjustment cleared its rule conditions; the editorial contour therefore preserves section means and smooths between their boundaries.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+(humanReviewedEnding?" The terminal section roles include a user listening review; they are not DSP-derived.":"");
   return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,fontSize),fontSize,anchor};
  });
  const labelRows=Math.max(contourStyle.labelRows,Math.min(10,Math.ceil(labelItems.length/4)));
@@ -2058,8 +1807,11 @@ export function buildDays6190Plan(input: AuditReportInput): string {
  return "Post-release catalog momentum, anchored to "+anchor+": review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around listener-reviewed hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
- const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
- return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis),page=rec(input.vocalAndSectionPageData);
+ const suppliedReview=rec(page.humanArrangementReview);
+ const review=Object.keys(suppliedReview).length?suppliedReview:humanArrangementReviewForAudit(input.auditId);
+ return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...page,
+  ...(review?{humanArrangementReview:review}:{})};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
