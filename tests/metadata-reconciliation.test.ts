@@ -154,6 +154,38 @@ describe("Metadata reconciliation", () => {
     });
   });
 
+  it("retains field-level provider and value provenance for matches and release-edition differences", () => {
+    const result = reconcileMetadata({
+      apple_music: {
+        title: "Phillo",
+        artist: "Stunixx",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+      },
+      id3: {
+        title: "Phillo",
+        artist: "Stunixx",
+        album: "Hole-Hearted",
+        releaseDate: "2025-08-24",
+      },
+    });
+
+    expect(result.fieldSources).toMatchObject({
+      title: ["apple_music", "id3"],
+      artist: ["apple_music", "id3"],
+      album: ["apple_music", "id3"],
+      releaseDate: ["apple_music", "id3"],
+    });
+    expect(result.fieldSourceValues.album).toEqual([
+      { provider: "apple_music", value: "Hole-Hearted - EP" },
+      { provider: "id3", value: "Hole-Hearted" },
+    ]);
+    expect(result.fieldSourceValues.releaseDate).toEqual([
+      { provider: "apple_music", value: "2025-08-24" },
+      { provider: "id3", value: "2025-08-24" },
+    ]);
+  });
+
   it("ignores malformed ISRC claims instead of reconciling or conflicting on them", () => {
     const result = reconcileMetadata({
       musicbrainz: { title: "Example Track", isrc: "not-an-isrc" },
