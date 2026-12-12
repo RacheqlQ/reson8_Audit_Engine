@@ -1509,12 +1509,15 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const albumConfirmed=albumRow?.status==="Cross-checked";
  const releaseRow=identityRows.find(row=>row.field==="Release date");
  const releaseSource=releaseRow?.source&&releaseRow.source!=="unavailable"?releaseRow.source.replace(/^Field source:\s*/i,""):"";
+ const sourceReturnedDate=release.date!=="Date not reconciled"&&release.source!=="Source not reconciled";
  const releaseDateCopy=release.verdict==="DETERMINED"
   ?releaseRow?.status==="Cross-checked"
    ?"Release date: "+release.date+" (cross-checked across independent source records)."
    :releaseSource?releaseSource+" lists the release date as "+release.date+"; an independent second-source match is not established."
    :"A release date of "+release.date+" was returned, but its source is not established."
-  :"Confirm the release date against the distributor and DSP catalogue before setting campaign targets.";
+  :sourceReturnedDate&&releaseSource
+   ?releaseSource+" lists the release date as "+release.date+"; an independent second-source match is not established. Confirm the date against distributor records before setting campaign targets."
+   :"Confirm the release date against the distributor and DSP catalogue before setting campaign targets.";
  const releaseClause=marketing.lifecycle==="POST_RELEASE"
   ?"Release context: post-release. "+releaseDateCopy
   :release.verdict==="DETERMINED"
