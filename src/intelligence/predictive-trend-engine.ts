@@ -144,6 +144,9 @@ export interface PredictiveTrendResult {
   generatedAt: string;
   sonicPocketFit: SonicPocketFitResult[];
   marketMomentum: MarketMomentumResult[];
+  regionalOpportunities: RegionalOpportunityResult[];
+  crossBorderOpportunities: CrossBorderOpportunityResult[];
+  aAndRRecommendations: AandRRecommendation[];
   breakoutForecastStatus: "UNSCORED";
   breakoutForecasts: [];
   evidenceLimitations: string[];
@@ -611,6 +614,11 @@ function buildAandRRecommendations(
 export function buildPredictiveTrendResult(input: PredictiveTrendInput): PredictiveTrendResult {
   const sonicPocketFit = evaluateSonicPocketFit(input.audioFeatures, input.regionalProfiles);
   const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations);
+  const regionalOpportunities = buildRegionalOpportunities(sonicPocketFit, marketMomentum);
+  const crossBorderOpportunities = buildCrossBorderOpportunities(regionalOpportunities);
+  const aAndRRecommendations = buildAandRRecommendations(
+    sonicPocketFit, regionalOpportunities, crossBorderOpportunities, marketMomentum
+  );
   const evidenceLimitations: string[] = [];
 
   if (sonicPocketFit.length === 0) evidenceLimitations.push("No curated regional reference profiles were supplied.");
@@ -628,6 +636,9 @@ export function buildPredictiveTrendResult(input: PredictiveTrendInput): Predict
     generatedAt: input.generatedAt,
     sonicPocketFit,
     marketMomentum,
+    regionalOpportunities,
+    crossBorderOpportunities,
+    aAndRRecommendations,
     breakoutForecastStatus: "UNSCORED",
     breakoutForecasts: [],
     evidenceLimitations,
