@@ -2264,7 +2264,8 @@ describe("v2 final-page and executive report contracts", () => {
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executiveSummary = "Executive summary not supplied.";
     const summary = reportV2Render.buildExecutiveSummary(input);
-    expect(summary).toContain("Release date: 2025-08-24");
+    expect(summary).toContain("Apple Music lists the release date as 2025-08-24");
+    expect(summary).toContain("an independent second-source match is not established");
     expect(summary).toMatch(/post-release/i);
     expect(summary).toContain("audience strategy are recommendations");
     expect(summary).not.toMatch(/not supplied|not provided/i);
