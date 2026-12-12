@@ -19,6 +19,28 @@ export interface RegionalFeatureAnchor {
   weight: number;
 }
 
+export type RegionalReferenceRights =
+  | "PUBLIC_DOMAIN"
+  | "CC0"
+  | "CC_BY"
+  | "CC_BY_SA"
+  | "COMMERCIAL_LICENSE"
+  | "CC_BY_NC"
+  | "CC_BY_NC_SA"
+  | "UNKNOWN";
+
+export interface RegionalReferenceSet {
+  id: string;
+  referenceTrackCount: number;
+  sourceUrls: readonly string[];
+  rightsStatus: RegionalReferenceRights;
+  rightsEvidenceUrl: string;
+  curator: string;
+  reviewer: string;
+  reviewedAt: string;
+  featureExtractionVersion: string;
+}
+
 export interface RegionalPocketProfile {
   id: string;
   name: string;
@@ -28,6 +50,7 @@ export interface RegionalPocketProfile {
   status: "CURATED" | "DRAFT";
   curatedAt: string;
   provenance: readonly string[];
+  referenceSet?: RegionalReferenceSet;
   features: Partial<Record<SonicFeatureName, RegionalFeatureAnchor>>;
 }
 
@@ -169,20 +192,63 @@ export interface PredictiveTrendResult {
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
+const SONIC_FEATURE_DOMAINS: Record<SonicFeatureName, { minimum: number; maximum: number }> = {
+  tempoBpm: { minimum: 30, maximum: 300 },
+  rhythmicDensity: { minimum: 0, maximum: 1 },
+  vocalActivityRatio: { minimum: 0, maximum: 1 },
+  spectralCentroidHz: { minimum: 0, maximum: 20_000 },
+  spectralBandwidthHz: { minimum: 0, maximum: 20_000 },
+  lowBandEnergyRatio: { minimum: 0, maximum: 1 },
+  energyArcSlope: { minimum: -100, maximum: 100 },
+  hookEntrySeconds: { minimum: 0, maximum: 480 },
+  chorusEnergyLiftDb: { minimum: -60, maximum: 60 },
+};
+
+function isHttpsReference(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isValidReferenceSet(referenceSet: RegionalReferenceSet | undefined): boolean {
+  if (!referenceSet) return false;
+  const commercialRights: readonly RegionalReferenceRights[] = [
+    "PUBLIC_DOMAIN", "CC0", "CC_BY", "CC_BY_SA", "COMMERCIAL_LICENSE",
+  ];
+  return Boolean(
+    referenceSet.id.trim() &&
+    Number.isInteger(referenceSet.referenceTrackCount) && referenceSet.referenceTrackCount > 0 &&
+    Array.isArray(referenceSet.sourceUrls) && referenceSet.sourceUrls.length > 0 &&
+    referenceSet.sourceUrls.every((url) => typeof url === "string" && isHttpsReference(url)) &&
+    commercialRights.includes(referenceSet.rightsStatus) &&
+    isHttpsReference(referenceSet.rightsEvidenceUrl) &&
+    referenceSet.curator.trim() &&
+    referenceSet.reviewer.trim() &&
+    Number.isFinite(Date.parse(referenceSet.reviewedAt)) &&
+    referenceSet.featureExtractionVersion.trim()
+  );
+}
+
 function isValidProfile(profile: RegionalPocketProfile): boolean {
   if (profile.status !== "CURATED") return false;
   if (!profile.id.trim() || !profile.name.trim() || !profile.territory.trim() || !profile.genreLane.trim()) return false;
   if (!profile.version.trim() || !Number.isFinite(Date.parse(profile.curatedAt))) return false;
   if (!Array.isArray(profile.provenance) || profile.provenance.length === 0 ||
     profile.provenance.some((source) => typeof source !== "string" || !source.trim())) return false;
+  if (!isValidReferenceSet(profile.referenceSet)) return false;
   const anchors = Object.entries(profile.features);
-  return anchors.length > 0 && anchors.every(([name, anchor]) =>
-    (SONIC_FEATURE_NAMES as readonly string[]).includes(name) &&
-    anchor !== undefined &&
-    finite(anchor.center) &&
-    finite(anchor.tolerance) && anchor.tolerance > 0 &&
-    finite(anchor.weight) && anchor.weight > 0
-  );
+  return anchors.length > 0 && anchors.every(([name, anchor]) => {
+    if (!(SONIC_FEATURE_NAMES as readonly string[]).includes(name) || anchor === undefined) return false;
+    const domain = SONIC_FEATURE_DOMAINS[name as SonicFeatureName];
+    return finite(anchor.center) &&
+      anchor.center >= domain.minimum && anchor.center <= domain.maximum &&
+      finite(anchor.tolerance) && anchor.tolerance > 0 &&
+      anchor.tolerance <= domain.maximum - domain.minimum &&
+      finite(anchor.weight) && anchor.weight > 0;
+  });
 }
 
 export function evaluateSonicPocketFit(
@@ -356,6 +422,9 @@ interface ObservationGroup {
   metric: MarketMetric;
   observations: MarketObservation[];
   invalidCount: number;
+  staleCount: number;
+  futureCount: number;
+  prematureCount: number;
 }
 
 function observationGroupKey(group: ObservationGroup): string {
@@ -383,10 +452,21 @@ function validObservation(observation: MarketObservation): boolean {
 
 export function calculateRegionalMarketMomentum(
   observations: readonly MarketObservation[],
-  options: { minimumObservations?: number; minimumSampleSize?: number } = {},
+  options: {
+    minimumObservations?: number;
+    minimumSampleSize?: number;
+    asOf?: string;
+    maximumObservationAgeDays?: number;
+  } = {},
 ): MarketMomentumResult[] {
   const minimumObservations = Math.max(3, Math.floor(options.minimumObservations ?? 3));
   const minimumSampleSize = Math.max(1, options.minimumSampleSize ?? 1);
+  const asOfMs = options.asOf === undefined ? null : Date.parse(options.asOf);
+  if (asOfMs !== null && !Number.isFinite(asOfMs)) {
+    throw new TypeError("Market momentum asOf must be a valid timestamp.");
+  }
+  const maximumObservationAgeDays = Math.max(1, options.maximumObservationAgeDays ?? 90);
+  const maximumObservationAgeMs = maximumObservationAgeDays * 86_400_000;
   const groups = new Map<string, ObservationGroup>();
 
   for (const observation of observations) {
@@ -400,11 +480,31 @@ export function calculateRegionalMarketMomentum(
         metric: observation.metric,
         observations: [],
         invalidCount: 0,
+        staleCount: 0,
+        futureCount: 0,
+        prematureCount: 0,
       };
       groups.set(key, group);
     }
-    if (validObservation(observation)) group.observations.push(observation);
-    else group.invalidCount += 1;
+    if (!validObservation(observation)) {
+      group.invalidCount += 1;
+      continue;
+    }
+    const observedAtMs = Date.parse(observation.observedAt);
+    const periodEndMs = Date.parse(observation.periodEnd);
+    if (observedAtMs < periodEndMs) {
+      group.prematureCount += 1;
+      continue;
+    }
+    if (asOfMs !== null && observedAtMs > asOfMs) {
+      group.futureCount += 1;
+      continue;
+    }
+    if (asOfMs !== null && asOfMs - observedAtMs > maximumObservationAgeMs) {
+      group.staleCount += 1;
+      continue;
+    }
+    group.observations.push(observation);
   }
 
   const prepared = [...groups.values()].map((group) => {
@@ -485,6 +585,9 @@ export function calculateRegionalMarketMomentum(
     const previousGrowth = enough ? previous!.value / beforePrevious!.value - 1 : null;
     const limitations: string[] = [];
     if (group.invalidCount) limitations.push("One or more malformed observations were excluded.");
+    if (group.prematureCount) limitations.push("Observations captured before the measurement window ended were excluded.");
+    if (group.futureCount) limitations.push("Future-dated observations were excluded relative to the report generation time.");
+    if (group.staleCount) limitations.push("Stale observations outside the configured freshness window were excluded.");
     if (group.duplicates) limitations.push("Duplicate measurement windows were excluded rather than arbitrarily selected.");
     if (sampleSizeStatus === "LIMITED") limitations.push("Sample-size evidence is missing or below the configured minimum.");
     if (!comparableWindows) limitations.push("Observation windows have inconsistent durations and cannot be compared safely.");
@@ -684,10 +787,12 @@ export function buildPredictiveTrendResult(input: PredictiveTrendInput): Predict
     territory: profile.territory,
     genreLane: profile.genreLane,
     profileVersion: profile.version,
-    status: profile.status,
+    status: isValidProfile(profile) ? "CURATED" : "DRAFT",
   }));
   const sonicPocketFit = evaluateSonicPocketFit(input.audioFeatures, input.regionalProfiles);
-  const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations);
+  const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations, {
+    asOf: input.generatedAt,
+  });
   const regionalOpportunities = buildRegionalOpportunities(sonicPocketFit, marketMomentum);
   const crossBorderOpportunities = buildCrossBorderOpportunities(regionalOpportunities);
   const aAndRRecommendations = buildAandRRecommendations(

@@ -271,15 +271,22 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
   return lines.join("\n");
 }
 
-function recommendationsBlock(result: ReturnType<typeof buildPredictiveTrendResult>): string {
+function recommendationsBlock(
+  result: ReturnType<typeof buildPredictiveTrendResult>,
+  features: SonicFeatureVector,
+): string {
   const generated = result.aAndRRecommendations.map((item) =>
     item.title + ": " + item.recommendation
   );
+  const firstChorus = finite(features.hookEntrySeconds)
+    ? "FIRST-CHORUS SECTION MARKER: " + formatMetric(features.hookEntrySeconds, " seconds") +
+      ". Test a 6–12-second short-form edit that begins shortly before this section marker; this is a section-analysis cue, not confirmation of the lyrical or musical hook. A human A&R listener must confirm the actual hook and final edit point before publishing."
+    : "VISUAL IDENTITY / MUSIC VIDEO / SHORT FORM: develop a rights-cleared visual treatment and performance-led music-video direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.";
   const actions = [
     "ARTIST / GENRE POSITIONING: retain the artist-approved primary identity; test adjacent crossover language only after human A&R listening and catalogue review.",
     "PLAYLIST PITCHING: research eligible playlist archetypes and current submission criteria only after recording identity, release timing, rights and genre are supported; no placement, contact or target is asserted.",
     "PRESS KIT: prepare an artist-approved biography, track synopsis, credits, contact details, cleared artwork and verified DSP links; leave unavailable fields blank.",
-    "VISUAL IDENTITY / MUSIC VIDEO / SHORT FORM: develop a rights-cleared visual treatment and performance-led music-video direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.",
+    firstChorus,
     "REGIONAL MARKETING / ROLLOUT: build a small, low-cost test around the strongest audio- and identity-supported territory first; use local creator/community context and artist-owned channels. Expand to a second region only when response is observable. Do not allocate paid regional spend from sonic fit alone; use documented go / hold gates."
   ];
   return [
@@ -321,7 +328,7 @@ export function buildPredictiveOutlookBlocks(input: {
     },
     {
       label: "A&R RECOMMENDATIONS",
-      value: recommendationsBlock(result),
+      value: recommendationsBlock(result, features),
       provenance: "STRATEGIC RECOMMENDATION · PROPOSED · not a statement of achieved market performance",
     },
   ];

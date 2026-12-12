@@ -60,3 +60,28 @@ describe("separate audit history page", () => {
     expect(effects).toContain(".library-page .rail {\n    height: auto;\n    min-height: 0;\n  }");
   });
 });
+
+
+describe("Audit History market observation import", () => {
+  it("offers an accessible CSV/JSON import surface without persisting the private key or source file", async () => {
+    const [history, script, server] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+      readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
+    ]);
+    expect(history).toContain('<details class="detail-market-import">');
+    expect(history).not.toContain('<details class="detail-market-import" open');
+    expect(history).toContain('<summary id="marketImportHeading">');
+    expect(history).toContain('id="marketTelemetryFile"');
+    expect(history).toContain('id="marketTelemetryFormat"');
+    expect(history).toContain('id="marketTelemetrySource"');
+    expect(history).toContain('id="marketTelemetryContent"');
+    expect(history).toContain('id="importMarketObservations"');
+    expect(history).toContain('aria-live="polite"');
+    expect(script).toContain('/market-observations');
+    expect(script).toContain('x-reson8-report-token');
+    expect(script).toContain('File loaded locally. Nothing is sent until you select Validate and update reports.');
+    expect(script).not.toContain('localStorage.setItem("reson8.market-observations');
+    expect(server).toContain('"/v1/audits/:jobId/market-observations"');
+  });
+});

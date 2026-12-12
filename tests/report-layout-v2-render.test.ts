@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows, buildRegionalMapLegendLayout, buildRegionalMapMarkerLayout } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -836,6 +836,12 @@ describe("PDF copy normalization regressions", () => {
     expect(punctuation).toContain("high-resolution");
     expect(normalizePdfText("WEAKNESSES: Vocal presence is undetermined due to signal? Review the inferred sections.")).toBe("WEAKNESSES: Vocal presence is undetermined due to signal. Review the inferred sections.");
     expect(copy).not.toMatch(/source-retumed|\banly\b|Tums possible|emotional tum|cat catalog|release release|supported\.5/i);
+    const glyphs = normalizePdfText("Amapiano → Kwaito; ≥3; Δ; Beyoncé; 東京");
+    expect(glyphs).toContain("Amapiano -> Kwaito");
+    expect(glyphs).toContain(">=3");
+    expect(glyphs).toContain("DELTA");
+    expect(glyphs).toContain("Beyoncé");
+    expect(glyphs).not.toContain("?");
   });
 });
 
@@ -3232,5 +3238,53 @@ describe("Page 10 arrangement reference consistency", () => {
     };
     const line = reportV2Render.buildArrangementReferenceLine(input);
     expect(line).toMatch(/transition cues are shown on page 3/i);
+  });
+});
+
+
+describe("regional map marker collision layout", () => {
+  it("keeps supported territory markers separated and inside the map frame", () => {
+    const markers = buildRegionalMapMarkerLayout(
+      ["Nigeria", "Ghana", "United Kingdom", "Kenya", "South Africa", "United States"],
+      227,
+      102,
+    );
+    expect(markers).toHaveLength(6);
+    for (let i = 0; i < markers.length; i++) {
+      for (let j = i + 1; j < markers.length; j++) {
+        expect(Math.hypot(markers[i]!.x - markers[j]!.x, markers[i]!.y - markers[j]!.y)).toBeGreaterThanOrEqual(12);
+      }
+    }
+    expect(markers.every(marker => marker.x >= 0 && marker.x <= 227 && marker.y >= 0 && marker.y <= 102)).toBe(true);
+  });
+
+  it("omits unsupported territories rather than placing invented map markers", () => {
+    expect(buildRegionalMapMarkerLayout(["Senegal", "Côte d’Ivoire", "Brazil"], 227, 102)).toEqual([]);
+  });
+});
+
+describe("regional market map label layout", () => {
+  it("keeps territory labels in a separate, bounded legend instead of overlaying map markers", () => {
+    const layout = buildRegionalMapLegendLayout(
+      ["Nigeria", "Ghana", "United Kingdom", "Kenya", "South Africa", "United States", "Senegal", "Côte d’Ivoire", "Tanzania"],
+      226,
+    );
+    expect(layout).toHaveLength(8);
+    expect(layout.map(item => item.markerNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(layout.map(item => item.column)).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+    expect(layout.map(item => item.row)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    expect(new Set(layout.map(item => item.column + ":" + item.row)).size).toBe(8);
+    expect(layout.every(item => item.x >= 4 && item.x < 226 && item.y <= 0 && item.y >= -21)).toBe(true);
+  });
+
+  it("caps the separate legend at eight entries and preserves the supplied territory order", () => {
+    const layout = buildRegionalMapLegendLayout(
+      ["Nigeria", "Ghana", "Kenya", "South Africa", "Senegal", "Côte d’Ivoire", "Tanzania", "Brazil", "Japan"],
+      226,
+    );
+    expect(layout).toHaveLength(8);
+    expect(layout.map(item => item.territory)).toEqual([
+      "Nigeria", "Ghana", "Kenya", "South Africa", "Senegal", "Côte d’Ivoire", "Tanzania", "Brazil",
+    ]);
   });
 });

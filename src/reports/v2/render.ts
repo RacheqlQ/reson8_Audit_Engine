@@ -1,7 +1,7 @@
 import { PDFDocument, degrees, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import { buildArNotesDecisionContext, buildArNotesDecisionContextFull, chartsForSection, metadataFieldStatus, metadataFieldSource, reconciledAssessmentItems, type AuditReportInput, type AuditReportTier } from "../generate-audit-report.js";
 import { loadReportFonts } from "../fonts.js";
-import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, drawChartPanel, draw3DSolidBar, draw3DSolidSphere } from "../charts.js";
+import { chartEvidenceIntegrityErrors, chartPanelHeight, chartPanelLayoutErrors, countEvidenceLayers, drawChartPanel, draw3DSolidBar, draw3DSolidSphere } from "../charts.js";
 import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../chart-reconciliation.js";
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
@@ -110,7 +110,8 @@ export function normalizePdfText(value:string):string {
   .replace(/[–—]/g,"-")
   .replace(/[‘’]/g,"\'")
   .replace(/[“”]/g,'"')
-  .replace(/[^\u0000-\u00ff]/gu,"?");
+  .replace(/[^\u0000-\u00ff]/gu," ")
+  .replace(/[ \t]{2,}/g," ");
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
 const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
@@ -1351,36 +1352,74 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
  for(const line of provenance){page.drawText(line,{x:x+pad,y:cy,size:provenanceFont,font:fonts.italic,color:C.muted});cy-=provenanceLine;}
  return height;
 }
+export function buildRegionalMapLegendLayout(territories: readonly string[], width: number): Array<{ territory: string; markerNumber: number; column: number; row: number; x: number; y: number }> {
+ const unique=[...new Set(territories)].slice(0,8);
+ const columnWidth=width/2;
+ return unique.map((territory,index)=>({
+  territory,
+  markerNumber:index+1,
+  column:index%2,
+  row:Math.floor(index/2),
+  x:(index%2)*columnWidth+4,
+  y:0-Math.floor(index/2)*7,
+ }));
+}
+export function buildRegionalMapMarkerLayout(
+ territories: readonly string[],
+ width: number,
+ height: number,
+): Array<{ territory: string; markerNumber: number; x: number; y: number }> {
+ const locations:Record<string,[number,number]>={
+  "Nigeria":[.58,.57],"Ghana":[.42,.62],"United Kingdom":[.72,.2],"UK":[.72,.2],
+  "Kenya":[.78,.68],"South Africa":[.67,.88],"United States":[.13,.3],
+  "United States of America":[.13,.3],
+ };
+ const mapped=[...new Set(territories)].filter(territory=>Boolean(locations[territory])).slice(0,8);
+ const markers=mapped.map((territory,index)=>{
+  const position=locations[territory]!;
+  return {territory,markerNumber:index+1,x:width*position[0],y:height*(1-position[1])};
+ });
+ for(let i=0;i<markers.length;i++){
+  for(let j=i+1;j<markers.length;j++){
+   const dx=markers[i]!.x-markers[j]!.x,dy=markers[i]!.y-markers[j]!.y;
+   if(Math.hypot(dx,dy)<12)throw new Error("Regional map markers collide: "+markers[i]!.territory+" / "+markers[j]!.territory);
+  }
+ }
+ return markers;
+}
+function regionalMapLegendLabel(territory:string):string {
+ return territory
+  .replace(/^United States of America$/,"United States")
+  .replace(/^United Kingdom$/,"UK")
+  .replace(/^Democratic Republic of the Congo$/,"DR Congo")
+  .replace(/^United Arab Emirates$/,"UAE");
+}
 function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
  page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.gold,borderWidth:.7});
  page.drawText("REGIONAL POSITIONING · OBSERVED FOOTPRINT",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.white});
- page.drawText("Schematic market positions · markers require supplied telemetry",{x:x+12,y:top-29,size:5.2,font:fonts.italic,color:rgb(.72,.78,.8)});
- const mapX=x+12,mapY=bottom+16,mapW=width-24,mapH=height-58;
+ page.drawText("Schematic reference only · markers require supplied telemetry",{x:x+12,y:top-29,size:5.0,font:fonts.italic,color:rgb(.72,.78,.8)});
+ const mapX=x+12,mapY=bottom+70,mapW=width-24,mapH=height-112;
  page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:rgb(22/255,39/255,52/255),borderColor:rgb(.25,.38,.43),borderWidth:.45});
- // A deliberately schematic regional field: no country boundaries or inferred audience footprint.
- page.drawLine({start:{x:mapX+mapW*.08,y:mapY+mapH*.45},end:{x:mapX+mapW*.92,y:mapY+mapH*.45},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
- page.drawLine({start:{x:mapX+mapW*.5,y:mapY+mapH*.08},end:{x:mapX+mapW*.5,y:mapY+mapH*.92},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
- const locations:Record<string,[number,number]>={"Nigeria":[.58,.57],"Ghana":[.42,.62],"United Kingdom":[.72,.2],"UK":[.72,.2],"Kenya":[.78,.68],"South Africa":[.67,.88],"United States":[.13,.3],"United States of America":[.13,.3]};
+ // The map contains markers only. Country names are placed in a separate legend band below it.
  const territories=[...new Set(visuals.map(v=>v.territory))];
- let plotted=0;
- for(const territory of territories){
-  const position=locations[territory];
-  if(!position)continue;
-  const rows=visuals.filter(v=>v.territory===territory);
-  const xPos=mapX+mapW*position[0],yPos=mapY+mapH*(1-position[1]);
-  page.drawCircle({x:xPos,y:yPos,size:4.2,color:C.teal,borderColor:C.white,borderWidth:.8});
-  page.drawCircle({x:xPos,y:yPos,size:8,color:C.teal,opacity:.12});
-  const share=rows.find(v=>v.concentrationShare!==null)?.concentrationShare;
-  const suffix=share!==undefined&&share!==null?" "+(share*100).toFixed(0)+"%":"";
-  page.drawText(normalizePdfText(territory+suffix),{x:Math.min(mapX+mapW-65,Math.max(mapX+3,xPos-19)),y:yPos+8,size:5.2,font:fonts.bold,color:C.white});
-  plotted++;
+ const markers=buildRegionalMapMarkerLayout(territories,mapW,mapH);
+ const mapped=markers.map(marker=>marker.territory);
+ for(const marker of markers){
+  page.drawCircle({x:mapX+marker.x,y:mapY+marker.y,size:5.5,color:C.teal,borderColor:C.white,borderWidth:.8});
+  page.drawText(String(marker.markerNumber),{x:mapX+marker.x-1.35,y:mapY+marker.y-1.45,size:4.2,font:fonts.bold,color:C.white});
  }
- if(!plotted){
-  const message=visuals.length?"Telemetry supplied, but no supported territory position is mapped in this schematic.":"No regional telemetry supplied. Market positioning remains unscored.";
-  drawWrapped(page,message,mapX+12,mapY+mapH*.52,mapW-24,fonts.italic,6.2,rgb(.83,.86,.86),8);
+ if(!mapped.length){
+  const message=visuals.length?"Telemetry supplied, but no supported territory marker is available in this schematic.":"No regional telemetry supplied. Market positioning remains unscored.";
+  drawWrapped(page,message,mapX+10,mapY+mapH*.58,mapW-20,fonts.italic,5.8,rgb(.83,.86,.86),7);
  }
- page.drawText(visuals.length?String(territories.length)+" observed territory group(s) · "+visuals.length+" metric row(s)":"NO OBSERVED MARKET FOOTPRINT",{x:x+12,y:bottom+6,size:5,font:fonts.bold,color:C.gold});
+ const legend=buildRegionalMapLegendLayout(mapped,mapW);
+ for(const item of legend){
+  const label=normalizePdfText(item.markerNumber+". "+regionalMapLegendLabel(item.territory));
+  page.drawText(label,{x:mapX+item.x,y:bottom+52+item.y,size:5.0,font:fonts.regular,color:C.white});
+ }
+ const unmapped=territories.length-mapped.length;
+ page.drawText(unmapped>0?mapped.length+" mapped · "+unmapped+" not plotted":"MARKERS REQUIRE OBSERVED TELEMETRY",{x:x+12,y:bottom+8,size:4.8,font:fonts.bold,color:C.gold});
 }
 function drawRegionalTelemetryPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
@@ -1415,22 +1454,39 @@ function drawOutlookTile(page:PDFPage, block:Block, x:number, top:number, width:
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
  page.drawRectangle({x,y:top-3,width,height:3,color:accent});
  page.drawText(normalizePdfText(block.label.toUpperCase()),{x:x+9,y:top-15,size:5.7,font:fonts.bold,color:accent});
- const body=normalizePdfText(block.value).split(/\r?\n/);
- let y=top-27;
- const maxLines=21;
- let rendered=0;
- for(const paragraph of body){
-  const lines=wrap(paragraph,fonts.regular,5.35,width-18);
-  for(const line of lines){
-   if(rendered>=maxLines||y<bottom+20)break;
-   page.drawText(line,{x:x+9,y,size:5.35,font:fonts.regular,color:C.ink});
-   y-=6.5;rendered++;
-  }
-  if(rendered>=maxLines||y<bottom+20)break;
+ const paragraphs=normalizePdfText(block.value).split(/\r?\n/);
+ const provenance=block.provenance?wrap(block.provenance,fonts.italic,4.6,width-18):[];
+ const availableHeight=height-48;
+ let bodyFont=5.35;
+ let lineHeight=6.5;
+ let bodyLines:string[][]=[];
+ let bodyHeight=0;
+ while(bodyFont>=4.75){
+  lineHeight=bodyFont*1.215;
+  bodyLines=paragraphs.map(paragraph=>wrap(paragraph,fonts.regular,bodyFont,width-18));
+  const paragraphGaps=bodyLines.filter(lines=>lines.length>0).length*2;
+  bodyHeight=bodyLines.reduce((sum,lines)=>sum+lines.length*lineHeight,0)+paragraphGaps+
+    provenance.length*(4.6*1.2)+ (provenance.length?1:0);
+  if(bodyHeight<=availableHeight)break;
+  bodyFont=Number((bodyFont-0.15).toFixed(2));
  }
- if(block.provenance&&y>bottom+12){
-  const provenance=wrap(block.provenance,fonts.italic,4.6,width-18).slice(0,2);
-  provenance.forEach(line=>{if(y>bottom+6){page.drawText(line,{x:x+9,y,size:4.6,font:fonts.italic,color:C.muted});y-=5.5;}});
+ if(bodyHeight>availableHeight){
+  throw new Error("Regional outlook tile copy does not fit without clipping: "+block.label);
+ }
+ let y=top-27;
+ for(const lines of bodyLines){
+  for(const line of lines){
+   page.drawText(line,{x:x+9,y,size:bodyFont,font:fonts.regular,color:C.ink});
+   y-=lineHeight;
+  }
+  if(lines.length)y-=2;
+ }
+ if(provenance.length){
+  y-=1;
+  for(const line of provenance){
+   page.drawText(line,{x:x+9,y,size:4.6,font:fonts.italic,color:C.muted});
+   y-=5.52;
+  }
  }
 }
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
@@ -1446,7 +1502,14 @@ function header(page:PDFPage,title:string,fonts:Fonts){
  page.drawRectangle({x:M,y:H-70,width:W-2*M,height:3,color:C.gold});
 }
 function pageBase(pdf:PDFDocument,title:string,fonts:Fonts):PDFPage{
- const p=pdf.addPage([W,H]);p.drawRectangle({x:0,y:0,width:W,height:H,color:C.paper});header(p,title,fonts);return p;
+ const p=pdf.addPage([W,H]);
+ // Normalize every text draw at the final PDF boundary, including chart labels,
+ // map legends, headings and metric values. This prevents isolated render paths
+ // from bypassing the report-wide glyph and known-corruption corrections.
+ const drawText=p.drawText.bind(p);
+ p.drawText=((value:string,options?:Parameters<PDFPage["drawText"]>[1])=>
+  drawText(normalizePdfText(value),options)) as PDFPage["drawText"];
+ p.drawRectangle({x:0,y:0,width:W,height:H,color:C.paper});header(p,title,fonts);return p;
 }
 function detectorNumber(value: unknown, digits = 3): string | null {
  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : null;
@@ -3574,6 +3637,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const evidenceErrors=chartEvidenceIntegrityErrors(panel);
     if(evidenceErrors.length)throw new Error("Report chart evidence integrity failed for "+panel.title+": "+evidenceErrors.join("; "));
     const panelHeight=chartPanelHeight(panel.kind,panel.rows,W-2*M),panelTop=chartCursor;
+    const layoutErrors=chartPanelLayoutErrors(panel.kind??"bars",panel.rows,M,panelTop,panelHeight,W-2*M);
+    if(layoutErrors.length)throw new Error("Report chart layout integrity failed for "+panel.title+": "+layoutErrors.join("; "));
     if(panelTop-panelHeight<76)throw new Error("Evidence charts cannot fit safely on "+spec.title);
     drawChartPanel(page,{...panel,fixture:rec(input.evidence).fixture===true,y:panelTop,width:W-2*M},fonts.regular,fonts.bold);
     chartCursor=panelTop-panelHeight-12;

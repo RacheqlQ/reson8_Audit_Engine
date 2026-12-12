@@ -16,6 +16,12 @@ const sampleButton = document.querySelector("#loadSampleReport");
 const fullButton = document.querySelector("#loadFullReport");
 const reportMessage = document.querySelector("#detailReportMessage");
 const reportViewer = document.querySelector("#detailReportViewer");
+const marketTelemetryFile = document.querySelector("#marketTelemetryFile");
+const marketTelemetryFormat = document.querySelector("#marketTelemetryFormat");
+const marketTelemetrySource = document.querySelector("#marketTelemetrySource");
+const marketTelemetryContent = document.querySelector("#marketTelemetryContent");
+const marketImportButton = document.querySelector("#importMarketObservations");
+const marketTelemetryMessage = document.querySelector("#marketTelemetryMessage");
 let reportObjectUrl = null;
 
 let filter = "all";
@@ -237,11 +243,66 @@ async function loadAuditReport(tier) {
   }
 }
 
+async function importMarketObservations() {
+  const entry = entries.find((item) => item.jobId === selectedId);
+  const token = privateKeyInput?.value.trim().replace(/\s+/g, "").toLowerCase();
+  const format = marketTelemetryFormat?.value;
+  const sourceLabel = marketTelemetrySource?.value.trim();
+  const content = marketTelemetryContent?.value ?? "";
+  if (!entry) return;
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "Enter the private audit key above before importing market data.";
+    return;
+  }
+  if (format !== "csv" && format !== "json") {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "Choose CSV or JSON format.";
+    return;
+  }
+  if (!sourceLabel) {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "Add the name of the source that supplied these observations.";
+    return;
+  }
+  if (!content.trim()) {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "Choose a file or paste CSV/JSON observation data.";
+    return;
+  }
+  if (new TextEncoder().encode(content).length > 1_000_000) {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "This import exceeds the 1 MB limit.";
+    return;
+  }
+  if (marketImportButton) marketImportButton.disabled = true;
+  if (marketTelemetryMessage) marketTelemetryMessage.textContent = "Validating observations and regenerating both report tiers…";
+  try {
+    const response = await fetch("/v1/audits/" + encodeURIComponent(entry.jobId) + "/market-observations", {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "x-reson8-report-token": token,
+      },
+      body: JSON.stringify({ format, sourceLabel, content }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Market observations could not be imported.");
+    if (marketTelemetryMessage) {
+      marketTelemetryMessage.textContent = payload.observationCount + " validated observations are now included. Sample v" +
+        payload.sampleVersion + " and Full v" + payload.fullVersion + " reports have been regenerated.";
+    }
+    await loadAuditReport("sample");
+  } catch (error) {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent =
+      error instanceof Error ? error.message : "Market observation import failed.";
+  } finally {
+    if (marketImportButton) marketImportButton.disabled = false;
+  }
+}
+
 function closeAudit() {
   selectedId = null;
   clearReportViewer();
   if (privateKeyInput) privateKeyInput.value = "";
   if (reportMessage) reportMessage.textContent = "";
+  if (marketTelemetryMessage) marketTelemetryMessage.textContent = "";
   if (detail) detail.hidden = true;
   updateSelectedBook();
 }
@@ -280,6 +341,25 @@ document.addEventListener("click", (event) => {
 closeDetail?.addEventListener("click", closeAudit);
 sampleButton?.addEventListener("click", () => loadAuditReport("sample"));
 fullButton?.addEventListener("click", () => loadAuditReport("full"));
+marketImportButton?.addEventListener("click", importMarketObservations);
+marketTelemetryFile?.addEventListener("change", async () => {
+  const file = marketTelemetryFile.files?.[0];
+  if (!file) return;
+  if (file.size > 1_000_000) {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "Choose a file no larger than 1 MB.";
+    marketTelemetryFile.value = "";
+    return;
+  }
+  try {
+    const content = await file.text();
+    if (marketTelemetryContent) marketTelemetryContent.value = content;
+    if (marketTelemetryFormat) marketTelemetryFormat.value = /\.json$/i.test(file.name) ? "json" : "csv";
+    if (marketTelemetrySource && !marketTelemetrySource.value.trim()) marketTelemetrySource.value = file.name.slice(0, 160);
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "File loaded locally. Nothing is sent until you select Validate and update reports.";
+  } catch {
+    if (marketTelemetryMessage) marketTelemetryMessage.textContent = "Unable to read the selected file.";
+  }
+});
 
 window.addEventListener("storage", (event) => {
   if (event.key !== STORAGE_KEY) return;

@@ -19,6 +19,17 @@ const profile: RegionalPocketProfile = {
   status: "CURATED",
   curatedAt: "2026-10-01T00:00:00.000Z",
   provenance: ["curation:label-panel-2026-10", "reference:rights-cleared-audio-set"],
+  referenceSet: {
+    id: "ng-afrofusion-reference-set-2026-10",
+    referenceTrackCount: 12,
+    sourceUrls: ["https://example.org/ng-afrofusion-reference-set"],
+    rightsStatus: "CC0",
+    rightsEvidenceUrl: "https://example.org/ng-afrofusion-license",
+    curator: "Reson8 A&R research",
+    reviewer: "Independent A&R reviewer",
+    reviewedAt: "2026-10-02T00:00:00.000Z",
+    featureExtractionVersion: "sonic-dna-test-v1",
+  },
   features: {
     tempoBpm: { center: 104, tolerance: 18, weight: 1 },
     rhythmicDensity: { center: 0.72, tolerance: 0.25, weight: 1 },
@@ -203,7 +214,11 @@ describe("calculateRegionalMarketMomentum", () => {
   it("withholds velocity when observation windows have different durations", () => {
     const first = observation(100, 0);
     const second = observation(120, 1);
-    const third = { ...observation(180, 2), periodEnd: "2026-11-23T00:00:00.000Z" };
+    const third = {
+      ...observation(180, 2),
+      periodEnd: "2026-11-23T00:00:00.000Z",
+      observedAt: "2026-11-23T00:00:00.000Z",
+    };
     const result = calculateRegionalMarketMomentum([first, second, third]);
     expect(result[0]).toMatchObject({
       status: "INSUFFICIENT_EVIDENCE",
@@ -370,5 +385,62 @@ describe("regional market concentration", () => {
     const result = parseMarketTelemetry(JSON.stringify([row]), "json");
     expect(result.observations[0]?.metric).toBe("saves_per_listener");
     expect(result.rejectedRows).toBe(0);
+  });
+});
+
+
+describe("market observation freshness controls", () => {
+  it("excludes future-dated observations from momentum calculations", () => {
+    const future = {
+      ...observation(100, 0),
+      periodStart: "2026-12-20T00:00:00.000Z",
+      periodEnd: "2026-12-27T00:00:00.000Z",
+      observedAt: "2026-12-28T00:00:00.000Z",
+    };
+    const result = calculateRegionalMarketMomentum([future], {
+      asOf: "2026-12-12T00:00:00.000Z",
+    });
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      observationCount: 0,
+      growthRate: null,
+    });
+    expect(result[0]?.limitations.join(" ")).toMatch(/future-dated/i);
+  });
+
+  it("excludes stale observations using the report generation date and configured age window", () => {
+    const stale = {
+      ...observation(100, 0),
+      periodStart: "2026-01-01T00:00:00.000Z",
+      periodEnd: "2026-01-07T00:00:00.000Z",
+      observedAt: "2026-01-08T00:00:00.000Z",
+    };
+    const result = calculateRegionalMarketMomentum([stale], {
+      asOf: "2026-12-12T00:00:00.000Z",
+      maximumObservationAgeDays: 30,
+    });
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      observationCount: 0,
+      growthRate: null,
+    });
+    expect(result[0]?.limitations.join(" ")).toMatch(/stale/i);
+  });
+
+  it("does not treat a snapshot observed before its measurement window ends as current evidence", () => {
+    const premature = {
+      ...observation(100, 0),
+      periodStart: "2026-11-01T00:00:00.000Z",
+      periodEnd: "2026-11-07T00:00:00.000Z",
+      observedAt: "2026-11-06T00:00:00.000Z",
+    };
+    const result = calculateRegionalMarketMomentum([premature], {
+      asOf: "2026-12-12T00:00:00.000Z",
+    });
+    expect(result[0]).toMatchObject({
+      status: "INSUFFICIENT_EVIDENCE",
+      observationCount: 0,
+    });
+    expect(result[0]?.limitations.join(" ")).toContain("before the measurement window ended");
   });
 });
