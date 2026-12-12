@@ -486,6 +486,7 @@ function reconciliationEvidence(reconciliation: MetadataReconciliation): Record<
     releaseContextFields: reconciliation.releaseContextFields,
     conflicts: reconciliation.conflicts,
     releaseContextDifferences: reconciliation.releaseContextDifferences,
+    fieldSources: reconciliation.fieldSources,
     identity: identityEvidence(reconciliation.identity),
   };
 }
