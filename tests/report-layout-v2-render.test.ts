@@ -3045,6 +3045,25 @@ describe("cover and identity-source consistency regressions", () => {
     expect(albumRow?.source).toBe("Apple Music + Audio file tags");
     expect(albumRow?.value).toBe("Apple Music: Hole-Hearted - EP; Audio file tags: Hole-Hearted");
   });
+
+  it("shows an ID3-reported album variant without pretending the raw ID3 field value was retained", () => {
+    const input = {
+      evidence: {
+        album: "Hole-Hearted - EP",
+        metadataSourcesChecked: ["apple_music", "id3"],
+        sourceProviders: ["apple_music", "id3"],
+        fieldProvenance: { album: "apple_music" },
+        reconciliation: {
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    const albumRow = buildIdentityReconciliationRows(input).find(row => row.field === "Album");
+    expect(albumRow?.status).toBe("Release variant");
+    expect(albumRow?.source).toBe("Apple Music + ID3 (variant reported)");
+    expect(albumRow?.value).toBe("Apple Music: Hole-Hearted - EP; ID3-reported: Hole-Hearted (raw tag not retained)");
+  });
 });
 
 describe("full-report cross-page consistency regressions", () => {
