@@ -1778,15 +1778,26 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const weaknesses=creative.risks.length?creative.risks:[
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
- const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
- const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
-  ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
-  :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
- const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
-  .filter(isReportableSwotItem)
-  .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
- const threats=existingThreats.length?existingThreats:[
-  "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
+ const evidence=rec(input.evidence),rows=buildIdentityReconciliationRows(input);
+ const album=rows.find(row=>row.field==="Album"),recordingCode=rows.find(row=>row.field==="Recording code"),releaseCode=rows.find(row=>row.field==="Release code");
+ const genre=rows.find(row=>row.field==="Genre"&&row.status==="Source-returned");
+ const isPostRelease=intelligence.marketingContext.lifecycle==="POST_RELEASE";
+ const opportunities=[
+  isPostRelease
+   ?"After identity and rights gates close, prepare one approved EPK, one visualizer/lyric video and up to three hook-led edits; publish only after excerpt approval."
+   :"Before launch, prepare an approved EPK, visual treatment and up to three hook-led edit candidates; publish only after excerpt, rights and delivery approval.",
+  genre
+   ?"Use the single-source "+genre.source+" "+genre.value+" tag as a research cue; compare adjacent listening contexts and shortlist three real curator targets with official submission routes."
+   :"Build a listening-led lane hypothesis and shortlist three real curator targets with recent repertoire fit and official submission routes."
+ ];
+ const threats=[
+  album&&["Conflict","Release variant","Version difference"].includes(album.status)
+   ?"Album/version discrepancy remains unresolved ("+album.value+"); verify the distributor's canonical release mapping before pitching."
+   :"Confirm distributor album/version mapping before catalogue-level outreach.",
+  (recordingCode?.status==="Unavailable"||releaseCode?.status==="Unavailable")
+   ?"ISRC and/or UPC are not supplied; verify recording and release identifiers before catalogue matching or partner delivery."
+   :"Keep recording/release identifiers source-linked before catalogue pitching.",
+  "Only the recognized music-platform records listed on page 2 support the current identity; Last.fm community tags are unavailable in this audit, so broad audience or playlist-demand claims are not supported."
  ];
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
@@ -2237,7 +2248,8 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
   const reviewedOutro=sections.find(item=>rec(item).reviewSource==="USER_REVIEW"&&String(rec(item).label??"").toLowerCase()==="outro");
   const clock=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
   const reviewNote=reviewedOutro?"The Outro role at "+clock(Number(rec(reviewedOutro).startSeconds))+"–"+clock(Number(rec(reviewedOutro).endSeconds))+" was confirmed by human listening review; its measured boundary is retained.":sections.some(item=>rec(item).reviewSource==="USER_REVIEW")?"One or more section roles were confirmed by human listening review; measured boundaries are retained.":"Role labels remain provisional pending listening review.";
-  parts.push((reviewedOutro?"Human-reviewed arrangement: ":"Provisional arrangement blocks: ")+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):reviewNote)+" Detailed section timestamps and transition cues appear on page 3.");
+  const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
+  parts.push((reviewedOutro?"Human-reviewed arrangement: ":"Provisional arrangement blocks: ")+sections.map(item=>String(item.label)).join(", ")+". "+[unclassifiedNote,reviewNote].filter(Boolean).join(" ")+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
