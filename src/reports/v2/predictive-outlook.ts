@@ -158,7 +158,7 @@ function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
   const metadata = record(evidence);
   if (metadata.fixture === true) return "RELEASE MATURITY: NOT ASSESSED — synthetic fixture data is excluded from release interpretation.";
   const releaseDate = clean(metadata.releaseDate);
-  if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(releaseDate)) {
+  if (!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(releaseDate)) {
     return releaseDate
       ? "RELEASE MATURITY: NOT ESTABLISHED — the supplied release date is not a valid calendar date."
       : "RELEASE MATURITY: NOT ESTABLISHED — no release date was supplied.";
