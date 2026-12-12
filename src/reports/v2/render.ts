@@ -1465,7 +1465,14 @@ function header(page:PDFPage,title:string,fonts:Fonts){
  page.drawRectangle({x:M,y:H-70,width:W-2*M,height:3,color:C.gold});
 }
 function pageBase(pdf:PDFDocument,title:string,fonts:Fonts):PDFPage{
- const p=pdf.addPage([W,H]);p.drawRectangle({x:0,y:0,width:W,height:H,color:C.paper});header(p,title,fonts);return p;
+ const p=pdf.addPage([W,H]);
+ // Normalize every text draw at the final PDF boundary, including chart labels,
+ // map legends, headings and metric values. This prevents isolated render paths
+ // from bypassing the report-wide glyph and known-corruption corrections.
+ const drawText=p.drawText.bind(p);
+ p.drawText=((value:string,options?:Parameters<PDFPage["drawText"]>[1])=>
+  drawText(normalizePdfText(value),options)) as PDFPage["drawText"];
+ p.drawRectangle({x:0,y:0,width:W,height:H,color:C.paper});header(p,title,fonts);return p;
 }
 function detectorNumber(value: unknown, digits = 3): string | null {
  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : null;
