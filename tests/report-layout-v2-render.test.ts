@@ -3310,6 +3310,8 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
 
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
     const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
+    const marketLines = buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
+    expect(marketLines).toMatch(/audience hypotheses/i);
     expect(lines).toMatch(/audience hypotheses/i);
     expect(lines).toMatch(/Afro Soul/i);
     expect(lines).toMatch(/not supplied|not provided/i);
@@ -3327,6 +3329,9 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
       "Rights and delivery readiness: check label or self-releasing imprint attribution against the live catalogue and distributor record.",
     ];
     const swot = buildSwotSmartLines(input).join(" ");
+    const counts = reportV2Render.buildStrengthRiskSummary(input);
+    expect(counts.strengthCount).toBe(1);
+    expect(counts.riskCount).toBe(2);
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
     expect(swot).toMatch(/Apple Music returns artist, track and release-date metadata/i);
     expect(swot).toMatch(/mixed-master vocal-range activity/i);
