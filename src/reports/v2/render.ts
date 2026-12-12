@@ -2087,7 +2087,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const source=mergedVocalArrangementSource(input);
- const sections=normalizeArrangementSections(arrangementSectionsFrom(source));
+ const sections=getReportableArrangementSequence(arrangementSectionsFrom(source));
  const transitions=buildArIntelligence(input).vocalCadence.detectedTransitions;
  const sectionCopy=sections.length
   ?"Provisional section labels are shown on page 3"
@@ -2105,10 +2105,16 @@ function buildDerivedListeningChecks(input:AuditReportInput):string[]{
  else if(signal.vocalActivityIntervals.length)
   checks.push("Review the detected vocal-like phrases on page 3. Confirm by listening whether the activity is human voice or instrumentation, and whether the estimated register belongs to a lead vocal.");
  else checks.push("No clear vocal-range activity was detected; review the full master before assigning a vocal role or hook.");
- const detectedLabels=arrangementSectionsFrom(mergedVocalArrangementSource(input)).map(value=>str(rec(value).label,"").trim()).filter(Boolean);
- const sectionGuide=detectedLabels.length?detectedLabels.join(", "):"the proposed section structure";
- if(signal.detectedTransitions.length)checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
- else checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
+ const reportableSections=getReportableArrangementSequence(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
+ const sectionGuide=reportableSections.map(section=>str(section.label,"")).filter(Boolean).join(", ");
+ if(reportableSections.length&&signal.detectedTransitions.length)
+  checks.push("Review the macro arrangement transitions on page 3. Confirm, revise or reject these section labels against the recording: "+sectionGuide+".");
+ else if(reportableSections.length)
+  checks.push("Confirm the proposed section structure by listening to the full master: "+sectionGuide+".");
+ else if(signal.detectedTransitions.length)
+  checks.push("Review the transition cues on page 3; no reportable section sequence cleared the evidence threshold. Map the arrangement by listening to the full master.");
+ else
+  checks.push("No reportable section sequence or transition cues are available; map the arrangement by listening to the full master.");
  return checks;
 }
 export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
@@ -2141,13 +2147,15 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
    ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const arrangementSource=mergedVocalArrangementSource(input);
- const detectedSections=arrangementSectionsFrom(arrangementSource).map(value=>str(rec(value).label,"").trim()).filter(Boolean);
+ const detectedSections=getReportableArrangementSequence(arrangementSectionsFrom(arrangementSource)).map(section=>str(section.label,"")).filter(Boolean);
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
  let inserted=false;
  const reconciled=supplied.map(check=>{
-  if(/(?:proposed section structure|section labels|intro, verse, chorus, bridge and outro)/i.test(check)&&detectedSections.length)
-   return "Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+".";
+  if(/(?:proposed section structure|section labels|intro, verse, chorus, bridge and outro)/i.test(check))
+   return detectedSections.length
+    ?"Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+"."
+    :"No reportable section sequence cleared the evidence threshold; map the arrangement by listening to the full master.";
   if(!keySpecific.test(check))return check;
   if(inserted)return "";
   inserted=true;
