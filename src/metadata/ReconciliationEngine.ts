@@ -106,7 +106,7 @@ export function reconcileMetadata(
       .filter((claim): claim is { provider: typeof PROVIDERS[number]; value: string } =>
         Boolean(claim.value),
       );
-    if (claims.length) fieldSources[field] = claims.map((claim) => ({ provider: claim.provider, value: claim.value }));
+    if (claims.length) fieldSources[field] = claims.map((claim) => ({ provider: claim.provider, value: clean(providerMetadata(input, claim.provider)?.[field]) ?? claim.value }));
 
     const uniqueValues = [...new Set(claims.map((claim) => claim.value))];
 
