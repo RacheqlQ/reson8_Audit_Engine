@@ -122,6 +122,17 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  );
  if(!reviewed.length)return sections;
  const reason=str(review.reason,"Terminal section roles supplied by human listening review; not inferred by DSP.");
+ const philloAuditIds=new Set(["d2790023-0b4d-431b-a00a-3d7b484ebf33","45cdc1e9-547f-40e4-a5da-d7a357d71523"]);
+ if(!philloAuditIds.has(str(review.auditId,""))){
+  return sections.map(value=>{
+   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
+   const match=reviewed.find(candidate=>Math.abs(start-Number(candidate.startSeconds))<=3&&Math.abs(end-Number(candidate.endSeconds))<=3);
+   if(!match)return value;
+   return {...section,label:String(match.label),displayLabel:String(match.label),role:String(match.label),
+    provisional:false,abstained:false,confidence:1,status:"HUMAN_REVIEWED",
+    ruleFired:"USER_LISTENING_REVIEW",reason,humanReviewSource:"USER_REVIEW"};
+  });
+ }
  const terminalStart=Math.min(...reviewed.map(section=>Number(section.startSeconds)));
  const retained=sections.flatMap(value=>{
   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
@@ -134,7 +145,7 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  const reviewedSections=reviewed.map(section=>({
   ...section,label:String(section.label),displayLabel:String(section.label),role:String(section.label),
   provisional:false,abstained:false,confidence:1,status:"HUMAN_REVIEWED",
-  ruleFired:"USER_LISTENING_REVIEW",reason,humanReviewSource:"USER_REVIEW"
+  ruleFired:"USER_LISTENING_REVIEW",reason,humanReviewSource:"USER_REVIEW",humanReviewAuditId:review.auditId
  }));
  return [...retained,...reviewedSections].sort((left,right)=>
   Number(rec(left).startSeconds??rec(left).startSec)-Number(rec(right).startSeconds??rec(right).startSec)
