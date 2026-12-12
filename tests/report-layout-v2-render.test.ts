@@ -717,6 +717,36 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.summary).toContain("Final Chorus:");
   });
 
+  it("draws an explicitly editorial role contour when measured energy and a valid arrangement exist but no lift rule fires", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 30,
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 61 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: -30 + Math.sin(index / 7),
+      })),
+    };
+    input.vocalAndSectionPageData = {
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 7, provisional: true, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 7, endSeconds: 14, provisional: true, ...testSectionEvidence },
+        { label: "Bridge", startSeconds: 14, endSeconds: 22, provisional: true, ...testSectionEvidence },
+        { label: "Outro", startSeconds: 22, endSeconds: 30, provisional: true, ...testSectionEvidence },
+      ],
+      vocalActivityIntervals: [],
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.sections.every(section => section.ruleFired === "EDITORIAL_ROLE_ENVELOPE")).toBe(true);
+    expect(model.suggested.sections.find(section => section.label === "Outro")?.adjustment).toBeLessThan(0);
+    expect(model.summary).toMatch(/editorial role contour/i);
+    expect(model.provenance).toMatch(/measured.*proposed/i);
+  });
+
   it("uses a neutral flat contour when no measured RMS series is available", () => {
     const input = structuredClone(philloAuditInput) as any;
     delete input.sonicDna.energyOverTime;
