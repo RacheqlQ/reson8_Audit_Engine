@@ -1778,7 +1778,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const weaknesses=creative.risks.length?creative.risks:[
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
- const evidence=rec(input.evidence),rows=buildIdentityReconciliationRows(input);
+ const rows=buildIdentityReconciliationRows(input);
  const album=rows.find(row=>row.field==="Album"),recordingCode=rows.find(row=>row.field==="Recording code"),releaseCode=rows.find(row=>row.field==="Release code");
  const genre=rows.find(row=>row.field==="Genre"&&row.status==="Source-returned");
  const isPostRelease=intelligence.marketingContext.lifecycle==="POST_RELEASE";
