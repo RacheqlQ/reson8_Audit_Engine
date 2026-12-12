@@ -1280,6 +1280,23 @@ describe("tempo candidate confidence guard", () => {
     const album = reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album");
     expect(album?.value).toBe("Apple Music: Hole-Hearted - EP; Embedded audio tags: Hole-Hearted");
   });
+  it("removes the unsupported Apple Music and ID3 cross-source match from both cover and SWOT copy", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.assessment = {
+      ...input.assessment,
+      strengths: ["The release date and title are matched across Apple Music and ID3 metadata, providing a reliable release context."],
+      releaseStrategy: {
+        ...input.assessment.releaseStrategy,
+        recommendation: "The track Phillo by Stunixx was released on 2025-08-24 and is confirmed matched across Apple Music and ID3 metadata.",
+      },
+    };
+    const cover = reportV2Render.buildExecutiveSummary(input);
+    const nextStep = reportV2Render.buildNextActionLine(input);
+    const swot = reportV2Render.buildSwotSmartLines(input).join(" ");
+    expect(cover + nextStep + swot).not.toMatch(/matched across Apple Music and ID3/i);
+    expect(nextStep).toMatch(/confirm the recording identifier and release-version mapping/i);
+    expect(swot).toMatch(/Album\/version discrepancy|recording\/release identifiers/i);
+  });
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
