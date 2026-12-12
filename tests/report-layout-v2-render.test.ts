@@ -3234,3 +3234,57 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(line).toMatch(/transition cues are shown on page 3/i);
   });
 });
+
+
+describe("human-reviewed canonical arrangement and Page 8 editorial target", () => {
+  it("overlays the human-reviewed final chorus and outro on the canonical timeline without changing earlier measured boundaries", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Verse 1", startSeconds: 0, endSeconds: 80, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 80, endSeconds: 151, ...testSectionEvidence },
+        { label: "Verse 3", startSeconds: 151, endSeconds: 192.048, ...testSectionEvidence },
+      ],
+    };
+    input.evidence = {
+      ...input.evidence,
+      humanArrangementReview: {
+        status: "CONFIRMED",
+        scope: "arrangement_structure",
+        source: "USER_REVIEW",
+        sections: [
+          { label: "Final Chorus", startSeconds: 159, endSeconds: 179 },
+          { label: "Outro", startSeconds: 179, endSeconds: 192.048 },
+        ],
+      },
+    };
+
+    const structure = adaptReportV2(input).structure!;
+    expect(structure.slice(-3).map(section => [section.label, section.startSeconds, section.endSeconds])).toEqual([
+      ["Verse 3", 151, 159],
+      ["Final Chorus", 159, 179],
+      ["Outro", 179, 192.048],
+    ]);
+    expect(structure.slice(-2).every(section => section.status === "CONFIRMED")).toBe(true);
+  });
+
+  it("builds a proposed editorial contour from measured energy and valid neutral section boundaries", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Section 1", startSeconds: 0, endSeconds: 64, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 2", startSeconds: 64, endSeconds: 128, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 3", startSeconds: 128, endSeconds: 192.048, provisional: true, status: "ABSTAINED", abstained: true },
+      ],
+    };
+
+    const model = buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.sections.map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
+    expect(model.provenance).toMatch(/measured master energy/i);
+  });
+});
