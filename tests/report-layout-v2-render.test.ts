@@ -717,7 +717,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.summary).toContain("Final Chorus:");
   });
 
-  it("draws an explicitly editorial role contour when measured energy and a valid arrangement exist but no lift rule fires", () => {
+  it("draws a proposed contour when measured energy and a valid arrangement are available", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = {
       ...input.sonicDna,
