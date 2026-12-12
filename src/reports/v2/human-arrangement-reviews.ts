@@ -1,0 +1,28 @@
+/**
+ * Explicit human-listening corrections for individual audit records.
+ * These are editorial review records, never DSP classifications.
+ */
+export type HumanArrangementReview = {
+  source: "USER_REVIEW";
+  status: "CONFIRMED";
+  scope: "terminal_sections";
+  reason: string;
+  sections: Array<{ label: string; startSeconds: number; endSeconds: number }>;
+};
+
+const reviews: Record<string, HumanArrangementReview> = {
+  "d2790023-0b4d-431b-a00a-3d7b484ebf33": {
+    source: "USER_REVIEW",
+    status: "CONFIRMED",
+    scope: "terminal_sections",
+    reason: "The user’s listening review identifies the closing sequence as Final Chorus followed by Outro; the signal-derived labels are not the source of this correction.",
+    sections: [
+      { label: "Final Chorus", startSeconds: 159, endSeconds: 179 },
+      { label: "Outro", startSeconds: 179, endSeconds: 192 }
+    ]
+  }
+};
+
+export function humanArrangementReviewForAudit(auditId: string): HumanArrangementReview | null {
+  return reviews[auditId] ?? null;
+}
