@@ -1415,7 +1415,7 @@ function drawOutlookTile(page:PDFPage, block:Block, x:number, top:number, width:
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
  page.drawRectangle({x,y:top-3,width,height:3,color:accent});
  page.drawText(normalizePdfText(block.label.toUpperCase()),{x:x+9,y:top-15,size:5.7,font:fonts.bold,color:accent});
- const body=normalizePdfText(block.value).split("\\n");
+ const body=normalizePdfText(block.value).split(/\\r?\\n/);
  let y=top-27;
  const maxLines=21;
  let rendered=0;
