@@ -2384,9 +2384,10 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const differenceValues=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean):[];
   const providerOrder=["spotify","musicbrainz","tidal","apple_music","deezer","youtube_music","audiomack","audd","id3"];
   const checkedProviders=providerOrder.filter(provider=>arr(e.sourceProviders).some(value=>String(value).toLowerCase()===provider));
+  const differenceSources=arr(differingValues?.sources).map(value=>str(value,""));
   const value=differingValues
-   ?differenceValues.length>1&&differenceValues.length===checkedProviders.length
-    ?differenceValues.map((entry,index)=>metadataFieldSource({fieldProvenance:{[key]:checkedProviders[index]}},key).replace("Field source: ","")+": "+entry).join("; ")
+   ?differenceSources.length===differenceValues.length
+    ?differenceValues.map((entry,index)=>metadataFieldSource({fieldProvenance:{[key]:differenceSources[index]}},key).replace("Field source: ","")+": "+entry).join("; ")
     :differenceValues.join(" vs ")
    :Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
