@@ -3239,6 +3239,29 @@ describe("Page 10 arrangement reference consistency", () => {
 
 
 describe("human-reviewed arrangement ending and complete Page 8 editorial target", () => {
+  it("prefers the canonical vocal arrangement over conflicting frame-level inferred sections", () => {
+    const input = {
+      evidence: {},
+      sonicDna: {
+        vocalFeatures: {
+          arrangementAnalysis: {
+            sections: [
+              { label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: 159.2888888888889, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Repeated harmonic return." },
+              { label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Final chorus return." },
+              { label: "Verse 5", startSeconds: 179.39736961451248, endSeconds: 192.037, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Signal-derived role candidate." },
+            ],
+            transitions: [],
+          },
+          inferredSections: [
+            { label: "Verse 3", startSeconds: 179.39736961451248, endSeconds: 192.037, confidence: 0.8, status: "PROVISIONAL", ruleFired: "FRAME_ROLE", reason: "Frame-level compatibility label." },
+          ],
+        },
+      },
+    } as any;
+    const adapted = adaptReportV2(input);
+    expect(adapted.structure?.map(section => section.label)).toEqual(["Chorus 2", "Final Chorus", "Verse 5"]);
+  });
+
   it("applies the Phillo listening-review record only to the matching production master", () => {
     const input = {
       evidence: {
@@ -3250,15 +3273,27 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
       sonicDna: {
         durationSeconds: 192.037,
         vocalFeatures: {
+          arrangementAnalysis: {
+            status: "INFERRED_PROVISIONAL",
+            durationSec: 192.037,
+            provenanceLabel: "INFERRED - PROVISIONAL LABELS",
+            contourPoints: [{ timeSeconds: 0, energy: 1.2 }, { timeSeconds: 192.037, energy: 0.8 }],
+            referenceKnowledge: { source: "checked-in-reference-corpus" },
+            vocalSummary: "Mixed-master vocal activity remains provisional.",
+            sections: [
+              { index: 7, label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: 159.2888888888889, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Repeated harmonic return." },
+              { index: 8, label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Final chorus return." },
+              { index: 9, label: "Verse 5", startSeconds: 179.39736961451248, endSeconds: 192.037, confidence: 0.8, status: "PROVISIONAL", ruleFired: "SECTION_ROLE", reason: "Signal-derived role candidate." },
+            ],
+            transitions: [
+              { id: "T8", timestampSeconds: 159.2888888888889, fromLabel: "Chorus 2", toLabel: "Final Chorus", reason: "Energy rise", ruleFired: "SECTION_BOUNDARY", evidenceRef: "fixture:T8" },
+              { id: "T9", timestampSeconds: 179.39736961451248, fromLabel: "Final Chorus", toLabel: "Verse 5", reason: "Energy drop", ruleFired: "SECTION_BOUNDARY", evidenceRef: "fixture:T9" },
+            ],
+          },
           inferredSections: [
-            { index: 7, label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: 159.2888888888889 },
-            { index: 8, label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248 },
-            { index: 9, label: "Verse 5", startSeconds: 179.39736961451248, endSeconds: 192.037 },
+            { index: 23, label: "Verse 3", startSeconds: 179.39736961451248, endSeconds: 192.037, confidence: 0.8, status: "PROVISIONAL", ruleFired: "FRAME_ROLE", reason: "Frame-level compatibility label." },
           ],
-          detectedTransitions: [
-            { id: "T8", timestampSeconds: 159.2888888888889, fromLabel: "Chorus 2", toLabel: "Final Chorus", reason: "Energy rise" },
-            { id: "T9", timestampSeconds: 179.39736961451248, fromLabel: "Final Chorus", toLabel: "Verse 5", reason: "Energy drop" },
-          ],
+          detectedTransitions: [],
         },
       },
       vocalAndSectionPageData: {},
@@ -3276,6 +3311,8 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
       ["Outro", 179.39736961451248, 192.037],
     ]);
     expect(canonical.transitions.at(-1)).toMatchObject({ fromLabel: "Final Chorus", toLabel: "Outro", reviewSource: "USER_LISTENING_REVIEW" });
+    expect(canonical.contourPoints).toEqual([{ timeSeconds: 0, energy: 1.2 }, { timeSeconds: 192.037, energy: 0.8 }]);
+    expect(canonical.referenceKnowledge).toEqual({ source: "checked-in-reference-corpus" });
     for (const sections of [
       reviewed.vocalAndSectionPageData.inferredSections,
       reviewed.sonicDna.vocalFeatures.inferredSections,
