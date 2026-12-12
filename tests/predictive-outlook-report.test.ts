@@ -33,6 +33,13 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[0]?.value).toContain("No curated regional reference profile");
     expect(blocks[0]?.value).toContain("Nigerian Afrobeats / Street-Pop");
     expect(blocks[0]?.value).toContain("Nigerian Alté / Alternative R&B");
+    expect(blocks[0]?.value).toContain("Senegal — Mbalax");
+    expect(blocks[0]?.value).toContain("South Africa — Amapiano");
+    expect(blocks[0]?.value).toContain("East Africa — Gengetone");
+    expect(blocks[1]?.value).toContain("OPPORTUNITY-LED");
+    expect(blocks[1]?.value).toContain("Latin American, Caribbean");
+    expect(blocks[3]?.value).toContain("low-cost test");
+    expect(blocks[3]?.value).toContain("Do not allocate paid regional spend from sonic fit alone");
   });
 
   it("places the dedicated outlook inside the existing six-page sample and eleven-page full reports", async () => {
