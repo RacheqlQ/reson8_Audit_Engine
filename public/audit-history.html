@@ -7,6 +7,7 @@
   <title>Reson8 — The Audit Library</title>
   <link rel="stylesheet" href="/styles.css?v=20261129-1" />
   <link rel="stylesheet" href="/ui-effects.css?v=20261211-library-1" />
+  <link rel="stylesheet" href="/audit-history-orbit.css?v=20261212-orbit-1" />
 </head>
 <body class="history-page library-page">
   <div class="app-shell">
@@ -45,19 +46,32 @@
             </ul>
           </div>
         </div>
-        <div class="library-atmosphere" aria-hidden="true">
-          <div class="brain-orbit orbit-one"></div><div class="brain-orbit orbit-two"></div>
-          <div class="library-brain">
-            <svg viewBox="0 0 180 150" role="img" aria-label="Abstract illuminated brain sculpture">
-              <defs><radialGradient id="brainGlow"><stop offset="0" stop-color="#e8ff91" stop-opacity=".95"/><stop offset=".55" stop-color="#b9d95c" stop-opacity=".45"/><stop offset="1" stop-color="#8fae42" stop-opacity="0"/></radialGradient></defs>
-              <ellipse cx="90" cy="78" rx="78" ry="65" fill="url(#brainGlow)"/>
-              <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="#e8ff91" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
-            </svg>
+        <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Reson8 intelligence hub">
+          <svg class="brain-network" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".48">
+              <path d="M500 220 L120 62 L320 35 L500 220 L680 35 L880 62 L500 220 L880 378 L680 405 L500 220 L320 405 L120 378 Z"/>
+              <path d="M120 62 L320 405 M880 62 L680 405 M320 35 L880 378 M680 35 L120 378"/>
+              <ellipse cx="500" cy="220" rx="390" ry="178" stroke-dasharray="3 9" opacity=".42"/>
+              <ellipse cx="500" cy="220" rx="270" ry="128" stroke-dasharray="2 12" opacity=".28"/>
+            </g>
+            <g fill="#e6c77a"><circle cx="120" cy="62" r="3"/><circle cx="320" cy="35" r="2.5"/><circle cx="680" cy="35" r="2.5"/><circle cx="880" cy="62" r="3"/></g>
+            <g fill="#5ed8c0"><circle cx="120" cy="378" r="3"/><circle cx="320" cy="405" r="2.5"/><circle cx="680" cy="405" r="2.5"/><circle cx="880" cy="378" r="3"/></g>
+          </svg>
+          <div class="library-atmosphere" aria-hidden="true">
+            <div class="brain-orbit orbit-one"></div><div class="brain-orbit orbit-two"></div>
+            <div class="library-brain">
+              <svg viewBox="0 0 180 150">
+                <defs><radialGradient id="brainGlow"><stop offset="0" stop-color="#e8ff91" stop-opacity=".95"/><stop offset=".55" stop-color="#b9d95c" stop-opacity=".45"/><stop offset="1" stop-color="#8fae42" stop-opacity="0"/></radialGradient></defs>
+                <ellipse cx="90" cy="78" rx="78" ry="65" fill="url(#brainGlow)"/>
+                <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="#e8ff91" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+              </svg>
+            </div>
           </div>
-          <span class="orbit-label orbit-label-left">INSIGHT</span><span class="orbit-label orbit-label-right">MEMORY</span>
+          <div class="library-books" id="libraryBooks" aria-label="Recent audits orbiting the Reson8 brain" aria-live="polite" aria-relevant="additions text"></div>
+          <span class="brain-hub-label" aria-hidden="true">THE RESON8 BRAIN</span>
         </div>
-        <p class="history-empty" id="auditHistoryEmpty">Your library is waiting for its first volume. Complete an audit and it will appear here.</p>
-        <div class="library-books" id="libraryBooks" aria-label="Your audit books" aria-live="polite" aria-relevant="additions text"></div>
+        <p class="history-empty" id="auditHistoryEmpty">Your history is waiting for its first audit. Complete an audit and it will appear here.</p>
+        <div class="history-node-list" id="historyOverflow" aria-label="Additional audit history" aria-live="polite"></div>
       </section>
 
       <section class="audit-detail" id="auditDetail" aria-labelledby="detailTitle" hidden>
@@ -87,6 +101,6 @@
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
   <script src="/ui-effects.js?v=20261205-2" type="module" defer></script>
-  <script src="/audit-history.js?v=20261211-library-1" type="module" defer></script>
+  <script src="/audit-history.js?v=20261212-orbit-1" type="module" defer></script>
 </body>
 </html>
