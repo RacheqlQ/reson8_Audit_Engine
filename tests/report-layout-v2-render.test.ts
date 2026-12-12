@@ -3240,18 +3240,40 @@ describe("Page 10 arrangement reference consistency", () => {
 
 describe("human-reviewed arrangement ending and complete Page 8 editorial target", () => {
   it("applies the Phillo listening-review record only to the matching production master", () => {
-    const input = structuredClone(philloAuditInput) as any;
-    input.evidence = { ...input.evidence, fixture: false };
-    input.testFixture = false;
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        catalogId: "1834560222",
+        masterAudio: { durationSeconds: 192.037 },
+      },
+      sonicDna: {
+        durationSeconds: 192.037,
+        vocalFeatures: {
+          inferredSections: [
+            { index: 7, label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: 159.2888888888889 },
+            { index: 8, label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248 },
+            { index: 9, label: "Verse 5", startSeconds: 179.39736961451248, endSeconds: 192.037 },
+          ],
+          detectedTransitions: [
+            { id: "T8", timestampSeconds: 159.2888888888889, fromLabel: "Chorus 2", toLabel: "Final Chorus", reason: "Energy rise" },
+            { id: "T9", timestampSeconds: 179.39736961451248, fromLabel: "Final Chorus", toLabel: "Verse 5", reason: "Energy drop" },
+          ],
+        },
+      },
+      vocalAndSectionPageData: {},
+    } as any;
     const reviewed = applyReviewedArrangementOverrides(input) as any;
     expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.source).toBe("USER_LISTENING_REVIEW");
     expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.sections.slice(-2).map((section: any) => section.label))
       .toEqual(["Final Chorus", "Outro"]);
     expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.sections.slice(-2).map((section: any) => [section.startSeconds, section.endSeconds]))
-      .toEqual([[159, 179], [179, 192.048]]);
+      .toEqual([[159.2888888888889, 179.39736961451248], [179.39736961451248, 192.037]]);
     const canonical = reviewed.sonicDna.vocalArrangementAnalysis.arrangementAnalysis;
     expect(canonical.sections.slice(-3).map((section: any) => [section.label, section.startSeconds, section.endSeconds])).toEqual([
-      ["Final chorus", 151.97866666666667, 159], ["Final Chorus", 159, 179], ["Outro", 179, 192.048],
+      ["Chorus 2", 131.4249433106576, 159.2888888888889],
+      ["Final Chorus", 159.2888888888889, 179.39736961451248],
+      ["Outro", 179.39736961451248, 192.037],
     ]);
     expect(canonical.transitions.at(-1)).toMatchObject({ fromLabel: "Final Chorus", toLabel: "Outro", reviewSource: "USER_LISTENING_REVIEW" });
     for (const sections of [
@@ -3282,8 +3304,8 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
         reviewedAt: "2026-12-12",
         sections: [
           { label: "Verse 2", startSeconds: 120, endSeconds: 159, provisional: true, ...testSectionEvidence },
-          { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
-          { label: "Outro", startSeconds: 179, endSeconds: 192.048, provisional: true, ...testSectionEvidence },
+          { label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248, provisional: true, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 179.39736961451248, endSeconds: 192.037, provisional: true, ...testSectionEvidence },
         ],
       },
     };
