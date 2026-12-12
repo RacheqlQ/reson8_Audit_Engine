@@ -739,7 +739,7 @@ describe("canonical arrangement evidence precedence", () => {
     expect(reportV2Render.buildHumanListeningReviewLines(input).join(" ")).toContain(
       "Human review @ 02:59 - section: correct (Outro)",
     );
-  });;
+  });
 });
 
 describe("evidence-led proposed arrangement contour", () => {
