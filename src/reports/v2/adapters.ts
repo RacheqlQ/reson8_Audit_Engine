@@ -1,6 +1,7 @@
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, isReliableKey, isReliableTempo } from "../evidence-guardrails.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
+import { applyHumanArrangementReview } from "./arrangement-review.js";
 import type { AuditReportInput } from "../generate-audit-report.js";
 import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
@@ -368,18 +369,30 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     : energyValue === null ? null : energyValue;
   const pageArrangement = record(record(input.vocalAndSectionPageData)?.arrangementAnalysis);
   const audioArrangement = record(record(audio?.vocalArrangementAnalysis)?.arrangementAnalysis);
+  const vocalFeatures = record(audio?.vocalFeatures);
+  const legacyArrangement = record(vocalFeatures?.arrangementAnalysis);
   const pageCanonicalSections = Array.isArray(pageArrangement?.sections) && pageArrangement.sections.length
     ? pageArrangement.sections : null;
   const pageInferredSections = record(input.vocalAndSectionPageData)?.inferredSections;
   const masterStructure = Array.isArray(audio?.structure) && audio.structure.length
     ? audio.structure
     : Array.isArray(audio?.sections) && audio.sections.length ? audio.sections : null;
+  // Persisted canonical sections may live inside vocal_features on report replay.
+  // This source must not be demoted to a legacy projection.
   const persistedCanonicalSections = Array.isArray(audioArrangement?.sections) && audioArrangement.sections.length
-    ? audioArrangement.sections : null;
-  // Prefer the canonical page projection and persisted canonical analyzer.
-  // Between compatibility candidates, choose the source with more complete
-  // role evidence; a bare legacy page timeline must not override a measured
-  // master structure, while a richer page analysis must not be discarded.
+    ? audioArrangement.sections
+    : Array.isArray(legacyArrangement?.sections) && legacyArrangement.sections.length
+      ? legacyArrangement.sections : null;
+  const arrangementReview = vocalFeatures?.arrangementReview ??
+    record(audio?.vocalArrangementAnalysis).arrangementReview ??
+    record(input.vocalAndSectionPageData).arrangementReview;
+  const reviewBaseSections = pageCanonicalSections ?? persistedCanonicalSections ?? masterStructure ??
+    (Array.isArray(pageInferredSections) ? pageInferredSections : []);
+  const reviewedSections = applyHumanArrangementReview(reviewBaseSections, arrangementReview);
+  const reviewedCandidate = Array.isArray(record(arrangementReview).corrections) && reviewedSections.length
+    ? [{ sections: reviewedSections }] : [];
+  // Prefer explicit human review, then the canonical page projection and persisted
+  // canonical analyzer. Compatibility candidates are ranked by evidence completeness.
   // Reference-corpus timing is never considered as a source.
   const roleEvidenceCount = (values: unknown): number => Array.isArray(values) ? values.filter(value => {
     const item = record(value);
@@ -389,6 +402,7 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   const inferredCandidate = Array.isArray(pageInferredSections) && pageInferredSections.length ? [{ sections: pageInferredSections }] : [];
   const masterCandidate = masterStructure ? [{ structure: masterStructure }] : [];
   const measuredCandidates: UnknownRecord[] = [
+    ...reviewedCandidate,
     ...(pageCanonicalSections ? [{ sections: pageCanonicalSections }] : []),
     ...(persistedCanonicalSections ? [{ sections: persistedCanonicalSections }] : []),
     ...(preferPageInferred ? inferredCandidate : masterCandidate),
