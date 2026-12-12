@@ -172,7 +172,7 @@ function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
   const releaseDay = Date.UTC(suppliedDate.getUTCFullYear(), suppliedDate.getUTCMonth(), suppliedDate.getUTCDate());
   const days = Math.floor((reportDay - releaseDay) / 86_400_000);
   if (days < 0) return "RELEASE MATURITY: PRE-RELEASE — the supplied release date is " + Math.abs(days) + " day(s) after the report date. Confirm the date before finalising campaign timing.";
-  if (days <= 7) return "RELEASE MATURITY: EARLY RELEASE WINDOW — " + days + " day(s) since the supplied release date. A short reporting history is expected; missing telemetry is not evidence of weak demand. Begin with artist-owned response tests and compare equivalent reporting windows.";
+  if (days <= 7) return "RELEASE MATURITY: EARLY RELEASE WINDOW — " + days + (days === 1 ? " day" : " days") + " since the supplied release date. A short reporting history is expected; missing telemetry is not evidence of weak demand. Begin with artist-owned response tests and compare equivalent reporting windows.";
   if (days <= 30) return "RELEASE MATURITY: EARLY POST-RELEASE WINDOW — " + days + " days since the supplied release date. Build comparable observations before describing momentum; missing data is not evidence of weak demand.";
   return "RELEASE MATURITY: CATALOGUE WINDOW — " + days + " days since the supplied release date. Assess current catalogue activity separately from launch-week performance.";
 }
