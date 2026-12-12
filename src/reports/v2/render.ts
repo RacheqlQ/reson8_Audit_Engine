@@ -10,7 +10,7 @@ import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommer
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
-import { buildPredictiveOutlookBlocks } from "./predictive-outlook.js";
+import { buildPredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 
@@ -1350,6 +1350,88 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
  for(const lines of chunks){for(const line of lines){page.drawText(line,{x:x+pad,y:cy,size:bodyFont,font:fonts.regular,color:C.ink});cy-=bodyLine;}cy-=bodyGap;}
  for(const line of provenance){page.drawText(line,{x:x+pad,y:cy,size:provenanceFont,font:fonts.italic,color:C.muted});cy-=provenanceLine;}
  return height;
+}
+function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
+ const bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.gold,borderWidth:.7});
+ page.drawText("REGIONAL POSITIONING · OBSERVED FOOTPRINT",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.white});
+ page.drawText("Schematic market positions · markers require supplied telemetry",{x:x+12,y:top-29,size:5.2,font:fonts.italic,color:rgb(.72,.78,.8)});
+ const mapX=x+12,mapY=bottom+16,mapW=width-24,mapH=height-58;
+ page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:rgb(22/255,39/255,52/255),borderColor:rgb(.25,.38,.43),borderWidth:.45});
+ // A deliberately schematic regional field: no country boundaries or inferred audience footprint.
+ page.drawLine({start:{x:mapX+mapW*.08,y:mapY+mapH*.45},end:{x:mapX+mapW*.92,y:mapY+mapH*.45},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
+ page.drawLine({start:{x:mapX+mapW*.5,y:mapY+mapH*.08},end:{x:mapX+mapW*.5,y:mapY+mapH*.92},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
+ const locations:Record<string,[number,number]>={"Nigeria":[.58,.57],"Ghana":[.42,.62],"United Kingdom":[.72,.2],"UK":[.72,.2],"Kenya":[.78,.68],"South Africa":[.67,.88],"United States":[.13,.3],"United States of America":[.13,.3]};
+ const territories=[...new Set(visuals.map(v=>v.territory))];
+ let plotted=0;
+ for(const territory of territories){
+  const position=locations[territory];
+  if(!position)continue;
+  const rows=visuals.filter(v=>v.territory===territory);
+  const xPos=mapX+mapW*position[0],yPos=mapY+mapH*(1-position[1]);
+  page.drawCircle({x:xPos,y:yPos,size:4.2,color:C.teal,borderColor:C.white,borderWidth:.8});
+  page.drawCircle({x:xPos,y:yPos,size:8,color:C.teal,opacity:.12});
+  const share=rows.find(v=>v.concentrationShare!==null)?.concentrationShare;
+  const suffix=share!==undefined&&share!==null?" "+(share*100).toFixed(0)+"%":"";
+  page.drawText(normalizePdfText(territory+suffix),{x:Math.min(mapX+mapW-65,Math.max(mapX+3,xPos-19)),y:yPos+8,size:5.2,font:fonts.bold,color:C.white});
+  plotted++;
+ }
+ if(!plotted){
+  const message=visuals.length?"Telemetry supplied, but no supported territory position is mapped in this schematic.":"No regional telemetry supplied. Market positioning remains unscored.";
+  drawWrapped(page,message,mapX+12,mapY+mapH*.52,mapW-24,fonts.italic,6.2,rgb(.83,.86,.86),8);
+ }
+ page.drawText(visuals.length?String(territories.length)+" observed territory group(s) · "+visuals.length+" metric row(s)":"NO OBSERVED MARKET FOOTPRINT",{x:x+12,y:bottom+6,size:5,font:fonts.bold,color:C.gold});
+}
+function drawRegionalTelemetryPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
+ const bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.teal});
+ page.drawText("MARKET TELEMETRY",{x:x+11,y:top-17,size:7,font:fonts.bold,color:C.teal});
+ const rows=visuals.slice(0,6);
+ if(!rows.length){
+  drawWrapped(page,"Awaiting streams, listeners, saves per listener, completion / skip, playlist additions, Shazam and creator-adoption observations.",x+11,top-35,width-22,fonts.regular,6.2,C.ink,8);
+  page.drawText("VELOCITY: UNSCORED",{x:x+11,y:bottom+12,size:6,font:fonts.bold,color:C.amber});
+  return;
+ }
+ let y=top-34;
+ for(const item of rows){
+  const title=item.territory+(item.city?" / "+item.city:"")+" · "+item.metric.replace(/_/g," ");
+  page.drawText(normalizePdfText(title.slice(0,56)),{x:x+11,y,size:5.5,font:fonts.bold,color:C.ink});
+  y-=9;
+  if(item.status==="OBSERVED"&&item.growthRate!==null&&item.acceleration!==null){
+   const label="Growth "+(item.growthRate*100).toFixed(1)+"%  ·  acceleration "+(item.acceleration*100).toFixed(1)+" pp";
+   page.drawText(normalizePdfText(label),{x:x+11,y,size:5.1,font:fonts.regular,color:C.teal});
+  }else{
+   const share=item.concentrationShare===null?"":"  ·  snapshot share "+(item.concentrationShare*100).toFixed(1)+"%";
+   page.drawText(normalizePdfText("Velocity unscored · "+item.observationCount+" observation(s)"+share),{x:x+11,y,size:5.1,font:fonts.regular,color:C.amber});
+  }
+  y-=12;
+  if(y<bottom+24)break;
+ }
+ page.drawText("No forecast or audience size is inferred from sonic fit.",{x:x+11,y:bottom+10,size:4.7,font:fonts.italic,color:C.muted});
+}
+function drawOutlookTile(page:PDFPage, block:Block, x:number, top:number, width:number, height:number, fonts:Fonts, accent:typeof C.teal):void {
+ const bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
+ page.drawRectangle({x,y:top-3,width,height:3,color:accent});
+ page.drawText(normalizePdfText(block.label.toUpperCase()),{x:x+9,y:top-15,size:5.7,font:fonts.bold,color:accent});
+ const body=normalizePdfText(block.value).split("\\n");
+ let y=top-27;
+ const maxLines=21;
+ let rendered=0;
+ for(const paragraph of body){
+  const lines=wrap(paragraph,fonts.regular,5.35,width-18);
+  for(const line of lines){
+   if(rendered>=maxLines||y<bottom+20)break;
+   page.drawText(line,{x:x+9,y,size:5.35,font:fonts.regular,color:C.ink});
+   y-=6.5;rendered++;
+  }
+  if(rendered>=maxLines||y<bottom+20)break;
+ }
+ if(block.provenance&&y>bottom+12){
+  const provenance=wrap(block.provenance,fonts.italic,4.6,width-18).slice(0,2);
+  provenance.forEach(line=>{if(y>bottom+6){page.drawText(line,{x:x+9,y,size:4.6,font:fonts.italic,color:C.muted});y-=5.5;}});
+ }
 }
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
@@ -3402,20 +3484,22 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     drawWrapped(page,p.title,x+28,y,205,fonts.regular,6.6,C.ink,7.4);
    });
   }else if(spec.kind==="predictive-outlook"){
-   let y=H-92;
-   for(const block of spec.blocks){
-    const height=card(page,M,y,W-2*M,block.label,[block.value],fonts,{
-     accent:block.label==="REGIONAL MARKET INTELLIGENCE"||block.label==="A&R RECOMMENDATIONS"?C.teal:C.gold,
-     provenance:block.provenance,
-     compact:false,
-     bodyFontSize:7.8,
-     bodyLineHeight:9.3,
-     bodyGap:2.0
-    });
-    y-=height+5;
-   }
-   if(y<76)throw new Error("Predictive A&R outlook exceeds the existing report page allocation.");
-   chartCursor=y-12;
+   const top=H-92,gap=9,half=(W-2*M-gap)/2;
+   const regional=spec.blocks.find(block=>block.label==="REGIONAL MARKET INTELLIGENCE");
+   const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}|undefined)?.marketVisuals??[];
+   const panelHeight=214;
+   drawRegionalMarketPanel(page,visuals,M,top,half,panelHeight,fonts);
+   drawRegionalTelemetryPanel(page,visuals,M+half+gap,top,half,panelHeight,fonts);
+   const tiles=spec.blocks.filter(block=>block!==regional);
+   const tileTop=top-panelHeight-gap,tileHeight=204;
+   tiles.slice(0,4).forEach((block,index)=>{
+    const column=index%2,row=Math.floor(index/2);
+    const x=M+column*(half+gap),yTop=tileTop-row*(tileHeight+gap);
+    drawOutlookTile(page,block,x,yTop,half,tileHeight,fonts,index===0||index===3?C.gold:C.teal);
+   });
+   const bottom=tileTop-2*(tileHeight+gap)+gap;
+   if(bottom<55)throw new Error("Regional market dashboard exceeds the existing report page allocation.");
+   chartCursor=bottom-8;
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
