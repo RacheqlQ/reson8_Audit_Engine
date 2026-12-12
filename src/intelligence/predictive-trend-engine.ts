@@ -1,0 +1,328 @@
+export const SONIC_FEATURE_NAMES = [
+  "tempoBpm",
+  "rhythmicDensity",
+  "vocalActivityRatio",
+  "spectralCentroidHz",
+  "spectralBandwidthHz",
+  "lowBandEnergyRatio",
+  "energyArcSlope",
+  "hookEntrySeconds",
+  "chorusEnergyLiftDb",
+] as const;
+
+export type SonicFeatureName = typeof SONIC_FEATURE_NAMES[number];
+export type SonicFeatureVector = Partial<Record<SonicFeatureName, number>>;
+
+export interface RegionalFeatureAnchor {
+  center: number;
+  tolerance: number;
+  weight: number;
+}
+
+export interface RegionalPocketProfile {
+  id: string;
+  name: string;
+  territory: string;
+  genreLane: string;
+  version: string;
+  status: "CURATED" | "DRAFT";
+  curatedAt: string;
+  provenance: readonly string[];
+  features: Partial<Record<SonicFeatureName, RegionalFeatureAnchor>>;
+}
+
+export interface SonicPocketFitResult {
+  pocketId: string;
+  name: string;
+  territory: string;
+  genreLane: string;
+  alignmentScore: number | null;
+  status: "PROVISIONAL" | "INSUFFICIENT_EVIDENCE";
+  matchedFeatures: SonicFeatureName[];
+  featureCoverage: number;
+  profileVersion: string;
+  provenance: readonly string[];
+  limitations: string[];
+}
+
+export type MarketMetric =
+  | "streams"
+  | "listeners"
+  | "saves"
+  | "playlist_adds"
+  | "shazam"
+  | "creator_uses"
+  | "completion_rate"
+  | "skip_rate";
+
+export interface MarketObservation {
+  pocketId: string;
+  territory: string;
+  city?: string;
+  metric: MarketMetric;
+  value: number;
+  periodStart: string;
+  periodEnd: string;
+  source: string;
+  sourceRecordId?: string;
+  observedAt: string;
+  sampleSize?: number;
+}
+
+export interface MarketMomentumResult {
+  pocketId: string;
+  territory: string;
+  city: string | null;
+  metric: MarketMetric;
+  status: "OBSERVED" | "INSUFFICIENT_EVIDENCE";
+  growthRate: number | null;
+  acceleration: number | null;
+  regionalOutperformance: number | null;
+  persistentGrowth: boolean | null;
+  observationCount: number;
+  sources: string[];
+  sampleSizeStatus: "ADEQUATE" | "LIMITED";
+  limitations: string[];
+}
+
+export interface PredictiveTrendInput {
+  generatedAt: string;
+  audioFeatures: SonicFeatureVector;
+  regionalProfiles: readonly RegionalPocketProfile[];
+  marketObservations: readonly MarketObservation[];
+}
+
+export interface PredictiveTrendResult {
+  schemaVersion: "1.0";
+  generatedAt: string;
+  sonicPocketFit: SonicPocketFitResult[];
+  marketMomentum: MarketMomentumResult[];
+  breakoutForecastStatus: "UNSCORED";
+  breakoutForecasts: [];
+  evidenceLimitations: string[];
+}
+
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+function isValidProfile(profile: RegionalPocketProfile): boolean {
+  if (profile.status !== "CURATED") return false;
+  if (!profile.id.trim() || !profile.name.trim() || !profile.territory.trim() || !profile.genreLane.trim()) return false;
+  if (!profile.version.trim() || !Number.isFinite(Date.parse(profile.curatedAt))) return false;
+  if (!Array.isArray(profile.provenance) || profile.provenance.length === 0 ||
+    profile.provenance.some((source) => typeof source !== "string" || !source.trim())) return false;
+  return Object.entries(profile.features).some(([name, anchor]) =>
+    (SONIC_FEATURE_NAMES as readonly string[]).includes(name) &&
+    anchor !== undefined &&
+    finite(anchor.center) &&
+    finite(anchor.tolerance) && anchor.tolerance > 0 &&
+    finite(anchor.weight) && anchor.weight > 0
+  );
+}
+
+export function evaluateSonicPocketFit(
+  audioFeatures: SonicFeatureVector,
+  regionalProfiles: readonly RegionalPocketProfile[],
+  options: { minimumMatchedFeatures?: number; minimumFeatureCoverage?: number } = {},
+): SonicPocketFitResult[] {
+  const minimumMatchedFeatures = Math.max(1, Math.floor(options.minimumMatchedFeatures ?? 3));
+  const minimumFeatureCoverage = Math.min(1, Math.max(0, options.minimumFeatureCoverage ?? 0.5));
+
+  return regionalProfiles
+    .filter(isValidProfile)
+    .map((profile): SonicPocketFitResult => {
+      const anchors = Object.entries(profile.features)
+        .filter((entry): entry is [SonicFeatureName, RegionalFeatureAnchor] =>
+          (SONIC_FEATURE_NAMES as readonly string[]).includes(entry[0]) && entry[1] !== undefined
+        );
+      const totalWeight = anchors.reduce((sum, [, anchor]) => sum + anchor.weight, 0);
+      const comparisons = anchors.flatMap(([name, anchor]) => {
+        const value = audioFeatures[name];
+        if (!finite(value)) return [];
+        const similarity = Math.max(0, 1 - Math.abs(value - anchor.center) / anchor.tolerance);
+        return [{ name, similarity, weight: anchor.weight }];
+      });
+      const matchedWeight = comparisons.reduce((sum, item) => sum + item.weight, 0);
+      const featureCoverage = totalWeight > 0 ? matchedWeight / totalWeight : 0;
+      const enoughEvidence = comparisons.length >= minimumMatchedFeatures &&
+        featureCoverage >= minimumFeatureCoverage;
+      const weightedSimilarity = matchedWeight > 0
+        ? comparisons.reduce((sum, item) => sum + item.similarity * item.weight, 0) / matchedWeight
+        : 0;
+
+      return {
+        pocketId: profile.id,
+        name: profile.name,
+        territory: profile.territory,
+        genreLane: profile.genreLane,
+        alignmentScore: enoughEvidence ? Math.round(weightedSimilarity * 100) : null,
+        status: enoughEvidence ? "PROVISIONAL" : "INSUFFICIENT_EVIDENCE",
+        matchedFeatures: comparisons.map((item) => item.name),
+        featureCoverage: Number(featureCoverage.toFixed(4)),
+        profileVersion: profile.version,
+        provenance: [...profile.provenance],
+        limitations: enoughEvidence
+          ? ["Sonic alignment describes similarity to a curated reference profile; it does not establish regional demand or popularity."]
+          : ["Too few measured features match this curated profile to support an alignment score."],
+      };
+    })
+    .sort((left, right) =>
+      (right.alignmentScore ?? -1) - (left.alignmentScore ?? -1) ||
+      left.pocketId.localeCompare(right.pocketId)
+    );
+}
+
+interface ObservationGroup {
+  pocketId: string;
+  territory: string;
+  city: string | null;
+  metric: MarketMetric;
+  observations: MarketObservation[];
+  invalidCount: number;
+}
+
+function groupKey(observation: MarketObservation): string {
+  return [observation.pocketId, observation.territory, observation.city ?? "", observation.metric].join("\u001f");
+}
+
+function validObservation(observation: MarketObservation): boolean {
+  return Boolean(
+    observation.pocketId?.trim() &&
+    observation.territory?.trim() &&
+    observation.metric &&
+    finite(observation.value) && observation.value >= 0 &&
+    Number.isFinite(Date.parse(observation.periodStart)) &&
+    Number.isFinite(Date.parse(observation.periodEnd)) &&
+    Date.parse(observation.periodEnd) > Date.parse(observation.periodStart) &&
+    observation.source?.trim() &&
+    Number.isFinite(Date.parse(observation.observedAt)) &&
+    (observation.sampleSize === undefined || (finite(observation.sampleSize) && observation.sampleSize > 0))
+  );
+}
+
+export function calculateRegionalMarketMomentum(
+  observations: readonly MarketObservation[],
+  options: { minimumObservations?: number; minimumSampleSize?: number } = {},
+): MarketMomentumResult[] {
+  const minimumObservations = Math.max(3, Math.floor(options.minimumObservations ?? 3));
+  const minimumSampleSize = Math.max(1, options.minimumSampleSize ?? 1);
+  const groups = new Map<string, ObservationGroup>();
+
+  for (const observation of observations) {
+    const key = groupKey(observation);
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        pocketId: observation.pocketId,
+        territory: observation.territory,
+        city: observation.city ?? null,
+        metric: observation.metric,
+        observations: [],
+        invalidCount: 0,
+      };
+      groups.set(key, group);
+    }
+    if (validObservation(observation)) group.observations.push(observation);
+    else group.invalidCount += 1;
+  }
+
+  const prepared = [...groups.values()].map((group) => {
+    const periods = new Map<string, MarketObservation[]>();
+    for (const item of group.observations) {
+      const key = item.periodStart + "|" + item.periodEnd;
+      const values = periods.get(key) ?? [];
+      values.push(item);
+      periods.set(key, values);
+    }
+    const duplicates = [...periods.values()].filter((items) => items.length > 1).length;
+    const unique = [...periods.values()].filter((items) => items.length === 1).map((items) => items[0]!);
+    unique.sort((a, b) => Date.parse(a.periodEnd) - Date.parse(b.periodEnd));
+    return { ...group, observations: unique, duplicates };
+  });
+
+  const globalGrowth = new Map<string, number>();
+  const raw = prepared.map((group) => {
+    const values = group.observations;
+    const last = values.at(-1);
+    const previous = values.at(-2);
+    const beforePrevious = values.at(-3);
+    const sampleSizeStatus = values.length > 0 && values.every((item) =>
+      item.sampleSize !== undefined && item.sampleSize >= minimumSampleSize
+    ) ? "ADEQUATE" as const : "LIMITED" as const;
+    const enough = values.length >= minimumObservations && Boolean(last && previous && beforePrevious) &&
+      previous!.value > 0 && beforePrevious!.value > 0;
+    const latestGrowth = enough ? last!.value / previous!.value - 1 : null;
+    const previousGrowth = enough ? previous!.value / beforePrevious!.value - 1 : null;
+    const limitations: string[] = [];
+    if (group.invalidCount) limitations.push("One or more malformed observations were excluded.");
+    if (group.duplicates) limitations.push("Duplicate measurement windows were excluded rather than arbitrarily selected.");
+    if (sampleSizeStatus === "LIMITED") limitations.push("Sample-size evidence is missing or below the configured minimum.");
+    if (!enough) limitations.push("At least three comparable, unique, positive-baseline observations are required to calculate velocity.");
+    const status = enough ? "OBSERVED" as const : "INSUFFICIENT_EVIDENCE" as const;
+    if (status === "OBSERVED" && group.territory.toUpperCase() === "GLOBAL" && latestGrowth !== null) {
+      globalGrowth.set(group.pocketId + "|" + group.metric, latestGrowth);
+    }
+    return {
+      group,
+      status,
+      latestGrowth,
+      acceleration: enough ? latestGrowth! - previousGrowth! : null,
+      persistentGrowth: enough ? latestGrowth! > 0 && previousGrowth! > 0 : null,
+      sampleSizeStatus,
+      limitations,
+      observationCount: values.length,
+    };
+  });
+
+  return raw.map((item): MarketMomentumResult => {
+    const baseline = globalGrowth.get(item.group.pocketId + "|" + item.group.metric);
+    const isGlobal = item.group.territory.toUpperCase() === "GLOBAL";
+    return {
+      pocketId: item.group.pocketId,
+      territory: item.group.territory,
+      city: item.group.city,
+      metric: item.group.metric,
+      status: item.status,
+      growthRate: item.latestGrowth === null ? null : Number(item.latestGrowth.toFixed(6)),
+      acceleration: item.acceleration === null ? null : Number(item.acceleration.toFixed(6)),
+      regionalOutperformance: !isGlobal && baseline !== undefined && item.latestGrowth !== null
+        ? Number((item.latestGrowth - baseline).toFixed(6))
+        : null,
+      persistentGrowth: item.persistentGrowth,
+      observationCount: item.observationCount,
+      sources: [...new Set(item.group.observations.map((observation) => observation.source))].sort(),
+      sampleSizeStatus: item.sampleSizeStatus,
+      limitations: item.limitations,
+    };
+  }).sort((left, right) =>
+    left.territory.localeCompare(right.territory) ||
+    (left.city ?? "").localeCompare(right.city ?? "") ||
+    left.metric.localeCompare(right.metric)
+  );
+}
+
+export function buildPredictiveTrendResult(input: PredictiveTrendInput): PredictiveTrendResult {
+  const sonicPocketFit = evaluateSonicPocketFit(input.audioFeatures, input.regionalProfiles);
+  const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations);
+  const evidenceLimitations: string[] = [];
+
+  if (sonicPocketFit.length === 0) evidenceLimitations.push("No curated regional reference profiles were supplied.");
+  if (marketMomentum.length === 0) evidenceLimitations.push("No regional market telemetry was supplied.");
+  if (marketMomentum.some((item) => item.status === "INSUFFICIENT_EVIDENCE")) {
+    evidenceLimitations.push("Some market groups lack enough comparable observations to establish velocity.");
+  }
+  if (marketMomentum.some((item) => item.sampleSizeStatus === "LIMITED")) {
+    evidenceLimitations.push("Some market observations have missing or insufficient sample-size evidence.");
+  }
+  evidenceLimitations.push("No validated breakout forecasting model is configured.");
+
+  return {
+    schemaVersion: "1.0",
+    generatedAt: input.generatedAt,
+    sonicPocketFit,
+    marketMomentum,
+    breakoutForecastStatus: "UNSCORED",
+    breakoutForecasts: [],
+    evidenceLimitations,
+  };
+}
