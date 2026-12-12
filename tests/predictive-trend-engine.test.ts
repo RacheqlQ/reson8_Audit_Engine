@@ -5,6 +5,7 @@ import {
   calculateRegionalMarketMomentum,
   evaluateSonicPocketFit,
   parseMarketObservations,
+  parseMarketTelemetry,
   type MarketObservation,
   type RegionalPocketProfile,
 } from "../src/intelligence/predictive-trend-engine.js";
@@ -105,6 +106,18 @@ describe("parseMarketObservations", () => {
       value: 123,
       sampleSize: 250,
     });
+  });
+
+  it("rejects rows without source provenance or observation timestamps", () => {
+    const row = observation(123, 0);
+    const result = parseMarketTelemetry(JSON.stringify([{
+      ...row,
+      source: undefined,
+      observedAt: undefined,
+    }]), "json");
+    expect(result.observations).toEqual([]);
+    expect(result.rejectedRows).toBe(1);
+    expect(result.errors.join(" ")).toContain("rejected");
   });
 
   it("rejects malformed JSON and unsupported payload shapes", () => {
