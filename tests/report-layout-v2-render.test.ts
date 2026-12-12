@@ -3371,6 +3371,15 @@ describe("Page 10 arrangement reference consistency", () => {
     expect(discovery).toContain("Follow-up: retry a qualitative community-tag review");
     expect(discovery).not.toMatch(/streams, listeners or commercial performance are available/i);
   });
+
+  it("explains what integrated loudness and RMS-envelope spread establish without inferring compression or frequency balance", () => {
+    const line = reportV2Render.buildLoudnessInterpretationLine(philloAuditInput);
+    expect(line).toMatch(/Integrated loudness .* LUFS describes whole-programme loudness/i);
+    expect(line).toMatch(/does not measure frequency balance or compressor gain reduction/i);
+    expect(line).toMatch(/RMS-envelope spread .* internal level-variation proxy/i);
+    expect(line).toMatch(/Assess frequency balance with spectral review and listening/i);
+    expect(line).not.toMatch(/balanced compression across the frequency spectrum/i);
+  });
 describe("human-reviewed arrangement role overrides", () => {
   it("applies the user's reviewed Outro role and rebuilds shared section and transition labels", () => {
     const input = structuredClone(philloAuditInput) as any;
