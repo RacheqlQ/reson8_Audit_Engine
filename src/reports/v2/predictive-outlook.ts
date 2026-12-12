@@ -155,12 +155,17 @@ function sonicPocketBlock(result: ReturnType<typeof buildPredictiveTrendResult>,
 
 function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>): string {
   if (!result.marketMomentum.length) {
-    return "UNSCORED / TELEMETRY REQUIRED. No external regional streams, listeners, saves, completion, skip, playlist-add, Shazam or creator-adoption observations were supplied. Territory and city growth, acceleration, outperformance and concentration are not inferred.";
+    return "UNSCORED / TELEMETRY REQUIRED. No external regional streams, listeners, saves per listener, completion, skip, playlist-add, Shazam or creator-adoption observations were supplied. Territory and city growth, acceleration, outperformance and concentration are not inferred.";
   }
   const lines = result.marketMomentum.slice(0, 5).map((item) => {
     if (item.status !== "OBSERVED" || item.growthRate === null || item.acceleration === null) {
-      return item.territory + (item.city ? " / " + item.city : "") + " · UNSCORED · " +
-        item.observationCount + " usable observations · " + item.limitations.join(" ");
+      const concentration = item.regionalConcentrationShare === null
+        ? " · geographic concentration unavailable (matched, sample-qualified snapshots required)"
+        : " · " + (item.regionalConcentrationScope === "CITY" ? "city share within territory " : "territory share ") +
+          formatMetric(item.regionalConcentrationShare * 100, "%") +
+          " · concentration index " + formatMetric(item.regionalConcentrationIndex ?? 0);
+      return item.territory + (item.city ? " / " + item.city : "") + " · VELOCITY UNSCORED · " +
+        item.observationCount + " usable observations" + concentration + " · " + item.limitations.join(" ");
     }
     const windows = item.observationProvenance;
     const first = windows[0];
@@ -177,7 +182,13 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       " growth " + formatMetric(item.growthRate * 100, "%") +
       " · acceleration " + formatMetric(item.acceleration * 100, " pp") +
       " · persistence " + (item.persistentGrowth ? "positive across both intervals" : "not persistent") +
-      outperformance + windowText + observedText + sampleText +
+      outperformance +
+      (item.regionalConcentrationShare === null
+        ? " · geographic concentration unavailable"
+        : " · " + (item.regionalConcentrationScope === "CITY" ? "city share within territory " : "territory share ") +
+          formatMetric(item.regionalConcentrationShare * 100, "%") +
+          " · concentration index " + formatMetric(item.regionalConcentrationIndex ?? 0)) +
+      windowText + observedText + sampleText +
       " · source " + item.sources.join(", ") + ".";
   });
   return "EXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +

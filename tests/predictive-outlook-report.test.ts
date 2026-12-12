@@ -40,4 +40,27 @@ describe("Predictive A&R report integration", () => {
     expect(sample.getPageCount()).toBe(6);
     expect(full.getPageCount()).toBe(11);
   });
+
+
+  it("shows geographic concentration without upgrading a single snapshot into market velocity", () => {
+    const base = {
+      pocketId: "ng-afrobeats-street-pop-v1",
+      metric: "listeners",
+      periodStart: "2026-11-01T00:00:00.000Z",
+      periodEnd: "2026-11-07T00:00:00.000Z",
+      source: "user_supplied_csv",
+      observedAt: "2026-11-08T00:00:00.000Z",
+      sampleSize: 250,
+    };
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      marketObservations: [
+        { ...base, territory: "Nigeria", value: 100 },
+        { ...base, territory: "Ghana", value: 50 },
+      ],
+    });
+    expect(blocks[1]?.value).toContain("VELOCITY UNSCORED");
+    expect(blocks[1]?.value).toContain("territory share 66.67%");
+    expect(blocks[1]?.value).toContain("concentration index 0.56");
+  });
 });

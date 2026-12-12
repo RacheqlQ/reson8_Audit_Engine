@@ -53,11 +53,12 @@ export type MarketMetric =
   | "shazam"
   | "creator_uses"
   | "completion_rate"
-  | "skip_rate";
+  | "skip_rate"
+  | "saves_per_listener";
 
 const MARKET_METRICS: readonly MarketMetric[] = [
   "streams", "listeners", "saves", "playlist_adds", "shazam",
-  "creator_uses", "completion_rate", "skip_rate",
+  "creator_uses", "completion_rate", "skip_rate", "saves_per_listener",
 ];
 
 export interface MarketObservation {
@@ -83,6 +84,9 @@ export interface MarketMomentumResult {
   growthRate: number | null;
   acceleration: number | null;
   regionalOutperformance: number | null;
+  regionalConcentrationShare: number | null;
+  regionalConcentrationIndex: number | null;
+  regionalConcentrationScope: "TERRITORY" | "CITY" | null;
   persistentGrowth: boolean | null;
   observationCount: number;
   sources: string[];
@@ -413,6 +417,48 @@ export function calculateRegionalMarketMomentum(
     return { ...group, observations: unique, duplicates };
   });
 
+  const concentrationByGroup = new Map<string, {
+    share: number;
+    index: number;
+    scope: "TERRITORY" | "CITY";
+  }>();
+  const concentrationBuckets = new Map<string, Array<{
+    group: ObservationGroup;
+    observation: MarketObservation;
+    scope: "TERRITORY" | "CITY";
+  }>>();
+  for (const group of prepared) {
+    const latest = group.observations.at(-1);
+    if (!latest || latest.sampleSize === undefined || latest.sampleSize < minimumSampleSize) continue;
+    // Rate metrics are not additive and must not be used to infer geographic share.
+    if (group.metric === "completion_rate" || group.metric === "skip_rate" ||
+      group.metric === "saves_per_listener") continue;
+    const scope = group.city ? "CITY" as const : "TERRITORY" as const;
+    if (scope === "TERRITORY" && group.territory.toUpperCase() === "GLOBAL") continue;
+    const windowKey = [group.pocketId, group.metric, Date.parse(latest.periodStart),
+      Date.parse(latest.periodEnd), scope, scope === "CITY" ? group.territory : ""].join("|");
+    const bucket = concentrationBuckets.get(windowKey) ?? [];
+    bucket.push({ group, observation: latest, scope });
+    concentrationBuckets.set(windowKey, bucket);
+  }
+  for (const bucket of concentrationBuckets.values()) {
+    const geographyCount = new Set(bucket.map((item) =>
+      item.scope === "CITY" ? item.group.city : item.group.territory
+    )).size;
+    const total = bucket.reduce((sum, item) => sum + item.observation.value, 0);
+    if (geographyCount < 2 || total <= 0) continue;
+    const index = bucket.reduce((sum, item) =>
+      sum + (item.observation.value / total) ** 2, 0
+    );
+    for (const item of bucket) {
+      concentrationByGroup.set(groupKey(item.group), {
+        share: Number((item.observation.value / total).toFixed(6)),
+        index: Number(index.toFixed(6)),
+        scope: item.scope,
+      });
+    }
+  }
+
   const globalGrowth = new Map<string, number>();
   const raw = prepared.map((group) => {
     const values = group.observations;
@@ -470,6 +516,9 @@ export function calculateRegionalMarketMomentum(
       regionalOutperformance: !isGlobal && baseline !== undefined && item.latestGrowth !== null
         ? Number((item.latestGrowth - baseline).toFixed(6))
         : null,
+      regionalConcentrationShare: concentrationByGroup.get(groupKey(item.group))?.share ?? null,
+      regionalConcentrationIndex: concentrationByGroup.get(groupKey(item.group))?.index ?? null,
+      regionalConcentrationScope: concentrationByGroup.get(groupKey(item.group))?.scope ?? null,
       persistentGrowth: item.persistentGrowth,
       observationCount: item.observationCount,
       sources: [...new Set(item.group.observations.map((observation) => observation.source))].sort(),
