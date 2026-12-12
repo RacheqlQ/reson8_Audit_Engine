@@ -1,3 +1,4 @@
+import { INITIAL_REGIONAL_POCKET_COVERAGE } from "../src/intelligence/regional-pocket-profiles.js";
 import { describe, expect, it } from "vitest";
 import {
   buildPredictiveTrendResult,
@@ -220,5 +221,18 @@ describe("parseMarketTelemetry", () => {
       observations: [],
       errors: ["JSON telemetry must be an array or an object with an observations array."],
     });
+  });
+});
+
+describe("initial regional profile coverage", () => {
+  it("documents all six requested research lanes without activating uncurated scores", () => {
+    expect(INITIAL_REGIONAL_POCKET_COVERAGE).toHaveLength(6);
+    expect(INITIAL_REGIONAL_POCKET_COVERAGE.every((profile) => profile.status === "DRAFT")).toBe(true);
+    expect(INITIAL_REGIONAL_POCKET_COVERAGE.every((profile) => profile.provenance.length === 0)).toBe(true);
+    expect(evaluateSonicPocketFit({
+      tempoBpm: 100,
+      rhythmicDensity: 0.7,
+      spectralCentroidHz: 2200,
+    }, INITIAL_REGIONAL_POCKET_COVERAGE)).toEqual([]);
   });
 });
