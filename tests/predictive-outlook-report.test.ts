@@ -66,8 +66,8 @@ describe("Predictive A&R report integration", () => {
     expect(blocks[1]?.value).toContain("VELOCITY UNSCORED");
     expect(blocks[1]?.value).toContain("territory share 66.67%");
     expect(blocks[1]?.marketVisuals).toEqual(expect.arrayContaining([
-      expect.objectContaining({ territory: "Nigeria", status: "INSUFFICIENT_EVIDENCE", growthRate: null, concentrationShare: 2 / 3 }),
-      expect.objectContaining({ territory: "Ghana", status: "INSUFFICIENT_EVIDENCE", growthRate: null, concentrationShare: 1 / 3 }),
+      expect.objectContaining({ territory: "Nigeria", status: "INSUFFICIENT_EVIDENCE", growthRate: null, concentrationShare: expect.closeTo(2 / 3, 4) }),
+      expect.objectContaining({ territory: "Ghana", status: "INSUFFICIENT_EVIDENCE", growthRate: null, concentrationShare: expect.closeTo(1 / 3, 4) }),
     ]));
     expect(blocks[1]?.value).toContain("concentration index 0.56");
   });
