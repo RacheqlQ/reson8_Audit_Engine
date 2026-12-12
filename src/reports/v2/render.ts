@@ -1787,7 +1787,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
    ?"After identity and rights gates close, prepare one approved EPK, one visualizer/lyric video and up to three hook-led edits; publish only after excerpt approval."
    :"Before launch, prepare an approved EPK, visual treatment and up to three hook-led edit candidates; publish only after excerpt, rights and delivery approval.",
   genre
-   ?"Use the single-source "+genre.source+" "+genre.value+" tag as a research cue; compare adjacent listening contexts and shortlist three real curator targets with official submission routes."
+   ?"Use "+genre.source+"’s "+genre.value+" tag as a cue; test Afro-R&B/Highlife and shortlist three real curators with recent fit and official routes."
    :"Build a listening-led lane hypothesis and shortlist three real curator targets with recent repertoire fit and official submission routes."
  ];
  const threats=[
