@@ -2071,14 +2071,14 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
   &&listeningReviewComplete;
 }
 
-export function buildDays3160Plan(input:AuditReportInput):string{
+export function buildDays130Plan(input:AuditReportInput):string{
  const marketing=buildArIntelligence(input).marketingContext;
- const campaignReady=isPostReleaseCampaignReady(input);
- const assessment=rec(input.assessment),execution=rec(assessment.executionPlan);
- if(marketing.lifecycle==="POST_RELEASE"&&!campaignReady){
-  return "Post-release gate closure: reconcile the recording identity and release version; confirm master and publishing rights, corroborate the genre lane, and complete the human listening review. Prepare the artist biography, EPK, visual brief and campaign assets as internal drafts only. Keep curator pitching, creator cutdowns, publishing and paid activation on hold. Record the evidence, owner and go / hold decision before any external activity.";
- }
- return str(execution.days60,"Complete the approved positioning test only after identity, rights, genre and listening approvals are documented; log the audience, channel, asset, cost where supplied and attributable response.");
+ if(marketing.lifecycle==="PRE_RELEASE")
+  return "Foundation and release readiness: confirm the approved master, distributor release date, artist/title/version metadata, rights splits, credits and delivery requirements. Appoint an artist/manager approver and a rights/metadata owner (both appointments pending). Complete the human listening review of the hook and provisional arrangement. Deliverables: signed identity matrix, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
+ return "Identity and rights foundation: reconcile the Apple Music release record with audio-file tags, resolve the EP-versus-album version mapping, confirm master ownership and publishing splits, and complete the human listening review of the remaining provisional sections. The ending Final Chorus → Outro is already a user listening review, not a DSP result. Appoint a rights/metadata owner and campaign lead (appointments pending). Deliverables: source comparison sheet, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
+}
+export function buildDays3160Plan(input:AuditReportInput):string{
+ return "Asset development and discovery preparation: producer/mastering engineer (appointment pending) checks the approved master against delivery specifications; artist/manager (appointment pending) approves the artist biography, EPK, press images and visual brief; video editor/content producer (appointment pending) prepares an official video or visualizer, lyric-led asset and three platform-sized short-form edits. Campaign lead (appointment pending) builds a named playlist/press shortlist with source, contact, fit rationale, eligibility and submission deadline. Deliverables: approved asset pack, metadata/rights checklist and sourced outreach shortlist. Exit when all assets and the shortlist are approved; playlist archetypes remain research directions, not secured targets.";
 }
 
 export function buildReleaseFramingLine(input: AuditReportInput): string {
@@ -2096,14 +2096,9 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
 export function buildDays6190Plan(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
  const marketing=buildArIntelligence(input).marketingContext;
- if(marketing.lifecycle==="PRE_RELEASE"){
-  const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date supplied by the distributor";
-  return "Pre-release launch readiness, anchored to "+anchor+": finalize distributor delivery and metadata; confirm rights, ownership, approved master, artwork, credits and platform delivery specifications; complete eligible DSP/editorial pitch submissions within published deadlines; coordinate approved EPK, creator and short-form assets for release week; document delivery receipts and pitch outcomes; schedule the post-release baseline only after the release is live, and do not invent catalogue availability or performance.";
- }
- const campaignReady=isPostReleaseCampaignReady(input);
- if(!campaignReady)return "Post-release hold: resolve the ISRC, UPC and source-backed metadata fields; keep curator pitching, creator cutdowns, hook-led content and campaign activation in research/preparation until recording identity, release-version mapping, rights, genre/curator-lane corroboration and human listening review are complete. Record the go/hold decision, owner, source evidence and remaining blockers by day 90; do not report campaign outcomes before approval.";
- const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date and recording version supplied by the distributor";
- return "Post-release catalog momentum, anchored to "+anchor+": review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around listener-reviewed hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
+ if(marketing.lifecycle==="PRE_RELEASE")
+  return "Conditional launch and measurement: after master, rights, metadata and asset approvals, the campaign lead (appointment pending) submits eligible DSP pitches, schedules approved artist content and coordinates press/creator outreach; the distributor owner confirms delivery receipts. Capture submission dates, response status, published asset links and platform-native reporting windows. Exit: documented delivery, outreach log and a source-attributed first review; no stream, reach or conversion target is assumed.";
+ return "Conditional catalogue activation and review: only after identity, release-version, rights, approved-master, genre and hook-review gates close, the campaign lead (appointment pending) submits the sourced curator shortlist, sends the approved EPK to qualified press contacts and schedules artist-approved content. The artist/manager approves every public asset; the content producer publishes official video/visualizer and short-form edits; YouTube Studio is used by the channel owner for channel analytics, while YouTube for Artists supports artist-channel profile and Official Artist Channel management. Deliverables: dated outreach log, published asset links, curator/press responses and platform-native reports. Exit: a documented go/hold decision with evidence and a source-attributed review; if gates remain open, record the specific blocker and next decision date instead of repeating the same hold instruction.";
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis),page=rec(input.vocalAndSectionPageData);
@@ -2480,9 +2475,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   const days90Text=str(execution.days90,"");
   const days90Plan=normalizeTempoKeyCopy(!campaignReady||/not supplied|not provided|fixture timeline|not a confirmed release calendar/i.test(days90Text)?buildDays6190Plan(input):days90Text,input,data);
   const days60Plan=buildDays3160Plan(input);
-  const days30Plan=isPostRelease&&!campaignReady
-   ? "Post-release hold: reconcile the recording identity, release version, rights and source-backed genre; keep asset preparation, curator pitching, creator cutdowns and campaign activation in research/preparation until the human listening review and all evidence gates are complete. Record the go/hold decision and remaining blockers. Do not activate or scale campaign activity until these gates are closed."
-   : execution.days30;
+  const days30Plan=buildDays130Plan(input);
   // The five full-report narrative sections follow the seven core analytical pages.
   const genreDisclosure=buildGenreReconciliationDisclosure(input);
   const releaseDisclosure=buildCampaignIdentityDisclosure(input);
