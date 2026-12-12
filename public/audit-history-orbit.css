@@ -253,3 +253,68 @@
 .history-node-list-progress .history-node-progress-fill {
   width: var(--node-progress, 0%);
 }
+
+
+.detail-market-import {
+  display: grid;
+  gap: 9px;
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid rgba(105, 193, 205, .2);
+  border-radius: 14px;
+  background: rgba(8, 18, 28, .46);
+}
+.detail-market-import h3 {
+  margin: 0;
+  color: #f1e8d2;
+  font: 600 15px/1.3 Georgia, serif;
+}
+.detail-market-import p {
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.detail-market-import label {
+  margin-top: 5px;
+  color: #c9d7d7;
+  font-size: 10px;
+  font-weight: 700;
+}
+.detail-market-import input,
+.detail-market-import select,
+.detail-market-import textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(130, 170, 180, .28);
+  border-radius: 8px;
+  background: rgba(4, 12, 20, .76);
+  color: #eef3ed;
+  font: inherit;
+  font-size: 11px;
+}
+.detail-market-import textarea {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.detail-market-import input:focus-visible,
+.detail-market-import select:focus-visible,
+.detail-market-import textarea:focus-visible,
+.detail-market-import button:focus-visible {
+  outline: 2px solid #e8c77d;
+  outline-offset: 3px;
+}
+.detail-market-import button {
+  justify-self: start;
+  min-height: 40px;
+}
+.detail-market-message {
+  min-height: 18px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .detail-market-import { padding: 13px; }
+  .detail-market-import button { width: 100%; }
+}
