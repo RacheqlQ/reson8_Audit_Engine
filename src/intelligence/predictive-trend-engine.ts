@@ -55,6 +55,11 @@ export type MarketMetric =
   | "completion_rate"
   | "skip_rate";
 
+const MARKET_METRICS: readonly MarketMetric[] = [
+  "streams", "listeners", "saves", "playlist_adds", "shazam",
+  "creator_uses", "completion_rate", "skip_rate",
+];
+
 export interface MarketObservation {
   pocketId: string;
   territory: string;
@@ -111,7 +116,8 @@ function isValidProfile(profile: RegionalPocketProfile): boolean {
   if (!profile.version.trim() || !Number.isFinite(Date.parse(profile.curatedAt))) return false;
   if (!Array.isArray(profile.provenance) || profile.provenance.length === 0 ||
     profile.provenance.some((source) => typeof source !== "string" || !source.trim())) return false;
-  return Object.entries(profile.features).some(([name, anchor]) =>
+  const anchors = Object.entries(profile.features);
+  return anchors.length > 0 && anchors.every(([name, anchor]) =>
     (SONIC_FEATURE_NAMES as readonly string[]).includes(name) &&
     anchor !== undefined &&
     finite(anchor.center) &&
@@ -189,7 +195,7 @@ function validObservation(observation: MarketObservation): boolean {
   return Boolean(
     observation.pocketId?.trim() &&
     observation.territory?.trim() &&
-    observation.metric &&
+    MARKET_METRICS.includes(observation.metric) &&
     finite(observation.value) && observation.value >= 0 &&
     Number.isFinite(Date.parse(observation.periodStart)) &&
     Number.isFinite(Date.parse(observation.periodEnd)) &&
