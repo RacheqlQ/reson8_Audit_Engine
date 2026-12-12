@@ -3158,3 +3158,47 @@ describe("actionable A&R positioning copy", () => {
     expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
 });
+
+
+describe("Page 10 arrangement reference consistency", () => {
+  it("does not claim section labels or transition cues appear on Page 3 when the arrangement sequence abstains", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          status: "UNAVAILABLE",
+          sections: [],
+          transitions: [],
+          vocalSummary: { intervals: [], coverageRatio: null },
+        },
+      },
+    };
+    const line = reportV2Render.buildArrangementReferenceLine(input);
+    expect(line).toMatch(/no reportable section sequence/i);
+    expect(line).not.toMatch(/section labels and transition cues are shown/i);
+  });
+
+  it("describes section labels and transition cues only when those records are present", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          sections: [
+            { id: "S1", displayLabel: "Section 1", startSeconds: 0, endSeconds: 20 },
+            { id: "S2", displayLabel: "Section 2", startSeconds: 20, endSeconds: 40 },
+          ],
+          transitions: [
+            { id: "T1", timestampSeconds: 20, fromLabel: "Section 1", toLabel: "Section 2" },
+          ],
+          vocalSummary: { intervals: [], coverageRatio: 0 },
+        },
+      },
+    };
+    const line = reportV2Render.buildArrangementReferenceLine(input);
+    expect(line).toMatch(/section labels.*page 3/i);
+    expect(line).toMatch(/transition cues.*page 3/i);
+  });
+});
