@@ -2686,6 +2686,42 @@ describe("v2 transition energy retention bounds", () => {
 });
 
 describe("v2 field-level catalogue provenance", () => {
+  it("shows exact provider values for cross-checked recording fields and album-version differences", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+        fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+        metadataSourcesChecked: ["apple_music", "id3"],
+        reconciliation: {
+          reconciledFields: ["artist", "title", "releaseDate"],
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+          fieldSources: {
+            artist: [{ provider: "apple_music", value: "Stunixx" }, { provider: "id3", value: "Stunixx" }],
+            title: [{ provider: "apple_music", value: "Phillo" }, { provider: "id3", value: "Phillo" }],
+            releaseDate: [{ provider: "apple_music", value: "2025-08-24" }, { provider: "id3", value: "2025-08-24" }],
+            album: [{ provider: "apple_music", value: "Hole-Hearted - EP" }, { provider: "id3", value: "Hole-Hearted" }],
+          },
+        },
+      },
+      sonicDna: {},
+    } as any;
+
+    const rows = buildIdentityReconciliationRows(input);
+    expect(rows.find(row => row.field === "Track")).toMatchObject({
+      value: "Apple Music: Phillo · Audio file tags: Phillo",
+      status: "Cross-checked",
+      source: "Apple Music + Audio file tags",
+    });
+    expect(rows.find(row => row.field === "Album")).toMatchObject({
+      value: "Apple Music: Hole-Hearted - EP · Audio file tags: Hole-Hearted",
+      status: "Release variant",
+      source: "Apple Music + Audio file tags",
+    });
+  });
+
   it("labels field provenance as source-returned without claiming an independent cross-check", () => {
     const input = {
       evidence: {
