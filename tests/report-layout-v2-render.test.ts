@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, sanitizeExecutiveSummaryIdentityClaims, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays030Plan, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -2088,22 +2088,29 @@ describe("v2 report structure and release framing regressions", () => {
     expect(full).not.toContain("Tempo and energy spectrum");
   });
 
-  it("always supplies a post-release Days 61-90 plan when the assessment omits it", () => {
+  it("gives the post-release 30/60/90-day phases distinct deliverables, owners and exit evidence", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
     input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
-    const plan = reportV2Render.buildDays6190Plan(input);
-    expect(plan).toMatch(/post-release/i);
-    expect(plan).toMatch(/curator|playlist/i);
-    expect(plan).toMatch(/creator|UGC/i);
-    expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
-    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
-    expect(plan).not.toMatch(/performance review|compare.*baseline/i);
-    expect(plan).not.toMatch(/not supplied/i);
+    const plan30 = reportV2Render.buildDays030Plan(input);
+    const plan60 = reportV2Render.buildDays3160Plan(input);
+    const plan90 = reportV2Render.buildDays6190Plan(input);
+    expect(plan30).toMatch(/0–30 DAYS.*IDENTITY AND RIGHTS PACK/i);
+    expect(plan30).toMatch(/ISRC.*UPC|UPC.*ISRC/i);
+    expect(plan30).toMatch(/appointments pending/i);
+    expect(plan30).toMatch(/Exit evidence/i);
+    expect(plan60).toMatch(/31–60 DAYS.*CREATIVE ASSET AND DISCOVERY PACK/i);
+    expect(plan60).toMatch(/EPK|15-second/i);
+    expect(plan60).toMatch(/YouTube Studio/i);
+    expect(plan60).toMatch(/Exit evidence/i);
+    expect(plan90).toMatch(/61–90 DAYS.*CONDITIONAL ACTIVATION AND DECISION/i);
+    expect(plan90).toMatch(/researched curator|outreach log/i);
+    expect(plan90).toMatch(/continue \/ adjust \/ pause decision/i);
+    expect(new Set([plan30, plan60, plan90]).size).toBe(3);
+    expect(plan90).not.toMatch(/estimate streams|reach, revenue or conversion/i);
   });
 
   it("marks a source-attributed valid release date as determined and post-release", () => {
