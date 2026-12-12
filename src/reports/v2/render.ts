@@ -2018,15 +2018,15 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
- return {...rec(audio.vocalFeatures),...rec(input.vocalAndSectionPageData),...rec(persisted.vocalAndSectionPageData),...persisted};
+ return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
- const analysis=mergedVocalArrangementSource(input),canonical=rec(analysis.arrangementAnalysis),summary=rec(canonical.vocalSummary);
- if(typeof canonical.status==="string"){
-  return canonical.status!=="UNAVAILABLE"&&finite(summary.coverageRatio)
-   ?Math.max(0,Math.min(100,Number(summary.coverageRatio)*100)):null;
- }
- return hasPersistedVocalCueEvidence(analysis)&&finite(analysis.vocalPresencePct)
+ const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
+ const canonical=rec(persisted.arrangementAnalysis),summary=rec(canonical.vocalSummary);
+ if(finite(summary.coverageRatio)&&String(canonical.status??"").toUpperCase()!=="UNAVAILABLE")
+  return Math.max(0,Math.min(100,Number(summary.coverageRatio)*100));
+ const analysis=mergedVocalArrangementSource(input);
+ return finite(analysis.vocalPresencePct)
   ?Math.max(0,Math.min(100,Number(analysis.vocalPresencePct))):null;
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
