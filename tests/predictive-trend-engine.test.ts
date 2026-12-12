@@ -146,6 +146,7 @@ describe("calculateRegionalMarketMomentum", () => {
       acceleration: 0.3,
       persistentGrowth: true,
       sources: ["user_supplied_csv"],
+      observationProvenance: expect.arrayContaining([expect.objectContaining({ sourceRecordId: "lagos-listeners-0", observedAt: expect.any(String), periodStart: expect.any(String), periodEnd: expect.any(String), sampleSize: 250 })]),
     });
   });
 
