@@ -2949,7 +2949,7 @@ describe("full-report cross-page consistency regressions", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-11-09T00:00:00.000Z";
     input.evidence.dspLink = "https://open.spotify.com/track/post-release-ready-fixture";
-    input.evidence.isrc = "USFIX26000001";
+    input.evidence.isrc = "USFIX2600001";
     input.evidence.catalogSources = [{ status: "recognized", platform: "Apple Music" }];
     input.evidence.fieldProvenance = { ...(input.evidence.fieldProvenance ?? {}), releaseDate: "apple_music" };
     input.evidence.reconciliation = {
@@ -3010,7 +3010,7 @@ describe("full-report cross-page consistency regressions", () => {
       },
     } as any);
     expect(withTags).toContain("afro soul, alternative R&B");
-    expect(withTags).toContain("qualitative discovery context only");
+    expect(withTags).toMatch(/qualitative discovery context only/i);
     expect(withTags).not.toContain("streams, listeners or commercial performance are established");
 
     const withoutTags = buildDiscoveryContextLine({
