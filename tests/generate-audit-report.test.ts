@@ -56,6 +56,7 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(report).toContain("The chorus lacks a clear lift into the refrain.");
   expect(report).toContain("Publishing splits remain undocumented and require rights-holder confirmation.");
   expect(report).toContain("A submitted master is available for direct audio review and measurement.");
+  expect(report).not.toContain("terminal Outro role is human-reviewed");
   expect(report).not.toMatch(/ISRC is not supplied|Territory audience data is unavailable|Commercial marketability cannot be scored/);
  });
  it("does not attach measured status to unavailable metadata-only charts",()=>{
