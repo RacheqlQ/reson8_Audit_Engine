@@ -560,11 +560,18 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const marketStrategy=((i.marketPlacement as Record<string,unknown>|undefined)?.commercialStrategy as Record<string,unknown>|undefined)??{};
   const usable=(value:unknown)=>typeof value==="string"&&value.trim()&&!/^(?:unconfirmed|unclassified|pending|not supplied|not established)/i.test(value.trim());
   const strategyPrimary=(marketStrategy.primaryLane as Record<string,unknown>|undefined)?.label;
+  const sourceGenre=Array.isArray(e.reconciledMetadata)?e.reconciledMetadata.find(value=>String((value as Record<string,unknown>)?.field??"").toLowerCase()==="genre"):null;
+  const identityGenre=Array.isArray(e.metadataSourcesChecked)&&e.metadataSourcesChecked.length
+   ?String((sourceGenre as Record<string,unknown>|null)?.value??"").trim():"";
   const primaryLane=[rawPositioning.primaryLane,strategyPrimary,a.aAndRPositioning.primaryLane].find(usable);
   const rawAdjacent=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes:[];
   const strategyAdjacent=Array.isArray(marketStrategy.adjacentLanes)?marketStrategy.adjacentLanes.map(value=>(value as Record<string,unknown>)?.label):[];
-  const adjacentLanes=(rawAdjacent.length?rawAdjacent:strategyAdjacent).filter(usable);
-  const rows=[...(primaryLane?[{label:"Primary research lane",value:String(primaryLane)}]:[]),...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent research lane",value:String(value)}))];
+  const assessedAdjacent=Array.isArray(a.aAndRPositioning.adjacentLanes)?a.aAndRPositioning.adjacentLanes:[];
+  const adjacentLanes=(rawAdjacent.length?rawAdjacent:strategyAdjacent.length?strategyAdjacent:assessedAdjacent).filter(usable);
+  const rows=[
+   ...(primaryLane?[{label:"Primary research lane",value:String(primaryLane)}]:identityGenre?[{label:"Source-returned genre cue",value:identityGenre}]:[]),
+   ...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent research lane",value:String(value)}))
+  ];
   return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed primary and adjacent repertoire lanes carried from the market-placement research plan.",cantShow:"Measured genre distance, market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
  }
  if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
