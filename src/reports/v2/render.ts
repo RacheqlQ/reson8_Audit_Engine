@@ -1727,22 +1727,35 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
- const strengths=creative.strengths;
- const weaknesses=creative.risks.length?creative.risks:[
-  "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
+ const identityRows=buildIdentityReconciliationRows(input);
+ const albumRow=identityRows.find(row=>row.field==="Album");
+ const codeRow=identityRows.find(row=>row.field==="Recording code");
+ const genreRow=identityRows.find(row=>row.field==="Genre");
+ const sourceBackedStrengths=creative.strengths.filter(item=>
+  !/(?:release date|title).{0,60}(?:matched|reconciled)|(?:Apple Music|ID3).{0,60}(?:matched|reconciled)|genre classification.{0,40}confirmed/i.test(item)
+ );
+ const strengths=sourceBackedStrengths.length?sourceBackedStrengths:[
+  "The uploaded master supplies a measured energy contour and timestamped section map for focused arrangement review; the terminal Outro role is human-reviewed, not a DSP classification."
  ];
+ const weaknesses=[...creative.risks];
+ if(albumRow?.status==="Release variant")weaknesses.push("Album/version labels differ in the source records: "+albumRow.value+". Confirm the intended release mapping before partner delivery.");
+ if(codeRow&&["Unavailable","Not supplied"].includes(codeRow.status))weaknesses.push("No ISRC or UPC is present in the supplied records; request the distributor identifiers before catalogue-level pitching.");
+ if(!weaknesses.length)weaknesses.push("Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach.");
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
- const opportunities=existingOpportunities.length?existingOpportunities:intelligence.marketingContext.lifecycle==="POST_RELEASE"
-  ?["Proposed catalogue reactivation: refresh source-checked metadata and prepare approved press, visual and short-form assets; select the hook only after human listening and rights approval."]
-  :["Proposed release development: define the artist proposition, audience and creative assets before committing campaign spend."];
+ const opportunities=[...existingOpportunities];
+ if(intelligence.marketingContext.lifecycle==="POST_RELEASE"){
+  if(genreRow&&genreRow.status!=="Unavailable")opportunities.push("Use the source-returned "+genreRow.value+" genre tag as a discovery-research cue; test adjacent repertoire lanes through listening and curator research, not audience assumptions.");
+  opportunities.push("Prepare a rights-cleared 15- and 30-second excerpt after human listening confirms the hook; pair it with an artist-approved bio, EPK and visual brief.");
+ }else opportunities.push("Define the artist proposition, audience hypotheses and creative assets before committing campaign spend.");
  const existingThreats=intelligence.swot.find(group=>group.category.toLowerCase()==="threats")?.items
   .filter(isReportableSwotItem)
   .filter(item=>!/(audience|territory|marketability|commercial performance|telemetry|demand forecast)/i.test(item))??[];
- const threats=existingThreats.length?existingThreats:[
-  "Unresolved rights, recording-version or artist-credit discrepancies could delay licensing, playlist pitching and partner delivery."
- ];
+ const threats=[...existingThreats];
+ if(albumRow?.status==="Release variant")threats.push("An unresolved EP-versus-album mapping can attach the campaign to the wrong catalogue version; resolve the source discrepancy before pitching.");
+ if(codeRow&&["Unavailable","Not supplied"].includes(codeRow.status))threats.push("Missing recording identifiers limit reliable catalogue matching and playlist-discovery checks; obtain the ISRC/UPC from the distributor.");
+ if(!threats.length)threats.push("Rights, master ownership and distributor delivery remain subject to documented sign-off before external partner outreach.");
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
- const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
+ const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.slice(0,3).map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
  return [
   render("STRENGTHS","S",strengths),
   render("WEAKNESSES","W",weaknesses),
