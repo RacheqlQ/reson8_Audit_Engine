@@ -132,6 +132,15 @@ export interface AandRRecommendation {
   basis: string[];
 }
 
+export interface RegionalProfileCoverageEntry {
+  pocketId: string;
+  name: string;
+  territory: string;
+  genreLane: string;
+  profileVersion: string;
+  status: "CURATED" | "DRAFT";
+}
+
 export interface PredictiveTrendInput {
   generatedAt: string;
   audioFeatures: SonicFeatureVector;
@@ -142,6 +151,7 @@ export interface PredictiveTrendInput {
 export interface PredictiveTrendResult {
   schemaVersion: "1.0";
   generatedAt: string;
+  regionalProfileCoverage: RegionalProfileCoverageEntry[];
   sonicPocketFit: SonicPocketFitResult[];
   marketMomentum: MarketMomentumResult[];
   regionalOpportunities: RegionalOpportunityResult[];
@@ -615,6 +625,14 @@ function buildAandRRecommendations(
 }
 
 export function buildPredictiveTrendResult(input: PredictiveTrendInput): PredictiveTrendResult {
+  const regionalProfileCoverage = input.regionalProfiles.map((profile) => ({
+    pocketId: profile.id,
+    name: profile.name,
+    territory: profile.territory,
+    genreLane: profile.genreLane,
+    profileVersion: profile.version,
+    status: profile.status,
+  }));
   const sonicPocketFit = evaluateSonicPocketFit(input.audioFeatures, input.regionalProfiles);
   const marketMomentum = calculateRegionalMarketMomentum(input.marketObservations);
   const regionalOpportunities = buildRegionalOpportunities(sonicPocketFit, marketMomentum);
@@ -624,7 +642,11 @@ export function buildPredictiveTrendResult(input: PredictiveTrendInput): Predict
   );
   const evidenceLimitations: string[] = [];
 
-  if (sonicPocketFit.length === 0) evidenceLimitations.push("No curated regional reference profiles were supplied.");
+  if (regionalProfileCoverage.length === 0) {
+    evidenceLimitations.push("No regional reference profiles were supplied.");
+  } else if (sonicPocketFit.length === 0) {
+    evidenceLimitations.push("Regional reference lanes are present, but none has approved curated feature centroids and provenance for scoring.");
+  }
   if (marketMomentum.length === 0) evidenceLimitations.push("No regional market telemetry was supplied.");
   if (marketMomentum.some((item) => item.status === "INSUFFICIENT_EVIDENCE")) {
     evidenceLimitations.push("Some market groups lack enough comparable observations to establish velocity.");
@@ -637,6 +659,7 @@ export function buildPredictiveTrendResult(input: PredictiveTrendInput): Predict
   return {
     schemaVersion: "1.0",
     generatedAt: input.generatedAt,
+    regionalProfileCoverage,
     sonicPocketFit,
     marketMomentum,
     regionalOpportunities,
