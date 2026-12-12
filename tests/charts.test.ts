@@ -393,3 +393,22 @@ describe("native PDF chart helpers", () => {
   });
 
 });
+
+
+describe("chart-wide label and caption collision acceptance", () => {
+  it("keeps labels, chart content and explanatory copy within their reserved zones across every chart type", () => {
+    const rows: ChartRow[] = [
+      { label: "Global African Contemporary Soul and R&B", value: 72, rationale: "Human review and source evidence required before external pitching." },
+      { label: "South African Amapiano and Kwaito", value: 64, rationale: "Compare only with rights-cleared, independently reviewed references." },
+      { label: "West African Highlife and Hiplife", value: 58, rationale: "Do not infer local audience demand from audio similarity." },
+      { label: "East African Bongo Flava and Benga", value: 49, rationale: "Use comparable observation windows for market telemetry." },
+      { label: "Global alternative electronic crossover", value: 42, rationale: "Keep this as a proposed research lane, not a placement claim." },
+      { label: "Diaspora-led R&B and Afrofusion", value: 35, rationale: "Confirm artist identity, territory access and rights first." },
+    ];
+    const kinds: ChartKind[] = ["bars", "radar", "layers", "tension", "sonic", "spectrum", "timeline", "signal", "matrix", "chain", "constellation"];
+    for (const kind of kinds) {
+      const height = chartPanelHeight(kind, rows, 511);
+      expect(chartPanelLayoutErrors(kind, rows, 42, 700, height, 511), kind).toEqual([]);
+    }
+  });
+});
