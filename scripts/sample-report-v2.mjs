@@ -33,6 +33,35 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+// Preserve the stored Phillo section boundaries and apply only the user's
+// timestamped human correction to the final role (Verse 5 -> Outro).
+const philloDuration=192.0370068027211;
+const philloFinalChorusStart=159.2888888888889;
+const philloOutroStart=179.39736961451248;
+const philloStoredSections=[
+  {label:"Intro",startSeconds:0,endSeconds:17.554285714285715},
+  {label:"Verse 1",startSeconds:17.554285714285715,endSeconds:37.33768707482993},
+  {label:"Verse 2",startSeconds:37.33768707482993,endSeconds:56.98176870748299},
+  {label:"Chorus 1",startSeconds:56.98176870748299,endSeconds:76.20789115646258},
+  {label:"Verse 3",startSeconds:76.20789115646258,endSeconds:95.43401360544217},
+  {label:"Verse 4",startSeconds:95.43401360544217,endSeconds:131.4249433106576},
+  {label:"Chorus 2",startSeconds:131.4249433106576,endSeconds:philloFinalChorusStart},
+  {label:"Final Chorus",startSeconds:philloFinalChorusStart,endSeconds:philloOutroStart},
+  {label:"Verse 5",startSeconds:philloOutroStart,endSeconds:philloDuration},
+].map((section,index)=>({...section,index:index+1,provisional:true,confidence:.72,status:"PROVISIONAL",ruleFired:"PERSISTED_REPORT_SECTION_MAP",reason:"Persisted Phillo report section boundary; role remains provisional pending human listening review."}));
+const philloArrangement={status:"INFERRED_PROVISIONAL",sections:philloStoredSections,transitions:[]};
+phillo.vocalAndSectionPageData={...phillo.vocalAndSectionPageData,arrangementAnalysis:philloArrangement};
+phillo.sonicDna={...phillo.sonicDna,vocalArrangementAnalysis:{...phillo.sonicDna.vocalArrangementAnalysis,arrangementAnalysis:philloArrangement}};
+phillo.evidence={...phillo.evidence,humanListeningReview:{
+  reviewer:"human_listener",
+  overallNotes:"Human listening review confirms the final section is an outro, not another verse.",
+  decisions:[{timeSeconds:philloOutroStart,category:"section",decision:"correct",automatedLabel:"Verse 5",correctedLabel:"Outro",note:"The final section is an outro, not another verse."}],
+}};
+const philloPage8Model=buildPage8EnergyContourModel(phillo);
+if(!philloPage8Model.original.available||!philloPage8Model.suggested.available||philloPage8Model.suggested.points.length!==201)throw new Error("Phillo Page 8 must produce both the measured master contour and the proposed editorial contour.");
+if(philloPage8Model.suggested.sections.slice(-2).map(section=>section.label).join("|")!=="Final Chorus|Outro")throw new Error("Phillo Page 8 proposed contour must use the human-reviewed Final Chorus -> Outro ending.");
+const philloArcDivergence=Math.max(...philloPage8Model.suggested.points.map((point,index)=>Math.abs(point.energy-philloPage8Model.original.points[Math.round(index*(philloPage8Model.original.points.length-1)/200)]!.energy)));
+if(philloArcDivergence<0.02)throw new Error("Phillo Page 8 proposed contour is not visibly distinct from the measured master contour.");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
@@ -208,9 +237,10 @@ if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))th
 if(/Feature perturbation agreement|NOT CALCULATED/i.test(page3))throw new Error("Page 3 must not expose internal perturbation diagnostics.");
 if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Error("Page 3 must not expose internal section-rule diagnostics.");
 if(!page3.includes("Vocal-range activity is measured from the full mix"))throw new Error("Page 3 must explain that full-mix vocal-range activity can include instruments.");
-const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
-const reportableSections=getReportableArrangementSequence(phillo.vocalAndSectionPageData.inferredSections);
 const canonicalArrangement=phillo.vocalAndSectionPageData.arrangementAnalysis??phillo.sonicDna?.vocalArrangementAnalysis?.arrangementAnalysis;
+const reportableArrangementSource=canonicalArrangement?.sections?.length?canonicalArrangement.sections:phillo.vocalAndSectionPageData.inferredSections;
+const expectedSections=normalizeArrangementSections(reportableArrangementSource);
+const reportableSections=getReportableArrangementSequence(reportableArrangementSource);
 const canonicalVocalSummary=canonicalArrangement?.vocalSummary;
 const hasCanonicalBandProxy=typeof canonicalArrangement?.status==="string"&&canonicalArrangement.status!=="UNAVAILABLE"&&Number.isFinite(canonicalVocalSummary?.coverageRatio)&&canonicalVocalSummary.coverageRatio>=0&&canonicalVocalSummary.coverageRatio<=1;
 const canonicalVocalIntervals=canonicalVocalSummary?.intervals;
@@ -246,10 +276,10 @@ if(/Tempo and confidence metrics could not be fully determined|Tempo could not b
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
 if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");
 if(/Not supplied/i.test(page9)||/Not supplied|NOT AVAILABLE/i.test(page11))throw new Error("Page 9 or Page 11 contains a placeholder or unavailable status despite populated proposal content.");
-if(/Final Chorus\s*(?:->|→)\s*Verse 3/i.test(philloFullText)||/Final Chorus\s+Verse 3/i.test(page3))throw new Error("The generated Phillo report retained the incorrect Final Chorus → Verse 3 ending.");
+if(!page3.includes("Final Chorus")||!page3.includes("Outro")||/Final Chorus\s*(?:->|→)\s*Verse\s*\d+/i.test(page3)||/Final Chorus\s+Verse\s*\d+/i.test(page3))throw new Error("The generated Phillo report must end Final Chorus -> Outro, not another verse.");
 if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
-if(/PROPOSED ARRANGEMENT & ENERGY CONTOUR|SECTION FLOW|02 PROPOSED EDITORIAL ARC/.test(page8))throw new Error("Phillo fixture has no timestamped measured master-energy series; Page 8 must withhold both contours rather than invent them.");
+if(!page8.includes("PROPOSED ARRANGEMENT & ENERGY CONTOUR")||!page8.includes("SECTION FLOW")||!page8.includes("02 PROPOSED EDITORIAL ARC")||!page8.includes("Violet terrain is a section-level editorial target"))throw new Error("Phillo Page 8 must visibly render both the measured blue master contour and the proposed violet editorial contour.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE")||!page9.includes("DSP PLAYLIST ARCHETYPES TO INVESTIGATE"))throw new Error("Page 9 is missing its post-release strategy heading or playlist archetype research section.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
