@@ -3,7 +3,7 @@ import {
   type MarketObservation,
   type SonicFeatureVector,
 } from "../../intelligence/predictive-trend-engine.js";
-import { INITIAL_REGIONAL_POCKET_COVERAGE } from "../../intelligence/regional-pocket-profiles.js";
+import { CURATED_REGIONAL_CONTEXT_REFERENCES, INITIAL_REGIONAL_POCKET_COVERAGE } from "../../intelligence/regional-pocket-profiles.js";
 import { isReliableTempo } from "../evidence-guardrails.js";
 
 type RecordValue = Record<string, unknown>;
