@@ -721,19 +721,24 @@ describe("evidence-led proposed arrangement contour", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.sonicDna = {
       ...input.sonicDna,
-      durationSeconds: 30,
+      durationSeconds: 192.037,
       energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
-      energyOverTime: Array.from({ length: 61 }, (_, index) => ({
+      energyOverTime: Array.from({ length: 385 }, (_, index) => ({
         timeSeconds: index * 0.5,
-        value: -30 + Math.sin(index / 7),
+        value: -30 + Math.sin(index / 19),
       })),
     };
     input.vocalAndSectionPageData = {
       inferredSections: [
-        { label: "Intro", startSeconds: 0, endSeconds: 7, provisional: true, ...testSectionEvidence },
-        { label: "Verse 1", startSeconds: 7, endSeconds: 14, provisional: true, ...testSectionEvidence },
-        { label: "Bridge", startSeconds: 14, endSeconds: 22, provisional: true, ...testSectionEvidence },
-        { label: "Outro", startSeconds: 22, endSeconds: 30, provisional: true, ...testSectionEvidence },
+        { label: "Intro", startSeconds: 0, endSeconds: 17.554, provisional: true, ...testSectionEvidence },
+        { label: "Verse 1", startSeconds: 17.554, endSeconds: 37.338, provisional: true, ...testSectionEvidence },
+        { label: "Verse 2", startSeconds: 37.338, endSeconds: 56.982, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 1", startSeconds: 56.982, endSeconds: 76.208, provisional: true, ...testSectionEvidence },
+        { label: "Verse 3", startSeconds: 76.208, endSeconds: 95.434, provisional: true, ...testSectionEvidence },
+        { label: "Verse 4", startSeconds: 95.434, endSeconds: 131.425, provisional: true, ...testSectionEvidence },
+        { label: "Chorus 2", startSeconds: 131.425, endSeconds: 159.289, provisional: true, ...testSectionEvidence },
+        { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, provisional: true, ...testSectionEvidence },
+        { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, provisional: true, ...testSectionEvidence },
       ],
       vocalActivityIntervals: [],
     };
@@ -742,6 +747,7 @@ describe("evidence-led proposed arrangement contour", () => {
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.every(section => section.ruleFired === "EDITORIAL_ROLE_ENVELOPE")).toBe(true);
+    expect(model.suggested.sections.map(section => section.label).slice(-2)).toEqual(["Final Chorus", "Outro"]);
     expect(model.suggested.sections.find(section => section.label === "Outro")?.adjustment).toBeLessThan(0);
     expect(model.summary).toMatch(/editorial role contour/i);
     expect(model.provenance).toMatch(/measured.*proposed/i);
