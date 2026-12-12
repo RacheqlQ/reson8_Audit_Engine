@@ -1136,6 +1136,14 @@ describe("v2 decision and date framing", () => {
     expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
   });
 
+  it("holds the cover recommendation when the identity ledger still has an album conflict", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/phillo-identity-gate";
+    const next = buildNextActionLine(input);
+    expect(next).toMatch(/Confirm the recording identifier and release-version mapping/i);
+    expect(next).not.toMatch(/confirmed \(matched\) across Apple Music and ID3/i);
+  });
+
   it("rejects pre-release cover actions when a DSP link establishes post-release context", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.dspLink = "https://open.spotify.com/track/post-release-fixture";
