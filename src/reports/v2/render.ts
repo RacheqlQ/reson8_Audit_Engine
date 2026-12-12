@@ -1351,36 +1351,56 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
  for(const line of provenance){page.drawText(line,{x:x+pad,y:cy,size:provenanceFont,font:fonts.italic,color:C.muted});cy-=provenanceLine;}
  return height;
 }
+export function buildRegionalMapLegendLayout(territories: readonly string[], width: number): Array<{ territory: string; markerNumber: number; column: number; row: number; x: number; y: number }> {
+ const unique=[...new Set(territories)].slice(0,8);
+ const columnWidth=width/2;
+ return unique.map((territory,index)=>({
+  territory,
+  markerNumber:index+1,
+  column:index%2,
+  row:Math.floor(index/2),
+  x:(index%2)*columnWidth+4,
+  y:0-Math.floor(index/2)*7,
+ }));
+}
+function regionalMapLegendLabel(territory:string):string {
+ return territory
+  .replace(/^United States of America$/,"United States")
+  .replace(/^United Kingdom$/,"UK")
+  .replace(/^Democratic Republic of the Congo$/,"DR Congo")
+  .replace(/^United Arab Emirates$/,"UAE");
+}
 function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
  page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.gold,borderWidth:.7});
  page.drawText("REGIONAL POSITIONING · OBSERVED FOOTPRINT",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.white});
- page.drawText("Schematic market positions · markers require supplied telemetry",{x:x+12,y:top-29,size:5.2,font:fonts.italic,color:rgb(.72,.78,.8)});
- const mapX=x+12,mapY=bottom+16,mapW=width-24,mapH=height-58;
+ page.drawText("Schematic reference only · markers require supplied telemetry",{x:x+12,y:top-29,size:5.0,font:fonts.italic,color:rgb(.72,.78,.8)});
+ const mapX=x+12,mapY=bottom+70,mapW=width-24,mapH=height-112;
  page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:rgb(22/255,39/255,52/255),borderColor:rgb(.25,.38,.43),borderWidth:.45});
- // A deliberately schematic regional field: no country boundaries or inferred audience footprint.
+ // The map contains markers only. Country names are placed in a separate legend band below it.
  page.drawLine({start:{x:mapX+mapW*.08,y:mapY+mapH*.45},end:{x:mapX+mapW*.92,y:mapY+mapH*.45},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
  page.drawLine({start:{x:mapX+mapW*.5,y:mapY+mapH*.08},end:{x:mapX+mapW*.5,y:mapY+mapH*.92},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
  const locations:Record<string,[number,number]>={"Nigeria":[.58,.57],"Ghana":[.42,.62],"United Kingdom":[.72,.2],"UK":[.72,.2],"Kenya":[.78,.68],"South Africa":[.67,.88],"United States":[.13,.3],"United States of America":[.13,.3]};
  const territories=[...new Set(visuals.map(v=>v.territory))];
- let plotted=0;
- for(const territory of territories){
-  const position=locations[territory];
-  if(!position)continue;
-  const rows=visuals.filter(v=>v.territory===territory);
+ const mapped=territories.filter(territory=>Boolean(locations[territory])).slice(0,8);
+ for(const item of buildRegionalMapLegendLayout(mapped,mapW)){
+  const position=locations[item.territory]!;
   const xPos=mapX+mapW*position[0],yPos=mapY+mapH*(1-position[1]);
-  page.drawCircle({x:xPos,y:yPos,size:4.2,color:C.teal,borderColor:C.white,borderWidth:.8});
-  page.drawCircle({x:xPos,y:yPos,size:8,color:C.teal,opacity:.12});
-  const share=rows.find(v=>v.concentrationShare!==null)?.concentrationShare;
-  const suffix=share!==undefined&&share!==null?" "+(share*100).toFixed(0)+"%":"";
-  page.drawText(normalizePdfText(territory+suffix),{x:Math.min(mapX+mapW-65,Math.max(mapX+3,xPos-19)),y:yPos+8,size:5.2,font:fonts.bold,color:C.white});
-  plotted++;
+  page.drawCircle({x:xPos,y:yPos,size:5.5,color:C.teal,borderColor:C.white,borderWidth:.8});
+  page.drawText(String(item.markerNumber),{x:xPos-1.35,y:yPos-1.45,size:4.2,font:fonts.bold,color:C.white});
  }
- if(!plotted){
-  const message=visuals.length?"Telemetry supplied, but no supported territory position is mapped in this schematic.":"No regional telemetry supplied. Market positioning remains unscored.";
-  drawWrapped(page,message,mapX+12,mapY+mapH*.52,mapW-24,fonts.italic,6.2,rgb(.83,.86,.86),8);
+ if(!mapped.length){
+  const message=visuals.length?"Telemetry supplied, but no supported territory marker is available in this schematic.":"No regional telemetry supplied. Market positioning remains unscored.";
+  drawWrapped(page,message,mapX+10,mapY+mapH*.58,mapW-20,fonts.italic,5.8,rgb(.83,.86,.86),7);
  }
- page.drawText(visuals.length?String(territories.length)+" observed territory group(s) · "+visuals.length+" metric row(s)":"NO OBSERVED MARKET FOOTPRINT",{x:x+12,y:bottom+6,size:5,font:fonts.bold,color:C.gold});
+ const legend=buildRegionalMapLegendLayout(mapped,mapW);
+ const columnWidth=mapW/2;
+ for(const item of legend){
+  const label=normalizePdfText(item.markerNumber+". "+regionalMapLegendLabel(item.territory));
+  page.drawText(label,{x:mapX+item.x,y:bottom+52+item.y,size:5.0,font:fonts.regular,color:C.white});
+ }
+ const unmapped=territories.length-mapped.length;
+ page.drawText(unmapped>0?mapped.length+" mapped · "+unmapped+" not plotted":"MARKERS REQUIRE OBSERVED TELEMETRY",{x:x+12,y:bottom+8,size:4.8,font:fonts.bold,color:C.gold});
 }
 function drawRegionalTelemetryPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
