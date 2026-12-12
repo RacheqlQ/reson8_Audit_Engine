@@ -237,7 +237,7 @@ describe("A4 report layout and fixture coverage",()=>{
  });
  it("prints field-level source attribution and leaves absent provenance explicitly unavailable",()=>{
   expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "title")).toBe("Field source: Spotify");
-  expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "artist")).toBe("Field source: Embedded audio tags");
+  expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "artist")).toBe("Field source: Embedded ID3 metadata");
   expect(metadataFieldSource({fieldProvenance:{title:"spotify",artist:"id3",album:"filename"}}, "album")).toBe("Field source: Uploaded filename");
   expect(metadataFieldSource({fieldProvenance:{}}, "isrc")).toBe("Field source: unavailable");
   expect(metadataFieldSource({fieldProvenance:{genre:"apple_music"}}, "genre")).toBe("Field source: Apple Music");
