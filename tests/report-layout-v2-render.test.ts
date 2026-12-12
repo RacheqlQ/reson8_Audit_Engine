@@ -3300,12 +3300,22 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(nextStep).toMatch(/confirm the recording identifier|recording version|release-version mapping/i);
   });
 
-  it("shows the album conflict sources and discloses missing value-level attribution", () => {
-    const album = buildIdentityReconciliationRows(philloAuditInput).find(row => row.field === "Album");
+  it("shows field-by-field source provenance and discloses missing album value attribution", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      reconciledFields: ["artist", "title"],
+    };
+    const rows = buildIdentityReconciliationRows(input);
+    const album = rows.find(row => row.field === "Album");
+    const title = rows.find(row => row.field === "Track");
+    const releaseDate = rows.find(row => row.field === "Release date");
     expect(album?.value).toContain("Hole-Hearted - EP");
     expect(album?.value).toContain("Hole-Hearted");
     expect(album?.source).toMatch(/Apple Music.*Audio file tags/i);
     expect(album?.source).toMatch(/value-level attribution unavailable/i);
+    expect(title?.source).toMatch(/Apple Music.*Audio file tags.*field-level match/i);
+    expect(releaseDate?.source).toBe("Apple Music");
   });
 
   it("states positioning and audience groups as hypotheses rather than analytics", () => {
