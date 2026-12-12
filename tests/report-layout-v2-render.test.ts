@@ -3098,3 +3098,47 @@ describe("full-report cross-page consistency regressions", () => {
     expect(plan).not.toMatch(/activate creator cutdowns|run a focused post-release positioning test/i);
   });
 });
+
+
+describe("uploaded-master arrangement and energy report regressions", () => {
+  it("retains measured neutral section boundaries on Page 3 when semantic song-form labels abstain", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, fixture: false, masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } };
+    input.sonicDna = { ...input.sonicDna, provenance: "uploaded_audio_master" };
+    input.vocalAndSectionPageData = {
+      ...input.vocalAndSectionPageData,
+      inferredSections: [
+        { label: "Section 1", startSeconds: 0, endSeconds: 48, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 2", startSeconds: 48, endSeconds: 96, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 3", startSeconds: 96, endSeconds: 144, provisional: true, status: "ABSTAINED", abstained: true },
+        { label: "Section 4", startSeconds: 144, endSeconds: 192, provisional: true, status: "ABSTAINED", abstained: true },
+      ],
+      detectedTransitions: [
+        { id: "T1", timestampSeconds: 48, fromLabel: "Section 1", toLabel: "Section 2", reason: "Measured energy/novelty boundary" },
+        { id: "T2", timestampSeconds: 96, fromLabel: "Section 2", toLabel: "Section 3", reason: "Measured energy/novelty boundary" },
+      ],
+    };
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/Section 1, Section 2, Section 3, Section 4/);
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/neutral label|unclassified/i);
+  });
+
+  it("plots a persisted measured whole-master energy envelope when the explicit marker is absent but audio provenance is present", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, fixture: false, masterAudio: undefined };
+    input.sonicDna = {
+      ...input.sonicDna,
+      provenance: "uploaded_audio_master",
+      durationSeconds: 192.048,
+      sampleRate: 48000,
+      channels: 2,
+      energyOverTime: Array.from({ length: 24 }, (_, index) => ({
+        timeSeconds: index * 8 + 4,
+        value: -24 + Math.sin(index / 3) * 4,
+      })),
+    };
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    expect(model.original.available).toBe(true);
+    expect(model.original.points.length).toBeGreaterThan(4);
+    expect(model.diagnostics.sourceField).toBe("sonicDna.energyOverTime");
+  });
+});
