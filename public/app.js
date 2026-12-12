@@ -227,7 +227,14 @@ function applyAuditPayload(payload){
   auditStatus.textContent=(payload.status||"unknown").toUpperCase();
   auditStatus.className=payload.status==="failed"?"failed":payload.status==="completed"?"completed":"queued";
   if(listeningReviewPanel&&currentAuditPayload?.jobId&&selectedFile){listeningReviewPanel.classList.remove("hidden");updateListeningReviewControls();}
-  const historyStatus={jobId:payload.jobId||currentAuditPayload?.jobId,displayName:currentAuditPayload?.displayName,status:payload.status||"queued"};
+  const identity = payload.identity && typeof payload.identity === "object" ? payload.identity : {};
+  const historyStatus={
+    jobId:payload.jobId||currentAuditPayload?.jobId,
+    displayName:currentAuditPayload?.displayName,
+    trackTitle:payload.trackTitle||payload.title||identity.title,
+    artistName:payload.artistName||payload.artist||identity.artist,
+    status:payload.status||"queued"
+  };
   document.dispatchEvent(new CustomEvent("reson8:audit-status",{detail:historyStatus}));
   if(payload.status==="completed"){
     resultMessage.textContent=sampleAvailable&&fullAvailable
