@@ -4,6 +4,7 @@ import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, b
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
+import { applyReviewedArrangementOverrides } from "../src/audio/reviewed-arrangement-overrides.js";
 
 
 const testCueEvidence = {
@@ -3237,6 +3238,23 @@ describe("Page 10 arrangement reference consistency", () => {
 
 
 describe("human-reviewed arrangement ending and complete Page 8 editorial target", () => {
+  it("applies the Phillo listening-review record only to the matching production master", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = { ...input.evidence, fixture: false };
+    const reviewed = applyReviewedArrangementOverrides(input) as any;
+    expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.source).toBe("USER_LISTENING_REVIEW");
+    expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.sections.slice(-2).map((section: any) => section.label))
+      .toEqual(["Final Chorus", "Outro"]);
+    expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.sections.slice(-2).map((section: any) => [section.startSeconds, section.endSeconds]))
+      .toEqual([[159, 179], [179, 192.048]]);
+
+    const unrelated = structuredClone(input);
+    unrelated.evidence = { ...unrelated.evidence, title: "Different Recording" };
+    expect((applyReviewedArrangementOverrides(unrelated) as any).vocalAndSectionPageData.humanReviewedArrangement).toBeUndefined();
+    expect((applyReviewedArrangementOverrides({ ...input, evidence: { ...input.evidence, fixture: true } }) as any)
+      .vocalAndSectionPageData.humanReviewedArrangement).toBeUndefined();
+  });
+
   it("uses the explicit human listening review for the Phillo ending and preserves its reviewed boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, fixture: false };
@@ -3301,6 +3319,6 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
     expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
-    expect(model.suggested.summary ?? model.summary).toBeDefined();
+    expect(model.summary).toMatch(/section-level editorial target/i);
   });
 });
