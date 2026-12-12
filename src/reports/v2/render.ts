@@ -2292,10 +2292,14 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
   const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
-  const checkedSources=arr(e.metadataSourcesChecked);
+  const checkedSources=arr(e.metadataSourcesChecked).map(value=>str(value,"")).filter(Boolean);
+  const reconciledFields=arr(rec(e.reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
+  const fieldCrossChecked=reconciledFields.includes(key.toLowerCase())||reconciledFields.includes(label.toLowerCase());
   const source=(conflict||releaseDifference)&&checkedSources.length>1
-   ?checkedSources.map(value=>str(value,"")).filter(Boolean).join(" + ")+" (value-level attribution unavailable)"
-   :sourceLabel.replace("Field source: ","");
+   ?checkedSources.join(" + ")+" (value-level attribution unavailable)"
+   :fieldCrossChecked&&checkedSources.length>1
+    ?checkedSources.join(" + ")+" (field-level match)"
+    :sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
@@ -2306,7 +2310,8 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const columns=[78,164,128,141],labels=["FIELD","VALUE","STATUS","SOURCE"];
  const sourceName=(value:unknown)=>{
   const sourceText=str(value,"");
-  if(/Apple Music/i.test(sourceText)&&/Audio file tags/i.test(sourceText))return "Apple Music + Audio file tags; value attribution unavailable";
+  if(/Apple Music/i.test(sourceText)&&/Audio file tags/i.test(sourceText))
+   return /value-level attribution unavailable/i.test(sourceText)?"Apple Music + Audio file tags; value attribution unavailable":"Apple Music + Audio file tags; field-level match";
   const key=sourceText.toLowerCase().replace(/^field source:\s*/,"").replace(/\s+/g,"_");
   const known:Record<string,string>={apple_music:"Apple Music",id3:"Audio file tags",audd:"AudD",musicbrainz:"MusicBrainz",spotify:"Spotify",tidal:"TIDAL",deezer:"Deezer",reconciled_tracks:"Catalogue records",catalogue_records:"Catalogue records",distributor_record:"Distributor records",distributor_records:"Distributor records",multiple_sources_checked:"Multiple sources checked",unavailable:"Not supplied","not supplied":"Not supplied"};
   return known[key]??(key?"Supplied records":"Not supplied");
