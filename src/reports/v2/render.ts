@@ -261,9 +261,19 @@ function isRecognizedArrangementLabel(label:string):boolean{
  return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|chorus(?:\s+\d+)?|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|solo|breakdown|drop|outro|ending|coda)$/i.test(label.trim());
 }
 function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
- return sections.length>=2&&sections.every(section=>
+ if(sections.length<2)return false;
+ const allRolesSupported=sections.every(section=>
   isRecognizedArrangementLabel(String(section.label??""))&&String(section.status??"").toUpperCase()!=="ABSTAINED"
  );
+ if(allRolesSupported)return true;
+ const ending=sections.slice(-2);
+ const humanReviewedEnding=ending[0]?.label==="Final Chorus"&&ending[1]?.label==="Outro"&&
+  ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED");
+ const earlierBoundariesRetained=sections.slice(0,-2).every(section=>{
+  const label=String(section.label??"").trim();
+  return /^Section(?:\s+\d+)?$/i.test(label)&&String(section.status??"").toUpperCase()==="ABSTAINED";
+ });
+ return humanReviewedEnding&&earlierBoundariesRetained;
 }
 export function getReportableArrangementSequence(values:unknown[]):Array<Record<string,unknown>>{
  const normalized=normalizeArrangementSections(values);
