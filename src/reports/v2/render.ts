@@ -2300,6 +2300,9 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  return {strengths,risks};
 }
+export function formatPlaylistArchetypes(values:unknown[]):string{
+ return values.map(value=>compact(str(value,""),70)).filter(Boolean).slice(0,3).join(" · ");
+}
 export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverride?:Record<string,unknown>):{strengths:string[];risks:string[];strengthCount:number;riskCount:number}{
  const assessment=assessmentOverride??rec(input.assessment);
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");
@@ -2478,7 +2481,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     paragraph("Pitch execution","After identity and hook review, adapt source-backed artist/title context to this playlist archetype."),
-    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
+    paragraph("DSP playlist archetypes to investigate",formatPlaylistArchetypes(arr(promotion.playlistCategories)),"No playlist archetypes were supplied; research the verified genre lane before selecting targets."),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
