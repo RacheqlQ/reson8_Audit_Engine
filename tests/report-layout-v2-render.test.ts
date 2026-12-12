@@ -3434,9 +3434,9 @@ describe("Page 10 arrangement reference consistency", () => {
   it("turns a single-provider genre cue into a clearly labelled creative hypothesis and audience research brief", () => {
     const input = structuredClone(philloAuditInput) as any;
     const answers = reportV2Render.buildMandatoryArAnswerLines(input);
-    expect(answers[3]).toMatch(/Supplied genre cue: Afro Soul.*not a confirmed audience lane/i);
-    expect(answers[3]).toMatch(/creative hypothesis, not an audience-demand finding/i);
-    expect(answers[4]).toMatch(/Audience hypotheses to validate, not audience analytics/i);
+    expect(answers[3]).toMatch(/Apple Music lists Afro Soul; treat it as a cue, not a confirmed lane/i);
+    expect(answers[3]).toMatch(/not demand claims/i);
+    expect(answers[4]).toMatch(/Audience hypotheses, not analytics/i);
     expect(answers[4]).toMatch(/artist-owned\/platform-native reporting/i);
     const page6Commercial = reportV2Render.buildCommercialStrategyLines(input, false, false).join(" ");
     expect(page6Commercial).not.toMatch(/Creative lane to research|Artist proposition|Audience hypotheses/i);
@@ -3447,8 +3447,8 @@ describe("Page 10 arrangement reference consistency", () => {
     input.evidence.humanListeningReview = { reviewer: "human_listener", overallNotes: "Final Chorus to Outro confirmed.", decisions: [{ timeSeconds: 179.4, category: "section", decision: "correct", automatedLabel: "Verse 3", correctedLabel: "Outro", note: "Final Chorus ends at 2:59; Outro runs 2:59–3:12." }] };
     const lines = reportV2Render.buildAandRCreativeLines(input).join(" ");
     expect(lines).toMatch(/Working artist-positioning hypothesis: Stunixx's Phillo/);
-    expect(lines).toMatch(/supplied Afro Soul genre cue.*human-reviewed Final Chorus → Outro close/i);
-    expect(lines).toMatch(/artist-approved biography, lyrics and production review/i);
+    expect(lines).toMatch(/Apple Music Afro Soul cue.*human-reviewed Final Chorus → Outro close/i);
+    expect(lines).toMatch(/approved artist story and lyric\/production context/i);
     expect(lines).not.toMatch(/established audience demand/i);
   });
 describe("human-reviewed arrangement role overrides", () => {
