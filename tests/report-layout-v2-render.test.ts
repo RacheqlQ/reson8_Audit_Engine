@@ -294,9 +294,13 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.original.points.length).toBeGreaterThanOrEqual(2);
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
-    expect(model.suggested.sections.map(section => section.label)).toEqual(
-      model.suggested.sections.map(section => section.label)
-    );
+    const proposedDiffersFromMeasured = model.suggested.points.some(point => {
+      const nearestMeasured = model.original.points.reduce((best, candidate) =>
+        Math.abs(candidate.progress - point.progress) < Math.abs(best.progress - point.progress) ? candidate : best,
+      model.original.points[0]!);
+      return Math.abs(point.energy - nearestMeasured.energy) >= 0.04;
+    });
+    expect(proposedDiffersFromMeasured).toBe(true);
     expect(model.summary).toMatch(/editorial target/i);
     expect(model.summary).not.toMatch(/measured.*violet|violet.*measured/i);
   });
