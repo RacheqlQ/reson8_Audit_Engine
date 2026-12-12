@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeExecutiveSummaryIdentityClaims } from "../src/reports/v2/render.js";
+import { buildStrengthRiskSummary, sanitizeExecutiveSummaryIdentityClaims } from "../src/reports/v2/render.js";
 
 describe("executive summary identity truth guard", () => {
   it("does not repeat positive album or release-date claims when Page 2 identity fields are unresolved", () => {
@@ -40,6 +40,31 @@ describe("executive summary identity truth guard", () => {
     const result = sanitizeExecutiveSummaryIdentityClaims(summary, input);
     expect(result).not.toMatch(/confirmed\s*\(RECONCILED\)\s*across Apple Music and ID3 metadata/i);
     expect(result).toMatch(/recording identity needs a final check/i);
+  });
+
+  it("does not promote unsupported cross-source metadata claims into SWOT strengths", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+        sources: [
+          { provider: "apple_music", evidenceClass: "RECOGNIZED" },
+          { provider: "id3", evidenceClass: "RECOGNIZED" },
+        ],
+        reconciliation: {
+          conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+      assessment: {
+        strengths: ["Release date and title are matched across Apple Music and ID3 metadata."],
+        risks: [],
+      },
+    } as any;
+    const result = buildStrengthRiskSummary(input);
+    expect(result.strengths.join(" ")).not.toMatch(/matched across Apple Music and ID3/i);
   });
 
   it("preserves neutral assessment copy when no positive identity claim is made", () => {
