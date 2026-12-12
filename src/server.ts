@@ -8,6 +8,7 @@ import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
 import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
+import { parseMarketTelemetry, type MarketObservation } from "./intelligence/predictive-trend-engine.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -35,6 +36,7 @@ export interface AuditStore {
   verifyAuditAccessToken?(jobId: string, token: string): Promise<boolean>;
   getMasterAudio?(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   saveListeningReview?(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
+  saveMarketObservations?(jobId: string, observations: readonly MarketObservation[], metadata: { format: "csv" | "json"; sourceLabel: string }): Promise<{ observationCount: number; sampleVersion: number; fullVersion: number }>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
   checkDatabaseReadiness?(): Promise<void>;
 }
@@ -326,6 +328,70 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       }
       request.log.error({ err: error }, "human listening review save failed");
       return reply.code(500).send({ error: "LISTENING_REVIEW_FAILED", message: "Unable to save the review and regenerate reports" });
+    }
+  });
+
+  app.post<{
+    Params: { jobId: string };
+    Headers: { "x-reson8-report-token"?: string };
+    Body: { format?: string; sourceLabel?: string; content?: string };
+  }>("/v1/audits/:jobId/market-observations", async (request, reply) => {
+    const token = request.headers["x-reson8-report-token"];
+    if (!token || !store.verifyAuditAccessToken) {
+      return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+    }
+    try {
+      if (!await store.verifyAuditAccessToken(request.params.jobId, token)) {
+        return reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "Audit job not found" });
+      }
+    } catch (error) {
+      request.log.error({ err: error }, "market observation import access verification failed");
+      return reply.code(500).send({ error: "AUDIT_ACCESS_VERIFICATION_FAILED", message: "Unable to verify audit access" });
+    }
+    if (!store.saveMarketObservations) {
+      return reply.code(501).send({ error: "MARKET_IMPORT_UNAVAILABLE", message: "Market observation import is unavailable" });
+    }
+    const { format, sourceLabel, content } = request.body ?? {};
+    if (format !== "csv" && format !== "json") {
+      return reply.code(400).send({ error: "MARKET_IMPORT_FORMAT_INVALID", message: "Choose CSV or JSON format." });
+    }
+    if (typeof content !== "string" || !content.trim()) {
+      return reply.code(400).send({ error: "MARKET_IMPORT_CONTENT_REQUIRED", message: "Provide a CSV or JSON observation file." });
+    }
+    if (Buffer.byteLength(content, "utf8") > 1_000_000) {
+      return reply.code(413).send({ error: "MARKET_IMPORT_TOO_LARGE", message: "Market observation imports are limited to 1 MB." });
+    }
+    if (typeof sourceLabel !== "string" || !sourceLabel.trim() || sourceLabel.trim().length > 160) {
+      return reply.code(400).send({ error: "MARKET_IMPORT_SOURCE_REQUIRED", message: "Provide a source label of up to 160 characters." });
+    }
+    const parsed = parseMarketTelemetry(content, format);
+    if (parsed.errors.length || parsed.observations.length === 0) {
+      return reply.code(400).send({
+        error: "MARKET_IMPORT_INVALID",
+        message: parsed.errors.join(" ") || "No valid market observations were found.",
+        rejectedRows: parsed.rejectedRows,
+      });
+    }
+    if (parsed.observations.length > 5_000) {
+      return reply.code(400).send({ error: "MARKET_IMPORT_ROW_LIMIT", message: "A single import is limited to 5,000 observations." });
+    }
+    try {
+      const result = await store.saveMarketObservations(request.params.jobId, parsed.observations, {
+        format,
+        sourceLabel: sourceLabel.trim(),
+      });
+      return reply.header("cache-control", "no-store").send({
+        status: "saved",
+        message: "Validated market observations were attached to this audit and both report tiers were regenerated.",
+        ...result,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save market observations";
+      if (/completed audit|report input|observation|limit/i.test(message)) {
+        return reply.code(400).send({ error: "MARKET_IMPORT_REJECTED", message });
+      }
+      request.log.error({ err: error }, "market observation import failed");
+      return reply.code(500).send({ error: "MARKET_IMPORT_FAILED", message: "Unable to save observations and regenerate reports" });
     }
   });
 
