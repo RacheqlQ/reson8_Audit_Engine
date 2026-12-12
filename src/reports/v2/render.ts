@@ -1363,6 +1363,29 @@ export function buildRegionalMapLegendLayout(territories: readonly string[], wid
   y:0-Math.floor(index/2)*7,
  }));
 }
+export function buildRegionalMapMarkerLayout(
+ territories: readonly string[],
+ width: number,
+ height: number,
+): Array<{ territory: string; markerNumber: number; x: number; y: number }> {
+ const locations:Record<string,[number,number]>={
+  "Nigeria":[.58,.57],"Ghana":[.42,.62],"United Kingdom":[.72,.2],"UK":[.72,.2],
+  "Kenya":[.78,.68],"South Africa":[.67,.88],"United States":[.13,.3],
+  "United States of America":[.13,.3],
+ };
+ const mapped=[...new Set(territories)].filter(territory=>Boolean(locations[territory])).slice(0,8);
+ const markers=mapped.map((territory,index)=>{
+  const position=locations[territory]!;
+  return {territory,markerNumber:index+1,x:width*position[0],y:height*(1-position[1])};
+ });
+ for(let i=0;i<markers.length;i++){
+  for(let j=i+1;j<markers.length;j++){
+   const dx=markers[i]!.x-markers[j]!.x,dy=markers[i]!.y-markers[j]!.y;
+   if(Math.hypot(dx,dy)<12)throw new Error("Regional map markers collide: "+markers[i]!.territory+" / "+markers[j]!.territory);
+  }
+ }
+ return markers;
+}
 function regionalMapLegendLabel(territory:string):string {
  return territory
   .replace(/^United States of America$/,"United States")
@@ -1378,16 +1401,12 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x
  const mapX=x+12,mapY=bottom+70,mapW=width-24,mapH=height-112;
  page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:rgb(22/255,39/255,52/255),borderColor:rgb(.25,.38,.43),borderWidth:.45});
  // The map contains markers only. Country names are placed in a separate legend band below it.
- page.drawLine({start:{x:mapX+mapW*.08,y:mapY+mapH*.45},end:{x:mapX+mapW*.92,y:mapY+mapH*.45},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
- page.drawLine({start:{x:mapX+mapW*.5,y:mapY+mapH*.08},end:{x:mapX+mapW*.5,y:mapY+mapH*.92},color:rgb(.25,.39,.43),thickness:.35,opacity:.6});
- const locations:Record<string,[number,number]>={"Nigeria":[.58,.57],"Ghana":[.42,.62],"United Kingdom":[.72,.2],"UK":[.72,.2],"Kenya":[.78,.68],"South Africa":[.67,.88],"United States":[.13,.3],"United States of America":[.13,.3]};
  const territories=[...new Set(visuals.map(v=>v.territory))];
- const mapped=territories.filter(territory=>Boolean(locations[territory])).slice(0,8);
- for(const item of buildRegionalMapLegendLayout(mapped,mapW)){
-  const position=locations[item.territory]!;
-  const xPos=mapX+mapW*position[0],yPos=mapY+mapH*(1-position[1]);
-  page.drawCircle({x:xPos,y:yPos,size:5.5,color:C.teal,borderColor:C.white,borderWidth:.8});
-  page.drawText(String(item.markerNumber),{x:xPos-1.35,y:yPos-1.45,size:4.2,font:fonts.bold,color:C.white});
+ const markers=buildRegionalMapMarkerLayout(territories,mapW,mapH);
+ const mapped=markers.map(marker=>marker.territory);
+ for(const marker of markers){
+  page.drawCircle({x:mapX+marker.x,y:mapY+marker.y,size:5.5,color:C.teal,borderColor:C.white,borderWidth:.8});
+  page.drawText(String(marker.markerNumber),{x:mapX+marker.x-1.35,y:mapY+marker.y-1.45,size:4.2,font:fonts.bold,color:C.white});
  }
  if(!mapped.length){
   const message=visuals.length?"Telemetry supplied, but no supported territory marker is available in this schematic.":"No regional telemetry supplied. Market positioning remains unscored.";
@@ -1434,22 +1453,39 @@ function drawOutlookTile(page:PDFPage, block:Block, x:number, top:number, width:
  page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
  page.drawRectangle({x,y:top-3,width,height:3,color:accent});
  page.drawText(normalizePdfText(block.label.toUpperCase()),{x:x+9,y:top-15,size:5.7,font:fonts.bold,color:accent});
- const body=normalizePdfText(block.value).split(/\r?\n/);
- let y=top-27;
- const maxLines=21;
- let rendered=0;
- for(const paragraph of body){
-  const lines=wrap(paragraph,fonts.regular,5.35,width-18);
-  for(const line of lines){
-   if(rendered>=maxLines||y<bottom+20)break;
-   page.drawText(line,{x:x+9,y,size:5.35,font:fonts.regular,color:C.ink});
-   y-=6.5;rendered++;
-  }
-  if(rendered>=maxLines||y<bottom+20)break;
+ const paragraphs=normalizePdfText(block.value).split(/\r?\n/);
+ const provenance=block.provenance?wrap(block.provenance,fonts.italic,4.6,width-18):[];
+ const availableHeight=height-48;
+ let bodyFont=5.35;
+ let lineHeight=6.5;
+ let bodyLines:string[][]=[];
+ let bodyHeight=0;
+ while(bodyFont>=4.75){
+  lineHeight=bodyFont*1.215;
+  bodyLines=paragraphs.map(paragraph=>wrap(paragraph,fonts.regular,bodyFont,width-18));
+  const paragraphGaps=Math.max(0,bodyLines.filter(lines=>lines.length>0).length-1)*2;
+  bodyHeight=bodyLines.reduce((sum,lines)=>sum+lines.length*lineHeight,0)+paragraphGaps+
+    provenance.length*(4.6*1.2)+ (provenance.length?3:0);
+  if(bodyHeight<=availableHeight)break;
+  bodyFont=Number((bodyFont-0.15).toFixed(2));
  }
- if(block.provenance&&y>bottom+12){
-  const provenance=wrap(block.provenance,fonts.italic,4.6,width-18).slice(0,2);
-  provenance.forEach(line=>{if(y>bottom+6){page.drawText(line,{x:x+9,y,size:4.6,font:fonts.italic,color:C.muted});y-=5.5;}});
+ if(bodyHeight>availableHeight){
+  throw new Error("Regional outlook tile copy does not fit without clipping: "+block.label);
+ }
+ let y=top-27;
+ for(const lines of bodyLines){
+  for(const line of lines){
+   page.drawText(line,{x:x+9,y,size:bodyFont,font:fonts.regular,color:C.ink});
+   y-=lineHeight;
+  }
+  if(lines.length)y-=2;
+ }
+ if(provenance.length){
+  y-=1;
+  for(const line of provenance){
+   page.drawText(line,{x:x+9,y,size:4.6,font:fonts.italic,color:C.muted});
+   y-=5.52;
+  }
  }
 }
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
