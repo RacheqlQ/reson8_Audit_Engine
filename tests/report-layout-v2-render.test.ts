@@ -231,6 +231,21 @@ describe("PDF text normalization regressions", () => {
 });
 
 describe("Page 8 dual energy contour model", () => {
+  it("builds a visible editorial target arc for the Phillo fixture while retaining its measured contour", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+
+    expect(model.original.available).toBe(true);
+    expect(model.original.points.length).toBeGreaterThanOrEqual(2);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.sections.map(section => section.label)).toEqual(
+      model.suggested.sections.map(section => section.label)
+    );
+    expect(model.summary).toMatch(/editorial target/i);
+    expect(model.summary).not.toMatch(/measured.*violet|violet.*measured/i);
+  });
+
   it("places dense section labels inside chart bounds without row collisions", () => {
     const labels = Array.from({ length: 12 }, (_, index) => ({
       center: 80 + index * 4,
