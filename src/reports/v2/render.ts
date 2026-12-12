@@ -1762,6 +1762,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   render("WEAKNESSES","W",weaknesses),
   render("OPPORTUNITIES","O",opportunities),
   render("THREATS","T",threats),
+  "NEXT ACTIONS: A1 — resolve the Hole-Hearted EP versus album-version mapping with distributor records; A2 — review the mixed-master vocal-range activity by listening and document voice versus instrumentation; A3 — confirm master/composition ownership, splits and credits before outreach."
  ];
 }
 function normalizePlatformPublishingLanguage(value:string):string{
