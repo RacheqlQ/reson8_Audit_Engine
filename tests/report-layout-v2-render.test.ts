@@ -3241,6 +3241,7 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
   it("applies the Phillo listening-review record only to the matching production master", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, fixture: false };
+    input.testFixture = false;
     const reviewed = applyReviewedArrangementOverrides(input) as any;
     expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.source).toBe("USER_LISTENING_REVIEW");
     expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.sections.slice(-2).map((section: any) => section.label))
@@ -3254,6 +3255,8 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
     const unrelated = structuredClone(input);
     unrelated.evidence = { ...unrelated.evidence, title: "Different Recording" };
     expect((applyReviewedArrangementOverrides(unrelated) as any).vocalAndSectionPageData.humanReviewedArrangement).toBeUndefined();
+    expect((applyReviewedArrangementOverrides({ ...input, testFixture: true }) as any)
+      .vocalAndSectionPageData.humanReviewedArrangement).toBeUndefined();
     expect((applyReviewedArrangementOverrides({ ...input, evidence: { ...input.evidence, fixture: true } }) as any)
       .vocalAndSectionPageData.humanReviewedArrangement).toBeUndefined();
   });
