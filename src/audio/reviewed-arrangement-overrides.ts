@@ -12,11 +12,11 @@ const PHILLO_REVIEW = {
   artist: "stunixx",
   title: "phillo",
   catalogId: "1834560222",
-  durationSeconds: 192.048,
+  durationSeconds: 192.037,
   durationToleranceSeconds: 0.75,
   reviewedAt: "2026-12-12",
-  startOfFinalChorus: 159,
-  startOfOutro: 179,
+  startOfFinalChorus: 159.2888888888889,
+  startOfOutro: 179.39736961451248,
 } as const;
 
 function sectionLabel(section: UnknownRecord): string {
