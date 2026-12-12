@@ -178,8 +178,16 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
     inferredSections: sections,
     detectedTransitions: transitions,
   };
+  const nextPersistedPage = {
+    ...record(persisted.vocalAndSectionPageData),
+    humanReviewedArrangement,
+    arrangementAnalysis,
+    inferredSections: sections,
+    detectedTransitions: transitions,
+  };
   const nextPersisted = {
     ...persisted,
+    vocalAndSectionPageData: nextPersistedPage,
     humanReviewedArrangement,
     arrangementAnalysis,
     inferredSections: sections,
@@ -187,6 +195,8 @@ export function applyReviewedArrangementOverrides(input: unknown): UnknownRecord
   };
   const nextLegacy = {
     ...legacy,
+    humanReviewedArrangement,
+    arrangementAnalysis,
     inferredSections: sections,
     detectedTransitions: transitions,
   };
