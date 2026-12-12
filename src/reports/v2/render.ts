@@ -995,7 +995,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Arrangement sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified. "):"")+roleStatusNote
   :"No provisional section blocks were persisted.";
- const humanReviewedSections=sections.filter(section=>rec(section).reviewSource==="USER_REVIEW");
+ const humanReviewedSections=sections.filter(section=>isHumanReviewedArrangementSection(section));
  const humanReviewedOutro=humanReviewedSections.find(section=>String(rec(section).label??"").toLowerCase()==="outro");
  const clock=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
  const humanReviewNote=humanReviewedOutro
@@ -1726,7 +1726,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
  const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre"&&row.status==="Source-returned");
  const genreSource=genreRow?.source?.replace(/^Field source:\s*/i,"")||"the supplied platform";
  const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
-  .find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
+  .find(section=>isHumanReviewedArrangementSection(section)&&String(section.label??"").toLowerCase()==="outro");
  const artist=str(evidence.artist,""),title=str(evidence.title,"");
  if(artist&&title&&genreRow&&reviewedOutro)
   lines.push(completeCardCopy("Working artist-positioning hypothesis: "+artist+"'s "+title+" carries the Apple Music "+genreRow.value+" cue and a human-reviewed Final Chorus → Outro close; differentiation still needs an approved artist story and lyric/production context.",210));
@@ -2260,9 +2260,9 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  const reviewedOutro=sections.find(item=>rec(item).reviewSource==="USER_REVIEW"&&String(rec(item).label??"").toLowerCase()==="outro");
+  const reviewedOutro=sections.find(item=>isHumanReviewedArrangementSection(item)&&String(rec(item).label??"").toLowerCase()==="outro");
   const clock=(seconds:number)=>Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  const reviewNote=reviewedOutro?"The Outro role at "+clock(Number(rec(reviewedOutro).startSeconds))+"–"+clock(Number(rec(reviewedOutro).endSeconds))+" was confirmed by human listening review; its measured boundary is retained.":sections.some(item=>rec(item).reviewSource==="USER_REVIEW")?"One or more section roles were confirmed by human listening review; measured boundaries are retained.":"Role labels remain provisional pending listening review.";
+  const reviewNote=reviewedOutro?"The Outro role at "+clock(Number(rec(reviewedOutro).startSeconds))+"–"+clock(Number(rec(reviewedOutro).endSeconds))+" was confirmed by human listening review; its measured boundary is retained.":sections.some(item=>isHumanReviewedArrangementSection(item))?"One or more section roles were confirmed by human listening review; measured boundaries are retained.":"Role labels remain provisional pending listening review.";
   const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
   parts.push((reviewedOutro?"Human-reviewed arrangement: ":"Provisional arrangement blocks: ")+sections.map(item=>String(item.label)).join(", ")+". "+[unclassifiedNote,reviewNote].filter(Boolean).join(" ")+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
@@ -2476,7 +2476,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const recordingCode=rows.find(row=>row.field==="Recording code");
  const releaseCode=rows.find(row=>row.field==="Release code");
  const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
-  .find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
+  .find(section=>isHumanReviewedArrangementSection(section)&&String(section.label??"").toLowerCase()==="outro");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
   .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value))).slice(0,2);
  const clock=(seconds:number)=>{const whole=Math.max(0,Math.round(seconds));return Math.floor(whole/60)+":"+String(whole%60).padStart(2,"0");};
