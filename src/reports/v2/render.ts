@@ -786,7 +786,10 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
     .find(candidate=>candidate.points.length>=4)
   :undefined;
  const source=selectedSource?.points??[];
- const sourceMethod=str(selectedSource?.method,"");
+ // Some persisted uploaded-master RMS series predate the explicit method field.
+ // Their master provenance and timestamps remain usable; disclose the legacy
+ // method rather than suppressing a defensible section-level editorial target.
+ const sourceMethod=str(selectedSource?.method,"LEGACY_TIMESTAMPED_RMS");
  // Keep provenance and smoothing tied to the selected series. A stale method
  // flag on a higher-priority but empty container must never double-smooth a
  // later already-windowed 3 s / 0.5 s series.
@@ -922,7 +925,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  // Require an explicit measurement-method label as well as usable samples.
   // Unlabelled energy-like values/beat-grid anchors are not sufficient evidence
   // to draw a proposed contour.
-  const hasMeasuredMasterEnergy=originalAvailable&&sourceMethod.length>0;
+  const hasMeasuredMasterEnergy=originalAvailable&&Boolean(selectedSource?.field);
   const suggestedAvailable=hasMeasuredMasterEnergy&&proposedSections.length>=2;
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
@@ -977,7 +980,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   suggested:{available:suggestedAvailable,rhythmBasis:beatGridAvailable?"TENTATIVE_BEAT_GRID":"NO_RELIABLE_BEAT_GRID",recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
-   ?"Measured timestamped energy from the uploaded master is normalized relative to this recording; it is not LUFS. Any proposed contour is a separate editorial hypothesis, not a new audio render."
+   ?"Measured timestamped energy from the uploaded master is normalized relative to this recording; it is not LUFS. "+(sourceMethod==="LEGACY_TIMESTAMPED_RMS"?"The original windowing-method label was not persisted; the timestamped series is treated as legacy RMS input. ":"")+"Any proposed contour is a separate editorial hypothesis, not a new audio render."
    :"Unavailable: no timestamped measured master-energy series was persisted.",
   transitions
  };
