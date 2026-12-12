@@ -245,7 +245,7 @@ async function loadAuditReport(tier) {
 
 async function importMarketObservations() {
   const entry = entries.find((item) => item.jobId === selectedId);
-  const token = privateKeyInput?.value.trim().replace(/\\s+/g, "").toLowerCase();
+  const token = privateKeyInput?.value.trim().replace(/\s+/g, "").toLowerCase();
   const format = marketTelemetryFormat?.value;
   const sourceLabel = marketTelemetrySource?.value.trim();
   const content = marketTelemetryContent?.value ?? "";
@@ -353,7 +353,7 @@ marketTelemetryFile?.addEventListener("change", async () => {
   try {
     const content = await file.text();
     if (marketTelemetryContent) marketTelemetryContent.value = content;
-    if (marketTelemetryFormat) marketTelemetryFormat.value = /\\.json$/i.test(file.name) ? "json" : "csv";
+    if (marketTelemetryFormat) marketTelemetryFormat.value = /\.json$/i.test(file.name) ? "json" : "csv";
     if (marketTelemetrySource && !marketTelemetrySource.value.trim()) marketTelemetrySource.value = file.name.slice(0, 160);
     if (marketTelemetryMessage) marketTelemetryMessage.textContent = "File loaded locally. Nothing is sent until you select Validate and update reports.";
   } catch {
