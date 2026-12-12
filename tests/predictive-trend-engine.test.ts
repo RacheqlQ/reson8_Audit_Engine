@@ -214,7 +214,11 @@ describe("calculateRegionalMarketMomentum", () => {
   it("withholds velocity when observation windows have different durations", () => {
     const first = observation(100, 0);
     const second = observation(120, 1);
-    const third = { ...observation(180, 2), periodEnd: "2026-11-23T00:00:00.000Z" };
+    const third = {
+      ...observation(180, 2),
+      periodEnd: "2026-11-23T00:00:00.000Z",
+      observedAt: "2026-11-23T00:00:00.000Z",
+    };
     const result = calculateRegionalMarketMomentum([first, second, third]);
     expect(result[0]).toMatchObject({
       status: "INSUFFICIENT_EVIDENCE",
@@ -401,7 +405,7 @@ describe("market observation freshness controls", () => {
       observationCount: 0,
       growthRate: null,
     });
-    expect(result[0]?.limitations.join(" ")).toContain("future-dated");
+    expect(result[0]?.limitations.join(" ")).toMatch(/future-dated/i);
   });
 
   it("excludes stale observations using the report generation date and configured age window", () => {
@@ -420,7 +424,7 @@ describe("market observation freshness controls", () => {
       observationCount: 0,
       growthRate: null,
     });
-    expect(result[0]?.limitations.join(" ")).toContain("stale");
+    expect(result[0]?.limitations.join(" ")).toMatch(/stale/i);
   });
 
   it("does not treat a snapshot observed before its measurement window ends as current evidence", () => {
