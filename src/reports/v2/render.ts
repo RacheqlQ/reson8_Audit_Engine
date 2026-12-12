@@ -929,6 +929,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
    "Final Chorus":.20,Bridge:-.12,Breakdown:-.14,Outro:-.18
   };
   for(const section of proposedSections){
+   if(section.ruleFired!=="MEASURED_ENERGY_PRESERVED")continue;
    const role=roleFor(section.label),adjustment=roleEnvelope[role];
    if(!finite(adjustment))continue;
    section.adjustment=adjustment;
