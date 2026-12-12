@@ -85,7 +85,7 @@ async function capture(name, width, height) {
 try {
   await capture("desktop-1280", 1280, 1250);
   await capture("tablet-768", 768, 1250);
-  await capture("mobile-360", 360, 1250);
+  await capture("mobile-360", 360, 1600);
 } finally {
   await new Promise((resolve) => server.close(resolve));
 }
