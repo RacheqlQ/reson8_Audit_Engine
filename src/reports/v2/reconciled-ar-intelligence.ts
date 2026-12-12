@@ -75,8 +75,13 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const source = text(provenance.releaseDate) ?? text(evidence.releaseDateSource) ?? "";
   const attributed = Boolean(source) && !/^(?:unknown|unavailable|unverified)$/i.test(source);
   const independentlyReconciled = reconciledFields.includes("releaseDate");
-  if (!validCalendarDate(date) || !attributed || !independentlyReconciled) {
+  if (!validCalendarDate(date) || !attributed) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
+  }
+  // Preserve a valid, attributed single-source date for transparent reporting.
+  // It remains UNVERIFIED until the field itself is independently reconciled.
+  if (!independentlyReconciled) {
+    return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date, source };
   }
   const auditDate = typeof generatedAt === "string" ? generatedAt.slice(0, 10) : "";
   const auditValid = validCalendarDate(auditDate);
