@@ -115,7 +115,8 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       reason: nonEmpty(item.reason) ?? "Timestamped section boundary retained from the uploaded-master arrangement analysis.",
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
       status: nonEmpty(item.status) ?? "PROVISIONAL",
-      ...(item.abstained === true ? { abstained: true } : {}),\n      ...(nonEmpty(item.reviewSource) ? { reviewSource: String(item.reviewSource) } : {}),\n      ...(nonEmpty(item.reviewNote) ? { reviewNote: String(item.reviewNote) } : {}),
+      ...(item.abstained === true ? { abstained: true } : {}),
+      ...(nonEmpty(item.reviewSource) ? { reviewSource: String(item.reviewSource) } : {}),\n      ...(nonEmpty(item.reviewNote) ? { reviewNote: String(item.reviewNote) } : {}),
     });
   }
   return result;
