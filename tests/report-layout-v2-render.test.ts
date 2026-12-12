@@ -3510,6 +3510,7 @@ describe("Page 10 arrangement reference consistency", () => {
     input.sonicDna = { ...input.sonicDna, loudnessLufs: -11.37, loudnessRangeLu: 5.08, dynamicRangeDb: 3.2 };
     const line = reportV2Render.buildLoudnessInterpretationLine(input);
     expect(line).toMatch(/Integrated loudness -11.37 LUFS describes whole-programme loudness/i);
+    expect(line).toMatch(/does not measure frequency balance or compressor gain reduction/i);
     expect(line).toMatch(/Loudness range 5.08 LU describes programme-loudness variation over time/i);
     expect(line).toMatch(/RMS-envelope spread 3.20 dB is a separate internal signal-level proxy/i);
     expect(line).toMatch(/Assess frequency balance with spectral review and listening/i);
