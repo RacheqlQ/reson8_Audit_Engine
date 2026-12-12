@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, arrangementReferencePriorWeight, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity, promoteTerminalOutro } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, arrangementReferencePriorWeight, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
@@ -109,30 +109,10 @@ describe("energy-first arrangement analysis", () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
-  it("reclassifies a short terminal verse-like block after a repeated high-energy final chorus as a provisional Outro", () => {
-    const sections = [
-      { role: "Final Chorus", start: 159.2888888888889, end: 179.39736961451248, relativeEnergy: 0.75, cluster: 1, confidence: 0.82, status: "PROVISIONAL" },
-      { role: "Verse", start: 179.39736961451248, end: 192.0370068027211, relativeEnergy: 0.375, cluster: 0, confidence: 0.641775, status: "PROVISIONAL" },
-    ];
-    const result = promoteTerminalOutro(sections, 192.0370068027211, new Map([[0, 4], [1, 3]])) as any;
-    expect(result.map(section => section.role)).toEqual(["Final Chorus", "Outro"]);
-    expect(result[1]).toMatchObject({
-      start: sections[1]!.start,
-      end: sections[1]!.end,
-      ruleFired: "SHORT_TERMINAL_AFTER_REPEATED_CHORUS",
-      status: "PROVISIONAL",
-    });
-    expect(result[1]!.reason).toMatch(/short terminal section follows a repeated high-energy chorus/i);
-  });
-
-  it("does not relabel a long terminal verse as an Outro solely because it follows a chorus", () => {
-    const sections = [
-      { role: "Final Chorus", start: 120, end: 140, relativeEnergy: 0.8, cluster: 1, confidence: 0.82 },
-      { role: "Verse", start: 140, end: 192, relativeEnergy: 0.35, cluster: 0, confidence: 0.67 },
-    ];
-    const result = promoteTerminalOutro(sections, 192, new Map([[0, 3], [1, 3]])) as any;
-    expect(result[1]!.role).toBe("Verse");
-    expect(result[1]!.ruleFired).toBeUndefined();
+  it("does not infer a terminal Outro from a short verse-like block without a human listening review", () => {
+    const windows = windowsForTrack(192.037, [-28, -24, -20, -19, -24, -19, -20, -19, -20, -20, -20, -20, -20, -19, -20, -20, -20], 12);
+    const result = analyzeEnergyFirstArrangement(windows, 192.037, []);
+    expect(result.sections.some(section => section.ruleFired === "SHORT_TERMINAL_AFTER_REPEATED_CHORUS")).toBe(false);
   });
 
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
