@@ -246,7 +246,7 @@ if(/Tempo and confidence metrics could not be fully determined|Tempo could not b
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
 if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");
 if(/Not supplied/i.test(page9)||/Not supplied|NOT AVAILABLE/i.test(page11))throw new Error("Page 9 or Page 11 contains a placeholder or unavailable status despite populated proposal content.");
-if(/Final Chorus\\s*(?:->|→)\\s*Verse 3/i.test(philloFullText)||/Final Chorus\\s+Verse 3/i.test(page3))throw new Error("The generated Phillo report retained the incorrect Final Chorus → Verse 3 ending.");
+if(/Final Chorus\s*(?:->|→)\s*Verse 3/i.test(philloFullText)||/Final Chorus\s+Verse 3/i.test(page3))throw new Error("The generated Phillo report retained the incorrect Final Chorus → Verse 3 ending.");
 if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
 if(!page8.includes("SECTION FLOW · EDITORIAL ENERGY TARGET")||!page8.includes("02 PROPOSED EDITORIAL ARC")||page8.includes("02 PROPOSED ARC · NOT DRAWN"))throw new Error("Phillo Page 8 must render both the measured master contour and its separate section-level editorial target when timestamped master energy and valid sections are available.");
