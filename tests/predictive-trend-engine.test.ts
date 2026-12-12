@@ -53,7 +53,9 @@ describe("regional profile coverage", () => {
       regionalProfiles: INITIAL_REGIONAL_POCKET_COVERAGE,
       marketObservations: [],
     });
-    expect(result.regionalProfileCoverage).toHaveLength(6);
+    expect(result.regionalProfileCoverage.length).toBeGreaterThanOrEqual(25);
+    expect(result.regionalProfileCoverage.map((item) => item.territory)).toContain("South Africa");
+    expect(result.regionalProfileCoverage.map((item) => item.territory)).toContain("Latin America");
     expect(result.regionalProfileCoverage.every((item) => item.status === "DRAFT")).toBe(true);
     expect(result.sonicPocketFit).toEqual([]);
     expect(result.evidenceLimitations.join(" ")).toContain("none has approved curated feature centroids");
