@@ -32,6 +32,17 @@ const baseAssessment = {
 };
 
 describe("Phillo evidence guardrails", () => {
+  it("does not infer frequency balance or balanced compression from loudness metrics", () => {
+    const guidance = "The observed master exhibits a robust integrated loudness of -11.37 LUFS with a 5.08 LU LUFS dynamic range, suggesting balanced compression across the frequency spectrum. To preserve transient impact and prevent unnecessary inter-sample peaks, evaluate limiting thresholds during final delivery preparation.";
+    const sanitized = sanitizeAssessmentForEvidence(
+      { ...baseAssessment, productionArrangementGuidance: guidance },
+      { loudnessLufs: -11.37, loudnessRangeLu: 5.08, dynamicRangeDb: 5.08, spectralCentroidHz: 1460 },
+      { sourceType: "master" },
+    );
+    expect(sanitized.productionArrangementGuidance).not.toMatch(/balanced compression|frequency spectrum/i);
+    expect(sanitized.productionArrangementGuidance).toMatch(/limiting thresholds/i);
+  });
+
   it("preserves unscored human listening prompts when evidence sanitization removes commercial claims", () => {
     const prompts = [
       "Does the first section establish a clear musical reason to continue listening?",
