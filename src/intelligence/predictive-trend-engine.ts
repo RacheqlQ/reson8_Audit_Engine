@@ -169,6 +169,18 @@ export interface PredictiveTrendResult {
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
+const SONIC_FEATURE_DOMAINS: Record<SonicFeatureName, { minimum: number; maximum: number }> = {
+  tempoBpm: { minimum: 30, maximum: 300 },
+  rhythmicDensity: { minimum: 0, maximum: 1 },
+  vocalActivityRatio: { minimum: 0, maximum: 1 },
+  spectralCentroidHz: { minimum: 0, maximum: 20_000 },
+  spectralBandwidthHz: { minimum: 0, maximum: 20_000 },
+  lowBandEnergyRatio: { minimum: 0, maximum: 1 },
+  energyArcSlope: { minimum: -100, maximum: 100 },
+  hookEntrySeconds: { minimum: 0, maximum: 480 },
+  chorusEnergyLiftDb: { minimum: -60, maximum: 60 },
+};
+
 function isValidProfile(profile: RegionalPocketProfile): boolean {
   if (profile.status !== "CURATED") return false;
   if (!profile.id.trim() || !profile.name.trim() || !profile.territory.trim() || !profile.genreLane.trim()) return false;
@@ -176,13 +188,15 @@ function isValidProfile(profile: RegionalPocketProfile): boolean {
   if (!Array.isArray(profile.provenance) || profile.provenance.length === 0 ||
     profile.provenance.some((source) => typeof source !== "string" || !source.trim())) return false;
   const anchors = Object.entries(profile.features);
-  return anchors.length > 0 && anchors.every(([name, anchor]) =>
-    (SONIC_FEATURE_NAMES as readonly string[]).includes(name) &&
-    anchor !== undefined &&
-    finite(anchor.center) &&
-    finite(anchor.tolerance) && anchor.tolerance > 0 &&
-    finite(anchor.weight) && anchor.weight > 0
-  );
+  return anchors.length > 0 && anchors.every(([name, anchor]) => {
+    if (!(SONIC_FEATURE_NAMES as readonly string[]).includes(name) || anchor === undefined) return false;
+    const domain = SONIC_FEATURE_DOMAINS[name as SonicFeatureName];
+    return finite(anchor.center) &&
+      anchor.center >= domain.minimum && anchor.center <= domain.maximum &&
+      finite(anchor.tolerance) && anchor.tolerance > 0 &&
+      anchor.tolerance <= domain.maximum - domain.minimum &&
+      finite(anchor.weight) && anchor.weight > 0;
+  });
 }
 
 export function evaluateSonicPocketFit(
