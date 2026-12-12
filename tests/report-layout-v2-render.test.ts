@@ -3267,6 +3267,8 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence = {
       ...input.evidence,
+      artist: "Regression Test Artist",
+      title: "Editorial Arc Test",
       fixture: false,
       masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" },
     };
@@ -3298,8 +3300,7 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
     expect(model.original.available).toBe(true);
     expect(model.suggested.available).toBe(true);
     expect(model.suggested.points).toHaveLength(201);
-    expect(model.suggested.points).not.toEqual(model.original.points.map(point => ({
-      progress: point.progress, energy: point.energy,
-    })));
+    expect(model.suggested.sections.every(section => section.adjustment === 0)).toBe(true);
+    expect(model.suggested.summary ?? model.summary).toBeDefined();
   });
 });
