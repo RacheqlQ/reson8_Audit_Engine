@@ -233,30 +233,57 @@ describe("PDF text normalization regressions", () => {
 describe("Page 8 dual energy contour model", () => {
   it("uses a human-reviewed Phillo ending as the canonical sequence without attributing it to DSP", () => {
     const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna.vocalFeatures.arrangementAnalysis = {
+      status: "PROVISIONAL",
+      sections: [
+        { id: "S1", label: "Intro", role: "Intro", startSeconds: 0, endSeconds: 17.554, confidence: 0.743, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S2", label: "Verse 1", role: "Verse", startSeconds: 17.554, endSeconds: 37.338, confidence: 0.677, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S3", label: "Verse 2", role: "Verse", startSeconds: 37.338, endSeconds: 56.982, confidence: 0.679, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S4", label: "Chorus 1", role: "Chorus", startSeconds: 56.982, endSeconds: 76.208, confidence: 0.820, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S5", label: "Verse 3", role: "Verse", startSeconds: 76.208, endSeconds: 95.434, confidence: 0.673, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S6", label: "Verse 4", role: "Verse", startSeconds: 95.434, endSeconds: 131.425, confidence: 0.674, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S7", label: "Chorus 2", role: "Chorus", startSeconds: 131.425, endSeconds: 159.289, confidence: 0.820, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S8", label: "Final Chorus", role: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, confidence: 0.820, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+        { id: "S9", label: "Verse 5", role: "Verse", startSeconds: 179.397, endSeconds: 192.037, confidence: 0.642, status: "PROVISIONAL", ruleFired: "ENERGY_RECURRENCE_REFERENCE_PRIOR", reason: "Signal-derived provisional role." },
+      ],
+    };
     input.sonicDna.vocalFeatures.arrangementReview = {
       status: "CONFIRMED",
       source: "USER_REVIEW",
       reviewedAt: "2026-12-12T13:45:00.000Z",
-      note: "Terminal section role corrected by human listening review; DSP did not independently establish this role.",
-      sections: [
-        { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397, status: "HUMAN_REVIEWED", provisional: true, ruleFired: "USER_LISTENING_REVIEW", reason: "Role confirmed by human listening review; not independently established by DSP." },
-        { label: "Outro", startSeconds: 179.397, endSeconds: 192.037, status: "HUMAN_REVIEWED", provisional: true, ruleFired: "USER_LISTENING_REVIEW", reason: "Terminal role corrected by human listening review; not independently established by DSP." },
-      ],
+      note: "The terminal section is an outro based on human listening review; DSP did not independently establish this role.",
+      corrections: [{
+        startSeconds: 179.397,
+        endSeconds: 192.037,
+        expectedRole: "Verse",
+        label: "Outro",
+        role: "Outro",
+        reason: "Human listening review corrected the terminal role to Outro; this is not a DSP classification.",
+      }],
     };
 
     const data = adaptReportV2(input);
     const model = reportV2Render.buildPage8EnergyContourModel(input, data);
     const ending = data.structure?.slice(-2) ?? [];
+    const transitions = normalizeTransitions([], normalizeArrangementSections(data.structure ?? []));
 
     expect(ending.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
     expect(ending.map(section => [section.startSeconds, section.endSeconds])).toEqual([
       [159.289, 179.397],
       [179.397, 192.037],
     ]);
-    expect(ending.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+    expect(ending.at(-1)?.status).toBe("HUMAN_REVIEWED");
+    expect(ending.at(-1)?.ruleFired).toBe("USER_LISTENING_REVIEW");
+    expect(String(ending.at(-1)?.reason)).toMatch(/human listening review/i);
     expect(model.suggested.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
     expect(model.suggested.sections.at(-1)?.startSeconds).toBe(179.397);
     expect(model.suggested.sections.at(-1)?.endSeconds).toBe(192.037);
+    expect(transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      status: "HUMAN_REVIEWED",
+      ruleFired: "USER_LISTENING_REVIEW",
+    });
   });
 
   it("builds a visible editorial target arc for the Phillo fixture while retaining its measured contour", () => {
