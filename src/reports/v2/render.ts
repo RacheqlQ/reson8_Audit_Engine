@@ -1575,6 +1575,18 @@ function safeProviderReason(value:unknown):string {
  return "the provider did not return a usable availability result.";
 }
 
+export function buildPlaylistPitchExecutionLine(input:AuditReportInput):string{
+ const discovery=rec(rec(input.evidence).playlistDiscovery);
+ const candidates=[...arr(discovery.targets),...arr(discovery.matches),...arr(discovery.results)]
+  .map(value=>rec(value))
+  .map(item=>({name:str(item.name??item.playlistName??item.title,"").trim(),source:str(item.url??item.sourceUrl??item.source,"").trim()}))
+  .filter(item=>item.name&&item.source);
+ if(candidates.length){
+  return "Research records list these candidate playlists: "+candidates.slice(0,4).map(item=>item.name+" ("+item.source+")").join("; ")+". Confirm current editorial fit, curator/owner, eligibility and submission route before pitching.";
+ }
+ return "No actual playlist target is documented in this audit. The listed archetypes are research directions, not pitch targets; verify the exact playlist name, curator/owner, current fit, eligibility and submission route before outreach.";
+}
+
 export function buildPlaylistProviderStatusLines(input: AuditReportInput): string[] {
  const discovery=rec(rec(input.evidence).playlistDiscovery);
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
@@ -2510,8 +2522,8 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :[]),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
-    paragraph("Pitch execution","After identity and hook review, adapt source-backed artist/title context to this playlist archetype."),
-    list("DSP playlist archetypes to investigate",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
+    paragraph("Pitch execution",buildPlaylistPitchExecutionLine(input)),
+    list("Playlist archetypes to research — not verified targets",arr(promotion.playlistCategories).slice(0,3).map(value=>compact(value,70))),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
