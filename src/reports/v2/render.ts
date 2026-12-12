@@ -958,9 +958,9 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):(humanReviewedEnding?"Earlier role labels remain provisional; terminal ending follows human listening review.":"Displayed role labels remain provisional pending listening review."))
   :"No provisional section blocks were persisted.";
- const targetMethod="Violet terrain is a section-level editorial target built from measured section means. Supported role-specific adjustments move only their corresponding section anchors; where no adjustment is supported, the measured section mean is retained. The curve between anchors is interpolated. It is not a new audio render.";
+ const targetMethod="Violet terrain is a section-level editorial target, not inferred from RMS alone; it is built from measured section means. Supported role-specific adjustments move only their corresponding section anchors; where no adjustment is supported, the measured section mean is retained. The curve between anchors is interpolated. It is not a new audio render.";
  const reviewNote=humanReviewedEnding?" The terminal Final Chorus → Outro role and timing follow human listening review, not independent DSP classification.":"";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. "+(suggestedAvailable?targetMethod:"No violet target is drawn because at least two measured sections, one recognized musical role and a measured master-energy series are required.")+(exactReference?" Role-level priors from an exact artist/title arrangement-library match were available.":" No exact artist/title arrangement-library match was available.")+". Section order and measured boundaries are preserved; no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"Testable editorial review: "+summaryRecommendations.join(" "):"No additional role-specific level change is recommended; the proposed section-level envelope preserves the measured section means.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+reviewNote;
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. "+(suggestedAvailable?targetMethod:"No violet target is drawn because at least two measured sections, one recognized musical role and a measured master-energy series are required.")+(exactReference?" Role-level energy priors from the exact artist/title match in the checked-in arrangement library were available.":" No exact artist/title arrangement-library match was available.")+". Section order and measured boundaries are preserved; no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"Testable editorial review: "+summaryRecommendations.join(" "):"No additional role-specific level change is recommended; the proposed section-level envelope preserves the measured section means.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary+reviewNote;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -979,7 +979,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   suggested:{available:suggestedAvailable,rhythmBasis:beatGridAvailable?"TENTATIVE_BEAT_GRID":"NO_RELIABLE_BEAT_GRID",recommendations,sections:proposedSections.map(section=>({label:section.label,progress:section.progress,energy:section.energy,measuredEnergy:section.measuredEnergy,adjustment:section.adjustment,recommendation:section.recommendation,ruleFired:section.ruleFired,startSeconds:section.startSeconds,endSeconds:section.endSeconds})),points:suggestedPoints},
   summary,
   provenance:originalAvailable
-   ?"Blue contour: measured timestamped relative RMS from the uploaded master, not LUFS. Violet contour: section-level editorial target based on measured section means, with only supported role-specific adjustments; it is not a new audio render."
+   ?"Measured timestamped energy from the uploaded master is normalized relative to this recording; it is not LUFS. Proposed violet contour: section-level editorial target based on measured section means, with only supported role-specific adjustments; it is not a new audio render."
    :"Unavailable: no timestamped measured master-energy series was persisted.",
   transitions
  };
@@ -3256,7 +3256,7 @@ async function yieldRenderTurn(signal?:AbortSignal):Promise<void>{
 
 export async function generateAuditReportV2(source:AuditReportInput,tier:AuditReportTier="sample",signal?:AbortSignal):Promise<Uint8Array>{
  assertRenderActive(signal);
- const reviewedSource=applyReviewedArrangementOverrides(source) as AuditReportInput;
+ const reviewedSource=applyReviewedArrangementOverrides(source) as unknown as AuditReportInput;
  const input:AuditReportInput={...reviewedSource,assessment:sanitizeAssessmentForEvidence(rec(reviewedSource.assessment),rec(reviewedSource.sonicDna),rec(reviewedSource.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
  const reportSections=buildReportSections(input,data,tier);
