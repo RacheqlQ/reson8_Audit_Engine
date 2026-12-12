@@ -2188,12 +2188,12 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 function applyHumanArrangementRoleOverrides(source:Record<string,unknown>,input:AuditReportInput):Record<string,unknown>{
  const review=rec(rec(input.evidence).humanListeningReview);
  if(review.reviewer!=="human_listener")return source;
- const decisionOverrides=arr(review.decisions).map(value=>rec(value))
+ const decisionOverrides:Record<string,unknown>[]=arr(review.decisions).map(value=>rec(value))
   .filter(item=>item.category==="section"&&item.decision==="correct"&&isRecognizedArrangementLabel(str(item.correctedLabel,"")))
   .map(item=>({startSeconds:item.timeSeconds,role:str(item.correctedLabel,""),label:str(item.correctedLabel,""),note:str(item.note,str(review.overallNotes,""))}));
  const explicitOverrides=arr(review.sectionRoleOverrides).map(value=>rec(value))
   .filter(item=>isRecognizedArrangementLabel(str(item.role,""))&&finite(item.startSeconds));
- const overrides=[...decisionOverrides,...explicitOverrides];
+ const overrides:Record<string,unknown>[]=[...decisionOverrides,...explicitOverrides];
  if(!overrides.length)return source;
  const arrangement=rec(source.arrangementAnalysis),canonicalSections=arr(arrangement.sections);
  if(!canonicalSections.length)return source;
@@ -2548,15 +2548,15 @@ export function buildReleaseCampaignLabels(input:AuditReportInput){
 }
 export function buildLoudnessInterpretationLine(input:AuditReportInput):string{
  const audio=rec(input.sonicDna);
- const integrated=finite(audio.loudnessLufs);
- const loudnessRange=finite(audio.loudnessRangeLu);
- const rmsSpread=finite(audio.rmsEnvelopeSpreadDb??audio.dynamicRangeDb);
- const truePeak=finite(audio.truePeakDbfs);
+ const integrated=audio.loudnessLufs;
+ const loudnessRange=audio.loudnessRangeLu;
+ const rmsSpread=audio.rmsEnvelopeSpreadDb??audio.dynamicRangeDb;
+ const truePeak=audio.truePeakDbfs;
  const parts:string[]=[];
- if(integrated!==null)parts.push("Integrated loudness "+integrated.toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
- if(loudnessRange!==null)parts.push("Loudness range "+loudnessRange.toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compression behavior.");
- if(rmsSpread!==null)parts.push("RMS-envelope spread "+rmsSpread.toFixed(2)+" dB is a separate internal signal-level proxy, not a compressor or spectral-balance measurement.");
- if(truePeak!==null)parts.push("True peak "+(truePeak>0?"+":"")+truePeak.toFixed(2)+" dBTP should be checked against the destination's delivery ceiling and codec headroom before release.");
+ if(finite(integrated))parts.push("Integrated loudness "+integrated.toFixed(2)+" LUFS describes whole-programme loudness; it does not measure frequency balance or compressor gain reduction.");
+ if(finite(loudnessRange))parts.push("Loudness range "+loudnessRange.toFixed(2)+" LU describes programme-loudness variation over time; it does not establish frequency balance or compression behavior.");
+ if(finite(rmsSpread))parts.push("RMS-envelope spread "+rmsSpread.toFixed(2)+" dB is a separate internal signal-level proxy, not a compressor or spectral-balance measurement.");
+ if(finite(truePeak))parts.push("True peak "+(truePeak>0?"+":"")+truePeak.toFixed(2)+" dBTP should be checked against the destination's delivery ceiling and codec headroom before release.");
  parts.push("Assess frequency balance separately with spectral review and listening; no compression or frequency-balance verdict is inferred from these loudness figures.");
  return parts.join(" ");
 }
