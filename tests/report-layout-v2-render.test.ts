@@ -1308,6 +1308,20 @@ describe("tempo candidate confidence guard", () => {
     expect(nextStep).toMatch(/confirm the recording identifier and release-version mapping/i);
     expect(swot).toMatch(/Album\/version discrepancy|recording\/release identifiers/i);
   });
+  it("does not describe a single-provider Matched field as corroborated by independent source records", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.sourceProviders = ["apple_music", "id3"];
+    input.evidence.fieldProvenance = {
+      ...input.evidence.fieldProvenance,
+      artist: "apple_music",
+      title: "apple_music",
+    };
+    const rows = reportV2Render.buildIdentityReconciliationRows(input);
+    expect(rows.find(row => row.field === "Artist")?.status).toBe("Matched");
+    expect(rows.find(row => row.field === "Track")?.status).toBe("Matched");
+    const summary = reportV2Render.buildStrengthRiskSummary(input);
+    expect(summary.strengths.join(" ")).not.toMatch(/Field-level catalogue matches.*artist.*track.*corroborated by independent source records/i);
+  });
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
