@@ -13,6 +13,7 @@ import { AUDIO_DECODER_VERSION } from "../audio/decoder.js";
 import type { ExternalResearchResult } from "../providers/research/web-research.js";
 import { DEFAULT_GROQ_MODEL, GROQ_PROMPT_VERSION, type ArAssessment, type ProviderAttemptDiagnostic } from "../providers/groq/client.js";
 import type { AuditReportInput, AuditReportTier } from "../reports/generate-audit-report.js";
+import type { MarketObservation } from "../intelligence/predictive-trend-engine.js";
 import { buildStoredAuditReportInput } from "../reports/report-input-from-storage.js";
 import { ensurePdfReport, isPdf } from "../reports/pdf-output.js";
 import { sha256 } from "../jobs/content-hash.js";
@@ -58,6 +59,7 @@ export interface SupabaseAuditStore {
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
+  saveMarketObservations(jobId: string, observations: readonly MarketObservation[], metadata: { format: "csv" | "json"; sourceLabel: string }): Promise<{ observationCount: number; sampleVersion: number; fullVersion: number }>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
   saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
   saveCatalogMetadata(jobId: string, claimToken: string, metadata: CatalogMetadata, signal?: AbortSignal): Promise<void>;
@@ -470,6 +472,102 @@ export function createSupabaseAuditStore(
         else versions.fullVersion = version;
       }
       return { revision, ...versions };
+    },
+    async saveMarketObservations(jobId, observations, metadata) {
+      const { data: job, error: jobError } = await admin.from("audit_jobs")
+        .select("status").eq("id", jobId).maybeSingle();
+      if (jobError) throw new Error("Unable to read audit job for market observation import");
+      if (!job || job.status !== "completed") {
+        throw new Error("Market observations can be attached only after the audit has completed");
+      }
+      if (!Array.isArray(observations) || observations.length === 0 || observations.length > 5_000) {
+        throw new Error("Market observation import must contain between 1 and 5,000 validated observations");
+      }
+      const previousInput = await readAuditReportPayload(jobId) as Record<string, unknown> | null;
+      if (!previousInput) throw new Error("The completed audit report input is unavailable");
+      const previousObservations = Array.isArray(previousInput.marketObservations)
+        ? previousInput.marketObservations as MarketObservation[]
+        : [];
+      const merged = new Map<string, MarketObservation>();
+      for (const item of previousObservations) {
+        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd].join("\u001f");
+        merged.set(key, item);
+      }
+      for (const item of observations) {
+        const key = [item.pocketId, item.territory, item.city ?? "", item.metric, item.periodStart, item.periodEnd].join("\u001f");
+        merged.set(key, item);
+      }
+      if (merged.size > 10_000) throw new Error("The combined market observation history exceeds the 10,000-row audit limit");
+      const reportInput = {
+        ...previousInput,
+        marketObservations: [...merged.values()],
+      };
+      const importRevision = randomUUID();
+      const submittedAt = new Date().toISOString();
+      const versions: { sampleVersion: number; fullVersion: number } = { sampleVersion: 0, fullVersion: 0 };
+      for (const tier of ["sample", "full"] as const) {
+        const pdf = await ensurePdfReport(reportInput, tier);
+        const digest = await sha256(pdf);
+        const storagePath = `${jobId}/market-observations-${importRevision}/${tier}.pdf`;
+        const { error: uploadError } = await admin.storage.from("audit-reports").upload(
+          storagePath,
+          new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
+          { contentType: "application/pdf", upsert: false },
+        );
+        if (uploadError) throw new Error(`Unable to upload regenerated ${tier} report: ${uploadError.message}`);
+        const { data: latestReport, error: latestError } = await admin.from("audit_reports")
+          .select("version").eq("audit_job_id", jobId).eq("tier", tier)
+          .order("version", { ascending: false }).limit(1).maybeSingle();
+        if (latestError) {
+          await admin.storage.from("audit-reports").remove([storagePath]);
+          throw new Error(`Unable to allocate regenerated ${tier} report version`);
+        }
+        const version = (Number(latestReport?.version) || 0) + 1;
+        const { error: insertError } = await admin.from("audit_reports").insert({
+          audit_job_id: jobId, tier, version, access_status: "available",
+          storage_path: storagePath, sha256: digest, content_type: "application/pdf",
+        });
+        if (insertError) {
+          await admin.storage.from("audit-reports").remove([storagePath]);
+          throw new Error(`Unable to persist regenerated ${tier} report version`);
+        }
+        const { error: eventError } = await admin.from("audit_events").insert({
+          audit_job_id: jobId,
+          event_type: "report_generated",
+          status: "completed",
+          payload: {
+            tier, accessStatus: "available", sha256: digest, marketObservationImport: importRevision,
+            ...(tier === "full" ? {
+              reportInput,
+              isrcCoverage: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.isrcCoverage ?? null,
+              commercialStrategy: (reportInput.marketPlacement as Record<string, unknown> | undefined)?.commercialStrategy ?? null,
+            } : {}),
+          },
+        });
+        if (eventError) throw new Error(`Unable to record regenerated ${tier} report version`);
+        if (tier === "sample") versions.sampleVersion = version;
+        else versions.fullVersion = version;
+      }
+      const { error: importEventError } = await admin.from("audit_events").insert({
+        audit_job_id: jobId,
+        event_type: "market_observations_imported",
+        status: "saved",
+        payload: {
+          importRevision,
+          submittedAt,
+          format: metadata.format,
+          sourceLabel: metadata.sourceLabel,
+          observationCount: observations.length,
+          totalObservationCount: reportInput.marketObservations.length,
+          territories: [...new Set(observations.map((item) => item.territory))].sort(),
+          metrics: [...new Set(observations.map((item) => item.metric))].sort(),
+        },
+      });
+      if (importEventError) throw new Error("Unable to record market observation import provenance");
+      return {
+        observationCount: reportInput.marketObservations.length,
+        ...versions,
+      };
     },
     async saveCatalogMetadata(jobId, claimToken, metadata, signal) {
       const spotifyFailure = metadata.raw?.spotifyEnrichment;
