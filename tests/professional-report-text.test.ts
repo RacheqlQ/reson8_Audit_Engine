@@ -29,6 +29,27 @@ describe("professional report text and metadata coverage", () => {
     expect(reportText).not.toContain("Synthetic report fixture (layout testing only)");
     expect(reportText).toContain("No external metadata sources were checked");
   });
+
+  it("requires field-level independent source values before trusting a global reconciledFields entry", () => {
+    const singleSource = {
+      artist: "Stunixx",
+      evidenceClass: "RECOGNIZED",
+      sourceProviders: ["apple_music", "id3"],
+      fieldProvenance: { artist: "apple_music" },
+      metadataSources: [{ provider: "apple_music", artist: "Stunixx" }],
+      catalogSources: [{ platform: "apple_music", status: "recognized", artist: "Stunixx" }],
+      reconciliation: { reconciledFields: ["artist"] },
+    };
+    expect(metadataFieldStatus(singleSource, "artist")).toBe("Returned by an identification or catalog source");
+    const twoSources = {
+      ...singleSource,
+      metadataSources: [
+        { provider: "apple_music", artist: "Stunixx" },
+        { provider: "id3", artist: "Stunixx" },
+      ],
+    };
+    expect(metadataFieldStatus(twoSources, "artist")).toBe("Matched across independent sources");
+  });
   it("sanitizes raw playlist-provider failures and preserves the required public explanation", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.playlistDiscovery = {
