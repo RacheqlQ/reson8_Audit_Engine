@@ -804,7 +804,8 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
   startSeconds:Math.max(0,Number(section.startSeconds)),
-  endSeconds:Math.min(duration,Number(section.endSeconds))
+  endSeconds:Math.min(duration,Number(section.endSeconds)),
+  humanReviewed:section.humanReviewed===true,
  })).filter(section=>section.endSeconds>section.startSeconds);
  const meanForSection=(section:{startSeconds:number;endSeconds:number})=>{
   const values=normalized.filter(point=>point.timeSeconds>=section.startSeconds&&point.timeSeconds<section.endSeconds).map(point=>point.energy);
@@ -958,8 +959,12 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
+ const humanReviewedLabels=sections.filter(section=>section.humanReviewed).map(section=>section.label);
+ const provisionalNames=sections.filter(section=>!section.humanReviewed).map(section=>section.label);
  const sectionSummary=sections.length
-  ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
+  ?(humanReviewedLabels.length?"Human-reviewed section label(s): "+humanReviewedLabels.join(", ")+". This correction reflects listening review, not an independent DSP classification. ":"")
+   +(provisionalNames.length?"Provisional sections: "+provisionalNames.join(", ")+". ":"")
+   +(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Other role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
  const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain is a separate section-level editorial target, not inferred from RMS alone. It is constructed by interpolating measured section-mean energy across canonical section boundaries; only supported role-based adjustments alter that baseline"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?(summaryRecommendations.length?summaryRecommendations.join(" "):"The editorial target preserves measured section-level balance where no role-specific adjustment is supported."):summaryRecommendations.length?"No violet target is drawn because a valid measured section-level contour could not be established. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy contour can be established from the available section and master-energy evidence.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
