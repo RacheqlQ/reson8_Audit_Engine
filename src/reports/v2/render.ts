@@ -1,7 +1,7 @@
 import { PDFDocument, degrees, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import { buildArNotesDecisionContext, buildArNotesDecisionContextFull, chartsForSection, metadataFieldStatus, metadataFieldSource, reconciledAssessmentItems, type AuditReportInput, type AuditReportTier } from "../generate-audit-report.js";
 import { loadReportFonts } from "../fonts.js";
-import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, drawChartPanel, draw3DSolidBar, draw3DSolidSphere } from "../charts.js";
+import { chartEvidenceIntegrityErrors, chartPanelHeight, chartPanelLayoutErrors, countEvidenceLayers, drawChartPanel, draw3DSolidBar, draw3DSolidSphere } from "../charts.js";
 import { reconcileChartCrossChecks, reconcileChartSeriesAndLabels } from "../chart-reconciliation.js";
 import { adaptReportV2, type ReportV2Data, type TimedPoint } from "./adapters.js";
 import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
@@ -3593,6 +3593,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const evidenceErrors=chartEvidenceIntegrityErrors(panel);
     if(evidenceErrors.length)throw new Error("Report chart evidence integrity failed for "+panel.title+": "+evidenceErrors.join("; "));
     const panelHeight=chartPanelHeight(panel.kind,panel.rows,W-2*M),panelTop=chartCursor;
+    const layoutErrors=chartPanelLayoutErrors(panel.kind??"bars",panel.rows,M,panelTop,panelHeight,W-2*M);
+    if(layoutErrors.length)throw new Error("Report chart layout integrity failed for "+panel.title+": "+layoutErrors.join("; "));
     if(panelTop-panelHeight<76)throw new Error("Evidence charts cannot fit safely on "+spec.title);
     drawChartPanel(page,{...panel,fixture:rec(input.evidence).fixture===true,y:panelTop,width:W-2*M},fonts.regular,fonts.bold);
     chartCursor=panelTop-panelHeight-12;
