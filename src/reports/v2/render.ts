@@ -1841,7 +1841,7 @@ export function buildCommercialStrategyLines(input: AuditReportInput, includeLan
  const artist=rec(strategy.artistMarketPositioning);
  const positioningStatus=str(artist.status,"not_supplied");
  const positioningLabel=positioningStatus==="observed"?"artist-context supplied":positioningStatus==="proposed"?"working hypothesis":"not supplied";
- const positioningStatement=completeCardCopy(str(artist.statement,"Build the artist proposition from story, repertoire, career stage and audience research."),145);
+ const positioningStatement=completeCardCopy(str(artist.statement,""),145);
  const audienceSegments=arr(artist.audienceSegments).map(value=>str(value,"")).filter(Boolean).slice(0,3);
  const audienceLabel=audienceSegments.length
   ?(positioningStatus==="observed"?"artist-context segments: ":"audience hypotheses to validate: ")+audienceSegments.join(", ")
@@ -1880,11 +1880,17 @@ export function buildCommercialStrategyLines(input: AuditReportInput, includeLan
   const status=str(item.status,"awaiting_telemetry");
   return str(item.metric,"KPI")+" ["+(status==="actionable"?"action to complete":status==="verify_source"?"source check":"awaiting telemetry")+"]";
  }).filter(Boolean);
+ const positioningLine=(positioningStatement||audienceSegments.length)
+  ?"Artist proposition ("+positioningLabel+"): "+(positioningStatement||"Build the artist proposition from story, repertoire, career stage and audience research.")+" Audience: "+audienceLabel+"."
+  :"";
+ const territoryAndPositioning=[
+  ...(includePositioningSummary&&positioningLine?[positioningLine]:[]),
+  territoryLine+" "+playlistLine,
+ ].join(" ");
  const lines=[
   "Commercial plan: "+str(strategy.marketVerdict,"PROPOSED")+" · "+lifecycle+" · release date "+releaseDateStatus+" · marketability and campaign performance are not scored without attributable telemetry.",
   ...(includeLaneSummary?[commercialLaneSummary]:[]),
-  ...(includePositioningSummary?["Artist proposition ("+positioningLabel+"): "+positioningStatement+" Audience: "+audienceLabel+"."]:[]),
-  territoryLine+" "+playlistLine,
+  territoryAndPositioning,
   partnerLine,
   "Measurement plan: "+(kpis.join("; ")||"set provider, metric, territory and reporting period before targets")+". No performance result is assumed.",
  ];
@@ -2190,7 +2196,7 @@ export function buildDays6190Plan(input: AuditReportInput): string {
   return "Pre-release launch readiness, anchored to "+anchor+": finalize distributor delivery and metadata; confirm rights, ownership, approved master, artwork, credits and platform delivery specifications; complete eligible DSP/editorial pitch submissions within published deadlines; coordinate approved EPK, creator and short-form assets for release week; document delivery receipts and pitch outcomes; schedule the post-release baseline only after the release is live, and do not invent catalogue availability or performance.";
  }
  const campaignReady=isPostReleaseCampaignReady(input);
- if(!campaignReady)return "Post-release — Days 61–90 — Decision and controlled pilot: close the remaining identity, rights and genre gates; retain the completed human listening record and approve the final excerpt/visual package. If every gate clears, run a limited pilot with up to three source-verified curator or creator targets using the approved EPK and assets; otherwise keep only external activation paused and record the next review date. Complete a formal go/hold decision by day 90. Proposed owner roles: campaign lead (to be assigned), with rights and A&R reviewers named before the decision. Source evidence: distributor/DSP field records, rights and splits documentation, approved master, and dated human listening decisions. Remaining blockers by day 90: list each unresolved field, its owner and the next review date. Deliverables: signed go/hold record, source-linked identity/rights checklist, verified target log, approved hook/visual asset list and dated outreach log. Completion criteria: every target has a documented official route; every asset has approval; no unverified placement or performance claim is reported.";
+ if(!campaignReady)return "Post-release — Days 61–90 — Decision and controlled pilot: close the remaining identity, rights and genre gates; verify supplied ISRC, UPC and release-version metadata against distributor/DSP records, documenting missing fields rather than inferring them; retain the completed human listening record and approve the final excerpt/visual package. If every gate clears, run a limited pilot with up to three source-verified curator or creator targets using the approved EPK and assets; otherwise keep only external activation paused and record the next review date. Complete a formal go/hold decision by day 90. Proposed owner roles: campaign lead (to be assigned), with rights and A&R reviewers named before the decision. Source evidence: distributor/DSP field records, rights and splits documentation, approved master, and dated human listening decisions. Remaining blockers by day 90: list each unresolved field, its owner and the next review date. Deliverables: signed go/hold record, source-linked identity/rights checklist, verified target log, approved hook/visual asset list and dated outreach log. Completion criteria: every target has a documented official route; every asset has approval; no unverified placement or performance claim is reported.";
  const anchor=release.verdict==="DETERMINED"?"the "+release.date+" release":"the release date and recording version supplied by the distributor";
  return "Post-release catalog momentum, anchored to "+anchor+": complete a formal go/hold review with a named owner and next review date; verify metadata including ISRC, UPC, recording version and rights against distributor and DSP records; review the supplied DSP destination and current catalog identity without assuming performance outcomes; refresh the curator and DSP pitch pack, then follow up only with contacts who accepted or requested material; expand approved creator/UGC excerpts and visual treatments around listener-reviewed hook windows; lock artist, title, version, ISRC, UPC, EP-versus-album mapping, rights splits and master ownership against distributor and provider records; complete the day-90 performance review by comparing source-attributed platform reports and campaign activity with the pre-review baseline, documenting unavailable metrics rather than estimating streams, revenue, reach or conversion.";
 }
@@ -2474,8 +2480,6 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&row.status==="Cross-checked");
  const album=rows.find(row=>row.field==="Album");
  const releaseDate=rows.find(row=>row.field==="Release date");
- const recordingCode=rows.find(row=>row.field==="Recording code");
- const releaseCode=rows.find(row=>row.field==="Release code");
  const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
   .find(section=>isHumanReviewedArrangementSection(section)&&String(section.label??"").toLowerCase()==="outro");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
