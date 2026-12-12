@@ -2460,6 +2460,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const recordingCode=rows.find(row=>row.field==="Recording code");
  const releaseCode=rows.find(row=>row.field==="Release code");
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
+ const isSyntheticFixture=evidence.fixture===true||arr(evidence.sources).includes("synthetic_audio_fixture");
  const review=rec(evidence.humanListeningReview);
  const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
   .find(section=>rec(section).reviewSource==="USER_REVIEW"&&String(section.label??"").toLowerCase()==="outro");
@@ -2468,7 +2469,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   .map(value=>str(value,"")).filter(value=>Boolean(value)&&!(/\bUPC\b|audience|territory|commercial performance|marketability/i.test(value))).slice(0,2);
  const strengths:string[]=[];
  if(matchedFields.length>=2)strengths.push("Field-level catalogue matches: "+matchedFields.map(row=>row.field.toLowerCase()).join(", ")+" are corroborated by independent source records.");
- if(hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null))
+ if(!isSyntheticFixture&&hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null))
   strengths.push("The uploaded 3:12 master supports direct signal review and timestamped arrangement listening; measurements remain descriptors, not a quality verdict.");
  if(reviewedOutro)
   strengths.push("Human listening review confirms the ending Final Chorus → Outro; preserve the measured 2:39–3:12 sequence in the production brief.");
@@ -2477,7 +2478,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   risks.push("Album/version discrepancy: "+album.value+"; resolve the EP-versus-album mapping before catalogue pitching.");
  else if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
- if(coverage!==null&&coverage>0&&!arr(review.decisions).some(value=>rec(value).category==="vocal"&&["confirm","correct"].includes(str(rec(value).decision,""))))
+ if(!isSyntheticFixture&&coverage!==null&&coverage>0&&!arr(review.decisions).some(value=>rec(value).category==="vocal"&&["confirm","correct"].includes(str(rec(value).decision,""))))
   risks.push("Full-mix vocal-range activity is detected across "+coverage.toFixed(1)+"% of the master; human-vocal identity and performer count remain unconfirmed.");
  if(recordingCode?.status==="Unavailable"||releaseCode?.status==="Unavailable")
   risks.push("Recording/release identifiers are not supplied; verify ISRC and UPC against distributor and DSP records before catalogue-level pitching.");
