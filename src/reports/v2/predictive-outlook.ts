@@ -149,7 +149,7 @@ function sonicPocketBlock(result: ReturnType<typeof buildPredictiveTrendResult>,
   lines.push(measured.length
     ? "DIRECT AUDIO MEASUREMENTS: " + measured.join("; ") + "."
     : "DIRECT AUDIO MEASUREMENTS: No supported pocket-comparison feature was available from this recording.");
-  lines.push("Genre crossover remains a listening and catalogue-positioning hypothesis; sonic similarity is not evidence of audience demand.");
+  lines.push("Genre crossover remains a listening-led creative reference; sonic similarity is not evidence of audience demand.");
   return lines.join("\n");
 }
 
@@ -186,7 +186,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
 
 function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): string {
   const lines = [
-    "BREAKOUT FORECAST: UNAVAILABLE. No validated forecasting model, calibrated confidence or defensible forecast horizon is configured.",
+    "BREAKOUT FORECAST: UNAVAILABLE. No validated forecasting model, calibrated model confidence or defensible forecast horizon is configured.",
     "Sonic pocket alignment is not a demand signal and must not be presented as proof of popularity, streams, audience size or breakout probability.",
   ];
   if (result.regionalOpportunities.length) {
@@ -210,7 +210,7 @@ function recommendationsBlock(result: ReturnType<typeof buildPredictiveTrendResu
     item.title + ": " + item.recommendation
   );
   const actions = [
-    "ARTIST POSITIONING: retain a clear artist-approved identity; treat any sonic pocket as a working hypothesis until human A&R review and catalogue context agree.",
+    "ARTIST POSITIONING: retain a clear artist-approved identity; treat any sonic pocket as a creative reference until human A&R review and catalogue context agree.",
     "DSP PITCHING: research eligible playlist archetypes and current submission criteria only after recording identity, release timing, rights and genre are supported; no placement, contact or target is asserted.",
     "PRESS KIT: prepare an artist-approved biography, track synopsis, credits, contact details, cleared artwork and verified DSP links; leave unavailable fields blank.",
     "VISUALS / SHORT FORM: develop a rights-cleared performance-led visual direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.",
@@ -238,9 +238,9 @@ export function buildPredictiveOutlookBlocks(input: {
   });
   return [
     {
-      label: "SONIC IDENTITY & POCKET ALIGNMENT",
+      label: "SONIC IDENTITY & POCKET ALIGNMENT · PROVISIONAL",
       value: sonicPocketBlock(result, features),
-      provenance: "DIRECT AUDIO MEASUREMENT · REFERENCE-PROFILE COMPARISON · REGIONAL PROFILE LIBRARY v" + result.schemaVersion,
+      provenance: "DIRECT AUDIO MEASUREMENT · REFERENCE-PROFILE COMPARISON · profile versions " + [...new Set(result.regionalProfileCoverage.map((profile) => profile.profileVersion))].join(", ") + " · engine schema v" + result.schemaVersion,
     },
     {
       label: "REGIONAL MARKET INTELLIGENCE",

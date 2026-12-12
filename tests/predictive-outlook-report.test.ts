@@ -8,7 +8,7 @@ describe("Predictive A&R report integration", () => {
   it("keeps sonic alignment, market momentum and breakout forecasts distinct", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     expect(blocks.map((block) => block.label)).toEqual([
-      "SONIC IDENTITY & POCKET ALIGNMENT",
+      "SONIC IDENTITY & POCKET ALIGNMENT · PROVISIONAL",
       "REGIONAL MARKET INTELLIGENCE",
       "BREAKOUT & OPPORTUNITY OUTLOOK",
       "A&R RECOMMENDATIONS",

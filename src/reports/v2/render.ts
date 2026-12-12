@@ -3408,9 +3408,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      accent:block.label==="REGIONAL MARKET INTELLIGENCE"?C.teal:C.gold,
      provenance:block.provenance,
      compact:true,
-     bodyFontSize:6.1,
-     bodyLineHeight:7.1,
-     bodyGap:1.4
+     bodyFontSize:6.8,
+     bodyLineHeight:7.9,
+     bodyGap:1.7
     });
     y-=height+5;
    }
