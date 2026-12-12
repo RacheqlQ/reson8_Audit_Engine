@@ -3303,7 +3303,7 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
         source: "USER_LISTENING_REVIEW",
         reviewedAt: "2026-12-12",
         sections: [
-          { label: "Verse 2", startSeconds: 120, endSeconds: 159, provisional: true, ...testSectionEvidence },
+          { label: "Verse 2", startSeconds: 120, endSeconds: 159.2888888888889, provisional: true, ...testSectionEvidence },
           { label: "Final Chorus", startSeconds: 159.2888888888889, endSeconds: 179.39736961451248, provisional: true, ...testSectionEvidence },
           { label: "Outro", startSeconds: 179.39736961451248, endSeconds: 192.037, provisional: true, ...testSectionEvidence },
         ],
