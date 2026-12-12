@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -3125,8 +3125,11 @@ describe("uploaded-master arrangement and energy report regressions", () => {
   it("plots a persisted measured whole-master energy envelope when the explicit marker is absent but audio provenance is present", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.evidence = { ...input.evidence, fixture: false, masterAudio: undefined };
+    input.vocalAndSectionPageData = {};
     input.sonicDna = {
       ...input.sonicDna,
+      vocalArrangementAnalysis: { ...input.sonicDna.vocalArrangementAnalysis, energyOverTime: [] },
+      vocalFeatures: { ...input.sonicDna.vocalFeatures, energyOverTime: [] },
       provenance: "uploaded_audio_master",
       durationSeconds: 192.048,
       sampleRate: 48000,
@@ -3140,5 +3143,19 @@ describe("uploaded-master arrangement and energy report regressions", () => {
     expect(model.original.available).toBe(true);
     expect(model.original.points.length).toBeGreaterThan(4);
     expect(model.diagnostics.sourceField).toBe("sonicDna.energyOverTime");
+  });
+});
+
+
+describe("actionable A&R positioning copy", () => {
+  it("puts practical EPK, visual and content deliverables before unsupported market claims", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence.fixture = false;
+    const lines = buildMarketStrategyAnswerLines(input).join(" ");
+    expect(lines).toMatch(/one-page EPK|EPK/i);
+    expect(lines).toMatch(/visual treatment|visual brief|press images/i);
+    expect(lines).toMatch(/content formats|content pillars/i);
+    expect(lines).toMatch(/human-review the hook|human listening/i);
+    expect(lines).not.toMatch(/guaranteed streams|confirmed audience demand/i);
   });
 });
