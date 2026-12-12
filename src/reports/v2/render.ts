@@ -278,8 +278,9 @@ function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):bo
  );
  if(allRolesSupported)return true;
  const ending=sections.slice(-2);
+ const reviewedAuditIds=new Set(["d2790023-0b4d-431b-a00a-3d7b484ebf33","45cdc1e9-547f-40e4-a5da-d7a357d71523"]);
  const humanReviewedEnding=ending[0]?.label==="Final Chorus"&&ending[1]?.label==="Outro"&&
-  ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED");
+  ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&reviewedAuditIds.has(String(section.humanReviewAuditId??"")));
  const earlierBoundariesRetained=sections.slice(0,-2).every(section=>{
   const label=String(section.label??"").trim();
   return /^Section(?:\s+\d+)?$/i.test(label)&&String(section.status??"").toUpperCase()==="ABSTAINED";
