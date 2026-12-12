@@ -69,6 +69,9 @@ describe("Audit History market observation import", () => {
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
       readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
     ]);
+    expect(history).toContain('<details class="detail-market-import">');
+    expect(history).not.toContain('<details class="detail-market-import" open');
+    expect(history).toContain('<summary id="marketImportHeading">');
     expect(history).toContain('id="marketTelemetryFile"');
     expect(history).toContain('id="marketTelemetryFormat"');
     expect(history).toContain('id="marketTelemetrySource"');
