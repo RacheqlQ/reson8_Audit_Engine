@@ -1722,10 +1722,16 @@ export function buildCatalogueAnswerLines(input:AuditReportInput):string[]{
  return line?[readerFacingCopy(sanitizePublicReportLine(line))]:[];
 }
 
+function sanitizeCrossSourceIdentityClaim(value:string,input:AuditReportInput):string{
+ const albumConflict=buildIdentityReconciliationRows(input).some(row=>row.field==="Album"&&["Conflict","Release variant"].includes(row.status));
+ if(!albumConflict)return value;
+ return value.replace(/(?:the )?release date and title (?:are|were|is) (?:matched|confirmed|cross-checked) across Apple Music and ID3(?: metadata)?/i,
+  "Apple Music supplies the release date and track title; the album/version difference remains unresolved, and this report does not establish a field-level Apple Music/ID3 match for those fields");
+}
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
- const strengths=creative.strengths;
+ const strengths=creative.strengths.map(value=>sanitizeCrossSourceIdentityClaim(value,input));
  const weaknesses=creative.risks.length?creative.risks:[
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
