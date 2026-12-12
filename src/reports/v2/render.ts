@@ -2142,7 +2142,8 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
+  const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; earlier role labels remain provisional.":"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -2158,8 +2159,9 @@ function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<R
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
+ const reviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
  const sectionCopy=sections.length
-  ?"Provisional section labels are shown on page 3"
+  ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3":"Provisional section labels are shown on page 3"
   :"No reportable section sequence cleared the evidence threshold on page 3";
  const transitionCopy=transitions.length
   ?"transition cues are shown on page 3"
@@ -2224,7 +2226,9 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const reconciled=supplied.map(check=>{
   if(/(?:proposed section structure|section labels|intro, verse, chorus, bridge and outro)/i.test(check))
    return detectedSections.length
-    ?"Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+"."
+    ?rec(arrangementSource.humanArrangementReview).source==="USER_REVIEW"
+      ?"The ending sequence Final Chorus → Outro reflects a user listening review, not DSP classification. Preserve the reviewed roles and check the transition near 2:59 against the master; confirm the remaining provisional sections by listening: "+detectedSections.slice(0,-2).join(", ")+"."
+      :"Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+"."
     :"No reportable section sequence cleared the evidence threshold; map the arrangement by listening to the full master.";
   if(!keySpecific.test(check))return check;
   if(inserted)return "";
@@ -2492,7 +2496,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
-    paragraph("Production and arrangement guidance",a.productionArrangementGuidance),
+    paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
     paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input),"No reliable structural signal analysis was available."),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
     list("Human listening checks",buildHumanListeningChecks(input))
