@@ -111,8 +111,8 @@ describe("energy-first arrangement analysis", () => {
 
   it("reclassifies a short terminal verse-like block after a repeated high-energy final chorus as a provisional Outro", () => {
     const sections = [
-      { role: "Final Chorus", start: 159.2888888888889, end: 179.39736961451248, relativeEnergy: 0.75, cluster: 1, confidence: 0.82 },
-      { role: "Verse", start: 179.39736961451248, end: 192.0370068027211, relativeEnergy: 0.375, cluster: 0, confidence: 0.641775 },
+      { role: "Final Chorus", start: 159.2888888888889, end: 179.39736961451248, relativeEnergy: 0.75, cluster: 1, confidence: 0.82, status: "PROVISIONAL" },
+      { role: "Verse", start: 179.39736961451248, end: 192.0370068027211, relativeEnergy: 0.375, cluster: 0, confidence: 0.641775, status: "PROVISIONAL" },
     ];
     const result = promoteTerminalOutro(sections, 192.0370068027211, new Map([[0, 4], [1, 3]]));
     expect(result.map(section => section.role)).toEqual(["Final Chorus", "Outro"]);
