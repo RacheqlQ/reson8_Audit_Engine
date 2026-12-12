@@ -1012,7 +1012,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const projectedYMean=projectedY.length?projectedY.reduce((sum,value)=>sum+value,0)/projectedY.length:0;
  const projectedYVariance=projectedY.length?projectedY.reduce((sum,value)=>sum+Math.pow(value-projectedYMean,2),0)/projectedY.length:null;
  const unclassifiedSectionCount=sections.filter(section=>!isRecognizedArrangementLabel(section.label)).length;
- const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
+ const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(normalizedSections);
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):humanReviewedEnding?"Terminal section roles reflect user listening review; remaining role labels are provisional.":"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
@@ -1659,8 +1659,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
    if(hasUsableArrangementSequence(sections)&&recognizedCount){
     const unclassified=sections.length-recognizedCount;
-    const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
-    answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):humanReviewedEnding?"Ending roles Final Chorus and Outro reflect user listening review; other labels remain provisional.":"Section labels remain provisional; confirm by listening.");
+    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
+    const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified. ":unclassified+" blocks remain unclassified. "):"";
+    const reviewNote=humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; other labels remain provisional.":"Section labels remain provisional; confirm by listening.";
+    answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+unclassifiedNote+reviewNote;
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
 
   }
@@ -2213,8 +2215,10 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; earlier role labels remain provisional.":"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
+  const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
+  const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
+  const reviewNote=humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; earlier role labels remain provisional.":"Role labels remain provisional pending listening review.";
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -2230,7 +2234,7 @@ function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<R
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
- const reviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
+ const reviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
  const sectionCopy=sections.length
   ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3":"Provisional section labels are shown on page 3"
   :"No reportable section sequence cleared the evidence threshold on page 3";
@@ -3118,7 +3122,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
 
  // Reserve a fixed two-line notes lane above the register scale. Draw one
  // line per note with a measured font size; do not wrap into the register row.
- const humanReviewedEnding=sections.some(section=>section.status==="HUMAN_REVIEWED");
+ const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
  const humanReviewedCount=sections.filter(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED").length;
  const chartNoteOne=(sections.length
   ? "Sections: "+sections.length+" blocks"+(humanReviewedCount?"; "+humanReviewedCount+" terminal roles human-reviewed; remaining labels provisional.":".")
