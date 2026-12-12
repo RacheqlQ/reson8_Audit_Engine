@@ -1811,7 +1811,8 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   album&&["Conflict","Release variant","Version difference"].includes(album.status)
    ?"Album/version discrepancy remains unresolved ("+album.value+"); verify the distributor's canonical release mapping before pitching."
    :"Confirm distributor album/version mapping before catalogue-level outreach.",
-  "Only the recognized music-platform records listed on page 2 support the current identity; Last.fm community tags are unavailable in this audit, so broad audience or playlist-demand claims are not supported."
+  "Only the recognized music-platform records listed on page 2 support the current identity; Last.fm community tags are unavailable in this audit, so broad audience or playlist-demand claims are not supported.",
+  "No ISRC/UPC is present in the supplied identity records; request distributor identifiers before catalogue matching and curator submissions."
  ];
  const compact=(value:string)=>readerFacingCopy(completeCardCopy(value,145));
  const render=(label:string,prefix:string,items:string[])=>label+": "+(items.length?items.map((item,index)=>prefix+(index+1)+" — "+compact(item)).join(" "):"No evidence-supported item is available.");
@@ -2483,6 +2484,7 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
  const matchedFields=rows.filter(row=>["Artist","Track","Album","Recording code"].includes(row.field)&&row.status==="Cross-checked");
  const album=rows.find(row=>row.field==="Album");
  const releaseDate=rows.find(row=>row.field==="Release date");
+ const recordingCode=rows.find(row=>row.field==="Recording code");
  const reviewedOutro=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)))
   .find(section=>isHumanReviewedArrangementSection(section)&&String(section.label??"").toLowerCase()==="outro");
  const rightsGates=arr(rec(rec(input.marketPlacement).commercialStrategy).catalogueAndRightsGates)
@@ -2497,7 +2499,9 @@ function buildBusinessStrengthRiskItems(input:AuditReportInput):{strengths:strin
   risks.push("Album/version discrepancy: "+album.value+"; resolve the EP-versus-album mapping before catalogue pitching.");
  else if(releaseDate&&["Conflict","Release variant","Version difference"].includes(releaseDate.status))
   risks.push("Release-date discrepancy: "+releaseDate.value+"; confirm the canonical release version before catalogue pitching.");
-  if(rightsGates.length)
+ if(recordingCode&&/unavailable|not supplied|not determined/i.test(recordingCode.status))
+  risks.push("No ISRC or UPC is present in the supplied records; request distributor identifiers before catalogue-level pitching.");
+ if(rightsGates.length)
   risks.push("Rights and delivery readiness: "+completeCardCopy(rightsGates.join(" "),110));
  return {strengths,risks};
 }
