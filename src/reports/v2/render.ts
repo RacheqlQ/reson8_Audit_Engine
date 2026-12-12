@@ -919,7 +919,11 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  // A role-aware section-level target remains useful when the evidence supports
  // preserving the measured balance. It is a separate editorial reference curve,
  // not a claim that any section needs an energy change.
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2;
+ // Require an explicit measurement-method label as well as usable samples.
+  // Unlabelled energy-like values/beat-grid anchors are not sufficient evidence
+  // to draw a proposed contour.
+  const hasMeasuredMasterEnergy=originalAvailable&&sourceMethod.length>0;
+  const suggestedAvailable=hasMeasuredMasterEnergy&&proposedSections.length>=2;
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
