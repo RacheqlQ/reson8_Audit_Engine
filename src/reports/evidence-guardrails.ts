@@ -178,6 +178,10 @@ function stripUnsupportedTechnicalClaims(
  if (typeof value === "string") {
   const sentences = value.split(/(?<=[.!?])\s+(?=[A-Z])/);
   const kept = sentences.flatMap((sentence) => {
+   if (/\b(?:balanced compression|compression across (?:the )?frequency|frequency balance|balanced frequency response)\b/i.test(sentence)
+     && /\b(?:LUFS|loudness range|LRA|spectral centroid|frequency spectrum)\b/i.test(sentence)) {
+    return ["Integrated loudness and loudness range describe programme level and loudness variation; they do not establish frequency balance or prove compression characteristics."];
+   }
    if (suppressLoudnessOptimisation && /\b(?:LUFS|loudness)\b/i.test(sentence)
      && /\b(?:optimis\w*|increas\w*|rais\w*|louder|target level|push the level)\b/i.test(sentence)) return [];
    if (suppressBrightTimbre && /\bbright(?:ness)?\b/i.test(sentence)) return [];
@@ -205,8 +209,10 @@ function hasAlbumConflict(evidence:Record<string,unknown>|null|undefined):boolea
  if(!evidence)return false;
  const reconciliation=evidence.reconciliation;
  if(!reconciliation||typeof reconciliation!=="object"||Array.isArray(reconciliation))return false;
- const conflicts=(reconciliation as Record<string,unknown>).conflicts;
- return Array.isArray(conflicts)&&conflicts.some((entry)=>Boolean(entry&&typeof entry==="object"&&(entry as Record<string,unknown>).field==="album"));
+ const record=reconciliation as Record<string,unknown>;
+ const conflicts=Array.isArray(record.conflicts)?record.conflicts:[];
+ const releaseDifferences=Array.isArray(record.releaseContextDifferences)?record.releaseContextDifferences:[];
+ return [...conflicts,...releaseDifferences].some(entry=>Boolean(entry&&typeof entry==="object"&&(entry as Record<string,unknown>).field==="album"));
 }
 
 function sanitizeAlbumConflictClaims(value:unknown):unknown {
@@ -375,42 +381,115 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
 ): T {
   const reconciliation = evidence?.reconciliation && typeof evidence.reconciliation === "object"
     ? evidence.reconciliation as Record<string, unknown> : {};
+  const fieldSources = reconciliation.fieldSources && typeof reconciliation.fieldSources === "object"
+    ? reconciliation.fieldSources as Record<string, unknown> : {};
+  const fieldSourceValues = reconciliation.fieldSourceValues && typeof reconciliation.fieldSourceValues === "object"
+    ? reconciliation.fieldSourceValues as Record<string, unknown> : {};
   const reconciled = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields.filter((field): field is string => typeof field === "string") : [];
-  const conflicts = Array.isArray(reconciliation.conflicts)
-    ? reconciliation.conflicts.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
+  const conflicts = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ].filter((item): item is Record<string, unknown> => !!item && typeof item === "object");
+  const hasFieldLevelCrossSourceMatch = (field: string): boolean => {
+    const providers = Array.isArray(fieldSources[field])
+      ? (fieldSources[field] as unknown[]).filter((provider): provider is string => typeof provider === "string" && provider.trim())
+      : [];
+    const values = Array.isArray(fieldSourceValues[field])
+      ? (fieldSourceValues[field] as unknown[]).filter((entry): entry is Record<string, unknown> =>
+        Boolean(entry && typeof entry === "object" && !Array.isArray(entry)
+          && typeof (entry as Record<string, unknown>).provider === "string"
+          && typeof (entry as Record<string, unknown>).value === "string"
+          && String((entry as Record<string, unknown>).value).trim()))
+      : [];
+    const valueProviders = values.map(entry => String(entry.provider));
+    const distinctValues = new Set(values.map(entry => String(entry.value).trim().toLowerCase().replace(/\s+/g, " ")));
+    const fieldHasConflict = conflicts.some(item => String(item.field ?? "") === field);
+    return !fieldHasConflict && new Set([...providers, ...valueProviders]).size >= 2
+      && new Set(valueProviders).size >= 2 && distinctValues.size === 1;
+  };
   const required = ["album", "releaseDate", "isrc", "upc", "label"];
   const fullyReconciled = required.every(field => reconciled.includes(field)
+      && hasFieldLevelCrossSourceMatch(field)
       && typeof evidence?.[field] === "string" && (evidence[field] as string).trim().length > 0)
     && !conflicts.some(item => required.includes(String(item.field ?? "")));
   const genreValue = typeof evidence?.genre === "string" ? evidence.genre.trim()
     : Array.isArray(evidence?.genres) ? evidence.genres.filter((item): item is string => typeof item === "string").join(" ").trim() : "";
   const genreReconciled = Boolean(genreValue) && reconciled.includes("genre")
+    && hasFieldLevelCrossSourceMatch("genre")
     && !conflicts.some(item => String(item.field ?? "") === "genre");
+  const identityFieldMatchers: Array<[string, RegExp]> = [
+    ["artist", /\bartist\b/i], ["title", /\b(?:title|track)\b/i],
+    ["album", /\balbum\b/i], ["releaseDate", /\brelease date\b/i],
+    ["isrc", /\bisrc\b/i], ["upc", /\bupc\b/i],
+    ["label", /\blabel\b/i], ["genre", /\bgenre\b/i],
+  ];
+  const namedFieldsIn = (text: string): string[] => identityFieldMatchers
+    .filter(([, pattern]) => pattern.test(text)).map(([field]) => field);
+  const hasAppleMusicId3Pair = (text: string): boolean =>
+    /\bApple Music\b/i.test(text) && /\bID3\b/i.test(text);
+  const hasCrossSourceVerb = (text: string): boolean =>
+    /\b(?:reconciled|matched|confirmed|corroborated)\b/i.test(text);
+  const isUnsupportedCrossSourceClaim = (text: string): boolean => {
+    if (!hasAppleMusicId3Pair(text) || !hasCrossSourceVerb(text)) return false;
+    const namedFields = namedFieldsIn(text);
+    return namedFields.length
+      ? !namedFields.every(hasFieldLevelCrossSourceMatch)
+      : !fullyReconciled;
+  };
+  const safeCrossSourceWording = (text: string): string => {
+    let result = text;
+    if (isUnsupportedCrossSourceClaim(text)) {
+      result = text
+        .replace(/\b(?:confirmed|matched|reconciled|corroborated)(?:\s*\(RECONCILED\))?\s+across\s+Apple Music and ID3(?:\s+metadata)?/gi,
+          "listed by Apple Music; ID3 was checked, but its field-level values are not retained here, so no cross-source match is established")
+        .replace(/\b(?:confirmed|matched|reconciled|corroborated)\s+by\s+Apple Music and ID3 providers/gi,
+          "returned by Apple Music; ID3 was checked, but its field-level value is not retained here, so no cross-source match is established");
+      if (result === text) {
+        return "Apple Music supplied the recorded metadata values; ID3 was checked, but its field-level values are not retained here, so cross-source matches are not established.";
+      }
+    }
+    if (!fullyReconciled) {
+      result = result.replace(/\b(?:a|the)\s+reconciled release\b/gi, "an Apple Music-listed release")
+        .replace(/\breconciled release\b/gi, "Apple Music-listed release");
+    }
+    return result;
+  };
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
-      let result = fullyReconciled ? item : item.replace(
-        /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
-        "Release details remain subject to independent source reconciliation.",
-      );
+      let result = safeCrossSourceWording(item);
+      if (!fullyReconciled) {
+        result = result.replace(
+          /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
+          "Release details remain subject to independent source reconciliation.",
+        );
+      }
       if (!genreReconciled) {
         result = result
           .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
-            "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
+            "Page 2 records genre as a source-returned tag; provider genre tags have not been cross-source reconciled.")
           .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
-            "No platform genre consensus is established while Page 2 records genre as unavailable.");
+            "No cross-platform genre consensus is established by the retained field-level source records.");
       }
       return result;
     }
     if (Array.isArray(item)) return item.map(rewrite);
     if (item && typeof item === "object") {
-      return Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([key, child]) => [key, rewrite(child)]));
+      const source = item as Record<string, unknown>;
+      const claim = typeof source.claim === "string" ? source.claim : "";
+      const claimFields = namedFieldsIn(claim);
+      const fieldClaimUnsupported = claimFields.some(field => !hasFieldLevelCrossSourceMatch(field));
+      const albumVariantClaim = hasAlbumConflict(evidence) && /\balbum\b/i.test(claim);
+      const output = Object.fromEntries(Object.entries(source).map(([key, child]) => [key, rewrite(child)])) as Record<string, unknown>;
+      if (source.label === "RECONCILED" && (isUnsupportedCrossSourceClaim(claim) || fieldClaimUnsupported || albumVariantClaim)) {
+        output.label = "RECOGNIZED";
+      }
+      return output;
     }
     return item;
   };
   return rewrite(value) as T;
 }
-
 
 function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
   if(!sonicDna)return null;
@@ -446,6 +525,32 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
     return result as T;
   }
   return value;
+}
+
+function sanitizeHumanReviewedArrangementClaims<T>(value:T,evidence?:Record<string,unknown>|null):T{
+ const review=evidence?.humanListeningReview&&typeof evidence.humanListeningReview==="object"&&!Array.isArray(evidence.humanListeningReview)
+  ?evidence.humanListeningReview as Record<string,unknown>:{};
+ const decisions=Array.isArray(review.decisions)?review.decisions.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))):[];
+ const accepted=decisions.filter(item=>{
+  const category=String(item.category??"").toLowerCase();
+  const decision=String(item.decision??item.action??"").toLowerCase();
+  return category==="section"&&["confirm","confirmed","correct","corrected","override"].includes(decision);
+ }).sort((a,b)=>Number(a.timeSeconds??0)-Number(b.timeSeconds??0));
+ const ending=accepted.slice(-2).map(item=>String(item.correctedLabel??item.automatedLabel??"").trim());
+ const reviewedFinalChorus=ending.length===2&&/final chorus/i.test(ending[0])&&/^outro$/i.test(ending[1]);
+ if(!reviewedFinalChorus)return value;
+ const rewrite=(item:unknown):unknown=>{
+  if(typeof item==="string"){
+   return item.replace(/Final Chorus\s*(?:→|->|>|then|followed by|to)\s*Verse\s*\d+/gi,
+    "Final Chorus → Outro (human listening review; not independently established by DSP)")
+    .replace(/final chorus\s+(?:is followed by|followed by|then)\s+verse\s*\d+/gi,
+    "Final Chorus → Outro (human listening review; not independently established by DSP)");
+  }
+  if(Array.isArray(item))return item.map(rewrite);
+  if(item&&typeof item==="object")return Object.fromEntries(Object.entries(item as Record<string,unknown>).map(([key,child])=>[key,rewrite(child)]));
+  return item;
+ };
+ return rewrite(value) as T;
 }
 
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
@@ -485,6 +590,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
+  result = sanitizeHumanReviewedArrangementClaims(result, evidence);
   const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
     ?result.humanVocalReview as Record<string,unknown>:{};
   const humanVocalReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";

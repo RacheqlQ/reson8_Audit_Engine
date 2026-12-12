@@ -466,7 +466,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).not.toContain("E minor candidate");
   });
 
-  it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target", () => {
+  it("uses tentative beat-grid anchors for a late first-chorus review without forcing a violet target when measured master energy is unavailable", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna = {
       ...input.sonicDna,
@@ -497,6 +497,46 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
       "Intro", "Verse 1", "Chorus 7", "Verse 2",
     ]);
+  });
+
+  it("builds a distinct editorial contour from measured section balance when no role-specific adjustment is supported", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      durationSeconds: 40,
+      vocalArrangementAnalysis: {},
+      vocalFeatures: {},
+      structure: undefined,
+      sections: undefined,
+    };
+    input.vocalAndSectionPageData = {
+      energyOverTimeMethod: "SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS",
+      energyOverTime: Array.from({ length: 81 }, (_, index) => ({
+        timeSeconds: index * 0.5,
+        value: -30 + 4 * Math.sin(index / 7),
+      })),
+      inferredSections: [
+        { label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
+        { label: "Section 2", startSeconds: 10, endSeconds: 20, provisional: true, ...testSectionEvidence },
+        { label: "Section 3", startSeconds: 20, endSeconds: 30, provisional: true, ...testSectionEvidence },
+        { label: "Outro", startSeconds: 30, endSeconds: 40, provisional: true, ...testSectionEvidence },
+      ],
+      detectedTransitions: [],
+    };
+
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    const baselineInput = structuredClone(input);
+    baselineInput.vocalAndSectionPageData.inferredSections = [];
+    const measuredBaseline = reportV2Render.buildPage8EnergyContourModel(baselineInput).original.points;
+
+    expect(model.original.available).toBe(true);
+    expect(model.original.points).toEqual(measuredBaseline);
+    expect(model.suggested.available).toBe(true);
+    expect(model.suggested.points).toHaveLength(201);
+    expect(model.suggested.points.map(point => point.energy)).not.toEqual(
+      model.original.points.map(point => point.energy),
+    );
+    expect(model.summary).toContain("preserves measured section-level balance");
   });
 
   it("retains an abstained neutral interval in Page 8 so transition coverage matches the section timeline", () => {
@@ -638,6 +678,83 @@ describe("canonical arrangement evidence precedence", () => {
     expect(guidance).not.toContain("Verse 4");
     expect(proposal.segments.map(segment => segment.label)).toEqual(["Section 1", "Section 2"]);
     expect(proposal.summary).not.toContain("Verse 4");
+  });
+
+  it("applies the timestamped human-reviewed outro correction to the shared canonical arrangement and transitions", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const duration = 192.0370068027211;
+    const finalChorusStart = 159.2888888888889;
+    const outroStart = 179.39736961451248;
+    input.sonicDna = { ...input.sonicDna, durationSeconds: duration };
+    const sections = [
+      { label: "Intro", startSeconds: 0, endSeconds: 17.554285714285715 },
+      { label: "Verse 1", startSeconds: 17.554285714285715, endSeconds: 37.33768707482993 },
+      { label: "Verse 2", startSeconds: 37.33768707482993, endSeconds: 56.98176870748299 },
+      { label: "Chorus 1", startSeconds: 56.98176870748299, endSeconds: 76.20789115646258 },
+      { label: "Verse 3", startSeconds: 76.20789115646258, endSeconds: 95.43401360544217 },
+      { label: "Verse 4", startSeconds: 95.43401360544217, endSeconds: 131.4249433106576 },
+      { label: "Chorus 2", startSeconds: 131.4249433106576, endSeconds: finalChorusStart },
+      { label: "Final Chorus", startSeconds: finalChorusStart, endSeconds: outroStart },
+      { label: "Verse 5", startSeconds: outroStart, endSeconds: duration },
+    ].map((section, index) => ({ ...section, index: index + 1, provisional: true, ...testSectionEvidence }));
+    input.vocalAndSectionPageData = {
+      arrangementAnalysis: { sections, transitions: [] },
+      inferredSections: sections,
+      detectedTransitions: [],
+    };
+    input.evidence = {
+      ...input.evidence,
+      humanListeningReview: {
+        reviewer: "human_listener",
+        overallNotes: "Listening review confirms the final chorus resolves into an outro.",
+        decisions: [
+          {
+            timeSeconds: finalChorusStart,
+            category: "section",
+            decision: "confirm",
+            automatedLabel: "Final Chorus",
+            correctedLabel: "Final Chorus",
+            note: "Listening review confirms the final chorus occupies the 2:39–2:59 interval.",
+          },
+          {
+            timeSeconds: outroStart,
+            category: "section",
+            decision: "correct",
+            automatedLabel: "Verse 5",
+            correctedLabel: "Outro",
+            note: "The final section is an outro, not another verse.",
+          },
+        ],
+      },
+    };
+
+    const adapted = adaptReportV2(input);
+    const model = reportV2Render.buildPage8EnergyContourModel(input);
+    const finalSections = adapted.structure?.slice(-2) ?? [];
+
+    expect(finalSections.map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(finalSections[0]).toMatchObject({ startSeconds: finalChorusStart, endSeconds: outroStart, humanReviewed: true, labelProvenance: "HUMAN_LISTENING_REVIEW" });
+    expect(finalSections[1]).toMatchObject({
+      startSeconds: outroStart,
+      endSeconds: duration,
+      humanReviewed: true,
+      labelProvenance: "HUMAN_LISTENING_REVIEW",
+    });
+    expect(buildArrangementGuidanceSummary(input)).toContain("Final Chorus, Outro");
+    expect(model.suggested.sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(model.suggested.sections.slice(-2).every(section => section.humanReviewed)).toBe(true);
+    expect(model.summary).toMatch(/human listening review/i);
+    expect(model.transitions.transitions.at(-1)).toMatchObject({
+      timestampSeconds: outroStart,
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+    });
+    const reviewLines=reportV2Render.buildHumanListeningReviewLines(input).join(" ");
+    expect(reviewLines).toContain("Human review @ 02:39 - section: confirm (Final Chorus)");
+    expect(reviewLines).toContain("Human review @ 02:59 - section: correct (Outro)");
+    const listeningChecks=reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(listeningChecks).toContain("Human listening review confirms the ending label(s): Final Chorus, Outro");
+    expect(listeningChecks).not.toContain("Confirm, revise or reject these section labels");
   });
 });
 
@@ -1340,6 +1457,28 @@ describe("DSP playlist matrix evidence provenance", () => {
   });
 });
 
+describe("execution timeline chart phases", () => {
+  it("uses three distinct evidence-gated phases in the execution timeline chart", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.evidence = {
+      ...input.evidence,
+      dspLink: "https://open.spotify.com/track/phillo",
+      releaseDate: "2025-08-24",
+      rightsClearance: null,
+      rightsStatus: "PENDING",
+    };
+    const timeline = chartsForSection(input, "30 / 60 / 90-day execution plan")[0];
+    expect(timeline?.rows).toHaveLength(3);
+    expect(timeline?.rows?.[0]?.label).toBe("Days 1–30 · Identity and rights");
+    expect(timeline?.rows?.[0]?.value).toMatch(/source-linked metadata log.*rights\/ownership checklist/i);
+    expect(timeline?.rows?.[1]?.label).toBe("Days 31–60 · Research and assets");
+    expect(timeline?.rows?.[1]?.value).toMatch(/five named playlist\/press targets/i);
+    expect(timeline?.rows?.[2]?.label).toBe("Days 61–90 · Go/no-go and follow-up");
+    expect(timeline?.rows?.[2]?.value).toMatch(/signed a go\/no-go decision/i);
+    expect(timeline?.rows?.[2]?.value).toMatch(/do not estimate streams, reach or revenue/i);
+  });
+});
+
 describe("canonical arrangement labels in the report adapter", () => {
   it("uses chronological Verse occurrence numbers and preserves supplied Chorus labels", () => {
     const input = structuredClone(fullAudioFixture) as any;
@@ -2013,6 +2152,29 @@ describe("v2 report structure and release framing regressions", () => {
     expect(full).not.toContain("Tempo and energy spectrum");
   });
 
+  it("gives each post-release phase a distinct objective and deliverable", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.releaseDate = "2025-08-24";
+    input.evidence.dspLink = "https://open.spotify.com/track/lifecycle-fixture";
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"],
+      releaseContextDifferences: [{ field: "album", values: ["EP", "Album"] }],
+    };
+    input.generatedAt = "2026-11-21T00:00:00.000Z";
+    const day30 = reportV2Render.buildDays30Plan(input);
+    const day60 = buildDays3160Plan(input);
+    const day90 = reportV2Render.buildDays6190Plan(input);
+    expect(day30).toMatch(/Days 1–30.*identity and rights closure/i);
+    expect(day30).toMatch(/source-linked metadata log.*rights\/ownership checklist.*owner register/i);
+    expect(day60).toMatch(/Days 31–60.*research and asset preparation/i);
+    expect(day60).toMatch(/five named playlist\/press targets/i);
+    expect(day60).not.toMatch(/submit.*while.*gate remains open/i);
+    expect(day90).toMatch(/Days 61–90.*go\/no-go and evidence review/i);
+    expect(day90).toMatch(/signed go\/no-go record/i);
+    expect(new Set([day30, day60, day90]).size).toBe(3);
+  });
+
   it("always supplies a post-release Days 61-90 plan when the assessment omits it", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
@@ -2021,14 +2183,12 @@ describe("v2 report structure and release framing regressions", () => {
     input.generatedAt = "2026-11-21T00:00:00.000Z";
     input.assessment.executionPlan = { days30: "Review", days60: "Re-activate", days90: "" };
     const plan = reportV2Render.buildDays6190Plan(input);
-    expect(plan).toMatch(/post-release/i);
-    expect(plan).toMatch(/curator|playlist/i);
-    expect(plan).toMatch(/creator|UGC/i);
-    expect(plan).toMatch(/ISRC|UPC|metadata/i);
-    expect(plan).toMatch(/go\/hold decision.*owner.*source evidence.*remaining blockers by day 90/i);
-    expect(plan).toMatch(/do not report campaign outcomes before approval/i);
-    expect(plan).not.toMatch(/performance review|compare.*baseline/i);
-    expect(plan).not.toMatch(/not supplied/i);
+    expect(plan).toMatch(/post-release days 61–90/i);
+    expect(plan).toMatch(/go\/no-go and evidence review/i);
+    expect(plan).toMatch(/signed go\/no-go record/i);
+    expect(plan).toMatch(/final metadata\/rights pack.*outreach log.*source-attributed review/i);
+    expect(plan).toMatch(/do not estimate streams, reach or revenue/i);
+    expect(plan).not.toMatch(/repeat.*hold condition/i);
   });
 
   it("marks a source-attributed valid release date as determined and post-release", () => {
@@ -2166,10 +2326,10 @@ describe("post-release campaign framing", () => {
     const labels = reportV2Render.buildReleaseCampaignLabels(input);
     expect(labels.preRelease).toMatch(/historical; already passed/i);
     expect(labels.releaseWindow).toMatch(/historical; already passed/i);
-    expect(labels.postRelease).toMatch(/post-release growth/i);
-    expect(labels.first30).toMatch(/post-release/i);
-    expect(labels.days3160).toMatch(/post-release/i);
-    expect(labels.days6190).toMatch(/post-release/i);
+    expect(labels.postRelease).toMatch(/post-release readiness.*identity and rights review required/i);
+    expect(labels.first30).toMatch(/days 1–30.*identity and rights closure/i);
+    expect(labels.days3160).toMatch(/days 31–60.*research and asset preparation/i);
+    expect(labels.days6190).toMatch(/days 61–90.*go\/no-go and evidence review/i);
   });
 });
 
@@ -2929,12 +3089,63 @@ describe("cover and identity-source consistency regressions", () => {
         fieldProvenance: { album: "apple_music" },
         reconciliation: {
           conflicts: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+          fieldSources: { album: ["apple_music", "id3"] },
+          fieldSourceValues: {
+            album: [
+              { provider: "apple_music", value: "Hole-Hearted - EP" },
+              { provider: "id3", value: "Hole-Hearted" },
+            ],
+          },
         },
       },
       sonicDna: {},
     } as any;
-    expect(buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.source)
-      .toBe("Multiple sources checked");
+    const albumRow = buildIdentityReconciliationRows(input).find(row => row.field === "Album");
+    expect(albumRow?.source).toBe("Apple Music + Audio file tags");
+    expect(albumRow?.value).toBe("Apple Music: Hole-Hearted - EP; Audio file tags: Hole-Hearted");
+  });
+
+  it("does not label Apple Music-only title and artist fields as cross-source matched", () => {
+    const input = {
+      evidence: {
+        artist: "Stunixx",
+        title: "Phillo",
+        album: "Hole-Hearted - EP",
+        releaseDate: "2025-08-24",
+        metadataSourcesChecked: ["apple_music", "id3"],
+        sourceProviders: ["apple_music", "id3"],
+        fieldProvenance: { artist: "apple_music", title: "apple_music", album: "apple_music", releaseDate: "apple_music" },
+        reconciliation: {
+          reconciledFields: ["title", "artist", "releaseDate"],
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    const rows = buildIdentityReconciliationRows(input);
+    expect(rows.find(row => row.field === "Artist")?.status).toBe("Source-returned");
+    expect(rows.find(row => row.field === "Track")?.status).toBe("Source-returned");
+    expect(rows.find(row => row.field === "Release date")?.status).toBe("DETERMINED");
+    expect(rows.find(row => row.field === "Album")?.status).toBe("Release variant");
+  });
+
+  it("shows an ID3-reported album variant without pretending the raw ID3 field value was retained", () => {
+    const input = {
+      evidence: {
+        album: "Hole-Hearted - EP",
+        metadataSourcesChecked: ["apple_music", "id3"],
+        sourceProviders: ["apple_music", "id3"],
+        fieldProvenance: { album: "apple_music" },
+        reconciliation: {
+          releaseContextDifferences: [{ field: "album", values: ["Hole-Hearted - EP", "Hole-Hearted"] }],
+        },
+      },
+      sonicDna: {},
+    } as any;
+    const albumRow = buildIdentityReconciliationRows(input).find(row => row.field === "Album");
+    expect(albumRow?.status).toBe("Release variant");
+    expect(albumRow?.source).toBe("Apple Music + ID3 (variant reported)");
+    expect(albumRow?.value).toBe("Apple Music: Hole-Hearted - EP; ID3-reported: Hole-Hearted (raw tag not retained)");
   });
 });
 

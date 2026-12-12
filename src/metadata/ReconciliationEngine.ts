@@ -1,6 +1,8 @@
 import {
   MetadataEngine,
   type MetadataEngineInput,
+  type MetadataIdentityField,
+  type MetadataProvider,
   type TrackIdentity,
 } from "./MetadataEngine.js";
 
@@ -13,6 +15,10 @@ export interface MetadataConflict {
 
 export interface MetadataReconciliation {
   status: ReconciliationStatus;
+  /** Every valid provider claim retained by field, including conflicting release-edition values. */
+  fieldSources: Readonly<Partial<Record<MetadataIdentityField, readonly MetadataProvider[]>>>;
+  /** Original field values paired with the provider that supplied each value. */
+  fieldSourceValues: Readonly<Partial<Record<MetadataIdentityField, readonly { readonly provider: MetadataProvider; readonly value: string }[]>>>;
   identity: TrackIdentity;
   /** All matching provider fields, retained for compatibility. */
   reconciledFields: readonly string[];
@@ -88,19 +94,22 @@ export function reconcileMetadata(
   const releaseContextFields: Array<"album" | "upc" | "label" | "releaseDate"> = [];
   const conflicts: MetadataConflict[] = [];
   const releaseContextDifferences: MetadataConflict[] = [];
+  const fieldSources: Partial<Record<MetadataIdentityField, readonly MetadataProvider[]>> = {};
+  const fieldSourceValues: Partial<Record<MetadataIdentityField, readonly { readonly provider: MetadataProvider; readonly value: string }[]>> = {};
 
   for (const field of FIELDS) {
     const claims = PROVIDERS
-      .map((provider) => ({
-        provider,
-        value: normalizeForComparison(
-          field,
-          providerMetadata(input, provider)?.[field],
-        ),
-      }))
-      .filter((claim): claim is { provider: typeof PROVIDERS[number]; value: string } =>
-        Boolean(claim.value),
+      .map((provider) => {
+        const original = clean(providerMetadata(input, provider)?.[field]);
+        return { provider, original, value: normalizeForComparison(field, original) };
+      })
+      .filter((claim): claim is { provider: MetadataProvider; original: string; value: string } =>
+        Boolean(claim.original) && Boolean(claim.value),
       );
+    fieldSources[field] = Object.freeze(claims.map(claim => claim.provider));
+    fieldSourceValues[field] = Object.freeze(claims.map(claim => Object.freeze({
+      provider: claim.provider, value: claim.original,
+    })));
 
     const uniqueValues = [...new Set(claims.map((claim) => claim.value))];
 
@@ -110,8 +119,7 @@ export function reconcileMetadata(
         values: claims
           .filter((claim, index) => claims.findIndex((other) => other.value === claim.value) === index)
           .map((claim) => {
-            const original = providerMetadata(input, claim.provider)?.[field];
-            return clean(original) ?? claim.value;
+            return claim.original;
           })
           .filter((value): value is string => Boolean(value)),
       };
@@ -136,6 +144,8 @@ export function reconcileMetadata(
 
   return Object.freeze({
     status,
+    fieldSources: Object.freeze(fieldSources),
+    fieldSourceValues: Object.freeze(fieldSourceValues),
     identity,
     reconciledFields: Object.freeze(reconciledFields),
     reconciledRecordingFields: Object.freeze(reconciledRecordingFields),

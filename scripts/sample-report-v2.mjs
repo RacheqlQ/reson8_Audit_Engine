@@ -22,6 +22,7 @@ function attachFixtureEvidence(input){
  const vocal=structuredClone(input.vocalAndSectionPageData??input.sonicDna?.vocalArrangementAnalysis??{});
  const cues={stem:0,f0:.82,formant:.79,syllabic:.68,consonant:.3,stereo:.7,instrumentCounterEvidence:.12};
  vocal.analysisMode="MIXED_MASTER_ONLY";vocal.vocalConfidenceStatus="PROVISIONAL";
+ vocal.energyOverTimeMethod=vocal.energyOverTimeMethod??"SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS";
  vocal.frameCueContributions=vocal.frameCueContributions?.length?vocal.frameCueContributions:[{startSeconds:0,endSeconds:.5,verdict:"vocal_like",activeFamilies:["f0","formant"],cues}];
  vocal.vocalActivityIntervals=(vocal.vocalActivityIntervals??[]).map((item,index)=>({...item,cueContributions:item.cueContributions??cues,ruleFired:item.ruleFired??"FIXTURE_VOCAL_CUE_EVIDENCE_"+(index+1)}));
  vocal.inferredSections=(vocal.inferredSections??[]).map((item,index)=>({...item,ruleFired:item.ruleFired??"FIXTURE_SECTION_EVIDENCE_"+(index+1),confidence:item.confidence??.6,status:item.status??"PROVISIONAL",reason:item.reason??"Synthetic fixture evidence only."}));
@@ -33,6 +34,66 @@ function attachFixtureEvidence(input){
  return input;
 }
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
+phillo.sonicDna={...phillo.sonicDna,vocalFeatures:{...phillo.sonicDna.vocalFeatures,energyOverTimeMethod:"SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"}};
+phillo.evidence={
+ ...phillo.evidence,
+ artist:"Stunixx",
+ title:"Phillo",
+ album:"Hole-Hearted - EP",
+ releaseDate:"2025-08-24",
+ genre:"Afro Soul",
+ isrc:null,
+ upc:null,
+ sourceCombination:"master_and_dsp",
+ metadataSourcesChecked:["apple_music","id3"],
+ sourceProviders:["apple_music","id3"],
+ fieldProvenance:{artist:"apple_music",title:"apple_music",album:"apple_music",releaseDate:"apple_music",genre:"apple_music"},
+ catalogSources:[{
+  platform:"apple_music",
+  status:"recognized",
+  reason:"Provider returned track metadata.",
+  catalogId:"1834560222",
+  canonicalUrl:"https://music.apple.com/ng/album/phillo/1834560217?i=1834560222"
+ }],
+ reconciliation:{
+  ...(phillo.evidence?.reconciliation??{}),
+  reconciledFields:["title","artist","releaseDate"],
+  releaseContextDifferences:[{field:"album",values:["Hole-Hearted - EP","Hole-Hearted"]}],
+  identity:{...(phillo.evidence?.reconciliation?.identity??{}),sourceProviders:["apple_music","id3"]}
+ }
+};
+// Preserve the stored Phillo section boundaries and apply only the user's
+// timestamped human correction to the final role (Verse 5 -> Outro).
+const philloDuration=192.0370068027211;
+const philloFinalChorusStart=159.2888888888889;
+const philloOutroStart=179.39736961451248;
+const philloStoredSections=[
+  {label:"Intro",startSeconds:0,endSeconds:17.554285714285715},
+  {label:"Verse 1",startSeconds:17.554285714285715,endSeconds:37.33768707482993},
+  {label:"Verse 2",startSeconds:37.33768707482993,endSeconds:56.98176870748299},
+  {label:"Chorus 1",startSeconds:56.98176870748299,endSeconds:76.20789115646258},
+  {label:"Verse 3",startSeconds:76.20789115646258,endSeconds:95.43401360544217},
+  {label:"Verse 4",startSeconds:95.43401360544217,endSeconds:131.4249433106576},
+  {label:"Chorus 2",startSeconds:131.4249433106576,endSeconds:philloFinalChorusStart},
+  {label:"Final Chorus",startSeconds:philloFinalChorusStart,endSeconds:philloOutroStart},
+  {label:"Verse 5",startSeconds:philloOutroStart,endSeconds:philloDuration},
+].map((section,index)=>({...section,index:index+1,provisional:true,confidence:.72,status:"PROVISIONAL",ruleFired:"PERSISTED_REPORT_SECTION_MAP",reason:"Persisted Phillo report section boundary; role remains provisional pending human listening review."}));
+const philloArrangement={status:"INFERRED_PROVISIONAL",sections:philloStoredSections,transitions:[]};
+phillo.vocalAndSectionPageData={...phillo.vocalAndSectionPageData,arrangementAnalysis:philloArrangement};
+phillo.sonicDna={...phillo.sonicDna,vocalArrangementAnalysis:{...phillo.sonicDna.vocalArrangementAnalysis,arrangementAnalysis:philloArrangement}};
+phillo.evidence={...phillo.evidence,humanListeningReview:{
+  reviewer:"human_listener",
+  overallNotes:"Human listening review confirms the final chorus resolves into an outro.",
+  decisions:[
+    {timeSeconds:philloFinalChorusStart,category:"section",decision:"confirm",automatedLabel:"Final Chorus",correctedLabel:"Final Chorus",note:"Listening review confirms the final chorus occupies 2:39–2:59."},
+    {timeSeconds:philloOutroStart,category:"section",decision:"correct",automatedLabel:"Verse 5",correctedLabel:"Outro",note:"The final section is an outro, not another verse."},
+  ],
+}};
+const philloPage8Model=buildPage8EnergyContourModel(phillo);
+if(!philloPage8Model.original.available||!philloPage8Model.suggested.available||philloPage8Model.suggested.points.length!==201)throw new Error("Phillo Page 8 must produce both the measured master contour and the proposed editorial contour.");
+if(philloPage8Model.suggested.sections.slice(-2).map(section=>section.label).join("|")!=="Final Chorus|Outro")throw new Error("Phillo Page 8 proposed contour must use the human-reviewed Final Chorus -> Outro ending.");
+const philloArcDivergence=Math.max(...philloPage8Model.suggested.points.map((point,index)=>Math.abs(point.energy-philloPage8Model.original.points[Math.round(index*(philloPage8Model.original.points.length-1)/200)]!.energy)));
+if(philloArcDivergence<0.02)throw new Error("Phillo Page 8 proposed contour is not visibly distinct from the measured master contour.");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
@@ -83,7 +144,8 @@ for(const [name,input,expected] of [
  ["v2-complete-synthetic-fixture",complete,6],
  ["v2-minimal-audio-only",minimal,6],
 ]){
- const bytes=await generateAuditReportV2({...input,generatedAt:"2026-11-29T00:00:00.000Z"});
+ const generatedAt=name==="v2-phillo-stunixx-reference"?"2026-12-12T13:42:00.000Z":"2026-11-29T00:00:00.000Z";
+ const bytes=await generateAuditReportV2({...input,generatedAt});
 
  const pdf=await PDFDocument.load(bytes);
  if(pdf.getPageCount()!==expected)throw new Error(name+" expected "+expected+" pages; got "+pdf.getPageCount());
@@ -103,13 +165,17 @@ const philloSampleText=execFileSync("pdftotext",["-layout",philloSampleFile.path
 const philloSamplePages=philloSampleText.split("\f").filter(page=>page.trim().length>0);
 if(philloSamplePages.length!==6)throw new Error("Phillo Sample PDF expected 6 pages; got "+philloSamplePages.length);
 const samplePage1=philloSamplePages[0]??"",samplePage2=philloSamplePages[1]??"",samplePage3=philloSamplePages[2]??"",samplePage4=philloSamplePages[3]??"",samplePage5=philloSamplePages[4]??"",samplePage6=philloSamplePages[5]??"";
-if(!samplePage1.includes("Audit Date: 2026-11-29")||!samplePage1.includes("Release Date: Release date pending")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover must show its audit date, explicitly unreconciled release date and signed -11.4 LUFS measurement.");
+if(!samplePage1.includes("Audit Date: 2026-12-12")||!samplePage1.includes("Release Date: 2025-08-24")||!/-\s*11\.4 LUFS/.test(samplePage1))throw new Error("Phillo Sample cover must show its audit date, explicitly unreconciled release date and signed -11.4 LUFS measurement.");
 if(!samplePage2.includes("MUSIC PLATFORM COVERAGE")||!samplePage2.includes("Recognized")||!samplePage2.includes("Apple Music")||!samplePage2.includes("Unchecked / pending"))throw new Error("Phillo Sample page 2 must show the platform coverage breakdown.");
+if(!/Apple Music \+ ID3 \(variant reported\)/.test(samplePage2)||!/ID3-reported:\s*Hole-Hearted\s*\(raw tag not retained\)/.test(samplePage2)||!/ID3 tags were checked,\s*but field-level ID3 values are not retained/.test(samplePage2))throw new Error("Phillo Sample page 2 must disclose the album variant and missing raw ID3 field values.");
 if(/\?/.test(philloSampleText)||/\w\.\.\.\w/.test(philloSampleText))throw new Error("Phillo Sample contains an unsupported-glyph fallback or mid-word ellipsis.");
 if(!samplePage3.includes("CIRCLE OF FIFTHS")||!samplePage3.includes("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY"))throw new Error("Phillo Sample page 3 is missing the Circle of Fifths or vocal/arrangement timeline chart.");
 if(/Measured mixed-master RMS masked by inferred activity|DEPTH|WD Energy/i.test(samplePage3))throw new Error("Phillo Sample page 3 contains a legacy proxy caption or placeholder axis label.");
 if(/BPM\s+CANDIDATE\s+CANDIDATE/i.test(samplePage3)||/Provider responses:\s*Apple Music:\s*recognized,\s*Apple Music/i.test(samplePage2))throw new Error("Phillo Sample contains duplicated tempo-candidate or provider-response labels.");
 if(!samplePage6.includes("LANE CONSTELLATION")||!samplePage5.includes("STRENGTHS VERSUS RISKS"))throw new Error("Phillo Sample release-strategy page 6 or A&R page 5 is missing its required content.");
+if(!samplePage4.includes("POSITIONING HYPOTHESIS")||!samplePage4.includes("AUDIENCE HYPOTHESES (NOT ANALYTICS)"))throw new Error("Phillo Sample page 4 must distinguish positioning from audience hypotheses.");
+if(!samplePage5.includes("S1")||!samplePage5.includes("S2")||!samplePage5.includes("W1")||!samplePage5.includes("O1")||!samplePage5.includes("T1"))throw new Error("Phillo Sample page 5 SWOT must show itemized counts.");
+if(!samplePage6.includes("Proposed owners")||!samplePage6.includes("Pre-activation deliverables")||!samplePage6.includes("YouTube roles")||!samplePage6.includes("YouTube Studio")||!samplePage6.includes("YouTube for Artists"))throw new Error("Phillo Sample page 6 must identify owners, deliverables and YouTube platform roles.");
 if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(samplePage3)||/^\s*TEMPO(?:\s*[·-]\s*CONFIRMED)?\s*$/mi.test(samplePage3)||/^\s*SONG KEY(?:\s*[·-]\s*CONFIRMED)?\s*$/mi.test(samplePage3)||/LOUDNESS \/ SIGNAL/i.test(samplePage3))throw new Error("Phillo Sample page 3 contains broken timeline labels or a restored metric card.");
 if(!["Afro Soul","Afro-R&B","Highlife","R&B"].every(lane=>samplePage6.includes(lane)))throw new Error("Phillo Sample page 6 is missing a proposed lane label.");
 if(/\w\.\.\.\w/.test([samplePage4,samplePage5,samplePage6].join(" "))||/Not supplied|a a solid|median of 0\.(?:\s|$)/i.test(samplePage5))throw new Error("Phillo Sample contains truncated copy, duplicate articles or placeholder priorities.");
@@ -124,7 +190,7 @@ const humanNatureSamplePage3=(humanNatureSamplePages[2]??"").replace(/\s+/g," ")
 if(/\uFFFD/.test(humanNatureSampleText)||/\w\.\.\.\w/.test(humanNatureSampleText))throw new Error("Human Nature Sample contains unsupported glyphs or mid-word ellipses.");
 if(!/SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY/i.test(humanNatureSamplePage3)||!/VOCAL-RANGE ACTIVITY DETECTED/i.test(humanNatureSamplePage3)||/HUMAN VOCALS DETECTED.*REVIEW CONFIRMED/i.test(humanNatureSamplePage3)||!humanNatureSamplePage3.includes("78.4%"))throw new Error("Human Nature Sample page 3 must retain provisional vocal-band activity without claiming a human review.");
 if(!humanNatureSamplePage6.includes("LANE CONSTELLATION"))throw new Error("Human Nature Sample page 6 is missing the Lane Constellation chart.");
-const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-11-29T00:00:00.000Z"},"full");
+const philloFullBytes=await generateAuditReportV2({...phillo,generatedAt:"2026-12-12T13:42:00.000Z"},"full");
 const philloFullPdf=await PDFDocument.load(philloFullBytes);
 if(philloFullPdf.getPageCount()!==11)throw new Error("v2-phillo-stunixx-full expected 11 pages (6 core + 5 narrative; A&R Notes page disabled); got "+philloFullPdf.getPageCount());
 const philloFullFile=new URL("v2-phillo-stunixx-full.pdf",out);
@@ -208,9 +274,10 @@ if(/Intro\s*\?\s*Verse 1|Final chor\s+Final chorus|Intra\/Outro/i.test(page3))th
 if(/Feature perturbation agreement|NOT CALCULATED/i.test(page3))throw new Error("Page 3 must not expose internal perturbation diagnostics.");
 if(/FIXTURE SECTION BOUNDARY|NO_RULE_MET|NO RULE MET/i.test(page3))throw new Error("Page 3 must not expose internal section-rule diagnostics.");
 if(!page3.includes("Vocal-range activity is measured from the full mix"))throw new Error("Page 3 must explain that full-mix vocal-range activity can include instruments.");
-const expectedSections=normalizeArrangementSections(phillo.vocalAndSectionPageData.inferredSections);
-const reportableSections=getReportableArrangementSequence(phillo.vocalAndSectionPageData.inferredSections);
 const canonicalArrangement=phillo.vocalAndSectionPageData.arrangementAnalysis??phillo.sonicDna?.vocalArrangementAnalysis?.arrangementAnalysis;
+const reportableArrangementSource=canonicalArrangement?.sections?.length?canonicalArrangement.sections:phillo.vocalAndSectionPageData.inferredSections;
+const expectedSections=normalizeArrangementSections(reportableArrangementSource);
+const reportableSections=getReportableArrangementSequence(reportableArrangementSource);
 const canonicalVocalSummary=canonicalArrangement?.vocalSummary;
 const hasCanonicalBandProxy=typeof canonicalArrangement?.status==="string"&&canonicalArrangement.status!=="UNAVAILABLE"&&Number.isFinite(canonicalVocalSummary?.coverageRatio)&&canonicalVocalSummary.coverageRatio>=0&&canonicalVocalSummary.coverageRatio<=1;
 const canonicalVocalIntervals=canonicalVocalSummary?.intervals;
@@ -246,9 +313,12 @@ if(/Tempo and confidence metrics could not be fully determined|Tempo could not b
 if(/\w\.\.\.\w/.test([page4,page5,page6,page9].join(" ")))throw new Error("A report card contains a mid-word ellipsis truncation.");
 if(/Not supplied|a a solid/i.test(page5))throw new Error("Page 5 contains an unhelpful placeholder or duplicated article.");
 if(/Not supplied/i.test(page9)||/Not supplied|NOT AVAILABLE/i.test(page11))throw new Error("Page 9 or Page 11 contains a placeholder or unavailable status despite populated proposal content.");
+if(!page3.includes("Final Chorus")||!page3.includes("Outro")||/Final Chorus\s*(?:->|→)\s*Verse\s*\d+/i.test(page3)||/Final Chorus\s+Verse\s*\d+/i.test(page3))throw new Error("The generated Phillo report must end Final Chorus -> Outro, not another verse.");
+if(!/Apple Music \+ ID3 \(variant reported\)/.test(page2)||!/ID3-reported:\s*Hole-Hearted\s*\(raw tag not retained\)/.test(page2)||!/ID3 tags were checked,\s*but field-level ID3 values are not retained/.test(page2))throw new Error("Phillo identity page must distinguish Apple Music metadata from the unretained ID3 field values.");
+if(/(?:reconciled|confirmed|matched)\s+(?:across|by)\s+Apple Music and ID3/i.test(philloFullText))throw new Error("Phillo report still overstates title or release-date cross-source confirmation.");
 if(!page6.includes("DISCOVERY PATHWAY")||!page6.includes("CONTENT & HOOK CUTDOWN")||!page6.includes("DISCOVERY RESEARCH")||!page6.includes("LISTENER ACTION")||!page6.includes("POST-RELEASE CAMPAIGN DELIVERABLES")||/NOT AVAILABLE|Not determined/i.test(page6))throw new Error("Page 6 discovery pathway or deliverables table is incomplete.");
 if(!page7.includes("MASTER SIGNAL & DELIVERY HEADROOM"))throw new Error("Page 7 is missing the Master Signal & Delivery Headroom chart.");
-if(/PROPOSED ARRANGEMENT & ENERGY CONTOUR|SECTION FLOW/.test(page8))throw new Error("Page 8 must omit the chart heading entirely when no timestamped measured master-energy series exists.");
+if(!page8.includes("PROPOSED ARRANGEMENT & ENERGY CONTOUR")||!page8.includes("SECTION FLOW")||!page8.includes("02 PROPOSED EDITORIAL ARC")||!page8.includes("Violet terrain is a separate section-level editorial target"))throw new Error("Phillo Page 8 must visibly render both the measured blue master contour and the proposed violet editorial contour.");
 for(const metric of ["-11.4 LUFS","+0.8 dBFS","-13.2 dBFS","5.0 LU","-20.1 dBFS"])if(!page7.includes(metric))throw new Error("Page 7 is missing the measured signal headroom value: "+metric);
 if(!page9.includes("POST-RELEASE")||!page9.includes("DSP PLAYLIST ARCHETYPES TO INVESTIGATE"))throw new Error("Page 9 is missing its post-release strategy heading or playlist archetype research section.");
 if(!["Late Night R and B Essentials","Global African Soundscapes"].every(category=>page9.includes(category)))throw new Error("Page 9 playlist matrix is missing an assessment-derived archetype.");
@@ -291,8 +361,8 @@ const page8Required=["01 UPLOADED MASTER","RELATIVE RMS","TRACK TIME","SECTION F
 const page8Missing=page8Required.filter(label=>!page8Normalized.includes(label));
 if(page8Missing.length)throw new Error("Page 8 missing labels: "+page8Missing.join(", ")+"; extracted text: "+page8Normalized.slice(0,2600));
 const page8ExplainerText=page8ContractText.replace(/\s+/g," ");
-const hasVioletTarget=page8ExplainerText.includes("Violet terrain is a role-aware editorial energy target")&&page8ExplainerText.includes("not a new audio render");
-const hasWithheldTarget=page8ExplainerText.includes("No violet target is drawn because the measured section evidence does not support a defensible role-aware adjustment");
+const hasVioletTarget=page8ExplainerText.includes("Violet terrain is a section-level editorial target")&&page8ExplainerText.includes("not a new audio render");
+const hasWithheldTarget=page8ExplainerText.includes("No violet target is drawn because timestamped measured master energy or a valid section sequence is unavailable");
 if(!page8ExplainerText.includes("Blue terrain tracks the uploaded master")||!page8ExplainerText.includes("measured relative RMS energy over time")||!page8ExplainerText.includes("Gold markers show stronger measured energy carry-through between sections")||!page8ExplainerText.includes("not listener retention")||hasVioletTarget===hasWithheldTarget)throw new Error("Page 8 must accurately explain either the evidence-backed violet target or why that target was withheld, while distinguishing signal energy continuity from audience retention.");
 if(hasVioletTarget&&!page8Normalized.includes("EDITORIAL ENERGY TARGET"))throw new Error("Page 8 describes a violet target that is not present in the chart.");
 if(hasWithheldTarget&&page8Normalized.includes("EDITORIAL ENERGY TARGET"))throw new Error("Page 8 shows a violet target despite withholding the proposal.");

@@ -6,7 +6,7 @@ import type { TonalResolution } from "../../audio/tonal-resolution.js";
 
 export type ConfidenceTag = "High" | "Medium" | "Low";
 export interface TimedPoint { timeSeconds: number; value: number; }
-export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; }
+export interface TrackSection { index: number; label: string; startSeconds: number; endSeconds: number; provisional?: boolean; ruleFired?: string; reason?: string; confidence?: number; status?: string; abstained?: boolean; roleEvidenceComplete?: boolean; humanReviewed?: boolean; labelProvenance?: "HUMAN_LISTENING_REVIEW"; }
 export interface SonicAxis { value: number; note: string | null; }
 export interface Comparable {
   title: string; year: string | number; lane: string; similarity: number; basis: string; source: string;
@@ -116,10 +116,69 @@ function sectionsFrom(source: UnknownRecord | null): TrackSection[] | null {
       ...(finite(item.confidence) ? { confidence: item.confidence } : {}),
       status: nonEmpty(item.status) ?? "PROVISIONAL",
       ...(item.abstained === true ? { abstained: true } : {}),
+      ...(item.humanReviewed === true ? { humanReviewed: true, labelProvenance: "HUMAN_LISTENING_REVIEW" } : {}),
     });
   }
   return result;
 }
+export function applyHumanReviewedArrangementCorrections(
+  sections: TrackSection[] | null,
+  reviewValue: unknown,
+): TrackSection[] | null {
+  if (!sections?.length) return sections;
+  const review = record(reviewValue);
+  const decisions = Array.isArray(review?.decisions) ? review.decisions : [];
+  const corrected = sections.map(section => ({ ...section }));
+
+  for (const value of decisions) {
+    const decision = record(value);
+    const category = (nonEmpty(decision?.category) ?? "").toLowerCase().replace(/[\s-]+/g, "_");
+    const action = (nonEmpty(decision?.decision) ?? "").toLowerCase();
+    const correctedLabel = nonEmpty(decision?.correctedLabel);
+    const timestamp = finite(decision?.startSeconds)
+      ? decision.startSeconds
+      : finite(decision?.timeSeconds) ? decision.timeSeconds : null;
+    if (!correctedLabel || timestamp === null
+      || !["arrangement", "arrangement_section", "section", "song_structure"].includes(category)
+      || !["confirm", "confirmed", "correct", "corrected", "override"].includes(action)) continue;
+
+    let targetIndex = -1;
+    let nearestStartDistance = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < corrected.length; index++) {
+      const section = corrected[index]!;
+      const start = Number(section.startSeconds);
+      const distance = Math.abs(start - timestamp);
+      if (distance < nearestStartDistance) {
+        nearestStartDistance = distance;
+        targetIndex = index;
+      }
+    }
+    if (nearestStartDistance > 1.5) {
+      targetIndex = corrected.findIndex(section =>
+        timestamp >= Number(section.startSeconds) && timestamp < Number(section.endSeconds)
+      );
+    }
+    if (targetIndex < 0) continue;
+
+    const target = corrected[targetIndex]!;
+    const existingReason = nonEmpty(target.reason);
+    corrected[targetIndex] = {
+      ...target,
+      label: correctedLabel,
+      humanReviewed: true,
+      labelProvenance: "HUMAN_LISTENING_REVIEW",
+      reason: [
+        existingReason,
+        action==="confirm"||action==="confirmed"
+          ?"Section role confirmed by a timestamped human listening review; measured boundaries were retained."
+          :"Section role corrected by a timestamped human listening review; measured boundaries were retained.",
+      ].filter(Boolean).join(" "),
+    };
+  }
+
+  return corrected.map((section, index) => ({ ...section, index: index + 1 }));
+}
+
 function seriesFrom(source: UnknownRecord | null): { points: TimedPoint[]; pointCount: number } | null {
   const raw = source?.energyOverTime ?? source?.energySeries ?? source?.loudnessTimeSeries;
   if (!Array.isArray(raw) || raw.length < 2) return null;
@@ -395,9 +454,15 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
     ...(preferPageInferred ? masterCandidate : inferredCandidate),
     ...(audio ? [audio] : []),
   ];
-  const structure = measuredCandidates
+  const measuredStructure = measuredCandidates
     .map(candidate => sectionsFrom(candidate))
     .find((sections): sections is TrackSection[] => sections !== null) ?? null;
+  // Explicit, timestamped human listening decisions outrank automated role
+  // labels while preserving the uploaded-master section boundaries.
+  const structure = applyHumanReviewedArrangementCorrections(
+    measuredStructure,
+    record(record(input.evidence)?.humanListeningReview),
+  );
   const energySeriesResult = seriesFrom(audio);
   const energySeries = energySeriesResult?.points ?? null;
   const energySeriesPointCount = energySeriesResult?.pointCount ?? null;
