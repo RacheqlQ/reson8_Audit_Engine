@@ -118,15 +118,16 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  if(!canonical.length)return arr(record.inferredSections);
  const normalized=canonical.map((value,index)=>{
   const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
+  const humanReviewed=section.source==="USER_REVIEW"&&String(section.status??"").toUpperCase()==="CONFIRMED";
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
    endSeconds:section.endSeconds??section.endSec,
-   provisional:true,
-   ruleFired:str(section.ruleFired,"ENERGY_FIRST_SECTION_ANALYSIS"),
-   reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
-   confidence:finite(section.confidence)?section.confidence:0.25,
-   status:abstained?"ABSTAINED":"PROVISIONAL",
+   provisional:humanReviewed?false:true,
+   ruleFired:str(section.ruleFired,humanReviewed?"HUMAN_LISTENING_REVIEW":"ENERGY_FIRST_SECTION_ANALYSIS"),
+   reason:str(section.reason,humanReviewed?"Section role and boundary supplied by human listening review; not independently established by DSP.":abstained?"Energy-first analyzer abstained on this section.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
+   ...(finite(section.confidence)?{confidence:section.confidence}:{confidence:humanReviewed?1:0.25}),
+   status:humanReviewed?"CONFIRMED":abstained?"ABSTAINED":"PROVISIONAL",
   };
  });
  const canonicalStatus=String(arrangement.status??"").toUpperCase();
@@ -846,7 +847,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const rhythm=rec(audio.rhythmFeatures);
  const beatTimes=arr(rhythm.beatTimesSeconds);
  const beatGridAvailable=String(rhythm.beatGridStatus??"").toLowerCase()==="tentative"&&beatTimes.filter(finite).length>=4;
- const canonicalTransitions=arrangementTransitionsFrom(vocalPage).map(value=>rec(value));
+ const canonicalTransitions=arrangementTransitionsFrom(mergedVocalArrangementSource(input)).map(value=>rec(value));
  const transitionAt=(section:{startSeconds:number})=>canonicalTransitions.find(transition=>
   finite(transition.timestampSeconds)&&Math.abs(Number(transition.timestampSeconds)-section.startSeconds)<=1.5
  );
@@ -916,7 +917,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
   section.recommendation=recommendation;
   if(recommendation)recommendations.push(section.label+": "+recommendation);
  }
- const suggestedAvailable=originalAvailable&&proposedSections.length>=2&&proposedSections.some(section=>Math.abs(section.adjustment)>=.12);
+ const suggestedAvailable=originalAvailable&&proposedSections.length>=2;
  const anchors=proposedSections.map(section=>({progress:section.progress,energy:section.energy}));
  const suggestedPoints=suggestedAvailable&&originalAvailable&&anchors.length?Array.from({length:201},(_,index)=>{
   const progress=index/200;
@@ -951,7 +952,12 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const sectionSummary=sections.length
   ?"Provisional sections: "+orderedNames.join(", ")+". "+(unclassifiedSectionCount?(unclassifiedSectionCount===1?"1 block retains a neutral label and remains unclassified.":unclassifiedSectionCount+" blocks retain neutral labels and remain unclassified."):"Displayed role labels remain provisional pending listening review.")
   :"No provisional section blocks were persisted.";
- const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain, when shown, is a restrained role-aware editorial target, not inferred from RMS alone; it is informed by measured section levels, recognized section roles and transition evidence"+(exactReference?" and role-level energy priors from the exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+(suggestedAvailable?summaryRecommendations.join(" "):summaryRecommendations.length?"No violet target is drawn because no section-level energy change cleared the evidence gate. Testable editorial review: "+summaryRecommendations.join(" "):"No role-aware energy adjustment is sufficiently supported by this section sequence, so a speculative target is withheld.")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
+ const humanArrangementReview=rec(evidence.humanArrangementReview);
+ const humanEndingConfirmed=humanArrangementReview.status==="CONFIRMED"&&humanArrangementReview.scope==="arrangement_structure"&&humanArrangementReview.source==="USER_REVIEW";
+ const targetExplanation=suggestedAvailable
+  ?summaryRecommendations.length?summaryRecommendations.join(" "):"The violet target interpolates measured section-level energy means across the valid timeline; no additional role-specific lift or reduction is asserted for neutral section labels."
+  :summaryRecommendations.length?"Testable editorial review: "+summaryRecommendations.join(" "):"No proposed target is available because measured master energy or a valid multi-section timeline is missing.";
+ const summary=(suggestedAvailable?"PROPOSED ENERGY ARC. ":"MEASURED ENERGY REVIEW. ")+"Context: "+tempo+"; "+key+". Blue terrain is the uploaded master's measured relative RMS energy; it is not LUFS. Violet terrain is a separate section-level editorial target constructed by interpolating measured section means; role-specific adjustments are layered only where supported. It is not inferred from RMS alone and is not a new audio render"+(exactReference?" and may use role-level energy priors from an exact artist/title match in the checked-in arrangement library":"; no exact artist/title arrangement-library match was available")+". It does not claim that the audio has been rearranged: section order and measured boundaries are preserved, and no new sections are invented. "+targetExplanation+(humanEndingConfirmed?" The Final Chorus -> Outro ending reflects human listening review, not an independent DSP classification.":"")+" Energy continuity is a signal descriptor, not listener retention or emotional response. "+sectionSummary;
  return {
   durationSeconds:duration,
   original:{available:originalAvailable,points:normalized.map(point=>({progress:point.progress,energy:point.energy,timeSeconds:point.timeSeconds}))},
@@ -2059,7 +2065,14 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 }
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
- return {...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const merged={...rec(audio.vocalFeatures),...persisted,...rec(persisted.vocalAndSectionPageData),...rec(input.vocalAndSectionPageData)};
+ const review=rec(rec(input.evidence).humanArrangementReview);
+ if(review.status!=="CONFIRMED"||review.scope!=="arrangement_structure"||review.source!=="USER_REVIEW")return merged;
+ const canonical=adaptReportV2(input).structure;
+ if(!canonical?.length)return merged;
+ const sections=normalizeArrangementSections(canonical);
+ const transitions=normalizeTransitions(arrangementTransitionsFrom(merged),sections);
+ return {...merged,arrangementAnalysis:{...rec(merged.arrangementAnalysis),status:"HUMAN_REVIEWED",sections:canonical,transitions}};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
@@ -2079,7 +2092,9 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
-  parts.push("Provisional arrangement blocks: "+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+" Detailed section timestamps and transition cues appear on page 3.");
+  const humanReview=rec(rec(input.evidence).humanArrangementReview);
+  const reviewedEnding=humanReview.status==="CONFIRMED"&&humanReview.scope==="arrangement_structure"&&humanReview.source==="USER_REVIEW";
+  parts.push((reviewedEnding?"Arrangement blocks with a human-reviewed ending: ":"Provisional arrangement blocks: ")+sections.map(item=>String(item.label)).join(", ")+". "+(unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"Role labels remain provisional pending listening review.")+(reviewedEnding?" Final Chorus -> Outro is based on human listening review, not an independent DSP classification.":"")+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
