@@ -3177,7 +3177,8 @@ describe("Page 10 arrangement reference consistency", () => {
     const line = reportV2Render.buildArrangementReferenceLine(input);
     const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
     expect(line).toMatch(/no reportable section sequence/i);
-    expect(line).not.toMatch(/section labels and transition cues are shown/i);
+    expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
+    expect(line).not.toMatch(/transition cues are shown on page 3/i);
     expect(checks).not.toMatch(/Confirm, revise or reject these section labels against the recording: Section 1, Section 2/i);
     expect(checks).toMatch(/map the arrangement by listening|no reportable section sequence/i);
   });
@@ -3202,6 +3203,28 @@ describe("Page 10 arrangement reference consistency", () => {
     };
     const line = reportV2Render.buildArrangementReferenceLine(input);
     expect(line).toMatch(/no reportable section sequence.*page 3/i);
-    expect(line).toMatch(/transition cues.*page 3/i);
+    expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
+  });
+
+  it("reports transition cues only when Page 3 can map them to a reportable sequence", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: {
+        arrangementAnalysis: {
+          status: "INFERRED_PROVISIONAL",
+          sections: [
+            { id: "S1", label: "Verse 1", startSeconds: 0, endSeconds: 20 },
+            { id: "S2", label: "Chorus", startSeconds: 20, endSeconds: 40 },
+          ],
+          transitions: [
+            { id: "T1", timestampSeconds: 20, fromLabel: "Verse 1", toLabel: "Chorus", ruleFired: "ENERGY_SHIFT", evidenceRef: "arrangement.transitions.1" },
+          ],
+          vocalSummary: { intervals: [], coverageRatio: 0 },
+        },
+      },
+    };
+    const line = reportV2Render.buildArrangementReferenceLine(input);
+    expect(line).toMatch(/transition cues are shown on page 3/i);
   });
 });
