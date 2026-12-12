@@ -3250,8 +3250,18 @@ describe("human-reviewed arrangement ending and complete Page 8 editorial target
     expect(reviewed.vocalAndSectionPageData.humanReviewedArrangement.sections.slice(-2).map((section: any) => [section.startSeconds, section.endSeconds]))
       .toEqual([[159, 179], [179, 192.048]]);
     const canonical = reviewed.sonicDna.vocalArrangementAnalysis.arrangementAnalysis;
-    expect(canonical.sections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(canonical.sections.slice(-3).map((section: any) => [section.label, section.startSeconds, section.endSeconds])).toEqual([
+      ["Final chorus", 151.97866666666667, 159], ["Final Chorus", 159, 179], ["Outro", 179, 192.048],
+    ]);
     expect(canonical.transitions.at(-1)).toMatchObject({ fromLabel: "Final Chorus", toLabel: "Outro", reviewSource: "USER_LISTENING_REVIEW" });
+    for (const sections of [
+      reviewed.vocalAndSectionPageData.inferredSections,
+      reviewed.sonicDna.vocalFeatures.inferredSections,
+      reviewed.sonicDna.vocalArrangementAnalysis.inferredSections,
+      reviewed.sonicDna.vocalArrangementAnalysis.vocalAndSectionPageData.inferredSections,
+    ]) {
+      expect(sections.slice(-2).map((section: any) => section.label)).toEqual(["Final Chorus", "Outro"]);
+    }
 
     const unrelated = structuredClone(input);
     unrelated.evidence = { ...unrelated.evidence, title: "Different Recording" };
