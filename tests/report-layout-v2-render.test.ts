@@ -101,7 +101,7 @@ describe("cover and identity reconciliation consistency", () => {
     input.evidence.releaseDate = "1982-11-30";
     input.evidence.fieldProvenance = { releaseDate: "apple_music" };
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
-    expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-30");
+    expect(buildCoverReleaseDateLabel(input)).toBe("1982-11-30 · Apple Music only");
   });
 });
 
@@ -1451,7 +1451,7 @@ describe("reader-facing A&R report editorial standard", () => {
     input.evidence.reconciliation = { ...(input.evidence.reconciliation ?? {}), reconciledFields: [...(input.evidence.reconciliation?.reconciledFields ?? []), "releaseDate"] };
     const cover = buildCoverReleaseDateLabel(input);
     const framing = buildReleaseFramingLine(input);
-    expect(cover).toBe("1982-11-30");
+    expect(cover).toBe("1982-11-30 · Apple Music only");
     expect(framing).toContain("1982-11-30");
     expect(framing).not.toMatch(/verified|unverified|reconcil|determined/i);
   });
