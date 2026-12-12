@@ -2685,6 +2685,16 @@ describe("v2 provider-derived genre identity row", () => {
   });
 });
 
+describe("Page 9 playlist archetype readability", () => {
+ it("separates each proposed playlist archetype with a visible delimiter", () => {
+  expect(reportV2Render.formatPlaylistArchetypes([
+   "Contemporary Afro Soul curation",
+   "Independent Global Discovery",
+   "Late Night Soul and R&B",
+  ])).toBe("Contemporary Afro Soul curation · Independent Global Discovery · Late Night Soul and R&B");
+ });
+});
+
 describe("reader-facing report copy boundaries", () => {
   it("does not split the Last.fm domain at its internal period", () => {
     expect(completeCardCopy("Last.fm community tags may be reviewed as qualitative discovery context only after recording identity is matched; they are not evidence of streams or listeners. Verify current submission guidance.", 200))
