@@ -3554,6 +3554,17 @@ it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement cop
       { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
       { label: "Verse 3", startSeconds: 179, endSeconds: 192, provisional: true, ...testSectionEvidence },
     ],
+    humanArrangementReview: {
+      auditId: "d2790023-0b4d-431b-a00a-3d7b484ebf33",
+      source: "USER_REVIEW",
+      status: "CONFIRMED",
+      scope: "terminal_sections",
+      reason: "The terminal roles are supplied by human listening review, not DSP.",
+      sections: [
+        { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397 },
+        { label: "Outro", startSeconds: 179.397, endSeconds: 192.037 },
+      ],
+    },
   };
   const page4 = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
   const page7 = reportV2Render.buildArrangementGuidanceSummary(input);
