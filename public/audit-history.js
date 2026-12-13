@@ -345,7 +345,8 @@ function layoutOrbit() {
   const count = books.length;
   if (count) {
     const stageWidth = els.stage?.clientWidth || 1048;
-    const isMobile = stageWidth <= 560;
+    const isMobile = stageWidth <= 760;
+    els.stage?.classList.toggle("is-mobile-orbit", isMobile);
     if (isMobile) {
       const step = (Math.PI * 2) / count;
       const mobileIndex = mod(Math.round(-targetAngle / step), count);
