@@ -1,0 +1,81 @@
+# Sign-in and profile integration handoff
+
+## Goal
+
+Connect the production intake and Audit History dashboard to the existing Reson8 Supabase Auth and database project. Keep the existing Render API as the application backend. Do not create another Supabase project, add a separate worker, expose privileged credentials, or change report rendering.
+
+## Production targets
+
+- Supabase project: `Reson8 Audit Engine Project`
+- Supabase project reference: `gznwamoxuxzaayjaxvlo`
+- Supabase project URL: `https://gznwamoxuxzaayjaxvlo.supabase.co`
+- Render service: `reson8_Audit_Engine`
+- Render service ID: `srv-db0qfrou01pc73bh54jg`
+- Render URL: `https://reson8-audit-engine.onrender.com`
+- Render deploy branch: `main`
+
+The Render service already has the environment-variable names `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`. Their values must remain in Render and must never be copied into browser code, documentation, logs, or chat. The browser receives only the Supabase URL and publishable key from `GET /v1/auth/config`.
+
+## Database findings
+
+- The project is active and healthy.
+- `public.profiles` exists and has RLS enabled.
+- Profile rows are keyed by `id`, referencing `auth.users(id)`.
+- Authenticated users have SELECT, INSERT, UPDATE, and DELETE grants on `public.profiles`.
+- Owner-only RLS policies exist for all four operations and bind `id` to `auth.uid()`.
+- `public.audit_jobs.owner_id` references `public.profiles(id)`.
+- No profile-creation trigger exists. The application creates/updates the signed-in user's profile through the authenticated profile endpoint; this avoids a privileged browser write.
+- No database migration is required for the current profile contract.
+
+## Application flow
+
+1. Intake loads `/account-auth.js` and requests `/v1/auth/config`.
+2. Sign-up calls Supabase Auth with email, password, optional display name metadata, and a redirect to `/auth/callback`.
+3. When email confirmation is enabled, the callback validates the returned session against Supabase Auth, stores the session in browser-local storage, and creates/updates the matching profile through `POST /v1/account/profile`.
+4. Sign-in uses Supabase password authentication and refreshes expiring sessions.
+5. The dashboard loads `GET /v1/account/audits` using the bearer session. Server-side ownership is verified against Supabase Auth.
+6. Account-owned Sample/Full report access is authorized by the verified owner. Browser-only anonymous audits continue to require their private audit key.
+7. Sign-out revokes the Supabase session and clears the local session.
+
+The profile endpoint uses the user's own bearer token and the publishable key, so database RLS remains authoritative. The secret key is not used in browser requests.
+
+## Supabase Dashboard configuration still required
+
+Configure these settings in Supabase Authentication:
+
+- **URL Configuration / Site URL:** `https://reson8-audit-engine.onrender.com`
+- **Allowed Redirect URL:** `https://reson8-audit-engine.onrender.com/auth/callback`
+- Ensure email sign-ups are enabled if public account creation is intended.
+- Configure a custom SMTP provider for public Gmail delivery. Supabase's default hosted SMTP is restricted and is not suitable for general public Gmail confirmation delivery. Do not paste SMTP credentials into source control or ChatGPT; enter them only in the Supabase Dashboard.
+- Keep email confirmation enabled so accounts are verified before first sign-in.
+- Consider enabling leaked-password protection in Auth security settings; the current Supabase security advisor reports this protection is disabled.
+
+The connected Supabase tools available for this task do not expose Auth URL/SMTP settings for direct management. These settings therefore require an authorized Dashboard change.
+
+## Current implementation branch
+
+- Branch: `fix/audit-history-visual-report-auth`
+- Pull request: [#274](https://github.com/RacheqlQ/reson8_Audit_Engine/pull/274)
+- Scope: Audit History scene assets, account-owned history, protected PDF access, email-confirmation callback, profile upsert, and regression tests.
+- This branch is not yet deployed to Render. Render deploys `main` automatically.
+- The current PR CI passed before the final display-name/profile-form regression update. CI must be rerun against the latest head before merge.
+
+## Required acceptance checks before production sign-off
+
+- `GET /v1/auth/config` returns the expected existing Supabase URL and publishable key only.
+- `/auth/callback` and `/auth-callback.js` return successfully.
+- A new user can sign up with a display name and a public Gmail address after custom SMTP is configured.
+- The newest confirmation email opens the Render callback and establishes a valid session.
+- A profile row is created with the same UUID as the Auth user and the requested display name.
+- The user can sign out, sign in again, and refresh the dashboard without losing the session.
+- The dashboard returns only that user's audit records.
+- The owner can open their issued Sample/Full PDFs; a different account cannot.
+- Anonymous audit access still requires the private audit key.
+- Run the full CI suite and production smoke tests. Do not merge while CI is pending or failing.
+
+## Boundaries
+
+- No Page 8/report-renderer changes.
+- No report contents may expose dependencies, backend secrets, or internal infrastructure details.
+- No new dependencies, database migrations, or workflow edits unless a verified blocker makes one necessary.
+- Do not deploy a separate worker or change the Render service target.
