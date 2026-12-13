@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a0d">
+  <title>Reson8 Account Confirmation</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080a0d;color:#f2f4f5}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,520px);padding:32px;border:1px solid #34424b;background:linear-gradient(145deg,#141d26,#090c12);box-shadow:0 24px 80px #0009}
+    h1{font-size:clamp(24px,5vw,34px);margin:0 0 12px}p{line-height:1.65;color:#aab4bf}
+    label{display:block;margin:18px 0 8px;color:#cbd5df;font-size:13px}
+    input{width:100%;padding:13px;border:1px solid #394752;background:#080d13;color:#fff;font:inherit}
+    button,.link{display:inline-block;margin-top:18px;padding:12px 16px;border:1px solid #5ed8c0;background:#102a2b;color:#eafffa;text-decoration:none;font:inherit;cursor:pointer}
+    [hidden]{display:none!important}#authCallbackMessage{min-height:48px}
+  </style>
+</head>
+<body>
+  <main data-auth-callback>
+    <p>RESON8 ACCOUNT</p>
+    <h1>Confirming your account</h1>
+    <p id="authCallbackMessage" role="status" aria-live="polite">Checking your secure confirmation link…</p>
+    <form id="recoveryForm" hidden>
+      <label for="recoveryPassword">New password</label>
+      <input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" required>
+      <button type="submit">Update password</button>
+    </form>
+    <a class="link" href="/?returnTo=%2Faudit-history#accountAccess">Return to account access</a>
+  </main>
+  <script type="module" src="/account-auth.js?v=20261213-auth-2"></script>
+</body>
+</html>
