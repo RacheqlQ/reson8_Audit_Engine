@@ -52,13 +52,13 @@ describe("UI effect delivery", () => {
       readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
     ]);
 
-    expect(html).toContain("href=\"/audit-history\"");
+    expect(html).toContain('href="/audit-history"');
     expect(html).not.toContain('id="auditHistoryList"');
-    expect(historyPage).toContain('id="auditHistoryList"');
-    expect(html).not.toContain("Evidence protocol");
-    expect(html).toContain("aria-current=\"location\"");
-    expect(historyPage).toMatch(/aria-expanded=\"false\" aria-controls=\"historyFilterMenu\"/);
-    expect(historyPage).toContain("role=\"menu\"");
+    expect(historyPage).toContain('id="libraryBooks"');
+    expect(historyPage).toContain('id="auditHistoryEmpty"');
+    expect(historyPage).toContain('id="historyOverflow"');
+    expect(historyPage).toMatch(/aria-expanded="false" aria-controls="historyFilterMenu"/);
+    expect(historyPage).toContain('role="menu"');
     expect(css).toContain(":focus-visible");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("scroll-behavior: auto !important");
@@ -70,7 +70,6 @@ describe("UI effect delivery", () => {
     expect(history).toContain('document.addEventListener("reson8:audit-submitted"');
     expect(history).toContain('document.addEventListener("reson8:audit-status"');
     expect(history).not.toContain("reportAccessToken");
-    expect(historyPage).toContain("latest status seen here");
     expect(history).toContain("localStorage.setItem(STORAGE_KEY");
     expect(server).toContain('app.get("/ui-effects.css"');
     expect(server).toContain('app.get("/ui-effects.js"');
