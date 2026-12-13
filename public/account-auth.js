@@ -2,8 +2,9 @@ const SESSION_KEY = "reson8.account.session.v1";
 const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 let projectConfigPromise;
 let refreshPromise;
+let sessionExpiryTimer;
 function readSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{return null;}}
-function writeSession(session,{preserveStart=false}={}){try{if(session?.access_token&&session?.refresh_token){const existing=preserveStart?readSession():null;const startedAt=Number(existing?.session_started_at)||Date.now();localStorage.setItem(SESSION_KEY,JSON.stringify({...session,session_started_at:startedAt,expires_at:Date.now()+Number(session.expires_in||3600)*1000}));}else localStorage.removeItem(SESSION_KEY);}catch{}}
+function writeSession(session,{preserveStart=false}={}){try{if(session?.access_token&&session?.refresh_token){const existing=preserveStart?readSession():null;const startedAt=Number(existing?.session_started_at)||Date.now();localStorage.setItem(SESSION_KEY,JSON.stringify({...session,session_started_at:startedAt,expires_at:Date.now()+Number(session.expires_in||3600)*1000}));clearTimeout(sessionExpiryTimer);sessionExpiryTimer=setTimeout(()=>{const current=readSession();if(Number(current?.session_started_at)===startedAt){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));}},Math.max(0,startedAt+SESSION_MAX_AGE_MS-Date.now()));}else{clearTimeout(sessionExpiryTimer);localStorage.removeItem(SESSION_KEY);}}catch{}}
 async function projectConfig(){if(!projectConfigPromise)projectConfigPromise=fetch("/v1/auth/config",{cache:"no-store"}).then(async r=>{const p=await r.json();if(!r.ok)throw new Error(p.message||"Account access is not configured.");return p;});return projectConfigPromise;}
 function authErrorMessage(payload){
  const code=payload?.code||payload?.error_code||payload?.error;
@@ -85,6 +86,7 @@ forgotPassword?.addEventListener("click",async()=>{
 });
 resend?.addEventListener("click",async()=>{const address=pendingConfirmationEmail||email.value.trim();if(!address){showMessage("Enter your email address first.");return;}resend.disabled=true;showMessage("Requesting a new confirmation email…");try{await authRequest("resend?redirect_to="+encodeURIComponent(confirmationRedirect()),{type:"signup",email:address});pendingConfirmationEmail=address;showMessage("A new confirmation email has been requested. Check your inbox and spam folder.");}catch(error){showMessage(error instanceof Error?error.message:"Unable to resend the confirmation email.");}finally{resend.disabled=false;}});
  signOut?.addEventListener("click",async()=>{try{const token=await getAccountAccessToken();if(token)await authRequest("logout",{},token);}catch{}writeSession(null);await refreshView();showMessage("You have signed out.");});
+ window.addEventListener("reson8:sessionexpired",()=>{void refreshView();showMessage("Your 24-hour session has ended. Sign in again to continue.");});
  setMode("signin");refreshView();
 }
 initAccountAccess();
