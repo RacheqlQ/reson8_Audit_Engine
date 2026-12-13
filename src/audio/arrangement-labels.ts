@@ -13,7 +13,7 @@ export function canonicalArrangementOccurrenceLabel(
   if (/^verse(?:\s+\d+)?$/i.test(label)) return "Verse " + (++counters.verse);
   if (/^chorus(?:\s+\d+)?$/i.test(label)) {
     const occurrence = ++counters.chorus;
-    return chorusOccurrences > 1 || /\s+\d+$/i.test(label) ? "Chorus " + occurrence : "Chorus";
+    return chorusOccurrences > 1 ? "Chorus " + occurrence : label;
   }
   if (/^final\s+chorus$/i.test(label)) return "Final Chorus";
   return label;
@@ -33,7 +33,8 @@ export function renumberArrangementSectionLabels<T extends object>(
     const label = typeof item.label === "string" ? item.label.trim() : "";
     const displayLabel = typeof item.displayLabel === "string" ? item.displayLabel.trim() : "";
     const generic = !label || /^section(?:\s+\d+)?$/i.test(label) || /^unknown(?:\s+\d+)?$/i.test(label);
-    return /^chorus(?:\s+\d+)?$/i.test(generic ? (displayLabel || label) : label);
+    const source = generic ? (displayLabel || label) : label;
+    return /^chorus(?:\s+\d+)?$/i.test(source) || /^final\s+chorus$/i.test(source);
   }).length;
   return sections.map(section => {
     const item = section as Record<string, unknown>;
