@@ -385,6 +385,7 @@ function recommendationsBlock(
     ? "ARTIST DEVELOPMENT: Current context — " + (careerStage || "career stage not supplied") + (artistGoals.length ? "; goals: " + artistGoals.join("; ") : "; goals not supplied") + (repertoire.length ? "; supplied repertoire: " + repertoire.join("; ") : "; wider repertoire still needs review") + ". Build the plan around the artist's stated objectives and available team capacity."
     : "ARTIST DEVELOPMENT: Career stage, goals, representative repertoire, live capability, management/production support and available resources were not supplied. Request these before recommending a signing, management or development route.");
   lines.push("RIGHTS / DELIVERY GATE: Verify master and composition ownership separately, writer and producer splits, samples/interpolations, performer agreements, credits, clean/instrumental versions, artwork permissions and distributor delivery status before pitching or licensing.");
+  lines.push("DEAL READINESS: Not assessed from this recording alone. A decision requires representative catalogue review, documented artist goals, rights position, live capability, team capacity and execution resources.");
   lines.push(partnerCriteria.length
     ? "PARTNER READINESS: Demonstrate " + partnerCriteria.join("; ") + ". Compare independent distribution, label services, licensing, publishing administration and management against the artist's documented goals and rights position; no partner interest is implied."
     : "PARTNER PATHWAY: Do not infer deal readiness or partner interest from one recording. Compare independent distribution, label services, licensing, publishing administration and management only after catalogue, goals, rights, live capability and execution resources have been reviewed.");
@@ -437,7 +438,7 @@ export function buildPredictiveOutlookBlocks(input: {
   const mapDisclosure = result.marketMomentum.some(item => item.status === "OBSERVED")
     ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
     : mapReferences.length
-      ? "Highlighted territories are source-backed cultural-fit research leads only. They are not audience locations, demand rankings or observed activity."
+      ? "Highlighted territories are source-backed proposed research leads only. They are not audience locations, demand rankings or observed activity."
       : "No territory-specific fit or attributable market observations are available. The map is geographic orientation only; no market is ranked or recommended.";
   return [
     {
