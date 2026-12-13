@@ -184,7 +184,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
     if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to create your profile." });
 
-    const authorization = /^Bearer\\s+([^\\s]+)$/i.exec(request.headers.authorization ?? "");
+    const authorization = /^Bearer\s+([^\s]+)$/i.exec(request.headers.authorization ?? "");
     const supabaseUrl = process.env.SUPABASE_URL;
     const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY;
     if (!authorization || !supabaseUrl || !publishableKey) {
@@ -203,7 +203,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     };
 
     try {
-      const response = await fetch(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/profiles?on_conflict=id", {
+      const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/rest/v1/profiles?on_conflict=id", {
         method: "POST",
         headers: {
           apikey: publishableKey,
