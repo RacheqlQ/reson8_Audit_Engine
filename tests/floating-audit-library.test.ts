@@ -55,8 +55,11 @@ describe("floating audit library", () => {
     expect(html).toContain('id="detailTimeline"');
     expect(html).toContain('id="detailTimelineNote"');
     expect(html).toContain("ACTIVITY HISTORY");
+    expect(app).toContain("historyAt");
     expect(app).toContain("historyStage");
     expect(app).toContain("progressPercent");
+    expect(history).toContain("MAX_HISTORY_EVENTS");
+    expect(history).toContain("latestEvent.status === nextStatus && latestEvent.stage === stage");
     expect(history).toContain("historyEvents");
     expect(history).toContain("renderHistoryTimeline");
     expect(html).toContain("observed in this browser");
