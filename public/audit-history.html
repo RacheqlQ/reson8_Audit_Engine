@@ -33,6 +33,20 @@
         <div class="library-count"><span id="libraryCount">0</span><small>AUDITS</small></div>
       </header>
 
+<section class="account-access" id="accountAccess" aria-label="Reson8 account">
+  <div class="account-access-copy"><p class="kicker">YOUR RESON8 ACCOUNT</p><strong>Keep your Sample and Full reports in one library.</strong><span>Sign up with your email and password, then sign in on any device.</span></div>
+  <div id="accountSignedOut">
+    <div class="account-mode-switch"><button type="button" data-account-mode="signup" aria-pressed="true">Create account</button><button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button></div>
+    <form id="accountForm" class="account-form">
+      <label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+      <label for="accountPassword">Password</label><input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+      <button class="primary-btn" id="accountSubmit" type="submit">Create account</button>
+    </form>
+  </div>
+  <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button><form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form></div>
+  <p id="accountMessage" class="account-message" role="status" aria-live="polite">Create an account to sync your audit history across devices.</p>
+</section>
+
       <section class="library-stage" id="libraryScene" aria-labelledby="libraryHeading">
         <div class="library-stage-heading">
           <div><p class="kicker">AUDIT HISTORY</p><h2 id="libraryHeading">Connected audit records</h2></div>
@@ -109,6 +123,7 @@
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
   <script src="/ui-effects.js?v=20261205-2" type="module" defer></script>
-  <script src="/audit-history.js?v=20261213-library-history-3" type="module" defer></script>
+  <script src="/account-auth.js?v=20261213-1" type="module" defer></script>
+  <script src="/audit-history.js?v=20261213-account-1" type="module" defer></script>
 </body>
 </html>
