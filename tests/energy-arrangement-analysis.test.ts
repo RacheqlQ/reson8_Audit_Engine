@@ -347,6 +347,22 @@ describe("canonical section occurrence normalization", () => {
     expect(numbered.find(item => item.role === "Final Chorus")?.label).toBe("Final Chorus");
   });
 
+  it("does not promote a lone late chorus to Final Chorus", async () => {
+    const { promoteFinalChorusOnlyWhenRepeated } = await import("../src/audio/energy-arrangement-analysis.js");
+    const sections = promoteFinalChorusOnlyWhenRepeated([
+      { role: "Verse" }, { role: "Chorus" }, { role: "Bridge" },
+    ]);
+    expect(sections.map(section => section.role)).toEqual(["Verse", "Chorus", "Bridge"]);
+  });
+
+  it("promotes the last chorus only when an earlier chorus occurrence exists", async () => {
+    const { promoteFinalChorusOnlyWhenRepeated } = await import("../src/audio/energy-arrangement-analysis.js");
+    const sections = promoteFinalChorusOnlyWhenRepeated([
+      { role: "Verse" }, { role: "Chorus" }, { role: "Bridge" }, { role: "Chorus" }, { role: "Outro" },
+    ]);
+    expect(sections.map(section => section.role)).toEqual(["Verse", "Chorus", "Bridge", "Final Chorus", "Outro"]);
+  });
+
   it("only labels a pre-chorus when it leads into a chorus", async () => {
     const { normalizePreChorusSequence } = await import("../src/audio/energy-arrangement-analysis.js");
     const result = normalizePreChorusSequence([
