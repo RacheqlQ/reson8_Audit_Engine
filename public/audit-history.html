@@ -907,6 +907,13 @@
       text-decoration: none;
       transition: color 160ms ease;
     }
+    .history-report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .history-report-actions button { min-height: 40px; }
+    .history-report-message, .history-account-status { color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .history-account-status { position: relative; z-index: 25; margin: 14px 0 0; }
+    .history-account-status a, .audit-report-access-hint a { color: var(--teal); text-underline-offset: 3px; }
+    .audit-report-access-hint { margin-top: 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .history-report-actions button:disabled { opacity: .55; cursor: wait; }
     .history-policy-links a:hover,
     .history-policy-links a:focus-visible {
       color: var(--teal);
@@ -940,6 +947,7 @@
       </div>
     </div>
 
+    <p class="history-account-status" id="historyAccountStatus" hidden></p>
     <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Revolving glassmorphism audit records orbiting the central Reson8 3D Intelligence Core">
       <div class="orbital-stage" id="orbitalStage" tabindex="0" aria-label="Orbital audit carousel. Drag horizontally or use arrow keys to rotate.">
         <div class="library-atmosphere" aria-hidden="true">
@@ -996,7 +1004,13 @@
           Select an actual audit record to view its status. Measurements are shown only in the issued report.
         </div>
 
-        <div class="audit-report-footer">
+        <div class="history-report-actions" id="auditReportActions" hidden>
+        <button type="button" class="ghost-btn" id="openSampleReport">Open Sample PDF</button>
+        <button type="button" class="ghost-btn" id="openFullReport">Open Full PDF</button>
+      </div>
+      <p class="history-report-message" id="auditReportMessage" role="status" aria-live="polite"></p>
+      <p class="audit-report-access-hint" id="auditReportAccessHint" hidden></p>
+      <div class="audit-report-footer">
           <span id="auditReportEngine">AUDIT RECORD</span>
           <button type="button" class="ghost-btn" id="auditReportClose">Close Report</button>
         </div>
