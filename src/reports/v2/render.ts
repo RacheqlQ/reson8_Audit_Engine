@@ -2632,7 +2632,9 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  }).filter(Boolean);
  if(!inserted&&(confirmed||provisional))reconciled.push(keyAction);
  const result=[...reconciled,...buildDerivedListeningChecks(input)];
- const reviewedEnding=hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)));
+ const review=rec(arrangementSource.humanArrangementReview);
+ const reviewedEnding=review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.scope==="terminal_sections"&&
+  detectedSections.slice(-2).join("|")==="Final Chorus|Outro";
  if(reviewedEnding&&!result.some(line=>/user listening review/i.test(line)))
   result.push("The ending Final Chorus → Outro reflects a user listening review; confirm the remaining provisional section labels by listening.");
  return result;
