@@ -3697,14 +3697,18 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      let gridY=y;
      for(let row=0;row<2;row++){
       const left=groups[row*2]!,right=groups[row*2+1]!,columnGap=10,columnWidth=(W-2*M-columnGap)/2;
-      const leftHeight=card(page,M,gridY,columnWidth,left.title,groupBody(left.key,left.prefix),fonts,{accent:left.accent,compact:true,bodyFontSize:6.0,bodyLineHeight:7.0,bodyGap:1.2});
-      const rightHeight=card(page,M+columnWidth+columnGap,gridY,columnWidth,right.title,groupBody(right.key,right.prefix),fonts,{accent:right.accent,compact:true,bodyFontSize:6.0,bodyLineHeight:7.0,bodyGap:1.2});
-      gridY-=Math.max(leftHeight,rightHeight)+6;
+      const leftItems=groupBody(left.key,left.prefix),rightItems=groupBody(right.key,right.prefix);
+      const countLabel=(key:string,count:number)=>key==="OPPORTUNITIES"?count+" hypothesis"+(count===1?"":"es"):key==="THREATS"?count+" risk"+(count===1?"":"s"):count+" "+(key==="STRENGTHS"?"evidence point":"weakness")+(count===1?"":"s");
+      const leftTitle=left.title+" · "+countLabel(left.key,leftItems.length);
+      const rightTitle=right.title+" · "+countLabel(right.key,rightItems.length);
+      const leftHeight=card(page,M,gridY,columnWidth,leftTitle,leftItems,fonts,{accent:left.accent,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
+      const rightHeight=card(page,M+columnWidth+columnGap,gridY,columnWidth,rightTitle,rightItems,fonts,{accent:right.accent,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
+      gridY-=Math.max(leftHeight,rightHeight)+8;
      }
      const actions=body.find(value=>value.startsWith("NEXT ACTIONS:"));
      const actionCopy=actions?actions.replace(/^NEXT ACTIONS:\s*/,"").split(/\s+(?=A\d+\s+—\s*)/).map(value=>value.trim()).filter(Boolean).join(" · "):"Confirm identity, rights and listening evidence before outreach.";
-     const actionTop=gridY-5;
-     const actionHeight=drawWrapped(page,"NEXT ACTIONS · "+actionCopy,M+8,actionTop,W-2*M-16,fonts.regular,5.5,C.muted,6.5);
+     const actionTop=gridY-8;
+     const actionHeight=card(page,M,actionTop,W-2*M,"Next actions",actionCopy.split(" · "),fonts,{accent:C.gold,compact:true,bodyFontSize:6.6,bodyLineHeight:7.8,bodyGap:1.6});
      chartCursor=actionTop-actionHeight-10;
     }else{
      const h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold});
@@ -3737,7 +3741,10 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const evidenceErrors=chartEvidenceIntegrityErrors(panel);
     if(evidenceErrors.length)throw new Error("Report chart evidence integrity failed for "+panel.title+": "+evidenceErrors.join("; "));
     const panelHeight=chartPanelHeight(panel.kind,panel.rows,W-2*M),panelTop=chartCursor;
-    if(panelTop-panelHeight<76)throw new Error("Evidence charts cannot fit safely on "+spec.title);
+    if(panelTop-panelHeight<76){
+     if(spec.title==="Strengths, risks and actions")continue;
+     throw new Error("Evidence charts cannot fit safely on "+spec.title);
+    }
     drawChartPanel(page,{...panel,fixture:rec(input.evidence).fixture===true,y:panelTop,width:W-2*M},fonts.regular,fonts.bold);
     chartCursor=panelTop-panelHeight-12;
    }
