@@ -114,45 +114,47 @@ function formatMetric(value: number, suffix = ""): string {
   return Number(value.toFixed(2)).toString() + suffix;
 }
 
-function sonicPocketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, features: SonicFeatureVector): string {
-  const scored = result.sonicPocketFit.filter((fit) => fit.status === "PROVISIONAL" && fit.alignmentScore !== null);
+function artistPositioningBlock(input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown }): string {
+  const evidence = record(input.evidence);
+  const assessment = record(input.assessment);
+  const artist = record(evidence.artistDevelopmentContext ?? assessment.artistDevelopmentContext);
+  const artistMarket = record(evidence.artistMarketContext ?? assessment.artistMarketPositioning);
+  const positioning = record(assessment.aAndRPositioning);
+  const audio = record(input.sonicDna);
+  const genreClassification = record(audio.genreClassification);
+  const sourceGenre = clean(evidence.genre) || clean(genreClassification.primaryGenre);
+  const proposition = clean(artist.positioningStatement ?? artistMarket.positioningStatement ?? artistMarket.statement ?? assessment.creativeIdentity);
+  const rationale = clean(positioning.rationale);
+  const proposedLane = clean(positioning.primaryLane);
+  const adjacent = array(positioning.adjacentLanes).map(clean).filter(Boolean).filter(value => value.toLowerCase() !== proposedLane.toLowerCase()).slice(0, 2);
+  const goals = array(artist.artistGoals ?? artist.goals ?? evidence.artistGoals).map(clean).filter(Boolean).slice(0, 3);
+  const repertoire = array(artist.repertoire ?? evidence.repertoire).map(value => typeof value === "string" ? value.trim() : clean(record(value).title ?? record(value).description)).filter(Boolean).slice(0, 3);
+  const careerStage = clean(artist.careerStage ?? evidence.careerStage);
   const lines: string[] = [];
-  if (scored.length) {
-    lines.push("PRIMARY POCKET: " + scored[0]!.name + " — " + scored[0]!.alignmentScore + "/100 PROVISIONAL.");
-    if (scored[1]) lines.push("SECONDARY POCKET: " + scored[1].name + " — " + scored[1].alignmentScore + "/100 PROVISIONAL.");
-    for (const fit of scored.slice(0, 2)) {
-      lines.push(fit.territory + " / " + fit.genreLane + " · profile " + fit.profileVersion +
-        " · matched features: " + fit.matchedFeatures.join(", ") +
-        " · provenance: " + fit.provenance.join("; ") + ".");
-    }
-  } else {
-    lines.push("PRIMARY / SECONDARY POCKET: NOT ESTABLISHED. No curated regional reference profile is approved for scoring.");
-    lines.push("The initial regional lanes are research coverage only: " +
-      result.regionalProfileCoverage.map((profile) => profile.name + " (" + profile.status + ")").join("; ") + ".");
-    lines.push("Scoring remains unavailable until at least three measured feature matches and 50% weighted profile coverage are available.");
+
+  if (evidence.fixture === true) {
+    lines.push("ARTIST PROFILE: Synthetic renderer data is excluded; no artist-specific positioning or development conclusion is made from this fixture.");
+    lines.push("REVIEW REQUIRED: Use a real artist profile, approved repertoire and human listening review before making A&R or market decisions.");
+    return lines.join("\n");
   }
-  const featureLabels: Array<[keyof SonicFeatureVector, string, string]> = [
-    ["tempoBpm", "Tempo", " BPM"],
-    ["rhythmicDensity", "Rhythmic density", ""],
-    ["vocalActivityRatio", "Vocal-range activity", "% of duration"],
-    ["spectralCentroidHz", "Spectral centroid", " Hz"],
-    ["spectralBandwidthHz", "Spectral bandwidth", " Hz"],
-    ["energyArcSlope", "Energy progression slope", " dB/s"],
-    ["hookEntrySeconds", "First chorus entry", " s"],
-    ["chorusEnergyLiftDb", "Chorus / verse energy difference", " dB"],
-  ];
-  const measured = featureLabels.flatMap(([key, label, suffix]) => {
-    const value = features[key];
-    if (!finite(value)) return [];
-    return [label + ": " + formatMetric(key === "vocalActivityRatio" ? value * 100 : value, suffix) +
-      (key === "vocalActivityRatio" ? " (full-mix vocal-range activity proxy; not proof of human voice)" : "")];
-  });
-  lines.push(measured.length
-    ? "DIRECT AUDIO MEASUREMENTS: " + measured.join("; ") + "."
-    : "DIRECT AUDIO MEASUREMENTS: No supported pocket-comparison feature was available from this recording.");
-  lines.push("Genre crossover remains a listening-led creative reference; sonic similarity is not evidence of audience demand.");
+
+  lines.push(proposition
+    ? "CREATIVE PROPOSITION · A&R HYPOTHESIS: " + proposition
+    : "CREATIVE PROPOSITION: Not established. The artist story, point of view and approved creative identity were not supplied; do not infer them from one recording.");
+  if (sourceGenre) lines.push("RECORDING GENRE CUE: " + sourceGenre + " is a source-returned recording descriptor; it is not, by itself, a complete artist identity or proof of audience demand.");
+  if (proposedLane && proposedLane.toLowerCase() !== sourceGenre.toLowerCase()) {
+    lines.push("PROPOSED REPERTOIRE LANE: " + proposedLane + (adjacent.length ? " · adjacent comparisons to test: " + adjacent.join(" / ") : "") + ". Treat as an A&R hypothesis and validate against the wider catalogue.");
+  } else if (adjacent.length) {
+    lines.push("ADJACENT REPERTOIRE COMPARISONS: " + adjacent.join(" / ") + ". These are listening references, not audience or popularity claims.");
+  }
+  if (rationale) lines.push("A&R RATIONALE: " + rationale);
+  if (goals.length || careerStage) lines.push("ARTIST CONTEXT: " + (careerStage ? "career stage " + careerStage : "career stage not supplied") + (goals.length ? " · goals: " + goals.join("; ") : " · artist goals not supplied") + ".");
+  else lines.push("ARTIST CONTEXT: Career stage, artist goals, team capacity and intended development path were not supplied; do not infer deal readiness.");
+  if (repertoire.length) lines.push("REPERTOIRE CONTEXT: " + repertoire.join("; ") + ".");
+  else lines.push("REPERTOIRE EVIDENCE: One recording cannot establish catalogue depth, consistency or the artist's repeatable strengths; review a representative catalogue before artist-level conclusions.");
   return lines.join("\n");
 }
+
 
 function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
   const metadata = record(evidence);
@@ -186,9 +188,16 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown) 
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
-  const genreTags = explicitTags(
-    dna.genreContext, dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres,
-  );
+  // A reconciled/source-returned recording genre takes precedence over
+  // free-form Sonic DNA context. Conflicting model or legacy tags must not
+  // redirect a recording into an unrelated regional/cultural lane.
+  const evidenceGenre = clean(record(evidence).genre);
+  const classifiedGenre = clean(record(dna.genreClassification).primaryGenre);
+  const genreTags = evidenceGenre
+    ? explicitTags(evidenceGenre)
+    : classifiedGenre
+      ? explicitTags(classifiedGenre)
+      : explicitTags(dna.genreContext, dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres);
   const languageTags = explicitTags(
     dna.languageContext, dna.languages, dna.lyricLanguage, dna.detectedLanguage,
     dna.language, dna.lyricLanguages,
@@ -228,11 +237,9 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
   const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence);
   if (!result.marketMomentum.length) {
     const fallbackLines = [
-      "MARKET MOMENTUM: UNSCORED. MARKET EVIDENCE: NOT YET AVAILABLE. No attributable regional performance observations were supplied; audience size, traction, growth, acceleration and territory concentration are not established.",
-      "POSITIONING MODE: OPPORTUNITY-LED. Use the measured audio identity, release context, artist-approved identity and human A&R listening to form testable regional hypotheses. These are places to investigate, not ranked demand markets.",
-      "GLOBAL RESEARCH LANES: West Africa (Nigeria, Ghana, Senegal, Côte d’Ivoire and neighbouring markets); Southern Africa (South Africa and regional markets); East Africa (Kenya, Tanzania, Uganda); Central Africa (including DR Congo and Cameroon); North Africa; African diaspora (UK, Europe and North America); wider Latin American, Caribbean, Middle Eastern, South Asian, East Asian, Southeast Asian and Pacific markets.",
-      "SELECTION RULE: Prioritise only territories supported by the track’s measured musical characteristics, language, lyrical/cultural context, artist identity and realistic distribution or campaign access. Where those signals do not support a territory, do not recommend it merely because it appears in the global coverage library.",
-      "VALIDATION: Start with low-cost organic tests and artist-owned channels. Record territory, source, date, sample and observation window. Reassess after comparable observations exist; do not infer demand from sonic similarity."
+      "MARKET MOMENTUM: UNSCORED. No attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established.",
+      "MARKET SELECTION: No territory is recommended from a genre label or audio similarity alone. Use the artist's approved identity, language, lyrical/cultural context, distribution access and local scene research to decide where a test is relevant.",
+      "VALIDATION: Establish a dated baseline from artist-owned or platform-native reporting. Record source, territory, metric, sample and comparable observation windows before ranking markets or allocating spend."
     ];
     if (hypotheses.length) {
       fallbackLines.push("PREDICTED CULTURAL-FIT MARKETS — CONDITIONAL TERRITORY HYPOTHESES (PROPOSED RESEARCH ONLY; NOT OBSERVED AUDIENCE ACTIVITY):", ...hypotheses);
@@ -301,31 +308,52 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
   return lines.join("\n");
 }
 
-function recommendationsBlock(result: ReturnType<typeof buildPredictiveTrendResult>, culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[]): string {
-  const generated = result.aAndRRecommendations.map((item) =>
-    item.title + ": " + item.recommendation
-  );
+function recommendationsBlock(
+  result: ReturnType<typeof buildPredictiveTrendResult>,
+  culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[],
+  input: { evidence?: unknown; assessment?: unknown },
+): string {
+  const evidence = record(input.evidence);
+  const assessment = record(input.assessment);
+  const artist = record(evidence.artistDevelopmentContext ?? assessment.artistDevelopmentContext);
+  const strengths = array(assessment.strengths).map(clean).filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
+  const risks = array(assessment.risks).map(clean).filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
+  const goals = array(artist.artistGoals ?? artist.goals ?? evidence.artistGoals).map(clean).filter(Boolean).slice(0, 3);
+  const careerStage = clean(artist.careerStage ?? evidence.careerStage);
+  const repertoire = array(artist.repertoire ?? evidence.repertoire).map(value => typeof value === "string" ? value.trim() : clean(record(value).title ?? record(value).description)).filter(Boolean).slice(0, 3);
+  const partner = record(assessment.labelPartnerFit);
+  const partnerProfile = clean(partner.partnerProfile);
+  const partnerCriteria = array(partner.criteriaToDemonstrate).map(clean).filter(Boolean).slice(0, 2);
+  const development = [
+    strengths.length
+      ? "A&R STRENGTHS TO VERIFY: " + strengths.join(" ")
+      : "A&R STRENGTHS: Not established from the supplied assessment. Complete a human listening review of the writing, melodic identity, performance, hook and arrangement before assigning strengths.",
+    risks.length
+      ? "DEVELOPMENT QUESTIONS: " + risks.join(" ")
+      : "DEVELOPMENT QUESTIONS: Review repertoire breadth and consistency across several recordings; a single track cannot establish repeatable strengths, live capability or long-term development needs.",
+    (careerStage || goals.length || repertoire.length)
+      ? "ARTIST DEVELOPMENT CONTEXT: " + (careerStage ? "career stage " + careerStage + ". " : "Career stage not supplied. ") + (goals.length ? "Artist goals: " + goals.join("; ") + ". " : "Artist goals not supplied. ") + (repertoire.length ? "Supplied repertoire context: " + repertoire.join("; ") + "." : "Wider repertoire evidence is limited.")
+      : "ARTIST DEVELOPMENT CONTEXT: Artist goals, career stage, wider repertoire, live-performance evidence and team capacity were not supplied. Request these before assessing artist-level readiness.",
+    partnerProfile
+      ? "PARTNER FIT TO TEST: " + partnerProfile + (partnerCriteria.length ? " Demonstrate: " + partnerCriteria.join("; ") + "." : "")
+      : "PARTNER PATHWAY: Do not recommend signing or infer partner interest from one recording. Compare independent distribution, label services, licensing, publishing administration and management against documented artist goals, rights, resources and service needs.",
+    "MARKET DECISION: No attributable audience or territory observations were supplied. Treat audience segments and markets as hypotheses; establish a source-backed baseline before ranking territories or allocating spend."
+  ];
   const seenMarketTests = new Set<string>();
-  const marketTestPlans = culturalReferences.filter((reference) => {
+  const marketTestPlans = culturalReferences.filter(reference => {
     const key = reference.territory + "::" + reference.genreLane;
     if (seenMarketTests.has(key)) return false;
     seenMarketTests.add(key);
     return true;
-  }).slice(0, 2).map((reference) =>
-    "TEST MARKET — " + reference.territory + " / " + reference.genreLane + " (" + reference.matchBasis + "): obtain local listener / curator review; validate language and cultural fit; test one rights-cleared short-form asset; track qualified reach, completion, saves, shares and creator response. Set numeric targets only after establishing the artist baseline. GO on positive local review plus comparable response; HOLD on mixed signals; STOP or rework on weak fit, rights or response. Cultural source: " + reference.sourceTitle + " (context only, not demand)."
+  }).slice(0, 2).map(reference =>
+    "LOCAL RESEARCH LEAD — " + reference.territory + " / " + reference.genreLane + " (" + reference.matchBasis + "): obtain a knowledgeable local review and verify language, cultural fit and realistic campaign access. This is a research lead, not a demand ranking. Source: " + reference.sourceTitle + "."
   );
   const actions = [
-    "ARTIST / GENRE POSITIONING: retain the artist-approved primary identity; test adjacent crossover language only after human A&R listening and catalogue review.",
-    "PLAYLIST PITCHING: research eligible playlist archetypes and current submission criteria only after recording identity, release timing, rights and genre are supported; no placement, contact or target is asserted.",
-    "PRESS KIT: prepare an artist-approved biography, track synopsis, credits, contact details, cleared artwork and verified DSP links; leave unavailable fields blank.",
-    "VISUAL IDENTITY / MUSIC VIDEO / SHORT FORM: develop a rights-cleared visual treatment and performance-led music-video direction; select short-form excerpts only after a human listener confirms the hook and exact timestamps.",
-    "REGIONAL MARKETING / ROLLOUT: build a small, low-cost test around the strongest audio- and identity-supported territory first; use local creator/community context and artist-owned channels. Expand to a second region only when response is observable. Do not allocate paid regional spend from sonic fit alone; use documented go / hold gates."
+    "NEXT A&R REVIEW: compare a representative set of the artist's recordings; annotate writing, melody, lyrical point of view, hook, arrangement and performance, and record which strengths recur.",
+    "CAREER / TEAM REVIEW: document the artist's goals, career stage, management and production support, live capability, available resources and development priorities before choosing a partner route.",
+    "RIGHTS / RELEASE GATE: verify master and composition ownership separately, writer and producer splits, samples/interpolations, performer agreements, credits and release-version metadata before external pitching."
   ];
-  return [
-    ...generated,
-    ...marketTestPlans,
-    ...actions,
-  ].join("\n");
+  return [...development, ...marketTestPlans, ...actions].join("\n");
 }
 
 export function buildPredictiveOutlookBlocks(input: {
@@ -334,6 +362,7 @@ export function buildPredictiveOutlookBlocks(input: {
   evidence?: unknown;
   vocalAndSectionPageData?: unknown;
   marketObservations?: readonly MarketObservation[];
+  assessment?: unknown;
 }): OutlookBlock[] {
   const features = measuredAudioFeatures(input);
   const result = buildPredictiveTrendResult({
@@ -351,9 +380,9 @@ export function buildPredictiveOutlookBlocks(input: {
   ])).values()];
   return [
     {
-      label: "SONIC IDENTITY & POCKET ALIGNMENT · PROVISIONAL",
-      value: sonicPocketBlock(result, features),
-      provenance: "DIRECT AUDIO MEASUREMENT · REFERENCE-PROFILE COMPARISON · profile versions " + [...new Set(result.regionalProfileCoverage.map((profile) => profile.profileVersion))].join(", ") + " · engine schema v" + result.schemaVersion,
+      label: "ARTIST & REPERTOIRE POSITIONING · PROPOSED",
+      value: artistPositioningBlock(input),
+      provenance: "A&R ASSESSMENT HYPOTHESIS · artist and repertoire context retained only where supplied",
     },
     {
       label: "REGIONAL MARKET INTELLIGENCE",
@@ -371,7 +400,7 @@ export function buildPredictiveOutlookBlocks(input: {
     },
     {
       label: "A&R RECOMMENDATIONS",
-      value: recommendationsBlock(result, regionalReferences),
+      value: recommendationsBlock(result, regionalReferences, input),
       provenance: "STRATEGIC RECOMMENDATION · PROPOSED · not a statement of achieved market performance",
     },
   ];
