@@ -221,7 +221,7 @@ export function buildVocalConfirmationLabel(analysisValue:unknown,hasMasterAudio
  const analysis=rec(analysisValue);
  if(!hasMasterAudio)return "NO MASTER AUDIO";
  if(hasHumanVocalReviewConfirmation(humanReviewValue))return "HUMAN VOCALS DETECTED · REVIEW CONFIRMED";
- if(analysis.vocalConfidenceStatus==="CONFIRMED"&&analysis.analysisMode==="STEM_ASSISTED")
+ if(analysis.vocalConfidenceStatus==="CONFIRMED")
   return "HUMAN VOCALS DETECTED · SIGNAL CONFIRMED";
  if(analysis.vocalConfidenceStatus==="PROVISIONAL"&&analysis.analysisMode==="MIXED_MASTER_ONLY")
   return "VOCAL-RANGE ACTIVITY DETECTED";
