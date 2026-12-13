@@ -279,7 +279,7 @@ function normalizeArrangementLabel(value:string,index=0):string{
  if(/^outro$/i.test(label))return "Outro";
  const verse=label.match(/^verse\s+(\d+)$/i);if(verse)return "Verse "+verse[1];
  const chorus=label.match(/^chorus\s*(\d+)$/i);if(chorus)return "Chorus "+chorus[1];
- if(/^pre[ -]?chorus$/i.test(label))return "Pre-chorus";
+ if(/^pre[ -]?chorus$/i.test(label))return "Pre-Chorus";
  if(/^chorus$/i.test(label))return "Chorus";
  if(/^bridge$/i.test(label))return "Bridge";
  return label.replace(/^final chorus$/i,"Final Chorus");
