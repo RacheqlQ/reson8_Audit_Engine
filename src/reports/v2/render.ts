@@ -2502,12 +2502,14 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
   /(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
   /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence)
  );
- const sanitizedRaw=raw
-  .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"")
-  .replace(/[^.!?]*true[- ]peak[^.!?]*(?:\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b)[^.!?]*[.!?]?/gi,"")
-  .replace(/[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b[^.!?]*true[- ]peak[^.!?]*[.!?]?/gi,"");
- const sentences=sanitizedRaw.match(/[^.!?]+[.!?]?/g)??[sanitizedRaw];
- const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference;
+ const withoutUnsupportedMasterClaim=raw
+  .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"");
+ const sentences=withoutUnsupportedMasterClaim.match(/[^.!?]+[.!?]?/g)??[withoutUnsupportedMasterClaim];
+ const sanitizedRaw=sentences.filter(sentence=>
+  !(unsupportedTruePeakLimiterAdvice&&/true[- ]peak/i.test(sentence)&&/\blimit(?:er|ing)\b/i.test(sentence)&&
+    /\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b/i.test(sentence))
+ ).join(" ").trim();
+ const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference||unsupportedTruePeakLimiterAdvice;
  if(!unsupported)return readerFacingCopy(raw||"Review the approved master on full-range monitoring; no mastering-quality verdict is inferred from signal measurements alone.");
  const retained=sentences.filter(sentence=>
   !(/(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
