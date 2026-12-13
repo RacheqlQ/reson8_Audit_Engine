@@ -1397,7 +1397,9 @@ describe("market positioning evidence boundaries", () => {
 describe("report domain separation", () => {
   it("prints the Page 4 next-market-decision heading only once", () => {
     const market = reportV2Render.buildMarketStrategyAnswerLines(philloAuditInput).join(" ");
+    const mandatory = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
     expect((market.match(/Next market decision:/g) ?? [])).toHaveLength(1);
+    expect((mandatory.match(/Next market decision:/g) ?? [])).toHaveLength(1);
   });
 
   it("keeps creative A&R, market strategy and catalogue context in distinct answer groups", () => {
