@@ -429,7 +429,7 @@ export function buildArrangementSectionStatusLabel(value:unknown):string{
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
  if(humanReviewed)return "HUMAN REVIEWED";
  if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL LABEL · LISTENING REVIEW";
- if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNCLASSIFIED";
+ if(status==="ABSTAINED"||section.abstained===true||/^unclassified$/i.test(str(section.label,"")))return "ROLE UNCLASSIFIED";
  return finite(section.confidence)
   ?"PROVISIONAL · "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
   :"PROVISIONAL";
@@ -2611,7 +2611,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  if(sections.length){
   const localExtensions=sections.filter(section=>section.localSongFormExtension===true).length;
   const localExtensionReviews=sections.filter(section=>section.localExtensionReviewRequired===true).length;
-  const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true).length;
+  const unclassified=sections.filter(section=>(!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true)||/^unclassified$/i.test(String(section.label??""))).length;
   const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
   const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
