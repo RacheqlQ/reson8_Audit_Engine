@@ -2571,8 +2571,8 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
  const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const roleSections=sections.filter(section=>!/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const lines=[
-  "EDITORIAL PROPOSAL — role-based changes for human audition; the uploaded audio has not been rearranged or rendered.",
-  "Preserve the original section order and measured boundaries. Use the page 8 proposed energy contour as a separate editorial target, not as evidence of a new audio render."
+  "EDITORIAL PROPOSAL — role-based options for human audition; this report does not modify the uploaded master.",
+  "Preserve the original section order and measured boundaries. Use the page 8 proposed energy contour as a separate editorial target for listening and production review."
  ];
  if(unclassified.length)
   lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is inferred. Listen through and label these intervals before making role-specific edits.");
