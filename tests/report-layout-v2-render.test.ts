@@ -325,11 +325,11 @@ describe("Page 3 canonical arrangement evidence", () => {
         arrangementAnalysis: {
           sections: [
             { label: "Hook", startSeconds: 0, endSeconds: 24, confidence: 0.3,
-              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
               humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
               reason: "Reviewer confirmed the hook boundary." },
             { label: "Outro", startSeconds: 24, endSeconds: 64, confidence: 0.3,
-              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
               humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
               reason: "Reviewer confirmed the outro boundary." },
           ],
