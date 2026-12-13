@@ -58,6 +58,7 @@
       <input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
       <button class="primary-btn" id="accountSubmit" type="submit">Create account</button>
     </form>
+    <button class="ghost-btn" id="accountForgotPassword" type="button" hidden>Forgot password?</button>
     <button class="ghost-btn" id="accountResend" type="button" hidden>Resend confirmation email</button>
   </div>
   <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button><form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form></div>
@@ -239,7 +240,7 @@
     </main>
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
-  <script src="/app.js?v=20261213-account-3" type="module"></script>
+  <script src="/app.js?v=20261213-account-4" type="module"></script>
   <script src="/wave-mesh.js?v=20261209-1" defer></script>
   <script src="/ui-effects.js?v=20261205-1" type="module" defer></script>
   <script src="/audit-history.js?v=20261213-3" type="module" defer></script>
