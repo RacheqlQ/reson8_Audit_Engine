@@ -2544,7 +2544,7 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  }
  return parts.length?parts.join(" "):"Arrangement observations were not measured from an uploaded master.";
 }
-function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<Record<string,unknown>>;transitions:Array<Record<string,unknown>>}{
+export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<Record<string,unknown>>;transitions:Array<Record<string,unknown>>}{
  const audio=rec(input.sonicDna),evidence=rec(input.evidence);
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
  const source=mergedVocalArrangementSource(input);
