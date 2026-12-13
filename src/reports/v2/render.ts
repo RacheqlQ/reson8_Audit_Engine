@@ -409,7 +409,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const humanReviewed=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
   if(/^pre[ -]?chorus$/i.test(String(item.label??""))&&!humanReviewed){
    const nextLabel=String(merged[index+1]?.label??"");
-   if(!/^Chorus(?:\\s+\\d+)?$/i.test(nextLabel)&&!/^Final Chorus$/i.test(nextLabel)){
+   if(!/^Chorus(?:\s+\d+)?$/i.test(nextLabel)&&!/^Final Chorus$/i.test(nextLabel)){
     const neutralLabel="Section "+(index+1);
     item.label=neutralLabel;
     item.displayLabel=neutralLabel;
