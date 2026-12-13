@@ -105,7 +105,8 @@ describe("email account library API", () => {
       readFile(new URL("../public/login.html", import.meta.url), "utf8"),
     ]);
     expect(intake).not.toContain('id="accountDisplayName"');
-    expect(intake).toContain('href="/login"');
+    expect(intake).not.toContain('href="/login"');
+    expect(intake).not.toContain('class="auth-box"');
     expect(auth).toContain("data:name?{full_name:name}:{}");
     expect(auth).toContain("ensureAccountProfile");
     expect(auth).toContain("redirect_to");
@@ -135,7 +136,8 @@ describe("email account library API", () => {
     expect(auth).toContain('setMode("signin")');
     expect(intake).not.toContain('id="accountAccess"');
     expect(intake).not.toContain('id="accountForm"');
-    expect(intake).toContain('href="/login"');
+    expect(intake).not.toContain('href="/login"');
+    expect(intake).toContain("Bring the record into focus.");
     expect(login).toContain('id="accountAccess"');
     expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
     expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
@@ -143,6 +145,9 @@ describe("email account library API", () => {
     expect(auth).toContain('window.location.assign("/audit-history")');
     expect(history).toContain('id="historyUnlockForm"');
     expect(history).toContain('id="historyUnlockPassword"');
+    expect(history).not.toContain("PRIVATE REPORT ACCESS");
+    expect(history).not.toContain("Sign in on the standalone login page first.");
+    expect(history).toContain("history-password-compact");
   });
 
   it("keeps one fresh account-auth module across intake, history, and confirmation callback", async () => {
