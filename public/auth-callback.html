@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a0d">
+  <title>Confirming your Reson8 account</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080a0d;color:#f2f4f5}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 30%,rgba(94,216,192,.13),transparent 42%),#080a0d}
+    main{width:min(100%,560px);padding:32px;border:1px solid rgba(94,216,192,.24);background:rgba(15,21,29,.9);box-shadow:0 24px 80px #0008}
+    .kicker{color:#5ed8c0;font-size:11px;letter-spacing:.2em;font-weight:700}
+    h1{font-size:clamp(24px,5vw,34px);margin:12px 0}
+    p{line-height:1.6;color:#aab5bf}
+    a{color:#d9ff4f}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">RESON8 ACCOUNT</p>
+    <h1>Confirming your email</h1>
+    <p id="authCallbackMessage" role="status" aria-live="polite">Securely completing your account confirmation…</p>
+    <p><a href="/">Return to Reson8 intake</a></p>
+  </main>
+  <script type="module" src="/auth-callback.js?v=20261213-1"></script>
+</body>
+</html>
