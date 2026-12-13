@@ -1,4 +1,4 @@
-import { PDFDocument, degrees, rgb, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
+import { PDFDocument, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from "@cantoo/pdf-lib";
 import { buildArNotesDecisionContext, buildArNotesDecisionContextFull, chartsForSection, metadataFieldStatus, metadataFieldSource, reconciledAssessmentItems, type AuditReportInput, type AuditReportTier } from "../generate-audit-report.js";
 import { loadReportFonts } from "../fonts.js";
 import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, drawChartPanel, draw3DSolidBar, draw3DSolidSphere } from "../charts.js";
@@ -10,6 +10,7 @@ import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommer
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { BLACKBEARD_BRANDMARK_PNG } from "./brandmark-asset.js";
 import { buildPredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
@@ -1659,9 +1660,14 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
   page.drawText(normalizePdfText(block.provenance),{x:x+14,y:bottom+8,size:4.35,font:fonts.italic,color:C.muted});
  }
 }
-function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
+function drawFooter(page:PDFPage,brandmark:PDFImage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
- page.drawText("BLACKBEARD ENTERTAINMENT  |  RESON8 A&R AUDIT",{x:M,y:27,size:6.5,font:fonts.bold,color:C.ink});
+ // Owner branding: the Blackbeard brandmark replaces the printed name. The
+ // transparent oval core shows the paper through it. Sized to sit on the
+ // footer text baseline without crossing the separator rule at y=42.
+ const markSize=11.5;
+ page.drawImage(brandmark,{x:M,y:22,width:markSize,height:markSize});
+ page.drawText("|  RESON8 A&R AUDIT",{x:M+markSize+6,y:27,size:6.5,font:fonts.bold,color:C.ink});
  page.drawText("AUDIT "+auditId.slice(0,22),{x:W-M-170,y:27,size:6.5,font:fonts.regular,color:C.muted});
  page.drawText("PAGE "+n+" OF "+total,{x:W-M-52,y:27,size:6.5,font:fonts.bold,color:C.ink});
 }
@@ -3811,6 +3817,9 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
  assertRenderActive(signal);
  const input:AuditReportInput={...source,assessment:sanitizeAssessmentForEvidence(rec(source.assessment),rec(source.sonicDna),rec(source.evidence)) as AuditReportInput["assessment"]};
  const data=adaptReportV2(input),pdf=await PDFDocument.create(),fonts=await loadReportFonts(pdf),form=pdf.getForm();
+ // Embed the owner-supplied Blackbeard brandmark once per document; every page
+ // footer reuses this single PDFImage so all audit reports carry the branding.
+ const brandmark=await pdf.embedPng(BLACKBEARD_BRANDMARK_PNG);
  const reportSections=buildReportSections(input,data,tier);
  // Resolve explicit contradictions across the entire report before rendering any page.
  // This lets a source-confirmed finding supersede a stale caveat on a different page.
@@ -4064,7 +4073,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     chartCursor=panelTop-panelHeight-12;
    }
   }
-  drawFooter(page,"Reson8 A&R Audit",input.auditId,index+1,total,fonts);
+  drawFooter(page,brandmark,"Reson8 A&R Audit",input.auditId,index+1,total,fonts);
   // Yield between pages so the job timeout and lease heartbeat can run. Chart
   // input is bounded before drawing, keeping each synchronous page slice finite.
   await yieldRenderTurn(signal);
