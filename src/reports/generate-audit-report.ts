@@ -565,11 +565,28 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
   const identityGenre=String(fieldProvenance.genre??"").toLowerCase()!=="not_supplied"
    ?String(catalogMetadata.primaryGenreName??"").trim():"";
-  const primaryLane=[rawPositioning.primaryLane,strategyPrimary,a.aAndRPositioning.primaryLane].find(usable);
+  const proposedPrimaryLane=[rawPositioning.primaryLane,strategyPrimary,a.aAndRPositioning.primaryLane].find(usable);
+  // A catalog/source-returned genre is the primary recording lane. A free-form
+  // model label may suggest an adjacent direction, but cannot replace it.
+  const primaryLane=identityGenre||proposedPrimaryLane;
   const rawAdjacent=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes:[];
   const strategyAdjacent=Array.isArray(marketStrategy.adjacentLanes)?marketStrategy.adjacentLanes.map(value=>(value as Record<string,unknown>)?.label):[];
   const assessedAdjacent=Array.isArray(a.aAndRPositioning.adjacentLanes)?a.aAndRPositioning.adjacentLanes:[];
-  const adjacentLanes=(rawAdjacent.length?rawAdjacent:strategyAdjacent.length?strategyAdjacent:assessedAdjacent).filter(usable);
+  const normalizeLane=(value:unknown)=>String(value??"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const sourceLane=normalizeLane(identityGenre);
+  const conflictsWithSourceGenre=(value:unknown)=>{
+   const candidate=normalizeLane(value);
+   // K-pop is a distinct Korean music category, not a synonym for the
+   // broad Pop genre. Do not let substring matching or model copy conflate them.
+   return sourceLane==="pop"&&(candidate==="k pop"||candidate==="korean pop"||candidate.startsWith("k pop "));
+  };
+  const adjacentCandidates=[
+   ...(rawAdjacent.length?rawAdjacent:strategyAdjacent.length?strategyAdjacent:assessedAdjacent),
+   ...(identityGenre&&proposedPrimaryLane&&normalizeLane(proposedPrimaryLane)!==sourceLane?[proposedPrimaryLane]:[])
+  ];
+  const adjacentLanes=[...new Set(adjacentCandidates.filter(usable).filter(value=>
+   normalizeLane(value)!==sourceLane&&!conflictsWithSourceGenre(value)
+  ).map(value=>String(value).trim()))];
   const rows=[
    ...(primaryLane?[{label:"Primary research lane",value:String(primaryLane)}]:identityGenre?[{label:"Source-returned genre cue",value:identityGenre}]:[]),
    ...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent research lane",value:String(value)}))
