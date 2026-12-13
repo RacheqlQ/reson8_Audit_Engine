@@ -17,6 +17,7 @@ import { humanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
+export const PAGE4_REGIONAL_MAP_HEIGHT=330;
 export const PAGE8_CONTOUR_PALETTE={
  measured:[67,145,177] as const,
  proposed:[126,94,176] as const,
@@ -1623,24 +1624,25 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  page.drawText("DETAILED A&R RECOMMENDATIONS",{x:x+14,y:top-19,size:8.2,font:fonts.bold,color:C.charcoal});
  page.drawText("CREATIVE DEVELOPMENT  ·  DISCOVERY  ·  CAMPAIGN EXECUTION",{x:x+14,y:top-31,size:5.0,font:fonts.bold,color:C.teal});
  const paragraphs=normalizePdfText(block.value).split(/\r?\n/).filter(Boolean);
- let y=top-47;
+ let y=top-46;
+ const bodySize=5.15,lineStep=6.05;
  for(const paragraph of paragraphs){
-  if(y<bottom+24)break;
   const colon=paragraph.indexOf(":");
   const hasHeading=colon>2&&colon<52;
   const heading=hasHeading?paragraph.slice(0,colon+1):"";
   const body=hasHeading?paragraph.slice(colon+1).trim():paragraph;
   if(heading){
-   page.drawText(heading.toUpperCase(),{x:x+14,y,size:5.55,font:fonts.bold,color:C.gold});
-   y-=7.2;
+   page.drawText(heading.toUpperCase(),{x:x+14,y,size:5.15,font:fonts.bold,color:C.gold});
+   y-=6.4;
   }
-  const lines=wrap(body,fonts.regular,5.55,width-30);
+  const lines=wrap(body,fonts.regular,bodySize,width-30);
+  const needed=lines.length*lineStep+1.5;
+  if(y-needed<bottom+19)break;
   for(const line of lines){
-   if(y<bottom+22)break;
-   page.drawText(line,{x:x+14,y,size:5.55,font:fonts.regular,color:C.ink});
-   y-=6.9;
+   page.drawText(line,{x:x+14,y,size:bodySize,font:fonts.regular,color:C.ink});
+   y-=lineStep;
   }
-  y-=2.1;
+  y-=1.5;
  }
  if(block.provenance&&y>bottom+10){
   page.drawText(normalizePdfText(block.provenance),{x:x+14,y:bottom+8,size:4.35,font:fonts.italic,color:C.muted});
@@ -3941,7 +3943,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const regional=spec.blocks.find(block=>block.label==="REGIONAL MARKET MAP");
    const recommendations=spec.blocks.find(block=>block.label==="A&R RECOMMENDATIONS");
    const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}|undefined)?.marketVisuals??[];
-   const mapHeight=300;
+   const mapHeight=PAGE4_REGIONAL_MAP_HEIGHT;
    drawRegionalMarketPanel(page,visuals,M,top,W-2*M,mapHeight,fonts);
    if(recommendations){
     const recommendationTop=top-mapHeight-gap;
