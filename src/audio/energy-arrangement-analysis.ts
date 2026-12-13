@@ -63,7 +63,7 @@ export interface EnergyArrangementResult {
   };
   contourPoints: Array<{ timeSeconds: number; normalizedEnergy: number; sectionId: string; displayLabel: string }>;
   /** Internal library provenance: SALAMI is a validation corpus, never a direct label source for another recording. */
-  referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false };
+  referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false; roleLabelsInfluenced: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
 const MIN_SECTION_SECONDS = 12;
@@ -418,28 +418,8 @@ export function analyzeEnergyFirstArrangement(
     if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
     if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .56;
     if (!first && !last && !repeats && segment.relativeEnergy >= .72 && segment.flux < quantile(flux, .85)) scores.Instrumental = .57;
-    const referenceBonuses: Partial<Record<ReferenceSectionRole, number>> = {};
-    for (const reference of refs) for (const template of reference.sections) {
-      const mid = (segment.start + segment.end) / (2 * duration), templateMid = (template.startRatio + template.endRatio) / 2;
-      const positionSimilarity = clamp(1 - Math.abs(mid - templateMid) * 2);
-      const energySimilarity = clamp(1 - Math.abs(segment.relativeEnergy - template.relativeEnergy));
-      const durationRatio = (segment.end - segment.start) / duration;
-      const templateDuration = template.endRatio - template.startRatio;
-      const durationSimilarity = clamp(1 - Math.abs(durationRatio - templateDuration) * 2);
-      const groupSize = reference.sections.filter(item => item.recurrenceGroup === template.recurrenceGroup).length;
-      const recurrenceSimilarity = (groupSize >= 2) === repeats ? 1 : .35;
-      // Convert the measured dB/s slope to a within-track [-1, 1] change
-      // before comparing it with the manifest's normalized qualitative prior.
-      const normalizedSlope = clamp(segment.slope * (segment.end - segment.start) / Math.max(2.2, dynamicRangeDb), -1, 1);
-      const slopeSimilarity = clamp(1 - Math.abs(normalizedSlope - template.energySlope) / 2);
-      const referencePriorWeight = arrangementReferencePriorWeight(genreHint);
-      const bonus = referencePriorWeight * (.40 * positionSimilarity + .25 * energySimilarity +
-        .15 * durationSimilarity + .10 * slopeSimilarity + .10 * recurrenceSimilarity);
-      referenceBonuses[template.role] = Math.max(referenceBonuses[template.role] ?? 0, bonus);
-    }
-    for (const [role, bonus] of Object.entries(referenceBonuses) as Array<[ReferenceSectionRole, number]>) {
-      scores[role] += bonus;
-    }
+    // Reference manifests are validation/evaluation material only. They must never
+    // add role scores, alter boundaries or transfer another recording's song form.
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
     // The role score is a provisional evidence score, not a calibrated
     // probability. Retain only roles supported at or above the shared 0.63
@@ -463,11 +443,11 @@ export function analyzeEnergyFirstArrangement(
       relativeEnergy: Number(section.relativeEnergy.toFixed(3)), energySlope: Number(section.slope.toFixed(4)),
       recurrenceCluster: section.cluster, vocalLikeCoverage: Number(section.vocal.toFixed(3)),
       provisional: true, abstained: section.role === "Section",
-      ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR",
+      ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_ROLE_EVIDENCE",
       confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: null,
       status: section.role === "Section" ? "ABSTAINED" : "PROVISIONAL",
       reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
-        "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
+        "Provisional role from this recording's measured section energy, spectral novelty, recurrence and positional evidence only." };
   });
   const transitions: CanonicalArrangementTransition[] = sections.slice(1).map((section, index) => {
     const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;
@@ -494,5 +474,5 @@ export function analyzeEnergyFirstArrangement(
   return { status: "INFERRED_PROVISIONAL",
     provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: Number(duration.toFixed(2)),
     dynamicRangeDb, sections, transitions, vocalSummary, contourPoints,
-    referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false } };
+    referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false } };
 }
