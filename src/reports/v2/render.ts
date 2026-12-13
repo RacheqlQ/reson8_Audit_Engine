@@ -1728,7 +1728,7 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
   :[];
  if(resolution.status==="CONFIRMED"&&confirmedLabel){
   const disagreement=harmonic.independentEstimatorDisagrees===true;
-  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
+  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),...(hasMultipleTuningWindows(audio)?["The selected tuning reference supports this confirmed song key; additional analysis windows do not reduce key confidence."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
  }
  if(resolution.status==="PROVISIONAL"&&confirmedLabel)
   return ["Provisional song key: "+confirmedLabel+".","The selected tonic is a working reading, not a confirmed key.","Action: listen for melodic resolution and bass-root movement before approving the key for release metadata.",...tuningLimitation];
