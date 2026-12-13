@@ -8,6 +8,15 @@ const store = {
   getAuditReport: async () => ({ bytes: new Uint8Array([37, 80, 68, 70]), contentType: "application/pdf", filename: "report.pdf" }),
 };
 describe("anonymous capability API surface", () => {
+  it("serves the animated orbital brain scene used by Audit History", async () => {
+    const app = buildServer(store as any);
+    const response = await app.inject({ method: "GET", url: "/brain-scene.js" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("javascript");
+    expect(response.body).toContain("initIntelligenceCore");
+    expect(response.body).toContain("spawnNewborn");
+    await app.close();
+  });
   it("exposes only the public Supabase key, never the service credential", async () => {
     vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
