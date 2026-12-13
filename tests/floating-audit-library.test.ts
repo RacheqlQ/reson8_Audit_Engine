@@ -105,6 +105,7 @@ describe("orbital audit history", () => {
     expect(script).toContain("const isMobile = stageWidth <= 560;");
     expect(script).toContain("book.hidden = !(isActive || isPrevious || isNext);");
     expect(script).toContain("const sideOffset = stageWidth * 0.41;");
+    expect(script).toContain("const mobileIndex = mod(Math.round(-targetAngle / step), count);");
     expect(html).toContain(".orbital-stage { height: 500px;");
     expect(html).toContain(".library-atmosphere { top: 20%;");
     expect(html).toContain("#coreCanvas { width: 190px;");
