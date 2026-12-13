@@ -262,7 +262,7 @@ async function submitAudit(){
       const extension=extensionOf(selectedFile.name);
       const audioMimeTypes={mp3:"audio/mpeg",wav:"audio/wav",flac:"audio/flac",aiff:"audio/aiff",aif:"audio/aiff",aifc:"audio/aiff",caf:"audio/caf",au:"audio/basic",snd:"audio/basic"};
       const headers={"Content-Type":audioMimeTypes[extension]||selectedFile.type||"application/octet-stream","X-Audio-Filename":selectedFile.name};
-      if(accountToken)headers.Authorization="Bearer "+accountToken;\n      if(accountToken)headers.Authorization="Bearer "+accountToken;
+      if(accountToken)headers.Authorization="Bearer "+accountToken;
       if(hasCatalog){headers["X-Catalog-Url"]=urls[0];headers["X-Catalog-Urls"]=JSON.stringify(urls);}
       response=await fetch("/v1/audits",{method:"POST",headers,body:selectedFile});
     }else if(hasCatalog){
