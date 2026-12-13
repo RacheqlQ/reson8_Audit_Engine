@@ -858,8 +858,14 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const originalAvailable=normalized.length>=2;
  const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  // The adapter resolves source precedence against the uploaded master. Use that canonical result first, including sparse measured sequences; never replace it with a stale nested timeline.
- const hasHumanReview=rec(vocalPage.humanArrangementReview).source==="USER_REVIEW"&&rec(vocalPage.humanArrangementReview).status==="CONFIRMED";
- const sectionSource=hasHumanReview?arrangementSectionsFrom(vocalPage):data.structure?.length?data.structure:measuredSectionSource;
+ const pageReview=rec(pageData.humanArrangementReview);
+ const mergedReview=rec(vocalPage.humanArrangementReview);
+ const humanReview=Object.keys(pageReview).length?pageReview:mergedReview;
+ const hasHumanReview=humanReview.source==="USER_REVIEW"&&humanReview.status==="CONFIRMED";
+ const reviewRecord={...vocalPage,humanArrangementReview:humanReview};
+ const sectionSource=hasHumanReview
+  ?applyHumanArrangementReview(reviewRecord,data.structure?.length?data.structure:arrangementSectionsFrom(reviewRecord))
+  :data.structure?.length?data.structure:measuredSectionSource;
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
