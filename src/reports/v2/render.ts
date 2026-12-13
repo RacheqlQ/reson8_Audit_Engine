@@ -3697,9 +3697,36 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    if(spec.blocks.length){for(const b of spec.blocks){const h=card(page,M,y,W-2*M,b.label,[b.value],fonts,{accent:C.gold,provenance:b.provenance});y-=h+8;}}
    if(spec.lines?.length){
     const body=spec.lines.filter(Boolean),narrativeLayout=reportNarrativeLayout(spec.title),isDenseStrengthsPage=spec.title==="Strengths, risks and actions";
-    const h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold,compact:isDenseStrengthsPage,bodyFontSize:isDenseStrengthsPage?narrativeLayout.bodyFontSize:undefined,bodyLineHeight:isDenseStrengthsPage?narrativeLayout.bodyLineHeight:undefined,bodyGap:isDenseStrengthsPage?narrativeLayout.bodyGap:undefined});
-    if(h>y-95)throw new Error("Report v2 page content exceeds available A4 space: "+spec.title);
-    chartCursor=y-h-narrativeLayout.chartGap;
+    if(isDenseStrengthsPage){
+     const groups=[
+      {key:"STRENGTHS",title:"Strengths",prefix:"S",accent:C.teal},
+      {key:"WEAKNESSES",title:"Weaknesses",prefix:"W",accent:C.coral},
+      {key:"OPPORTUNITIES",title:"Opportunities",prefix:"O",accent:C.gold},
+      {key:"THREATS",title:"Threats",prefix:"T",accent:C.violet}
+     ];
+     const groupBody=(key:string,prefix:string):string[]=>{
+      const line=body.find(value=>value.startsWith(key+":"));
+      if(!line)return ["No evidence-supported item is available."];
+      const content=line.slice(line.indexOf(":")+1).trim();
+      const items=content.split(new RegExp("\\s+(?="+prefix+"\\d+\\s+—\\s*)")).map(value=>value.replace(new RegExp("^"+prefix+"\\d+\\s+—\\s*"),"").trim()).filter(Boolean);
+      return items.length?items:["No evidence-supported item is available."];
+     };
+     let gridY=y;
+     for(let row=0;row<2;row++){
+      const left=groups[row*2]!,right=groups[row*2+1]!,columnGap=10,columnWidth=(W-2*M-columnGap)/2;
+      const leftHeight=card(page,M,gridY,columnWidth,left.title,groupBody(left.key,left.prefix),fonts,{accent:left.accent,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
+      const rightHeight=card(page,M+columnWidth+columnGap,gridY,columnWidth,right.title,groupBody(right.key,right.prefix),fonts,{accent:right.accent,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
+      gridY-=Math.max(leftHeight,rightHeight)+8;
+     }
+     const actions=body.find(value=>value.startsWith("NEXT ACTIONS:"));
+     const actionLines=actions?actions.replace(/^NEXT ACTIONS:\\s*/,"").split(/\\s+(?=A\\d+\\s+—\\s*)/).map(value=>value.trim()).filter(Boolean):["Confirm identity, rights and listening evidence before outreach."];
+     const actionHeight=card(page,M,gridY,W-2*M,"Next actions",actionLines,fonts,{accent:C.gold,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
+     chartCursor=gridY-actionHeight-12;
+    }else{
+     const h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold});
+     if(h>y-95)throw new Error("Report v2 page content exceeds available A4 space: "+spec.title);
+     chartCursor=y-h-narrativeLayout.chartGap;
+    }
    }
   }
   const legacyChartSection: Record<string,string> = {
