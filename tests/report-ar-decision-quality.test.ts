@@ -3,6 +3,7 @@ import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
 import { buildNextActionLine, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { chartsForSection } from "../src/reports/generate-audit-report.js";
 
 describe("A&R report decision quality", () => {
   it("lets the source-returned recording genre override a conflicting unverified sonic genre context", () => {
@@ -49,6 +50,24 @@ describe("A&R report decision quality", () => {
     expect(blocks[1]?.value).toContain("established catalogue");
     expect(blocks[1]?.value).toContain("catalogue-wide consistency");
     expect(blocks[1]?.value).not.toContain("TEST MARKET — South Korea");
+  });
+
+  it("keeps the source-returned Pop genre ahead of a conflicting K-pop primary lane in the repertoire chart", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence = {
+      ...input.evidence,
+      fixture: false,
+      catalogMetadata: { primaryGenreName: "Pop" },
+      fieldProvenance: { ...(input.evidence.fieldProvenance ?? {}), genre: "apple_music" },
+    };
+    input.assessment = {
+      ...input.assessment,
+      aAndRPositioning: { primaryLane: "K-pop", adjacentLanes: ["K-pop", "R&B"] },
+    };
+    const chart = chartsForSection(input, "Lane constellation")[0] as any;
+    expect(chart.rows[0]).toEqual({ label: "Primary research lane", value: "Pop" });
+    expect(chart.rows.some((row: any) => row.value === "K-pop")).toBe(false);
+    expect(chart.rows.some((row: any) => row.value === "R&B")).toBe(true);
   });
 
   it("states the limits of a single-track review instead of inventing artist career or deal readiness", () => {
