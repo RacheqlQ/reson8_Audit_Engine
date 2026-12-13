@@ -157,6 +157,46 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Verse 1"]);
   });
 
+  it("never restores a low-confidence song-form label from a stale displayLabel", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Chorus", displayLabel: "Chorus", startSeconds: 0, endSeconds: 16,
+        ...testSectionEvidence, confidence: 0.42, status: "ABSTAINED", abstained: true },
+      { label: "Verse", displayLabel: "Verse", startSeconds: 16, endSeconds: 32,
+        ...testSectionEvidence, confidence: 0.41, status: "ABSTAINED", abstained: true },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2"]);
+  });
+
+  it("numbers repeated chorus occurrences separately instead of merging them", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 16, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 16, endSeconds: 32, repeat_group: "chorus", repeat_index: 1, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 32, endSeconds: 48, repeat_group: "chorus", repeat_index: 2, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Chorus 2"]);
+    expect(sections).toHaveLength(3);
+  });
+
+  it("does not call a lone refrain a Final Chorus without an earlier chorus occurrence", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 8, endSeconds: 32, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 32, endSeconds: 40, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus 1", "Outro"]);
+  });
+
+  it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 12, endSeconds: 28, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 28, endSeconds: 40, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 40, endSeconds: 56, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 56, endSeconds: 64, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Bridge", "Final Chorus", "Outro"]);
+  });
+
   it("formats vocal interval labels with a stable mm:ss separator", () => {
     expect(formatVocalActivityInterval(47, 50)).toBe("0:47–0:50");
     expect(formatVocalActivityInterval(62, 128)).toBe("1:02–2:08");
