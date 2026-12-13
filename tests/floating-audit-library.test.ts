@@ -62,6 +62,11 @@ describe("floating audit library", () => {
     expect(history).toContain("latestEvent.status === nextStatus && latestEvent.stage === stage");
     expect(history).toContain("historyEvents");
     expect(history).toContain("renderHistoryTimeline");
+    expect(history).toContain("historyEvents");
+    const preview = await readFile(new URL("../scripts/render-audit-history-preview.mjs", import.meta.url), "utf8");
+    expect(preview).toContain("historyEvents");
+    expect(preview).toContain("audit-history-preview-selected.html");
+    expect(preview).toContain("desktop-selected-1280");
     expect(html).toContain("observed in this browser");
     expect(html).toContain("audit-history.js?v=20261213-library-history-1");
     expect(intake).toContain("app.js?v=20261213-library-history-1");
