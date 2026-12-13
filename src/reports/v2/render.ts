@@ -2602,7 +2602,10 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
-  lines.push(label+" ("+clock(start)+"–"+clock(end)+"): "+roleAdvice(label));
+  const detector=str(section.ruleFired,"ENERGY_FIRST_SECTION_ANALYSIS");
+  const evidenceRef=str(section.evidenceRef,"arrangementAnalysis.sections");
+  const confidence=finite(section.confidence)?" · detector confidence "+Math.round(Number(section.confidence)*100)+"%":"";
+  lines.push(label+" ("+clock(start)+"–"+clock(end)+"): "+roleAdvice(label)+" [Evidence: "+detector+" · "+evidenceRef+confidence+"]");
  }
  return lines;
 }
