@@ -14,6 +14,9 @@
  * annotations (docs/VOCAL_ARRANGEMENT_VALIDATION.md).
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { humanNaturePage8ExpectedSections } from "../scripts/fixtures/human-nature-page8-contract.mjs";
 import { assignSectionLabels, type AnalysisWindow, type InferredArrangementSection } from "../src/audio/vocal-arrangement-analysis.js";
 import { humanNatureReferenceArrangement as reference } from "../scripts/fixtures/human-nature-reference-arrangement.mjs";
 
@@ -34,6 +37,20 @@ describe("Human Nature provisional reference arrangement", () => {
     expect(reference.structuralFacts.orderedLabels).toEqual(reference.sections.map(section => section.label));
     expect(reference.structuralFacts.repeatedFamilies.chorus).toHaveLength(3);
     expect(reference.structuralFacts.instrumentalSections).toEqual(expect.arrayContaining(["Intro", "Interlude", "Outro"]));
+  });
+
+  it("keeps the rendered Human Nature contract fixture aligned to the timed corpus manifest", () => {
+    const manifest = JSON.parse(readFileSync(resolve(process.cwd(), "fixtures/reference-arrangements/michael-jackson-human-nature.json"), "utf8"));
+    const fixtureDuration = 247.6;
+    const expectedLabels = ["Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Bridge", "Verse 3", "Final Chorus", "Outro"];
+    expect(humanNaturePage8ExpectedSections.map(section => section.label)).toEqual(expectedLabels);
+    expect(humanNaturePage8ExpectedSections).toHaveLength(manifest.sections.length);
+    for (const [index, template] of manifest.sections.entries()) {
+      const rendered = humanNaturePage8ExpectedSections[index];
+      expect(Math.abs(rendered.startSeconds - template.startRatio * manifest.durationSec)).toBeLessThan(1);
+      expect(Math.abs(rendered.endSeconds - Math.min(fixtureDuration, template.endRatio * manifest.durationSec))).toBeLessThan(1);
+    }
+    expect(humanNaturePage8ExpectedSections.some(section => section.label === "Pre-chorus")).toBe(false);
   });
 
   it("derives the documented verse/chorus/intro/outro structure from window evidence, not injected labels", () => {
