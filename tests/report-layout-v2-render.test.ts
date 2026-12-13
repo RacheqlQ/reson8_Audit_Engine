@@ -3273,6 +3273,11 @@ describe("Page 10 arrangement reference consistency", () => {
 
 
 describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour", () => {
+  it("retains the stored user review when the inferred timeline ends slightly before the master tail", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const checks = reportV2Render.buildHumanListeningChecks(input).join(" ");
+    expect(checks).toMatch(/Final Chorus.*Outro.*user listening review/i);
+  });
   it("uses the supplied human listening review for Final Chorus -> Outro without changing the reviewed boundaries", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
