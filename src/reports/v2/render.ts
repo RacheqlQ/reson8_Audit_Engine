@@ -1622,7 +1622,7 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("DETAILED A&R RECOMMENDATIONS",{x:x+14,y:top-19,size:8.2,font:fonts.bold,color:C.charcoal});
  page.drawText("CREATIVE DEVELOPMENT  ·  DISCOVERY  ·  CAMPAIGN EXECUTION",{x:x+14,y:top-31,size:5.0,font:fonts.bold,color:C.teal});
- const paragraphs=normalizePdfText(block.value).split(/\\r?\\n/).filter(Boolean);
+ const paragraphs=normalizePdfText(block.value).split(/\r?\n/).filter(Boolean);
  let y=top-47;
  for(const paragraph of paragraphs){
   if(y<bottom+24)break;
