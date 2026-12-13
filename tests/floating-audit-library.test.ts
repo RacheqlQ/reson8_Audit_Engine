@@ -56,6 +56,7 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('aria-label="Additional audit history"');
     expect(html).toContain("Audit History");
     expect(html.toLowerCase()).toContain("floating glass books");
+    expect(html).toContain("audit-history-orbit.css?v=20261213-library-3");
     expect(html).toContain("library-books");
     expect(html).toContain("central Reson8 brain");
   });
