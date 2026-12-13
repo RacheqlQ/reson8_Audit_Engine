@@ -29,9 +29,12 @@ export function renumberArrangementSectionLabels<T extends object>(
 ): Array<T & { label: string; displayLabel: string }> {
   const counters: ArrangementOccurrenceCounters = { verse: 0, chorus: 0 };
   const items = sections as readonly Record<string, unknown>[];
-  const chorusOccurrences = items.filter(item =>
-    typeof item.label === "string" && /^chorus(?:\s+\d+)?$/i.test(item.label.trim())
-  ).length;
+  const chorusOccurrences = items.filter(item => {
+    const label = typeof item.label === "string" ? item.label.trim() : "";
+    const displayLabel = typeof item.displayLabel === "string" ? item.displayLabel.trim() : "";
+    const generic = !label || /^section(?:\s+\d+)?$/i.test(label) || /^unknown(?:\s+\d+)?$/i.test(label);
+    return /^chorus(?:\s+\d+)?$/i.test(generic ? (displayLabel || label) : label);
+  }).length;
   return sections.map(section => {
     const item = section as Record<string, unknown>;
     const label = typeof item.label === "string" ? item.label.trim() : "";
