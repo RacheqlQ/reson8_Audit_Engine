@@ -363,6 +363,14 @@ describe("canonical section occurrence normalization", () => {
     expect(sections.map(section => section.role)).toEqual(["Verse", "Chorus", "Bridge", "Final Chorus", "Outro"]);
   });
 
+  it("does not promote a repeated chorus when a bridge follows it before the ending", async () => {
+    const { promoteFinalChorusOnlyWhenRepeated } = await import("../src/audio/energy-arrangement-analysis.js");
+    const sections = promoteFinalChorusOnlyWhenRepeated([
+      { role: "Chorus" }, { role: "Chorus" }, { role: "Bridge" }, { role: "Outro" },
+    ]);
+    expect(sections.map(section => section.role)).toEqual(["Chorus", "Chorus", "Bridge", "Outro"]);
+  });
+
   it("only labels a pre-chorus when it leads into a chorus", async () => {
     const { normalizePreChorusSequence } = await import("../src/audio/energy-arrangement-analysis.js");
     const result = normalizePreChorusSequence([
