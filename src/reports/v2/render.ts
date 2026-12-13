@@ -2466,11 +2466,12 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
   rec(page.arrangementAnalysis).sections,page.inferredSections,
   rec(persisted.arrangementAnalysis).sections,persisted.inferredSections,
   rec(legacy.arrangementAnalysis).sections,legacy.inferredSections
- ].find(value=>Array.isArray(value)&&value.length) as unknown[]|undefined;
+ ].filter(value=>Array.isArray(value)&&value.length)
+  .flatMap(value=>value as unknown[]);
  const durationValue=finite(audio.durationSeconds)?Number(audio.durationSeconds):rec(evidence.masterAudio).durationSeconds;
  const duration=finite(durationValue)?Number(durationValue):null;
  const review=Object.keys(suppliedReview).length?suppliedReview:humanArrangementReviewForAudit(
-  input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")),duration,sourceSections??[]
+  input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")),duration,sourceSections
  );
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
   ...(review?{humanArrangementReview:review}:{})};
@@ -2486,10 +2487,14 @@ export function buildVocalActivityCoveragePct(input:AuditReportInput):number|nul
 }
 export function buildProductionArrangementGuidance(input:AuditReportInput):string{
  const assessment=rec(input.assessment),audio=rec(input.sonicDna);
- const raw=str(assessment.productionArrangementGuidance,"").replace(/\s+/g," ").trim();
+ const rawSource=typeof assessment.productionArrangementGuidance==="string"
+  ?assessment.productionArrangementGuidance.replace(/\s+/g," ").trim():"";
+ const raw=normalizePdfText(rawSource);
  const measuredTruePeakNeedsGainCorrection=finite(audio.truePeakDbfs)&&Number(audio.truePeakDbfs)>-1.0;
+ // Inspect the original assessment wording before PDF text normalization rewrites
+ // "true peak violation" into a neutral measurement sentence.
  const unsupportedTruePeakLimiterAdvice=measuredTruePeakNeedsGainCorrection||
-  (/true[- ]peak/i.test(raw)&&/\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b/i.test(raw));
+  (/true[- ]peak/i.test(rawSource)&&/\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b/i.test(rawSource));
  // Detect unsupported measurement claims before sanitizing them; otherwise the
  // sentence removal can erase the evidence that a corrective explanation is due.
  const rawSentences=raw.match(/[^.!?]+[.!?]?/g)??[raw];
