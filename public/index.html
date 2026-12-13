@@ -48,21 +48,21 @@
       </header>
 
 <section class="account-access" id="accountAccess" aria-label="Reson8 account">
-  <div class="account-access-copy"><p class="kicker">YOUR RESON8 ACCOUNT</p><strong>Keep your Sample and Full reports in one library.</strong><span>Sign up with your email and password, then sign in on any device.</span></div>
+  <div class="account-access-copy"><p class="kicker">YOUR RESON8 ACCOUNT</p><strong>Keep your Sample and Full reports in one library.</strong><span>Sign in to open your audit dashboard. New here? Create an account in seconds.</span></div>
   <div id="accountSignedOut">
-    <div class="account-mode-switch"><button type="button" data-account-mode="signup" aria-pressed="true">Create account</button><button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button></div>
+    <div class="account-mode-switch"><button type="button" data-account-mode="signup" aria-pressed="false">Create account</button><button type="button" data-account-mode="signin" aria-pressed="true">Sign in</button></div>
     <form id="accountForm" class="account-form">
-      <label class="account-name-label" for="accountDisplayName">Display name</label><input class="account-name-input" id="accountDisplayName" type="text" autocomplete="name" maxlength="80" placeholder="Your name">
+      <label class="account-name-label" for="accountDisplayName" hidden>Display name</label><input class="account-name-input" id="accountDisplayName" hidden type="text" autocomplete="name" maxlength="80" placeholder="Your name">
       <label for="accountEmail">Email address</label><label for="accountPassword">Password</label>
       <input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-      <input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
-      <button class="primary-btn" id="accountSubmit" type="submit">Create account</button>
+      <input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter your password">
+      <button class="primary-btn" id="accountSubmit" type="submit">Sign in</button>
     </form>
     <button class="ghost-btn" id="accountForgotPassword" type="button" hidden>Forgot password?</button>
     <button class="ghost-btn" id="accountResend" type="button" hidden>Resend confirmation email</button>
   </div>
   <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button><form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form></div>
-  <p id="accountMessage" class="account-message" role="status" aria-live="polite">Create an account to sync your audit history across devices.</p>
+  <p id="accountMessage" class="account-message" role="status" aria-live="polite">Sign in to open your audit history and reports.</p>
 </section>
 
       <section class="workspace" id="intake">
