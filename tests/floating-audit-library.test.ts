@@ -74,8 +74,8 @@ describe("floating audit library", () => {
     expect(preview).toContain('document.querySelector("#libraryScene")?.style.setProperty("display","none","important");window.scrollTo({top:0,behavior:"auto"})');
     expect(html).toContain("observed in this browser");
     expect(html).toContain("Older entries may show only submission and current status");
-    expect(html).toContain("audit-history.js?v=20261213-library-history-3");
-    expect(intake).toContain("app.js?v=20261213-library-history-2");
+    expect(html).toContain("audit-history.js?v=20261213-account-1");
+    expect(intake).toContain("app.js?v=20261213-account-1");
   });
 });
 
