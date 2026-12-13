@@ -6027,6 +6027,17 @@ philloAuditInput.vocalAndSectionPageData = {
   ...philloAuditInput.vocalAndSectionPageData,
   analysisMode: "MIXED_MASTER_ONLY",
   vocalConfidenceStatus: "PROVISIONAL",
+  humanArrangementReview: {
+    auditId: "45cdc1e9-547f-40e4-a5da-d7a357d71523",
+    source: "USER_REVIEW",
+    status: "CONFIRMED",
+    scope: "terminal_sections",
+    reason: "Fixture-only representation of the user's listening review; not a DSP classification.",
+    sections: [
+      { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397 },
+      { label: "Outro", startSeconds: 179.397, endSeconds: 192.037 }
+    ]
+  },
   arrangementForm: { status: "NOT_VERSE_CHORUS", reason: "Synthetic fixture repeats do not establish a verse/chorus form." },
   identityAssessment: { leadBacking: "NOT_ASSESSED", singerCount: "NOT_ASSESSED", delivery: "NOT_ASSESSED" },
   frameCueContributions: philloAuditInput.vocalAndSectionPageData.vocalActivityIntervals.map((interval, index) => ({
