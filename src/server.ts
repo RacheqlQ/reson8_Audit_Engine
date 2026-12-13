@@ -8,6 +8,8 @@ import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js
 import type { CreateAuditJobDependencies } from "./jobs/create-audit-job.js";
 import { ensurePdfReport } from "./reports/pdf-output.js";
 import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
+import { publicAuthConfig, verifyAccessTokenAndEnsureProfile } from "./auth/supabase-auth.js";
+import { extractBearerToken } from "./auth/bearer.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
@@ -142,6 +144,30 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
   });
 
+  app.get("/audit-records.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-records.js"));
+  });
+
+  app.get("/brain-scene.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("brain-scene.js"));
+  });
+
+  app.get("/auth-ui.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("auth-ui.js"));
+  });
+
+  app.get("/auth-ui.css", async (_request, reply) => {
+    return reply.type("text/css; charset=utf-8").send(await servePublicFile("auth-ui.css"));
+  });
+
+  app.get("/auth-confirm", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(await servePublicFile("auth-confirm.html"));
+  });
+
+  app.get("/auth-confirm.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("auth-confirm.js"));
+  });
+
   app.post<{
     Body: { url?: string; urls?: string[] };
   }>("/v1/audits/catalog", async (request, reply) => {
@@ -224,6 +250,25 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         provider, model, enabled, configured, usable, reason,
       })),
     });
+  });
+
+  app.get("/auth/config", async () => publicAuthConfig());
+
+  app.post<{ Headers: { authorization?: string } }>("/v1/profile", async (request, reply) => {
+    let accessToken: string;
+    try {
+      accessToken = extractBearerToken(request.headers.authorization);
+    } catch {
+      return reply.code(401).send({ error: "AUTH_REQUIRED", message: "Sign in before creating a profile" });
+    }
+    try {
+      const profile = await verifyAccessTokenAndEnsureProfile(accessToken);
+      if (!profile) return reply.code(401).send({ error: "AUTH_INVALID", message: "Session is not valid or has expired" });
+      return reply.send({ id: profile.id, email: profile.email });
+    } catch (error) {
+      request.log.error({ err: error }, "profile creation failed");
+      return reply.code(500).send({ error: "PROFILE_FAILED", message: "Unable to create profile" });
+    }
   });
 
   app.get("/health", async () => ({

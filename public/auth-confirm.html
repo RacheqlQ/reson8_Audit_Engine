@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080a0d" />
+  <title>Confirming — Reson8</title>
+  <link rel="stylesheet" href="/auth-ui.css?v=20261213-1" />
+  <style>
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:#080a0d; color:#f2f4f5;
+           font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .confirm-card { width:min(440px,calc(100% - 40px)); padding:28px; border:1px solid #343c45;
+                    background:linear-gradient(155deg,rgba(22,27,35,.96),rgba(10,13,18,.98)); box-shadow:0 28px 80px rgba(0,0,0,.6); }
+    .confirm-card .kicker { color:#626c77; font-size:9px; letter-spacing:.18em; font-weight:800; margin:0 0 8px; }
+    .confirm-card h1 { font-family:Poppins,Inter,sans-serif; font-size:20px; margin:0 0 12px; letter-spacing:-.02em; }
+    .confirm-card p { color:#8e98a3; font-size:12.5px; line-height:1.6; margin:0 0 16px; }
+    .confirm-card a { color:#d9ff4f; font-size:12px; }
+    .confirm-state { padding:12px 14px; border:1px solid #262c33; background:rgba(255,255,255,.025); font-size:12px; line-height:1.55; }
+    .confirm-state[data-kind="error"] { border-color:rgba(255,107,139,.4); color:#ff8fa6; }
+    .confirm-state[data-kind="success"] { border-color:rgba(94,216,192,.4); color:#7ef0da; }
+  </style>
+</head>
+<body>
+  <main class="confirm-card">
+    <p class="kicker">RESON8 · ACCOUNT</p>
+    <h1 id="confirmTitle">Confirming your email…</h1>
+    <p>Please wait while we verify the confirmation link and create your profile.</p>
+    <div class="confirm-state" id="confirmState" role="status" aria-live="polite">Verifying…</div>
+    <p style="margin-top:18px"><a href="/audit-history">Continue to audit history →</a></p>
+  </main>
+  <script src="/auth-confirm.js?v=20261213-1" type="module"></script>
+</body>
+</html>

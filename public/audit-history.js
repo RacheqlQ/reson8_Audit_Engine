@@ -1,120 +1,359 @@
+/**
+ * Connected Audit Records — data-driven orbital history.
+ * Visual scene (cosmic canvas + 3D core) lives in /brain-scene.js.
+ */
+import { AUDIT_RECORDS } from "./audit-records.js";
+
 const STORAGE_KEY = "reson8.audit-history.v1";
-const MAX_ENTRIES = 40;
-const list = document.querySelector("#auditHistoryList");
-const empty = document.querySelector("#auditHistoryEmpty");
-const filterLabel = document.querySelector("#historyFilterLabel");
-const storageNote = document.querySelector("#historyStorageNote");
+const ORBIT_COUNT = 10;
+const OVERFLOW_COUNT = 10;
 
-let filter = "all";
-let entries = readEntries();
+const els = {
+  books: document.getElementById("libraryBooks"),
+  overflow: document.getElementById("historyOverflow"),
+  empty: document.getElementById("auditHistoryEmpty"),
+  filterBtn: document.getElementById("historyFilterButton"),
+  filterMenu: document.getElementById("historyFilterMenu"),
+  filterLabel: document.getElementById("historyFilterLabel"),
+  prev: document.getElementById("orbitPrev"),
+  next: document.getElementById("orbitNext"),
+  dots: document.getElementById("orbitalDots"),
+  counter: document.getElementById("orbitalCounter"),
+  stage: document.getElementById("orbitalStage"),
+  overlay: document.getElementById("auditReportOverlay"),
+  reportId: document.getElementById("auditReportId"),
+  reportTitle: document.getElementById("auditReportTitle"),
+  reportSub: document.getElementById("auditReportSub"),
+  reportStatus: document.getElementById("auditReportStatus"),
+  reportVerdict: document.getElementById("auditReportVerdict"),
+  reportEngine: document.getElementById("auditReportEngine"),
+  reportClose: document.getElementById("auditReportClose"),
+  metricLufs: document.getElementById("metricLufs"),
+  metricPeak: document.getElementById("metricPeak"),
+  metricTempo: document.getElementById("metricTempo"),
+  metricParity: document.getElementById("metricParity"),
+};
 
-function readEntries() {
+const STATUS_KEY = { "in-progress": "processing", processing: "processing", queued: "processing", completed: "completed", failed: "failed" };
+const STATUS_TEXT = { processing: "In progress", completed: "Completed", failed: "Failed" };
+
+function mod(n, m) { return ((n % m) + m) % m; }
+
+function dateLabel(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Date unavailable";
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function readLocalEntries() {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     if (!Array.isArray(value)) return [];
-    return value.filter((entry) => entry && typeof entry.jobId === "string" && typeof entry.submittedAt === "string").slice(0, MAX_ENTRIES);
-  } catch {
-    if (storageNote) storageNote.textContent = "Browser storage is unavailable, so this log lasts only until this page closes. Private report keys are never stored.";
-    return [];
+    return value
+      .filter((e) => e && typeof e.jobId === "string")
+      .map((e) => ({
+        id: e.jobId,
+        title: String(e.displayName || "Untitled audit"),
+        artist: "Artist not supplied",
+        date: e.submittedAt || new Date().toISOString(),
+        status: STATUS_KEY[e.status] ? e.status : "in-progress",
+        kind: "audit",
+        local: true,
+      }));
+  } catch { return []; }
+}
+
+function mergeRecords() {
+  const seen = new Set();
+  const all = [...readLocalEntries(), ...AUDIT_RECORDS].filter((r) => {
+    if (!r || typeof r.id !== "string" || seen.has(r.id)) return false;
+    seen.add(r.id);
+    return true;
+  });
+  all.sort((a, b) => new Date(b.date) - new Date(a.date));
+  return all;
+}
+
+let allRecords = mergeRecords();
+let visibleRecords = allRecords.slice();
+let activeIndex = 0;
+let targetAngle = 0;
+let currentAngle = 0;
+let isDragging = false;
+let dragStartX = 0;
+let dragStartAngle = 0;
+let dragMoved = false;
+let filter = "all";
+
+function matchesFilter(record) {
+  const key = STATUS_KEY[record.status] || "processing";
+  if (filter === "in-progress") return key === "processing";
+  return filter === "all" || key === filter;
+}
+
+function statusEl(record) {
+  const key = STATUS_KEY[record.status] || "processing";
+  return `<span class="history-node-status" data-status="${key}">${STATUS_TEXT[key]}</span>`;
+}
+
+function iconMark(index) { return `R8 · ${String(index + 1).padStart(2, "0")}`; }
+
+function renderCards() {
+  if (!els.books || !els.overflow) return;
+  const visible = visibleRecords;
+  const orbit = visible.slice(0, ORBIT_COUNT);
+  const overflow = visible.slice(ORBIT_COUNT, ORBIT_COUNT + OVERFLOW_COUNT);
+
+  els.books.replaceChildren();
+  orbit.forEach((record, index) => {
+    const key = STATUS_KEY[record.status] || "processing";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "library-volume";
+    btn.dataset.bookId = record.id;
+    btn.dataset.bookStatus = key;
+    btn.dataset.recordKind = record.kind;
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = `
+      <span class="volume-spine" aria-hidden="true"></span>
+      <span class="volume-cover">
+        <span class="volume-top-row">
+          <span class="volume-mark">${iconMark(index)}</span>
+          <span class="volume-tap-hint">Tap to expand</span>
+        </span>
+        <span class="volume-title">${escapeHtml(record.title)}</span>
+        <span class="volume-artist">${escapeHtml(record.artist)}</span>
+        <span class="volume-footer">
+          <time datetime="${escapeHtml(record.date)}">${dateLabel(record.date)}</time>
+          ${statusEl(record)}
+        </span>
+      </span>`;
+    els.books.appendChild(btn);
+  });
+
+  els.overflow.replaceChildren();
+  overflow.forEach((record) => {
+    const key = STATUS_KEY[record.status] || "processing";
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "history-node-list-item";
+    row.dataset.bookId = record.id;
+    row.dataset.listStatus = key;
+    row.dataset.recordKind = record.kind;
+    row.setAttribute("aria-expanded", "false");
+    const progress = typeof record.progress === "number" ? record.progress : (key === "completed" ? 100 : 50);
+    row.innerHTML = `
+      <strong>${escapeHtml(record.title)}</strong>
+      <span>${escapeHtml(record.artist)}</span>
+      <time datetime="${escapeHtml(record.date)}">${dateLabel(record.date)}</time>
+      ${statusEl(record)}
+      <span class="history-node-list-progress" style="--node-progress:${progress}%"><span class="history-node-progress-fill"></span></span>`;
+    els.overflow.appendChild(row);
+  });
+
+  if (els.empty) {
+    const emptyVisible = orbit.length + overflow.length === 0;
+    els.empty.hidden = !emptyVisible;
   }
+  bindRecordClicks();
 }
 
-function saveEntries() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_ENTRIES)));
-  } catch {
-    if (storageNote) storageNote.textContent = "Browser storage is unavailable, so this log lasts only until this page closes. Private report keys are never stored.";
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function findRecord(id) { return allRecords.find((r) => r.id === id); }
+
+function openReport(record) {
+  if (!record || !els.overlay) return;
+  const key = STATUS_KEY[record.status] || "processing";
+  els.reportId.textContent = `RECORD · ${record.id.slice(0, 8).toUpperCase()}`;
+  els.reportTitle.textContent = record.title;
+  els.reportSub.textContent = `Audited ${dateLabel(record.date)} · ${record.artist}`;
+  els.reportStatus.textContent = STATUS_TEXT[key];
+  els.reportStatus.dataset.status = key;
+  els.reportVerdict.dataset.status = key;
+
+  if (record.kind === "local-report") {
+    els.reportVerdict.textContent = "Locally generated report artifact. No server audit job is attached to this record; no measured metrics are available from this page.";
+    els.reportEngine.textContent = "LOCAL REPORT ARTIFACT";
+  } else if (key === "failed") {
+    els.reportVerdict.textContent = "This audit did not complete. No reliable result is asserted. Re-submit with a valid source to obtain a measured report.";
+    els.reportEngine.textContent = "RESON8 NEURAL ENGINE · AUDIT RECORD";
+  } else if (key === "processing") {
+    els.reportVerdict.textContent = "This audit is still in progress. Measurements are provisional until the pipeline completes and the report is issued.";
+    els.reportEngine.textContent = "RESON8 NEURAL ENGINE · AUDIT RECORD";
+  } else {
+    els.reportVerdict.textContent = "Audit completed. Measured values are available in the issued report; this view does not reproduce metrics that have not been supplied for this record.";
+    els.reportEngine.textContent = "RESON8 NEURAL ENGINE · AUDIT RECORD";
   }
+  // No fabricated metric values — only what is genuinely available for this record.
+  els.metricLufs.textContent = "In report";
+  els.metricPeak.textContent = "In report";
+  els.metricTempo.textContent = "In report";
+  els.metricParity.textContent = record.kind === "local-report" ? "N/A" : "In report";
+  els.overlay.classList.add("is-open");
 }
 
-function normalizedStatus(status) {
-  return ["queued", "processing", "completed", "failed"].includes(status) ? status : "queued";
+function closeReport() { els.overlay?.classList.remove("is-open"); }
+
+function bindRecordClicks() {
+  els.books?.querySelectorAll(".library-volume").forEach((book) => {
+    book.addEventListener("click", () => {
+      if (dragMoved) return;
+      const idx = visibleRecords.findIndex((r) => r.id === book.dataset.bookId);
+      if (idx < 0 || idx >= ORBIT_COUNT) return;
+      if (idx !== activeIndex) { rotateToIndex(idx); return; }
+      book.setAttribute("aria-expanded", "true");
+      openReport(findRecord(book.dataset.bookId));
+    });
+  });
+  els.overflow?.querySelectorAll(".history-node-list-item").forEach((row) => {
+    row.addEventListener("click", () => {
+      row.setAttribute("aria-expanded", "true");
+      openReport(findRecord(row.dataset.bookId));
+    });
+  });
 }
 
-function statusLabel(status) {
-  if (status === "processing") return "In progress";
-  return status.charAt(0).toUpperCase() + status.slice(1);
+function rebuildDots() {
+  if (!els.dots) return;
+  els.dots.replaceChildren();
+  visibleRecords.slice(0, ORBIT_COUNT).forEach((record, idx) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "orbital-dot" + (idx === activeIndex ? " is-active" : "");
+    dot.setAttribute("aria-label", `Focus audit card ${idx + 1}`);
+    dot.addEventListener("click", () => rotateToIndex(idx));
+    els.dots.appendChild(dot);
+  });
+  updateCounter();
 }
 
-function matchesFilter(entry) {
-  if (filter === "in-progress") return entry.status === "queued" || entry.status === "processing";
-  return filter === "all" || entry.status === filter;
+function updateCounter() {
+  const total = Math.min(visibleRecords.length, ORBIT_COUNT);
+  if (!els.counter) return;
+  if (!total) { els.counter.textContent = "00 / 00"; return; }
+  els.counter.textContent = `${String(activeIndex + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+  Array.from(els.dots?.children || []).forEach((dot, idx) => dot.classList.toggle("is-active", idx === activeIndex));
 }
 
-function render() {
-  if (!list || !empty) return;
-  list.replaceChildren();
-  const visibleEntries = entries.filter(matchesFilter);
-  empty.hidden = visibleEntries.length > 0;
-  if (!entries.length) empty.textContent = "Submitted audits will appear here.";
-  else if (!visibleEntries.length) empty.textContent = "No audits match this filter.";
+function rotateToIndex(idx) {
+  const count = Math.min(visibleRecords.length, ORBIT_COUNT);
+  if (!count) return;
+  const step = (Math.PI * 2) / count;
+  const wrapped = mod(idx, count);
+  const desired = -wrapped * step;
+  let delta = desired - targetAngle;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  targetAngle += delta;
+  activeIndex = wrapped;
+  updateCounter();
+}
 
-  for (const entry of visibleEntries) {
-    const item = document.createElement("li");
-    item.className = "audit-history-item";
-
-    const details = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = entry.displayName || "Untitled audit";
-
-    const meta = document.createElement("div");
-    meta.className = "audit-history-meta";
-    const source = document.createElement("span");
-    source.textContent = entry.sourceType === "combined" ? "Master + DSP" : entry.sourceType === "catalog" ? "DSP catalog" : "Master recording";
-    const submitted = document.createElement("time");
-    submitted.dateTime = entry.submittedAt;
-    const date = new Date(entry.submittedAt);
-    submitted.textContent = Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
-    const job = document.createElement("code");
-    job.textContent = entry.jobId;
-    job.title = "Audit job ID";
-    meta.append(source, submitted, job);
-    details.append(title, meta);
-
-    const status = document.createElement("span");
-    status.className = "audit-history-status";
-    status.dataset.status = normalizedStatus(entry.status);
-    status.textContent = statusLabel(status.dataset.status);
-    item.append(details, status);
-    list.appendChild(item);
+function layoutOrbit() {
+  const books = els.books ? Array.from(els.books.querySelectorAll(".library-volume")) : [];
+  const count = books.length;
+  if (count) {
+    currentAngle += (targetAngle - currentAngle) * 0.14;
+    const step = (Math.PI * 2) / count;
+    const stageWidth = els.stage?.clientWidth || 1048;
+    const rx = Math.min(370, Math.max(210, stageWidth * 0.355));
+    const ry = 148;
+    books.forEach((book, i) => {
+      const theta = currentAngle + i * step;
+      const x = Math.sin(theta) * rx;
+      const y = Math.cos(theta) * ry + 22;
+      const depth = (Math.cos(theta) + 1) * 0.5;
+      const scale = 0.72 + depth * 0.36;
+      const opacity = 0.42 + depth * 0.58;
+      const zIndex = Math.round(2 + depth * 18);
+      const rotateY = -Math.sin(theta) * 18;
+      book.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotateY(${rotateY.toFixed(1)}deg)`;
+      book.style.opacity = opacity.toFixed(3);
+      book.style.zIndex = String(zIndex);
+      book.classList.toggle("is-active", i === activeIndex && depth > 0.75);
+    });
   }
+  requestAnimationFrame(layoutOrbit);
 }
 
-function upsert(detail, statusOverride) {
-  if (!detail || typeof detail.jobId !== "string" || !detail.jobId) return;
-  const index = entries.findIndex((entry) => entry.jobId === detail.jobId);
-  const current = index >= 0 ? entries[index] : {};
-  const nextStatus = normalizedStatus(statusOverride || detail.status || current.status);
-  if (index >= 0 && current.status === nextStatus && !detail.displayName && !detail.sourceType) return;
-  const next = {
-    jobId: detail.jobId,
-    displayName: String(detail.displayName || current.displayName || "Untitled audit").slice(0, 100),
-    sourceType: ["master", "catalog", "combined"].includes(detail.sourceType) ? detail.sourceType : current.sourceType || "master",
-    submittedAt: detail.submittedAt || current.submittedAt || new Date().toISOString(),
-    status: nextStatus,
-  };
-  if (index >= 0) entries.splice(index, 1);
-  entries.unshift(next);
-  entries = entries.slice(0, MAX_ENTRIES);
-  saveEntries();
-  render();
+function applyFilter(key, label) {
+  filter = key;
+  if (els.filterLabel) els.filterLabel.textContent = label;
+  els.filterMenu?.querySelectorAll('[role="menuitem"]').forEach((item) => {
+    item.setAttribute("aria-checked", item.dataset.historyFilter === key ? "true" : "false");
+  });
+  visibleRecords = allRecords.filter(matchesFilter);
+  activeIndex = 0; targetAngle = 0; currentAngle = 0;
+  renderCards(); rebuildDots(); setMenuOpen(false);
 }
 
-document.addEventListener("reson8:audit-submitted", (event) => upsert(event.detail));
-document.addEventListener("reson8:audit-status", (event) => upsert(event.detail, event.detail?.status));
+function setMenuOpen(open) {
+  els.filterBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+  if (els.filterMenu) els.filterMenu.hidden = !open;
+}
 
-document.addEventListener("click", (event) => {
-  const button = event.target.closest?.("[data-history-filter]");
-  if (!button) return;
-  filter = button.dataset.historyFilter || "all";
-  if (filterLabel) filterLabel.textContent = button.textContent.trim();
-  render();
+// --- Event wiring -----------------------------------------------------------
+els.filterBtn?.addEventListener("click", (e) => { e.stopPropagation(); setMenuOpen(els.filterMenu?.hidden); });
+document.addEventListener("click", (e) => {
+  if (!els.filterMenu?.hidden && !els.filterMenu?.contains(e.target) && e.target !== els.filterBtn) setMenuOpen(false);
+  const btn = e.target.closest?.('[data-history-filter]');
+  if (btn) applyFilter(btn.dataset.historyFilter, btn.textContent.trim());
 });
 
-window.addEventListener("storage", (event) => {
-  if (event.key !== STORAGE_KEY) return;
-  entries = readEntries();
-  render();
+els.stage?.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".orbital-controls")) return;
+  isDragging = true; dragMoved = false;
+  dragStartX = e.clientX; dragStartAngle = targetAngle;
+  els.stage.classList.add("is-dragging");
+});
+window.addEventListener("pointermove", (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - dragStartX;
+  if (Math.abs(dx) > 6) dragMoved = true;
+  targetAngle = dragStartAngle + dx * 0.0065;
+});
+window.addEventListener("pointerup", () => {
+  if (!isDragging) return;
+  isDragging = false;
+  els.stage?.classList.remove("is-dragging");
+  const count = Math.min(visibleRecords.length, ORBIT_COUNT);
+  if (!count) return;
+  const step = (Math.PI * 2) / count;
+  rotateToIndex(mod(Math.round(-targetAngle / step), count));
 });
 
-render();
+els.prev?.addEventListener("click", () => rotateToIndex(activeIndex - 1));
+els.next?.addEventListener("click", () => rotateToIndex(activeIndex + 1));
+els.stage?.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { e.preventDefault(); rotateToIndex(activeIndex - 1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); rotateToIndex(activeIndex + 1); }
+});
+
+els.reportClose?.addEventListener("click", closeReport);
+els.overlay?.addEventListener("click", (e) => { if (e.target === els.overlay) closeReport(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && els.overlay?.classList.contains("is-open")) closeReport();
+});
+
+document.addEventListener("reson8:audit-submitted", (event) => {
+  const d = event.detail || {};
+  if (!d.jobId) return;
+  allRecords.unshift({
+    id: d.jobId,
+    title: String(d.displayName || "Untitled audit"),
+    artist: "Artist not supplied",
+    date: d.submittedAt || new Date().toISOString(),
+    status: "processing", kind: "audit", local: true,
+  });
+  applyFilter("all", "All audits");
+});
+window.addEventListener("storage", (e) => {
+  if (e.key !== STORAGE_KEY) return;
+  allRecords = mergeRecords();
+  applyFilter(filter, els.filterLabel?.textContent || "All audits");
+});
+
+renderCards(); rebuildDots(); requestAnimationFrame(layoutOrbit);
