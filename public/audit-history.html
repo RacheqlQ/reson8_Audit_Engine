@@ -1026,15 +1026,15 @@
       <div>
         <div id="accountSignedOut">
           <div class="account-mode-switch">
-            <button type="button" data-account-mode="signup" aria-pressed="true">Create account</button>
-            <button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button>
+            <button type="button" data-account-mode="signup" aria-pressed="false">Create account</button>
+            <button type="button" data-account-mode="signin" aria-pressed="true">Sign in</button>
           </div>
           <form id="accountForm" class="account-form">
             <label for="accountEmail">Email address</label>
             <label for="accountPassword">Password</label>
             <input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-            <input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
-            <button class="ghost-btn" id="accountSubmit" type="submit">Create account</button>
+            <input id="accountPassword" type="password" minlength="1" autocomplete="current-password" required placeholder="Enter your password">
+            <button class="ghost-btn" id="accountSubmit" type="submit">Sign in</button>
           </form>
           <button class="ghost-btn" id="accountForgotPassword" type="button" hidden>Forgot password?</button>
           <button class="ghost-btn" id="accountResend" type="button" hidden>Resend confirmation email</button>
