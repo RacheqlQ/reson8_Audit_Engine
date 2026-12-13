@@ -98,10 +98,11 @@ describe("email account library API", () => {
   });
 
   it("directs confirmation email links to the app callback and explains restricted SMTP delivery", async () => {
-    const [auth, callback, intake] = await Promise.all([
+    const [auth, callback, intake, login] = await Promise.all([
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
       readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/login.html", import.meta.url), "utf8"),
     ]);
     expect(intake).not.toContain('id="accountDisplayName"');
     expect(intake).toContain('href="/login"');
@@ -140,8 +141,8 @@ describe("email account library API", () => {
     expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
     expect(auth).toContain('displayName.hidden=mode!=="signup"');
     expect(auth).toContain('window.location.assign("/audit-history")');
-    expect(history).toContain('data-account-mode="signin" aria-pressed="true"');
-    expect(history).toContain('id="accountSubmit" type="submit">Sign in</button>');
+    expect(history).toContain('id="historyUnlockForm"');
+    expect(history).toContain('id="historyUnlockPassword"');
   });
 
   it("keeps one fresh account-auth module across intake, history, and confirmation callback", async () => {
@@ -163,9 +164,10 @@ describe("email account library API", () => {
   });
 
   it("honors the login-first page mode and wires the signed-in legacy audit claim form", async () => {
-    const [auth, intake] = await Promise.all([
+    const [auth, intake, login] = await Promise.all([
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/login.html", import.meta.url), "utf8"),
     ]);
     expect(auth).toContain('let mode="signin"');
     expect(auth).toContain('root.querySelector("#claimAuditForm")');
@@ -202,8 +204,8 @@ describe("email account library API", () => {
       readFile(new URL("../public/login.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
     ]);
-    expect(intake).toContain('id="accountForgotPassword"');
-    expect(history).toContain('id="accountForgotPassword"');
+    expect(login).toContain('id="accountForgotPassword"');
+    expect(history).toContain('id="historyUnlockPassword"');
   });
 
   it("keeps account sessions across visits but enforces a 24-hour absolute lifetime", async () => {
