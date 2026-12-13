@@ -209,6 +209,14 @@ describe("email account library API", () => {
     expect(auth).toContain("session_started_at:startedAt");
   });
 
+  it("synchronizes session expiry and manual sign-out across open tabs", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    expect(auth).toContain('window.addEventListener("storage"');
+    expect(auth).toContain('event.key!==SESSION_KEY');
+    expect(auth).toContain('window.dispatchEvent(new CustomEvent("reson8:sessionexpired"))');
+    expect(auth).toContain('document.addEventListener("visibilitychange"');
+  });
+
   it("does not re-create the account profile every time Audit History opens", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     const refreshView = auth.match(/async function refreshView\(\)\{([\s\S]*?)\n modeButtons/);
@@ -221,7 +229,7 @@ describe("email account library API", () => {
     const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(history).toContain("if (!els.books) return;");
     expect(history).toContain('window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });');
-    expect(history).not.toContain("\\nvoid syncAccountHistory();");
+    expect(history).not.toContain("\nvoid syncAccountHistory();");
   });
 
   it("rejects invalid Supabase sessions without querying account data", async () => {
