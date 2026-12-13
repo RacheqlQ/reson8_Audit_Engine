@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -359,6 +359,7 @@ describe("Page 3 canonical arrangement evidence", () => {
     ]);
     expect(sections.map(section => section.boundaryConflict)).toEqual([true, true, undefined]);
     expect(buildArrangementGuidanceSummary(input)).toMatch(/overlapping section boundaries.*listening review/i);
+    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/overlapping boundary retained.*before making section-specific edits/i);
   });
 
   it("keeps annotated repeated chorus occurrences distinct and chronologically numbered on Page 3", () => {
