@@ -2443,7 +2443,11 @@ export function buildDays130Plan(input:AuditReportInput):string{
  const marketing=buildArIntelligence(input).marketingContext;
  if(marketing.lifecycle==="PRE_RELEASE")
   return "Foundation and release readiness: confirm the approved master, distributor release date, artist/title/version metadata, rights splits, credits and delivery requirements. Appoint an artist/manager approver and a rights/metadata owner (both appointments pending). Complete the human listening review of the hook and provisional arrangement. Deliverables: signed identity matrix, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
- return "Identity and rights foundation: reconcile the Apple Music release record with audio-file tags, resolve the EP-versus-album version mapping, confirm master ownership and publishing splits, and complete the human listening review of the remaining provisional sections. The ending Final Chorus → Outro is already a user listening review, not a DSP result. Appoint a rights/metadata owner and campaign lead (appointments pending). Deliverables: source comparison sheet, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
+ const reviewedEnding=hasHumanReviewedFinalChorusOutro(buildPage3ArrangementEvidence(input).sections);
+ const endingAction=reviewedEnding
+  ?"The terminal Final Chorus → Outro roles reflect the supplied user listening review; this is editorial review, not a DSP result."
+  :"Complete and record a human listening review of the ending and any provisional section labels; no user review of the Final Chorus → Outro ending is established in this audit.";
+ return "Identity and rights foundation: reconcile the Apple Music release record with audio-file tags, resolve the EP-versus-album version mapping, confirm master ownership and publishing splits, and complete the human listening review of the remaining provisional sections. "+endingAction+" Appoint a rights/metadata owner and campaign lead (appointments pending). Deliverables: source comparison sheet, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
 }
 export function buildDays3160Plan(input:AuditReportInput):string{
  const phase=buildArIntelligence(input).marketingContext.lifecycle==="POST_RELEASE"?"catalogue-reactivation":"release-launch";
