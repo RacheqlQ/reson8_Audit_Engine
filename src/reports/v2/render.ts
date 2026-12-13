@@ -3697,14 +3697,15 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      let gridY=y;
      for(let row=0;row<2;row++){
       const left=groups[row*2]!,right=groups[row*2+1]!,columnGap=10,columnWidth=(W-2*M-columnGap)/2;
-      const leftHeight=card(page,M,gridY,columnWidth,left.title,groupBody(left.key,left.prefix),fonts,{accent:left.accent,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
-      const rightHeight=card(page,M+columnWidth+columnGap,gridY,columnWidth,right.title,groupBody(right.key,right.prefix),fonts,{accent:right.accent,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
-      gridY-=Math.max(leftHeight,rightHeight)+8;
+      const leftHeight=card(page,M,gridY,columnWidth,left.title,groupBody(left.key,left.prefix),fonts,{accent:left.accent,compact:true,bodyFontSize:6.0,bodyLineHeight:7.0,bodyGap:1.2});
+      const rightHeight=card(page,M+columnWidth+columnGap,gridY,columnWidth,right.title,groupBody(right.key,right.prefix),fonts,{accent:right.accent,compact:true,bodyFontSize:6.0,bodyLineHeight:7.0,bodyGap:1.2});
+      gridY-=Math.max(leftHeight,rightHeight)+6;
      }
      const actions=body.find(value=>value.startsWith("NEXT ACTIONS:"));
-     const actionLines=actions?actions.replace(/^NEXT ACTIONS:\s*/,"").split(/\s+(?=A\d+\s+—\s*)/).map(value=>value.trim()).filter(Boolean):["Confirm identity, rights and listening evidence before outreach."];
-     const actionHeight=card(page,M,gridY,W-2*M,"Next actions",actionLines,fonts,{accent:C.gold,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
-     chartCursor=gridY-actionHeight-12;
+     const actionCopy=actions?actions.replace(/^NEXT ACTIONS:\s*/,"").split(/\s+(?=A\d+\s+—\s*)/).map(value=>value.trim()).filter(Boolean).join(" · "):"Confirm identity, rights and listening evidence before outreach.";
+     const actionTop=gridY-5;
+     const actionHeight=drawWrapped(page,"NEXT ACTIONS · "+actionCopy,M+8,actionTop,W-2*M-16,fonts.regular,5.5,C.muted,6.5);
+     chartCursor=actionTop-actionHeight-10;
     }else{
      const h=card(page,M,y,W-2*M,spec.title,body,fonts,{accent:C.gold});
      if(h>y-95)throw new Error("Report v2 page content exceeds available A4 space: "+spec.title);
