@@ -15,6 +15,17 @@ const browser = process.env.CHROME_BIN ||
   "google-chrome";
 const sampleEntries = Array.from({ length: 12 }, (_, index) => {
   const date = new Date(Date.UTC(2026, 11, 12 - index * 3, 12));
+  const status = index === 2 ? "processing" : index === 9 ? "failed" : index === 10 ? "queued" : "completed";
+  const historyEvents = [
+    { at: date.toISOString(), status: "queued", stage: "Secure intake", progressPercent: 0 },
+    { at: new Date(date.getTime() + 90_000).toISOString(), status: "processing", stage: "Sonic measurement", progressPercent: 38 },
+    ...(status === "queued" ? [] : [{
+      at: new Date(date.getTime() + 180_000).toISOString(),
+      status,
+      stage: status === "completed" ? "Audit finalization" : status === "failed" ? "A&R assessment" : "Reconciliation",
+      progressPercent: status === "completed" ? 100 : status === "failed" ? 62 : 48,
+    }]),
+  ];
   return {
     jobId: "preview-audit-" + String(index + 1).padStart(2, "0"),
     displayName: [
@@ -23,7 +34,8 @@ const sampleEntries = Array.from({ length: 12 }, (_, index) => {
     ][index],
     artistName: ["Stunixx", "Ayo Vale", "Mira K", "Tems", "Jae North", "Nia Sol"][index % 6],
     submittedAt: date.toISOString(),
-    status: index === 2 ? "processing" : index === 9 ? "failed" : index === 10 ? "queued" : "completed",
+    status,
+    historyEvents,
     sourceType: index % 3 === 0 ? "audio" : "dsp_link"
   };
 });
@@ -33,6 +45,8 @@ if (!originalHtml.includes('<script src="/audit-history.js')) {
   throw new Error("Audit History page no longer exposes its expected script entrypoint.");
 }
 const previewHtml = originalHtml.replace('<script src="/audit-history.js', seed + '\n<script src="/audit-history.js');
+const selectedPreviewHtml = previewHtml.replace("</body>", '<script>window.addEventListener("load",()=>document.querySelector(".library-volume")?.click());</script>\\n</body>');
+const selectedUrlPath = "/audit-history-preview-selected.html";
 
 const mime = {
   ".html": "text/html; charset=utf-8",
@@ -46,6 +60,11 @@ const server = createServer(async (request, response) => {
     if (pathname === "/audit-history-preview.html") {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       response.end(previewHtml);
+      return;
+    }
+    if (pathname === selectedUrlPath) {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(selectedPreviewHtml);
       return;
     }
     const relative = pathname.replace(/^\/+/, "");
@@ -66,7 +85,7 @@ const address = server.address();
 if (!address || typeof address === "string") throw new Error("Preview server did not bind a TCP port.");
 const url = "http://127.0.0.1:" + address.port + "/audit-history-preview.html";
 
-async function capture(name, width, height) {
+async function capture(name, width, height, selected = false) {
   const output = path.join(outputDir, name + ".png");
   await new Promise((resolve, reject) => {
     const child = spawn(browser, [
@@ -75,7 +94,7 @@ async function capture(name, width, height) {
       "--window-size=" + width + "," + height,
       "--virtual-time-budget=2500",
       "--screenshot=" + output,
-      url
+      selected ? "http://127.0.0.1:" + address.port + selectedUrlPath : url
     ], { stdio: "inherit" });
     child.once("error", reject);
     child.once("exit", (code) => code === 0 ? resolve() : reject(new Error("Headless browser exited with code " + code)));
@@ -86,6 +105,8 @@ try {
   await capture("desktop-1280", 1280, 1250);
   await capture("tablet-768", 768, 1250);
   await capture("mobile-360", 360, 1600);
+  await capture("desktop-selected-1280", 1280, 1600, true);
+  await capture("mobile-selected-360", 360, 2200, true);
 } finally {
   await new Promise((resolve) => server.close(resolve));
 }
