@@ -186,7 +186,7 @@ describe("email account library API", () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     expect(auth).toContain("SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000");
     expect(auth).toContain("session_started_at");
-    expect(auth).toContain("Date.now() - Number(session.session_started_at)");
+    expect(auth).toContain("Date.now()-Number(session.session_started_at)");
     expect(auth).toContain("writeSession(null)");
     expect(auth).toContain("session_started_at:startedAt");
   });
