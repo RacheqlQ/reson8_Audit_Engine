@@ -683,7 +683,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).toContain("First chorus arrives at 60.00s");
     expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 7", "Verse 2",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
     ]);
   });
 
@@ -1090,7 +1090,7 @@ describe("Phillo signal and cover rendering regressions", () => {
 });
 
 describe("arrangement section normalization", () => {
-  it("clips overlapping section estimates and merges adjacent duplicate labels", () => {
+  it("preserves overlapping source boundaries, flags conflicts and merges adjacent duplicate labels", () => {
     const sections = reportV2Render.normalizeArrangementSections([
       { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
       { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 20, provisional: true, ...testSectionEvidence },
@@ -1099,16 +1099,13 @@ describe("arrangement section normalization", () => {
     ]);
     expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
       { label: "Intro", startSeconds: 0, endSeconds: 10 },
-      { label: "Verse 1", startSeconds: 10, endSeconds: 30 },
-      { label: "Chorus", startSeconds: 30, endSeconds: 45 },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 30 },
+      { label: "Chorus", startSeconds: 29, endSeconds: 45 },
     ]);
-    expect(sections.every((section, index) =>
-      Number(section.endSeconds) > Number(section.startSeconds)
-      && (index === 0 || Number(section.startSeconds) >= Number(sections[index - 1]!.endSeconds))
-    )).toBe(true);
+    expect(sections.map(section => section.boundaryReviewRequired)).toEqual([true, true, true]);
   });
 
-  it("renumbers Verse occurrences chronologically while preserving supplied Chorus labels", () => {
+  it("renumbers Verse and repeated Chorus occurrences chronologically", () => {
     const sections = normalizeArrangementSections([
       { label: "Intro", startSeconds: 0, endSeconds: 8, provisional: true, ...testSectionEvidence },
       { label: "Verse 2", startSeconds: 8, endSeconds: 24, provisional: true, ...testSectionEvidence },
@@ -1119,7 +1116,7 @@ describe("arrangement section normalization", () => {
       { label: "Final Chorus", startSeconds: 88, endSeconds: 104, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 3", "Verse 2", "Chorus 8", "Verse 3", "Final Chorus",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Final Chorus",
     ]);
   });
 });
@@ -1531,7 +1528,7 @@ describe("DSP playlist matrix evidence provenance", () => {
 });
 
 describe("canonical arrangement labels in the report adapter", () => {
-  it("uses chronological Verse occurrence numbers and preserves supplied Chorus labels", () => {
+  it("uses chronological Verse and Chorus occurrence numbers in the report adapter", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
       arrangementAnalysis: {
@@ -1545,7 +1542,7 @@ describe("canonical arrangement labels in the report adapter", () => {
     };
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 4", "Verse 2",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
     ]);
   });
 });
