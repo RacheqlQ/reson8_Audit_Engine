@@ -2575,10 +2575,12 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
   const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
+  const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
   const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
+  const boundaryNote=boundaryConflicts?"Overlapping section boundaries are retained for listening review; confirm the affected timestamps before section-specific edits. ":"";
   const reviewNote=humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; earlier role labels remain provisional.":"Role labels remain provisional pending listening review.";
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -2622,6 +2624,10 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
+  if(section.boundaryReviewRequired===true){
+   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): overlapping boundary retained; confirm the exact hand-off by listening before making section-specific edits. [Boundary review required; see page 3.]");
+   continue;
+  }
   const basis=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
    ?"user listening review"
    :"measured audio boundaries and structural changes; section role remains provisional";
