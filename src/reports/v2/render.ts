@@ -2683,6 +2683,10 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
       ?"The ending sequence Final Chorus → Outro reflects a user listening review, not DSP classification. Preserve the reviewed roles and check the transition near 2:59 against the master; confirm the remaining provisional sections by listening: "+detectedSections.slice(0,-2).join(", ")+"."
       :"Confirm the proposed section structure by listening to the full master: "+detectedSections.join(", ")+"."
     :"No reportable section sequence cleared the evidence threshold; map the arrangement by listening to the full master.";
+  // Signal metrics do not establish frequency masking. Turn generic EQ
+  // prescriptions into a conditional listening check rather than a diagnosed mix defect.
+  if(/frequency masking/i.test(check)&&/apply gentle EQ|apply EQ/i.test(check))
+   return "During critical listening, check whether elements audibly mask one another around 1–2 kHz. If masking is confirmed by listening, audition a small EQ adjustment against the unprocessed master; the supplied measurements do not establish a masking defect.";
   if(!keySpecific.test(check))return check;
   if(inserted)return "";
   inserted=true;
