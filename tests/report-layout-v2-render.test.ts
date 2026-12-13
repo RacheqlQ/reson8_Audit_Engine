@@ -336,11 +336,15 @@ describe("Page 3 canonical arrangement evidence", () => {
       vocalAndSectionPageData: {
         arrangementAnalysis: {
           sections: [
-            { label: "Hook", startSeconds: 0, endSeconds: 24, confidence: 0.3,
+            { label: "Hook", startSeconds: 0, endSeconds: 16, confidence: 0.3,
               status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
               humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
               reason: "Reviewer confirmed the hook boundary." },
-            { label: "Outro", startSeconds: 24, endSeconds: 64, confidence: 0.3,
+            { label: "Vamp", startSeconds: 16, endSeconds: 32, confidence: 0.3,
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
+              humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
+              reason: "Reviewer confirmed the vamp boundary." },
+            { label: "Outro", startSeconds: 32, endSeconds: 64, confidence: 0.3,
               status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
               humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
               reason: "Reviewer confirmed the outro boundary." },
@@ -349,7 +353,8 @@ describe("Page 3 canonical arrangement evidence", () => {
       },
     };
     const sections = buildPage3ArrangementEvidence(input).sections;
-    expect(sections.map(section => section.label)).toEqual(["Hook", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Hook", "Vamp", "Outro"]);
+    expect(sections[1]).toMatchObject({ localSongFormExtension: true, localExtensionReviewRequired: false });
     expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
   });
 
