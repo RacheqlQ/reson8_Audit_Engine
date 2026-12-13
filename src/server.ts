@@ -176,6 +176,27 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     }
   });
 
+  app.get<{
+    Params: { jobId: string; tier: "sample" | "full" };
+  }>("/v1/account/audits/:jobId/reports/:tier", async (request, reply) => {
+    const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to open account reports." });
+    const { jobId, tier } = request.params;
+    if (tier !== "sample" && tier !== "full") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+    if (tier === "full" && paymentsEnabled()) return reply.code(402).send({ error: "PAYMENT_REQUIRED", message: "Verified payment is required; payment verification is not configured." });
+    try {
+      const report = await store.getAuditReport(jobId, tier, ownerId);
+      return reply.type("application/pdf").header("cache-control", "private, no-store")
+        .header("content-disposition", tier === "full" ? 'inline; filename="audit-report.pdf"' : 'inline; filename="audit-report-sample.pdf"')
+        .send(Buffer.from(report.bytes));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to retrieve report";
+      if (message === "Audit job not found" || message === "Report not found") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+      request.log.error({ err: error }, "account report retrieval failed");
+      return reply.code(500).send({ error: "REPORT_RETRIEVAL_FAILED", message: "Unable to retrieve report" });
+    }
+  });
+
   app.post<{
     Body: { url?: string; urls?: string[] };
   }>("/v1/audits/catalog", async (request, reply) => {
@@ -469,7 +490,8 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = null;
+      const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
 
       const filename = request.headers["x-audio-filename"];
 
