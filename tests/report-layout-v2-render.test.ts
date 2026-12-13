@@ -105,7 +105,7 @@ describe("cover and identity reconciliation consistency", () => {
 });
 
 describe("Page 3 arrangement evidence gate", () => {
-  it("withholds a song-form timeline when every measured interval has an abstained role", () => {
+  it("retains neutral measured intervals when every musical role is abstained", () => {
     const sections = [
       { label: "Section 1", startSeconds: 0, endSeconds: 8, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
       { label: "Section 2", startSeconds: 8, endSeconds: 16, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
