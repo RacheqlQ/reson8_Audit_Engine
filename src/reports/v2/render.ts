@@ -349,10 +349,15 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const sourceLabel=str(item.label,str(item.displayLabel,"")).trim();
   const neutralSection=/^\d+$/.test(sourceLabel)||/^section(?:\s+\d+)?$/i.test(sourceLabel);
   const localExtensionLabel=neutralSection?str(item.displayLabel,sourceLabel).trim():sourceLabel;
-  const localExtensionReviewRequired=!!localExtensionLabel&&!isRecognizedArrangementLabel(localExtensionLabel)&&!humanReviewed;
+  const localSongFormExtension=!!localExtensionLabel&&!isRecognizedArrangementLabel(localExtensionLabel);
+  const localExtensionReviewRequired=localSongFormExtension&&!humanReviewed;
+  if(localSongFormExtension&&humanReviewed){
+   return {...item,label:localExtensionLabel,displayLabel:localExtensionLabel,localSongFormExtension:true,
+    localExtensionReviewRequired:false,abstained:false,provisional:false};
+  }
   if(localExtensionReviewRequired){
    return {...item,label:localExtensionLabel,displayLabel:localExtensionLabel,status:"REVIEW_REQUIRED",
-    localExtensionReviewRequired:true,provisional:true,abstained:false,
+    localSongFormExtension:true,localExtensionReviewRequired:true,provisional:true,abstained:false,
     ruleFired:str(item.ruleFired,"LOCAL_SONG_FORM_EXTENSION"),
     reason:"Unrecognized local song-form term retained as supplied; confirm the label by human listening review."};
   }
@@ -2603,12 +2608,13 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // Reference-corpus provenance is internal calibration metadata and must never
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
-  const localExtensions=sections.filter(section=>section.localExtensionReviewRequired===true).length;
-  const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))&&section.localExtensionReviewRequired!==true).length;
+  const localExtensions=sections.filter(section=>section.localSongFormExtension===true).length;
+  const localExtensionReviews=sections.filter(section=>section.localExtensionReviewRequired===true).length;
+  const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true).length;
   const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
   const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
-  const localExtensionNote=localExtensions?(localExtensions===1?"1 local song-form term is retained for listening review.":localExtensions+" local song-form terms are retained for listening review."):"";
+  const localExtensionNote=localExtensionReviews?(localExtensionReviews===1?"1 local song-form term is retained for listening review.":localExtensionReviews+" local song-form terms are retained for listening review."):localExtensions?(localExtensions===1?"1 human-reviewed local song-form term is retained.":localExtensions+" human-reviewed local song-form terms are retained."):"";
   const boundaryNote=boundaryConflicts?"Overlapping section boundaries are retained for listening review; confirm the affected timestamps before section-specific edits. ":"";
   const reviewNote=humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; earlier role labels remain provisional.":"Role labels remain provisional pending listening review.";
   parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
@@ -2657,6 +2663,10 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
   if(section.localExtensionReviewRequired===true){
    lines.push(label+" ("+clock(start)+"–"+clock(end)+"): local song-form term retained for review; confirm the intended musical function by listening before making section-specific edits. [Local label review required; see page 3.]");
+   continue;
+  }
+  if(section.localSongFormExtension===true){
+   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): human-reviewed local song-form term retained; keep its supplied meaning and do not substitute a conventional section label. [Human listening review; see page 3.]");
    continue;
   }
   if(section.boundaryReviewRequired===true){
