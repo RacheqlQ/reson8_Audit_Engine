@@ -182,7 +182,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in before adding an existing audit." });
     const jobId = typeof request.body?.jobId === "string" ? request.body.jobId.trim() : "";
     const accessKey = typeof request.body?.accessKey === "string" ? request.body.accessKey : "";
-    if (!/^[0-9a-f-]{36}$/i.test(jobId) || !accessKey) return reply.code(400).send({ error: "AUDIT_CLAIM_INPUT_INVALID", message: "Enter the audit reference and its private key." });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId) || accessKey.length > 128 || !accessKey.trim()) return reply.code(400).send({ error: "AUDIT_CLAIM_INPUT_INVALID", message: "Enter a valid audit reference and its private key." });
     if (!store.claimAuditForOwner) return reply.code(503).send({ error: "AUDIT_CLAIM_UNAVAILABLE", message: "Existing audit recovery is unavailable." });
     try {
       const claimed = await store.claimAuditForOwner(jobId, accessKey, ownerId);
