@@ -1,4 +1,5 @@
 import { normalizeReportAccessKey, readPdfResponse, selectReportAccessKey, triggerPdfDownload } from "./report-download.js?v=20261121-9";
+import { getAccountAccessToken } from "./account-auth.js?v=20261213-1";
 import { createAuditPoller } from "./audit-polling.js?v=20261124-1";
 import { detectTrackPlatform } from "./dsp-url.js?v=20261116-2";
 const input=document.querySelector("#audioFile"),dropzone=document.querySelector("#dropzone"),filePanel=document.querySelector("#filePanel"),fileName=document.querySelector("#fileName"),fileDetails=document.querySelector("#fileDetails"),removeFile=document.querySelector("#removeFile"),submit=document.querySelector("#submitAudit"),actionMessage=document.querySelector("#actionMessage"),preflightState=document.querySelector("#preflightState"),resultPanel=document.querySelector("#resultPanel"),resultName=document.querySelector("#resultName"),jobId=document.querySelector("#jobId"),serverHash=document.querySelector("#serverHash");
@@ -265,15 +266,17 @@ async function submitAudit(){
   try{
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
     const urls=hasCatalog?getCatalogUrls():[];
+    const accountToken=await getAccountAccessToken();
     let response;
     if(hasMaster){
       const extension=extensionOf(selectedFile.name);
       const audioMimeTypes={mp3:"audio/mpeg",wav:"audio/wav",flac:"audio/flac",aiff:"audio/aiff",aif:"audio/aiff",aifc:"audio/aiff",caf:"audio/caf",au:"audio/basic",snd:"audio/basic"};
       const headers={"Content-Type":audioMimeTypes[extension]||selectedFile.type||"application/octet-stream","X-Audio-Filename":selectedFile.name};
+      if(accountToken)headers.Authorization="Bearer "+accountToken;
       if(hasCatalog){headers["X-Catalog-Url"]=urls[0];headers["X-Catalog-Urls"]=JSON.stringify(urls);}
       response=await fetch("/v1/audits",{method:"POST",headers,body:selectedFile});
     }else if(hasCatalog){
-      response=await fetch("/v1/audits/catalog",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({urls})});
+      response=await fetch("/v1/audits/catalog",{method:"POST",headers:{"Content-Type":"application/json",...(accountToken?{Authorization:"Bearer "+accountToken}:{})},body:JSON.stringify({urls})});
     }else throw new Error("Provide a valid master file, DSP link, or both.");
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(payload.message||"Audit intake failed");
