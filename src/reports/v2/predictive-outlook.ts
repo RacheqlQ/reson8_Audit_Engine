@@ -389,7 +389,7 @@ function recommendationsBlock(
     ? "PARTNER READINESS: Demonstrate " + partnerCriteria.join("; ") + ". Compare independent distribution, label services, licensing, publishing administration and management against the artist's documented goals and rights position; no partner interest is implied."
     : "PARTNER PATHWAY: Do not infer deal readiness or partner interest from one recording. Compare independent distribution, label services, licensing, publishing administration and management only after catalogue, goals, rights, live capability and execution resources have been reviewed.");
 
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 
 export function buildPredictiveOutlookBlocks(input: {
