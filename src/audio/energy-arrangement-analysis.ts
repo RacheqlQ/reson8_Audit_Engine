@@ -301,6 +301,17 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
 }
 
 /** A Pre-Chorus is only labelled as such when it leads directly into a Chorus. */
+/** A final chorus is only defensible when the recording contains an earlier chorus occurrence. */
+export function promoteFinalChorusOnlyWhenRepeated<T extends { role: string }>(sections: T[]): T[] {
+  const chorusIndexes = sections.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
+  if (chorusIndexes.length < 2) return sections;
+  const finalChorusIndex = chorusIndexes.filter(index => index >= sections.length - 3).at(-1);
+  if (finalChorusIndex === undefined) return sections;
+  return sections.map((section, index) => index === finalChorusIndex
+    ? { ...section, role: "Final Chorus" } as T
+    : section);
+}
+
 export function normalizePreChorusSequence<T extends { role: string; confidence: number }>(sections: T[]): T[] {
   return sections.map((section, index) => {
     const nextRole = sections[index + 1]?.role;
@@ -434,9 +445,7 @@ export function analyzeEnergyFirstArrangement(
     return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
   scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
-  const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
-  const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
-  if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
+  scored.splice(0, scored.length, ...promoteFinalChorusOnlyWhenRepeated(scored));
   const counters = new Map<string, number>();
   const sections: CanonicalArrangementSection[] = scored.map((section, index) => {
     const key = section.role === "Final Chorus" ? "Final Chorus" : section.role;
