@@ -407,12 +407,25 @@ export function analyzeEnergyFirstArrangement(
     const previous = raw[index - 1], next = raw[index + 1];
     if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
     if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
-    if (repeats && segment.relativeEnergy < .72) scores.Verse = .57;
-    if (repeats && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
-    if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 && next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .62;
-    if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
-    if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .56;
-    if (!first && !last && !repeats && segment.relativeEnergy >= .72 && segment.flux < quantile(flux, .85)) scores.Instrumental = .57;
+    // A repeated lower-energy cluster is a defensible Verse hypothesis; a
+    // repeated higher-energy cluster is a Chorus hypothesis. Keep both
+    // provisional and abstain when recurrence is absent.
+    if (!first && !last && repeats && segment.relativeEnergy < .72) scores.Verse = .65;
+    if (!first && !last && repeats && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
+    // Pre-Chorus requires a measured upward build that hands into a materially
+    // higher-energy following section, not merely a short section before a hook.
+    if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 &&
+      next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .65;
+    const distinctBridge = Boolean(previous && next && segment.vector.length &&
+      similarity(segment.vector, previous.vector) < .78 && similarity(segment.vector, next.vector) < .78);
+    if (!first && !last && !repeats && ratio > .38 && ratio < .84 &&
+      segment.relativeEnergy < .68 && distinctBridge) scores.Bridge = .65;
+    const surroundingEnergy = previous && next ? (previous.meanDb + next.meanDb) / 2 : segment.meanDb;
+    const clearBreakdown = segment.meanDb <= surroundingEnergy - 3;
+    if (!first && !last && !repeats && ratio > .25 && ratio < .9 && clearBreakdown &&
+      segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .65;
+    // Mixed-master vocal absence is not sufficient proof of an instrumental section.
+    // Retain that role as a human-listening decision rather than auto-labelling it.
     // Reference manifests are validation/evaluation material only. They must never
     // add role scores, alter boundaries or transfer another recording's song form.
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
