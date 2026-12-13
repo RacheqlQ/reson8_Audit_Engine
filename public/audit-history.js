@@ -1,4 +1,4 @@
-import { getAccountAccessToken } from "./account-auth.js?v=20261213-8";
+import { getAccountAccessToken } from "./account-auth.js?v=20261213-9";
 import { normalizeReportAccessKey } from "./report-download.js?v=20261121-9";
 
 /**
