@@ -111,6 +111,16 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/html; charset=utf-8").send(await servePublicFile("audit-history.html"));
   });
 
+  app.get("/brain-scene.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").header("cache-control", "public, max-age=3600")
+      .send(await servePublicFile("brain-scene.js"));
+  });
+
+  app.get("/auth/callback", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").header("cache-control", "no-store")
+      .send(await servePublicFile("auth-callback.html"));
+  });
+
 
   const policyPages = ["privacy", "terms", "security", "data-retention", "cookies", "acceptable-use"] as const;
   for (const page of policyPages) {
