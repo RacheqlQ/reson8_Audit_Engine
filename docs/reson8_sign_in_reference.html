@@ -1,0 +1,2086 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reson8 — Sign In</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#005C55',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0F766E',
+        'on-primary-container': '#A3FAEF',
+        'secondary': '#BA0035',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#FFDADA',
+        'on-secondary-container': '#68001A',
+        'tertiary': '#7F4025',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#FFDBCE',
+        'on-tertiary-container': '#552007',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'background': '#F7FAF8',
+        'on-background': '#181C1C',
+        'surface': '#F7FAF8',
+        'surface-dim': '#D7DBD9',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F1F4F3',
+        'surface-container': '#EBEFED',
+        'surface-container-high': '#E5E9E7',
+        'surface-container-highest': '#E0E3E1',
+        'on-surface': '#181C1C',
+        'surface-variant': '#D9E5E2',
+        'on-surface-variant': '#3E4947',
+        'outline': '#6E7977',
+        'outline-variant': '#BDC9C6',
+        'inverse-surface': '#2D3130',
+        'inverse-on-surface': '#EEF1F0',
+        'inverse-primary': '#80D5CB',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Outfit"', 'sans-serif'],
+        'headline': ['"Outfit"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'stage-morph': '220ms',
+        'surface-enter': '240ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'stage-morph': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'stage-morph': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Outfit:wght@500;600;700&amp;family=Poppins:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <style data-stitch-css-vh="c52d27bc1624a264===
+    :root {
+      --bg: #080a0d;
+      --text: #f4f7fa;
+      --muted: #9aa6b4;
+      --muted-2: #687382;
+      --accent: #d9ff4f;
+      --teal: #5ed8c0;
+      --gold: #e6c77a;
+      --blue: #65a8ff;
+      --danger: #ff6b8b;
+      --line: rgba(255, 255, 255, 0.12);
+      --line-strong: rgba(255, 255, 255, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .login-shell {
+      position: relative;
+      min-height: 100vh;
+      width: 100%;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 26% 34%, rgba(94, 216, 192, 0.08), transparent 48%),
+        radial-gradient(circle at 76% 24%, rgba(217, 255, 79, 0.035), transparent 42%),
+        radial-gradient(circle at 68% 82%, rgba(101, 168, 255, 0.055), transparent 46%),
+        linear-gradient(160deg, #0a0d13 0%, #06080b 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Subtle studio grid */
+    .login-shell::before {
+      content: &#34;&#34;;
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at 50% 48%, #000 18%, transparent 82%);
+      -webkit-mask-image: radial-gradient(ellipse at 50% 48%, #000 18%, transparent 82%);
+      pointer-events: none;
+    }
+
+    #cosmicLoginCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .login-topbar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 44px 0;
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid rgba(217, 255, 79, 0.38);
+      background: linear-gradient(145deg, rgba(217, 255, 79, 0.11), rgba(94, 216, 192, 0.06));
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #d6f56b;
+      box-shadow: 0 0 16px rgba(217, 255, 79, 0.09);
+    }
+
+    .brand-name {
+      font-family: Outfit, Poppins, sans-serif;
+      font-size: 17.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      display: block;
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: rgba(94, 216, 192, 0.82);
+      text-transform: uppercase;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(94, 216, 192, 0.22);
+      background: rgba(12, 17, 25, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: #8fdcd0;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #6ee7c8;
+      box-shadow: 0 0 8px rgba(110, 231, 200, 0.65);
+    }
+
+    /* Main Split Stage */
+    .login-main {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 44px 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.18fr) minmax(380px, 0.86fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    /* Left Cosmic Observatory Column */
+    .hero-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero-kicker {
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(217, 255, 79, 0.84);
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: Outfit, Poppins, sans-serif;
+      font-size: 38px;
+      font-weight: 600;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      text-wrap: balance;
+    }
+
+    .hero-desc {
+      margin: 0;
+      max-width: 495px;
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: #8f9ba8;
+      text-wrap: pretty;
+    }
+
+    /* Observatory Frame featuring the High-Fidelity Venus-Earth 8 Wave */
+    .observatory-card {
+      position: relative;
+      height: 340px;
+      margin-top: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background:
+        linear-gradient(152deg, rgba(20, 28, 40, 0.48) 0%, rgba(9, 12, 19, 0.78) 100%);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      overflow: hidden;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 24px 60px rgba(0, 0, 0, 0.52);
+    }
+
+    .observatory-card::before {
+      content: &#34;&#34;;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, rgba(94, 216, 192, 0.55) 35%, rgba(217, 255, 79, 0.45) 65%, transparent 100%);
+      z-index: 3;
+    }
+
+    #observatoryCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .observatory-hud {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 14px;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      color: rgba(169, 186, 203, 0.78);
+      text-transform: uppercase;
+    }
+
+    .observatory-hud strong {
+      color: rgba(217, 255, 79, 0.88);
+      font-weight: 600;
+    }
+
+    /* Right Auth Glass Card */
+    .auth-card {
+      position: relative;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background:
+        linear-gradient(150deg, rgba(24, 33, 47, 0.58) 0%, rgba(11, 16, 24, 0.82) 55%, rgba(8, 11, 16, 0.92) 100%);
+      backdrop-filter: blur(28px) saturate(165%);
+      -webkit-backdrop-filter: blur(28px) saturate(165%);
+      padding: 32px 32px 26px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+        0 28px 72px rgba(0, 0, 0, 0.65),
+        0 0 40px rgba(94, 216, 192, 0.07);
+      overflow: hidden;
+    }
+
+    .auth-card::before {
+      content: &#34;&#34;;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, rgba(217, 255, 79, 0.52) 30%, rgba(94, 216, 192, 0.62) 70%, transparent 100%);
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(7, 10, 15, 0.6);
+      margin-bottom: 24px;
+    }
+
+    .auth-tab {
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .auth-tab.is-active {
+      background: rgba(94, 216, 192, 0.12);
+      color: #a4ede0;
+      box-shadow: inset 0 0 0 1px rgba(94, 216, 192, 0.28);
+    }
+
+    .auth-heading {
+      margin: 0 0 6px;
+      font-family: Outfit, Poppins, sans-serif;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .auth-sub {
+      margin: 0 0 24px;
+      font-size: 13px;
+      color: #8f9ba8;
+      line-height: 1.55;
+    }
+
+    .field-group {
+      margin-bottom: 18px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #9aa8b8;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .glass-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.13) !important;
+      background-color: rgba(8, 11, 17, 0.72) !important;
+      color: var(--text) !important;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+    }
+
+    .glass-input::placeholder {
+      color: #5f6b7a;
+    }
+
+    .glass-input:focus {
+      border-color: rgba(94, 216, 192, 0.65) !important;
+      background-color: rgba(10, 14, 21, 0.9) !important;
+      box-shadow: 0 0 0 3px rgba(94, 216, 192, 0.12);
+    }
+
+    .pwd-toggle {
+      position: absolute;
+      right: 10px;
+      border: 0;
+      background: transparent;
+      color: #7d8997;
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 6px;
+      cursor: pointer;
+      transition: color 150ms ease;
+    }
+
+    .pwd-toggle:hover {
+      color: var(--teal);
+    }
+
+    .auth-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 6px 0 22px;
+      font-size: 12.5px;
+      color: #8f9ba8;
+    }
+
+    .remember-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+    }
+
+    .remember-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+      background-color: rgba(8, 11, 17, 0.82) !important;
+      background-image: none !important;
+      cursor: pointer;
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+
+    .remember-checkbox:checked {
+      border-color: rgba(94, 216, 192, 0.65) !important;
+      background-color: rgba(94, 216, 192, 0.16) !important;
+      background-image: url(&#34;data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 12 12&#39; fill=&#39;none&#39;%3E%3Cpath d=&#39;M2.5 6.2L4.9 8.6L9.5 3.6&#39; stroke=&#39;%238af3df&#39; stroke-width=&#39;1.75&#39; stroke-linecap=&#39;round&#39; stroke-linejoin=&#39;round&#39;/%3E%3C/svg%3E&#34;) !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+      background-size: 11px 11px !important;
+    }
+
+    .link-btn {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #7cc9bb;
+      cursor: pointer;
+      transition: color 150ms ease;
+    }
+
+    .link-btn:hover {
+      color: #a4ede0;
+      text-decoration: underline;
+    }
+
+    .primary-cta {
+      width: 100%;
+      padding: 13px 18px;
+      border: 1px solid rgba(217, 255, 79, 0.35);
+      border-radius: 7px;
+      background: linear-gradient(135deg, #d4f458 0%, #b4e24a 100%);
+      color: #0a0d12;
+      font-family: Poppins, Inter, sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow:
+        0 8px 24px rgba(217, 255, 79, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 160ms ease, box-shadow 180ms ease, filter 180ms ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.03);
+      box-shadow:
+        0 12px 28px rgba(217, 255, 79, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .primary-cta:active {
+      transform: translateY(0);
+    }
+
+    .card-security-note {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      color: #657180;
+      text-transform: uppercase;
+    }
+
+    .card-security-note span:last-child {
+      color: rgba(94, 216, 192, 0.72);
+    }
+
+    .auth-feedback {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(94, 216, 192, 0.35);
+      background: rgba(94, 216, 192, 0.08);
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 11px;
+      color: #93eadb;
+      display: none;
+    }
+
+    .auth-feedback.is-visible {
+      display: block;
+    }
+
+    .login-footer {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px 22px;
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--muted-2);
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 980px) {
+      .login-main {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding: 24px 20px 32px;
+      }
+      .login-topbar,
+      .login-footer {
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      .hero-title {
+        font-size: 30px;
+      }
+    }
+  ">
+    :root {
+      --bg: #080a0d;
+      --text: #f4f7fa;
+      --muted: #9aa6b4;
+      --muted-2: #687382;
+      --accent: #d9ff4f;
+      --teal: #5ed8c0;
+      --gold: #e6c77a;
+      --blue: #65a8ff;
+      --danger: #ff6b8b;
+      --line: rgba(255, 255, 255, 0.12);
+      --line-strong: rgba(255, 255, 255, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .login-shell {
+      position: relative;
+      min-height: 1024px;
+      width: 100%;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 26% 34%, rgba(94, 216, 192, 0.08), transparent 48%),
+        radial-gradient(circle at 76% 24%, rgba(217, 255, 79, 0.035), transparent 42%),
+        radial-gradient(circle at 68% 82%, rgba(101, 168, 255, 0.055), transparent 46%),
+        linear-gradient(160deg, #0a0d13 0%, #06080b 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Subtle studio grid */
+    .login-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at 50% 48%, #000 18%, transparent 82%);
+      -webkit-mask-image: radial-gradient(ellipse at 50% 48%, #000 18%, transparent 82%);
+      pointer-events: none;
+    }
+
+    #cosmicLoginCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .login-topbar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 44px 0;
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid rgba(217, 255, 79, 0.38);
+      background: linear-gradient(145deg, rgba(217, 255, 79, 0.11), rgba(94, 216, 192, 0.06));
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #d6f56b;
+      box-shadow: 0 0 16px rgba(217, 255, 79, 0.09);
+    }
+
+    .brand-name {
+      font-family: Outfit, Poppins, sans-serif;
+      font-size: 17.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      display: block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: rgba(94, 216, 192, 0.82);
+      text-transform: uppercase;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(94, 216, 192, 0.22);
+      background: rgba(12, 17, 25, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: #8fdcd0;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #6ee7c8;
+      box-shadow: 0 0 8px rgba(110, 231, 200, 0.65);
+    }
+
+    /* Main Split Stage */
+    .login-main {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 44px 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.18fr) minmax(380px, 0.86fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    /* Left Cosmic Observatory Column */
+    .hero-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(217, 255, 79, 0.84);
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: Outfit, Poppins, sans-serif;
+      font-size: 38px;
+      font-weight: 600;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      text-wrap: balance;
+    }
+
+    .hero-desc {
+      margin: 0;
+      max-width: 495px;
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: #8f9ba8;
+      text-wrap: pretty;
+    }
+
+    /* Observatory Frame featuring the High-Fidelity Venus-Earth 8 Wave */
+    .observatory-card {
+      position: relative;
+      height: 340px;
+      margin-top: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background:
+        linear-gradient(152deg, rgba(20, 28, 40, 0.48) 0%, rgba(9, 12, 19, 0.78) 100%);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      overflow: hidden;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 24px 60px rgba(0, 0, 0, 0.52);
+    }
+
+    .observatory-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, rgba(94, 216, 192, 0.55) 35%, rgba(217, 255, 79, 0.45) 65%, transparent 100%);
+      z-index: 3;
+    }
+
+    #observatoryCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .observatory-hud {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 14px;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      color: rgba(169, 186, 203, 0.78);
+      text-transform: uppercase;
+    }
+
+    .observatory-hud strong {
+      color: rgba(217, 255, 79, 0.88);
+      font-weight: 600;
+    }
+
+    /* Right Auth Glass Card */
+    .auth-card {
+      position: relative;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background:
+        linear-gradient(150deg, rgba(24, 33, 47, 0.58) 0%, rgba(11, 16, 24, 0.82) 55%, rgba(8, 11, 16, 0.92) 100%);
+      backdrop-filter: blur(28px) saturate(165%);
+      -webkit-backdrop-filter: blur(28px) saturate(165%);
+      padding: 32px 32px 26px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+        0 28px 72px rgba(0, 0, 0, 0.65),
+        0 0 40px rgba(94, 216, 192, 0.07);
+      overflow: hidden;
+    }
+
+    .auth-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, rgba(217, 255, 79, 0.52) 30%, rgba(94, 216, 192, 0.62) 70%, transparent 100%);
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(7, 10, 15, 0.6);
+      margin-bottom: 24px;
+    }
+
+    .auth-tab {
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .auth-tab.is-active {
+      background: rgba(94, 216, 192, 0.12);
+      color: #a4ede0;
+      box-shadow: inset 0 0 0 1px rgba(94, 216, 192, 0.28);
+    }
+
+    .auth-heading {
+      margin: 0 0 6px;
+      font-family: Outfit, Poppins, sans-serif;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .auth-sub {
+      margin: 0 0 24px;
+      font-size: 13px;
+      color: #8f9ba8;
+      line-height: 1.55;
+    }
+
+    .field-group {
+      margin-bottom: 18px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #9aa8b8;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .glass-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.13) !important;
+      background-color: rgba(8, 11, 17, 0.72) !important;
+      color: var(--text) !important;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+    }
+
+    .glass-input::placeholder {
+      color: #5f6b7a;
+    }
+
+    .glass-input:focus {
+      border-color: rgba(94, 216, 192, 0.65) !important;
+      background-color: rgba(10, 14, 21, 0.9) !important;
+      box-shadow: 0 0 0 3px rgba(94, 216, 192, 0.12);
+    }
+
+    .pwd-toggle {
+      position: absolute;
+      right: 10px;
+      border: 0;
+      background: transparent;
+      color: #7d8997;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 6px;
+      cursor: pointer;
+      transition: color 150ms ease;
+    }
+
+    .pwd-toggle:hover {
+      color: var(--teal);
+    }
+
+    .auth-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 6px 0 22px;
+      font-size: 12.5px;
+      color: #8f9ba8;
+    }
+
+    .remember-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+    }
+
+    .remember-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+      background-color: rgba(8, 11, 17, 0.82) !important;
+      background-image: none !important;
+      cursor: pointer;
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+
+    .remember-checkbox:checked {
+      border-color: rgba(94, 216, 192, 0.65) !important;
+      background-color: rgba(94, 216, 192, 0.16) !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 6.2L4.9 8.6L9.5 3.6' stroke='%238af3df' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+      background-size: 11px 11px !important;
+    }
+
+    .link-btn {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #7cc9bb;
+      cursor: pointer;
+      transition: color 150ms ease;
+    }
+
+    .link-btn:hover {
+      color: #a4ede0;
+      text-decoration: underline;
+    }
+
+    .primary-cta {
+      width: 100%;
+      padding: 13px 18px;
+      border: 1px solid rgba(217, 255, 79, 0.35);
+      border-radius: 7px;
+      background: linear-gradient(135deg, #d4f458 0%, #b4e24a 100%);
+      color: #0a0d12;
+      font-family: Poppins, Inter, sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow:
+        0 8px 24px rgba(217, 255, 79, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 160ms ease, box-shadow 180ms ease, filter 180ms ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.03);
+      box-shadow:
+        0 12px 28px rgba(217, 255, 79, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .primary-cta:active {
+      transform: translateY(0);
+    }
+
+    .card-security-note {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      color: #657180;
+      text-transform: uppercase;
+    }
+
+    .card-security-note span:last-child {
+      color: rgba(94, 216, 192, 0.72);
+    }
+
+    .auth-feedback {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(94, 216, 192, 0.35);
+      background: rgba(94, 216, 192, 0.08);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #93eadb;
+      display: none;
+    }
+
+    .auth-feedback.is-visible {
+      display: block;
+    }
+
+    .login-footer {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px 22px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--muted-2);
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 980px) {
+      .login-main {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding: 24px 20px 32px;
+      }
+      .login-topbar,
+      .login-footer {
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      .hero-title {
+        font-size: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-shell">
+    <canvas id="cosmicLoginCanvas" aria-hidden="true"></canvas>
+
+    <header class="login-topbar">
+      <div class="brand-lockup">
+        <span class="brand-badge" aria-hidden="true">R8</span>
+        <div>
+          <span class="brand-name">Reson8</span>
+          <span class="brand-sub">A&amp;R Intelligence Workstation</span>
+        </div>
+      </div>
+      <div class="status-chip" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Neural Engine v4.2 · Online</span>
+      </div>
+    </header>
+
+    <main class="login-main">
+      <!-- Left Cosmic Observatory Showcase -->
+      <section class="hero-col" aria-label="Reson8 Sonic DNA Observatory">
+        <span class="hero-kicker">AUDIO FORENSICS &amp; CLEARANCE</span>
+        <h1 class="hero-title">Precision Sonic DNA &amp; Clearance Intelligence.</h1>
+        <p class="hero-desc">
+          Audit unreleased audio masters against live DSP footprints, verify ISRC parity across global catalogs, and inspect stem-level clearance telemetry from one calibrated console.
+        </p>
+
+        <div class="observatory-card" id="observatoryCard" aria-hidden="true">
+          <canvas id="observatoryCanvas"></canvas>
+          <div class="observatory-hud">
+            <span><strong>13:8</strong> VENUS–EARTH HARMONIC LOCK</span>
+            <span>SONIC DNA WAVE · <strong>ACTIVE</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Glassmorphism Sign-In Card -->
+      <section class="auth-card" aria-labelledby="authHeading">
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" class="auth-tab is-active" id="tabSignIn" role="tab" aria-selected="true">Sign In</button>
+          <button type="button" class="auth-tab" id="tabRequest" role="tab" aria-selected="false">Request Access</button>
+        </div>
+
+        <h2 class="auth-heading" id="authHeading">Access Workstation</h2>
+        <p class="auth-sub" id="authSub">Sign in with your label or legal clearance credentials to launch the Reson8 console.</p>
+
+        <form id="loginForm" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="emailInput">Work Email</label>
+            <div class="input-wrap">
+              <input class="glass-input" id="emailInput" type="email" autocomplete="email" placeholder="alex.mercer@verdigrisrecords.com" required>
+            </div>
+          </div>
+
+          <div class="field-group" id="passwordGroup">
+            <label class="field-label" for="passwordInput">Passphrase</label>
+            <div class="input-wrap">
+              <input class="glass-input" id="passwordInput" type="password" autocomplete="current-password" placeholder="Enter your passphrase" required>
+              <button type="button" class="pwd-toggle" id="pwdToggle" aria-label="Show passphrase">Show</button>
+            </div>
+          </div>
+
+          <div class="auth-row" id="authOptionsRow">
+            <label class="remember-label">
+              <input type="checkbox" class="remember-checkbox" checked>
+              <span>Trust this workstation</span>
+            </label>
+            <button type="button" class="link-btn" id="forgotBtn">Forgot passphrase?</button>
+          </div>
+
+          <button type="submit" class="primary-cta" id="submitCta">Enter Reson8 Workstation</button>
+        </form>
+
+        <div class="card-security-note">
+          <span>Zero-Retention Audio Audit</span>
+          <span>Clearance Ready</span>
+        </div>
+
+        <div class="auth-feedback" id="authFeedback" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="login-footer">
+      <span>RESON8 AUDIT ENGINE · ENCRYPTED TLS 1.3 SESSION</span>
+      <span>SHA-256 MASTER FINGERPRINTING READY</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Auth Interactions
+      const tabSignIn = document.getElementById('tabSignIn');
+      const tabRequest = document.getElementById('tabRequest');
+      const authHeading = document.getElementById('authHeading');
+      const authSub = document.getElementById('authSub');
+      const passwordGroup = document.getElementById('passwordGroup');
+      const authOptionsRow = document.getElementById('authOptionsRow');
+      const submitCta = document.getElementById('submitCta');
+      const pwdToggle = document.getElementById('pwdToggle');
+      const passwordInput = document.getElementById('passwordInput');
+      const emailInput = document.getElementById('emailInput');
+      const forgotBtn = document.getElementById('forgotBtn');
+      const authFeedback = document.getElementById('authFeedback');
+      const loginForm = document.getElementById('loginForm');
+
+      let mode = 'signin';
+
+      function showFeedback(msg) {
+        authFeedback.textContent = msg;
+        authFeedback.classList.add('is-visible');
+      }
+
+      tabSignIn.addEventListener('click', () => {
+        mode = 'signin';
+        tabSignIn.classList.add('is-active');
+        tabSignIn.setAttribute('aria-selected', 'true');
+        tabRequest.classList.remove('is-active');
+        tabRequest.setAttribute('aria-selected', 'false');
+        authHeading.textContent = 'Access Workstation';
+        authSub.textContent = 'Sign in with your label or legal clearance credentials to launch the Reson8 console.';
+        passwordGroup.style.display = 'block';
+        authOptionsRow.style.display = 'flex';
+        submitCta.textContent = 'Enter Reson8 Workstation';
+        authFeedback.classList.remove('is-visible');
+      });
+
+      tabRequest.addEventListener('click', () => {
+        mode = 'request';
+        tabRequest.classList.add('is-active');
+        tabRequest.setAttribute('aria-selected', 'true');
+        tabSignIn.classList.remove('is-active');
+        tabSignIn.setAttribute('aria-selected', 'false');
+        authHeading.textContent = 'Request Seat Clearance';
+        authSub.textContent = 'Enter your label or publishing email to provision an A&R workstation seat.';
+        passwordGroup.style.display = 'none';
+        authOptionsRow.style.display = 'none';
+        submitCta.textContent = 'Request Workstation Access';
+        authFeedback.classList.remove('is-visible');
+      });
+
+      pwdToggle.addEventListener('click', () => {
+        const isPwd = passwordInput.type === 'password';
+        passwordInput.type = isPwd ? 'text' : 'password';
+        pwdToggle.textContent = isPwd ? 'Hide' : 'Show';
+      });
+
+      forgotBtn.addEventListener('click', () => {
+        showFeedback('Recovery link dispatched if the workstation email is registered.');
+      });
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = (emailInput.value || '').trim();
+        if (!email) {
+          showFeedback('ENTER A VALID WORK EMAIL TO CONTINUE.');
+          emailInput.focus();
+          return;
+        }
+        if (mode === 'request') {
+          showFeedback(`CLEARANCE REQUEST QUEUED FOR ${email.toUpperCase()}.`);
+          return;
+        }
+        if (!passwordInput.value) {
+          showFeedback('ENTER YOUR PASSPHRASE TO UNLOCK THE WORKSTATION.');
+          passwordInput.focus();
+          return;
+        }
+        submitCta.textContent = 'Verifying Clearance…';
+        setTimeout(() => {
+          submitCta.textContent = 'Clearance Granted';
+          showFeedback('SESSION VERIFIED · LAUNCHING RESON8 A&R WORKSTATION.');
+        }, 420);
+      });
+
+      // 2. Full-Screen Cosmic Celestial Background
+      (function initCosmicBg() {
+        const canvas = document.getElementById('cosmicLoginCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        let W = window.innerWidth || 1280;
+        let H = window.innerHeight || 960;
+
+        function resize() {
+          W = window.innerWidth || 1280;
+          H = window.innerHeight || 960;
+          canvas.width = W * dpr;
+          canvas.height = H * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        const stars = Array.from({ length: 110 }, () => ({
+          x: Math.random(),
+          y: Math.random(),
+          r: 0.45 + Math.random() * 1.1,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.7 + Math.random() * 1.8,
+          tint: Math.random() < 0.28 ? '94,216,192' : Math.random() < 0.2 ? '217,255,79' : '225,235,248'
+        }));
+
+        const newbornColors = ['217,255,79', '94,216,192', '224,244,255'];
+        function spawnNewborn(stagger) {
+          const life = 3.4 + Math.random() * 3.6;
+          return {
+            x: 0.05 + Math.random() * 0.9,
+            y: 0.05 + Math.random() * 0.85,
+            age: stagger ? Math.random() * life : 0,
+            life,
+            size: 10 + Math.random() * 13,
+            rgb: newbornColors[Math.floor(Math.random() * newbornColors.length)]
+          };
+        }
+        const newborn = Array.from({ length: 11 }, () => spawnNewborn(true));
+
+        function spawnAsteroid(init) {
+          const fromLeft = Math.random() < 0.6;
+          const startX = fromLeft ? (-0.05 + Math.random() * 0.65) * W : (0.35 + Math.random() * 0.7) * W;
+          const startY = -0.04 * H + Math.random() * 0.3 * H;
+          const angle = fromLeft ? (0.42 + Math.random() * 0.34) : (Math.PI - 0.42 - Math.random() * 0.34);
+          const speed = 135 + Math.random() * 90;
+          const life = 1.8 + Math.random() * 1.1;
+          return {
+            x: startX,
+            y: startY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            tail: 72 + Math.random() * 54,
+            age: init ? life * (0.25 + Math.random() * 0.45) : -(0.8 + Math.random() * 2.5),
+            life,
+            rgb: Math.random() < 0.5 ? '217,255,79' : '94,216,192'
+          };
+        }
+        const asteroids = Array.from({ length: 4 }, (_, i) => spawnAsteroid(i < 2));
+
+        let lastT = null;
+        let simT = 3.5;
+
+        function frame(ts) {
+          if (lastT === null) lastT = ts;
+          const dt = Math.min(0.05, (ts - lastT) / 1000);
+          lastT = ts;
+          simT += dt;
+
+          ctx.clearRect(0, 0, W, H);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(simT * s.speed + s.phase));
+            ctx.fillStyle = `rgba(${s.tint}, ${(tw * 0.65).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          for (let i = 0; i < newborn.length; i++) {
+            const n = newborn[i];
+            n.age += dt;
+            if (n.age >= n.life) {
+              newborn[i] = spawnNewborn(false);
+              continue;
+            }
+            const p = n.age / n.life;
+            const flare = Math.pow(Math.sin(p * Math.PI), 0.9) * 0.45;
+            const sx = n.x * W;
+            const sy = n.y * H;
+            const len = n.size * (0.45 + 0.45 * flare);
+            const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, len * 1.2);
+            g.addColorStop(0, `rgba(255,255,255,${(flare * 0.75).toFixed(3)})`);
+            g.addColorStop(0.3, `rgba(${n.rgb},${(flare * 0.42).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${n.rgb},0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(sx, sy, len * 1.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = `rgba(${n.rgb},${(flare * 0.5).toFixed(3)})`;
+            ctx.lineWidth = 0.75;
+            ctx.beginPath();
+            ctx.moveTo(sx - len * 0.85, sy);
+            ctx.lineTo(sx + len * 0.85, sy);
+            ctx.moveTo(sx, sy - len * 0.85);
+            ctx.lineTo(sx, sy + len * 0.85);
+            ctx.stroke();
+          }
+
+          for (let i = 0; i < asteroids.length; i++) {
+            const a = asteroids[i];
+            a.age += dt;
+            if (a.age > 0) {
+              a.x += a.vx * dt;
+              a.y += a.vy * dt;
+            }
+            if (a.age >= a.life) {
+              asteroids[i] = spawnAsteroid(false);
+              continue;
+            }
+            if (a.age <= 0) continue;
+            const p = a.age / a.life;
+            const alpha = Math.pow(Math.sin(p * Math.PI), 1.15) * 0.48;
+            const spd = Math.hypot(a.vx, a.vy) || 1;
+            const tx = a.x - (a.vx / spd) * a.tail;
+            const ty = a.y - (a.vy / spd) * a.tail;
+            const grad = ctx.createLinearGradient(a.x, a.y, tx, ty);
+            grad.addColorStop(0, `rgba(255,255,255,${alpha.toFixed(3)})`);
+            grad.addColorStop(0.25, `rgba(${a.rgb},${(alpha * 0.6).toFixed(3)})`);
+            grad.addColorStop(1, `rgba(${a.rgb},0)`);
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 1.4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(tx, ty);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+
+      // 3. Observatory Card: Exact High-Fidelity Intake Animation (3D Venus-Earth Wave + 13:8 Chords + Figure-8 + Glowing Planets)
+      (function initObservatory() {
+        const canvas = document.getElementById('observatoryCanvas');
+        const container = document.getElementById('observatoryCard');
+        if (!canvas || !container) return;
+        const ctx = canvas.getContext('2d');
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Sacred Geometry & Earth–Venus 8:13 Orbital Constants
+        const PHI = (1 + Math.sqrt(5)) / 2;
+        const FIB_SET = new Set([1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233]);
+
+        // 3D Front-Facing Wave Mesh Grid (fills 100% of container frame)
+        const COLS = 68;
+        const ROWS = 34;
+
+        let W = 600;
+        let H = 360;
+        let SPAN_X = 4.18;
+        let SPAN_Y = 2.55;
+        let R_EARTH_X = 1.68;
+        let R_EARTH_Y = 1.08;
+        let R_VENUS_X = R_EARTH_X / PHI;
+        let R_VENUS_Y = R_EARTH_Y / PHI;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function updateDimensions() {
+          const rect = container.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            W = rect.width;
+            H = rect.height;
+          }
+          canvas.width = W * dpr;
+          canvas.height = H * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const aspect = W / Math.max(1, H);
+          SPAN_Y = 1.92;
+          SPAN_X = SPAN_Y * aspect * 1.08;
+          R_EARTH_Y = 0.80;
+          R_EARTH_X = R_EARTH_Y * Math.min(1.85, aspect * 0.94);
+          R_VENUS_X = R_EARTH_X / PHI;
+          R_VENUS_Y = R_EARTH_Y / PHI;
+        }
+
+        updateDimensions();
+        if (window.ResizeObserver) {
+          new ResizeObserver(updateDimensions).observe(container);
+        }
+
+        // Starlight mesh cells (born, glowing, and dying out inside the 3D wave mesh)
+        const STAR_COUNT = 14;
+        const starCells = [];
+        function spawnStarCell(staggered) {
+          const life = 2.6 + Math.random() * 3.4;
+          return {
+            r: Math.floor(Math.random() * (ROWS - 1)),
+            c: Math.floor(Math.random() * (COLS - 1)),
+            age: staggered ? Math.random() * life : 0,
+            life,
+            peak: 0.14 + Math.random() * 0.24,
+            isAccent: Math.random() < 0.58
+          };
+        }
+        for (let i = 0; i < STAR_COUNT; i++) {
+          starCells.push(spawnStarCell(true));
+        }
+
+        function updateStarCells(dt) {
+          for (let i = 0; i < starCells.length; i++) {
+            starCells[i].age += dt;
+            if (starCells[i].age >= starCells[i].life) {
+              starCells[i] = spawnStarCell(false);
+            }
+          }
+        }
+
+        // Deep-background comets & asteroids with glowing tail lights
+        const METEOR_COUNT = 2;
+        const meteors = [];
+        function spawnMeteor(initialActive) {
+          const isComet = Math.random() < 0.55;
+          const fromLeft = Math.random() < 0.65;
+          const startX = fromLeft ? (-0.05 + Math.random() * 0.75) * W : (0.25 + Math.random() * 0.80) * W;
+          const startY = -0.08 * H + Math.random() * 0.35 * H;
+          const angle = fromLeft ? (0.42 + Math.random() * 0.38) : (Math.PI - 0.42 - Math.random() * 0.38);
+          const speed = isComet ? (150 + Math.random() * 90) : (95 + Math.random() * 65);
+          const life = isComet ? (1.8 + Math.random() * 1.1) : (1.3 + Math.random() * 0.9);
+          const delay = initialActive ? 0 : (1.2 + Math.random() * 3.8);
+          return {
+            isComet,
+            x: startX,
+            y: startY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            tailLen: isComet ? (68 + Math.random() * 44) : (26 + Math.random() * 20),
+            age: initialActive ? life * (0.28 + Math.random() * 0.42) : -delay,
+            life,
+            isAccent: Math.random() < 0.5
+          };
+        }
+        for (let i = 0; i < METEOR_COUNT; i++) {
+          meteors.push(spawnMeteor(i < 2));
+        }
+
+        function updateMeteors(dt) {
+          for (let i = 0; i < meteors.length; i++) {
+            const m = meteors[i];
+            m.age += dt;
+            if (m.age > 0) {
+              m.x += m.vx * dt;
+              m.y += m.vy * dt;
+            }
+            if (m.age >= m.life) {
+              meteors[i] = spawnMeteor(false);
+            }
+          }
+        }
+
+        let simTime = 13.4;
+        let lastTimestamp = null;
+        let hoverBoost = 0;
+        let isHovered = false;
+
+        container.addEventListener('mouseenter', () => { isHovered = true; });
+        container.addEventListener('mouseleave', () => { isHovered = false; });
+
+        function easeInOutCubic(x) {
+          return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        }
+
+        function easeInOutSine(x) {
+          return -(Math.cos(Math.PI * Math.max(0, Math.min(1, x))) - 1) / 2;
+        }
+
+        function lerp(a, b, t) {
+          return a + (b - a) * t;
+        }
+
+        // Earth (8) & Venus (13) positions: concentric 13:8 orbits morphing smoothly into the final "8"
+        function getEarthPos(angle, fig8Blend) {
+          const ox = Math.cos(angle) * R_EARTH_X;
+          const oy = Math.sin(angle) * R_EARTH_Y;
+          if (!fig8Blend || fig8Blend <= 0) return { x: ox, y: oy };
+          const r8Y = R_EARTH_Y * 0.90;
+          const r8X = r8Y * 0.72;
+          const fx = Math.sin(2 * angle) * r8X;
+          const fy = Math.sin(angle) * r8Y;
+          return { x: lerp(ox, fx, fig8Blend), y: lerp(oy, fy, fig8Blend) };
+        }
+
+        function getVenusPos(angle, fig8Blend) {
+          const vAngle = angle * (13 / 8);
+          const ox = Math.cos(vAngle) * R_VENUS_X;
+          const oy = Math.sin(vAngle) * R_VENUS_Y;
+          if (!fig8Blend || fig8Blend <= 0) return { x: ox, y: oy };
+          const r8Y = R_EARTH_Y * 0.90;
+          const r8X = r8Y * 0.72;
+          const t8 = angle + Math.PI;
+          const fx = Math.sin(2 * t8) * r8X;
+          const fy = Math.sin(t8) * r8Y;
+          return { x: lerp(ox, fx, fig8Blend), y: lerp(oy, fy, fig8Blend) };
+        }
+
+        // Front-facing 3D perspective projection (+z extrudes toward viewer)
+        function project(x, y, z) {
+          const cameraDist = 2.6;
+          const fz = Math.max(0.8, cameraDist - z);
+          const fov = H * 1.48;
+          const scale = fov / fz;
+          return {
+            sx: W * 0.5 + x * scale,
+            sy: H * 0.5 + y * scale
+          };
+        }
+
+        function renderFrame(time) {
+          ctx.clearRect(0, 0, W, H);
+
+          // 0. Deep-background comets & asteroids with glowing tail lights
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < meteors.length; i++) {
+            const m = meteors[i];
+            if (m.age <= 0 || m.age >= m.life) continue;
+            const phase = m.age / m.life;
+            const alpha = Math.pow(Math.sin(phase * Math.PI), 1.2) * (m.isComet ? 0.55 : 0.38);
+            if (alpha < 0.01) continue;
+
+            const spd = Math.hypot(m.vx, m.vy) || 1;
+            const dx = m.vx / spd;
+            const dy = m.vy / spd;
+            const tx = m.x - dx * m.tailLen;
+            const ty = m.y - dy * m.tailLen;
+            const rgb = m.isAccent ? '217, 255, 79' : '220, 232, 245';
+
+            const tailGrad = ctx.createLinearGradient(tx, ty, m.x, m.y);
+            tailGrad.addColorStop(0, `rgba(${rgb}, 0)`);
+            tailGrad.addColorStop(0.65, `rgba(${rgb}, ${alpha * 0.35})`);
+            tailGrad.addColorStop(1, `rgba(255, 255, 255, ${alpha})`);
+            ctx.lineCap = 'round';
+            ctx.lineWidth = m.isComet ? 1.8 : 1.1;
+            ctx.strokeStyle = tailGrad;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(m.x, m.y);
+            ctx.stroke();
+
+            const headR = m.isComet ? 8.5 : 4.5;
+            const headGrad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, headR);
+            headGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.95})`);
+            headGrad.addColorStop(0.35, `rgba(${rgb}, ${alpha * 0.45})`);
+            headGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+            ctx.fillStyle = headGrad;
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, headR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          const targetBoost = isHovered ? 1 : 0;
+          hoverBoost += (targetBoost - hoverBoost) * 0.05;
+
+          const cycleDuration = 16.0;
+          const rawPhase = (time % cycleDuration) / cycleDuration;
+
+          let morph = 1;
+          let orbitProgress = 1;
+          let fig8Blend = 0;
+          let cycleAlpha = 1;
+
+          if (rawPhase < 0.10) {
+            morph = easeInOutCubic(rawPhase / 0.10);
+            orbitProgress = 0.03 * easeInOutSine(rawPhase / 0.10);
+            cycleAlpha = easeInOutSine(Math.min(1, rawPhase / 0.035));
+          } else if (rawPhase < 0.94) {
+            morph = 1;
+            orbitProgress = 0.03 + 1.07 * easeInOutSine((rawPhase - 0.10) / 0.84);
+            fig8Blend = rawPhase > 0.60 ? easeInOutSine(Math.min(1, (rawPhase - 0.60) / 0.24)) : 0;
+            cycleAlpha = 1;
+          } else {
+            morph = 1;
+            orbitProgress = 1.10 + 0.04 * ((rawPhase - 0.94) / 0.06);
+            fig8Blend = 1;
+            cycleAlpha = 1 - easeInOutSine((rawPhase - 0.94) / 0.06);
+          }
+
+          const TOTAL_ORBITS = 5.0;
+          const maxAngle = orbitProgress * Math.PI * 2 * TOTAL_ORBITS;
+          const curEarth = getEarthPos(maxAngle - Math.PI * 0.5, fig8Blend);
+          const curVenus = getVenusPos(maxAngle - Math.PI * 0.5, fig8Blend);
+
+          // 1. Compute 3D wave mesh distorted by opening waveform + Earth/Venus + central resonant "8"
+          const grid = [];
+          for (let r = 0; r < ROWS; r++) {
+            const row = [];
+            const v = (r / (ROWS - 1)) * 2 - 1;
+            const y = v * (SPAN_Y * 0.5);
+            for (let c = 0; c < COLS; c++) {
+              const u = (c / (COLS - 1)) * 2 - 1;
+              const x = u * (SPAN_X * 0.5);
+
+              const waveIntro = Math.sin(x * 4.2 - time * 3.2) * Math.exp(-y * y * 5.0) * 0.18 * (1 - morph);
+
+              const dE = Math.hypot(x - curEarth.x, y - curEarth.y);
+              const dV = Math.hypot(x - curVenus.x, y - curVenus.y);
+              const dC = Math.hypot(x, y);
+              const waveE = Math.sin(dE * 5.8 - time * 2.2) * Math.exp(-dE * 1.15) * 0.08 * morph * cycleAlpha;
+              const waveV = Math.sin(dV * 8.5 - time * 2.9) * Math.exp(-dV * 1.25) * 0.08 * morph * cycleAlpha;
+              const waveCenter8 = Math.sin(dC * 7.2 - time * 2.5) * Math.exp(-dC * 1.45) * 0.065 * morph * orbitProgress * cycleAlpha;
+              const ambient = Math.sin(x * 1.6 + time * 0.7) * Math.cos(y * 1.9 - time * 0.6) * 0.022;
+
+              const z = waveIntro + waveE + waveV + waveCenter8 + ambient + (hoverBoost * 0.04);
+              const p = project(x, y, z);
+              row.push({
+                sx: p.sx,
+                sy: p.sy,
+                energy: Math.min(1, (Math.abs(waveIntro) + Math.abs(waveE) + Math.abs(waveV) + Math.abs(waveCenter8)) * 4.2)
+              });
+            }
+            grid.push(row);
+          }
+
+          // Draw subtle 3D wave mesh surface
+          ctx.lineWidth = 0.6;
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const curr = grid[r][c];
+              if (c < COLS - 1) {
+                const right = grid[r][c + 1];
+                const e = Math.max(curr.energy, right.energy);
+                ctx.strokeStyle = e > 0.34
+                  ? `rgba(217, 255, 79, ${0.05 + e * 0.14})`
+                  : `rgba(142, 152, 163, ${0.05 + e * 0.08})`;
+                ctx.beginPath();
+                ctx.moveTo(curr.sx, curr.sy);
+                ctx.lineTo(right.sx, right.sy);
+                ctx.stroke();
+              }
+              if (r < ROWS - 1) {
+                const down = grid[r + 1][c];
+                const e = Math.max(curr.energy, down.energy);
+                ctx.strokeStyle = e > 0.34
+                  ? `rgba(217, 255, 79, ${0.04 + e * 0.12})`
+                  : `rgba(142, 152, 163, ${0.04 + e * 0.07})`;
+                ctx.beginPath();
+                ctx.moveTo(curr.sx, curr.sy);
+                ctx.lineTo(down.sx, down.sy);
+                ctx.stroke();
+              }
+            }
+          }
+
+          // 1b. Soft, atmospheric starlight cells breathing inside the 3D wave mesh
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < starCells.length; i++) {
+            const st = starCells[i];
+            const p00 = grid[st.r] && grid[st.r][st.c];
+            const p10 = grid[st.r] && grid[st.r][st.c + 1];
+            const p11 = grid[st.r + 1] && grid[st.r + 1][st.c + 1];
+            const p01 = grid[st.r + 1] && grid[st.r + 1][st.c];
+            if (!p00 || !p10 || !p11 || !p01) continue;
+
+            const lifePhase = st.age / st.life;
+            const intensity = Math.pow(Math.sin(lifePhase * Math.PI), 1.6) * st.peak;
+            if (intensity < 0.015) continue;
+
+            const rgb = st.isAccent ? '217, 255, 79' : '242, 244, 245';
+            const cx = (p00.sx + p10.sx + p11.sx + p01.sx) * 0.25;
+            const cy = (p00.sy + p10.sy + p11.sy + p01.sy) * 0.25;
+            const cellW = Math.hypot(p10.sx - p00.sx, p10.sy - p00.sy);
+
+            ctx.beginPath();
+            ctx.moveTo(p00.sx, p00.sy);
+            ctx.lineTo(p10.sx, p10.sy);
+            ctx.lineTo(p11.sx, p11.sy);
+            ctx.lineTo(p01.sx, p01.sy);
+            ctx.closePath();
+            ctx.fillStyle = `rgba(${rgb}, ${intensity * 0.16})`;
+            ctx.fill();
+
+            const glowR = Math.max(8, cellW * 1.65);
+            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
+            grad.addColorStop(0, `rgba(${rgb}, ${Math.min(0.65, intensity * 0.85)})`);
+            grad.addColorStop(0.35, `rgba(${rgb}, ${intensity * 0.24})`);
+            grad.addColorStop(1, `rgba(${rgb}, 0)`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (intensity > 0.22) {
+              ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.85, (intensity - 0.18) * 1.4)})`;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 0.9 + intensity * 0.6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+
+          // 2. Concentric Earth & Venus orbital rings
+          if (morph > 0.05) {
+            ctx.save();
+            ctx.lineWidth = 0.75;
+            ctx.strokeStyle = `rgba(242, 244, 245, ${0.16 * morph * cycleAlpha})`;
+            ctx.beginPath();
+            for (let i = 0; i <= 128; i++) {
+              const a = (i / 128) * Math.PI * 2;
+              const p = project(Math.cos(a) * R_EARTH_X, Math.sin(a) * R_EARTH_Y, 0.14);
+              if (i === 0) ctx.moveTo(p.sx, p.sy);
+              else ctx.lineTo(p.sx, p.sy);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = `rgba(217, 255, 79, ${0.18 * morph * cycleAlpha})`;
+            ctx.beginPath();
+            for (let i = 0; i <= 128; i++) {
+              const a = (i / 128) * Math.PI * 2;
+              const p = project(Math.cos(a) * R_VENUS_X, Math.sin(a) * R_VENUS_Y, 0.16);
+              if (i === 0) ctx.moveTo(p.sx, p.sy);
+              else ctx.lineTo(p.sx, p.sy);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 3. Earth–Venus Straight Chord Lines (optical caustic blending)
+          const MAX_CHORDS = 240;
+          const exactChord = orbitProgress * MAX_CHORDS;
+          const fullChords = Math.floor(exactChord);
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let k = 0; k <= fullChords; k++) {
+            const frac = k / MAX_CHORDS;
+            const ang = frac * Math.PI * 2 * TOTAL_ORBITS - Math.PI * 0.5;
+            const pE = getEarthPos(ang);
+            const pV = getVenusPos(ang);
+            const sE = project(pE.x, pE.y, 0.15 * morph);
+            const sV = project(pV.x, pV.y, 0.17 * morph);
+
+            const age = exactChord - k;
+            const fadeIn = Math.min(1, Math.max(0.15, age));
+            const isFib = FIB_SET.has(k);
+
+            ctx.beginPath();
+            ctx.moveTo(sE.sx, sE.sy);
+            ctx.lineTo(sV.sx, sV.sy);
+
+            if (age < 10.0) {
+              const recency = 1 - age / 10.0;
+              ctx.lineWidth = 0.65 + recency * 0.45;
+              ctx.strokeStyle = `rgba(217, 255, 79, ${(0.12 + recency * 0.34) * fadeIn * morph * cycleAlpha})`;
+            } else if (isFib) {
+              ctx.lineWidth = 0.75;
+              ctx.strokeStyle = `rgba(217, 255, 79, ${0.18 * morph * cycleAlpha})`;
+            } else {
+              ctx.lineWidth = 0.55;
+              ctx.strokeStyle = `rgba(242, 244, 245, ${0.11 * morph * cycleAlpha})`;
+            }
+            ctx.stroke();
+          }
+
+          // Continuous leading active chord at exact current Earth & Venus positions (fades out as "8" forms)
+          const leadAlpha = Math.max(0, 1 - fig8Blend * 1.8);
+          if (morph > 0.05 && leadAlpha > 0.01) {
+            const sLeadE = project(curEarth.x, curEarth.y, 0.16 * morph);
+            const sLeadV = project(curVenus.x, curVenus.y, 0.18 * morph);
+
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 3.6;
+            ctx.strokeStyle = `rgba(217, 255, 79, ${0.10 * leadAlpha * morph * cycleAlpha})`;
+            ctx.beginPath();
+            ctx.moveTo(sLeadE.sx, sLeadE.sy);
+            ctx.lineTo(sLeadV.sx, sLeadV.sy);
+            ctx.stroke();
+
+            ctx.lineWidth = 1.15;
+            ctx.strokeStyle = `rgba(217, 255, 79, ${0.68 * leadAlpha * morph * cycleAlpha})`;
+            ctx.beginPath();
+            ctx.moveTo(sLeadE.sx, sLeadE.sy);
+            ctx.lineTo(sLeadV.sx, sLeadV.sy);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // 4. Earth & Venus Orbital Bodies & Seamless Continuous "8" Path
+          if (morph > 0.05) {
+            if (fig8Blend > 0.02) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              const TRAIL_STEPS = 140;
+              const span = Math.PI * 2;
+              const headAngle = maxAngle - Math.PI * 0.5;
+              const pathAlpha = Math.pow(fig8Blend, 1.15) * cycleAlpha;
+
+              for (let pass = 0; pass < 2; pass++) {
+                const rgb = pass === 0 ? '220, 232, 245' : '217, 255, 79';
+                const pts = [];
+                for (let i = 0; i <= TRAIL_STEPS; i++) {
+                  const t = i / TRAIL_STEPS;
+                  const a = headAngle - (1 - t) * span;
+                  const pos = pass === 0 ? getEarthPos(a, fig8Blend) : getVenusPos(a, fig8Blend);
+                  pts.push(project(pos.x, pos.y, 0.19 * morph));
+                }
+
+                ctx.beginPath();
+                ctx.moveTo(pts[0].sx, pts[0].sy);
+                for (let i = 1; i < pts.length - 1; i++) {
+                  const mx = (pts[i].sx + pts[i + 1].sx) * 0.5;
+                  const my = (pts[i].sy + pts[i + 1].sy) * 0.5;
+                  ctx.quadraticCurveTo(pts[i].sx, pts[i].sy, mx, my);
+                }
+                ctx.lineTo(pts[pts.length - 1].sx, pts[pts.length - 1].sy);
+
+                ctx.lineWidth = pass === 0 ? 7.0 : 8.0;
+                ctx.strokeStyle = `rgba(${rgb}, ${(pass === 0 ? 0.10 : 0.14) * pathAlpha})`;
+                ctx.stroke();
+
+                ctx.lineWidth = pass === 0 ? 3.4 : 4.0;
+                ctx.strokeStyle = `rgba(${rgb}, ${(pass === 0 ? 0.24 : 0.32) * pathAlpha})`;
+                ctx.stroke();
+
+                ctx.lineWidth = pass === 0 ? 1.85 : 2.15;
+                ctx.strokeStyle = `rgba(${rgb}, ${(pass === 0 ? 0.72 : 0.90) * pathAlpha})`;
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+
+            const sEarth = project(curEarth.x, curEarth.y, 0.18);
+            const sVenus = project(curVenus.x, curVenus.y, 0.20);
+            const pAlpha = morph * cycleAlpha;
+
+            function drawGlowingPlanet(sx, sy, r, rgb) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+
+              const bloomR = r * 6.8;
+              const bloom = ctx.createRadialGradient(sx, sy, 0, sx, sy, bloomR);
+              bloom.addColorStop(0, `rgba(${rgb}, ${0.42 * pAlpha})`);
+              bloom.addColorStop(0.28, `rgba(${rgb}, ${0.16 * pAlpha})`);
+              bloom.addColorStop(0.65, `rgba(${rgb}, ${0.04 * pAlpha})`);
+              bloom.addColorStop(1, `rgba(${rgb}, 0)`);
+              ctx.fillStyle = bloom;
+              ctx.beginPath();
+              ctx.arc(sx, sy, bloomR, 0, Math.PI * 2);
+              ctx.fill();
+
+              const coronaR = r * 2.6;
+              const corona = ctx.createRadialGradient(sx, sy, 0, sx, sy, coronaR);
+              corona.addColorStop(0, `rgba(255, 255, 255, ${0.85 * pAlpha})`);
+              corona.addColorStop(0.45, `rgba(${rgb}, ${0.55 * pAlpha})`);
+              corona.addColorStop(1, `rgba(${rgb}, 0)`);
+              ctx.fillStyle = corona;
+              ctx.beginPath();
+              ctx.arc(sx, sy, coronaR, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.strokeStyle = `rgba(${rgb}, ${0.38 * pAlpha})`;
+              ctx.lineWidth = 0.85;
+              ctx.beginPath();
+              ctx.arc(sx, sy, r * 2.15, 0, Math.PI * 2);
+              ctx.stroke();
+
+              const core = ctx.createRadialGradient(sx - r * 0.25, sy - r * 0.25, 0, sx, sy, r);
+              core.addColorStop(0, `rgba(255, 255, 255, ${0.98 * pAlpha})`);
+              core.addColorStop(0.65, `rgba(${rgb}, ${0.95 * pAlpha})`);
+              core.addColorStop(1, `rgba(${rgb}, ${0.75 * pAlpha})`);
+              ctx.fillStyle = core;
+              ctx.beginPath();
+              ctx.arc(sx, sy, r, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.restore();
+            }
+
+            drawGlowingPlanet(sEarth.sx, sEarth.sy, 4.4, '220, 232, 245');
+            drawGlowingPlanet(sVenus.sx, sVenus.sy, 4.0, '217, 255, 79');
+          }
+        }
+
+        function animate(now) {
+          if (lastTimestamp === null) lastTimestamp = now;
+          const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
+          lastTimestamp = now;
+          const speed = isHovered ? 1.35 : 1.0;
+          simTime += dt * speed;
+          updateStarCells(dt * speed);
+          updateMeteors(dt * speed);
+          renderFrame(simTime);
+          requestAnimationFrame(animate);
+        }
+
+        if (prefersReducedMotion) {
+          renderFrame(12.5);
+        } else {
+          requestAnimationFrame(animate);
+        }
+      })();
+    })();
+  </script>
+
+
+</body></html>
