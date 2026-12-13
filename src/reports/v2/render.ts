@@ -405,6 +405,15 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  // Preserve all measured structural intervals, including short fills and turnarounds.
  return canonical.map((item,index)=>({...item,index:index+1}));
 }
+export function buildArrangementSectionStatusLabel(value:unknown):string{
+ const section=rec(value),status=String(section.status??"").toUpperCase();
+ const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+ if(humanReviewed)return "HUMAN REVIEWED";
+ if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNCLASSIFIED";
+ return finite(section.confidence)
+  ?"PROVISIONAL · "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
+  :"PROVISIONAL";
+}
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
   .sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
@@ -3440,8 +3449,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
   const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
-  const humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED";
-  const confidence=humanReviewed?"HUMAN REVIEWED":finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
+  const confidence=buildArrangementSectionStatusLabel(section);
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   const similarity=finite(section.similarityScore)?Math.round(Math.max(0,Math.min(1,Number(section.similarityScore)))*100):null;
   const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%")+(section.boundaryReviewRequired?" · BOUNDARY CHECK":"");
