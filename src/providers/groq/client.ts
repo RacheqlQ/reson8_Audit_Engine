@@ -411,7 +411,7 @@ export const GROQ_ASSESSMENT_TIMEOUT_MS = 6 * 60_000;
 export const GROQ_RECOVERY_ASSESSMENT_TIMEOUT_MS = 8 * 60_000;
 export const GEMINI_ASSESSMENT_TIMEOUT_MS = 8 * 60_000;
 export const OLLAMA_ASSESSMENT_TIMEOUT_MS = 2 * 60_000;
-const MAX_COMPLETION_TOKENS = 1800; // Gemini section ceiling; total input + output remains bounded by its 8,000 TPM budget.
+const MAX_COMPLETION_TOKENS = 1600; // Gemini section ceiling; total input + output remains bounded by its 8,000 TPM budget.
 const MAX_GROQ_COMPLETION_TOKENS = 2000; // Groq section ceiling; total input + output remains bounded by its 8,000 TPM budget.
 const MAX_GEMINI_TOTAL_TOKENS = GEMINI_TPM_EFFECTIVE_BUDGET;
 const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET;
@@ -419,7 +419,7 @@ const MAX_GROQ_TOTAL_TOKENS = GROQ_TPM_EFFECTIVE_BUDGET;
 // diligence and 30/60/90-day plans need more room; prompt compaction still preserves
 // the shared provider total-token ceiling and all evidence/provenance fields.
 const SECTION_COMPLETION_BUDGETS: Record<string, number> = {
-  narrative: 950, positioning: 700, release: 700, "evidence-score": 1200,
+  narrative: 850, positioning: 700, release: 700, "evidence-score": 1000,
   production: 800, comparables: 650, promotion: 1400, "label-fit": 950, timeline: 900,
 };
 const MIN_COMPLETION_TOKENS = 256;
