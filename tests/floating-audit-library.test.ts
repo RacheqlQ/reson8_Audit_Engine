@@ -27,7 +27,8 @@ describe("orbital audit history", () => {
     expect(script).toContain('btn.type = "button"');
     expect(script).toContain('row.type = "button"');
     expect(script).toContain('aria-expanded');
-    expect(script).toContain('data-book-id');
+    expect(script).toContain("btn.dataset.bookId = record.id");
+    expect(script).toContain("row.dataset.bookId = record.id");
     expect(script).toContain('e.key === "ArrowLeft"');
     expect(script).toContain('e.key === "ArrowRight"');
     expect(script).toContain('window.matchMedia?.("(prefers-reduced-motion: reduce)")');
