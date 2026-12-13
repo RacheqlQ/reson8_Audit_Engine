@@ -1,4 +1,4 @@
-import { ensureAccountProfile, getAccountAccessToken, persistAccountSession } from "./account-auth.js?v=20261213-9";
+import { ensureAccountProfile, getAccountAccessToken, persistAccountSession } from "./account-auth.js?v=20261214-2";
 
 const message = document.getElementById("authCallbackMessage");
 const resetForm = document.getElementById("passwordResetForm");

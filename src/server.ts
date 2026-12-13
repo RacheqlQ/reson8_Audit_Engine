@@ -111,6 +111,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/html; charset=utf-8").send(await servePublicFile("audit-history.html"));
   });
 
+  app.get("/login", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(await servePublicFile("login.html"));
+  });
+
 
   const policyPages = ["privacy", "terms", "security", "data-retention", "cookies", "acceptable-use"] as const;
   for (const page of policyPages) {

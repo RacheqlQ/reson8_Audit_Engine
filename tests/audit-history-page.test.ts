@@ -10,7 +10,7 @@ describe("separate audit history page", () => {
     expect(html).not.toContain('id="auditHistoryList"');
     expect(html).not.toContain('href="#history"');
     expect(html).toContain('id="sidebarToggle"');
-    expect(html).toContain('src="/audit-history.js');
+    expect(html).not.toContain("audit-history.js");
   });
 
   it("serves a standalone history page with the same browser-local log", async () => {

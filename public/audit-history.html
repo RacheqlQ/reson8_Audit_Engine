@@ -943,6 +943,13 @@
     .history-account .account-message { grid-column:1/-1; margin:8px 0 0; min-height:15px; color:var(--muted); font-size:11px; }
     .history-account .account-signed-in { display:flex; align-items:center; justify-content:flex-end; gap:12px; }
     .history-account [hidden] { display: none !important; }
+    .history-password-strip { align-items: center; gap: 18px; }
+    .history-unlock-form { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.2fr) auto; align-items: center; gap: 8px; min-width: min(100%, 560px); }
+    .history-unlock-form label { grid-column: 1 / -1; color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+    .history-unlock-form input { min-width: 0; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--line-strong); background: #0b0e12; color: var(--text); }
+    .history-unlock-form .account-message { grid-column: 1 / -1; margin: 0; }
+    .history-password-strip > a { white-space: nowrap; }
+    @media (max-width: 820px) { .history-unlock-form { grid-template-columns: minmax(0,1fr); min-width: 0; } .history-unlock-form label,.history-unlock-form .account-message { grid-column: 1; } }
     .report-open-panel { display:grid; gap:12px; margin-top:16px; }
     .report-access-key { display:grid; gap:6px; max-width:420px; }
     .report-access-key label { color:var(--muted); font-size:10px; }
@@ -1018,34 +1025,19 @@
       </div>
     </div>
 
-    <section class="history-account" id="accountAccess" aria-label="Reson8 account">
+    <section class="history-account history-password-strip" id="accountAccess" aria-label="Unlock audit reports">
       <div class="history-account-copy">
-        <p class="kicker">YOUR RESON8 ACCOUNT</p>
-        <strong>Access your reports across devices.</strong>
-        <span>Sign in to load your account-owned audits and open their protected PDFs.</span>
+        <p class="kicker">PRIVATE REPORT ACCESS</p>
+        <strong>Your audit library</strong>
+        <span>Sign in on the standalone login page first. Enter your password once here to unlock your Sample and Full reports for this session.</span>
       </div>
-      <div>
-        <div id="accountSignedOut">
-          <div class="account-mode-switch">
-            <button type="button" data-account-mode="signup" aria-pressed="false">Create account</button>
-            <button type="button" data-account-mode="signin" aria-pressed="true">Sign in</button>
-          </div>
-          <form id="accountForm" class="account-form">
-            <label for="accountEmail">Email address</label>
-            <label for="accountPassword">Password</label>
-            <input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-            <input id="accountPassword" type="password" minlength="1" autocomplete="current-password" required placeholder="Enter your password">
-            <button class="ghost-btn" id="accountSubmit" type="submit">Sign in</button>
-          </form>
-          <button class="ghost-btn" id="accountForgotPassword" type="button" hidden>Forgot password?</button>
-          <button class="ghost-btn" id="accountResend" type="button" hidden>Resend confirmation email</button>
-        </div>
-        <div id="accountSignedIn" class="account-signed-in" hidden>
-          <span id="accountIdentity"></span>
-          <button class="ghost-btn" id="accountSignOut" type="button">Sign out</button>
-        </div>
-        <p id="accountMessage" class="account-message" role="status" aria-live="polite">Sign in to load your saved audit records.</p>
-      </div>
+      <form id="historyUnlockForm" class="history-unlock-form">
+        <label for="historyUnlockPassword">Account password</label>
+        <input id="historyUnlockPassword" type="password" autocomplete="current-password" required placeholder="Enter your password">
+        <button class="ghost-btn" id="historyUnlockSubmit" type="submit">Unlock reports</button>
+        <p id="historyUnlockMessage" class="account-message" role="status" aria-live="polite">Your signed-in account loads your audit records automatically.</p>
+      </form>
+      <a class="ghost-btn" href="/login" id="historyLoginLink">Sign in</a>
     </section>
 
     <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Revolving glassmorphism audit records orbiting the central Reson8 3D Intelligence Core">
@@ -1142,6 +1134,6 @@
   </section>
 
   <script src="/brain-scene.js?v=20261213-1" defer></script>
-  <script src="/audit-history.js?v=20261213-10" type="module"></script>
+  <script src="/audit-history.js?v=20261214-2" type="module"></script>
 </body>
 </html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a0d">
+  <title>Sign in — Reson8 A&R Audit Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#080a0d;--panel:#101820;--line:#293640;--text:#f2f4f5;--muted:#91a0aa;--teal:#5ed8c0;--lime:#d9ff4f;--gold:#e6c77a}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 24% 50%,#12313a 0,transparent 42%),radial-gradient(ellipse at 80% 20%,#1b2634 0,transparent 36%),var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
+    .shell{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(380px,.95fr);max-width:1440px;margin:auto}
+    .visual{position:relative;display:grid;place-items:center;min-height:100vh;overflow:hidden;border-right:1px solid #26333a;background:linear-gradient(145deg,#0a1118aa,#07101499)}
+    .visual:before,.visual:after{content:"";position:absolute;width:min(70vw,660px);aspect-ratio:1;border:1px solid #5ed8c025;border-radius:50%;box-shadow:0 0 90px #5ed8c012,inset 0 0 90px #5ed8c010}
+    .visual:after{width:min(48vw,440px);border-color:#d9ff4f25;transform:rotate(55deg) scaleY(.55)}
+    .visual canvas{position:absolute;width:min(76%,650px);aspect-ratio:1;z-index:1}
+    .visual-copy{position:absolute;left:clamp(28px,6vw,88px);bottom:clamp(30px,7vh,80px);z-index:2}
+    .eyebrow{font:600 10px "JetBrains Mono",monospace;letter-spacing:.24em;color:var(--teal)}
+    h1{font:600 clamp(28px,4vw,48px) Poppins,sans-serif;letter-spacing:-.04em;margin:12px 0}
+    .visual-copy p{max-width:420px;color:#a7b4bc;line-height:1.7;font-size:14px}
+    .auth-side{display:grid;place-items:center;padding:48px 28px}
+    .auth-wrap{width:min(100%,440px)}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:54px}
+    .brand-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #5ed8c080;color:var(--lime);font:700 14px "JetBrains Mono";box-shadow:0 0 24px #5ed8c022}
+    .brand strong{display:block;letter-spacing:.16em;font-size:13px}.brand span{display:block;color:var(--muted);font:9px "JetBrains Mono";letter-spacing:.15em;margin-top:4px}
+    .kicker{color:var(--gold);font:600 10px "JetBrains Mono";letter-spacing:.2em;text-transform:uppercase}
+    h2{font:600 30px Poppins,sans-serif;letter-spacing:-.035em;margin:10px 0 8px}
+    .intro{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 28px}
+    .mode{display:flex;border-bottom:1px solid var(--line);gap:24px;margin-bottom:24px}.mode button{border:0;background:none;color:var(--muted);padding:0 0 12px;cursor:pointer;font:600 12px Inter}.mode button[aria-pressed=true]{color:var(--lime);border-bottom:2px solid var(--lime)}
+    .account-form{display:grid;grid-template-columns:1fr;gap:10px}.account-form label{font-size:11px;color:#b7c1c8;margin-top:5px}.account-form input{width:100%;padding:14px 15px;background:#071117;border:1px solid #30414b;border-radius:3px;color:white;outline:none}.account-form input:focus{border-color:var(--teal);box-shadow:0 0 0 3px #5ed8c018}
+    .primary-btn{margin-top:10px;padding:15px 18px;border:0;border-radius:2px;background:var(--lime);color:#101820;font:700 11px "JetBrains Mono";letter-spacing:.12em;text-transform:uppercase;cursor:pointer}.primary-btn:disabled{opacity:.55;cursor:wait}
+    .ghost-btn{padding:9px 12px;border:1px solid var(--line);background:#101820;color:#c6d0d6;font-size:11px;cursor:pointer}
+    .account-links{display:flex;justify-content:space-between;gap:12px;margin-top:14px}.account-links button{border:0;background:none;color:var(--teal);font-size:11px;cursor:pointer;padding:4px 0}
+    .account-message{min-height:40px;color:#aebbc3;font-size:12px;line-height:1.5;margin-top:16px}.account-signed-in{display:grid;gap:16px;color:var(--teal);font-size:13px}.claim-audit-form{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:18px}.claim-audit-form input{padding:12px;background:#071117;border:1px solid #30414b;color:white}
+    .back{display:inline-block;margin-top:34px;color:#84939c;text-decoration:none;font:10px "JetBrains Mono";letter-spacing:.1em}.back:hover{color:var(--lime)}
+    [hidden]{display:none!important}
+    @media(max-width:800px){.shell{grid-template-columns:1fr}.visual{min-height:34vh;border-right:0;border-bottom:1px solid #26333a}.visual canvas{width:56%;max-height:260px}.visual-copy{left:24px;bottom:18px}.visual-copy h1{font-size:26px;margin:5px 0}.visual-copy p{display:none}.visual:before{width:260px}.visual:after{width:180px}.auth-side{padding:34px 24px 44px}.brand{margin-bottom:32px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="visual" aria-label="Reson8 spectral sound core">
+      <canvas id="soundCore" aria-hidden="true"></canvas>
+      <div class="visual-copy"><span class="eyebrow">RESON8 / SONIC INTELLIGENCE</span><h1>Hear the signal.<br>Understand the record.</h1><p>Evidence-led A&amp;R intelligence for independent music and the teams shaping what comes next.</p></div>
+    </section>
+    <main class="auth-side"><div class="auth-wrap">
+      <a class="brand" href="/" style="color:inherit;text-decoration:none"><span class="brand-mark">R8</span><span><strong>RESON8</strong><span>A&amp;R AUDIT ENGINE</span></span></a>
+      <section id="accountAccess" aria-label="Reson8 account access">
+        <p class="kicker">Operator access / secure sign-in</p><h2>Welcome back.</h2><p class="intro">Sign in to continue to your audit workspace and connected reports.</p>
+        <div id="accountSignedOut">
+          <div class="mode"><button type="button" data-account-mode="signin" aria-pressed="true">Sign in</button><button type="button" data-account-mode="signup" aria-pressed="false">Create account</button></div>
+          <form id="accountForm" class="account-form">
+            <label for="accountDisplayName" hidden>Display name</label><input id="accountDisplayName" hidden type="text" autocomplete="name" maxlength="80" placeholder="Your name">
+            <label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" required placeholder="name@example.com">
+            <label for="accountPassword">Password</label><input id="accountPassword" type="password" minlength="1" autocomplete="current-password" required placeholder="Enter your password">
+            <button class="primary-btn" id="accountSubmit" type="submit">Sign in to Reson8 <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="account-links"><button id="accountForgotPassword" type="button">Forgot password?</button><button id="accountResend" type="button" hidden>Resend confirmation email</button></div>
+        </div>
+        <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button>
+          <form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form>
+        </div>
+        <p id="accountMessage" class="account-message" role="status" aria-live="polite"></p>
+      </section>
+      <a class="back" href="/">← RETURN TO PUBLIC INTAKE</a>
+    </div></main>
+  </div>
+  <script type="module" src="/account-auth.js?v=20261214-2"></script>
+  <script>
+    (()=>{const c=document.getElementById('soundCore'),ctx=c?.getContext('2d');if(!ctx)return;let w=0,h=0,d=1,t=0;const resize=()=>{d=Math.min(devicePixelRatio||1,2);w=c.clientWidth;h=c.clientHeight;c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0)};resize();addEventListener('resize',resize);const draw=()=>{t+=.008;ctx.clearRect(0,0,w,h);const x=w/2,y=h/2,r=Math.min(w,h)*.22;for(let ring=0;ring<5;ring++){ctx.beginPath();ctx.ellipse(x,y,r+ring*18,r*.42+ring*13,t*(ring%2?-.16:.12),0,Math.PI*2);ctx.strokeStyle='rgba(94,216,192,'+(.28-ring*.035)+')';ctx.lineWidth=1;ctx.stroke()}for(let i=0;i<96;i++){const a=i*Math.PI*2/96+t*(i%2?.08:-.05),pulse=.7+.3*Math.sin(t*3+i*.42),rr=r*(.78+.22*pulse);ctx.beginPath();ctx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.42,1.1+(i%5)*.24,0,Math.PI*2);ctx.fillStyle=i%7===0?'#d9ff4f':'#5ed8c0';ctx.globalAlpha=.35+.55*pulse;ctx.fill()}ctx.globalAlpha=1;const glow=ctx.createRadialGradient(x,y,2,x,y,r*.9);glow.addColorStop(0,'rgba(94,216,192,.25)');glow.addColorStop(1,'rgba(94,216,192,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();requestAnimationFrame(draw)};if(!matchMedia('(prefers-reduced-motion: reduce)').matches)draw();else{ctx.beginPath();ctx.arc(w/2,h/2,Math.min(w,h)*.2,0,Math.PI*2);ctx.strokeStyle='#5ed8c0';ctx.stroke()}})();
+  </script>
+</body>
+</html>
