@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
+import { readFile } from "node:fs/promises";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -36,6 +37,28 @@ describe("email account library API", () => {
     expect(accepted.json()).toEqual({ audits: [{ jobId: "audit-1", status: "completed" }] });
     await app.close();
     vi.unstubAllEnvs();
+  });
+
+  it("serves the cosmic scene and a working confirmation callback", async () => {
+    const app = buildServer({ createJobDependencies: () => { throw new Error("not used"); }, getAuditStatus: async () => ({}) } as any);
+    const scene = await app.inject({ method: "GET", url: "/brain-scene.js" });
+    const callback = await app.inject({ method: "GET", url: "/auth/callback" });
+    const callbackScript = await app.inject({ method: "GET", url: "/auth-callback.js" });
+    expect(scene.statusCode).toBe(200);
+    expect(scene.headers["content-type"]).toContain("javascript");
+    expect(callback.statusCode).toBe(200);
+    expect(callbackScript.statusCode).toBe(200);
+    await app.close();
+  });
+
+  it("directs confirmation email links to the app callback and explains restricted SMTP delivery", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    const callback = await readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8");
+    expect(auth).toContain("redirect_to");
+    expect(auth).toContain("/auth/callback");
+    expect(auth).toContain("email_address_not_authorized");
+    expect(callback).toContain("persistAccountSession");
+    expect(callback).toContain("/auth/v1/user");
   });
 
   it("rejects invalid Supabase sessions without querying account data", async () => {
