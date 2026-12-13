@@ -62,6 +62,7 @@ describe("floating audit library", () => {
     expect(history).toContain("latestEvent.status === nextStatus && latestEvent.stage === stage");
     expect(history).toContain("historyEvents");
     expect(history).toContain("renderHistoryTimeline");
+    expect(history).toContain('detail.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })');
     expect(history).toContain("historyEvents");
     const preview = await readFile(new URL("../scripts/render-audit-history-preview.mjs", import.meta.url), "utf8");
     expect(preview).toContain("historyEvents");
@@ -69,7 +70,7 @@ describe("floating audit library", () => {
     expect(preview).toContain("desktop-selected-1280");
     expect(html).toContain("observed in this browser");
     expect(html).toContain("Older entries may show only submission and current status");
-    expect(html).toContain("audit-history.js?v=20261213-library-history-2");
+    expect(html).toContain("audit-history.js?v=20261213-library-history-3");
     expect(intake).toContain("app.js?v=20261213-library-history-2");
   });
 });
