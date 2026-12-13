@@ -51,8 +51,8 @@ for(const [name,input] of variants){
   const reportInput={...input,generatedAt: new Date().toISOString()};
   const bytes=await ensurePdfReport(reportInput,tier);
   const pdf=await PDFDocument.load(bytes);
-  if(tier==="sample"&&pdf.getPageCount()!==6)throw new Error(name+" sample report must be exactly 7 pages; got "+pdf.getPageCount());
-  if(tier==="full"&&(pdf.getPageCount()<11||pdf.getPageCount()>14))throw new Error(name+" full report must contain 6 core pages, 5 narrative pages and up to 3 evidence-gated deep dives (11–14 pages); got "+pdf.getPageCount());
+  if(tier==="sample"&&pdf.getPageCount()!==6)throw new Error(name+" sample report must be exactly 6 pages; got "+pdf.getPageCount());
+  if(tier==="full"&&pdf.getPageCount()!==11)throw new Error(name+" full report must be exactly 11 pages; got "+pdf.getPageCount());
   const filename=name+"-"+tier+"-audit-report.pdf";
   const fileUrl=new URL(filename,out),filePath=fileUrl.pathname;
   await writeFile(fileUrl,bytes);
@@ -93,7 +93,7 @@ for(const [name,input] of variants){
   const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim()&& !value.trim().startsWith("Unconfirmed"));
   const normalizedExtracted=extracted.replace(/\s+/g," ");
   if(name==="ambiguous-audio-low-confidence"){
-   const expectedEvidence=["Multiple windows contribute to the tuning-offset estimate; this does not establish or invalidate the selected song key."];
+   const expectedEvidence=["The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established. Song-key confirmation is assessed separately."];
    for(const expected of expectedEvidence){
     if(!normalizedExtracted.includes(expected))throw new Error(filename+" is missing the human-readable tuning limitation: "+expected);
    }
