@@ -2065,8 +2065,11 @@ function sanitizeSingleSourceGenreClaim(value:string,input:AuditReportInput):str
 export function buildSwotSmartLines(input: AuditReportInput): string[] {
  const intelligence=buildArIntelligence(input);
  const creative=buildStrengthRiskSummary(input,sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),rec(input.evidence)));
- const strengths=creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input));
+ const strengths=creative.strengths.length
+  ?creative.strengths.map(value=>sanitizeSingleSourceGenreClaim(sanitizeCrossSourceIdentityClaim(value,input),input))
+  :["No track-specific creative strength is established in the supplied A&R evidence; complete a human listening review before presenting a strength as a finding."];
  const weaknesses=creative.risks.length?creative.risks:[
+  "Artist-development context is incomplete: review wider repertoire, live-performance evidence, career goals and team capacity before making artist-level readiness claims.",
   "Confirm master and composition rights, release-version metadata and delivery credits before external partner outreach."
  ];
  const existingOpportunities=intelligence.swot.find(group=>group.category.toLowerCase()==="opportunities")?.items.filter(isReportableSwotItem)??[];
@@ -2086,7 +2089,7 @@ export function buildSwotSmartLines(input: AuditReportInput): string[] {
   render("WEAKNESSES","W",weaknesses),
   render("OPPORTUNITIES","O",opportunities),
   render("THREATS","T",threats),
-  "NEXT ACTIONS: A1 — resolve the Hole-Hearted EP versus album-version mapping with distributor records; A2 — confirm the hook and Final Chorus-to-Outro listening map; A3 — confirm master/composition ownership, splits and credits before outreach."
+  "NEXT ACTIONS: "+(()=>{const conflicts=buildIdentityReconciliationRows(input).filter(row=>["Conflict","Release variant"].includes(row.status)).map(row=>row.field);const identity=conflicts.length?"resolve the "+conflicts.join(" and ").toLowerCase()+" difference with distributor/catalogue records":"verify the recording version and core identity fields against distributor records";const arrangement=hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input))))?"review the remaining provisional section labels and approve the hook excerpt by listening":"complete a human listening review of the hook, section labels and transition map";return "A1 — "+identity+"; A2 — "+arrangement+"; A3 — confirm master/composition ownership, splits and credits before outreach.";})(),
  ];
 }
 function normalizePlatformPublishingLanguage(value:string):string{
@@ -2232,7 +2235,11 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
  const albumIdentityConflict=buildIdentityReconciliationRows(input).some(row=>row.field==="Album"&&["Conflict","Release variant"].includes(row.status));
  const unsupportedCrossSourceClaim=/\b(?:confirmed|matched|verified)\b.{0,90}\b(?:Apple Music|ID3|audio file tags)\b|\b(?:Apple Music|ID3|audio file tags)\b.{0,90}\b(?:confirmed|matched|verified)\b/i.test(guardedRecommendation);
- const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)&&!/(?:competing key readings|key reading|tempo reading|tonal centre|\bBPM\b|\bpulse\b)/i.test(guardedRecommendation)&&!(albumIdentityConflict&&unsupportedCrossSourceClaim)?guardedRecommendation:"";
+ const albumRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Album");
+ const conflictingAlbumValues=albumIdentityConflict?str(albumRow?.value,"").split(/\s+vs\s+/i).map(value=>value.trim()).filter(value=>value.length>2):[];
+ const namesUnresolvedAlbum=conflictingAlbumValues.some(value=>guardedRecommendation.toLowerCase().includes(value.toLowerCase()));
+ const unsupportedAlbumStatement=albumIdentityConflict&&(/\b(?:as part of|from)\b[^.!?]{0,100}\b(?:EP|album)\b/i.test(guardedRecommendation)||namesUnresolvedAlbum);
+ const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)&&!/(?:competing key readings|key reading|tempo reading|tonal centre|\bBPM\b|\bpulse\b)/i.test(guardedRecommendation)&&!(albumIdentityConflict&&(unsupportedCrossSourceClaim||unsupportedAlbumStatement))?guardedRecommendation:"";
  const safeGap=firstGap&&/^(?:confirm|check|review|compare|obtain|complete|request|prepare|clear|approve)\b/i.test(firstGap)?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
  const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre|\bBPM\b|\bpulse\b)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
@@ -2828,10 +2835,12 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    "Select a 15–30-second excerpt only after human listening confirms the hook and exact timestamps.",
    "Prepare a performance-led visual brief using approved artwork or a neutral performance setup; clear usage rights before publication."
   ],
-  pitchingAngles:[
-   "Proposed Afro Soul catalogue-reactivation angle: lead with the source-returned genre cue and an artist-approved excerpt after identity, rights and genre checks close.",
-   "Artist-story angle: add an artist-approved creative note and press image after the biography and image-use permissions are supplied."
-  ],
+  pitchingAngles:(()=>{const genreRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Genre");const genreCue=genreRow&&genreRow.value&&!/^(?:unavailable|not supplied|not provided)$/i.test(genreRow.value)?genreRow.value:"";return [
+   genreCue
+    ?"Proposed "+genreCue+" catalogue-reactivation angle: use the source-returned recording tag as a research cue, then validate the track's creative fit through human listening and the wider artist catalogue before external pitching."
+    :"Do not select a genre-led catalogue-reactivation angle until a source-backed recording genre and human listening review support it.",
+   "Artist-story angle: build the narrative from an artist-approved biography, point of view, catalogue context and cleared press imagery; do not infer the story from audio measurements."
+  ];})(),
   playlistCategories:arr(rawPromotion.playlistCategories).map(value=>str(value,"")).filter(Boolean).slice(0,3),
   industryPractice:buildDiscoveryContextLine(input)+" Verify current platform submission guidance and eligibility before pitching."
  };
@@ -2849,7 +2858,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:[...buildPredictiveOutlookBlocks(input),{label:"A&R DECISION CONTEXT",value:buildMandatoryArAnswerLines(input).join("\n"),provenance:"STRATEGIC RECOMMENDATION · grounded in the existing assessment"}]},
+  {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
   {title:"Strengths, risks and actions",blocks:[],lines:[
    ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
   ]},
