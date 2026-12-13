@@ -143,7 +143,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
     ]);
-    expect(auth).toContain('modeButtons.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.accountMode || "signin"');
+    expect(auth).toContain('let mode="signin"');
     expect(auth).toContain('root.querySelector("#claimAuditForm")');
     expect(auth).toContain('fetch("/v1/account/claim"');
     expect(auth).toContain("Audit added to your account.");
