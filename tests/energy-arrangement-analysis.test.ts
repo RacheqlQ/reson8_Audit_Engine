@@ -118,6 +118,46 @@ describe("energy-first arrangement analysis", () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
+  it("recognizes a rising pre-chorus only when it hands into a repeated higher-energy chorus", () => {
+    const windows = windowsForTrack(84, [-27, -20, -18, -8, -20, -8, -26]).map(window => {
+      const block = Math.floor(window.startSeconds / 12);
+      const pattern = block === 1 || block === 4 ? 1 : block === 3 || block === 5 ? 2 : block;
+      const rmsDbfs = block === 2 ? -20 + ((window.startSeconds - 24) / 12) * 4 : window.rmsDbfs;
+      return {
+        ...window,
+        rmsDbfs,
+        lowBandRatio: pattern === 1 ? .16 : pattern === 2 ? .28 : .12,
+        spectralCentroidHz: pattern === 1 ? 1050 : pattern === 2 ? 1750 : 800 + pattern * 100,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : .1 * index),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : index * .2),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : index * .2),
+        vocalActivity: false,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 84, []);
+    expect(result.sections.map(section => section.role)).toEqual([
+      "Intro", "Verse", "Pre-Chorus", "Chorus", "Verse", "Final Chorus", "Outro",
+    ]);
+  });
+
+  it("labels a distinctive middle contrast as Bridge only when it differs from both adjacent sections", () => {
+    const windows = windowsForTrack(72, [-27, -20, -8, -22, -8, -26]).map(window => {
+      const block = Math.floor(window.startSeconds / 12);
+      const pattern = block === 2 || block === 4 ? 2 : block;
+      return {
+        ...window,
+        lowBandRatio: pattern === 2 ? .28 : .12,
+        spectralCentroidHz: pattern === 2 ? 1750 : 800 + pattern * 250,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 2 ? Math.cos(index + 1) : Math.sin(index + 1 + pattern)),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 2 ? index * 1.7 : index * (0.2 + pattern * .3)),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 2 ? index + 2 : index + pattern),
+        vocalActivity: false,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    expect(result.sections.some(section => section.role === "Bridge")).toBe(true);
+  });
+
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
     const flat = windowsForTrack(30, Array(3).fill(-18));
     const result = analyzeEnergyFirstArrangement(flat, 30, []);
