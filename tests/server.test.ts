@@ -29,6 +29,16 @@ describe("anonymous capability API surface", () => {
     await app.close();
     vi.unstubAllEnvs();
   });
+  it("serves the production auth callback page for confirmation and recovery links", async () => {
+    const app = buildServer(store as any);
+    const response = await app.inject({ method: "GET", url: "/auth/callback" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.body).toContain("data-auth-callback");
+    expect(response.body).toContain("recoveryForm");
+    await app.close();
+  });
+
   it("requires the matching job capability before returning audit status", async () => {
     const app = buildServer(store as any);
     const denied = await app.inject({ method: "GET", url: "/v1/audits/job-1" });
