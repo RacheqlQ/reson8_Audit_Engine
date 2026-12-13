@@ -446,11 +446,11 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
 export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
- if(humanReviewed)return "HUMAN REVIEWED";
- if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL LABEL · LISTENING REVIEW";
- if(status==="ABSTAINED"||section.abstained===true||/^unclassified$/i.test(str(section.label,"")))return "ROLE UNCLASSIFIED";
+ if(humanReviewed)return "HUMAN REVIEW";
+ if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
+ if(status==="ABSTAINED"||section.abstained===true||/^unclassified$/i.test(str(section.label,"")))return "UNCLASSIFIED";
  return finite(section.confidence)
-  ?"PROVISIONAL · "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
+  ?"PROV "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
   :"PROVISIONAL";
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
@@ -3473,7 +3473,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // No timestamped series: omit the waveform and its redundant note; no placeholder is rendered.
  // One compact, fixed-order legend row; only section types present in this track are shown.
  const legendTypes=[
-  {type:"intro",label:"Intro"},{type:"verse",label:"Verse"},{type:"preChorus",label:"Pre-chorus"},
+  {type:"intro",label:"Intro"},{type:"verse",label:"Verse"},{type:"preChorus",label:"Pre-Chorus"},
   {type:"chorus",label:"Chorus"},{type:"bridge",label:"Bridge"},{type:"instrumental",label:"Instrumental/solo"},
   {type:"breakdown",label:"Breakdown/drop"},{type:"outro",label:"Outro"},{type:"vocalActivity",label:"Vocal activity"}
  ] as const;
@@ -3501,8 +3501,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
   const confidence=buildArrangementSectionStatusLabel(section);
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  const similarity=finite(section.similarityScore)?Math.round(Math.max(0,Math.min(1,Number(section.similarityScore)))*100):null;
-  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%")+(section.boundaryReviewRequired?" · BOUNDARY CHECK":"")+(section.localExtensionReviewRequired?" · LOCAL LABEL REVIEW":"");
+  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(section.boundaryReviewRequired?" · BOUNDARY":"");
   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
@@ -3602,7 +3601,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   {x:left,y:laneY-16,size:4.0,font:fonts.italic,color:C.muted});
  const legendY=laneY-26;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
-  ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
+  ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-Chorus",SECTION_PALETTE.preChorus],
   ["Chorus",SECTION_PALETTE.chorus],["Bridge",SECTION_PALETTE.bridge],["Instrumental/solo",SECTION_PALETTE.instrumental],
   ["Breakdown/drop",SECTION_PALETTE.breakdown],["Outro",SECTION_PALETTE.outro],["Vocal activity",SECTION_PALETTE.vocalActivity]
  ];
