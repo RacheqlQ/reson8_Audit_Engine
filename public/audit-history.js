@@ -286,6 +286,7 @@ async function refreshAccountRecords() {
     })).filter((record) => typeof record.id === "string" && record.id.length > 0);
     allRecords = mergeRecords();
     visibleRecords = allRecords.filter(matchesFilter);
+    activeIndex = 0; targetAngle = 0; currentAngle = 0;
     renderCards();
     rebuildDots();
     els.accountStatus.hidden = false;
