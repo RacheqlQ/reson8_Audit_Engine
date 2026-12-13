@@ -342,6 +342,26 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && els.overlay?.classList.contains("is-open")) closeReport();
 });
 
+document.addEventListener("reson8:audit-status", (event) => {
+  const detail = event.detail || {};
+  if (!detail.jobId) return;
+  const nextStatus = STATUS_KEY[detail.status] || "processing";
+  const record = allRecords.find((item) => item.id === detail.jobId);
+  if (!record) return;
+  record.status = nextStatus;
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (Array.isArray(stored)) {
+      const entry = stored.find((item) => item?.jobId === detail.jobId);
+      if (entry) {
+        entry.status = nextStatus;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      }
+    }
+  } catch { /* Keep the in-memory status update if browser storage is unavailable. */ }
+  applyFilter(filter, els.filterLabel?.textContent || "All audits");
+});
+
 document.addEventListener("reson8:audit-submitted", (event) => {
   const d = event.detail || {};
   if (!d.jobId) return;
