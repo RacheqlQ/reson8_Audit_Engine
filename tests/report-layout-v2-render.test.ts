@@ -250,7 +250,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
   it("distinguishes human-reviewed, provisional and abstained section labels on Page 3", () => {
     expect(buildArrangementSectionStatusLabel({
       status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 0.3,
-    })).toBe("HUMAN REVIEW");
+    })).toBe("HUMAN REVIEWED");
     expect(buildArrangementSectionStatusLabel({
       status: "PROVISIONAL", confidence: 0.72,
     })).toBe("PROV 72%");
