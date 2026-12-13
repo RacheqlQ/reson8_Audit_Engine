@@ -78,7 +78,7 @@ describe("brain-centred audit history", () => {
     const css = await readFile(new URL("../public/audit-history-orbit.css", import.meta.url), "utf8");
     expect(css).toContain(".brain-network");
     expect(css).toMatch(/\.library-atmosphere\s*\{[^}]*height:auto/);
-    expect(css).toContain(".library-stage-heading{align-items:stretch;flex-direction:column;gap:10px}");
+    expect(css).toContain(".library-stage-heading{display:flex;align-items:stretch;flex-direction:column;gap:10px}");
     expect(css).toContain(".history-filter,.history-filter-trigger{width:100%}");
     expect(css).toContain(".library-volume");
     expect(css).toContain("grid-template-areas");
