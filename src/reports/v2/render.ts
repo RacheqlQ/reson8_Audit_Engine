@@ -1903,7 +1903,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
     const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
-     answer="Reviewed ending: Final Chorus → Outro (human listening review)"+(unclassifiedNote?"; "+unclassifiedNote:"")+"; earlier section labels remain provisional.";
+     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". Final Chorus, Outro reflect the human listening review; earlier section labels remain provisional."+(unclassifiedNote?"; "+unclassifiedNote:"");
     }else{
      answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+unclassifiedNote+"Section labels remain provisional; confirm by listening.";
     }
@@ -2487,7 +2487,9 @@ export function buildVocalActivityCoveragePct(input:AuditReportInput):number|nul
 export function buildProductionArrangementGuidance(input:AuditReportInput):string{
  const assessment=rec(input.assessment),audio=rec(input.sonicDna);
  const raw=str(assessment.productionArrangementGuidance,"").replace(/\s+/g," ").trim();
- const unsupportedTruePeakLimiterAdvice=/true[- ]peak/i.test(raw)&&/\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\blimit(?:er|ing)\b/i.test(raw);
+ const measuredTruePeakNeedsGainCorrection=finite(audio.truePeakDbfs)&&Number(audio.truePeakDbfs)>-1.0;
+ const unsupportedTruePeakLimiterAdvice=measuredTruePeakNeedsGainCorrection||
+  (/true[- ]peak/i.test(raw)&&/\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b/i.test(raw));
  // Detect unsupported measurement claims before sanitizing them; otherwise the
  // sentence removal can erase the evidence that a corrective explanation is due.
  const rawSentences=raw.match(/[^.!?]+[.!?]?/g)??[raw];
@@ -2497,7 +2499,8 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
  );
  const sanitizedRaw=raw
   .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"")
-  .replace(/[^.!?]*true[- ]peak[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\blimit(?:er|ing)\b[^.!?]*[.!?]?/gi,"");
+  .replace(/[^.!?]*true[- ]peak[^.!?]*(?:\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|limiting)\b)[^.!?]*[.!?]?/gi,"")
+  .replace(/[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|limiting)\b[^.!?]*true[- ]peak[^.!?]*[.!?]?/gi,"");
  const sentences=sanitizedRaw.match(/[^.!?]+[.!?]?/g)??[sanitizedRaw];
  const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference;
  if(!unsupported)return readerFacingCopy(raw||"Review the approved master on full-range monitoring; no mastering-quality verdict is inferred from signal measurements alone.");
