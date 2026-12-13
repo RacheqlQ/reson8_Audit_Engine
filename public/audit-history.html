@@ -892,6 +892,55 @@
         animation: none !important;
       }
     }
+    .history-account {
+      position: relative;
+      z-index: 24;
+      display: grid;
+      grid-template-columns: minmax(180px, .8fr) minmax(280px, 1.2fr);
+      gap: 18px;
+      align-items: center;
+      margin: 18px 0 8px;
+      padding: 16px 18px;
+      border: 1px solid rgba(94, 216, 192, .2);
+      background: rgba(7, 12, 18, .78);
+    }
+    .history-account-copy strong { display:block; margin:4px 0; font-size:13px; }
+    .history-account-copy span { color:var(--muted); font-size:11px; line-height:1.5; }
+    .history-account input {
+      width:100%; min-width:0; padding:9px 10px; border:1px solid var(--line-strong);
+      background:#090d12; color:var(--text); border-radius:3px;
+    }
+    .history-account label { color:var(--muted); font-size:10px; }
+    .history-account .account-mode-switch { display:flex; gap:8px; margin-bottom:8px; }
+    .history-account .account-mode-switch button,
+    .history-account .ghost-btn {
+      padding:8px 11px; border:1px solid var(--line-strong); background:rgba(16,19,24,.8);
+      color:var(--muted); cursor:pointer; font-size:11px;
+    }
+    .history-account .account-mode-switch button[aria-pressed="true"] { color:var(--accent); border-color:rgba(217,255,79,.5); }
+    .history-account .account-form { display:grid; grid-template-columns:1fr 1fr auto; gap:7px; align-items:end; }
+    .history-account .account-form label { grid-row:1; }
+    .history-account .account-form input { grid-row:2; }
+    .history-account .account-form button { grid-column:3; grid-row:2; }
+    .history-account .account-message { grid-column:1/-1; margin:8px 0 0; min-height:15px; color:var(--muted); font-size:11px; }
+    .history-account .account-signed-in { display:flex; align-items:center; justify-content:flex-end; gap:12px; }
+    .report-open-panel { display:grid; gap:12px; margin-top:16px; }
+    .report-access-key { display:grid; gap:6px; max-width:420px; }
+    .report-access-key label { color:var(--muted); font-size:10px; }
+    .report-access-key input { width:100%; padding:9px 10px; border:1px solid var(--line-strong); background:#090d12; color:var(--text); }
+    .report-open-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .report-open-actions button { min-height:36px; padding:8px 12px; border:1px solid var(--line-strong); background:rgba(16,19,24,.85); color:var(--text); cursor:pointer; }
+    .report-open-actions button:disabled { opacity:.4; cursor:not-allowed; }
+    .report-open-message { min-height:16px; margin:0; color:var(--muted); font-size:11px; }
+    .audit-report-frame { display:block; width:100%; min-height:65vh; border:1px solid rgba(130,160,170,.2); border-radius:4px; background:#fff; }
+    .audit-report-frame[hidden] { display:none; }
+    @media (max-width: 700px) {
+      .history-account { grid-template-columns:1fr; }
+      .history-account .account-form { grid-template-columns:1fr; }
+      .history-account .account-form label,.history-account .account-form input,.history-account .account-form button { grid-column:1; grid-row:auto; }
+      .history-account .account-signed-in { justify-content:flex-start; flex-wrap:wrap; }
+    }
+
     .history-policy-links {
       display: flex;
       flex-wrap: wrap;
@@ -939,6 +988,35 @@
       </div>
       </div>
     </div>
+
+    <section class="history-account" id="accountAccess" aria-label="Reson8 account">
+      <div class="history-account-copy">
+        <p class="kicker">YOUR RESON8 ACCOUNT</p>
+        <strong>Access your reports across devices.</strong>
+        <span>Sign in to load your account-owned audits and open their protected PDFs.</span>
+      </div>
+      <div>
+        <div id="accountSignedOut">
+          <div class="account-mode-switch">
+            <button type="button" data-account-mode="signup" aria-pressed="true">Create account</button>
+            <button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button>
+          </div>
+          <form id="accountForm" class="account-form">
+            <label for="accountEmail">Email address</label>
+            <label for="accountPassword">Password</label>
+            <input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+            <input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+            <button class="ghost-btn" id="accountSubmit" type="submit">Create account</button>
+          </form>
+          <button class="ghost-btn" id="accountResend" type="button" hidden>Resend confirmation email</button>
+        </div>
+        <div id="accountSignedIn" class="account-signed-in" hidden>
+          <span id="accountIdentity"></span>
+          <button class="ghost-btn" id="accountSignOut" type="button">Sign out</button>
+        </div>
+        <p id="accountMessage" class="account-message" role="status" aria-live="polite">Sign in to load your saved audit records.</p>
+      </div>
+    </section>
 
     <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Revolving glassmorphism audit records orbiting the central Reson8 3D Intelligence Core">
       <div class="orbital-stage" id="orbitalStage" tabindex="0" aria-label="Orbital audit carousel. Drag horizontally or use arrow keys to rotate.">
@@ -994,6 +1072,19 @@
 
         <div class="audit-report-verdict" id="auditReportVerdict" data-status="completed">
           Select an actual audit record to view its status. Measurements are shown only in the issued report.
+        </div>
+
+        <div class="report-open-panel">
+          <div class="report-access-key" id="reportAccessKeyWrap">
+            <label for="reportAccessKey">Private audit key (for browser-only records)</label>
+            <input id="reportAccessKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the private key issued with this audit">
+          </div>
+          <div class="report-open-actions">
+            <button type="button" id="openSampleReport">Open Sample PDF</button>
+            <button type="button" id="openFullReport">Open Full PDF</button>
+          </div>
+          <p class="report-open-message" id="reportOpenMessage" role="status" aria-live="polite"></p>
+          <iframe class="audit-report-frame" id="auditReportFrame" title="Issued Reson8 audit PDF" hidden></iframe>
         </div>
 
         <div class="audit-report-footer">
