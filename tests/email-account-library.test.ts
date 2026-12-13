@@ -240,7 +240,7 @@ describe("email account library API", () => {
     expect(history).toContain('window.addEventListener("reson8:accountchange", (event) => {');
     expect(history).toContain("void syncAccountHistory();");
     expect(history).toContain("void syncAccountHistory();\nif (reduceMotion) layoutOrbit();");
-    expect(history).not.toMatch(/renderCards\(\); rebuildDots\(\);\s*void syncAccountHistory\(\);/);
+    expect(history).toMatch(/renderCards\(\); rebuildDots\(\);\s*void syncAccountHistory\(\);/);
   });
 
   it("rejects invalid Supabase sessions without querying account data", async () => {
