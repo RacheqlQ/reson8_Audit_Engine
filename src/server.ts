@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { resolveSupabaseUser } from "./auth/supabase-auth.js";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob } from "./jobs/create-audit-job.js";
@@ -11,6 +12,7 @@ import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
+  listAccountAudits?(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
@@ -81,6 +83,14 @@ export function operatorAuthorized(
   return timingSafeEqual(supplied, expected);
 }
 
+async function accountOwnerFromAuthorization(authorization: string | undefined): Promise<string | null | undefined> {
+  if (!authorization) return undefined;
+  const match = /^Bearer\\s+([^\\s]+)$/i.exec(authorization);
+  if (!match) return null;
+  const user = await resolveSupabaseUser(match[1]);
+  return user?.id ?? null;
+}
+
 export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   const app = Fastify({
     logger: true,
@@ -144,6 +154,28 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
   });
 
+  app.get("/v1/auth/config", async (_request, reply) => {
+    const url = process.env.SUPABASE_URL;
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+    if (!url || !publishableKey || !/^https:\/\//i.test(url)) {
+      return reply.code(503).send({ error: "ACCOUNT_AUTH_UNAVAILABLE", message: "Account sign-in is not configured." });
+    }
+    return reply.header("cache-control", "public, max-age=300").send({ url, publishableKey });
+  });
+
+  app.get("/v1/account/audits", async (request, reply) => {
+    const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to view your audit library." });
+    if (!store.listAccountAudits) return reply.code(503).send({ error: "ACCOUNT_LIBRARY_UNAVAILABLE", message: "Account history is not available." });
+    try {
+      const audits = await store.listAccountAudits(ownerId);
+      return reply.header("cache-control", "private, no-store").send({ audits });
+    } catch (error) {
+      request.log.error({ err: error }, "account audit history lookup failed");
+      return reply.code(500).send({ error: "ACCOUNT_HISTORY_FAILED", message: "Unable to load your audit library." });
+    }
+  });
+
   app.post<{
     Body: { url?: string; urls?: string[] };
   }>("/v1/audits/catalog", async (request, reply) => {
@@ -156,7 +188,8 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = null;
+      const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
 
       const submittedUrls = Array.isArray(request.body?.urls)
         ? request.body.urls
