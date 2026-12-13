@@ -393,6 +393,30 @@ function recommendationsBlock(
   return lines.join("\n");
 }
 
+/** Guarantees Page 4 has both required content blocks, even when an upstream adapter drops one. */
+export function ensurePredictiveOutlookBlocks(blocks: readonly OutlookBlock[]): OutlookBlock[] {
+  const regional = blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
+    label: "REGIONAL MARKET MAP",
+    value: "MARKET MOMENTUM: UNSCORED. No attributable territory-level audience or performance observations were supplied. The map is geographic orientation only; no territory is ranked or recommended.\nVALIDATION: Collect dated, source-attributed territory observations with comparable metrics and reporting windows before making market claims.",
+    provenance: "EVIDENCE-AWARE FALLBACK · no market observations supplied",
+    marketVisuals: [],
+  };
+  const recommendations = blocks.find(block => block.label === "A&R RECOMMENDATIONS") ?? {
+    label: "A&R RECOMMENDATIONS",
+    value: [
+      "A&R CREATIVE READ: Complete a human listening review and confirm the artist-approved creative proposition before positioning.",
+      "PLAYLIST STRATEGY: Build a shortlist of relevant editorial and independent playlist archetypes after confirming genre, release eligibility, rights and delivery status. Archetypes are research targets, not promised placements.",
+      "PRESS KIT / EPK: Prepare approved biographies, track synopsis, verified credits and splits, contact details, cleared press images, artwork, DSP links and a release note.",
+      "VISUAL CAMPAIGN: Develop an artist-approved visual treatment and performance-led video or visualiser brief. Select excerpts only after human listening and clear all rights.",
+      "RELEASE ROLL-OUT: Confirm release lifecycle, metadata, assets, delivery deadlines and owners before scheduling preparation, release-window and follow-through activity.",
+      "REGIONAL TESTING: No territory-specific demand is established. Choose test markets only after local scene research, distribution access and a dated baseline are available.",
+      "RIGHTS / DELIVERY GATE: Verify master and composition ownership, splits, samples, performer agreements, credits, artwork permissions and distributor delivery before pitching.",
+    ].join("\\n"),
+    provenance: "PROPOSED ACTION PLAN · safe fallback when upstream recommendations are missing",
+  };
+  return [regional, recommendations];
+}
+
 export function buildPredictiveOutlookBlocks(input: {
   generatedAt: string;
   sonicDna: unknown;
