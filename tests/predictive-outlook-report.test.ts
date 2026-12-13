@@ -103,7 +103,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("VISUAL CAMPAIGN:");
     expect(recommendations).toContain("RELEASE ROLL-OUT:");
     expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
-    expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*market telemetry was not supplied/i);
+    expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*commercial audience and territory-performance data were not supplied/i);
     expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
   });
 
