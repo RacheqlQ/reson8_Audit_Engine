@@ -192,6 +192,13 @@ describe("email account library API", () => {
     expect(auth).toContain("await ensureAccountProfile(name)");
   });
 
+  it("avoids account-history requests on intake and performs one history load from the signed-in state", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(history).toContain("if (!els.books) return;");
+    expect(history).toContain('window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });');
+    expect(history).not.toContain("\\nvoid syncAccountHistory();");
+  });
+
   it("rejects invalid Supabase sessions without querying account data", async () => {
     vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
