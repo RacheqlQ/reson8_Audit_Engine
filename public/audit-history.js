@@ -585,7 +585,18 @@ async function syncAccountHistory() {
     if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to sync account history.";
   }
 }
-let reportsUnlocked = false;
+const HISTORY_UNLOCK_KEY = "reson8.audit-history-unlocked.v1";
+function activeSessionMarker() {
+  try {
+    const session = JSON.parse(localStorage.getItem("reson8.account.session.v1") || "null");
+    return String(session?.session_started_at || "");
+  } catch { return ""; }
+}
+function hasHistoryUnlock() {
+  const marker = activeSessionMarker();
+  try { return Boolean(marker) && localStorage.getItem(HISTORY_UNLOCK_KEY) === marker; } catch { return false; }
+}
+let reportsUnlocked = hasHistoryUnlock();
 els.unlockForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const password = els.unlockPassword?.value || "";
@@ -595,7 +606,7 @@ els.unlockForm?.addEventListener("submit", async (event) => {
   try {
     await reauthenticateAccount(password);
     reportsUnlocked = true;
-    try { sessionStorage.setItem("reson8.audit-history-unlocked", "yes"); } catch {}
+    try { localStorage.setItem(HISTORY_UNLOCK_KEY, activeSessionMarker()); } catch {}
     if (els.unlockPassword) els.unlockPassword.value = "";
     if (els.unlockForm) els.unlockForm.hidden = true;
     if (els.unlockMessage) els.unlockMessage.textContent = "Reports unlocked. Sample and Full reports are ready when available.";
@@ -605,11 +616,11 @@ els.unlockForm?.addEventListener("submit", async (event) => {
     if (els.unlockSubmit) els.unlockSubmit.disabled = false;
   }
 });
-try { reportsUnlocked = sessionStorage.getItem("reson8.audit-history-unlocked") === "yes"; } catch {}
+reportsUnlocked = hasHistoryUnlock();
 if (reportsUnlocked && els.unlockForm) els.unlockForm.hidden = true;
 window.addEventListener("reson8:sessionexpired", () => {
   reportsUnlocked = false;
-  try { sessionStorage.removeItem("reson8.audit-history-unlocked"); } catch {}
+  try { localStorage.removeItem(HISTORY_UNLOCK_KEY); } catch {}
   if (els.unlockForm) els.unlockForm.hidden = false;
 });
 window.addEventListener("reson8:accountchange", (event) => {
