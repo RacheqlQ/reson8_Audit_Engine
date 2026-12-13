@@ -79,6 +79,7 @@ export interface SupabaseAuditStore {
   markCompleted(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   markFailed(jobId: string, claimToken: string, message: string, signal?: AbortSignal, errorCode?: AuditFailureCode): Promise<void>;
   recordProviderAttempt(jobId: string, attempt: ProviderAttemptDiagnostic): Promise<void>;
+  claimAuditForOwner(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
     jobId: string;
@@ -863,6 +864,29 @@ export function createSupabaseAuditStore(
       const suppliedBytes = Buffer.from(suppliedHash, "hex");
       return expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes);
     },
+    async claimAuditForOwner(jobId, token, ownerId) {
+      const normalized = normalizeReportAccessKey(token);
+      if (!normalized.valid) return false;
+      const { data: job, error: jobError } = await admin.from("audit_jobs")
+        .select("id,owner_id,report_access_token_hash").eq("id", jobId).maybeSingle();
+      if (jobError) throw new Error("Unable to verify audit ownership claim");
+      if (!job) return false;
+      if (job.owner_id) return job.owner_id === ownerId;
+      const expected = typeof job.report_access_token_hash === "string" ? job.report_access_token_hash : "";
+      if (!/^[a-f0-9]{64}$/i.test(expected)) return false;
+      const supplied = await hashReportAccessKey(normalized.value);
+      const expectedBytes = Buffer.from(expected, "hex");
+      const suppliedBytes = Buffer.from(supplied, "hex");
+      if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) return false;
+      const { data: claimed, error: claimError } = await admin.from("audit_jobs")
+        .update({ owner_id: ownerId }).eq("id", jobId).is("owner_id", null).select("id").maybeSingle();
+      if (claimError) throw new Error("Unable to claim audit for this account");
+      if (claimed) return true;
+      const { data: current, error: currentError } = await admin.from("audit_jobs")
+        .select("owner_id").eq("id", jobId).maybeSingle();
+      if (currentError) throw new Error("Unable to confirm audit ownership claim");
+      return current?.owner_id === ownerId;
+    },
     async diagnoseAuditReportAccess(jobId, tier, token) {
       const normalized = typeof token === "string" ? normalizeReportAccessKey(token) : null;
       const { data: job, error: jobError } = await admin.from("audit_jobs")
@@ -1073,6 +1097,7 @@ export function createSupabaseAuditStore(
         .maybeSingle();
       if (jobError) throw new Error(`Unable to read audit job: ${jobError.message}`);
       if (!job) throw new Error("Audit job not found");
+      if (ownerId && job.owner_id !== ownerId) throw new Error("Audit job not found");
 
       const { data: reports, error: reportError } = await admin
         .from("audit_reports")
