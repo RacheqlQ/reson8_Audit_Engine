@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
-import { buildArrangementGuidanceSummary, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildArrangementGuidanceSummary, buildDays130Plan, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 
 describe("A&R report decision quality", () => {
@@ -98,6 +98,21 @@ describe("A&R report decision quality", () => {
     expect(swot).toContain("master/composition ownership");
   });
 
+
+
+  it("does not claim a user-reviewed ending when this audit has no qualifying review evidence", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence = { ...input.evidence, fixture: false, humanListeningReview: undefined };
+    input.vocalAndSectionPageData = { inferredSections: [], arrangementAnalysis: { sections: [], transitions: [] } };
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalFeatures: {},
+      vocalArrangementAnalysis: { inferredSections: [], arrangementAnalysis: { sections: [], transitions: [] } },
+    };
+    const plan = buildDays130Plan(input);
+    expect(plan).toContain("no user review of the Final Chorus");
+    expect(plan).not.toContain("is already a user listening review");
+  });
 
   it("does not let Page 7 publish a section sequence that Page 3 rejected", () => {
     const input = structuredClone(philloAuditInput) as any;
