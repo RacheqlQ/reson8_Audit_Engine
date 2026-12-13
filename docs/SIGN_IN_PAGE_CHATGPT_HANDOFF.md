@@ -40,6 +40,15 @@ The Render service already has the environment-variable names `SUPABASE_URL`, `S
 
 The profile endpoint uses the user's own bearer token and the publishable key, so database RLS remains authoritative. The secret key is not used in browser requests.
 
+## Existing-account password recovery
+
+- Repeated sign-up attempts are not a password reset. Supabase may recognize an existing account and return without sending another confirmation message.
+- The intake and Audit History sign-in panels now expose **Forgot password?** when Sign in mode is selected.
+- Recovery requests use Supabase Auth's `/recover` endpoint and direct the link to `https://reson8-audit-engine.onrender.com/auth/callback?flow=recovery`.
+- The callback validates the recovery session, lets the user set a new password through the authenticated Auth user endpoint, then creates/updates the profile and opens Audit History.
+- Confirmation and recovery redirects are pinned to the production Render origin rather than inheriting a local preview origin.
+- The account-owned history uses the owner-scoped report endpoint. Any fallback payload read also verifies the same owner before reading audit events.
+
 ## Supabase Dashboard configuration still required
 
 Configure these settings in Supabase Authentication:
@@ -59,7 +68,8 @@ The connected Supabase tools available for this task do not expose Auth URL/SMTP
 - Pull request: [#274](https://github.com/RacheqlQ/reson8_Audit_Engine/pull/274)
 - Scope: Audit History scene assets, account-owned history, protected PDF access, email-confirmation callback, profile upsert, and regression tests.
 - This branch is not yet deployed to Render. Render deploys `main` automatically.
-- The current PR CI passed before the final display-name/profile-form regression update. CI must be rerun against the latest head before merge.
+- The latest PR head includes the owner-scoped report fix, profile fallback ownership check, and password recovery flow.
+- CI is pending on the latest head; the acceptance workflow has started pass 1/5 and the remaining passes are queued. Do not merge until all CI and acceptance checks complete successfully.
 
 ## Required acceptance checks before production sign-off
 
