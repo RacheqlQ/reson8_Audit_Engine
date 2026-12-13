@@ -200,6 +200,8 @@ describe("A&R report decision quality", () => {
     expect(proposal).toContain("Outro");
     expect(proposal).toContain("audition");
     expect(proposal).toContain("original section order");
+    expect(proposal).toContain("Evidence: ");
+    expect(proposal).toContain("ENERGY_FIRST_SECTION_ANALYSIS");
     expect(proposal).not.toMatch(/audio has been rearranged|new audio render/i);
   });
 });
