@@ -169,9 +169,13 @@ function renderHistoryTimeline(entry) {
   if (!detailTimeline) return;
   detailTimeline.replaceChildren();
   const storedEvents = Array.isArray(entry.historyEvents) ? entry.historyEvents.filter((event) => event && typeof event === "object") : [];
+  const currentStatus = normalizedStatus(entry.status);
   const events = storedEvents.length
     ? storedEvents.slice(-MAX_HISTORY_EVENTS)
-    : [{ at: entry.submittedAt, status: "queued", stage: "Secure intake", progressPercent: 0 }];
+    : [
+      { at: entry.submittedAt, status: "queued", stage: "Audit submitted", progressPercent: null },
+      ...(currentStatus === "queued" ? [] : [{ at: null, status: currentStatus, stage: "Current status", progressPercent: null }]),
+    ];
   for (const event of events) {
     const status = normalizedStatus(event.status);
     const stage = String(event.stage || "").trim();
@@ -186,10 +190,10 @@ function renderHistoryTimeline(entry) {
     const heading = document.createElement("strong");
     heading.textContent = title;
     const time = document.createElement("time");
-    const at = typeof event.at === "string" && event.at ? event.at : entry.submittedAt;
-    const date = new Date(at);
+    const at = typeof event.at === "string" && event.at ? event.at : "";
+    const date = at ? new Date(at) : null;
     time.dateTime = at;
-    time.textContent = Number.isNaN(date.getTime()) ? "Time unavailable" : date.toLocaleString();
+    time.textContent = !date || Number.isNaN(date.getTime()) ? "Time not recorded" : date.toLocaleString();
     const description = document.createElement("p");
     const details = [statusLabel(status)];
     if (stage && title !== stage) details.push(stage);
