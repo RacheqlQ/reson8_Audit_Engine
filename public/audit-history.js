@@ -349,6 +349,7 @@ function rotateToIndex(idx) {
   targetAngle += delta;
   activeIndex = wrapped;
   updateCounter();
+  if (reduceMotion) layoutOrbit();
 }
 
 function layoutOrbit() {
@@ -374,7 +375,18 @@ function layoutOrbit() {
       book.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotateY(${rotateY.toFixed(1)}deg)`;
       book.style.opacity = opacity.toFixed(3);
       book.style.zIndex = String(zIndex);
-      book.classList.toggle("is-active", i === activeIndex && depth > 0.75);
+      const isActive = i === activeIndex && depth > 0.75;
+      book.classList.toggle("is-active", isActive);
+      const compactViewport = window.matchMedia?.("(max-width: 560px)")?.matches ?? false;
+      if (compactViewport) {
+        book.style.pointerEvents = isActive ? "auto" : "none";
+        book.tabIndex = isActive ? 0 : -1;
+        book.setAttribute("aria-hidden", String(!isActive));
+      } else {
+        book.style.pointerEvents = "";
+        book.tabIndex = 0;
+        book.removeAttribute("aria-hidden");
+      }
     });
   }
   if (!reduceMotion) orbitFrame = requestAnimationFrame(layoutOrbit);
