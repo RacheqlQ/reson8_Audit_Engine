@@ -2228,15 +2228,7 @@ export function buildDays6190Plan(input: AuditReportInput): string {
 export function mergedVocalArrangementSource(input:AuditReportInput):Record<string,unknown>{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis),page=rec(input.vocalAndSectionPageData);
  const suppliedReview=rec(page.humanArrangementReview);
- const evidence=rec(input.evidence);
  const legacy=rec(audio.vocalFeatures);
- const sourceSections=[
-  rec(page.arrangementAnalysis).sections,page.inferredSections,
-  rec(persisted.arrangementAnalysis).sections,persisted.inferredSections,
-  rec(legacy.arrangementAnalysis).sections,legacy.inferredSections
- ].find(value=>Array.isArray(value)&&value.length) as unknown[]|undefined;
- const durationValue=finite(audio.durationSeconds)?Number(audio.durationSeconds):rec(evidence.masterAudio).durationSeconds;
- const duration=finite(durationValue)?Number(durationValue):null;
  const review=Object.keys(suppliedReview).length?suppliedReview:null;
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
   ...(review?{humanArrangementReview:review}:{})};
