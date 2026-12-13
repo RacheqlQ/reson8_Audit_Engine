@@ -422,6 +422,7 @@ export function buildArrangementSectionStatusLabel(value:unknown):string{
  const section=rec(value),status=String(section.status??"").toUpperCase();
  const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
  if(humanReviewed)return "HUMAN REVIEWED";
+ if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL LABEL · LISTENING REVIEW";
  if(status==="ABSTAINED"||section.abstained===true)return "ROLE UNCLASSIFIED";
  return finite(section.confidence)
   ?"PROVISIONAL · "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
@@ -2602,13 +2603,15 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // Reference-corpus provenance is internal calibration metadata and must never
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
-  const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
+  const localExtensions=sections.filter(section=>section.localExtensionReviewRequired===true).length;
+  const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))&&section.localExtensionReviewRequired!==true).length;
   const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
   const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
+  const localExtensionNote=localExtensions?(localExtensions===1?"1 local song-form term is retained for listening review.":localExtensions+" local song-form terms are retained for listening review."):"";
   const boundaryNote=boundaryConflicts?"Overlapping section boundaries are retained for listening review; confirm the affected timestamps before section-specific edits. ":"";
   const reviewNote=humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; earlier role labels remain provisional.":"Role labels remain provisional pending listening review.";
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -2652,6 +2655,10 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
+  if(section.localExtensionReviewRequired===true){
+   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): local song-form term retained for review; confirm the intended musical function by listening before making section-specific edits. [Local label review required; see page 3.]");
+   continue;
+  }
   if(section.boundaryReviewRequired===true){
    lines.push(label+" ("+clock(start)+"–"+clock(end)+"): overlapping boundary retained; confirm the exact hand-off by listening before making section-specific edits. [Boundary review required; see page 3.]");
    continue;
@@ -3366,7 +3373,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const topColor=rgb(Math.min(1,color.red+.20),Math.min(1,color.green+.20),Math.min(1,color.blue+.20));
    const sideColor=rgb(color.red*.48,color.green*.48,color.blue*.48);
    page.drawRectangle({x:bx+1,y:sectionY-1,width:segmentWidth,height:segmentHeight,color:C.charcoal,opacity:.13});
-   page.drawRectangle({x:bx,y:sectionY,width:segmentWidth,height:segmentHeight,color,opacity:.88,borderColor:section.boundaryConflict?C.amber:C.white,borderWidth:section.boundaryConflict?1.2:.35});
+   page.drawRectangle({x:bx,y:sectionY,width:segmentWidth,height:segmentHeight,color,opacity:.88,borderColor:section.boundaryConflict||section.localExtensionReviewRequired?C.amber:C.white,borderWidth:section.boundaryConflict||section.localExtensionReviewRequired?1.2:.35});
    page.drawSvgPath("M "+bx+" "+(sectionY+segmentHeight)+" L "+(bx+depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" Z",{color:topColor,opacity:.92});
    page.drawSvgPath("M "+(bx+segmentWidth-depth)+" "+sectionY+" L "+(bx+segmentWidth)+" "+(sectionY-depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" Z",{color:sideColor,opacity:.88});
    page.drawLine({start:{x:bx+2,y:sectionY+segmentHeight-1},end:{x:bx+segmentWidth-2,y:sectionY+segmentHeight-1},color:C.white,thickness:.45,opacity:.65});
@@ -3465,7 +3472,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const confidence=buildArrangementSectionStatusLabel(section);
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   const similarity=finite(section.similarityScore)?Math.round(Math.max(0,Math.min(1,Number(section.similarityScore)))*100):null;
-  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%")+(section.boundaryReviewRequired?" · BOUNDARY CHECK":"");
+  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%")+(section.boundaryReviewRequired?" · BOUNDARY CHECK":"")+(section.localExtensionReviewRequired?" · LOCAL LABEL REVIEW":"");
   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
