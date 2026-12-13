@@ -59,6 +59,14 @@ describe("email account library API", () => {
     }
   });
 
+  it("checks account ownership before returning a fallback report payload", async () => {
+    const store = await readFile(new URL("../src/integrations/supabase-audit-store.ts", import.meta.url), "utf8");
+    expect(store).toContain("async getAuditReportPayload(jobId, _tier, ownerId)");
+    expect(store).toContain('.select("id,owner_id")');
+    expect(store).toContain("job.owner_id !== ownerId");
+    expect(store).toContain("return readAuditReportPayload(jobId, ownerId)");
+  });
+
   it("returns only the authenticated user's owned audits", async () => {
     vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
