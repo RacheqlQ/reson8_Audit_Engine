@@ -160,6 +160,14 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/css; charset=utf-8").send(await servePublicFile("auth-ui.css"));
   });
 
+  app.get("/auth/confirm", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(await servePublicFile("auth-confirm.html"));
+  });
+
+  app.get("/auth/confirm.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("auth-confirm.js"));
+  });
+
   app.get("/auth-confirm", async (_request, reply) => {
     return reply.type("text/html; charset=utf-8").send(await servePublicFile("auth-confirm.html"));
   });
