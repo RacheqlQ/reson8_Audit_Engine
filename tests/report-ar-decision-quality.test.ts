@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
-import { buildArrangementGuidanceSummary, buildDays130Plan, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildArrangementGuidanceSummary, buildDays130Plan, buildHumanListeningChecks, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 
 describe("A&R report decision quality", () => {
@@ -99,6 +99,19 @@ describe("A&R report decision quality", () => {
   });
 
 
+
+
+  it("does not diagnose frequency masking or prescribe EQ without a listening confirmation", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.assessment = {
+      ...input.assessment,
+      listeningChecks: ["Listen for any frequency masking around 1-2 kHz and apply gentle EQ to separate competing elements, ensuring the mix is not overly mid-range heavy."],
+    };
+    const checks = buildHumanListeningChecks(input).join(" ");
+    expect(checks).toContain("If masking is confirmed by listening");
+    expect(checks).toContain("do not establish a masking defect");
+    expect(checks).not.toMatch(/apply gentle EQ to separate competing elements/i);
+  });
 
   it("does not claim a user-reviewed ending when this audit has no qualifying review evidence", () => {
     const input = structuredClone(fullAudioFixture) as any;
