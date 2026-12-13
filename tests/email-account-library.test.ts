@@ -121,6 +121,15 @@ describe("email account library API", () => {
 
   });
 
+  it("offers password recovery from both intake and audit-history sign-in panels", async () => {
+    const [intake, history] = await Promise.all([
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+    ]);
+    expect(intake).toContain('id="accountForgotPassword"');
+    expect(history).toContain('id="accountForgotPassword"');
+  });
+
   it("rejects invalid Supabase sessions without querying account data", async () => {
     vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
