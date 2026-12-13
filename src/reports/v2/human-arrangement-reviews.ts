@@ -75,7 +75,11 @@ export function humanArrangementReviewForAudit(
     section.start <= 179.397 + 0.75 && section.end >= 179.397 - 0.75
   );
   const latestEnd = validSections.length ? Math.max(...validSections.map(section => section.end)) : null;
-  const coversMasterEnd = latestEnd !== null && Math.abs(latestEnd - durationSeconds) <= review.durationToleranceSeconds;
+  // A signal-derived final section may stop at its last classified frame rather than
+  // the exact master tail. The identity + duration match above is strict; allow a
+  // bounded 2s source-timeline tail gap so a valid user review is not discarded.
+  const sourceTailToleranceSeconds = Math.max(review.durationToleranceSeconds, 2);
+  const coversMasterEnd = latestEnd !== null && Math.abs(latestEnd - durationSeconds) <= sourceTailToleranceSeconds;
   if (!coversReviewedBoundary || !coversMasterEnd) return null;
 
   return { ...review, auditId };
