@@ -93,9 +93,8 @@ for(const [name,input] of variants){
   const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim()&& !value.trim().startsWith("Unconfirmed"));
   const normalizedExtracted=extracted.replace(/\s+/g," ");
   if(name==="ambiguous-audio-low-confidence"){
-   const obsoleteTuningLimitation="The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established.";
-   if(normalizedExtracted.includes(obsoleteTuningLimitation))throw new Error(filename+" incorrectly downgraded the selected song-key reading because additional analysis windows were present.");
-   if(normalizedExtracted.includes("Confirmed song key:")&&!normalizedExtracted.includes("The selected tuning reference supports this confirmed song key; additional analysis windows do not reduce key confidence."))throw new Error(filename+" omitted the selected-reference confirmation explanation.");
+   const provisionalTuningLimitation="The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established.";
+   if(!normalizedExtracted.includes(provisionalTuningLimitation))throw new Error(filename+" failed to retain the tuning limitation for this low-confidence, provisional tonal reading.");
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
    if(!normalizedExtracted.includes("Provisional song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
@@ -109,6 +108,7 @@ for(const [name,input] of variants){
   }
   if(name==="full-audio-based"&&tier==="full"){
    if(!normalizedExtracted.includes("Confirmed song key: A minor."))throw new Error(filename+" failed to render the confirmed audio-derived tonic");
+   if(!normalizedExtracted.includes("The selected tuning reference supports this confirmed song key; additional analysis windows do not reduce key confidence."))throw new Error(filename+" omitted the selected-reference confirmation explanation.");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){
