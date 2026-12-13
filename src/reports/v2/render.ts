@@ -181,6 +181,7 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
    reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":humanReviewed?"Section role supplied by human listening review.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
    confidence:finite(section.confidence)?section.confidence:humanReviewed?1:0.25,
    status:abstained?"ABSTAINED":humanReviewed?"HUMAN_REVIEWED":"PROVISIONAL",
+   abstained:humanReviewed?false:abstained,
   };
  }):source.map(value=>{
   const section=rec(value);
@@ -347,7 +348,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const abstained=!humanReviewed&&(item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
    (finite(item.confidence)&&Number(item.confidence)<0.63));
-  if (!abstained) return item;
+  if (!abstained) return humanReviewed ? { ...item, abstained: false, provisional: false } : item;
   const neutralLabel = "Section " + (index + 1);
   return { ...item, label: neutralLabel, displayLabel: neutralLabel, status: "ABSTAINED", abstained: true };
  });
