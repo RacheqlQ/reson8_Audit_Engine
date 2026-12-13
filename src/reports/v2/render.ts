@@ -278,9 +278,10 @@ function isRecognizedArrangementLabel(label:string):boolean{
 function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>):boolean{
  if(sections.length<2)return false;
  const ending=sections.slice(-2);
- const reviewedAuditIds=new Set(["d2790023-0b4d-431b-a00a-3d7b484ebf33","45cdc1e9-547f-40e4-a5da-d7a357d71523"]);
+ // Trust persisted review provenance rather than a hard-coded allow-list of
+ // historical audit IDs, so new uploads receive the same review treatment.
  return ending[0]?.label==="Final Chorus"&&ending[1]?.label==="Outro"&&
-  ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&reviewedAuditIds.has(String(section.humanReviewAuditId??"")));
+  ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&String(section.humanReviewAuditId??"").trim().length>0);
 }
 function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
  if(sections.length<2)return false;
@@ -2551,6 +2552,48 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  }
  return parts.length?parts.join(" "):"Arrangement observations were not measured from an uploaded master.";
 }
+export function buildSectionArrangementRecommendations(input:AuditReportInput):string[]{
+ const evidence=rec(input.evidence),audio=rec(input.sonicDna);
+ if(!hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null))
+  return ["No uploaded master was available; a section-level arrangement proposal cannot be grounded in this audit."];
+ const source=mergedVocalArrangementSource(input);
+ const sections=getReportableArrangementSequence(arrangementSectionsFrom(source));
+ if(!sections.length)
+  return ["No section sequence cleared the evidence threshold. Complete a human listening map before making section-specific arrangement changes."];
+ const clock=(seconds:number)=>{
+  const safe=Math.max(0,Math.round(seconds));
+  return Math.floor(safe/60)+":"+String(safe%60).padStart(2,"0");
+ };
+ const roleAdvice=(label:string)=>{
+  const role=label.toLowerCase().replace(/\s+\d+$/,"").trim();
+  if(role==="intro"||role==="opening")return "Establish the track's defining motif and pulse without crowding the first lead entrance; make the hand-off into the next section intentional.";
+  if(role==="verse")return "Keep the lead and lyrical narrative clear; reserve a controlled texture or rhythmic change for the latter half so the next lift has somewhere to go.";
+  if(role==="pre-chorus")return "Build tension in stages through harmony, rhythm or texture; make the final pickup clearly point into the chorus rather than adding density all at once.";
+  if(role==="chorus"||role==="hook"||role==="refrain")return "Protect the central hook and give it the clearest melodic and rhythmic space; strengthen supporting layers only where they do not compete with the lead.";
+  if(role==="bridge"||role==="middle eight")return "Create a meaningful contrast in harmony, register, rhythm or texture, then shape the final bar to make the return to the last chorus feel earned.";
+  if(role==="instrumental"||role==="solo")return "Give the instrumental passage a distinct melodic or textural purpose and make its exit cue lead naturally into the following section.";
+  if(role==="breakdown"||role==="drop")return "Use the reduced or intensified texture as a deliberate contrast; audition the return point so the next section lands with clarity.";
+  if(role==="final chorus")return "Treat this as the principal payoff; audition a modest lift in supporting texture or performance intensity while preserving the established hook.";
+  if(role==="outro"||role==="ending"||role==="coda")return "Choose a deliberate resolution—retain the natural tail, restate a key motif or make a clean cut—and audition the transition from the final chorus.";
+  if(role==="interlude")return "Use the passage to reset the listener or connect two ideas; keep its duration and motif clearly purposeful.";
+  return "Role not established; retain the measured boundary and confirm the musical function by listening before changing the arrangement.";
+ };
+ const unclassified=sections.filter(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
+ const roleSections=sections.filter(section=>!/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
+ const lines=[
+  "EDITORIAL PROPOSAL — role-based changes for human audition; the uploaded audio has not been rearranged or rendered.",
+  "Preserve the original section order and measured boundaries. Use the page 8 proposed energy contour as a separate editorial target, not as evidence of a new audio render."
+ ];
+ if(unclassified.length)
+  lines.push(unclassified.length+" measured interval(s) retain neutral Section labels; no verse, chorus or bridge role is inferred. Listen through and label these intervals before making role-specific edits.");
+ for(const section of roleSections){
+  const label=String(section.label??"Section");
+  const start=Number(section.startSeconds),end=Number(section.endSeconds);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
+  lines.push(label+" ("+clock(start)+"–"+clock(end)+"): "+roleAdvice(label));
+ }
+ return lines;
+}
 export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:Array<Record<string,unknown>>;transitions:Array<Record<string,unknown>>}{
  const audio=rec(input.sonicDna),evidence=rec(input.evidence);
  const hasMasterAudio=hasSubmittedMasterAudio(evidence,Object.keys(audio).length?audio:null);
@@ -2927,6 +2970,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
     paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input),"No reliable structural signal analysis was available."),
+    list("Section-by-section arrangement proposal",buildSectionArrangementRecommendations(input)),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
