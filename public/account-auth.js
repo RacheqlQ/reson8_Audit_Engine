@@ -72,7 +72,7 @@ export async function ensureAccountProfile(displayName = "") {
 
 function announce(session){window.dispatchEvent(new CustomEvent("reson8:accountchange",{detail:{signedIn:Boolean(session?.access_token),email:session?.user?.email||session?.email||""}}));}
 export function initAccountAccess(){
- const root=document.querySelector("#accountAccess");if(!root)return;
+ const root=document.querySelector("#accountAccess");if(!root||!root.querySelector("#accountForm"))return;
  const form=root.querySelector("#accountForm"),displayName=root.querySelector("#accountDisplayName"),email=root.querySelector("#accountEmail"),password=root.querySelector("#accountPassword"),submit=root.querySelector("#accountSubmit"),message=root.querySelector("#accountMessage"),signedOut=root.querySelector("#accountSignedOut"),signedIn=root.querySelector("#accountSignedIn"),identity=root.querySelector("#accountIdentity"),signOut=root.querySelector("#accountSignOut"),resend=root.querySelector("#accountResend"),forgotPassword=root.querySelector("#accountForgotPassword");
  const modeButtons=[...root.querySelectorAll("[data-account-mode]")],claimForm=root.querySelector("#claimAuditForm"),claimId=root.querySelector("#claimAuditId"),claimKey=root.querySelector("#claimAuditKey"),claimMessage=root.querySelector("#claimAuditMessage");let mode="signin",pendingConfirmationEmail="";
  function showMessage(value){if(message)message.textContent=value;}
