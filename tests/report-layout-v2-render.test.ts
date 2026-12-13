@@ -183,7 +183,7 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Final Chorus", startSeconds: 8, endSeconds: 32, ...testSectionEvidence },
       { label: "Outro", startSeconds: 32, endSeconds: 40, ...testSectionEvidence },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus 1", "Outro"]);
+    expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus", "Outro"]);
   });
 
   it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
