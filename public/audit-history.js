@@ -235,7 +235,8 @@ async function openAccountPdf(tier, button) {
   if (button) button.disabled = true;
   if (els.reportMessage) els.reportMessage.textContent = "Retrieving your private report…";
   try {
-    const response = await accountFetch("/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier);
+    const reportPath = tier === "sample" ? "/reports/sample" : "/reports/full";
+    const response = await accountFetch("/v1/account/audits/" + encodeURIComponent(record.id) + reportPath);
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
       if (response.status === 402) throw new Error("Full-report access requires verified payment.");
