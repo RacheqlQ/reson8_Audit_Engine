@@ -61,7 +61,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
     expect(blocks[0]?.value).toMatch(/geographic orientation only|no territory-specific fit/i);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
-    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\\s\\S]*PRESS KIT \\/ EPK:[\\s\\S]*VISUAL CAMPAIGN:[\\s\\S]*RELEASE ROLL-OUT:/i);
+    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:/i);
   });
 
   it("provides concrete A&R workstreams rather than generic empty forecast panels", () => {
@@ -72,7 +72,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("VISUAL");
     expect(recommendations).toContain("RIGHTS");
     expect(recommendations).toContain("ROLL-OUT");
-    expect(recommendations).not.toMatch(/breakout probability:\\s*\\d|guaranteed placement|confirmed audience/i);
+    expect(recommendations).not.toMatch(/breakout probability:\s*\d|guaranteed placement|confirmed audience/i);
   });
 
   it("preserves the six-page Sample and eleven-page Full report allocation", async () => {
