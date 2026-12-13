@@ -1,4 +1,4 @@
-import { persistAccountSession } from "./account-auth.js?v=20261213-2";
+import { ensureAccountProfile, persistAccountSession } from "./account-auth.js?v=20261213-3";
 
 const message = document.getElementById("authCallbackMessage");
 function show(value) { if (message) message.textContent = value; }
@@ -37,6 +37,8 @@ async function completeConfirmation() {
     token_type: hash.get("token_type") || "bearer",
     user,
   });
+
+  await ensureAccountProfile(user.user_metadata?.full_name || user.user_metadata?.name || "");
 
   // Remove the one-time credentials from the visible URL before navigating away.
   window.history.replaceState({}, document.title, "/auth/callback");
