@@ -1712,6 +1712,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===7){
    answer="Next market decision: hold external pitching until album/version, rights, final master and track-level positioning are cleared; then build a sourced shortlist of named curator and press targets and log attributable responses before scaling.";
+   answer=answer.replace(/^Next market decision:\\s*/i,"");
   }
   answer=normalizeTempoKeyCopy(answer,input);
   const limit=index===1?180:index===3||index===4?320:index===5?92:index===6||index===7?300:86;
