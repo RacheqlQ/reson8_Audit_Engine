@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
-import { buildNextActionLine, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildArrangementGuidanceSummary, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 
 describe("A&R report decision quality", () => {
@@ -96,6 +96,21 @@ describe("A&R report decision quality", () => {
     expect(swot).not.toContain("Hole-Hearted");
     expect(swot).toContain("NEXT ACTIONS");
     expect(swot).toContain("master/composition ownership");
+  });
+
+
+  it("does not let Page 7 publish a section sequence that Page 3 rejected", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const oneCandidate = [{ label: "Verse", startSeconds: 0, endSeconds: 42, provisional: true }];
+    input.vocalAndSectionPageData = { inferredSections: oneCandidate, arrangementAnalysis: { sections: [], transitions: [] } };
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalFeatures: {},
+      vocalArrangementAnalysis: { inferredSections: [], arrangementAnalysis: { sections: [], transitions: [] } },
+    };
+    expect(buildPage3ArrangementEvidence(input).sections).toHaveLength(0);
+    expect(buildArrangementGuidanceSummary(input)).toContain("no stable section sequence");
+    expect(buildArrangementGuidanceSummary(input)).not.toContain("Arrangement sequence: Verse");
   });
 
   it("turns the measured section sequence into an explicit editorial arrangement proposal", () => {
