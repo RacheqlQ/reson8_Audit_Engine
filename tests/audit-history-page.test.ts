@@ -69,6 +69,7 @@ describe("separate audit history page", () => {
     expect(script).toContain("window.open");
     expect(script).toContain('book.tabIndex = isActive ? 0 : -1');
     expect(html).toContain('.library-volume:not(.is-active)');
+    expect(html).toContain('.library-stage-heading { flex-direction: column;');
   });
 
   it("uses the production confirmation callback and supports resend and password recovery", async () => {
