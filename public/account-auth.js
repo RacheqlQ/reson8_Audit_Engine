@@ -124,6 +124,10 @@ export function initAccountAccess() {
   const signOut = root.querySelector("#accountSignOut");
   const resend = root.querySelector("#accountResend");
   const recovery = root.querySelector("#accountRecovery");
+  const claimForm = root.querySelector("#claimAuditForm");
+  const claimId = root.querySelector("#claimAuditId");
+  const claimKey = root.querySelector("#claimAuditKey");
+  const claimMessage = root.querySelector("#claimAuditMessage");
   const modeButtons = [...root.querySelectorAll("[data-account-mode]")];
   let mode = "signup";
 
@@ -203,6 +207,34 @@ export function initAccountAccess() {
       showMessage(error instanceof Error ? error.message : "Unable to complete account request.");
     } finally {
       submit.disabled = false;
+    }
+  });
+
+  claimForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const jobId = claimId.value.trim();
+    const accessKey = claimKey.value;
+    if (!jobId || !accessKey) {
+      if (claimMessage) claimMessage.textContent = "Enter the audit reference and its private key.";
+      return;
+    }
+    const claimButton = claimForm.querySelector('button[type="submit"]');
+    claimButton.disabled = true;
+    if (claimMessage) claimMessage.textContent = "Adding your audit to this account…";
+    try {
+      const response = await accountFetch("/v1/account/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, accessKey }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Unable to add this audit.");
+      claimForm.reset();
+      if (claimMessage) claimMessage.textContent = "Audit added. Open Audit History to access its available reports.";
+    } catch (error) {
+      if (claimMessage) claimMessage.textContent = error instanceof Error ? error.message : "Unable to add this audit.";
+    } finally {
+      claimButton.disabled = false;
     }
   });
 
