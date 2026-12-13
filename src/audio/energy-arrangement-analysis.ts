@@ -336,8 +336,8 @@ export function analyzeEnergyFirstArrangement(
   const vocalSummary = buildVocalSummary(windows, duration);
   if (duration < 12 || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
 
-  const refs = matchReferenceArrangements(references, genreHint);
-  const referenceBoundaryBoost = refs.length ? arrangementReferencePriorWeight(genreHint) : 0;
+  // Keep the curated corpus available for validation metadata only; it does not score roles or boundaries.
+  const refs = references;
   const radius = Math.max(2, Math.round(3 / step)), low = windows.map(window => window.lowBandRatio ?? window.spectralBandEnergy?.[0] ?? 0);
   const flux = movingAverage(windows.map(window => Math.max(0, window.spectralFlux)), Math.max(1, Math.round(.25 / step)));
   const candidates: Array<{ index: number; score: number }> = [];
