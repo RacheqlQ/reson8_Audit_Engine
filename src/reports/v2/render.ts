@@ -2260,10 +2260,9 @@ export function buildVocalActivityCoveragePct(input:AuditReportInput):number|nul
 export function buildProductionArrangementGuidance(input:AuditReportInput):string{
  const assessment=rec(input.assessment),audio=rec(input.sonicDna);
  const raw=str(assessment.productionArrangementGuidance,"").replace(/\s+/g," ").trim();
- const unsupportedTruePeakLimiterAdvice=/(?:true[- ]peak)[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\blimit(?:er|ing)\b/i.test(raw);
+ const unsupportedTruePeakLimiterAdvice=/true[- ]peak[\s\S]*?\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]*?\b(?:limiting|limiter)\b/i.test(raw);
  const sanitizedRaw=raw
-  .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"")
-  .replace(/[^.!?]*true[- ]peak[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\blimit(?:er|ing)\b[^.!?]*[.!?]?/gi,"");
+  .replace(/[^.!?]*true[- ]peak[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\b(?:limiting|limiter)\b[^.!?]*[.!?]?/gi,"");
  const sentences=sanitizedRaw.match(/[^.!?]+[.!?]?/g)??[sanitizedRaw];
  const unsupportedLoudnessInference=sentences.some(sentence=>
   /(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
