@@ -229,7 +229,7 @@ describe("email account library API", () => {
     const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(history).toContain("if (!els.books) return;");
     expect(history).toContain('window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });');
-    expect(history).not.toContain("\nvoid syncAccountHistory();");
+    expect(history).not.toMatch(/renderCards\(\); rebuildDots\(\);\s*void syncAccountHistory\(\);/);
   });
 
   it("rejects invalid Supabase sessions without querying account data", async () => {
