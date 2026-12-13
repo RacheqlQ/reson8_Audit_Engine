@@ -97,6 +97,20 @@ describe("orbital audit history", () => {
     expect(script).toContain("/v1/account/audits");
   });
 
+  it("keeps the atomic core clear and shows a readable mobile card with adjacent records", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(script).toContain("const isMobile = stageWidth <= 560;");
+    expect(script).toContain("book.hidden = !(isActive || isPrevious || isNext);");
+    expect(script).toContain("const sideOffset = stageWidth * 0.41;");
+    expect(html).toContain(".orbital-stage { height: 500px;");
+    expect(html).toContain(".library-atmosphere { top: 20%;");
+    expect(html).toContain("#coreCanvas { width: 190px;");
+    expect(html).toContain(".library-volume { width: min(260px, 66vw);");
+  });
+
   it("uses a central brain scene and keeps older audit records reachable", async () => {
     const [html, script, scene] = await Promise.all([
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
