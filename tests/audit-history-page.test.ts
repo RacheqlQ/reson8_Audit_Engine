@@ -78,6 +78,9 @@ describe("separate audit history page", () => {
     expect(auth).toContain('redirectToCallback("resend")');
     expect(auth).toContain('redirectToCallback("recover")');
     expect(auth).toContain("auth-callback");
+    const intake = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+    expect(intake).toContain('id="accountResend"');
+    expect(intake).toContain('id="accountRecovery"');
     expect(auth).toContain('accountFetch("/v1/account/claim"');
     expect(auth).toContain('redirectToCallback("resend")');
     expect(auth).toContain('redirectToCallback("recover")');
