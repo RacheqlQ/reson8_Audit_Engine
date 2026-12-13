@@ -233,7 +233,8 @@ function applyAuditPayload(payload){
   const stageDefinition=EVIDENCE_STEPS.find(step=>step.id===activeStage?.id);
   const fallbackStage=Number.isInteger(payload.currentStepIndex)?EVIDENCE_STEPS[payload.currentStepIndex]?.title:null;
   const historyStage=payload.status==="completed"?"Audit finalization":stageDefinition?.title||activeStage?.id||fallbackStage||"Processing";
-  const progressPercent=Number.isFinite(Number(payload.progress?.overallPercent))?Math.max(0,Math.min(100,Number(payload.progress.overallPercent))):null;
+  const rawProgressPercent=payload.progress?.overallPercent;
+  const progressPercent=typeof rawProgressPercent==="number"&&Number.isFinite(rawProgressPercent)?Math.max(0,Math.min(100,rawProgressPercent)):null;
   const historyStatus={
     jobId:payload.jobId||currentAuditPayload?.jobId,
     displayName:currentAuditPayload?.displayName,
