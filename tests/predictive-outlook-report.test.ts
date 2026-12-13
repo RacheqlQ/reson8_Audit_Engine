@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
-import { buildReportSectionTitles, generateAuditReportV2 } from "../src/reports/v2/render.js";
+import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("allocates the reclaimed Page 4 space to a larger regional map", () => {
+    expect(PAGE4_REGIONAL_MAP_HEIGHT).toBe(330);
+  });
+
   it("renders only the regional map and detailed A&R recommendations", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     expect(blocks.map(block => block.label)).toEqual([
