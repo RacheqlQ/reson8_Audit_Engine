@@ -1,3 +1,4 @@
+import { accountFetch, getAccountAccessToken } from "./account-auth.js?v=20261213-1";
 const STORAGE_KEY = "reson8.audit-history.v1";
 const MAX_ENTRIES = 40;
 const list = document.querySelector("#libraryBooks");
@@ -216,6 +217,12 @@ function selectAudit(jobId) {
   addMeta("Status", statusLabel(normalizedStatus(entry.status)));
   addMeta("Audit reference", entry.jobId);
   renderHistoryTimeline(entry);
+  const keyLabel = document.querySelector('label[for="auditPrivateKey"]');
+  if (keyLabel) keyLabel.hidden = Boolean(entry.accountOwned);
+  if (privateKeyInput) privateKeyInput.hidden = Boolean(entry.accountOwned);
+  if (storageNote) storageNote.textContent = entry.accountOwned
+    ? "Signed-in account access is active. Reports are retrieved securely for this account; no private key is required."
+    : "This browser shows the latest status seen here. Enter the private key issued for this audit; it is used only for this request and is never saved in browser history.";
   clearReportViewer();
   if (privateKeyInput) privateKeyInput.value = "";
   if (reportMessage) reportMessage.textContent = "";
@@ -239,7 +246,7 @@ async function loadAuditReport(tier) {
   const entry = entries.find((item) => item.jobId === selectedId);
   const token = privateKeyInput?.value.trim().replace(/\s+/g, "").toLowerCase();
   if (!entry) return;
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) {
+  if (!entry.accountOwned && (!token || !/^[0-9a-f]{64}$/.test(token))) {
     if (reportMessage) reportMessage.textContent = "Enter the 64-character private key issued for this audit.";
     return;
   }
@@ -247,16 +254,12 @@ async function loadAuditReport(tier) {
   if (sampleButton) sampleButton.disabled = true;
   if (fullButton) fullButton.disabled = true;
   try {
-    const response = await fetch("/v1/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier, {
-      cache: "no-store",
-      headers: { "x-reson8-report-token": token }
-    });
+    const response = entry.accountOwned
+      ? await accountFetch("/v1/account/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier)
+      : await fetch("/v1/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier, { cache: "no-store", headers: { "x-reson8-report-token": token } });
     if (!response.ok) {
-      let message = "This key could not open the " + tier + " report for this audit.";
-      try {
-        const payload = await response.json();
-        if (typeof payload.message === "string") message = payload.message;
-      } catch {}
+      let message = "This account or key could not open the " + tier + " report for this audit.";
+      try { const payload = await response.json(); if (typeof payload.message === "string") message = payload.message; } catch {}
       throw new Error(message);
     }
     const blob = await response.blob();
@@ -269,7 +272,7 @@ async function loadAuditReport(tier) {
     frame.src = reportObjectUrl;
     reportViewer.append(frame);
     reportViewer.hidden = false;
-    if (reportMessage) reportMessage.textContent = tier.charAt(0).toUpperCase() + tier.slice(1) + " report loaded. The private key was used only for this request.";
+    if (reportMessage) reportMessage.textContent = tier.charAt(0).toUpperCase() + tier.slice(1) + " report loaded securely for this " + (entry.accountOwned ? "account." : "private key.");
   } catch (error) {
     if (reportMessage) reportMessage.textContent = error instanceof Error ? error.message : "Report retrieval failed.";
   } finally {
@@ -344,4 +347,63 @@ window.addEventListener("storage", (event) => {
   render();
 });
 
+async function syncAccountHistory() {
+  const token = await getAccountAccessToken();
+  if (!token) {
+    entries = entries.filter((entry) => !entry.accountOwned);
+    render();
+    return;
+  }
+  try {
+    const response = await accountFetch("/v1/account/audits");
+    if (!response.ok) throw new Error("Account history could not be loaded.");
+    const payload = await response.json();
+    const remote = (Array.isArray(payload.audits) ? payload.audits : []).map((item) => ({
+      jobId: item.jobId,
+      displayName: item.displayName || item.filename || "Untitled audit",
+      artistName: item.artistName || "",
+      sourceType: item.sourceType || "master",
+      submittedAt: item.submittedAt,
+      status: normalizedStatus(item.status),
+      sample: item.sample,
+      full: item.full,
+      accountOwned: true,
+    }));
+    const remoteIds = new Set(remote.map((entry) => entry.jobId));
+    entries = [...remote, ...entries.filter((entry) => !remoteIds.has(entry.jobId) && !entry.accountOwned)].slice(0, MAX_ENTRIES);
+    render();
+  } catch (error) {
+    if (storageNote) storageNote.textContent = error instanceof Error ? error.message : "Unable to sync your account library.";
+  }
+}
+
+const claimForm = document.querySelector("#claimAuditForm");
+claimForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const jobId = document.querySelector("#claimAuditId")?.value.trim();
+  const accessKey = document.querySelector("#claimAuditKey")?.value.trim();
+  const message = document.querySelector("#claimAuditMessage");
+  const button = claimForm.querySelector('button[type="submit"]');
+  if (!jobId || !accessKey) return;
+  button.disabled = true;
+  if (message) message.textContent = "Verifying the private audit key…";
+  try {
+    const response = await accountFetch("/v1/account/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId, accessKey }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "This audit could not be added.");
+    document.querySelector("#claimAuditKey").value = "";
+    if (message) message.textContent = "Audit added to your account library.";
+    await syncAccountHistory();
+  } catch (error) {
+    if (message) message.textContent = error instanceof Error ? error.message : "Unable to add this audit.";
+  } finally {
+    button.disabled = false;
+  }
+});
+window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });
 render();
+void syncAccountHistory();
