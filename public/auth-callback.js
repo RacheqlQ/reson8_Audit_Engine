@@ -55,6 +55,7 @@ async function completeConfirmation() {
   const recoveryFlow = hash.get("type") === "recovery" || query.get("flow") === "recovery";
   const accessToken = hash.get("access_token");
   const refreshToken = hash.get("refresh_token");
+  let confirmedUser = null;
 
   const configResponse = await fetch("/v1/auth/config", { cache: "no-store" });
   const config = await configResponse.json().catch(() => ({}));
@@ -71,6 +72,7 @@ async function completeConfirmation() {
     if (!userResponse.ok || !user.id) {
       throw new Error("The account link could not be verified. Request a new link and use the newest message.");
     }
+    confirmedUser = user;
     persistAccountSession({
       access_token: accessToken,
       refresh_token: refreshToken,
@@ -89,7 +91,7 @@ async function completeConfirmation() {
     return;
   }
 
-  await ensureAccountProfile();
+  await ensureAccountProfile(confirmedUser?.user_metadata?.full_name || confirmedUser?.user_metadata?.name || "");
   if (title) title.textContent = "Email confirmed";
   show("Email confirmed. Opening your audit library…");
   window.location.replace("/audit-history");
