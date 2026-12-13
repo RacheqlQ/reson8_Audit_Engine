@@ -138,9 +138,12 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  const retained=sections.flatMap(value=>{
   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
   if(!Number.isFinite(start)||!Number.isFinite(end)||start>=terminalStart)return [];
+  // A near-boundary inferred terminal role can duplicate and then merge with the
+  // reviewed role (e.g. inferred Final Chorus at 159.000 vs reviewed 159.289).
+  // Drop that short overlap instead of moving the human-reviewed onset.
+  if(start>=terminalStart-0.75)return [];
   if(end<=terminalStart)return [value];
-  // The reviewed start boundary supersedes an overlapping inferred terminal block.
-  // Keep its earlier measured onset and trim only its end to the human-reviewed cue.
+  // Earlier measured material is retained, but clipped at the reviewed boundary.
   return [{...section,endSeconds:terminalStart,endSec:terminalStart}];
  });
  const reviewedSections=reviewed.map(section=>({
@@ -2484,7 +2487,7 @@ export function buildVocalActivityCoveragePct(input:AuditReportInput):number|nul
 export function buildProductionArrangementGuidance(input:AuditReportInput):string{
  const assessment=rec(input.assessment),audio=rec(input.sonicDna);
  const raw=str(assessment.productionArrangementGuidance,"").replace(/\s+/g," ").trim();
- const unsupportedTruePeakLimiterAdvice=/(?:true[- ]peak)[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\blimit(?:er|ing)\b/i.test(raw);
+ const unsupportedTruePeakLimiterAdvice=/true[- ]peak/i.test(raw)&&/\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\blimit(?:er|ing)\b/i.test(raw);
  // Detect unsupported measurement claims before sanitizing them; otherwise the
  // sentence removal can erase the evidence that a corrective explanation is due.
  const rawSentences=raw.match(/[^.!?]+[.!?]?/g)??[raw];
