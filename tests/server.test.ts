@@ -57,3 +57,17 @@ describe("anonymous capability API surface", () => {
     await app.close();
   });
 });
+
+describe("email confirmation routes", () => {
+  it("serves the confirmation page at the configured redirect URL", async () => {
+    const app = buildServer(store as any);
+    const page = await app.inject({ method: "GET", url: "/auth/confirm" });
+    const script = await app.inject({ method: "GET", url: "/auth/confirm.js" });
+    expect(page.statusCode).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.body).toContain("Confirming your email");
+    expect(script.statusCode).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    await app.close();
+  });
+});
