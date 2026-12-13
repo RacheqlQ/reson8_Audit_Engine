@@ -11,7 +11,7 @@ import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { BLACKBEARD_BRANDMARK_PNG } from "./brandmark-asset.js";
-import { buildPredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
+import { buildPredictiveOutlookBlocks, ensurePredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 import { humanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
@@ -3979,16 +3979,15 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.kind==="predictive-outlook"){
    const top=H-92;
    const gap=12;
-   const regional=spec.blocks.find(block=>block.label==="REGIONAL MARKET MAP");
-   const recommendations=spec.blocks.find(block=>block.label==="A&R RECOMMENDATIONS");
-   const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}|undefined)?.marketVisuals??[];
+   const page4Blocks=ensurePredictiveOutlookBlocks(spec.blocks);
+   const regional=page4Blocks.find(block=>block.label==="REGIONAL MARKET MAP")!;
+   const recommendations=page4Blocks.find(block=>block.label==="A&R RECOMMENDATIONS")!;
+   const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}).marketVisuals??[];
    const mapHeight=PAGE4_REGIONAL_MAP_HEIGHT;
    drawRegionalMarketPanel(page,visuals,M,top,W-2*M,mapHeight,fonts);
-   if(recommendations){
-    const recommendationTop=top-mapHeight-gap;
-    const recommendationHeight=recommendationTop-82;
-    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
-   }
+   const recommendationTop=top-mapHeight-gap;
+   const recommendationHeight=recommendationTop-82;
+   drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
    chartCursor=74;
   }else if(spec.kind==="narrative"){
    let y=H-92;
