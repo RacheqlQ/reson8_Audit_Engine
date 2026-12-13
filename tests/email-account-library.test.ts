@@ -116,7 +116,7 @@ describe("email account library API", () => {
     expect(callback).toContain('method: "PUT"');
     expect(auth).toContain('authRequest("recover?redirect_to="');
     expect(auth).toContain("invalid_credentials");
-    expect(intake).toContain('id="accountForgotPassword"');
+    expect(login).toContain('id="accountForgotPassword"');
     expect(callback).toContain('getElementById("passwordResetForm")');
     expect(callback).not.toContain('}, { once: true });');
     expect(auth).toContain("https://reson8-audit-engine.onrender.com");
@@ -159,7 +159,7 @@ describe("email account library API", () => {
     expect(moduleVersion(callback)).toBe(sharedVersion);
     const historyVersion = historyPage.match(/audit-history\.js\?v=([^"]+)/)?.[1];
     expect(historyVersion).toBeTruthy();
-    expect(intake).toContain(`/audit-history.js?v=${historyVersion}`);
+    expect(intake).not.toContain("audit-history.js");
   });
 
   it("honors the login-first page mode and wires the signed-in legacy audit claim form", async () => {
@@ -197,9 +197,9 @@ describe("email account library API", () => {
     expect(history).toContain(".history-account .account-form button { grid-column: 1 / -1; grid-row: 3;");
   });
 
-  it("offers password recovery from both intake and audit-history sign-in panels", async () => {
-    const [intake, history] = await Promise.all([
-      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+  it("offers password recovery from standalone login and audit-history sign-in panels", async () => {
+    const [login, history] = await Promise.all([
+      readFile(new URL("../public/login.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
     ]);
     expect(intake).toContain('id="accountForgotPassword"');
