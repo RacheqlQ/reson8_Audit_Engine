@@ -3159,7 +3159,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   allKeyDiagnostics.find(line=>line.startsWith("Secondary harmonic-window reading:")),
   allKeyDiagnostics.find(line=>line.startsWith("Independent pitch-frequency reading:")),
   allKeyDiagnostics.find(line=>line.startsWith("Action:")),
-  allKeyDiagnostics.find(line=>line.startsWith("More than one tuning window was detected;")),
+  allKeyDiagnostics.find(line=>line.startsWith("The tuning-offset estimate draws on multiple analysis windows;")),
  ].filter((line):line is string=>Boolean(line)):[];
  let diagnosticY=top-52-statusUsed-6-namesUsed-8;
  for(const line of diagnosticLines.slice(0,7)){
