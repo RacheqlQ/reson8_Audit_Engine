@@ -81,6 +81,18 @@ describe("orbital audit history", () => {
     expect(script).toContain("x-reson8-report-token");
   });
 
+  it("lets a signed-in user claim a legacy browser audit with its private key", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('id="claimAuditButton"');
+    expect(script).toContain('fetch("/v1/account/claim"');
+    expect(script).toContain("accessKey: normalizeReportAccessKey(els.reportKey?.value || \"\")");
+    expect(script).toContain("record.accountOwned = true");
+    expect(script).toContain("await syncAccountHistory()");
+  });
+
   it("uses the owner-scoped report route for signed-in records", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(script).toContain('"/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier');
