@@ -1636,7 +1636,7 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
    y-=6.4;
   }
   const lines=wrap(body,fonts.regular,bodySize,width-30);
-  const needed=lines.length*lineStep+1.5;
+  const needed=(heading?6.4:0)+lines.length*lineStep+1.5;
   if(y-needed<bottom+19)break;
   for(const line of lines){
    page.drawText(line,{x:x+14,y,size:bodySize,font:fonts.regular,color:C.ink});
