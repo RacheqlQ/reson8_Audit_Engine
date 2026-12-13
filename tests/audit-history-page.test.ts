@@ -21,13 +21,14 @@ describe("separate audit history page", () => {
     ]);
 
     expect(historyPage).toContain('id="libraryBooks"');
-    expect(historyPage).toContain('id="libraryScene"');
-    expect(historyPage).toContain('id="auditDetail"');
+    expect(historyPage).toContain('id="audit-library-stage"');
+    expect(historyPage).toContain('id="auditReportOverlay"');
     expect(historyPage).toContain('href="/"');
     expect(historyPage).toContain('href="/audit-history"');
     expect(historyPage).toContain('src="/audit-history.js');
     expect(historyScript).toContain('"reson8.audit-history.v1"');
     expect(historyScript).not.toContain("reportAccessToken");
+    expect(historyScript).toContain("const AUDIT_RECORDS = [];");
     expect(server).toContain('app.get("/audit-history"');
   });
 
