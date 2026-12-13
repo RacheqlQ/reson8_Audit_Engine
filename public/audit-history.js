@@ -9,6 +9,8 @@ const count = document.querySelector("#libraryCount");
 const detail = document.querySelector("#auditDetail");
 const detailTitle = document.querySelector("#detailTitle");
 const detailMeta = document.querySelector("#detailMeta");
+const detailTimeline = document.querySelector("#detailTimeline");
+const MAX_HISTORY_EVENTS = 12;
 const closeDetail = document.querySelector("#closeAuditDetail");
 const storageNote = document.querySelector("#detailAccessNote");
 const privateKeyInput = document.querySelector("#auditPrivateKey");
@@ -163,6 +165,41 @@ function addMeta(label, value) {
   detailMeta.append(wrapper);
 }
 
+function renderHistoryTimeline(entry) {
+  if (!detailTimeline) return;
+  detailTimeline.replaceChildren();
+  const events = Array.isArray(entry.historyEvents) && entry.historyEvents.length
+    ? entry.historyEvents.slice(-MAX_HISTORY_EVENTS)
+    : [{ at: entry.submittedAt, status: "queued", stage: "Secure intake", progressPercent: 0 }];
+  for (const event of events) {
+    const status = normalizedStatus(event.status);
+    const stage = String(event.stage || "").trim();
+    const title = status === "completed" ? "Audit completed" : status === "failed" ? "Audit failed" : stage || statusLabel(status);
+    const item = document.createElement("li");
+    item.className = "detail-timeline-item";
+    const marker = document.createElement("span");
+    marker.className = "detail-timeline-marker";
+    marker.setAttribute("aria-hidden", "true");
+    const content = document.createElement("div");
+    content.className = "detail-timeline-content";
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    const time = document.createElement("time");
+    const at = typeof event.at === "string" && event.at ? event.at : entry.submittedAt;
+    const date = new Date(at);
+    time.dateTime = at;
+    time.textContent = Number.isNaN(date.getTime()) ? "Time unavailable" : date.toLocaleString();
+    const description = document.createElement("p");
+    const details = [statusLabel(status)];
+    if (stage && title !== stage) details.push(stage);
+    if (Number.isFinite(event.progressPercent)) details.push(Math.round(event.progressPercent) + "% overall");
+    description.textContent = details.join(" · ");
+    content.append(heading, time, description);
+    item.append(marker, content);
+    detailTimeline.append(item);
+  }
+}
+
 function selectAudit(jobId) {
   const entry = entries.find((item) => item.jobId === jobId);
   if (!entry || !detail || !detailMeta) return;
@@ -173,6 +210,7 @@ function selectAudit(jobId) {
   addMeta("Source", sourceLabel(entry.sourceType));
   addMeta("Status", statusLabel(normalizedStatus(entry.status)));
   addMeta("Audit reference", entry.jobId);
+  renderHistoryTimeline(entry);
   clearReportViewer();
   if (privateKeyInput) privateKeyInput.value = "";
   if (reportMessage) reportMessage.textContent = "";
@@ -249,13 +287,29 @@ function upsert(detailEvent, statusOverride) {
   const index = entries.findIndex((entry) => entry.jobId === detailEvent.jobId);
   const current = index >= 0 ? entries[index] : {};
   const nextStatus = normalizedStatus(statusOverride || detailEvent.status || current.status);
+  const submittedAt = detailEvent.submittedAt || current.submittedAt || new Date().toISOString();
+  const historyEvents = Array.isArray(current.historyEvents) ? current.historyEvents.slice(-MAX_HISTORY_EVENTS) : [];
+  const observedAt = typeof detailEvent.historyAt === "string" ? detailEvent.historyAt : submittedAt;
+  const stage = String(detailEvent.historyStage || detailEvent.stage || statusLabel(nextStatus)).slice(0, 80);
+  const rawProgress = Number(detailEvent.progressPercent);
+  const progressPercent = Number.isFinite(rawProgress) ? Math.max(0, Math.min(100, rawProgress)) : null;
+  const latestEvent = historyEvents[historyEvents.length - 1];
+  if (!latestEvent) {
+    historyEvents.push({ at: observedAt, status: nextStatus, stage, progressPercent });
+  } else if (latestEvent.status === nextStatus && latestEvent.stage === stage) {
+    if (progressPercent !== null) latestEvent.progressPercent = progressPercent;
+    latestEvent.updatedAt = observedAt;
+  } else {
+    historyEvents.push({ at: observedAt, status: nextStatus, stage, progressPercent });
+  }
   const next = {
     jobId: detailEvent.jobId,
     displayName: String(detailEvent.displayName || detailEvent.trackTitle || current.displayName || "Untitled audit").slice(0, 100),
     artistName: String(detailEvent.artistName || detailEvent.artist || current.artistName || "").slice(0, 100),
     sourceType: ["master", "catalog", "combined"].includes(detailEvent.sourceType) ? detailEvent.sourceType : current.sourceType || "master",
-    submittedAt: detailEvent.submittedAt || current.submittedAt || new Date().toISOString(),
+    submittedAt,
     status: nextStatus,
+    historyEvents: historyEvents.slice(-MAX_HISTORY_EVENTS),
   };
   if (index >= 0) entries.splice(index, 1);
   entries.unshift(next);
