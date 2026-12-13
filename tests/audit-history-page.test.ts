@@ -29,7 +29,7 @@ describe("separate audit history page", () => {
     expect(historyPage).toContain('src="/audit-history.js');
     expect(historyScript).toContain('"reson8.audit-history.v1"');
     expect(historyScript).not.toContain("reportAccessToken");
-    expect(records).toContain("R8-");
+    expect(records).toContain("a9ad2ecc-02ea-40db-90cc-e943535c956e");
     expect(server).toContain('app.get("/audit-history"');
     expect(server).toContain('servePublicFile("audit-history.html")');
   });
