@@ -122,6 +122,19 @@ describe("email account library API", () => {
 
   });
 
+  it("opens the intake account panel in standard sign-in mode and keeps signup available", async () => {
+    const [auth, intake] = await Promise.all([
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    ]);
+    expect(auth).toContain('let mode="signin"');
+    expect(auth).toContain('setMode("signin")');
+    expect(intake).toContain('data-account-mode="signin" aria-pressed="true"');
+    expect(intake).toContain('data-account-mode="signup" aria-pressed="false"');
+    expect(auth).toContain('displayName.hidden=mode!=="signup"');
+    expect(auth).toContain('window.location.assign("/audit-history")');
+  });
+
   it("offers confirmation resend after a successful signup that requires email verification", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     expect(auth).toContain('mode==="signup"&&payload.user&&(payload.user.identities?.length??0)>0');
