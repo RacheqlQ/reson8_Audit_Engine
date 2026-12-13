@@ -45,7 +45,7 @@ if (!originalHtml.includes('<script src="/audit-history.js')) {
   throw new Error("Audit History page no longer exposes its expected script entrypoint.");
 }
 const previewHtml = originalHtml.replace('<script src="/audit-history.js', seed + '\n<script src="/audit-history.js');
-const selectedPreviewHtml = previewHtml.replace("</body>", '<script>window.addEventListener("load",()=>{document.querySelector(".library-volume")?.click();document.querySelector("#libraryScene")?.style.setProperty("display","none","important");});</script>\n</body>');
+const selectedPreviewHtml = previewHtml.replace("</body>", '<script>window.addEventListener("load",()=>{document.querySelector(".library-volume")?.click();document.querySelector("#libraryScene")?.style.setProperty("display","none","important");window.scrollTo({top:0,behavior:"auto"});});</script>\n</body>');
 const selectedUrlPath = "/audit-history-preview-selected.html";
 
 const mime = {
