@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
+import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
+import { buildNextActionLine, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
 
 describe("A&R report decision quality", () => {
   it("lets the source-returned recording genre override a conflicting unverified sonic genre context", () => {
@@ -66,5 +68,25 @@ describe("A&R report decision quality", () => {
     expect(blocks[3]?.value).toContain("live capability");
     expect(blocks[3]?.value).toContain("deal readiness");
     expect(blocks[3]?.value).not.toMatch(/guaranteed|will achieve|breakout probability:\s*\d/i);
+  });
+
+  it("keeps album conflicts out of the cover recommendation and removes artist-specific fixture copy", () => {
+    const nextStep = buildNextActionLine(philloAuditInput as any);
+    const swot = buildSwotSmartLines(philloAuditInput as any).join(" ");
+    expect(nextStep).not.toContain("Hole-Hearted");
+    expect(swot).not.toContain("Hole-Hearted");
+    expect(swot).toContain("NEXT ACTIONS");
+    expect(swot).toContain("master/composition ownership");
+  });
+
+  it("turns the measured section sequence into an explicit editorial arrangement proposal", () => {
+    const lines = buildSectionArrangementRecommendations(philloAuditInput as any);
+    const proposal = lines.join(" ");
+    expect(proposal).toContain("EDITORIAL PROPOSAL");
+    expect(proposal).toContain("Final Chorus");
+    expect(proposal).toContain("Outro");
+    expect(proposal).toContain("audition");
+    expect(proposal).toContain("original section order");
+    expect(proposal).not.toMatch(/audio has been rearranged|new audio render/i);
   });
 });
