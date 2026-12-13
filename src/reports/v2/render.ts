@@ -2260,9 +2260,10 @@ export function buildVocalActivityCoveragePct(input:AuditReportInput):number|nul
 export function buildProductionArrangementGuidance(input:AuditReportInput):string{
  const assessment=rec(input.assessment),audio=rec(input.sonicDna);
  const raw=str(assessment.productionArrangementGuidance,"").replace(/\s+/g," ").trim();
- const unsupportedTruePeakLimiterAdvice=/true[- ]peak[\s\S]*?\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]*?\b(?:limiting|limiter)\b/i.test(raw);
- const sanitizedRaw=raw
-  .replace(/[^.!?]*true[- ]peak[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[^.!?]*\b(?:limiting|limiter)\b[^.!?]*[.!?]?/gi,"");
+ const unsupportedTruePeakLimiterAdvice=/true[- ]peak/i.test(raw)&&/(?:reduce|lower|decrease)/i.test(raw)&&/limit/i.test(raw);
+ const sanitizedRaw=unsupportedTruePeakLimiterAdvice
+  ?raw.replace(/[^.!?]*(?:true[- ]peak|limit)[^.!?]*[.!?]?/gi,"")
+  :raw;
  const sentences=sanitizedRaw.match(/[^.!?]+[.!?]?/g)??[sanitizedRaw];
  const unsupportedLoudnessInference=sentences.some(sentence=>
   /(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
