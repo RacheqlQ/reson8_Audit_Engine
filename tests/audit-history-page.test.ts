@@ -67,6 +67,8 @@ describe("separate audit history page", () => {
     expect(script).toContain('"/v1/account/audits"');
     expect(script).toContain('tier === "sample" ? "/reports/sample" : "/reports/full"');
     expect(script).toContain("window.open");
+    expect(script).toContain('book.tabIndex = active ? 0 : -1');
+    expect(html).toContain('.library-volume:not(.is-active)');
   });
 
   it("uses the production confirmation callback and supports resend and password recovery", async () => {
