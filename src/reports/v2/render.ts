@@ -2272,7 +2272,7 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
  const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference;
  if(!unsupported)return readerFacingCopy(raw||"Review the approved master on full-range monitoring; no mastering-quality verdict is inferred from signal measurements alone.");
  const retained=sentences.filter(sentence=>
-  !(/(?:integrated loudness|LUFS|loudness range|\\bLRA\\b|dynamic range)/i.test(sentence)&&
+  !(/(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
     /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence))
  ).join(" ").trim();
  const loudness=finite(audio.loudnessLufs)?"Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS":"Integrated loudness";
@@ -2280,7 +2280,7 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
  const correction=loudness+range+" describes programme loudness and variation over time; these measurements do not establish frequency balance or compression settings, or certify mastering quality. Assess tonal balance separately through critical listening and reference comparison.";
  const truePeakCorrection=unsupportedTruePeakLimiterAdvice
   ?(finite(audio.truePeakDbfs)
-    ?"The reported true-peak reading is "+signed(Number(audio.truePeakDbfs))+" dBFS; reduce output gain and remeasure against the delivery ceiling. Do not infer a limiter setting from this reading alone."
+    ?"The reported true-peak reading is "+(Number(audio.truePeakDbfs)>0?"+":"")+Number(audio.truePeakDbfs).toFixed(1)+" dBFS; reduce output gain and remeasure against the delivery ceiling. Do not infer a limiter setting from this reading alone."
     :"Compare the true-peak reading with the delivery ceiling; adjust output gain and remeasure rather than reducing limiting by assumption.")
   :"";
  return readerFacingCopy([retained,unsupportedLoudnessInference?correction:"",truePeakCorrection].filter(Boolean).join(" "));
