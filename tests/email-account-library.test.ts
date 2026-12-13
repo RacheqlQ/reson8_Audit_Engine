@@ -116,7 +116,8 @@ describe("email account library API", () => {
     expect(auth).toContain('authRequest("recover?redirect_to="');
     expect(auth).toContain("invalid_credentials");
     expect(intake).toContain('id="accountForgotPassword"');
-    expect(callback).toContain('id="passwordResetForm"');
+    expect(callback).toContain('getElementById("passwordResetForm")');
+    expect(auth).toContain("https://reson8-audit-engine.onrender.com");
 
   });
 
