@@ -13,7 +13,8 @@ function authErrorMessage(payload){
  return payload?.msg||payload?.message||payload?.error_description||payload?.error||"Account request failed.";
 }
 async function authRequest(path,body,token){const cfg=await projectConfig();const headers={"Content-Type":"application/json",apikey:cfg.publishableKey};if(token)headers.Authorization="Bearer "+token;const response=await fetch(cfg.url.replace(/\/$/,"")+"/auth/v1/"+path,{method:"POST",headers,body:JSON.stringify(body)});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(authErrorMessage(payload));return payload;}
-function confirmationRedirect(flow="confirm"){const url=new URL("/auth/callback",window.location.origin);if(flow==="recovery")url.searchParams.set("flow","recovery");return url.toString();}
+const ACCOUNT_APP_ORIGIN="https://reson8-audit-engine.onrender.com";
+function confirmationRedirect(flow="confirm"){const url=new URL("/auth/callback",ACCOUNT_APP_ORIGIN);if(flow==="recovery")url.searchParams.set("flow","recovery");return url.toString();}
 export function persistAccountSession(session){writeSession(session);announce(session);}
 export async function getAccountAccessToken(){
  const session=readSession();if(!session?.access_token)return null;
