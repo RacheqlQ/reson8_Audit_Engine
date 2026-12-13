@@ -1803,7 +1803,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(geometry.overviewHeight).toBe(58);
     expect(geometry.overviewBottom).toBeGreaterThan(42);
     expect(titles[2]).toBe("Track snapshot");
-    expect(titles[3]).toBe("A&R positioning");
+    expect(titles[3]).toBe("Predictive A&R & Regional Micro-Trend Outlook");
     expect(reportV2Render.buildExecutiveSummary(input)).toContain("0:18–0:47");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("0:18–0:47");
     const swotSmart = reportV2Render.buildSwotSmartLines(input).join(" ");

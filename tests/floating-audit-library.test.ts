@@ -1,49 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 
-describe("brain-centred audit history", () => {
-  it("places the glowing Reson8 brain at the centre of a connected audit orbit", async () => {
+describe("floating audit library", () => {
+  it("provides an accessible library scene, detail drawer, and private report controls", async () => {
     const html = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
     expect(html).toContain('id="libraryScene"');
-    expect(html).toContain('id="brainCore"');
-    expect(html).toContain('id="auditOrbit"');
     expect(html).toContain('id="libraryBooks"');
-    expect(html.match(/id="libraryBooks"/g)).toHaveLength(1);
-    expect(html).toContain('id="orbitPrevious"');
-    expect(html).toContain('id="orbitNext"');
     expect(html).toContain('id="auditDetail"');
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('id="auditPrivateKey"');
     expect(html).toContain('id="loadSampleReport"');
     expect(html).toContain('id="loadFullReport"');
     expect(html).toContain('id="detailReportViewer"');
-    expect(html).not.toContain("floating book");
-    expect(html).not.toContain("VOLUME DETAILS");
   });
 
-  it("renders keyboard-operable audit nodes and preserves private report retrieval", async () => {
+  it("renders keyboard-operable books and supports reduced motion", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     const css = await readFile(new URL("../public/ui-effects.css", import.meta.url), "utf8");
     expect(script).toContain('button.type = "button"');
-    expect(script).toContain('data-audit-node');
     expect(script).toContain('aria-expanded');
+    expect(script).toContain('data-book-id');
     expect(script).toContain('loadAuditReport("sample")');
     expect(script).toContain('"x-reson8-report-token": token');
     expect(script).toContain('cache: "no-store"');
     expect(script).toContain("URL.revokeObjectURL");
-    expect(script).toContain("ORBIT_PAGE_SIZE");
-    expect(script).toContain('button.classList.add("audit-node-recent")');
-    expect(css).toContain(".audit-node-recent");
-    expect(script).toContain("entry.trackTitle");
-    expect(script).toContain("artistName: String");
-    expect(script).toContain("orbitPrevious");
-    expect(script).toContain("orbitNext");
-    expect(css).toContain(".audit-node");
-    expect(css).toContain(".library-brain");
+    expect(css).toContain(".library-book");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(css).toContain("@media (max-width:520px)");
-    const reducedMotion = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reducedMotion).not.toContain("transform: none !important");
   });
 
   it("connects intake events to the shared metadata-only history store", async () => {
@@ -55,13 +37,48 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('src="/audit-history.js');
     expect(app).toContain('new CustomEvent("reson8:audit-submitted"');
     expect(app).toContain('new CustomEvent("reson8:audit-status"');
-    expect(app).toContain("trackTitle:payload.trackTitle||payload.title||identity.title");
-    expect(app).toContain("artistName:payload.artistName||payload.artist||identity.artist");
     expect(history).toContain('document.addEventListener("reson8:audit-submitted"');
     expect(history).toContain('document.addEventListener("reson8:audit-status"');
     expect(history).toContain("localStorage.setItem(STORAGE_KEY");
     expect(app).not.toContain("localStorage");
     expect(app).not.toContain("persistAuditHistory");
     expect(history).not.toContain("reportAccessToken");
+  });
+});
+
+
+describe("brain-centred audit history", () => {
+  it("places historical nodes in an accessible orbit around the central Reson8 brain", async () => {
+    const html = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
+    expect(html).toContain('id="brainOrbit"');
+    expect(html).toContain('aria-label="Reson8 intelligence hub"');
+    expect(html).toContain('id="historyOverflow"');
+    expect(html).toContain('aria-label="Additional audit history"');
+    expect(html).toContain("Audit History");
+    expect(html).toContain("connected node");
+    expect(html).not.toContain("floating book");
+  });
+
+  it("renders recent records as selectable neural nodes and keeps older records reachable", async () => {
+    const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(script).toContain('className = "history-node"');
+    expect(script).toContain("dataset.orbitIndex");
+    expect(script).toContain("historyOverflow");
+    expect(script).toContain("MAX_ORBIT_NODES");
+    expect(script).toContain("detailEvent.trackTitle");
+    expect(script).toContain("detailEvent.artistName");
+    expect(script).toContain("history-node-list-progress");
+    expect(script).not.toContain("reportAccessToken");
+    expect(script).not.toMatch(/localStorage\\.(?:setItem|getItem)[^;]*(?:token|privateKey|reportKey)/i);
+  });
+
+  it("provides responsive connected nodes, reduced-motion support and keyboard focus", async () => {
+    const css = await readFile(new URL("../public/audit-history-orbit.css", import.meta.url), "utf8");
+    expect(css).toContain(".brain-network");
+    expect(css).toContain(".history-node");
+    expect(css).toContain(".history-node-list");
+    expect(css).toContain("@media (max-width: 520px)");
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(css).toContain(":focus-visible");
   });
 });

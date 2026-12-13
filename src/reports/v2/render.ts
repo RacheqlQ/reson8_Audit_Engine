@@ -10,6 +10,7 @@ import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommer
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
+import { buildPredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 
@@ -1350,6 +1351,229 @@ function card(page:PDFPage,x:number,top:number,width:number,title:string,body:st
  for(const line of provenance){page.drawText(line,{x:x+pad,y:cy,size:provenanceFont,font:fonts.italic,color:C.muted});cy-=provenanceLine;}
  return height;
 }
+function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number], mapX:number, mapY:number, mapW:number, mapH:number, index:number):void {
+ const sx=mapX+mapW*from[0],sy=mapY+mapH*(1-from[1]);
+ const ex=mapX+mapW*to[0],ey=mapY+mapH*(1-to[1]);
+ const dx=ex-sx,dy=ey-sy;
+ const lift=Math.min(25,Math.max(9,Math.abs(dx)*.13));
+ const direction=(index%2===0?-1:1);
+ const c1:[number,number]=[sx+dx*.32,sy+dy*.32+lift*direction];
+ const c2:[number,number]=[sx+dx*.68,sy+dy*.68+lift*direction];
+ const point=(t:number):[number,number]=>{
+  const u=1-t;
+  return [u*u*u*sx+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*ex,
+   u*u*u*sy+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*ey];
+ };
+ let previous=point(0);
+ for(let step=1;step<=22;step++){
+  const next=point(step/22);
+  page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(58/255,207/255,221/255),thickness:2.2,opacity:.11});
+  page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(75/255,215/255,225/255),thickness:.95,opacity:.32});
+  page.drawLine({start:{x:previous[0],y:previous[1]},end:{x:next[0],y:next[1]},color:rgb(160/255,245/255,244/255),thickness:.42,opacity:.78});
+  if(step%6===0)page.drawCircle({x:next[0],y:next[1],size:.8,color:rgb(198/255,248/255,231/255),opacity:.7});
+  previous=next;
+ }
+}
+function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
+ const bottom=top-height;
+ const predicted=visuals.filter(v=>v.kind==="PREDICTED_CULTURAL_FIT");
+ const observed=visuals.filter(v=>v.kind==="OBSERVED"||!v.kind);
+ page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.gold,borderWidth:.7});
+ page.drawText("GLOBAL CULTURAL-FIT ATLAS",{x:x+12,y:top-16,size:7.2,font:fonts.bold,color:C.white});
+ page.drawText("COUNTRY-LEVEL RESEARCH · PREDICTIONS DISTINCT FROM OBSERVED ACTIVITY",{x:x+12,y:top-27,size:4.55,font:fonts.bold,color:C.gold});
+ const mapX=x+9,mapY=bottom+34,mapW=width-18,mapH=height-70;
+ const ocean=rgb(8/255,24/255,39/255),land=rgb(37/255,76/255,91/255),grid=rgb(24/255,53/255,68/255);
+ page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:ocean,borderColor:rgb(.22,.39,.47),borderWidth:.45});
+ for(let i=1;i<8;i++){
+  const gx=mapX+mapW*i/8,gy=mapY+mapH*i/6;
+  page.drawLine({start:{x:gx,y:mapY+2},end:{x:gx,y:mapY+mapH-2},color:grid,thickness:.28,opacity:.55});
+  if(i<6)page.drawLine({start:{x:mapX+2,y:gy},end:{x:mapX+mapW-2,y:gy},color:grid,thickness:.28,opacity:.55});
+ }
+ // Dotted polygon silhouettes: geographic orientation only; pins are country-level hypotheses.
+ const continents:number[][][]=[
+  [[.04,.25],[.07,.13],[.15,.08],[.23,.12],[.27,.20],[.24,.29],[.20,.34],[.18,.43],[.13,.46],[.10,.38],[.06,.34]],
+  [[.23,.47],[.29,.48],[.33,.58],[.32,.70],[.29,.82],[.26,.91],[.23,.84],[.22,.70],[.20,.58]],
+  [[.43,.24],[.47,.17],[.54,.16],[.59,.22],[.57,.29],[.53,.33],[.51,.41],[.47,.40],[.45,.32]],
+  [[.46,.44],[.52,.42],[.58,.47],[.61,.58],[.59,.73],[.55,.88],[.51,.91],[.49,.79],[.46,.68],[.44,.55]],
+  [[.57,.22],[.64,.16],[.73,.17],[.81,.22],[.88,.28],[.91,.37],[.87,.44],[.80,.42],[.76,.49],[.69,.45],[.64,.37],[.59,.34]],
+  [[.75,.52],[.82,.51],[.88,.57],[.91,.67],[.88,.75],[.83,.72],[.79,.64]],
+  [[.88,.82],[.94,.80],[.97,.85],[.95,.91],[.90,.90]]
+ ];
+ const inside=(px:number,py:number,poly:number[][]):boolean=>{
+  let hit=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+   const a=poly[i]!,b=poly[j]!;
+   if(((a[1]>py)!==(b[1]>py))&&(px<(b[0]-a[0])*(py-a[1])/(b[1]-a[1])+a[0]))hit=!hit;
+  }
+  return hit;
+ };
+ for(let gx=.025;gx<.98;gx+=.018)for(let gy=.08;gy<.96;gy+=.028){
+  if(continents.some(poly=>inside(gx,gy,poly))){
+   page.drawCircle({x:mapX+mapW*gx,y:mapY+mapH*(1-gy),size:.48,color:land,opacity:.72});
+  }
+ }
+ const cityAnchorPositions:Record<string,[number,number]> = {
+  "Lagos":[.495,.625],"Accra":[.465,.605],"Dar es Salaam":[.642,.715],
+  "Johannesburg":[.53,.82],"Pretoria":[.59,.80],"London":[.515,.285],"New York":[.17,.335]
+ };
+ const positions:Record<string,[number,number,string]> = {
+  "Nigeria":[.49,.57,"NIGERIA"],"Nigeria and relevant West African / diaspora contexts":[.49,.57,"NIGERIA"],"Western Nigeria":[.49,.57,"W. NIGERIA"],
+  "Ghana":[.46,.59,"GHANA"],"Senegal":[.42,.52,"SENEGAL"],"Côte d’Ivoire":[.45,.61,"CÔTE D’IVOIRE"],
+  "Côte d’Ivoire and relevant Ivorian diaspora contexts":[.45,.61,"CÔTE D’IVOIRE"],"Ghana and neighbouring West African markets":[.46,.57,"WEST AFRICA"],
+  "West Africa":[.46,.57,"WEST AFRICA"],"South Africa":[.56,.84,"SOUTH AFRICA"],"Kenya":[.63,.64,"KENYA"],"Tanzania":[.64,.70,"TANZANIA"],
+  "East Africa":[.64,.66,"EAST AFRICA"],"Uganda":[.62,.63,"UGANDA"],"DR Congo":[.56,.65,"DR CONGO"],
+  "Democratic Republic of the Congo and Central African diaspora contexts":[.56,.65,"DR CONGO"],"Cameroon":[.53,.61,"CAMEROON"],
+  "Zimbabwe":[.58,.78,"ZIMBABWE"],"North Africa":[.54,.40,"N. AFRICA"],"North Africa, with particular attention to Algeria":[.54,.40,"ALGERIA"],
+  "United Kingdom":[.51,.29,"UNITED KINGDOM"],"UK":[.51,.29,"UK"],"Europe":[.55,.30,"EUROPE"],
+  "North America":[.17,.34,"N. AMERICA"],"United States":[.17,.34,"UNITED STATES"],"Latin America":[.29,.65,"LATIN AMERICA"],
+  "Latin America and the Spanish-speaking Caribbean":[.29,.65,"LATIN AMERICA"],"Caribbean":[.31,.50,"CARIBBEAN"],
+  "MENA":[.61,.43,"MENA"],"South Asia":[.72,.52,"S. ASIA"],"East Asia":[.84,.42,"E. ASIA"],
+  "South Korea, with wider East Asian and global K-pop discovery contexts":[.84,.42,"S. KOREA"],
+  "Southeast Asia":[.81,.61,"SE ASIA"],"Australia & Pacific":[.91,.82,"AUSTRALIA"],
+  "Cross-Regional":[.50,.15,"CROSS-REGIONAL"]
+ };
+ const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3)];
+ const mapped=shown.flatMap(item=>{
+  const match=positions[item.territory];
+  if(!match)return [];
+  const cityPoint=item.cityPoint??(item.city?cityAnchorPositions[item.city]:undefined);
+  const point=cityPoint??[match[0],match[1]];
+  return [{item,territoryPoint:[match[0],match[1]] as [number,number],point:point as [number,number],label:item.city&&cityPoint?item.city.toUpperCase():match[2]}];
+ });
+ // Build a quiet, curved network between proposed markets before drawing the luminous country nodes.
+ const proposed=mapped.filter(entry=>entry.item.kind==="PREDICTED_CULTURAL_FIT");
+ if(proposed.length>1){
+  const root=proposed[0]!;
+  proposed.slice(1).forEach((entry,index)=>drawCulturalArc(page,root.point,entry.point,mapX,mapY,mapW,mapH,index));
+  if(proposed.length>2)proposed.slice(1,-1).forEach((entry,index)=>{
+   if(index%2===0)drawCulturalArc(page,entry.point,proposed[index+2]!.point,mapX,mapY,mapW,mapH,index+1);
+  });
+ }
+ // Place labels with collision checks; compact fallbacks preserve clean typography at print size.
+ const occupied:Array<{x:number;y:number;w:number;h:number}>=[];
+ const offsets:[[number,number],[number,number],[number,number],[number,number],[number,number],[number,number],[number,number],[number,number]]=[
+  [7,7],[-7,7],[7,-10],[-7,-10],[0,12],[0,-15],[11,0],[-11,0]
+ ];
+ for(const entry of mapped){
+  const {item,point,territoryPoint,label}=entry;
+  const pxv=mapX+mapW*point[0],pyv=mapY+mapH*(1-point[1]);
+  const isPrediction=item.kind==="PREDICTED_CULTURAL_FIT";
+  const isCityAnchor=Boolean(item.city&&(item.cityPoint||cityAnchorPositions[item.city]));
+  if(isCityAnchor){
+   const tx=mapX+mapW*territoryPoint[0],ty=mapY+mapH*(1-territoryPoint[1]);
+   page.drawLine({start:{x:tx,y:ty},end:{x:pxv,y:pyv},color:rgb(91/255,202/255,210/255),thickness:.55,opacity:.32});
+   page.drawCircle({x:pxv,y:pyv,size:6.8,color:rgb(53/255,207/255,218/255),opacity:.08});
+  }
+  if(isPrediction){
+   for(const [radius,opacity] of [[isCityAnchor?8.5:11,isCityAnchor?.06:.045],[isCityAnchor?6:8,isCityAnchor?.10:.075],[isCityAnchor?4.3:5.5,isCityAnchor?.18:.12]] as const)
+    page.drawCircle({x:pxv,y:pyv,size:radius,color:rgb(53/255,207/255,218/255),opacity});
+   page.drawCircle({x:pxv,y:pyv,size:isCityAnchor?2.7:3.15,color:rgb(72/255,218/255,223/255),borderColor:C.white,borderWidth:.55});
+   page.drawCircle({x:pxv,y:pyv,size:1.15,color:rgb(255/255,227/255,157/255)});
+  }else{
+   page.drawCircle({x:pxv,y:pyv,size:7.5,color:C.teal,opacity:.12});
+   page.drawRectangle({x:pxv-2.5,y:pyv-2.5,width:5,height:5,color:C.teal,borderColor:C.white,borderWidth:.6});
+  }
+  const labelW=Math.min(57,fonts.bold.widthOfTextAtSize(label,4.35)+5),labelH=8;
+  let chosen:{x:number;y:number;w:number;h:number}|null=null;
+  for(const [ox,oy] of offsets){
+   const anchorX=ox<0?pxv+ox-labelW:pxv+ox;
+   const anchorY=pyv+oy;
+   const candidate={x:Math.max(mapX+2,Math.min(mapX+mapW-labelW-2,anchorX)),y:Math.max(mapY+2,Math.min(mapY+mapH-labelH-2,anchorY)),w:labelW,h:labelH};
+   if(occupied.every(box=>candidate.x+candidate.w+2<box.x||box.x+box.w+2<candidate.x||candidate.y+candidate.h+1<box.y||box.y+box.h+1<candidate.y)){chosen=candidate;break;}
+  }
+  if(!chosen)chosen={x:Math.max(mapX+2,Math.min(mapX+mapW-labelW-2,pxv+7)),y:Math.max(mapY+2,Math.min(mapY+mapH-labelH-2,pyv-13)),w:labelW,h:labelH};
+  occupied.push(chosen);
+  page.drawRectangle({x:chosen.x,y:chosen.y,width:chosen.w,height:chosen.h,color:ocean,opacity:.88});
+  page.drawText(label,{x:chosen.x+2.5,y:chosen.y+2.05,size:4.35,font:fonts.bold,color:isPrediction?rgb(185/255,244/255,241/255):rgb(156/255,232/255,197/255)});
+ }
+ if(!mapped.length){
+  // Keep the atlas useful when a track has no explicit genre/language context:
+  // show broad editorial research coverage, never guessed country demand.
+  const coverage:[string,[number,number]][]=[
+   ["WEST AFRICA",[.46,.57]],["SOUTHERN AFRICA",[.56,.84]],["EAST AFRICA",[.64,.66]],
+   ["NORTH AFRICA",[.54,.40]],["EUROPE",[.55,.30]],["LATIN AMERICA",[.29,.65]]
+  ];
+  const root=coverage[0]!;
+  coverage.slice(1).forEach((entry,index)=>drawCulturalArc(page,root[1],entry[1],mapX,mapY,mapW,mapH,index));
+  const labelOffsets:[[number,number],[number,number],[number,number],[number,number],[number,number],[number,number]]=[
+   [7,7],[-7,7],[7,-10],[-7,-10],[0,12],[0,-15]
+  ];
+  coverage.forEach(([label,point],index)=>{
+   const pxv=mapX+mapW*point[0],pyv=mapY+mapH*(1-point[1]);
+   page.drawCircle({x:pxv,y:pyv,size:12,color:rgb(218/255,177/255,94/255),opacity:.045});
+   page.drawCircle({x:pxv,y:pyv,size:8,color:rgb(218/255,177/255,94/255),opacity:.10});
+   page.drawCircle({x:pxv,y:pyv,size:3.0,color:rgb(232/255,196/255,119/255),borderColor:C.white,borderWidth:.45});
+   const [ox,oy]=labelOffsets[index]!;
+   const labelW=Math.min(58,fonts.bold.widthOfTextAtSize(label,4.15)+5);
+   const lx=Math.max(mapX+2,Math.min(mapX+mapW-labelW-2,pxv+(ox<0?ox-labelW:ox)));
+   const ly=Math.max(mapY+2,Math.min(mapY+mapH-8,pyv+oy));
+   page.drawRectangle({x:lx,y:ly,width:labelW,height:8,color:ocean,opacity:.9});
+   page.drawText(label,{x:lx+2.5,y:ly+2.05,size:4.15,font:fonts.bold,color:rgb(242/255,215/255,158/255)});
+  });
+ }
+ if(mapped.length){
+  page.drawCircle({x:x+17,y:bottom+17,size:3.1,color:rgb(72/255,218/255,223/255)});
+  page.drawText("Proposed cultural fit",{x:x+24,y:bottom+15,size:4.7,font:fonts.regular,color:C.white});
+  page.drawRectangle({x:x+126,y:bottom+14,width:6,height:6,color:C.teal});
+  page.drawText("Observed activity",{x:x+136,y:bottom+15,size:4.7,font:fonts.regular,color:C.white});
+  page.drawText(String(predicted.length)+" proposed  ·  "+String(observed.length)+" observed  ·  schematic geography · city anchors shown only with city-level sources",{x:x+12,y:bottom+5,size:4.05,font:fonts.italic,color:rgb(.68,.77,.8)});
+ }else{
+  page.drawCircle({x:x+17,y:bottom+17,size:3.1,color:rgb(232/255,196/255,119/255)});
+  page.drawText("Research coverage only",{x:x+24,y:bottom+15,size:4.7,font:fonts.regular,color:C.white});
+  page.drawText("No track-specific country fit inferred · no demand or audience claim",{x:x+12,y:bottom+5,size:4.05,font:fonts.italic,color:rgb(.78,.82,.82)});
+ }
+}
+function drawRegionalTelemetryPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
+ const bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:top-3,width,height:3,color:C.teal});
+ page.drawText("MARKET TELEMETRY",{x:x+11,y:top-17,size:7,font:fonts.bold,color:C.teal});
+ const rows=visuals.filter(item=>item.kind!=="PREDICTED_CULTURAL_FIT").slice(0,6);
+ if(!rows.length){
+  drawWrapped(page,"Awaiting streams, listeners, saves per listener, completion / skip, playlist additions, Shazam and creator-adoption observations.",x+11,top-35,width-22,fonts.regular,6.2,C.ink,8);
+  page.drawText("VELOCITY: UNSCORED",{x:x+11,y:bottom+12,size:6,font:fonts.bold,color:C.amber});
+  return;
+ }
+ let y=top-34;
+ for(const item of rows){
+  const title=item.territory+(item.city?" / "+item.city:"")+" · "+item.metric.replace(/_/g," ");
+  page.drawText(normalizePdfText(title.slice(0,56)),{x:x+11,y,size:5.5,font:fonts.bold,color:C.ink});
+  y-=9;
+  if(item.status==="OBSERVED"&&item.growthRate!==null&&item.acceleration!==null){
+   const label="Growth "+(item.growthRate*100).toFixed(1)+"%  ·  acceleration "+(item.acceleration*100).toFixed(1)+" pp";
+   page.drawText(normalizePdfText(label),{x:x+11,y,size:5.1,font:fonts.regular,color:C.teal});
+  }else{
+   const share=item.concentrationShare===null?"":"  ·  snapshot share "+(item.concentrationShare*100).toFixed(1)+"%";
+   page.drawText(normalizePdfText("Velocity unscored · "+item.observationCount+" observation(s)"+share),{x:x+11,y,size:5.1,font:fonts.regular,color:C.amber});
+  }
+  y-=12;
+  if(y<bottom+24)break;
+ }
+ page.drawText("No forecast or audience size is inferred from sonic fit.",{x:x+11,y:bottom+10,size:4.7,font:fonts.italic,color:C.muted});
+}
+function drawOutlookTile(page:PDFPage, block:Block, x:number, top:number, width:number, height:number, fonts:Fonts, accent:typeof C.teal):void {
+ const bottom=top-height;
+ page.drawRectangle({x,y:bottom,width,height,color:C.white,borderColor:C.line,borderWidth:.65});
+ page.drawRectangle({x,y:top-3,width,height:3,color:accent});
+ page.drawText(normalizePdfText(block.label.toUpperCase()),{x:x+9,y:top-15,size:5.7,font:fonts.bold,color:accent});
+ const body=normalizePdfText(block.value).split(/\r?\n/);
+ let y=top-27;
+ const maxLines=21;
+ let rendered=0;
+ for(const paragraph of body){
+  const lines=wrap(paragraph,fonts.regular,5.35,width-18);
+  for(const line of lines){
+   if(rendered>=maxLines||y<bottom+20)break;
+   page.drawText(line,{x:x+9,y,size:5.35,font:fonts.regular,color:C.ink});
+   y-=6.5;rendered++;
+  }
+  if(rendered>=maxLines||y<bottom+20)break;
+ }
+ if(block.provenance&&y>bottom+12){
+  const provenance=wrap(block.provenance,fonts.italic,4.6,width-18).slice(0,2);
+  provenance.forEach(line=>{if(y>bottom+6){page.drawText(line,{x:x+9,y,size:4.6,font:fonts.italic,color:C.muted});y-=5.5;}});
+ }
+}
 function drawFooter(page:PDFPage,title:string,auditId:string,n:number,total:number,fonts:Fonts){
  page.drawLine({start:{x:M,y:42},end:{x:W-M,y:42},color:C.line,thickness:.7});
  page.drawText("BLACKBEARD ENTERTAINMENT  |  RESON8 A&R AUDIT",{x:M,y:27,size:6.5,font:fonts.bold,color:C.ink});
@@ -2358,7 +2582,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
    ...(data.energySeries?["ENERGY SERIES — "+(data.energySeriesPointCount??data.energySeries.length)+" timestamped source points; chart preserves extrema using "+data.energySeries.length+" plotted points."]:[]),
    ...(data.sonicAxes?["SONIC DNA AXES — "+Object.entries(data.sonicAxes).map(([name,axis])=>name+" "+axis.value+"/100"+(axis.note?" ("+axis.note+")":"")).join("; ")]:[])
   ]},
-  {title:"A&R positioning",blocks:[],lines:[...buildMandatoryArAnswerLines(input)]},
+  {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:[...buildPredictiveOutlookBlocks(input),{label:"A&R DECISION CONTEXT",value:buildMandatoryArAnswerLines(input).join("\n"),provenance:"STRATEGIC RECOMMENDATION · grounded in the existing assessment"}]},
   {title:"Strengths, risks and actions",blocks:[],lines:[
    ...(()=>{const lines=buildSwotSmartLines(input).filter(line=>!/^Days\s+\d+/i.test(line));return lines.length?lines:["No supported A&R strengths or risks were supplied; complete a human listening review before external presentation."];})()
   ]},
@@ -3400,6 +3624,23 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     page.drawText(String(i+2).padStart(2,"0"),{x,y,size:6.8,font:fonts.bold,color:C.gold});
     drawWrapped(page,p.title,x+28,y,205,fonts.regular,6.6,C.ink,7.4);
    });
+  }else if(spec.kind==="predictive-outlook"){
+   const top=H-92,gap=9,half=(W-2*M-gap)/2;
+   const regional=spec.blocks.find(block=>block.label==="REGIONAL MARKET INTELLIGENCE");
+   const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}|undefined)?.marketVisuals??[];
+   const panelHeight=214;
+   drawRegionalMarketPanel(page,visuals,M,top,half,panelHeight,fonts);
+   drawRegionalTelemetryPanel(page,visuals,M+half+gap,top,half,panelHeight,fonts);
+   const tiles=spec.blocks.filter(block=>block!==regional);
+   const tileTop=top-panelHeight-gap,tileHeight=204;
+   tiles.slice(0,4).forEach((block,index)=>{
+    const column=index%2,row=Math.floor(index/2);
+    const x=M+column*(half+gap),yTop=tileTop-row*(tileHeight+gap);
+    drawOutlookTile(page,block,x,yTop,half,tileHeight,fonts,index===0||index===3?C.gold:C.teal);
+   });
+   const bottom=tileTop-2*(tileHeight+gap)+gap;
+   if(bottom<55)throw new Error("Regional market dashboard exceeds the existing report page allocation.");
+   chartCursor=bottom-8;
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
