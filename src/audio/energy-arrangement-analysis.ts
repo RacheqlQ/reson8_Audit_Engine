@@ -300,17 +300,21 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
   return merged;
 }
 
-/** A Pre-Chorus is only labelled as such when it leads directly into a Chorus. */
-/** A final chorus is only defensible when the recording contains an earlier chorus occurrence. */
+/** A final chorus is only defensible when it repeats an earlier chorus at the end of the recording. */
 export function promoteFinalChorusOnlyWhenRepeated<T extends { role: string }>(sections: T[]): T[] {
   const chorusIndexes = sections.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
   if (chorusIndexes.length < 2) return sections;
-  const finalChorusIndex = chorusIndexes.filter(index => index >= sections.length - 3).at(-1);
+  const finalChorusIndex = chorusIndexes.at(-1);
   if (finalChorusIndex === undefined) return sections;
+  const terminal = finalChorusIndex === sections.length - 1 ||
+    (finalChorusIndex === sections.length - 2 && /^(?:Outro|Ending|Coda)$/i.test(sections.at(-1)?.role ?? ""));
+  if (!terminal) return sections;
   return sections.map((section, index) => index === finalChorusIndex
     ? { ...section, role: "Final Chorus" } as T
     : section);
 }
+
+/** A Pre-Chorus is only labelled as such when it leads directly into a Chorus. */
 
 export function normalizePreChorusSequence<T extends { role: string; confidence: number }>(sections: T[]): T[] {
   return sections.map((section, index) => {
