@@ -21,6 +21,44 @@ describe("email account library API", () => {
     vi.unstubAllEnvs();
   });
 
+  it("creates the signed-in user's profile through their own Supabase session", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    const userId = "11111111-1111-4111-8111-111111111111";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: userId, email: "artist@example.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/profiles?on_conflict=id")) {
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer valid-account-session");
+        expect(new Headers(init?.headers).get("apikey")).toBe("sb_publishable_public-example");
+        expect(JSON.parse(String(init?.body))).toMatchObject({ id: userId, display_name: "Artist One" });
+        expect(new Headers(init?.headers).get("prefer")).toContain("resolution=merge-duplicates");
+        return new Response(JSON.stringify([{ id: userId, display_name: "Artist One" }]), { status: 201 });
+      }
+      throw new Error("Unexpected request: " + url);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    const app = buildServer({ createJobDependencies: () => { throw new Error("not used"); }, getAuditStatus: async () => ({}) } as any);
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/account/profile",
+        headers: { authorization: "Bearer valid-account-session" },
+        payload: { displayName: "Artist One" },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ profile: { id: userId, display_name: "Artist One" } });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      await app.close();
+      globalThis.fetch = originalFetch;
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("returns only the authenticated user's owned audits", async () => {
     vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
