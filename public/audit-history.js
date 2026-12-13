@@ -342,6 +342,18 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && els.overlay?.classList.contains("is-open")) closeReport();
 });
 
+function persistAuditHistoryEntry(entry) {
+  if (!entry?.jobId) return;
+  try {
+    const entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const safeEntries = Array.isArray(entries) ? entries : [];
+    const index = safeEntries.findIndex((item) => item?.jobId === entry.jobId);
+    if (index >= 0) safeEntries[index] = { ...safeEntries[index], ...entry };
+    else safeEntries.unshift(entry);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(safeEntries.slice(0, 100)));
+  } catch { /* History remains usable in memory when storage is unavailable. */ }
+}
+
 document.addEventListener("reson8:audit-status", (event) => {
   const detail = event.detail || {};
   if (!detail.jobId) return;
@@ -371,6 +383,12 @@ document.addEventListener("reson8:audit-submitted", (event) => {
     artist: "Artist not supplied",
     date: d.submittedAt || new Date().toISOString(),
     status: "processing", kind: "audit", local: true,
+  });
+  persistAuditHistoryEntry({
+    jobId: d.jobId,
+    displayName: String(d.displayName || "Untitled audit"),
+    status: "queued",
+    submittedAt: d.submittedAt || new Date().toISOString(),
   });
   applyFilter("all", "All audits");
 });
