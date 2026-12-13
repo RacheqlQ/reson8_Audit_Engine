@@ -317,32 +317,32 @@ function recommendationsBlock(
   const evidence = record(input.evidence);
   const assessment = record(input.assessment);
   const audio = record(input.sonicDna);
-  const positioning = record(assessment.aAndRPositioning);
-  const promotion = record(assessment.promotionPlan ?? assessment.releaseStrategy);
+  const fixture = evidence.fixture === true;
+  const promotion = fixture ? {} : record(assessment.promotionPlan ?? assessment.releaseStrategy);
   const sourceGenre = clean(evidence.genre) || clean(record(audio.genreClassification).primaryGenre);
-  const creativeIdentity = clean(assessment.creativeIdentity);
-  const strengths = array(assessment.strengths).map(clean)
+  const creativeIdentity = fixture ? "" : clean(assessment.creativeIdentity);
+  const strengths = (fixture ? [] : array(assessment.strengths)).map(clean)
     .filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
-  const risks = array(assessment.risks).map(clean)
+  const risks = (fixture ? [] : array(assessment.risks)).map(clean)
     .filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
   const playlistCategories = array(promotion.playlistCategories).map(clean).filter(Boolean).slice(0, 4);
   const pitchingAngles = array(promotion.pitchingAngles).map(clean)
     .filter(value => value && !/fixture|synthetic test/i.test(value)).slice(0, 2);
   const contentIdeas = array(promotion.contentIdeas).map(clean)
     .filter(value => value && !/fixture|synthetic test/i.test(value)).slice(0, 3);
-  const career = record(evidence.artistDevelopmentContext ?? assessment.artistDevelopmentContext);
+  const career = fixture ? {} : record(evidence.artistDevelopmentContext ?? assessment.artistDevelopmentContext);
   const artistGoals = array(career.artistGoals ?? career.goals ?? evidence.artistGoals).map(clean).filter(Boolean).slice(0, 3);
   const careerStage = clean(career.careerStage ?? evidence.careerStage);
   const repertoire = array(career.repertoire ?? evidence.repertoire)
     .map(value => typeof value === "string" ? value.trim() : clean(record(value).title ?? record(value).description))
     .filter(Boolean).slice(0, 3);
-  const partner = record(assessment.labelPartnerFit);
+  const partner = fixture ? {} : record(assessment.labelPartnerFit);
   const partnerCriteria = array(partner.criteriaToDemonstrate).map(clean).filter(Boolean).slice(0, 2);
   const lines: string[] = [];
 
   lines.push("A&R CREATIVE READ: " + (creativeIdentity
     ? creativeIdentity
-    : "A track-specific creative proposition has not been supplied. Complete a human listening review before writing a public-facing artist or repertoire story."));
+    : "A track-specific creative proposition and artist story have not been supplied. A single recording is not enough to establish a repeatable artist identity; complete a human listening review and catalogue review first."));
   if (sourceGenre) {
     lines.push("RECORDING LANE: Start with the source-returned " + sourceGenre + " recording descriptor. Keep adjacent-lane language as a listening hypothesis until the wider catalogue supports it.");
   } else {
