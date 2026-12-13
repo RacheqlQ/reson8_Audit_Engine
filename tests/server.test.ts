@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
 const ACCESS_TOKEN = "a".repeat(64);
+const originalFetch = globalThis.fetch;
 const store = {
   verifyAuditAccessToken: async (jobId: string, token: string) => jobId === "job-1" && token === ACCESS_TOKEN,
   createJobDependencies: () => { throw new Error("not used"); },
@@ -51,16 +52,20 @@ describe("anonymous capability API surface", () => {
       return { bytes: new Uint8Array([37, 80, 68, 70, 45]), contentType: "application/pdf", filename: "report.pdf" };
     });
     const app = buildServer({ ...store, getAuditReport } as any);
-    const response = await app.inject({
-      method: "GET",
-      url: "/v1/audits/job-1/reports/sample",
-      headers: { authorization: "Bearer valid-account-session" },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.headers["content-type"]).toContain("application/pdf");
-    expect(getAuditReport).toHaveBeenCalledWith("job-1", "sample", "11111111-1111-4111-8111-111111111111");
-    await app.close();
-    vi.unstubAllEnvs();
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/audits/job-1/reports/sample",
+        headers: { authorization: "Bearer valid-account-session" },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toContain("application/pdf");
+      expect(getAuditReport).toHaveBeenCalledWith("job-1", "sample", "11111111-1111-4111-8111-111111111111");
+    } finally {
+      await app.close();
+      globalThis.fetch = originalFetch;
+      vi.unstubAllEnvs();
+    }
   });
 
   it("returns the exact same 404 response for each private report denial reason", async () => {
