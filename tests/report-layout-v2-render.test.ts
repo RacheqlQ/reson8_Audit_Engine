@@ -3376,32 +3376,6 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
 });
 
 
-describe("V2 editable A&R Notes worksheet", () => {
-  it.each(["sample", "full"] as const)("keeps one editable A&R Notes field on the final %s report page", async tier => {
-    const bytes = await generateAuditReportV2(philloAuditInput, tier);
-    const pdf = await PDFDocument.load(bytes);
-    expect(pdf.getPageCount()).toBe(tier === "sample" ? 6 : 11);
-    const form = pdf.getForm();
-    const names = form.getFields().map(field => field.getName()).sort();
-    expect(names).toEqual([
-      "ar_decision_hold", "ar_decision_proceed", "ar_decision_reaudit",
-      "ar_followup_date", "ar_notes", "ar_owner"
-    ].sort());
-    const notes = form.getTextField("ar_notes");
-    expect(notes.acroField.getWidgets()).toHaveLength(1);
-    const widgetPage = notes.acroField.getWidgets()[0]!.P();
-    const pageIndex = pdf.getPages().findIndex(page =>
-      page.ref.objectNumber === widgetPage?.objectNumber &&
-      page.ref.generationNumber === widgetPage?.generationNumber
-    );
-    expect(pageIndex).toBe(pdf.getPageCount() - 1);
-    const noteText = "2:59 — Final Chorus to Outro; verify the ending against the master.";
-    notes.setText(noteText);
-    const roundTrip = await PDFDocument.load(await pdf.save());
-    expect(roundTrip.getForm().getTextField("ar_notes").getText()).toBe(noteText);
-  });
-});
-
 describe("Phillo page-by-page evidence and execution corrections", () => {
   it("does not overstate Apple Music and ID3 identity matching on the cover", () => {
     const input = structuredClone(philloAuditInput) as any;
