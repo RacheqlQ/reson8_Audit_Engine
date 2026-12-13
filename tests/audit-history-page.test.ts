@@ -54,6 +54,35 @@ describe("separate audit history page", () => {
     expect(policies[2]).toContain("operator verification");
     expect(policies[3]).toContain("A fixed deletion deadline has not yet been established");
   });
+  it("loads the orbital scene and authenticated report library with usable PDF actions", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('src="/brain-scene.js');
+    expect(html).toContain('id="openSampleReport"');
+    expect(html).toContain('id="openFullReport"');
+    expect(script).toContain('from "./account-auth.js');
+    expect(script).toContain('"/v1/account/audits"');
+    expect(script).toContain('/reports/sample');
+    expect(script).toContain('/reports/full');
+    expect(script).toContain("window.open");
+  });
+
+  it("uses the production confirmation callback and supports resend and password recovery", async () => {
+    const [auth, server] = await Promise.all([
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+      readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
+    ]);
+    const callback = await readFile(new URL("../public/auth-callback.html", import.meta.url), "utf8");
+    expect(auth).toContain("redirect_to=");
+    expect(auth).toContain("/resend?");
+    expect(auth).toContain("/recover?");
+    expect(auth).toContain("auth-callback");
+    expect(callback).toContain("/account-auth.js");
+    expect(server).toContain('app.get("/auth/callback"');
+  });
+
   it("keeps the Audit History heading directly below the compact mobile navigation", async () => {
     const effects = await readFile(new URL("../public/ui-effects.css", import.meta.url), "utf8");
     expect(effects).toContain(".library-page .app-shell {\n    grid-template-rows: max-content auto;\n    align-content: start;\n    min-height: 0;\n  }");
