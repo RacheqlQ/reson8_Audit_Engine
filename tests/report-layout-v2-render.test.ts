@@ -250,13 +250,13 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
   it("distinguishes human-reviewed, provisional and abstained section labels on Page 3", () => {
     expect(buildArrangementSectionStatusLabel({
       status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 0.3,
-    })).toBe("HUMAN REVIEWED");
+    })).toBe("HUMAN REVIEW");
     expect(buildArrangementSectionStatusLabel({
       status: "PROVISIONAL", confidence: 0.72,
-    })).toBe("PROVISIONAL · 72%");
+    })).toBe("PROV 72%");
     expect(buildArrangementSectionStatusLabel({
       status: "ABSTAINED", abstained: true, confidence: 0.25,
-    })).toBe("ROLE UNCLASSIFIED");
+    })).toBe("UNCLASSIFIED");
   });
 
   it("formats vocal interval labels with a stable mm:ss separator", () => {
@@ -420,7 +420,7 @@ describe("Page 3 canonical arrangement evidence", () => {
     const sections = buildPage3ArrangementEvidence(input).sections;
     const vamp = sections.find(section => section.label === "Vamp");
     expect(vamp).toMatchObject({ status: "REVIEW_REQUIRED", localExtensionReviewRequired: true });
-    expect(buildArrangementSectionStatusLabel(vamp)).toBe("LOCAL LABEL · LISTENING REVIEW");
+    expect(buildArrangementSectionStatusLabel(vamp)).toBe("LOCAL REVIEW");
     expect(buildArrangementGuidanceSummary(input)).toMatch(/local song-form term.*listening review/i);
     expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/local song-form term retained for review/i);
   });
