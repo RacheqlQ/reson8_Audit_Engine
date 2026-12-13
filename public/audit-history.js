@@ -320,6 +320,33 @@ async function syncAccountHistory() {
   }
 }
 
+const claimForm = document.querySelector("#claimAuditForm");
+claimForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const jobId = document.querySelector("#claimAuditId")?.value.trim();
+  const accessKey = document.querySelector("#claimAuditKey")?.value.trim();
+  const message = document.querySelector("#claimAuditMessage");
+  const button = claimForm.querySelector('button[type="submit"]');
+  if (!jobId || !accessKey) return;
+  button.disabled = true;
+  if (message) message.textContent = "Verifying the private audit key…";
+  try {
+    const response = await accountFetch("/v1/account/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId, accessKey }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "This audit could not be added.");
+    document.querySelector("#claimAuditKey").value = "";
+    if (message) message.textContent = "Audit added to your account library.";
+    await syncAccountHistory();
+  } catch (error) {
+    if (message) message.textContent = error instanceof Error ? error.message : "Unable to add this audit.";
+  } finally {
+    button.disabled = false;
+  }
+});
 window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });
 render();
 void syncAccountHistory();
