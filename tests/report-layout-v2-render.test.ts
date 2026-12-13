@@ -186,6 +186,36 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus", "Outro"]);
   });
 
+  it("does not relabel Hook or Ostinato as a conventional Chorus or Bridge", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Hook", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Ostinato", startSeconds: 12, endSeconds: 28, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Hook", "Ostinato"]);
+  });
+
+  it("preserves overlapping source boundaries and flags both affected sections for review", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 20, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 18, endSeconds: 32, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [0, 20], [18, 32],
+    ]);
+    expect(sections.map(section => section.boundaryConflict)).toEqual([true, true]);
+    expect(sections.every(section => section.boundaryReviewRequired === true)).toBe(true);
+  });
+
+  it("demotes a Final Chorus label when a non-ending section follows it", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Chorus", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 12, endSeconds: 24, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Outro"]);
+  });
+
   it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
     const sections = normalizeArrangementSections([
       { label: "Verse", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
