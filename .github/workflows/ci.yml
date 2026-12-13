@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/multi-dsp-enrichment, feat/reconciled-3d-report-charts, fix/production-resilience-acceptance-20261118]
+    branches: [main, feat/multi-dsp-enrichment, feat/reconciled-3d-report-charts, fix/production-resilience-acceptance-20261118, fix/report-arrangement-section-labelling]
   pull_request:
-    branches: [main, fix/report-fixture-provenance-date, fix/production-resilience-acceptance-20261118]
+    branches: [main, fix/report-fixture-provenance-date, fix/production-resilience-acceptance-20261118, fix/report-arrangement-section-labelling]
   workflow_dispatch:
 
 permissions:
