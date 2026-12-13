@@ -64,7 +64,7 @@ describe("A&R report decision quality", () => {
       ...input.assessment,
       aAndRPositioning: { primaryLane: "K-pop", adjacentLanes: ["K-pop", "R&B"] },
     };
-    const chart = chartsForSection(input, "Lane constellation")[0] as any;
+    const chart = chartsForSection(input, "Creative identity and A&R positioning")[0] as any;
     expect(chart.rows[0]).toEqual({ label: "Primary research lane", value: "Pop" });
     expect(chart.rows.some((row: any) => row.value === "K-pop")).toBe(false);
     expect(chart.rows.some((row: any) => row.value === "R&B")).toBe(true);
@@ -200,8 +200,8 @@ describe("A&R report decision quality", () => {
     expect(proposal).toContain("Outro");
     expect(proposal).toContain("audition");
     expect(proposal).toContain("original section order");
-    expect(proposal).toContain("Evidence: ");
-    expect(proposal).toContain("ENERGY_FIRST_SECTION_ANALYSIS");
+    expect(proposal).toContain("Basis: ");
+    expect(proposal).not.toMatch(/ENERGY_FIRST_SECTION_ANALYSIS|arrangementAnalysis\.sections|detector confidence/i);
     expect(proposal).not.toMatch(/audio has been rearranged|new audio render/i);
   });
 });
