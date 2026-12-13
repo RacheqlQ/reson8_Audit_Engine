@@ -95,6 +95,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y poppler-utils
 
+      - name: Capture brain-centred Audit History responsive previews
+        if: always()
+        run: npm run render:audit-history-preview
+
       - name: Generate and inspect sample reports
         if: always()
         run: npm run sample-report
@@ -112,4 +116,5 @@ jobs:
             artifacts/*.pdf
             artifacts/*.json
             artifacts/rendered-pages/*.png
+            artifacts/audit-history/*.png
           if-no-files-found: warn
