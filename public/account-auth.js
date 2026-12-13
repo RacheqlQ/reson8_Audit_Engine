@@ -1,13 +1,15 @@
 const SESSION_KEY = "reson8.account.session.v1";
 let projectConfigPromise;
+let refreshPromise;
 function readSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{return null;}}
 function writeSession(session){try{if(session?.access_token&&session?.refresh_token){localStorage.setItem(SESSION_KEY,JSON.stringify({...session,expires_at:Date.now()+Number(session.expires_in||3600)*1000}));}else localStorage.removeItem(SESSION_KEY);}catch{}}
 async function projectConfig(){if(!projectConfigPromise)projectConfigPromise=fetch("/v1/auth/config",{cache:"no-store"}).then(async r=>{const p=await r.json();if(!r.ok)throw new Error(p.message||"Account access is not configured.");return p;});return projectConfigPromise;}
 async function authRequest(path,body,token){const cfg=await projectConfig();const headers={"Content-Type":"application/json",apikey:cfg.publishableKey};if(token)headers.Authorization="Bearer "+token;const response=await fetch(cfg.url.replace(/\/$/,"")+"/auth/v1/"+path,{method:"POST",headers,body:JSON.stringify(body)});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.msg||payload.message||payload.error_description||payload.error||"Account request failed.");return payload;}
 export async function getAccountAccessToken(){
- let session=readSession();if(!session?.access_token)return null;
+ const session=readSession();if(!session?.access_token)return null;
  if(Number(session.expires_at||0)>Date.now()+60000)return session.access_token;
- try{const refreshed=await authRequest("token?grant_type=refresh_token",{refresh_token:session.refresh_token});writeSession(refreshed);return refreshed.access_token||null;}catch{writeSession(null);return null;}
+ if(!refreshPromise)refreshPromise=(async()=>{try{const refreshed=await authRequest("token?grant_type=refresh_token",{refresh_token:session.refresh_token});writeSession(refreshed);return refreshed.access_token||null;}catch{writeSession(null);return null;}})();
+ try{return await refreshPromise;}finally{refreshPromise=null;}
 }
 export async function accountFetch(url,options={}){
  const token=await getAccountAccessToken();if(!token)throw new Error("Your account session has expired. Please sign in again.");
