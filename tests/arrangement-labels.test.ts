@@ -21,7 +21,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Section 2", displayLabel: "Chorus 4" },
       { label: "Section 3", displayLabel: "Verse 9" },
     ]);
-    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 4", "Verse 2"]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Verse 2"]);
   });
 
   it("uses a role-bearing display label when the primary label is only Section", () => {
