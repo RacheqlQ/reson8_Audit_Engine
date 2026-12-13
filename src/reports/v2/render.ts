@@ -3719,7 +3719,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
       gridY-=Math.max(leftHeight,rightHeight)+8;
      }
      const actions=body.find(value=>value.startsWith("NEXT ACTIONS:"));
-     const actionLines=actions?actions.replace(/^NEXT ACTIONS:\\s*/,"").split(/\\s+(?=A\\d+\\s+—\\s*)/).map(value=>value.trim()).filter(Boolean):["Confirm identity, rights and listening evidence before outreach."];
+     const actionLines=actions?actions.replace(/^NEXT ACTIONS:\s*/,"").split(/\s+(?=A\d+\s+—\s*)/).map(value=>value.trim()).filter(Boolean):["Confirm identity, rights and listening evidence before outreach."];
      const actionHeight=card(page,M,gridY,W-2*M,"Next actions",actionLines,fonts,{accent:C.gold,compact:true,bodyFontSize:6.8,bodyLineHeight:8.0,bodyGap:2});
      chartCursor=gridY-actionHeight-12;
     }else{
