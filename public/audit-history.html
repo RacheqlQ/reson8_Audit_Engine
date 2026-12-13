@@ -949,6 +949,8 @@
     .report-open-actions { display:flex; flex-wrap:wrap; gap:8px; }
     .report-open-actions button { min-height:36px; padding:8px 12px; border:1px solid var(--line-strong); background:rgba(16,19,24,.85); color:var(--text); cursor:pointer; }
     .report-open-actions button:disabled { opacity:.4; cursor:not-allowed; }
+    .report-open-actions #claimAuditButton { border-color: rgba(94,216,192,.5); color: var(--accent); }
+    .report-open-actions #claimAuditButton[hidden] { display:none; }
     .report-open-message { min-height:16px; margin:0; color:var(--muted); font-size:11px; }
     .audit-report-frame { display:block; width:100%; min-height:65vh; border:1px solid rgba(130,160,170,.2); border-radius:4px; background:#fff; }
     .audit-report-frame[hidden] { display:none; }
@@ -1107,6 +1109,7 @@
             <input id="reportAccessKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the private key issued with this audit">
           </div>
           <div class="report-open-actions">
+            <button type="button" class="ghost-btn" id="claimAuditButton" hidden>Save audit to my account</button>
             <button type="button" id="openSampleReport">Open Sample PDF</button>
             <button type="button" id="openFullReport">Open Full PDF</button>
           </div>
@@ -1138,6 +1141,6 @@
   </section>
 
   <script src="/brain-scene.js?v=20261213-1" defer></script>
-  <script src="/audit-history.js?v=20261213-5" type="module"></script>
+  <script src="/audit-history.js?v=20261213-6" type="module"></script>
 </body>
 </html>
