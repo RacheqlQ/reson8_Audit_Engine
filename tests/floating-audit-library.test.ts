@@ -55,14 +55,16 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('id="historyOverflow"');
     expect(html).toContain('aria-label="Additional audit history"');
     expect(html).toContain("Audit History");
-    expect(html).toContain("connected node");
-    expect(html).not.toContain("floating book");
+    expect(html).toContain("floating glass books");
+    expect(html).toContain("library-volumes");
+    expect(html).toContain("central Reson8 brain");
   });
 
   it("renders recent records as selectable neural nodes and keeps older records reachable", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
-    expect(script).toContain('className = "history-node"');
-    expect(script).toContain("dataset.orbitIndex");
+    expect(script).toContain('className = "library-volume"');
+    expect(script).toContain("volume-spine");
+    expect(script).not.toContain("--node-x");
     expect(script).toContain("historyOverflow");
     expect(script).toContain("MAX_ORBIT_NODES");
     expect(script).toContain("detailEvent.trackTitle");
@@ -75,7 +77,9 @@ describe("brain-centred audit history", () => {
   it("provides responsive connected nodes, reduced-motion support and keyboard focus", async () => {
     const css = await readFile(new URL("../public/audit-history-orbit.css", import.meta.url), "utf8");
     expect(css).toContain(".brain-network");
-    expect(css).toContain(".history-node");
+    expect(css).toContain(".library-volume");
+    expect(css).toContain("grid-template-areas");
+    expect(css).toContain(".volume-spine");
     expect(css).toContain(".history-node-list");
     expect(css).toContain("@media (max-width: 520px)");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
