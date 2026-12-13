@@ -169,7 +169,7 @@ describe("Predictive A&R report integration", () => {
     expect(predicted.every(item => !item.city && !item.cityPoint)).toBe(true);
     expect(blocks[1]?.value).toContain("Duke University Press");
     expect(blocks[1]?.value).toContain("not evidence of current demand");
-    expect(blocks[3]?.value).toContain("LOCAL RESEARCH LEAD — Ghana / Hiplife");
+    expect(blocks[3]?.value).toContain("TEST MARKET — Ghana / Hiplife");
     expect(blocks[3]?.value).not.toMatch(/TEST MARKET — Ghana \/ Accra/);
   });
 
