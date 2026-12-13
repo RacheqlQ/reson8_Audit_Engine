@@ -1,4 +1,4 @@
-import { getAccountAccessToken } from "./account-auth.js?v=20261213-9";
+import { getAccountAccessToken, reauthenticateAccount } from "./account-auth.js?v=20261214-2";
 import { normalizeReportAccessKey } from "./report-download.js?v=20261121-9";
 
 /**
@@ -43,6 +43,10 @@ const els = {
   openFull: document.getElementById("openFullReport"),
   claimAudit: document.getElementById("claimAuditButton"),
   accountMessage: document.getElementById("accountMessage"),
+  unlockForm: document.getElementById("historyUnlockForm"),
+  unlockPassword: document.getElementById("historyUnlockPassword"),
+  unlockSubmit: document.getElementById("historyUnlockSubmit"),
+  unlockMessage: document.getElementById("historyUnlockMessage"),
 };
 
 const STATUS_KEY = { "in-progress": "processing", processing: "processing", queued: "processing", completed: "completed", failed: "failed" };
@@ -235,6 +239,10 @@ function openReport(record) {
 async function openIssuedReport(tier) {
   const record = activeReportRecord;
   if (!record || !els.reportFrame) return;
+  if (record.accountOwned && !reportsUnlocked) {
+    if (els.reportMessage) els.reportMessage.textContent = "Enter your account password in the access strip above Audit History to unlock Sample and Full reports.";
+    return;
+  }
   if ((STATUS_KEY[record.status] || "processing") !== "completed") {
     if (els.reportMessage) els.reportMessage.textContent = "The report becomes available when this audit is completed.";
     return;
@@ -577,6 +585,33 @@ async function syncAccountHistory() {
     if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to sync account history.";
   }
 }
+let reportsUnlocked = false;
+els.unlockForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const password = els.unlockPassword?.value || "";
+  if (!password) { if (els.unlockMessage) els.unlockMessage.textContent = "Enter your account password."; return; }
+  if (els.unlockSubmit) els.unlockSubmit.disabled = true;
+  if (els.unlockMessage) els.unlockMessage.textContent = "Verifying your account password…";
+  try {
+    await reauthenticateAccount(password);
+    reportsUnlocked = true;
+    try { sessionStorage.setItem("reson8.audit-history-unlocked", "yes"); } catch {}
+    if (els.unlockPassword) els.unlockPassword.value = "";
+    if (els.unlockForm) els.unlockForm.hidden = true;
+    if (els.unlockMessage) els.unlockMessage.textContent = "Reports unlocked. Sample and Full reports are ready when available.";
+  } catch (error) {
+    if (els.unlockMessage) els.unlockMessage.textContent = error instanceof Error ? error.message : "Unable to unlock reports.";
+  } finally {
+    if (els.unlockSubmit) els.unlockSubmit.disabled = false;
+  }
+});
+try { reportsUnlocked = sessionStorage.getItem("reson8.audit-history-unlocked") === "yes"; } catch {}
+if (reportsUnlocked && els.unlockForm) els.unlockForm.hidden = true;
+window.addEventListener("reson8:sessionexpired", () => {
+  reportsUnlocked = false;
+  try { sessionStorage.removeItem("reson8.audit-history-unlocked"); } catch {}
+  if (els.unlockForm) els.unlockForm.hidden = false;
+});
 window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });
 document.addEventListener("reson8:audit-submitted", (event) => {
   const d = event.detail || {};
