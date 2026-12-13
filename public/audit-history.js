@@ -84,6 +84,8 @@ let dragStartX = 0;
 let dragStartAngle = 0;
 let dragMoved = false;
 let filter = "all";
+const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+let orbitFrame = 0;
 
 function matchesFilter(record) {
   const key = STATUS_KEY[record.status] || "processing";
@@ -256,10 +258,12 @@ function layoutOrbit() {
   const books = els.books ? Array.from(els.books.querySelectorAll(".library-volume")) : [];
   const count = books.length;
   if (count) {
-    currentAngle += (targetAngle - currentAngle) * 0.14;
+    currentAngle = reduceMotion ? targetAngle : currentAngle + (targetAngle - currentAngle) * 0.14;
     const step = (Math.PI * 2) / count;
     const stageWidth = els.stage?.clientWidth || 1048;
-    const rx = Math.min(370, Math.max(210, stageWidth * 0.355));
+    const cardWidth = books[0]?.getBoundingClientRect().width || 260;
+    const availableRadius = Math.max(0, (stageWidth - cardWidth * 0.82) / 2);
+    const rx = Math.min(370, Math.max(0, Math.min(availableRadius, stageWidth * 0.355)));
     const ry = 148;
     books.forEach((book, i) => {
       const theta = currentAngle + i * step;
@@ -276,7 +280,7 @@ function layoutOrbit() {
       book.classList.toggle("is-active", i === activeIndex && depth > 0.75);
     });
   }
-  requestAnimationFrame(layoutOrbit);
+  if (!reduceMotion) orbitFrame = requestAnimationFrame(layoutOrbit);
 }
 
 function applyFilter(key, label) {
@@ -356,4 +360,6 @@ window.addEventListener("storage", (e) => {
   applyFilter(filter, els.filterLabel?.textContent || "All audits");
 });
 
-renderCards(); rebuildDots(); requestAnimationFrame(layoutOrbit);
+renderCards(); rebuildDots();
+if (reduceMotion) layoutOrbit();
+else orbitFrame = requestAnimationFrame(layoutOrbit);
