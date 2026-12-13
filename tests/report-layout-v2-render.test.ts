@@ -318,6 +318,29 @@ describe("Page 3 canonical arrangement evidence", () => {
     expect(page7).not.toContain("Chorus");
   });
 
+  it("preserves human-reviewed section labels independently of machine confidence thresholds", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        arrangementAnalysis: {
+          sections: [
+            { label: "Hook", startSeconds: 0, endSeconds: 24, confidence: 0.3,
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+              humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
+              reason: "Reviewer confirmed the hook boundary." },
+            { label: "Outro", startSeconds: 24, endSeconds: 64, confidence: 0.3,
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+              humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
+              reason: "Reviewer confirmed the outro boundary." },
+          ],
+        },
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => section.label)).toEqual(["Hook", "Outro"]);
+    expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+  });
+
   it("carries overlapping boundaries into Page 3 with an explicit listening-review warning", () => {
     const input = {
       ...uploadedMaster,
