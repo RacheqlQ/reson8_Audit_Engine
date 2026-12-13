@@ -138,6 +138,24 @@ describe("email account library API", () => {
     expect(history).toContain('id="accountSubmit" type="submit">Sign in</button>');
   });
 
+  it("keeps one fresh account-auth module across intake, history, and confirmation callback", async () => {
+    const [intake, app, historyPage, history, callback] = await Promise.all([
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
+    ]);
+    const moduleVersion = (source: string) => source.match(/account-auth\.js\?v=([^"]+)/)?.[1];
+    const sharedVersion = moduleVersion(app);
+    expect(sharedVersion).toBeTruthy();
+    expect(moduleVersion(history)).toBe(sharedVersion);
+    expect(moduleVersion(callback)).toBe(sharedVersion);
+    const historyVersion = historyPage.match(/audit-history\.js\?v=([^"]+)/)?.[1];
+    expect(historyVersion).toBeTruthy();
+    expect(intake).toContain(`/audit-history.js?v=${historyVersion}`);
+  });
+
   it("honors the login-first page mode and wires the signed-in legacy audit claim form", async () => {
     const [auth, intake] = await Promise.all([
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
