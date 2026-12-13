@@ -122,12 +122,16 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  if(!reviewed.length)return sections;
  const reason=str(review.reason,"Terminal section roles supplied by human listening review; not inferred by DSP.");
  const terminalStart=Math.min(...reviewed.map(section=>Number(section.startSeconds)));
+ const firstReviewedLabel=normalizeArrangementLabel(String(reviewed[0]?.label??""));
  const retained=sections.flatMap(value=>{
   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
   if(!Number.isFinite(start)||!Number.isFinite(end)||start>=terminalStart)return [];
   if(end<=terminalStart)return [value];
-  // The reviewed start boundary supersedes an overlapping inferred terminal block.
-  // Keep its earlier measured onset and trim only its end to the human-reviewed cue.
+  const existingLabel=normalizeArrangementLabel(str(section.label,str(section.displayLabel,str(section.role,""))));
+  // Do not preserve a stale, overlapping label when the listener has supplied
+  // the exact start of that same terminal role; it would merge back into the
+  // reviewed section and erase the corrected fractional boundary.
+  if(existingLabel===firstReviewedLabel||terminalStart-start<1)return [];
   return [{...section,endSeconds:terminalStart,endSec:terminalStart}];
  });
  const reviewedSections=reviewed.map(section=>({
@@ -2232,7 +2236,7 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const review=Object.keys(suppliedReview).length&&String(suppliedReview.auditId??"")===input.auditId
   ?suppliedReview:null;
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
-  ...(review?{humanArrangementReview:review}:{})};
+  humanArrangementReview:review};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
@@ -2246,7 +2250,7 @@ export function buildVocalActivityCoveragePct(input:AuditReportInput):number|nul
 export function buildProductionArrangementGuidance(input:AuditReportInput):string{
  const assessment=rec(input.assessment),audio=rec(input.sonicDna);
  const raw=str(assessment.productionArrangementGuidance,"").replace(/\s+/g," ").trim();
- const unsupportedTruePeakLimiterAdvice=/true[- ]peak/i.test(raw)&&/(?:reduce|lower|decrease)/i.test(raw)&&/limit/i.test(raw);
+ const unsupportedTruePeakLimiterAdvice=/true[- ]peak/i.test(raw)&&/(?:reduc|lower|decreas)/i.test(raw)&&/limit/i.test(raw);
  const sanitizedRaw=unsupportedTruePeakLimiterAdvice
   ?raw.replace(/[^.!?]*(?:true[- ]peak|limit)[^.!?]*[.!?]?/gi,"")
   :raw;
@@ -3458,37 +3462,6 @@ function drawArNotesPage(page:PDFPage,input:AuditReportInput,data:ReportV2Data,f
  }
 }
 
-function drawCompactArNotesWorksheet(page:PDFPage,form:ReturnType<PDFDocument["getForm"]>,tier:AuditReportTier,fonts:Fonts):void{
- const x=M,y=70,width=W-2*M,height=tier==="full"?235:145,top=y+height;
- page.drawRectangle({x,y,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
- page.drawRectangle({x,y:y+height-3,width,height:3,color:C.violet});
- page.drawText("A&R NOTES · EDITABLE WORKSHEET",{x:x+10,y:top-16,size:7.2,font:fonts.bold,color:C.violet});
- page.drawText("Record timestamped listening observations, evidence gaps, the decision and next action.",{x:x+10,y:top-29,size:5.8,font:fonts.regular,color:C.muted});
- const notes=form.createTextField("ar_notes");
- notes.enableMultiline();
- notes.addToPage(page,{x:x+10,y:y+42,width:width-20,height:height-85,borderWidth:.6,borderColor:C.line,backgroundColor:C.white});
- notes.setFontSize(7);
- notes.updateAppearances(fonts.regular);
- const owner=form.createTextField("ar_owner");
- owner.addToPage(page,{x:x+10,y:y+12,width:104,height:16,borderWidth:.6,borderColor:C.line,backgroundColor:C.white});
- owner.setFontSize(6.5);owner.updateAppearances(fonts.regular);
- page.drawText("OWNER",{x:x+10,y:y+30,size:5.2,font:fonts.bold,color:C.label});
- const followup=form.createTextField("ar_followup_date");
- followup.addToPage(page,{x:x+132,y:y+12,width:82,height:16,borderWidth:.6,borderColor:C.line,backgroundColor:C.white});
- followup.setFontSize(6.5);followup.updateAppearances(fonts.regular);
- page.drawText("FOLLOW-UP",{x:x+132,y:y+30,size:5.2,font:fonts.bold,color:C.label});
- const decisions=[
-  ["ar_decision_hold","HOLD",x+250],
-  ["ar_decision_reaudit","RE-AUDIT",x+326],
-  ["ar_decision_proceed","PROCEED",x+420]
- ] as const;
- for(const [name,label,fieldX] of decisions){
-  const field=form.createCheckBox(name);
-  field.addToPage(page,{x:fieldX,y:y+16,width:8,height:8,borderWidth:.7,borderColor:C.gold,backgroundColor:C.white});
-  page.drawText(label,{x:fieldX+11,y:y+17,size:5.3,font:fonts.bold,color:C.ink});
- }
-}
-
 function assertRenderActive(signal?:AbortSignal):void{
  if(signal?.aborted)throw signal.reason instanceof Error?signal.reason:new Error("PDF_RENDER_ABORTED");
 }
@@ -3773,8 +3746,6 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   // input is bounded before drawing, keeping each synchronous page slice finite.
   await yieldRenderTurn(signal);
  }
- const finalPage=pdf.getPages()[pdf.getPageCount()-1];
- if(finalPage)drawCompactArNotesWorksheet(finalPage,form,tier,fonts);
  assertRenderActive(signal);
  return pdf.save();
 }
