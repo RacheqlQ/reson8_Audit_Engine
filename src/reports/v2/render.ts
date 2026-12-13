@@ -2497,14 +2497,14 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
   (/true[- ]peak/i.test(rawSource)&&/\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b/i.test(rawSource));
  // Detect unsupported measurement claims before sanitizing them; otherwise the
  // sentence removal can erase the evidence that a corrective explanation is due.
- const rawSentences=raw.split(/(?<=[.!?])\\s+(?=[A-Z])/).filter(Boolean);
+ const rawSentences=raw.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
  const unsupportedLoudnessInference=rawSentences.some(sentence=>
   /(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
   /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence)
  );
  const withoutUnsupportedMasterClaim=raw
   .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"");
- const sentences=withoutUnsupportedMasterClaim.split(/(?<=[.!?])\\s+(?=[A-Z])/).filter(Boolean);
+ const sentences=withoutUnsupportedMasterClaim.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(Boolean);
  const isUnsupportedTruePeakLimiterSentence=(sentence:string)=>unsupportedTruePeakLimiterAdvice&&/true[- ]peak/i.test(sentence)&&/\blimit(?:er|ing)\b/i.test(sentence)&&
   /\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b/i.test(sentence);
  const sanitizedRaw=sentences.filter(sentence=>!isUnsupportedTruePeakLimiterSentence(sentence)).join(" ").trim();
