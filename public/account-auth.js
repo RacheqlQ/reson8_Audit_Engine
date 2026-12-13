@@ -23,11 +23,24 @@ export async function getAccountAccessToken(){
  const session=readSession();if(!session?.access_token)return null;
  if(!Number(session.session_started_at)){session.session_started_at=Date.now();writeSession(session,{preserveStart:true});}
  scheduleSessionExpiry(Number(session.session_started_at));
- if(Date.now()-Number(session.session_started_at)>=SESSION_MAX_AGE_MS){writeSession(null);announce(null);return null;}
+ if(Date.now()-Number(session.session_started_at)>=SESSION_MAX_AGE_MS){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return null;}
  if(Number(session.expires_at||0)>Date.now()+60000)return session.access_token;
  if(!refreshPromise)refreshPromise=(async()=>{try{const refreshed=await authRequest("token?grant_type=refresh_token",{refresh_token:session.refresh_token});writeSession(refreshed,{preserveStart:true});return refreshed.access_token||null;}catch{writeSession(null);announce(null);return null;}})();
  try{return await refreshPromise;}finally{refreshPromise=null;}
 }
+window.addEventListener("storage",event=>{
+ if(event.key!==SESSION_KEY)return;
+ const session=readSession();
+ if(!session?.access_token){clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return;}
+ const startedAt=Number(session.session_started_at);
+ if(!startedAt||Date.now()-startedAt>=SESSION_MAX_AGE_MS){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return;}
+ scheduleSessionExpiry(startedAt);
+});
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState!=="visible")return;
+ void getAccountAccessToken().then(token=>announce(token?readSession():null));
+});
+
 export async function accountFetch(url,options={}){
  const token=await getAccountAccessToken();if(!token)throw new Error("Your account session has expired. Please sign in again.");
  const headers=new Headers(options.headers||{});headers.set("Authorization","Bearer "+token);
