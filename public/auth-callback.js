@@ -1,4 +1,4 @@
-import { persistAccountSession } from "./account-auth.js?v=20261213-1";
+import { persistAccountSession } from "./account-auth.js?v=20261213-2";
 
 const message = document.getElementById("authCallbackMessage");
 function show(value) { if (message) message.textContent = value; }
