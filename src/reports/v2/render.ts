@@ -2631,7 +2631,11 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
   return keyAction;
  }).filter(Boolean);
  if(!inserted&&(confirmed||provisional))reconciled.push(keyAction);
- return [...reconciled,...buildDerivedListeningChecks(input)];
+ const result=[...reconciled,...buildDerivedListeningChecks(input)];
+ const reviewedEnding=hasHumanReviewedFinalChorusOutro(normalizeArrangementSections(arrangementSectionsFrom(arrangementSource)));
+ if(reviewedEnding&&!result.some(line=>/user listening review/i.test(line)))
+  result.push("The ending Final Chorus → Outro reflects a user listening review; confirm the remaining provisional section labels by listening.");
+ return result;
 }
 
 function identityStatusLabel(status:string):string{
