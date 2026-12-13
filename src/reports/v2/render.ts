@@ -1715,7 +1715,8 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))
   return ["Key analysis requires an uploaded master recording."];
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
- const resolution=rec(input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
+ const canonical=adaptReportV2(input);
+ const resolution=rec(canonical.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
  const tuningLimitation=hasMultipleTuningWindows(audio)?["More than one tuning window was detected; a single tuning reference is not confirmed."]:[];
@@ -2653,8 +2654,8 @@ export function buildHumanListeningReviewLines(input:AuditReportInput):string[]{
 }
 export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
- const tonal=input.tonalResolution?rec(input.tonalResolution)
-  :Object.keys(rec(harmonic.tonalResolution)).length?rec(harmonic.tonalResolution):rec(audio.tonalResolution);
+ const canonical=adaptReportV2(input);
+ const tonal=rec(canonical.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(tonal.tonic,""),mode=str(tonal.mode,"");
  const confirmed=tonal.status==="CONFIRMED"&&tonic&&["major","minor"].includes(mode);
  const provisional=tonal.status==="PROVISIONAL"&&tonic&&["major","minor"].includes(mode);
@@ -2969,8 +2970,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
-    paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input),"No reliable structural signal analysis was available."),
-    list("Section-by-section arrangement proposal",buildSectionArrangementRecommendations(input)),
+    paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input)+"\n\n"+buildSectionArrangementRecommendations(input).join("\n"),"No reliable structural signal analysis was available."),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
     list("Human listening checks",buildHumanListeningChecks(input))
    ],kind:"narrative"},
