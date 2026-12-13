@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
 import { philloAuditInput } from "../scripts/fixtures/phillo-audit-input.mjs";
-import { buildArrangementGuidanceSummary, buildDays130Plan, buildHumanListeningChecks, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines } from "../src/reports/v2/render.js";
+import { buildArrangementGuidanceSummary, buildDays130Plan, buildHumanListeningChecks, buildKeyDiagnosticLines, buildNextActionLine, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildVocalConfirmationLabel } from "../src/reports/v2/render.js";
 import { chartsForSection } from "../src/reports/generate-audit-report.js";
 
 describe("A&R report decision quality", () => {
@@ -139,6 +139,57 @@ describe("A&R report decision quality", () => {
     expect(buildPage3ArrangementEvidence(input).sections).toHaveLength(0);
     expect(buildArrangementGuidanceSummary(input)).toContain("no stable section sequence");
     expect(buildArrangementGuidanceSummary(input)).not.toContain("Arrangement sequence: Verse");
+  });
+
+
+  it("shows measured arrangement intervals with neutral labels when role classification abstains", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const sections = [
+      { label: "Section 1", startSeconds: 0, endSeconds: 34, provisional: true, confidence: 0.42, status: "ABSTAINED", ruleFired: "ENERGY_FIRST_SECTION_CLUSTER", reason: "Measured recurrence and energy boundary; role label abstained." },
+      { label: "Section 2", startSeconds: 34, endSeconds: 71, provisional: true, confidence: 0.39, status: "ABSTAINED", ruleFired: "ENERGY_FIRST_SECTION_CLUSTER", reason: "Measured recurrence and energy boundary; role label abstained." },
+    ];
+    input.vocalAndSectionPageData = { inferredSections: sections, arrangementAnalysis: { sections, transitions: [] } };
+    input.sonicDna = {
+      ...input.sonicDna,
+      vocalArrangementAnalysis: { inferredSections: sections, arrangementAnalysis: { sections, transitions: [] } },
+    };
+    const result = buildPage3ArrangementEvidence(input);
+    expect(result.sections.map((section: any) => section.label)).toEqual(["Section 1", "Section 2"]);
+    expect(buildArrangementGuidanceSummary(input)).toContain("Arrangement sequence: Section 1, Section 2");
+  });
+
+  it("does not attach a multiple-window tuning warning to a confirmed song key", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.sonicDna = {
+      ...input.sonicDna,
+      keyTuningCents: 14,
+      tuningEvidenceWindows: 4,
+      tonalResolution: { status: "CONFIRMED", tonic: "A", mode: "minor", reasonCodes: [] },
+      harmonicFeatures: {
+        ...(input.sonicDna.harmonicFeatures ?? {}),
+        tonalResolution: { status: "CONFIRMED", tonic: "A", mode: "minor", reasonCodes: [] },
+      },
+    };
+    input.tonalResolution = { status: "CONFIRMED", tonic: "A", mode: "minor", reasonCodes: [] };
+    const lines = buildKeyDiagnosticLines(input).join(" ");
+    expect(lines).toContain("Confirmed song key: A minor.");
+    expect(lines).not.toMatch(/more than one tuning window|single tuning reference is not confirmed/i);
+  });
+
+  it("reports a confirmed vocal-detector result as human vocals in mixed-master mode", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "MIXED_MASTER_ONLY",
+      vocalConfidenceStatus: "CONFIRMED",
+    }, true)).toContain("HUMAN VOCALS DETECTED");
+  });
+
+  it("does not upgrade mixed-master vocal-band activity alone into confirmed human vocals", () => {
+    expect(buildVocalConfirmationLabel({
+      analysisMode: "MIXED_MASTER_ONLY",
+      vocalConfidenceStatus: "PROVISIONAL",
+      vocalActivityStatus: "SIGNAL_ACTIVITY_DETECTED",
+      vocalBandEnergyDbfs: -22.4,
+    }, true)).toBe("VOCAL-RANGE ACTIVITY DETECTED");
   });
 
   it("turns the measured section sequence into an explicit editorial arrangement proposal", () => {
