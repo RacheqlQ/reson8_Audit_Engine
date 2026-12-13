@@ -66,43 +66,41 @@ function progressForStatus(status) {
 function createHistoryNode(entry, index) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "history-node";
+  button.className = "library-volume";
   button.dataset.bookId = entry.jobId;
   button.dataset.orbitIndex = String(index);
   button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
-  button.setAttribute("aria-label", `Open ${entry.displayName || "Untitled audit"} by ${entry.artistName || "artist not supplied"}, ${statusLabel(normalizedStatus(entry.status))}, submitted ${new Date(entry.submittedAt).toLocaleDateString()}`);
+  button.setAttribute("aria-label", `Open audit book: ${entry.displayName || "Untitled audit"} by ${entry.artistName || "artist not supplied"}, ${statusLabel(normalizedStatus(entry.status))}, submitted ${new Date(entry.submittedAt).toLocaleDateString()}`);
 
-  const angle = -Math.PI / 2 + (index * Math.PI * 2 / MAX_ORBIT_NODES);
-  const x = 50 + Math.cos(angle) * 37;
-  const y = 50 + Math.sin(angle) * 39;
-  button.style.setProperty("--node-x", x.toFixed(2) + "%");
-  button.style.setProperty("--node-y", y.toFixed(2) + "%");
-  button.style.setProperty("--node-progress", progressForStatus(entry.status) + "%");
-
+  const spine = document.createElement("span");
+  spine.className = "volume-spine";
+  spine.setAttribute("aria-hidden", "true");
+  const cover = document.createElement("span");
+  cover.className = "volume-cover";
+  const mark = document.createElement("span");
+  mark.className = "volume-mark";
+  mark.textContent = "R8";
   const title = document.createElement("span");
-  title.className = "history-node-title";
+  title.className = "volume-title";
   title.textContent = entry.displayName || "Untitled audit";
   const artist = document.createElement("span");
-  artist.className = "history-node-artist";
+  artist.className = "volume-artist";
   artist.textContent = entry.artistName || "Artist not supplied";
-  const meta = document.createElement("span");
-  meta.className = "history-node-meta";
-  meta.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const footer = document.createElement("span");
+  footer.className = "volume-footer";
+  const date = document.createElement("time");
+  date.dateTime = entry.submittedAt;
+  date.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const status = document.createElement("span");
   status.className = "history-node-status";
   status.dataset.status = normalizedStatus(entry.status);
   status.textContent = statusLabel(status.dataset.status);
-  const progress = document.createElement("span");
-  progress.className = "history-node-progress";
-  progress.setAttribute("aria-hidden", "true");
-  const progressFill = document.createElement("span");
-  progressFill.className = "history-node-progress-fill";
-  progress.append(progressFill);
-  button.append(title, artist, meta, status, progress);
+  footer.append(date, status);
+  cover.append(mark, title, artist, footer);
+  button.append(spine, cover);
   button.addEventListener("click", () => selectAudit(entry.jobId));
   return button;
 }
-
 function createHistoryListItem(entry) {
   const button = document.createElement("button");
   button.type = "button";
