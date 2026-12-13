@@ -612,7 +612,14 @@ window.addEventListener("reson8:sessionexpired", () => {
   try { sessionStorage.removeItem("reson8.audit-history-unlocked"); } catch {}
   if (els.unlockForm) els.unlockForm.hidden = false;
 });
-window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });
+window.addEventListener("reson8:accountchange", (event) => {
+  if (!event.detail?.signedIn) {
+    reportsUnlocked = false;
+    try { sessionStorage.removeItem("reson8.audit-history-unlocked"); } catch {}
+    if (els.unlockForm) els.unlockForm.hidden = false;
+  }
+  void syncAccountHistory();
+});
 document.addEventListener("reson8:audit-submitted", (event) => {
   const d = event.detail || {};
   if (!d.jobId) return;
