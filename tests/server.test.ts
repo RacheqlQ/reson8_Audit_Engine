@@ -39,6 +39,30 @@ describe("anonymous capability API surface", () => {
     await app.close();
   });
 
+  it("allows an authenticated audit owner to open a report without a private job key", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "artist@example.com",
+    }), { status: 200 })) as typeof fetch;
+    const getAuditReport = vi.fn(async (_jobId: string, _tier: "sample" | "full", ownerId?: string) => {
+      if (ownerId !== "11111111-1111-4111-8111-111111111111") throw new Error("Audit job not found");
+      return { bytes: new Uint8Array([37, 80, 68, 70, 45]), contentType: "application/pdf", filename: "report.pdf" };
+    });
+    const app = buildServer({ ...store, getAuditReport } as any);
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/audits/job-1/reports/sample",
+      headers: { authorization: "Bearer valid-account-session" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("application/pdf");
+    expect(getAuditReport).toHaveBeenCalledWith("job-1", "sample", "11111111-1111-4111-8111-111111111111");
+    await app.close();
+    vi.unstubAllEnvs();
+  });
+
   it("returns the exact same 404 response for each private report denial reason", async () => {
     const reasons = ["audit_not_found", "token_missing", "token_malformed", "token_hash_mismatch", "report_not_available", "storage_object_missing"];
     const app = buildServer({
