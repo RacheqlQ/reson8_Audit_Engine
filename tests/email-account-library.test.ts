@@ -90,8 +90,14 @@ describe("email account library API", () => {
   });
 
   it("directs confirmation email links to the app callback and explains restricted SMTP delivery", async () => {
-    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
-    const callback = await readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8");
+    const [auth, callback, intake] = await Promise.all([
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    ]);
+    expect(intake).toContain('id="accountDisplayName"');
+    expect(auth).toContain("data:name?{full_name:name}:{}");
+    expect(auth).toContain("ensureAccountProfile");
     expect(auth).toContain("redirect_to");
     expect(auth).toContain("/auth/callback");
     expect(auth).toContain("email_address_not_authorized");
