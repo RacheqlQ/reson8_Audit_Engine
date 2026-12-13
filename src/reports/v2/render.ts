@@ -324,15 +324,16 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   };
  }).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
-  const rawLabel=String(item.label??item.displayLabel??"");
-  const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section(?:\s+\d+)?$/i.test(rawLabel.trim());
-  const recognized=isRecognizedArrangementLabel(rawLabel)||neutralSection;
+  const rawLabel=String(item.label??item.displayLabel??"").trim();
+  const displayLabel=str(item.displayLabel,"").trim();
+  const neutralSection=/^\d+$/.test(rawLabel)||/^section(?:\s+\d+)?$/i.test(rawLabel);
+  const effectiveLabel=neutralSection?(displayLabel||rawLabel):rawLabel;
+  const recognized=isRecognizedArrangementLabel(effectiveLabel)||neutralSection;
+  const localExtension=!!effectiveLabel&&!recognized;
   const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
-  // Older persisted signal payloads contain explicit provisional labels and
-  // boundaries but predate the richer rule/status evidence fields. Retain
-  // recognized musical roles and neutral Section N labels, adding conservative
-  // provisional defaults without treating neutral labels as a usable song form.
-  return validInterval&&recognized&&(evidenceComplete||item.provisional===true);
+  // Keep unknown local song-form terms as extensions, but require a human
+  // listening review before treating them as established musical roles.
+  return validInterval&&(recognized||localExtension)&&(evidenceComplete||item.provisional===true||localExtension);
  }).map((item):Record<string,unknown>=>({
   ...item,
   ruleFired:str(item.ruleFired,"LEGACY_PROVISIONAL_ARRANGEMENT"),
@@ -345,6 +346,16 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   // hypothesis into a named song-form claim in the report.
   const humanReviewed=String(item.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
    item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  const sourceLabel=str(item.label,str(item.displayLabel,"")).trim();
+  const neutralSection=/^\d+$/.test(sourceLabel)||/^section(?:\s+\d+)?$/i.test(sourceLabel);
+  const localExtensionLabel=neutralSection?str(item.displayLabel,sourceLabel).trim():sourceLabel;
+  const localExtensionReviewRequired=!!localExtensionLabel&&!isRecognizedArrangementLabel(localExtensionLabel)&&!humanReviewed;
+  if(localExtensionReviewRequired){
+   return {...item,label:localExtensionLabel,displayLabel:localExtensionLabel,status:"REVIEW_REQUIRED",
+    localExtensionReviewRequired:true,provisional:true,abstained:false,
+    ruleFired:str(item.ruleFired,"LOCAL_SONG_FORM_EXTENSION"),
+    reason:"Unrecognized local song-form term retained as supplied; confirm the label by human listening review."};
+  }
   const abstained=!humanReviewed&&(item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
    (finite(item.confidence)&&Number(item.confidence)<0.63));
