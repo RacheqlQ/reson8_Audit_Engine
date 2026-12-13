@@ -51,8 +51,8 @@ for(const [name,input] of variants){
   const reportInput={...input,generatedAt: new Date().toISOString()};
   const bytes=await ensurePdfReport(reportInput,tier);
   const pdf=await PDFDocument.load(bytes);
-  if(tier==="sample"&&pdf.getPageCount()!==6)throw new Error(name+" sample report must be exactly 7 pages; got "+pdf.getPageCount());
-  if(tier==="full"&&(pdf.getPageCount()<11||pdf.getPageCount()>14))throw new Error(name+" full report must contain 6 core pages, 5 narrative pages and up to 3 evidence-gated deep dives (11–14 pages); got "+pdf.getPageCount());
+  if(tier==="sample"&&pdf.getPageCount()!==6)throw new Error(name+" sample report must be exactly 6 pages; got "+pdf.getPageCount());
+  if(tier==="full"&&pdf.getPageCount()!==11)throw new Error(name+" full report must be exactly 11 pages; got "+pdf.getPageCount());
   const filename=name+"-"+tier+"-audit-report.pdf";
   const fileUrl=new URL(filename,out),filePath=fileUrl.pathname;
   await writeFile(fileUrl,bytes);
@@ -93,10 +93,8 @@ for(const [name,input] of variants){
   const chartLabels=[safeAssessment.aAndRPositioning.primaryLane,...safeAssessment.aAndRPositioning.adjacentLanes].filter(value=>typeof value==="string"&&value.trim()&& !value.trim().startsWith("Unconfirmed"));
   const normalizedExtracted=extracted.replace(/\s+/g," ");
   if(name==="ambiguous-audio-low-confidence"){
-   const expectedEvidence=["More than one tuning window was detected; a single tuning reference is not confirmed."];
-   for(const expected of expectedEvidence){
-    if(!normalizedExtracted.includes(expected))throw new Error(filename+" is missing the human-readable tuning limitation: "+expected);
-   }
+   const provisionalTuningLimitation="The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established.";
+   if(!normalizedExtracted.includes(provisionalTuningLimitation))throw new Error(filename+" failed to retain the tuning limitation for this low-confidence, provisional tonal reading.");
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
    if(!normalizedExtracted.includes("Provisional song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
@@ -110,6 +108,7 @@ for(const [name,input] of variants){
   }
   if(name==="full-audio-based"&&tier==="full"){
    if(!normalizedExtracted.includes("Confirmed song key: A minor."))throw new Error(filename+" failed to render the confirmed audio-derived tonic");
+   if(normalizedExtracted.includes("The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established."))throw new Error(filename+" incorrectly downgraded a confirmed song key because additional tuning-analysis windows were present.");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){

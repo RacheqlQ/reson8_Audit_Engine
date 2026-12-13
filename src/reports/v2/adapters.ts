@@ -446,8 +446,8 @@ export function adaptReportV2(input: AuditReportInput): ReportV2Data {
   } else if (tonalResolution?.status === "UNAVAILABLE") {
     notYetMeasured.push("Tonal resolution unavailable: insufficient stable harmonic evidence in the uploaded master.");
   }
-  if (hasMultipleTuningWindows(audio)) {
-    notYetMeasured.push("More than one tuning window was detected; a single tuning reference is not confirmed.");
+  if (hasMultipleTuningWindows(audio) && tonalResolution?.status !== "CONFIRMED") {
+    notYetMeasured.push("The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established. Song-key confirmation is assessed separately.");
   }
   if (!structure) notYetMeasured.push("Track structure — no valid section boundaries supplied.");
   if (!energySeries) notYetMeasured.push("Energy-over-time curve — no valid timestamped energy or loudness series supplied.");

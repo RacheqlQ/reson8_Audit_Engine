@@ -105,13 +105,13 @@ describe("cover and identity reconciliation consistency", () => {
 });
 
 describe("Page 3 arrangement evidence gate", () => {
-  it("withholds a song-form timeline when every measured interval has an abstained role", () => {
+  it("retains neutral measured intervals when every musical role is abstained", () => {
     const sections = [
       { label: "Section 1", startSeconds: 0, endSeconds: 8, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
       { label: "Section 2", startSeconds: 8, endSeconds: 16, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
       { label: "Section 3", startSeconds: 16, endSeconds: 24, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
     ];
-    expect(getReportableArrangementSequence(sections)).toEqual([]);
+    expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
   });
 
   it("retains a complete sequence when every musical role clears the reporting gate", () => {
@@ -3238,8 +3238,8 @@ describe("Page 10 arrangement reference consistency", () => {
       },
     };
     const line = reportV2Render.buildArrangementReferenceLine(input);
-    expect(line).toMatch(/no reportable section sequence.*page 3/i);
-    expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
+    expect(line).toMatch(/measured section intervals are shown on page 3/i);
+    expect(line).toMatch(/transition cues are shown on page 3/i);
   });
 
   it("reports transition cues only when Page 3 can map them to a reportable sequence", () => {
@@ -3444,7 +3444,7 @@ describe("Phillo page-by-page evidence and execution corrections", () => {
     expect(swot).not.toMatch(/release date and title are matched across Apple Music and ID3/i);
     expect(swot).toMatch(/Apple Music returns artist, track and release-date metadata/i);
     expect(swot).not.toMatch(/mixed-master vocal-range activity|vocal-band activity/i);
-    expect(swot).toMatch(/NEXT ACTIONS:.*Hole-Hearted.*ownership/i);
+    expect(swot).toMatch(/NEXT ACTIONS:.*album difference.*master\/composition ownership/i);
     expect(swot).toMatch(/STRENGTHS:[\s\S]*WEAKNESSES:[\s\S]*OPPORTUNITIES:[\s\S]*THREATS:/i);
   });
 
