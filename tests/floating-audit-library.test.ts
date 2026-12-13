@@ -104,7 +104,8 @@ describe("orbital audit history", () => {
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
     ]);
-    expect(html).toContain('id="accountAccess"');
+    expect(html).toContain('id="historyUnlockForm"');
+    expect(html).toContain("history-password-compact");
     expect(script).toContain('from "./account-auth.js');
     expect(script).toContain("/v1/account/audits");
   });
