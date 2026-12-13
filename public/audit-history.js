@@ -538,6 +538,7 @@ document.addEventListener("reson8:audit-status", (event) => {
 });
 
 async function syncAccountHistory() {
+  if (!els.books) return;
   const token = await getAccountAccessToken();
   if (!token) {
     accountRecords = [];
@@ -603,7 +604,6 @@ window.addEventListener("storage", (e) => {
 });
 
 renderCards(); rebuildDots();
-void syncAccountHistory();
 if (reduceMotion) layoutOrbit();
 else orbitFrame = requestAnimationFrame(layoutOrbit);
 window.addEventListener("resize", () => { if (reduceMotion) layoutOrbit(); });
