@@ -159,6 +159,18 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
   });
 
+  app.get("/brain-scene.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("brain-scene.js"));
+  });
+
+  app.get("/auth/callback", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(await servePublicFile("auth-callback.html"));
+  });
+
+  app.get("/auth-callback.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("auth-callback.js"));
+  });
+
   app.get("/v1/auth/config", async (_request, reply) => {
     const url = process.env.SUPABASE_URL;
     const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY;
@@ -407,46 +419,32 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
   app.get<{
     Params: { jobId: string; tier: "sample" | "full" };
-    Headers: { "x-reson8-operator-key"?: string; "x-reson8-report-token"?: string };
+    Headers: { authorization?: string; "x-reson8-operator-key"?: string; "x-reson8-report-token"?: string };
   }>("/v1/audits/:jobId/reports/:tier", async (request, reply) => {
     const tier = request.params.tier;
     if (tier !== "sample" && tier !== "full") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
 
     const reportToken = request.headers["x-reson8-report-token"];
-    if (!store.verifyAuditAccessToken) {
-      return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
-    }
+    let accountOwnerId: string | null | undefined;
+    let authorizedByKey = false;
     try {
-      const diagnostic = store.diagnoseAuditReportAccess
-        ? await store.diagnoseAuditReportAccess(request.params.jobId, tier, reportToken)
-        : null;
-      const authorized = Boolean(reportToken) && await store.verifyAuditAccessToken(request.params.jobId, reportToken!);
-      if (!authorized) {
-        const normalized = diagnostic?.normalized;
+      authorizedByKey = Boolean(reportToken && store.verifyAuditAccessToken)
+        && await store.verifyAuditAccessToken!(request.params.jobId, reportToken!);
+      if (!authorizedByKey) {
+        accountOwnerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      }
+      if (!authorizedByKey && !accountOwnerId) {
+        const diagnostic = store.diagnoseAuditReportAccess
+          ? await store.diagnoseAuditReportAccess(request.params.jobId, tier, reportToken)
+          : null;
         request.log.warn({
           event: "report_access_denied",
           auditId: request.params.jobId,
           reason: diagnostic?.reason ?? (!reportToken ? "token_missing" : "token_hash_mismatch"),
           requestId: request.id,
-          suppliedKeyLength: normalized?.suppliedLength ?? reportToken?.length ?? 0,
-          whitespaceRemoved: normalized?.whitespaceRemoved ?? 0,
-          nonHexCharactersRemoved: normalized?.nonHexRemoved ?? 0,
-          hashAlgorithm: "sha256",
-          secretOrPepperConfigured: Boolean(process.env.REPORT_ACCESS_TOKEN_SECRET || process.env.REPORT_TOKEN_SECRET || process.env.REPORT_ACCESS_PEPPER || process.env.REPORT_TOKEN_PEPPER),
-        }, "report access denied");
-        return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
-      }
-      if (diagnostic?.reason) {
-        request.log.warn({
-          event: "report_access_denied",
-          auditId: request.params.jobId,
-          reason: diagnostic.reason,
-          requestId: request.id,
-          suppliedKeyLength: diagnostic.normalized?.suppliedLength ?? reportToken!.length,
-          whitespaceRemoved: diagnostic.normalized?.whitespaceRemoved ?? 0,
-          nonHexCharactersRemoved: diagnostic.normalized?.nonHexRemoved ?? 0,
-          hashAlgorithm: "sha256",
-          secretOrPepperConfigured: Boolean(process.env.REPORT_ACCESS_TOKEN_SECRET || process.env.REPORT_TOKEN_SECRET || process.env.REPORT_ACCESS_PEPPER || process.env.REPORT_TOKEN_PEPPER),
+          suppliedKeyLength: diagnostic?.normalized?.suppliedLength ?? reportToken?.length ?? 0,
+          whitespaceRemoved: diagnostic?.normalized?.whitespaceRemoved ?? 0,
+          nonHexCharactersRemoved: diagnostic?.normalized?.nonHexRemoved ?? 0,
         }, "report access denied");
         return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
       }
@@ -478,7 +476,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
       let report: { bytes: Uint8Array; contentType: string; filename: string };
       try {
-        report = await store.getAuditReport(request.params.jobId, tier);
+        report = await store.getAuditReport(request.params.jobId, tier, authorizedByKey ? undefined : accountOwnerId!);
       } catch (error) {
         if (!store.getAuditReportPayload) throw error;
         const payload = await store.getAuditReportPayload(request.params.jobId, tier);
