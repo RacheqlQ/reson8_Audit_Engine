@@ -672,8 +672,18 @@ html.ui-cursor-pressed .ui-cursor-ring {
 .library-stage .history-empty { position:relative; z-index:4; max-width:520px; margin:12px auto; text-align:center; }
 .audit-detail { position:relative; display:grid; grid-template-columns:8px minmax(0,1fr); max-width:1050px; margin:24px auto 0; overflow:hidden; border:1px solid rgba(217,255,79,.25); background:linear-gradient(120deg,rgba(217,255,79,.055),rgba(255,255,255,.018)); box-shadow:0 20px 50px rgba(0,0,0,.22); opacity:1; transform:translateY(0); }
 .audit-detail[hidden] { display:none; }
-.audit-detail.is-open { animation:detail-unfold 320ms cubic-bezier(.2,.7,.2,1) both; }
-@keyframes detail-unfold { from { opacity:0; transform:translateY(14px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
+.audit-detail.is-open { animation:detail-unfold 260ms cubic-bezier(.2,.7,.2,1) both; }
+/* Keep the opened record fully legible throughout its entrance; animate position only. */
+@keyframes detail-unfold { from { transform:translateY(14px) scale(.99); } to { transform:translateY(0) scale(1); } }
+.audit-detail { color:#f3f6f4; background:linear-gradient(145deg,#142b36 0%,#0b1721 58%,#081019 100%); border-color:rgba(121,198,207,.42); }
+.audit-detail .detail-meta-item { background:rgba(255,255,255,.055); border-color:rgba(160,198,204,.24); }
+.audit-detail .detail-meta-item span,.audit-detail .detail-access-note,.audit-detail .detail-history-note { color:#bdcbd0; }
+.audit-detail .detail-meta-item strong,.audit-detail .detail-timeline-content strong { color:#f7f4e9; }
+.audit-detail .detail-history { background:rgba(255,255,255,.045); border-color:rgba(160,198,204,.24); }
+.audit-detail .detail-timeline-content p,.audit-detail .detail-timeline-content time { color:#c2d0d3; }
+.audit-detail .detail-report-access > label { color:#d5e0df; }
+.audit-detail .detail-report-controls input { color:#fff; background:#07121b; border-color:rgba(160,198,204,.42); }
+.audit-detail .detail-report-message { color:#d1dfdf; }
 .detail-book-spine { background:linear-gradient(#e7ff9b,#91b74d 45%,#e7ff9b); box-shadow:0 0 22px rgba(217,255,79,.18); }
 .audit-detail-content { min-width:0; padding:22px clamp(16px,3vw,30px); }
 .audit-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
