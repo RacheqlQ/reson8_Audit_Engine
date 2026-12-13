@@ -48,10 +48,10 @@ describe("floating audit library", () => {
 
 
 describe("brain-centred audit history", () => {
-  it("places historical nodes in an accessible orbit around the central Reson8 brain", async () => {
+  it("places historical books in an accessible composition around the central Reson8 brain", async () => {
     const html = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
     expect(html).toContain('id="brainOrbit"');
-    expect(html).toContain('aria-label="Reson8 intelligence hub"');
+    expect(html).toContain('aria-label="Floating glass books arranged around the central Reson8 brain"');
     expect(html).toContain('id="historyOverflow"');
     expect(html).toContain('aria-label="Additional audit history"');
     expect(html).toContain("Audit History");
@@ -60,7 +60,7 @@ describe("brain-centred audit history", () => {
     expect(html).toContain("central Reson8 brain");
   });
 
-  it("renders recent records as selectable neural nodes and keeps older records reachable", async () => {
+  it("renders recent records as selectable library books and keeps older records reachable", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(script).toContain('className = "library-volume"');
     expect(script).toContain("volume-spine");
@@ -74,14 +74,15 @@ describe("brain-centred audit history", () => {
     expect(script).not.toMatch(/localStorage\\.(?:setItem|getItem)[^;]*(?:token|privateKey|reportKey)/i);
   });
 
-  it("provides responsive connected nodes, reduced-motion support and keyboard focus", async () => {
+  it("provides responsive book layouts, reduced-motion support and keyboard focus", async () => {
     const css = await readFile(new URL("../public/audit-history-orbit.css", import.meta.url), "utf8");
     expect(css).toContain(".brain-network");
     expect(css).toContain(".library-volume");
     expect(css).toContain("grid-template-areas");
     expect(css).toContain(".volume-spine");
     expect(css).toContain(".history-node-list");
-    expect(css).toContain("@media (max-width: 520px)");
+    expect(css).toContain("@media(max-width:600px)");
+    expect(css).toContain("@media(max-width:360px)");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain(":focus-visible");
   });
