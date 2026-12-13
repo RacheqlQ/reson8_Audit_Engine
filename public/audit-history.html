@@ -7,7 +7,7 @@
   <title>Reson8 — Audit History</title>
   <link rel="stylesheet" href="/styles.css?v=20261129-1" />
   <link rel="stylesheet" href="/ui-effects.css?v=20261211-library-1" />
-  <link rel="stylesheet" href="/audit-history-orbit.css?v=20261213-library-3" />
+  <link rel="stylesheet" href="/audit-history-orbit.css?v=20261213-library-4" />
 </head>
 <body class="history-page library-page">
   <div class="app-shell">
@@ -79,6 +79,14 @@
         <div class="audit-detail-content">
           <div class="audit-detail-heading"><div><p class="kicker">AUDIT DETAILS</p><h2 id="detailTitle">Selected audit</h2></div><button class="ghost-btn" id="closeAuditDetail" type="button" aria-label="Close selected audit">Close ×</button></div>
           <div class="detail-meta" id="detailMeta"></div>
+          <section class="detail-history" aria-labelledby="detailHistoryTitle">
+            <div class="detail-history-heading">
+              <h3 id="detailHistoryTitle">ACTIVITY HISTORY</h3>
+              <span class="detail-history-tag">BROWSER-OBSERVED</span>
+            </div>
+            <ol class="detail-timeline" id="detailTimeline" aria-label="Audit activity history"></ol>
+            <p class="detail-history-note" id="detailTimelineNote">This timeline records status and stage updates observed in this browser; it is not a complete server-side event log.</p>
+          </section>
           <div class="detail-report-access">
             <label for="auditPrivateKey">Private audit key</label>
             <div class="detail-report-controls">
@@ -101,6 +109,6 @@
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
   <script src="/ui-effects.js?v=20261205-2" type="module" defer></script>
-  <script src="/audit-history.js?v=20261212-orbit-1" type="module" defer></script>
+  <script src="/audit-history.js?v=20261213-library-history-1" type="module" defer></script>
 </body>
 </html>
