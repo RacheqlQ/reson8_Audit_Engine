@@ -69,6 +69,16 @@ describe("A4 report layout and fixture coverage",()=>{
   expect(panels[0]).toMatchObject({title:"Music platform coverage",unavailable:true,evidenceClass:"provider-recognized"});
   expect(panels[0].shows).toContain("coverage is unavailable, not zero");
  });
+ it("keeps source-returned genre cues and adjacent hypotheses visible in the lane constellation",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={...input.assessment,aAndRPositioning:{primaryLane:"Unconfirmed — supporting evidence is incomplete",adjacentLanes:["Afro-R&B","Highlife","R&B"]}};
+  input.evidence={...input.evidence,catalogMetadata:{...(input.evidence.catalogMetadata??{}),primaryGenreName:"Afro Soul"},fieldProvenance:{...(input.evidence.fieldProvenance??{}),genre:"apple_music"}};
+  input.marketPlacement={};
+  const panel=chartsForSection(input,"Promotion and campaign strategy")[0];
+  expect(panel?.title).toBe("Lane constellation");
+  expect(panel?.rows.map(row=>row.value??row.label)).toEqual(["Afro Soul","Afro-R&B","Highlife","R&B"]);
+  expect(panel?.rows[0]?.label).toBe("Source-returned genre cue");
+ });
  it("reserves enough wrapped rows for long lane constellation labels",()=>{
   expect(constellationLabelLineCount({label:"Adjacent lane",value:"Alternative Contemporary Rhythm and Blues"},499)).toBeGreaterThan(1);
  });
@@ -102,6 +112,10 @@ describe("A4 report layout and fixture coverage",()=>{
    const notesPageIndex=pdf.getPages().findIndex(page=>page.ref.objectNumber===notesWidgetPage?.objectNumber&&page.ref.generationNumber===notesWidgetPage?.generationNumber);
    expect(notesPageIndex).toBeGreaterThanOrEqual(0);
    expect(notesPageIndex).toBe(pdf.getPageCount()-1);
+   const noteText="A&R review: confirm the final chorus-to-outro transition at the supplied listening cue.";
+   notesField.setText(noteText);
+   const roundTrip=await PDFDocument.load(await pdf.save());
+   expect(roundTrip.getForm().getTextField("ar_notes").getText()).toBe(noteText);
    expect(pdf.getPageCount()).toBeLessThanOrEqual(20);
   }
  });
