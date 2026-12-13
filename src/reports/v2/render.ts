@@ -3458,6 +3458,37 @@ function drawArNotesPage(page:PDFPage,input:AuditReportInput,data:ReportV2Data,f
  }
 }
 
+function drawCompactArNotesWorksheet(page:PDFPage,form:ReturnType<PDFDocument["getForm"]>,tier:AuditReportTier,fonts:Fonts):void{
+ const x=M,y=70,width=W-2*M,height=tier==="full"?235:145,top=y+height;
+ page.drawRectangle({x,y,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x,y:y+height-3,width,height:3,color:C.violet});
+ page.drawText("A&R NOTES · EDITABLE WORKSHEET",{x:x+10,y:top-16,size:7.2,font:fonts.bold,color:C.violet});
+ page.drawText("Record timestamped listening observations, evidence gaps, the decision and next action.",{x:x+10,y:top-29,size:5.8,font:fonts.regular,color:C.muted});
+ const notes=form.createTextField("ar_notes");
+ notes.enableMultiline();
+ notes.addToPage(page,{x:x+10,y:y+42,width:width-20,height:height-85,borderWidth:.6,borderColor:C.line,backgroundColor:C.white});
+ notes.setFontSize(7);
+ notes.updateAppearances(fonts.regular);
+ const owner=form.createTextField("ar_owner");
+ owner.addToPage(page,{x:x+10,y:y+12,width:104,height:16,borderWidth:.6,borderColor:C.line,backgroundColor:C.white});
+ owner.setFontSize(6.5);owner.updateAppearances(fonts.regular);
+ page.drawText("OWNER",{x:x+10,y:y+30,size:5.2,font:fonts.bold,color:C.label});
+ const followup=form.createTextField("ar_followup_date");
+ followup.addToPage(page,{x:x+132,y:y+12,width:82,height:16,borderWidth:.6,borderColor:C.line,backgroundColor:C.white});
+ followup.setFontSize(6.5);followup.updateAppearances(fonts.regular);
+ page.drawText("FOLLOW-UP",{x:x+132,y:y+30,size:5.2,font:fonts.bold,color:C.label});
+ const decisions=[
+  ["ar_decision_hold","HOLD",x+250],
+  ["ar_decision_reaudit","RE-AUDIT",x+326],
+  ["ar_decision_proceed","PROCEED",x+420]
+ ] as const;
+ for(const [name,label,fieldX] of decisions){
+  const field=form.createCheckBox(name);
+  field.addToPage(page,{x:fieldX,y:y+16,width:8,height:8,borderWidth:.7,borderColor:C.gold,backgroundColor:C.white});
+  page.drawText(label,{x:fieldX+11,y:y+17,size:5.3,font:fonts.bold,color:C.ink});
+ }
+}
+
 function assertRenderActive(signal?:AbortSignal):void{
  if(signal?.aborted)throw signal.reason instanceof Error?signal.reason:new Error("PDF_RENDER_ABORTED");
 }
@@ -3742,6 +3773,8 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   // input is bounded before drawing, keeping each synchronous page slice finite.
   await yieldRenderTurn(signal);
  }
+ const finalPage=pdf.getPages()[pdf.getPageCount()-1];
+ if(finalPage)drawCompactArNotesWorksheet(finalPage,form,tier,fonts);
  assertRenderActive(signal);
  return pdf.save();
 }
