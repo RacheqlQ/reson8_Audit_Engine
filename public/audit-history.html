@@ -952,6 +952,14 @@
     .report-open-message { min-height:16px; margin:0; color:var(--muted); font-size:11px; }
     .audit-report-frame { display:block; width:100%; min-height:65vh; border:1px solid rgba(130,160,170,.2); border-radius:4px; background:#fff; }
     .audit-report-frame[hidden] { display:none; }
+    @media (max-width: 820px) {
+      .history-account { grid-template-columns: 1fr; align-items: start; }
+      .history-account .account-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+      .history-account .account-form label { grid-row: 1; }
+      .history-account .account-form input { grid-row: 2; min-width: 0; }
+      .history-account .account-form button { grid-column: 1 / -1; grid-row: 3; }
+      .history-account .account-message { grid-column: 1 / -1; }
+    }
     @media (max-width: 700px) {
       .history-account { grid-template-columns:1fr; }
       .history-account .account-form { grid-template-columns:1fr; }
