@@ -8,6 +8,7 @@ secret.env
 coverage/
 *.log
 artifacts/
+.tmp-audio/
 
 # Local, unlicensed reference audio is never committed.
 fixtures/reference-wavs/*.wav

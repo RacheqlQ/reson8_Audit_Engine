@@ -106,6 +106,28 @@ describe("energy-first arrangement analysis", () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
+  it("does not emit adjacent same-role sections as Verse 1, Verse 2, Verse 3", () => {
+    // Regression: a phrase-level novelty peak can split one continuous verse
+    // family into consecutive blocks. Each was numbered separately, producing
+    // the impossible "Verse 1, Verse 2, Verse 3" run in the Human Nature report.
+    // Consecutive same-role blocks must merge into a single numbered section.
+    const energyByBlock = [-28, -21, -21, -21, -12, -12, -21, -21, -12, -28];
+    const windows = windowsForTrack(120, energyByBlock, 12);
+    const result = analyzeEnergyFirstArrangement(windows, 120, []);
+    const labels = result.sections.map(section => section.displayLabel);
+    const verseLabels = labels.filter(label => label.startsWith("Verse"));
+    // Verse numbering must be dense and unique; no two consecutively-numbered
+    // verses may appear without an intervening chorus/bridge/instrumental.
+    const verseNumbers = verseLabels.map(label => Number(label.split(" ")[1]));
+    expect(new Set(verseNumbers).size).toBe(verseNumbers.length);
+    expect(verseNumbers).toEqual(verseNumbers.map((_, index) => index + 1));
+    for (let index = 1; index < labels.length; index++) {
+      const previous = labels[index - 1]!.replace(/\s+\d+$/, "");
+      const current = labels[index]!.replace(/\s+\d+$/, "");
+      expect(previous === current && /^(Verse|Chorus|Pre-Chorus)$/.test(current)).toBe(false);
+    }
+  });
+
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
     const flat = windowsForTrack(30, Array(3).fill(-18));
     const result = analyzeEnergyFirstArrangement(flat, 30, []);

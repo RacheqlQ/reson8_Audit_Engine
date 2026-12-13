@@ -65,6 +65,10 @@ export interface EnergyArrangementResult {
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
 const MIN_SECTION_SECONDS = 6;
+/** Ceiling for merging adjacent same-role blocks into one section. Beyond this
+ * span a run is more likely several distinct sections than one, so it is kept
+ * split (and numbered) rather than collapsed into a misleading single label. */
+const MAX_MERGED_SECTION_SECONDS = 45;
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const median = (values: number[]) => {
@@ -341,8 +345,37 @@ export function analyzeEnergyFirstArrangement(
   const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
   const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
   if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
+  // Merge adjacent sections resolved to the same role before numbering. A
+  // phrase-level novelty peak can split one continuous verse or chorus into
+  // neighbouring blocks; numbering each block yields impossible sequences
+  // (Verse 1, Verse 2, Verse 3 / Chorus 3, Chorus 4). Only interior recurring
+  // roles are merged; Intro, Outro and Final Chorus are structural bookends
+  // and stay distinct. Duration-weighted measures are preserved across the
+  // merged span so the contour and transitions stay consistent.
+  const mergedScored: typeof scored = [];
+  for (const section of scored) {
+    const previous = mergedScored[mergedScored.length - 1];
+    const mergeable = (role: string) => role === "Verse" || role === "Chorus" || role === "Pre-Chorus";
+    if (previous && mergeable(previous.role) && previous.role === section.role &&
+        section.end - previous.start <= MAX_MERGED_SECTION_SECONDS) {
+      const previousDuration = Math.max(1e-6, previous.end - previous.start);
+      const sectionDuration = Math.max(1e-6, section.end - section.start);
+      const total = previousDuration + sectionDuration;
+      previous.end = section.end;
+      previous.meanDb = (previous.meanDb * previousDuration + section.meanDb * sectionDuration) / total;
+      previous.relativeEnergy = (previous.relativeEnergy * previousDuration + section.relativeEnergy * sectionDuration) / total;
+      previous.slope = (previous.slope * previousDuration + section.slope * sectionDuration) / total;
+      previous.lowBand = (previous.lowBand * previousDuration + section.lowBand * sectionDuration) / total;
+      previous.flux = (previous.flux * previousDuration + section.flux * sectionDuration) / total;
+      previous.vocal = (previous.vocal * previousDuration + section.vocal * sectionDuration) / total;
+      previous.confidence = Math.min(previous.confidence, section.confidence);
+      previous.vector = section.vector.length ? section.vector : previous.vector;
+      continue;
+    }
+    mergedScored.push({ ...section });
+  }
   const counters = new Map<string, number>();
-  const sections: CanonicalArrangementSection[] = scored.map((section, index) => {
+  const sections: CanonicalArrangementSection[] = mergedScored.map((section, index) => {
     const key = section.role === "Final Chorus" ? "Final Chorus" : section.role;
     const number = (counters.get(key) ?? 0) + 1; counters.set(key, number);
     const label = section.role === "Section" ? "Section " + (index + 1) :
@@ -361,7 +394,7 @@ export function analyzeEnergyFirstArrangement(
         "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
   });
   const transitions: CanonicalArrangementTransition[] = sections.slice(1).map((section, index) => {
-    const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;
+    const left = mergedScored[index]!, right = mergedScored[index + 1]!, boundary = section.startSeconds;
     const nearest = windows.reduce((best, window) => Math.abs(window.startSeconds - boundary) < Math.abs(best.startSeconds - boundary) ? window : best, windows[0]!);
     const delta = right.meanDb - left.meanDb;
     const reason: DetectedArrangementTransition["reason"] = Math.abs(delta) >= 3 ? delta > 0 ? "Energy rise" : "Energy drop" : "Spectral change";

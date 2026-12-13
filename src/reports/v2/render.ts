@@ -843,9 +843,10 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const model=buildPage8EnergyContourModel(input);
  // The chart and its heading are both omitted when measured master energy is absent.
  if(!model.original.available||model.original.points.length<2)return 0;
- const x=M+32,width=W-2*M-64,originX=x+26,originY=top-248,scaleX=width-58,scaleY=54;
- // High-angle aerial projection: depth dominates the page plane while energy relief remains visible.
- const depthX=-18,depthY=76;
+ const x=M+32,width=W-2*M-64,originX=x+26,originY=top-238,scaleX=width-58,scaleY=58;
+ // Low, wide axonometric projection: energy relief stays primary; depth is a
+ // subtle shelf so the terrain reads as a landscape, not a vertical wall.
+ const depthX=-10,depthY=22;
  const project=(progress:number,energy:number,depth:number)=>({
   x:originX+progress*scaleX+depth*depthX,
   y:originY+(Math.max(0,Math.min(5,energy))/5)*scaleY+depth*depthY
@@ -871,31 +872,35 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const commands=points.map((point,index)=>(index?"L ":"M ")+(point.x-origin.x).toFixed(2)+" "+(origin.y-point.y).toFixed(2)).join(" ");
   page.drawSvgPath(commands+(close?" Z":""),{x:origin.x,y:origin.y,...style});
  };
- drawPath([fl,fr,br,bl],{color:C.paper,opacity:.9,borderColor:C.line,borderOpacity:.5,borderWidth:.35});
- drawPath([fl,bl,blTop,flTop],{color:rgb(238/255,235/255,228/255),opacity:.68,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
- drawPath([bl,br,brTop,blTop],{color:rgb(241/255,239/255,233/255),opacity:.52,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
- // Light grey gridlines across the back wall and floor; no heavy enclosing frame.
+ // Draw the 3D box as clean, light planes so the surface stands out.
+ drawPath([fl,fr,br,bl],{color:rgb(250/255,248/255,244/255),opacity:.95,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
+ drawPath([fl,bl,blTop,flTop],{color:rgb(242/255,240/255,234/255),opacity:.72,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
+ drawPath([bl,br,brTop,blTop],{color:rgb(244/255,242/255,237/255),opacity:.58,borderColor:C.line,borderOpacity:.55,borderWidth:.35});
+ // Horizontal energy gridlines on the back wall and floor plane, kept subtle.
  for(let tick=0;tick<=5;tick++){
   const left=project(0,tick,.525),right=project(1,tick,.525);
-  page.drawLine({start:left,end:right,color:C.line,thickness:.38,opacity:.9});
+  page.drawLine({start:left,end:right,color:C.line,thickness:.34,opacity:.8});
   const axis=project(0,tick,0);
   page.drawLine({start:{x:axis.x-3,y:axis.y},end:{x:axis.x,y:axis.y},color:C.muted,thickness:.45});
   page.drawText(String(tick),{x:axis.x-13,y:axis.y-2,size:5.3,font:fonts.regular,color:C.muted});
  }
+ // Time gridlines receding into depth.
  for(let tick=0;tick<=10;tick++){
   const progress=tick/10,a=project(progress,0,0),b=project(progress,0,1.05);
-  page.drawLine({start:a,end:b,color:C.line,thickness:.32,opacity:.75});
+  page.drawLine({start:a,end:b,color:C.line,thickness:.3,opacity:.65});
  }
+ // Depth gridlines on the floor plane.
  for(let tick=0;tick<=4;tick++){
   const depth=tick/4*1.05,a=project(0,0,depth),b=project(1,0,depth);
-  page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.7:.32,opacity:tick===0?.9:.65});
+  page.drawLine({start:a,end:b,color:C.line,thickness:tick===0?.65:.3,opacity:tick===0?.9:.55});
  }
- page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.7});
- page.drawLine({start:fl,end:fr,color:C.muted,thickness:.7});
- page.drawLine({start:fl,end:bl,color:C.muted,thickness:.7});
- page.drawText("RMS (0-5)",{x:M+2,y:flTop.y+22,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Track time (m:ss)",{x:originX+scaleX/2-25,y:originY-18,size:5.7,font:fonts.bold,color:C.muted});
- page.drawText("Surface depth",{x:bl.x-30,y:bl.y+18,size:5.3,font:fonts.bold,color:C.muted});
+ // Axis frame: left vertical, front horizontal, receding diagonal.
+ page.drawLine({start:fl,end:flTop,color:C.muted,thickness:.65});
+ page.drawLine({start:fl,end:fr,color:C.muted,thickness:.65});
+ page.drawLine({start:fl,end:bl,color:C.muted,thickness:.55});
+ page.drawText("RMS (0-5)",{x:M+8,y:flTop.y+14,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Track time (m:ss)",{x:originX+scaleX/2-28,y:originY-16,size:5.7,font:fonts.bold,color:C.muted});
+ page.drawText("Depth",{x:bl.x-16,y:bl.y+12,size:5.3,font:fonts.bold,color:C.muted});
  const duration=model.durationSeconds;
  for(let tick=0;tick<=4;tick++){
   const progress=tick/4,point=project(progress,0,0);
@@ -904,8 +909,11 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawText(label,{x:Math.max(originX-2,Math.min(originX+scaleX-labelWidth+2,point.x-labelWidth/2)),y:point.y-10,size:5.2,font:fonts.regular,color:C.muted});
  }
  const drawSurface=(points:Array<{progress:number;energy:number}>,depthOffset:number,ribbonDepth:number,fill:ReturnType<typeof rgb>,opacity:number,suggested:boolean)=>{
-  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:200,depthRows:10,depthOffset,ribbonDepth,terrainProfile:"valley"});
-  const chartBounds={left:x,right:x+width,bottom:originY-18,top:originY+scaleY+depthY*1.05+4};
+  // Fewer depth rows and a flatter taper give a smooth, readable ribbon
+  // instead of a jagged cliff. The valley profile still gives the terrain
+  // a gentle 3D body without swallowing the energy ridge.
+  const mesh=projectEnergySurface(points,{originX,originY,scaleX,scaleY,depthX,depthY,samples:220,depthRows:6,depthOffset,ribbonDepth,terrainProfile:"valley"});
+  const chartBounds={left:x-2,right:x+width+2,bottom:originY-18,top:originY+scaleY+depthY*1.05+6};
   for(const vertex of mesh.rows.flat())if(vertex.x<chartBounds.left||vertex.x>chartBounds.right||vertex.y<chartBounds.bottom||vertex.y>chartBounds.top)throw new Error("Page 8 terrain vertex exceeded its chart boundary.");
   // Painter's algorithm: rear depth rows first, then the front rows.
   for(let row=mesh.rows.length-2;row>=0;row--){
@@ -921,26 +929,25 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
       tangentTime[0]*tangentDepth[1]-tangentTime[1]*tangentDepth[0]
     ];
     const normalLength=Math.sqrt(normal.reduce((sum,value)=>sum+value*value,0))||1;
-    const lightVector=[.38,.72,.58],lambert=Math.max(0,normal.reduce((sum,value,index)=>sum+(value/normalLength)*lightVector[index]!,0));
-    const light=.92-.48*peak,shadeFactor=light*(.52+.48*lambert);
+    const lightVector=[.42,.75,.5],lambert=Math.max(.12,normal.reduce((sum,value,index)=>sum+(value/normalLength)*lightVector[index]!,0));
+    const light=.94-.44*peak,shadeFactor=light*(.55+.45*lambert);
     const shade=suggested
-      ?rgb((30+64*(1-shadeFactor))/255,(41+66*(1-shadeFactor))/255,(59+70*(1-shadeFactor))/255)
-      :rgb((150+62*(1-shadeFactor))/255,(163+58*(1-shadeFactor))/255,(160+55*(1-shadeFactor))/255);
+      ?rgb((34+58*(1-shadeFactor))/255,(52+54*(1-shadeFactor))/255,(74+52*(1-shadeFactor))/255)
+      :rgb((172+46*(1-shadeFactor))/255,(182+42*(1-shadeFactor))/255,(178+40*(1-shadeFactor))/255);
     drawPath([a,b,c,d],{
      color:shade,opacity:opacity,
-     borderColor:fill,borderOpacity:suggested?.2:.45,borderWidth:suggested?.22:.16
+     borderColor:fill,borderOpacity:suggested?.22:.35,borderWidth:suggested?.2:.14
     });
    }
   }
-  // Silhouette outlines and a soft floor shadow keep the smooth ridge legible.
-  const ridge=mesh.rows[Math.floor(mesh.rows.length/2)]!;
-  drawPath(ridge,{borderColor:suggested?C.charcoal:fill,borderOpacity:suggested?.9:.55,borderWidth:suggested?1.5:.8},false);
+  // Stronger ridge outline on the front row for instant readability.
+  const ridge=mesh.rows[0]!;
+  drawPath(ridge,{borderColor:suggested?C.teal:fill,borderOpacity:suggested?.95:.7,borderWidth:suggested?1.6:1},false);
   if(!suggested){
-   const frontFloor=mesh.rows[0]!.map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
-   const rearFloor=mesh.rows[mesh.rows.length-1]!.slice().reverse().map(point=>({x:point.x,y:originY+point.depth*depthY-1.2}));
+   const frontFloor=mesh.rows[0]!.map(point=>({x:point.x,y:originY+point.depth*depthY-1}));
+   const rearFloor=mesh.rows[mesh.rows.length-1]!.slice().reverse().map(point=>({x:point.x,y:originY+point.depth*depthY-1}));
    const footprint=[...frontFloor,...rearFloor];
-   drawPath(footprint,{color:C.charcoal,opacity:.07});
-   drawPath(footprint.map(point=>({x:point.x,y:point.y-1.1})),{color:C.charcoal,opacity:.035});
+   drawPath(footprint,{color:C.charcoal,opacity:.06});
   }
  };
  // The measured master surface is the primary evidence: draw it first at full
@@ -967,33 +974,55 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   page.drawLine({start:{x:current.point.x,y:current.point.y-1},end:{x:current.point.x,y:current.point.y+scaleY*.88},color:C.gold,thickness:1.05,opacity:.9});
   page.drawCircle({x:current.point.x,y:current.point.y+2,size:2.1,color:C.gold});
  }
- // The canonical section palette is used for the floor strip and section labels.
+ // Section color strip on the front floor plane, below the time axis.
  const sectionType=(label:string)=>getArrangementIdentityColor(label);
  for(const section of sections){
   const start=Math.max(0,Math.min(1,section.startSeconds/duration)),end=Math.max(start,Math.min(1,section.endSeconds/duration));
   const a=project(start,0,0),b=project(end,0,0),swatch=C[sectionType(section.label) as keyof typeof C]??C.muted;
-  page.drawRectangle({x:a.x,y:originY-15,width:Math.max(1,b.x-a.x),height:4,color:swatch,opacity:.95});
+  page.drawRectangle({x:a.x,y:originY-12,width:Math.max(1,b.x-a.x),height:4,color:swatch,opacity:.95});
  }
- const labelItems=sections.map(section=>{
-  const center=(section.startSeconds+section.endSeconds)/(2*duration);
-  const local=model.suggested.points.filter(point=>point.progress>=section.startSeconds/duration&&point.progress<=section.endSeconds/duration);
-  const peak=local.length?Math.max(...local.map(point=>point.energy)):section.energy;
-  const anchor=project(center,Math.min(5,peak+.1),.55);
-  const label=section.label;
-  const sectionWidth=Math.max(8,(section.endSeconds-section.startSeconds)/duration*scaleX);
-  const naturalWidth=fonts.bold.widthOfTextAtSize(label,6.1);
-  const fontSize=Math.max(3.25,Math.min(6.1,6.1*sectionWidth/Math.max(1,naturalWidth)));
-  return {label,center:anchor.x,width:fonts.bold.widthOfTextAtSize(label,fontSize),fontSize,anchor};
- });
- const labelRows=Math.min(10,Math.max(4,Math.ceil(labelItems.length/4)));
- const labelRowGap=Math.min(9,Math.max(5.8,58/Math.max(1,labelRows-1)));
- const placements=distributeContourLabelPositions(labelItems.map(item=>({center:item.center,width:item.width})),originX,originX+scaleX,2,labelRows);
- labelItems.forEach((item,index)=>{
-  const placed=placements[index]!,labelY=flTop.y+10-placed.row*labelRowGap;
-  const labelColor=C[getArrangementIdentityColor(item.label,index)];
-  page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:labelColor,thickness:.5,opacity:.9});
-  page.drawRectangle({x:placed.x-2,y:labelY-2,width:item.width+4,height:8,color:C.white,opacity:.94,borderColor:labelColor,borderWidth:.45});
-  page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:labelColor});
+
+ // Section labels as clean pills above the terrain ridge, not floating in 3D
+ // space. They sit on a single tidy row and connect to their section spans.
+ const ridgeY=flTop.y+8;
+ const pillHeight=9,pillPadding=4.5,minPillGap=5;
+ const sectionLabels=sections.map(section=>{
+  const start=Math.max(0,Math.min(1,section.startSeconds/duration));
+  const end=Math.max(start,Math.min(1,section.endSeconds/duration));
+  const center=(start+end)/2;
+  const colorKey=sectionType(section.label) as keyof typeof C;
+  const color=C[colorKey]??C.muted;
+  const fontSize=5.4;
+  const textWidth=fonts.bold.widthOfTextAtSize(section.label,fontSize);
+  const pillWidth=Math.max(16,textWidth+pillPadding*2);
+  return {label:section.label,start,end,center,textWidth,pillWidth,color,fontSize,section};
+ }).sort((a,b)=>a.start-b.start);
+
+ // Pack pills left-to-right into as few rows as needed; prefer one row.
+ const pillRows:Array<Array<typeof sectionLabels[number]>>=[];
+ for(const pill of sectionLabels){
+  let placed=false;
+  for(const row of pillRows){
+   const last=row[row.length-1]!;
+   const lastRight=Math.min(originX+scaleX,last.center*scaleX+originX+last.pillWidth/2);
+   const thisLeft=Math.max(originX,pill.center*scaleX+originX-pill.pillWidth/2);
+   if(thisLeft>=lastRight+minPillGap){row.push(pill);placed=true;break;}
+  }
+  if(!placed)pillRows.push([pill]);
+ }
+ const rowGap=10.5;
+ pillRows.forEach((row,rowIndex)=>{
+  const y=ridgeY-rowIndex*rowGap;
+  for(const pill of row){
+   const px=Math.max(originX+pill.pillWidth/2,Math.min(originX+scaleX-pill.pillWidth/2,pill.center*scaleX+originX));
+   const left=px-pill.pillWidth/2;
+   page.drawRectangle({x:left,y:y-pillHeight/2,width:pill.pillWidth,height:pillHeight,color:C.white,opacity:.96,borderColor:pill.color,borderWidth:.5});
+   page.drawRectangle({x:left,y:y-pillHeight/2,width:2.4,height:pillHeight,color:pill.color,opacity:.95});
+   page.drawText(pill.label,{x:left+pillPadding+1.4,y:y-2.1,size:pill.fontSize,font:fonts.bold,color:pill.color});
+   // Short leader line from pill down to the section strip
+   const stripCenter=originX+pill.center*scaleX;
+   page.drawLine({start:{x:px,y:y-pillHeight/2},end:{x:stripCenter,y:originY-8},color:pill.color,thickness:.45,opacity:.65});
+  }
  });
  const legendY=originY-27;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:rgb(148/255,143/255,133/255)});
