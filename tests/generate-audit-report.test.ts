@@ -112,6 +112,10 @@ describe("A4 report layout and fixture coverage",()=>{
    const notesPageIndex=pdf.getPages().findIndex(page=>page.ref.objectNumber===notesWidgetPage?.objectNumber&&page.ref.generationNumber===notesWidgetPage?.generationNumber);
    expect(notesPageIndex).toBeGreaterThanOrEqual(0);
    expect(notesPageIndex).toBe(pdf.getPageCount()-1);
+   const noteText="A&R review: confirm the final chorus-to-outro transition at the supplied listening cue.";
+   notesField.setText(noteText);
+   const roundTrip=await PDFDocument.load(await pdf.save());
+   expect(roundTrip.getForm().getTextField("ar_notes").getText()).toBe(noteText);
    expect(pdf.getPageCount()).toBeLessThanOrEqual(20);
   }
  });
