@@ -318,6 +318,26 @@ describe("Page 3 canonical arrangement evidence", () => {
     expect(page7).not.toContain("Chorus");
   });
 
+  it("carries overlapping boundaries into Page 3 with an explicit listening-review warning", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Verse", startSeconds: 0, endSeconds: 20, ...testSectionEvidence },
+          { label: "Bridge", startSeconds: 18, endSeconds: 32, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 32, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [0, 20], [18, 32], [32, 64],
+    ]);
+    expect(sections.map(section => section.boundaryConflict)).toEqual([true, true, undefined]);
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/overlapping section boundaries.*listening review/i);
+  });
+
   it("keeps annotated repeated chorus occurrences distinct and chronologically numbered on Page 3", () => {
     const input = {
       ...uploadedMaster,
