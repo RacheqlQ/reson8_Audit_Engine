@@ -646,6 +646,7 @@ window.addEventListener("storage", (e) => {
 });
 
 renderCards(); rebuildDots();
+void syncAccountHistory();
 if (reduceMotion) layoutOrbit();
 else orbitFrame = requestAnimationFrame(layoutOrbit);
 window.addEventListener("resize", () => { if (reduceMotion) layoutOrbit(); });
