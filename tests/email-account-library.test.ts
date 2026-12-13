@@ -103,7 +103,8 @@ describe("email account library API", () => {
       readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
     ]);
-    expect(intake).toContain('id="accountDisplayName"');
+    expect(intake).not.toContain('id="accountDisplayName"');
+    expect(intake).toContain('href="/login"');
     expect(auth).toContain("data:name?{full_name:name}:{}");
     expect(auth).toContain("ensureAccountProfile");
     expect(auth).toContain("redirect_to");
@@ -122,16 +123,21 @@ describe("email account library API", () => {
 
   });
 
-  it("opens the intake account panel in standard sign-in mode and keeps signup available", async () => {
-    const [auth, intake, history] = await Promise.all([
+  it("serves a standalone login page and keeps account controls off the public intake page", async () => {
+    const [auth, intake, login, history] = await Promise.all([
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/login.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
     ]);
     expect(auth).toContain('let mode="signin"');
     expect(auth).toContain('setMode("signin")');
-    expect(intake).toContain('data-account-mode="signin" aria-pressed="true"');
-    expect(intake).toContain('data-account-mode="signup" aria-pressed="false"');
+    expect(intake).not.toContain('id="accountAccess"');
+    expect(intake).not.toContain('id="accountForm"');
+    expect(intake).toContain('href="/login"');
+    expect(login).toContain('id="accountAccess"');
+    expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
+    expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
     expect(auth).toContain('displayName.hidden=mode!=="signup"');
     expect(auth).toContain('window.location.assign("/audit-history")');
     expect(history).toContain('data-account-mode="signin" aria-pressed="true"');
@@ -165,8 +171,8 @@ describe("email account library API", () => {
     expect(auth).toContain('root.querySelector("#claimAuditForm")');
     expect(auth).toContain('fetch("/v1/account/claim"');
     expect(auth).toContain("Audit added to your account.");
-    expect(intake).toContain('id="claimAuditForm"');
-    expect(intake).toContain('data-account-mode="signin" aria-pressed="true"');
+    expect(login).toContain('id="claimAuditForm"');
+    expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
   });
 
   it("offers confirmation resend after a successful signup that requires email verification", async () => {
