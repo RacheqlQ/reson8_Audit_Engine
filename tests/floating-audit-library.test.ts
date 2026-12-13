@@ -13,6 +13,9 @@ describe("orbital audit history", () => {
     expect(html).toContain('aria-modal="true"');
     expect(html).toContain('id="auditReportClose"');
     expect(html).toContain('id="historyOverflow"');
+    expect(html).toContain("Select an actual audit record to view its status.");
+    expect(html).not.toContain("-9.4 LUFS");
+    expect(html).not.toContain("93 BPM · Gm");
     expect(html).toContain('aria-label="Policies"');
   });
 
@@ -47,7 +50,7 @@ describe("orbital audit history", () => {
     expect(app).not.toContain("localStorage");
     expect(app).not.toContain("sessionStorage");
     expect(history).not.toContain("reportAccessToken");
-    expect(history).not.toMatch(/localStorage\\.(?:setItem|getItem)[^;]*(?:token|privateKey|reportKey)/i);
+    expect(history).not.toMatch(/localStorage\.(?:setItem|getItem)[^;]*(?:token|privateKey|reportKey)/i);
   });
 
   it("does not fabricate report measurements in the history overlay", async () => {
