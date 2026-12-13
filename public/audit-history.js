@@ -223,7 +223,7 @@ function selectAudit(jobId) {
   detail.classList.remove("is-open");
   requestAnimationFrame(() => detail.classList.add("is-open"));
   updateSelectedBook();
-  detail.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+  detail.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 }
 
 function clearReportViewer() {
