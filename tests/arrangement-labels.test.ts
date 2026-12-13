@@ -10,7 +10,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Final Chorus", displayLabel: "Final Chorus" },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Verse 1", "Chorus 4", "Verse 2", "Final Chorus",
+      "Verse 1", "Chorus 1", "Verse 2", "Final Chorus",
     ]);
     expect(sections.map(section => section.displayLabel)).toEqual(sections.map(section => section.label));
   });
@@ -37,7 +37,7 @@ describe("canonical arrangement occurrence labels", () => {
       { label: "Chorus" }, { label: "Bridge" }, { label: "Final Chorus" },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Pre-Chorus", "Chorus", "Bridge", "Final Chorus",
+      "Intro", "Verse 1", "Pre-Chorus", "Chorus 1", "Bridge", "Final Chorus",
     ]);
   });
 });
