@@ -85,7 +85,7 @@
  .detail-report-controls button{min-height:44px}
  .audit-report-frame{height:70vh}
  .history-node-list{grid-template-columns:minmax(0,1fr);gap:0}
- .library-stage-heading{align-items:stretch;flex-direction:column;gap:10px}
+ .library-stage-heading{display:flex;align-items:stretch;flex-direction:column;gap:10px}
  .history-filter,.history-filter-trigger{width:100%}
  .history-filter-trigger{justify-content:space-between}
 }
