@@ -122,6 +122,14 @@ describe("email account library API", () => {
 
   });
 
+  it("offers confirmation resend after a successful signup that requires email verification", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    expect(auth).toContain('mode==="signup"&&payload.user&&(payload.user.identities?.length??0)>0');
+    expect(auth).toContain("pendingConfirmationEmail=address");
+    expect(auth).toContain("Account created. Check your inbox for the confirmation link.");
+    expect(auth).toContain("if(resend)resend.hidden=false");
+  });
+
   it("keeps the Audit History account form readable at tablet widths", async () => {
     const history = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
     expect(history).toContain("@media (max-width: 820px)");
