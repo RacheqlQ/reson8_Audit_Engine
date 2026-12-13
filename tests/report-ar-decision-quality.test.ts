@@ -39,16 +39,16 @@ describe("A&R report decision quality", () => {
     };
 
     const blocks = buildPredictiveOutlookBlocks(input);
-    expect(blocks[0]?.label).toContain("ARTIST & REPERTOIRE POSITIONING");
-    expect(blocks[0]?.value).toContain("restrained verses");
-    expect(blocks[0]?.value).toContain("Pop");
-    expect(blocks[1]?.value).not.toContain("South Korea");
+    expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
+    expect(blocks[1]?.value).toContain("restrained verses");
+    expect(blocks[1]?.value).toContain("Pop");
+    expect(blocks[0]?.value).not.toContain("South Korea");
     expect(blocks[1]?.value).not.toContain("K-pop");
-    expect(blocks[1]?.marketVisuals?.some(item => /South Korea/i.test(item.territory))).toBe(false);
-    expect(blocks[3]?.value).toContain("recognisable return point");
-    expect(blocks[3]?.value).toContain("established catalogue");
-    expect(blocks[3]?.value).toContain("catalogue-wide consistency");
-    expect(blocks[3]?.value).not.toContain("TEST MARKET — South Korea");
+    expect(blocks[0]?.marketVisuals?.some(item => /South Korea/i.test(item.territory))).toBe(false);
+    expect(blocks[1]?.value).toContain("recognisable return point");
+    expect(blocks[1]?.value).toContain("established catalogue");
+    expect(blocks[1]?.value).toContain("catalogue-wide consistency");
+    expect(blocks[1]?.value).not.toContain("TEST MARKET — South Korea");
   });
 
   it("states the limits of a single-track review instead of inventing artist career or deal readiness", () => {
@@ -63,11 +63,11 @@ describe("A&R report decision quality", () => {
     };
 
     const blocks = buildPredictiveOutlookBlocks(input);
-    expect(blocks[0]?.value).toContain("artist story");
-    expect(blocks[0]?.value).toContain("single recording");
-    expect(blocks[3]?.value).toContain("live capability");
-    expect(blocks[3]?.value).toContain("deal readiness");
-    expect(blocks[3]?.value).not.toMatch(/guaranteed|will achieve|breakout probability:\s*\d/i);
+    expect(blocks[1]?.value).toContain("artist story");
+    expect(blocks[1]?.value).toContain("single recording");
+    expect(blocks[1]?.value).toContain("live capability");
+    expect(blocks[1]?.value).toContain("deal readiness");
+    expect(blocks[1]?.value).not.toMatch(/guaranteed|will achieve|breakout probability:\s*\d/i);
   });
 
   it("keeps album conflicts out of the cover recommendation and removes artist-specific fixture copy", () => {
