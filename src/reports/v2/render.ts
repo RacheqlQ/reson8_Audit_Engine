@@ -343,7 +343,9 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const abstained= item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
    (finite(item.confidence)&&Number(item.confidence)<0.63);
-  return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
+  if (!abstained) return item;
+  const neutralLabel = "Section " + (index + 1);
+  return { ...item, label: neutralLabel, displayLabel: neutralLabel, status: "ABSTAINED", abstained: true };
  });
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
@@ -356,8 +358,14 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(end<=start)continue;
   const previousIsVerse=previous&&/^Verse(?:\s+\d+)?$/i.test(String(previous.label??""));
   const currentIsVerse=/^Verse(?:\s+\d+)?$/i.test(label);
-  const adjacentVerseContinuation=Boolean(previous&&previousIsVerse&&currentIsVerse&&start-Number(previous.endSeconds)<=1.5);
-  if(previous&&(previous.label===label||adjacentVerseContinuation)){
+  const previousRepeatIndex = previous?.repeatIndex ?? previous?.repeat_index;
+  const currentRepeatIndex = item.repeatIndex ?? item.repeat_index;
+  const explicitRepeatedOccurrence = Boolean(previous && previous.label === label &&
+   previousRepeatIndex !== undefined && currentRepeatIndex !== undefined &&
+   Number(previousRepeatIndex) !== Number(currentRepeatIndex));
+  const adjacentVerseContinuation=Boolean(previous&&previousIsVerse&&currentIsVerse&&
+   start-Number(previous.endSeconds)<=1.5&&!explicitRepeatedOccurrence);
+  if(previous&&(previous.label===label&&!explicitRepeatedOccurrence||adjacentVerseContinuation)){
    previous.endSeconds=Math.max(Number(previous.endSeconds),end);
    if(adjacentVerseContinuation){
     previous.mergedSubsectionCount=(finite(previous.mergedSubsectionCount)?Number(previous.mergedSubsectionCount):1)+1;
@@ -370,14 +378,15 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  // sections; preserve the last occurrence and demote earlier ones to numbered
  // Chorus sections so the timeline and A&R arrangement arc share one canonical role.
  const finalChorusIndexes=merged.map((item,index)=>item.label==="Final Chorus"?index:-1).filter(index=>index>=0);
- const finalChorusIndex=finalChorusIndexes.at(-1)??-1; let chorusNumber=0;
+ const finalChorusIndex=finalChorusIndexes.at(-1)??-1;
+ const finalCandidateIsTerminal=finalChorusIndex>=0&&finalChorusIndex>=merged.length-2&&
+  (finalChorusIndex===merged.length-1||/^(?:Outro|Ending|Coda)$/i.test(String(merged[finalChorusIndex+1]?.label??"")));
+ const hasEarlierChorus=finalChorusIndex>=0&&merged.slice(0,finalChorusIndex)
+  .some(item=>/^Chorus(?:\s+\d+)?$/i.test(String(item.label??"")));
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
-  if(item.label==="Chorus"||/^Chorus\s+\d+$/i.test(String(item.label)))chorusNumber++;
-  if(item.label==="Final Chorus"&&index!==finalChorusIndex){
-   chorusNumber++;
-   item.label="Chorus "+chorusNumber;
-  }
+  if(item.label==="Final Chorus"&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus))
+   item.label="Chorus";
  }
  // Rebuild Verse occurrences from chronological order; retain the
  // source's Chorus numbering because only verse numbering is being repaired.
