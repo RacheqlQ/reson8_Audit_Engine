@@ -41,6 +41,7 @@ const els = {
   reportMessage: document.getElementById("reportOpenMessage"),
   openSample: document.getElementById("openSampleReport"),
   openFull: document.getElementById("openFullReport"),
+  claimAudit: document.getElementById("claimAuditButton"),
   accountMessage: document.getElementById("accountMessage"),
 };
 
@@ -219,6 +220,7 @@ function openReport(record) {
   els.metricTempo.textContent = "In report";
   els.metricParity.textContent = record.kind === "local-report" ? "N/A" : "In report";
   if (els.reportKeyWrap) els.reportKeyWrap.hidden = Boolean(record.accountOwned);
+  if (els.claimAudit) els.claimAudit.hidden = Boolean(record.accountOwned) || record.kind === "local-report";
   if (els.reportKey) els.reportKey.value = "";
   if (els.openSample) els.openSample.disabled = key !== "completed" || record.sample?.available === false;
   if (els.openFull) els.openFull.disabled = key !== "completed" || record.full?.available === false;
@@ -453,7 +455,48 @@ els.stage?.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") { e.preventDefault(); rotateToIndex(activeIndex + 1); }
 });
 
+async function claimCurrentAudit() {
+  const record = activeReportRecord;
+  if (!record || record.accountOwned || !els.claimAudit) return;
+  const token = await getAccountAccessToken();
+  if (!token) {
+    if (els.reportMessage) els.reportMessage.textContent = "Sign in to your Reson8 account before saving this audit.";
+    return;
+  }
+  const accessKey = normalizeReportAccessKey(els.reportKey?.value || "");
+  if (!/^[0-9a-f]{64}$/.test(accessKey)) {
+    if (els.reportMessage) els.reportMessage.textContent = "Enter the private 64-character audit key issued when this audit was submitted.";
+    els.reportKey?.focus();
+    return;
+  }
+  els.claimAudit.disabled = true;
+  if (els.reportMessage) els.reportMessage.textContent = "Verifying the private key and adding this audit to your account…";
+  try {
+    const response = await fetch("/v1/account/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ jobId: record.id, accessKey }),
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "This audit could not be added to your account.");
+    const jobId = record.id;
+    if (els.reportKey) els.reportKey.value = "";
+    await syncAccountHistory();
+    const refreshed = findRecord(jobId);
+    if (refreshed) {
+      openReport(refreshed);
+      if (els.reportMessage) els.reportMessage.textContent = "Audit added to your account. You can now open its available reports without entering the private key again.";
+    }
+  } catch (error) {
+    if (els.reportMessage) els.reportMessage.textContent = error instanceof Error ? error.message : "Unable to add this audit to your account.";
+  } finally {
+    if (els.claimAudit) els.claimAudit.disabled = false;
+  }
+}
+
 els.openSample?.addEventListener("click", () => { void openIssuedReport("sample"); });
+els.claimAudit?.addEventListener("click", () => { void claimCurrentAudit(); });
 els.openFull?.addEventListener("click", () => { void openIssuedReport("full"); });
 els.reportClose?.addEventListener("click", closeReport);
 window.addEventListener("beforeunload", clearReportFrame);
