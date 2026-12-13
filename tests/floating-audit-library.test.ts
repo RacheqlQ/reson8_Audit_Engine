@@ -102,11 +102,13 @@ describe("orbital audit history", () => {
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
     ]);
-    expect(script).toContain("const isMobile = stageWidth <= 560;");
+    expect(script).toContain("const isMobile = stageWidth <= 760;");
     expect(script).toContain("book.hidden = !(isActive || isPrevious || isNext);");
     expect(script).toContain("const sideOffset = stageWidth * 0.41;");
     expect(script).toContain("const mobileIndex = mod(Math.round(-targetAngle / step), count);");
     expect(html).toContain(".orbital-stage { height: 500px;");
+    expect(script).toContain('els.stage?.classList.toggle("is-mobile-orbit", isMobile);');
+    expect(html).toContain(".orbital-stage.is-mobile-orbit { height: 500px;");
     expect(html).toContain(".library-atmosphere { top: 20%;");
     expect(html).toContain("#coreCanvas { width: 190px;");
     expect(html).toContain(".library-volume { width: min(260px, 66vw);");
