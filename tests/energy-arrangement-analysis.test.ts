@@ -112,6 +112,8 @@ describe("energy-first arrangement analysis", () => {
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
     expect(roles).toContain("Section");
+    expect(roles).toContain("Verse");
+    expect(roles).toContain("Chorus");
     const labels = result.sections.map(section => section.displayLabel);
     expect(new Set(labels).size).toBe(labels.length);
   });
