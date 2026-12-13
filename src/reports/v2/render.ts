@@ -2445,12 +2445,12 @@ export function isPostReleaseCampaignReady(input:AuditReportInput):boolean{
 
 export function buildDays130Plan(input:AuditReportInput):string{
  const marketing=buildArIntelligence(input).marketingContext;
- if(marketing.lifecycle==="PRE_RELEASE")
-  return "Foundation and release readiness: confirm the approved master, distributor release date, artist/title/version metadata, rights splits, credits and delivery requirements. Appoint an artist/manager approver and a rights/metadata owner (both appointments pending). Complete the human listening review of the hook and provisional arrangement. Deliverables: signed identity matrix, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
  const reviewedEnding=hasHumanReviewedFinalChorusOutro(buildPage3ArrangementEvidence(input).sections);
  const endingAction=reviewedEnding
   ?"The terminal Final Chorus → Outro roles reflect the supplied user listening review; this is editorial review, not a DSP result."
   :"Complete and record a human listening review of the ending and any provisional section labels; no user review of the Final Chorus → Outro ending is established in this audit.";
+ if(marketing.lifecycle==="PRE_RELEASE")
+  return "Foundation and release readiness: confirm the approved master, distributor release date, artist/title/version metadata, rights splits, credits and delivery requirements. "+endingAction+" Appoint an artist/manager approver and a rights/metadata owner (both appointments pending). Complete the human listening review of the hook and provisional arrangement. Deliverables: signed identity matrix, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
  return "Identity and rights foundation: reconcile the Apple Music release record with audio-file tags, resolve the EP-versus-album version mapping, confirm master ownership and publishing splits, and complete the human listening review of the remaining provisional sections. "+endingAction+" Appoint a rights/metadata owner and campaign lead (appointments pending). Deliverables: source comparison sheet, rights checklist, approved master/version and listening-review log. Exit when identity, rights and master approval are documented.";
 }
 export function buildDays3160Plan(input:AuditReportInput):string{
@@ -2602,10 +2602,10 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
-  const detector=str(section.ruleFired,"ENERGY_FIRST_SECTION_ANALYSIS");
-  const evidenceRef=str(section.evidenceRef,"arrangementAnalysis.sections");
-  const confidence=finite(section.confidence)?" · detector confidence "+Math.round(Number(section.confidence)*100)+"%":"";
-  lines.push(label+" ("+clock(start)+"–"+clock(end)+"): "+roleAdvice(label)+" [Evidence: "+detector+" · "+evidenceRef+confidence+"]");
+  const basis=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
+   ?"user listening review"
+   :"measured audio boundaries and structural changes; section role remains provisional";
+  lines.push(label+" ("+clock(start)+"–"+clock(end)+"): "+roleAdvice(label)+" [Basis: "+basis+"; timing is mapped on page 3.]");
  }
  return lines;
 }
@@ -2620,8 +2620,11 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
  const reviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
+ const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\\s+\\d+)?$/i.test(String(section.label??"").trim()));
  const sectionCopy=sections.length
-  ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3":"Provisional section labels are shown on page 3"
+  ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3"
+   :neutralOnly?"Measured section intervals are shown on page 3; musical roles remain unclassified"
+   :"Provisional section labels are shown on page 3"
   :"No reportable section sequence cleared the evidence threshold on page 3";
  const transitionCopy=transitions.length
   ?"transition cues are shown on page 3"
