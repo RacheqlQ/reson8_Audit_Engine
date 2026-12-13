@@ -77,6 +77,7 @@ describe("brain-centred audit history", () => {
   it("provides responsive book layouts, reduced-motion support and keyboard focus", async () => {
     const css = await readFile(new URL("../public/audit-history-orbit.css", import.meta.url), "utf8");
     expect(css).toContain(".brain-network");
+    expect(css).toMatch(/\.library-atmosphere\s*\{[^}]*height:auto/);
     expect(css).toContain(".library-volume");
     expect(css).toContain("grid-template-areas");
     expect(css).toContain(".volume-spine");
