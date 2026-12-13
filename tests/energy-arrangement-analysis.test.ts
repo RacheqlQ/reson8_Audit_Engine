@@ -41,12 +41,13 @@ describe("energy-first arrangement analysis", () => {
     const windows = windowsForTrack(72, [-27, -19, -10, -19, -10, -26]);
     const withoutReferences = analyzeEnergyFirstArrangement(windows, 72, [], "unmatched genre");
     const withReferences = analyzeEnergyFirstArrangement(windows, 72, loadReferenceArrangementCorpus(), "Pop");
-    expect(withReferences.sections.map(section => section.role))
-      .toEqual(withoutReferences.sections.map(section => section.role));
+    expect(withReferences.sections.map(section => [section.role, section.startSeconds, section.endSeconds]))
+      .toEqual(withoutReferences.sections.map(section => [section.role, section.startSeconds, section.endSeconds]));
     expect(withReferences.referenceKnowledge).toMatchObject({
       salamiPolicy: "VALIDATION_ONLY",
       salamiAppliedToSectionRoles: false,
       roleLabelsInfluenced: false,
+      boundariesInfluenced: false,
     });
   });
 
@@ -196,7 +197,7 @@ describe("energy-first arrangement analysis", () => {
         ? section.confidence === 0.25 && section.status === "ABSTAINED"
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
-    expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false });
+    expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false, boundariesInfluenced: false });
     expect(result.durationSec).toBe(72);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections[0]).toMatchObject({ id: "S1", displayLabel: result.sections[0]?.label, role: expect.any(String) });
