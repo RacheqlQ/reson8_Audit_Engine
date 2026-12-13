@@ -914,7 +914,6 @@
     }
 
   </style>
-  <link rel="stylesheet" href="/auth-ui.css?v=20261213-1" />
 </head>
 <body>
   <section class="library-stage" id="audit-library-stage" aria-labelledby="libraryHeading">
@@ -926,7 +925,6 @@
       </div>
       <div class="heading-actions">
         <a class="ghost-btn" href="/" title="Back to intake">Intake</a>
-        <div id="authMount"></div>
       <div class="history-filter" data-dropdown>
         <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">
           <span id="historyFilterLabel">All audits</span>
@@ -978,28 +976,28 @@
         <div class="audit-report-grid">
           <div class="report-metric">
             <span class="report-metric-label">Integrated LUFS</span>
-            <span class="report-metric-value" id="metricLufs">-9.4 LUFS</span>
+            <span class="report-metric-value" id="metricLufs">In report</span>
           </div>
           <div class="report-metric">
             <span class="report-metric-label">True Peak</span>
-            <span class="report-metric-value" id="metricPeak">-0.3 dBTP</span>
+            <span class="report-metric-value" id="metricPeak">In report</span>
           </div>
           <div class="report-metric">
             <span class="report-metric-label">Tempo / Key</span>
-            <span class="report-metric-value" id="metricTempo">93 BPM · Gm</span>
+            <span class="report-metric-value" id="metricTempo">In report</span>
           </div>
           <div class="report-metric">
             <span class="report-metric-label">DSP Parity</span>
-            <span class="report-metric-value" id="metricParity">3 / 3 Verified</span>
+            <span class="report-metric-value" id="metricParity">In report</span>
           </div>
         </div>
 
         <div class="audit-report-verdict" id="auditReportVerdict" data-status="completed">
-          Sonic DNA fingerprint verified. Master loudness, phase correlation (+0.86), and ISRC metadata match across Apple Music, TIDAL, and Spotify.
+          Select an actual audit record to view its status. Measurements are shown only in the issued report.
         </div>
 
         <div class="audit-report-footer">
-          <span id="auditReportEngine">RESON8 NEURAL ENGINE v4.2 · CLEARANCE LOG</span>
+          <span id="auditReportEngine">AUDIT RECORD</span>
           <button type="button" class="ghost-btn" id="auditReportClose">Close Report</button>
         </div>
       </div>
