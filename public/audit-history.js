@@ -1,3 +1,5 @@
+import { accountFetch, getAccountAccessToken } from "./account-auth.js?v=20261213-auth-2";
+
 /**
  * Connected Audit Records — data-driven orbital history.
  * Visual scene (cosmic canvas + 3D core) lives in /brain-scene.js.
@@ -28,6 +30,12 @@ const els = {
   reportVerdict: document.getElementById("auditReportVerdict"),
   reportEngine: document.getElementById("auditReportEngine"),
   reportClose: document.getElementById("auditReportClose"),
+  reportActions: document.getElementById("auditReportActions"),
+  reportMessage: document.getElementById("auditReportMessage"),
+  reportAccessHint: document.getElementById("auditReportAccessHint"),
+  sampleButton: document.getElementById("openSampleReport"),
+  fullButton: document.getElementById("openFullReport"),
+  accountStatus: document.getElementById("historyAccountStatus"),
   metricLufs: document.getElementById("metricLufs"),
   metricPeak: document.getElementById("metricPeak"),
   metricTempo: document.getElementById("metricTempo"),
@@ -65,7 +73,7 @@ function readLocalEntries() {
 
 function mergeRecords() {
   const seen = new Set();
-  const all = [...readLocalEntries(), ...AUDIT_RECORDS].filter((r) => {
+  const all = [...accountRecords, ...readLocalEntries(), ...AUDIT_RECORDS].filter((r) => {
     if (!r || typeof r.id !== "string" || seen.has(r.id)) return false;
     seen.add(r.id);
     return true;
@@ -74,6 +82,8 @@ function mergeRecords() {
   return all;
 }
 
+let accountRecords = [];
+let activeRecordId = null;
 let allRecords = mergeRecords();
 let visibleRecords = allRecords.slice();
 let activeIndex = 0;
@@ -169,6 +179,7 @@ function findRecord(id) { return allRecords.find((r) => r.id === id); }
 function openReport(record) {
   if (!record || !els.overlay) return;
   const key = STATUS_KEY[record.status] || "processing";
+  activeRecordId = record.id;
   els.reportId.textContent = `RECORD · ${record.id.slice(0, 8).toUpperCase()}`;
   els.reportTitle.textContent = record.title;
   els.reportSub.textContent = `Audited ${dateLabel(record.date)} · ${record.artist}`;
@@ -194,10 +205,95 @@ function openReport(record) {
   els.metricPeak.textContent = "In report";
   els.metricTempo.textContent = "In report";
   els.metricParity.textContent = record.kind === "local-report" ? "N/A" : "In report";
+  if (els.reportActions) {
+    const isAccountRecord = record.kind === "account-audit";
+    const sampleAvailable = Boolean(record.sample?.available);
+    const fullAvailable = Boolean(record.full?.available);
+    els.reportActions.hidden = !isAccountRecord || (!sampleAvailable && !fullAvailable);
+    if (els.sampleButton) els.sampleButton.hidden = !sampleAvailable;
+    if (els.fullButton) els.fullButton.hidden = !fullAvailable;
+  }
+  if (els.reportMessage) els.reportMessage.textContent = "";
+  if (els.reportAccessHint) {
+    const localOnly = record.kind !== "account-audit";
+    els.reportAccessHint.hidden = !localOnly;
+    els.reportAccessHint.innerHTML = localOnly
+      ? 'This record is stored only in this browser. <a href="/?returnTo=%2Faudit-history#accountAccess">Sign in and add the audit reference with its private key</a> to attach it to your account and open its PDFs.'
+      : "";
+  }
   els.overlay.classList.add("is-open");
 }
 
-function closeReport() { els.overlay?.classList.remove("is-open"); }
+async function openAccountPdf(tier, button) {
+  const record = findRecord(activeRecordId);
+  if (!record || record.kind !== "account-audit") return;
+  const popup = window.open("about:blank", "_blank");
+  if (!popup) {
+    if (els.reportMessage) els.reportMessage.textContent = "Allow pop-ups for Reson8 to open the private PDF.";
+    return;
+  }
+  if (button) button.disabled = true;
+  if (els.reportMessage) els.reportMessage.textContent = "Retrieving your private report…";
+  try {
+    const response = await accountFetch("/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier);
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      if (response.status === 402) throw new Error("Full-report access requires verified payment.");
+      if (response.status === 401) throw new Error("Your account session has expired. Sign in again from the intake page.");
+      throw new Error(payload.message || "The report is not available for this audit yet.");
+    }
+    const blob = await response.blob();
+    if (!blob.size || (blob.type && !blob.type.includes("pdf"))) throw new Error("The report response was not a valid PDF.");
+    const objectUrl = URL.createObjectURL(blob);
+    popup.location.replace(objectUrl);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 120000);
+    if (els.reportMessage) els.reportMessage.textContent = tier === "sample" ? "Sample report opened in a new tab." : "Full report opened in a new tab.";
+  } catch (error) {
+    popup.close();
+    if (els.reportMessage) els.reportMessage.textContent = error instanceof Error ? error.message : "Unable to open this report.";
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function closeReport() {
+  els.overlay?.classList.remove("is-open");
+  activeRecordId = null;
+}
+
+async function refreshAccountRecords() {
+  if (!els.accountStatus) return;
+  try {
+    const token = await getAccountAccessToken();
+    if (!token) {
+      els.accountStatus.hidden = false;
+      els.accountStatus.innerHTML = 'Your audit library is currently showing this browser only. <a href="/?returnTo=%2Faudit-history#accountAccess">Sign in or create an account</a> to load saved reports across devices.';
+      return;
+    }
+    const response = await accountFetch("/v1/account/audits");
+    if (!response.ok) throw new Error("Unable to load account audit history.");
+    const payload = await response.json();
+    accountRecords = (Array.isArray(payload.audits) ? payload.audits : []).map((audit) => ({
+      id: audit.jobId,
+      title: audit.displayName || audit.filename || "Untitled audit",
+      artist: audit.artistName || "Artist not supplied",
+      date: audit.submittedAt,
+      status: audit.status,
+      kind: "account-audit",
+      sample: audit.sample || { available: false },
+      full: audit.full || { available: false },
+    })).filter((record) => typeof record.id === "string" && record.id.length > 0);
+    allRecords = mergeRecords();
+    visibleRecords = allRecords.filter(matchesFilter);
+    renderCards();
+    rebuildDots();
+    els.accountStatus.hidden = false;
+    els.accountStatus.textContent = "Showing " + accountRecords.length + " audit record" + (accountRecords.length === 1 ? "" : "s") + " linked to your account.";
+  } catch (error) {
+    els.accountStatus.hidden = false;
+    els.accountStatus.textContent = error instanceof Error ? error.message : "Account audit history could not be loaded.";
+  }
+}
 
 function bindRecordClicks() {
   els.books?.querySelectorAll(".library-volume").forEach((book) => {
@@ -337,6 +433,8 @@ els.stage?.addEventListener("keydown", (e) => {
 });
 
 els.reportClose?.addEventListener("click", closeReport);
+els.sampleButton?.addEventListener("click", () => openAccountPdf("sample", els.sampleButton));
+els.fullButton?.addEventListener("click", () => openAccountPdf("full", els.fullButton));
 els.overlay?.addEventListener("click", (e) => { if (e.target === els.overlay) closeReport(); });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && els.overlay?.classList.contains("is-open")) closeReport();
@@ -399,5 +497,6 @@ window.addEventListener("storage", (e) => {
 });
 
 renderCards(); rebuildDots();
+void refreshAccountRecords();
 if (reduceMotion) layoutOrbit();
 else orbitFrame = requestAnimationFrame(layoutOrbit);
