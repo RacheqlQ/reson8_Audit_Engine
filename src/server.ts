@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { resolveSupabaseUser } from "./auth/supabase-auth.js";
+import { DEFAULT_SUPABASE_PUBLISHABLE_KEY, resolveSupabaseUser } from "./auth/supabase-auth.js";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob } from "./jobs/create-audit-job.js";
@@ -12,6 +12,7 @@ import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
+  claimAuditForOwner?(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits?(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
     jobId: string;
@@ -156,7 +157,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
   app.get("/v1/auth/config", async (_request, reply) => {
     const url = process.env.SUPABASE_URL;
-    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY;
     if (!url || !publishableKey || !/^https:\/\//i.test(url)) {
       return reply.code(503).send({ error: "ACCOUNT_AUTH_UNAVAILABLE", message: "Account sign-in is not configured." });
     }
@@ -173,6 +174,23 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     } catch (error) {
       request.log.error({ err: error }, "account audit history lookup failed");
       return reply.code(500).send({ error: "ACCOUNT_HISTORY_FAILED", message: "Unable to load your audit library." });
+    }
+  });
+
+  app.post<{ Body: { jobId?: string; accessKey?: string } }>("/v1/account/claim", async (request, reply) => {
+    const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in before adding an existing audit." });
+    const jobId = typeof request.body?.jobId === "string" ? request.body.jobId.trim() : "";
+    const accessKey = typeof request.body?.accessKey === "string" ? request.body.accessKey : "";
+    if (!/^[0-9a-f-]{36}$/i.test(jobId) || !accessKey) return reply.code(400).send({ error: "AUDIT_CLAIM_INPUT_INVALID", message: "Enter the audit reference and its private key." });
+    if (!store.claimAuditForOwner) return reply.code(503).send({ error: "AUDIT_CLAIM_UNAVAILABLE", message: "Existing audit recovery is unavailable." });
+    try {
+      const claimed = await store.claimAuditForOwner(jobId, accessKey, ownerId);
+      if (!claimed) return reply.code(404).send({ error: "AUDIT_CLAIM_FAILED", message: "That audit reference and private key could not be verified." });
+      return reply.header("cache-control", "no-store").send({ status: "claimed", jobId });
+    } catch (error) {
+      request.log.error({ err: error }, "account audit claim failed");
+      return reply.code(500).send({ error: "AUDIT_CLAIM_FAILED", message: "Unable to add this audit to your account." });
     }
   });
 
