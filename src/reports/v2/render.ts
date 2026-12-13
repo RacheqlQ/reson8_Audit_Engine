@@ -2635,8 +2635,13 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
  const review=rec(arrangementSource.humanArrangementReview);
  const reviewedEnding=review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.scope==="terminal_sections"&&
   detectedSections.slice(-2).join("|")==="Final Chorus|Outro";
- if(reviewedEnding&&!result.some(line=>/user listening review/i.test(line)))
-  result.push("The ending Final Chorus → Outro reflects a user listening review; confirm the remaining provisional section labels by listening.");
+ if(reviewedEnding){
+  // Page 7 is intentionally compact. Put the highest-value provenance disclosure
+  // first so it cannot be displaced by lower-priority key or vocal listening checks.
+  const existingReviewIndex=result.findIndex(line=>/user listening review/i.test(line));
+  if(existingReviewIndex>=0)result.unshift(...result.splice(existingReviewIndex,1));
+  else result.unshift("The ending Final Chorus → Outro reflects a user listening review; confirm the remaining provisional section labels by listening.");
+ }
  return result;
 }
 
