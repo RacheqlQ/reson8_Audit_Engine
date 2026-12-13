@@ -3331,6 +3331,11 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
       },
     };
 
+    expect((reportV2Render as any).mergedVocalArrangementSource(input).humanArrangementReview).toMatchObject({
+      auditId: "d2790023-0b4d-431b-a00a-3d7b484ebf33",
+      source: "USER_REVIEW",
+      status: "CONFIRMED",
+    });
     const model = reportV2Render.buildPage8EnergyContourModel(input);
     expect(input.sonicDna.vocalArrangementAnalysis.energyOverTimeMethod).toBe("SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS");
     expect(input.sonicDna.vocalArrangementAnalysis.energyOverTime).toHaveLength(379);
