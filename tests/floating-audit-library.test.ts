@@ -63,6 +63,34 @@ describe("orbital audit history", () => {
     expect(script).toContain("No reliable result is asserted");
   });
 
+  it("serves the animated cosmic scene through the production API", async () => {
+    const server = await readFile(new URL("../src/server.ts", import.meta.url), "utf8");
+    expect(server).toContain('app.get("/brain-scene.js"');
+    expect(server).toContain('servePublicFile("brain-scene.js")');
+  });
+
+  it("opens the issued PDF in the report viewer instead of a status-only placeholder", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('id="auditReportFrame"');
+    expect(html).toContain('id="reportAccessKey"');
+    expect(script).toContain("reports/");
+    expect(script).toContain("URL.createObjectURL");
+    expect(script).toContain("x-reson8-report-token");
+  });
+
+  it("loads the account-owned history and auth controls on the history page", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('id="accountAccess"');
+    expect(script).toContain('from "./account-auth.js');
+    expect(script).toContain("/v1/account/audits");
+  });
+
   it("uses a central brain scene and keeps older audit records reachable", async () => {
     const [html, script, scene] = await Promise.all([
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
