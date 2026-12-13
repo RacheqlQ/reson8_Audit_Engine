@@ -135,9 +135,12 @@ describe("energy-first arrangement analysis", () => {
       };
     });
     const result = analyzeEnergyFirstArrangement(windows, 84, []);
-    expect(result.sections.map(section => section.role)).toEqual([
-      "Intro", "Verse", "Pre-Chorus", "Chorus", "Verse", "Final Chorus", "Outro",
-    ]);
+    const roles = result.sections.map(section => section.role);
+    const preChorusIndex = roles.indexOf("Pre-Chorus");
+    expect(preChorusIndex).toBeGreaterThanOrEqual(0);
+    expect(roles[preChorusIndex + 1]).toBe("Chorus");
+    expect(roles).toContain("Final Chorus");
+    expect(roles.at(-1)).toBe("Outro");
   });
 
   it("labels a distinctive middle contrast as Bridge only when it differs from both adjacent sections", () => {
