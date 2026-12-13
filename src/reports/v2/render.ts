@@ -349,7 +349,8 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const sourceLabel=str(item.label,str(item.displayLabel,"")).trim();
   const neutralSection=/^\d+$/.test(sourceLabel)||/^section(?:\s+\d+)?$/i.test(sourceLabel);
   const localExtensionLabel=neutralSection?str(item.displayLabel,sourceLabel).trim():sourceLabel;
-  const localSongFormExtension=!!localExtensionLabel&&!isRecognizedArrangementLabel(localExtensionLabel);
+  const localNeutralLabel=/^\d+$/.test(localExtensionLabel)||/^section(?:\s+\d+)?$/i.test(localExtensionLabel)||/^unknown(?:\s+\d+)?$/i.test(localExtensionLabel);
+  const localSongFormExtension=!!localExtensionLabel&&!localNeutralLabel&&!isRecognizedArrangementLabel(localExtensionLabel);
   const localExtensionReviewRequired=localSongFormExtension&&!humanReviewed;
   if(localSongFormExtension&&humanReviewed){
    return {...item,label:localExtensionLabel,displayLabel:localExtensionLabel,localSongFormExtension:true,
