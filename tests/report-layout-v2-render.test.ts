@@ -353,6 +353,26 @@ describe("Page 3 canonical arrangement evidence", () => {
     expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
   });
 
+  it("preserves unknown local song-form terms and flags them for human review", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Vamp", startSeconds: 12, endSeconds: 40, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 40, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    const vamp = sections.find(section => section.label === "Vamp");
+    expect(vamp).toMatchObject({ status: "REVIEW_REQUIRED", localExtensionReviewRequired: true });
+    expect(buildArrangementSectionStatusLabel(vamp)).toBe("LOCAL LABEL · LISTENING REVIEW");
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/local song-form term.*listening review/i);
+    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/local song-form term retained for review/i);
+  });
+
   it("carries overlapping boundaries into Page 3 with an explicit listening-review warning", () => {
     const input = {
       ...uploadedMaster,
