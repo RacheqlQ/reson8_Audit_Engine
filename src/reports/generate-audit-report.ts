@@ -560,11 +560,19 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const marketStrategy=((i.marketPlacement as Record<string,unknown>|undefined)?.commercialStrategy as Record<string,unknown>|undefined)??{};
   const usable=(value:unknown)=>typeof value==="string"&&value.trim()&&!/^(?:unconfirmed|unclassified|pending|not supplied|not established)/i.test(value.trim());
   const strategyPrimary=(marketStrategy.primaryLane as Record<string,unknown>|undefined)?.label;
+  const catalogMetadata=e.catalogMetadata&&typeof e.catalogMetadata==="object"?e.catalogMetadata as Record<string,unknown>:{};
+  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
+  const identityGenre=String(fieldProvenance.genre??"").toLowerCase()!=="not_supplied"
+   ?String(catalogMetadata.primaryGenreName??"").trim():"";
   const primaryLane=[rawPositioning.primaryLane,strategyPrimary,a.aAndRPositioning.primaryLane].find(usable);
   const rawAdjacent=Array.isArray(rawPositioning.adjacentLanes)?rawPositioning.adjacentLanes:[];
   const strategyAdjacent=Array.isArray(marketStrategy.adjacentLanes)?marketStrategy.adjacentLanes.map(value=>(value as Record<string,unknown>)?.label):[];
-  const adjacentLanes=(rawAdjacent.length?rawAdjacent:strategyAdjacent).filter(usable);
-  const rows=[...(primaryLane?[{label:"Primary research lane",value:String(primaryLane)}]:[]),...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent research lane",value:String(value)}))];
+  const assessedAdjacent=Array.isArray(a.aAndRPositioning.adjacentLanes)?a.aAndRPositioning.adjacentLanes:[];
+  const adjacentLanes=(rawAdjacent.length?rawAdjacent:strategyAdjacent.length?strategyAdjacent:assessedAdjacent).filter(usable);
+  const rows=[
+   ...(primaryLane?[{label:"Primary research lane",value:String(primaryLane)}]:identityGenre?[{label:"Source-returned genre cue",value:identityGenre}]:[]),
+   ...adjacentLanes.slice(0,3).map(value=>({label:"Adjacent research lane",value:String(value)}))
+  ];
   return [{title:"Lane constellation",kind:"constellation",evidenceClass:"inferred",inferred:true,rows,shows:"Proposed primary and adjacent repertoire lanes carried from the market-placement research plan.",cantShow:"Measured genre distance, market size or audience overlap.",evidenceRefs:["assessment.aAndRPositioning"]}];
  }
  if(title==="Evidence-derived scorecard")return [{title:"Evidence scorecard",kind:"radar",evidenceClass:"assessment-derived",rows:[{label:"Tempo / lane fit",value:a.scorecard.tempoLaneFit.score},{label:"Rhythmic consistency",value:a.scorecard.rhythmicConsistency.score},{label:"Tonal consensus",value:a.scorecard.tonalConsensus?.score ?? null},{label:"RMS / envelope",value:a.scorecard.dynamicRangeLoudness.score},{label:"Metadata",value:a.scorecard.metadataCompleteness.score},{label:"Release readiness",value:a.scorecard.releaseReadiness.score}],shows:"Evidence-derived numeric scores for dimensions with adequate source support.",cantShow:"Artistic taste, hook quality, originality or unmeasured release outcomes.",evidenceRefs:["assessment.scorecard"]}];
@@ -602,14 +610,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const intelligence=buildReconciledArIntelligence({evidence:i.evidence,sonicDna:i.sonicDna,assessment:a,tonalResolution:i.tonalResolution,tempoResolution:adaptReportV2(i).tempo,generatedAt:i.generatedAt});
   const campaignReady=Boolean(intelligence.smartActions[2]?.specific.startsWith("Select the strongest human-reviewed hook"));
   return [{title:"30 / 60 / 90-day execution plan",kind:"timeline",evidenceClass:"illustrative",chartState:"PROPOSED",unavailable:false,rows:[
-   {label:"Days 1–30",value:"Verify master, rights and identity"},
-   {label:"Days 31–60",value:campaignReady?"Prepare approved assets and delivery":"Close identity, rights and listening gates"},
-   {label:"Days 61–90",value:campaignReady?"Review evidence and decide next step":"Document go / hold decision; keep activation on hold"},
-   {label:"Release details parity",value:"Match populated identifiers across two source records."},
-   {label:"True-peak headroom",value:"Check against the partner's -1.0 dBTP delivery target."},
-   {label:"Campaign deliverables",value:campaignReady?"Log approved assets; do not presume completion.":"Keep cutdowns and publishing on hold until human review and rights approval."},
-   {label:"Partner outreach",value:campaignReady?"Record each pitch's source, date and response.":"Do not pitch curators until identity, genre and listening gates are cleared."}
-  ],shows:"Proposed milestones and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
+   {label:"Days 1–30",value:"Resolve album/version identity, rights, master approval and remaining listening review; appoint owners."},
+   {label:"Days 31–60",value:"Approve EPK, artwork, visual assets and a named playlist/press research shortlist."},
+   {label:"Days 61–90",value:campaignReady?"Conditionally submit approved pitches, publish cleared assets and review source-attributed responses.":"If gates clear, run sourced outreach and publish assets; otherwise record blockers and the next review."},
+   {label:"Release details parity",value:"Resolve EP/album version; ISRC and UPC not supplied."},
+   {label:"True-peak headroom",value:"Check -1.0 dBTP delivery target; true peak not measured."},
+   {label:"Campaign deliverables",value:"Prepare up to 3 cutdowns after hook, rights and asset approval."},
+   {label:"Partner outreach",value:"Name each target and source; no placement or acceptance is confirmed."}
+  ],shows:"Distinct proposed milestones, deliverables and source-review gates; targets are actions, not completed outcomes.",cantShow:"Calendar dates, delivery completion or guaranteed outcomes.",evidenceRefs:["reportTemplates.executionTimeline.v1"]}];
  }
  return [];
 }
