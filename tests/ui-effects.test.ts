@@ -69,6 +69,8 @@ describe("UI effect delivery", () => {
     expect(appScript).toContain('"reson8:audit-status"');
     expect(history).toContain('document.addEventListener("reson8:audit-submitted"');
     expect(history).toContain('document.addEventListener("reson8:audit-status"');
+    expect(appScript).toContain("localStorage.setItem(\"reson8.audit-history.v1\"");
+    expect(history).toContain("record.status = nextStatus");
     expect(history).not.toContain("reportAccessToken");
     expect(history).toContain("localStorage.setItem(STORAGE_KEY");
     expect(server).toContain('app.get("/ui-effects.css"');
