@@ -381,7 +381,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   // visible as review conflicts, never silently clipped into false precision.
   if(end<=start)continue;
   const boundaryConflict=Boolean(previous&&start<Number(previous.endSeconds)-0.001);
-  if(boundaryConflict){
+  if(previous&&boundaryConflict){
    previous.boundaryConflict=true;
    previous.boundaryReviewRequired=true;
   }
