@@ -4,7 +4,8 @@ let projectConfigPromise;
 let refreshPromise;
 let sessionExpiryTimer;
 function readSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{return null;}}
-function writeSession(session,{preserveStart=false}={}){try{if(session?.access_token&&session?.refresh_token){const existing=preserveStart?readSession():null;const startedAt=Number(existing?.session_started_at)||Date.now();localStorage.setItem(SESSION_KEY,JSON.stringify({...session,session_started_at:startedAt,expires_at:Date.now()+Number(session.expires_in||3600)*1000}));clearTimeout(sessionExpiryTimer);sessionExpiryTimer=setTimeout(()=>{const current=readSession();if(Number(current?.session_started_at)===startedAt){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));}},Math.max(0,startedAt+SESSION_MAX_AGE_MS-Date.now()));}else{clearTimeout(sessionExpiryTimer);localStorage.removeItem(SESSION_KEY);}}catch{}}
+function scheduleSessionExpiry(startedAt){clearTimeout(sessionExpiryTimer);sessionExpiryTimer=setTimeout(()=>{const current=readSession();if(Number(current?.session_started_at)===startedAt){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));}},Math.max(0,startedAt+SESSION_MAX_AGE_MS-Date.now()));}
+function writeSession(session,{preserveStart=false}={}){try{if(session?.access_token&&session?.refresh_token){const existing=preserveStart?readSession():null;const startedAt=Number(existing?.session_started_at)||Date.now();localStorage.setItem(SESSION_KEY,JSON.stringify({...session,session_started_at:startedAt,expires_at:Date.now()+Number(session.expires_in||3600)*1000}));scheduleSessionExpiry(startedAt);}else{clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;localStorage.removeItem(SESSION_KEY);}}catch{}}
 async function projectConfig(){if(!projectConfigPromise)projectConfigPromise=fetch("/v1/auth/config",{cache:"no-store"}).then(async r=>{const p=await r.json();if(!r.ok)throw new Error(p.message||"Account access is not configured.");return p;});return projectConfigPromise;}
 function authErrorMessage(payload){
  const code=payload?.code||payload?.error_code||payload?.error;
@@ -21,6 +22,7 @@ export function persistAccountSession(session){writeSession(session);announce(se
 export async function getAccountAccessToken(){
  const session=readSession();if(!session?.access_token)return null;
  if(!Number(session.session_started_at)){session.session_started_at=Date.now();writeSession(session,{preserveStart:true});}
+ scheduleSessionExpiry(Number(session.session_started_at));
  if(Date.now()-Number(session.session_started_at)>=SESSION_MAX_AGE_MS){writeSession(null);announce(null);return null;}
  if(Number(session.expires_at||0)>Date.now()+60000)return session.access_token;
  if(!refreshPromise)refreshPromise=(async()=>{try{const refreshed=await authRequest("token?grant_type=refresh_token",{refresh_token:session.refresh_token});writeSession(refreshed,{preserveStart:true});return refreshed.access_token||null;}catch{writeSession(null);announce(null);return null;}})();
