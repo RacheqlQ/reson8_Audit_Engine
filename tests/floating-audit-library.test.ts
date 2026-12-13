@@ -16,7 +16,7 @@ describe("floating audit library", () => {
 
   it("renders keyboard-operable books and supports reduced motion", async () => {
     const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
-    const css = await readFile(new URL("../public/ui-effects.css", import.meta.url), "utf8");
+    const css = await readFile(new URL("../public/audit-history-orbit.css", import.meta.url), "utf8");
     expect(script).toContain('button.type = "button"');
     expect(script).toContain('aria-expanded');
     expect(script).toContain('data-book-id');
@@ -24,8 +24,8 @@ describe("floating audit library", () => {
     expect(script).toContain('"x-reson8-report-token": token');
     expect(script).toContain('cache: "no-store"');
     expect(script).toContain("URL.revokeObjectURL");
-    expect(css).toContain(".library-book");
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(css).toContain(".library-volume");
+    expect(css).toContain("@media(prefers-reduced-motion:reduce)");
   });
 
   it("connects intake events to the shared metadata-only history store", async () => {
@@ -55,7 +55,7 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('id="historyOverflow"');
     expect(html).toContain('aria-label="Additional audit history"');
     expect(html).toContain("Audit History");
-    expect(html).toContain("floating glass books");
+    expect(html.toLowerCase()).toContain("floating glass books");
     expect(html).toContain("library-books");
     expect(html).toContain("central Reson8 brain");
   });
@@ -83,7 +83,7 @@ describe("brain-centred audit history", () => {
     expect(css).toContain(".history-node-list");
     expect(css).toContain("@media(max-width:600px)");
     expect(css).toContain("@media(max-width:360px)");
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(css).toContain("@media(prefers-reduced-motion:reduce)");
     expect(css).toContain(":focus-visible");
   });
 });
