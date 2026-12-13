@@ -358,6 +358,33 @@ describe("Page 3 canonical arrangement evidence", () => {
     expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
   });
 
+  it("preserves human-reviewed roles in legacy inferredSections as well as canonical sections", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Hook", startSeconds: 0, endSeconds: 20, confidence: 0.3,
+            status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+            humanReviewAuditId: "review-2", abstained: true, provisional: true,
+            ruleFired: "USER_LISTENING_REVIEW", reason: "Reviewer confirmed hook." },
+          { label: "Vamp", startSeconds: 20, endSeconds: 44, confidence: 0.3,
+            status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+            humanReviewAuditId: "review-2", abstained: true, provisional: true,
+            ruleFired: "USER_LISTENING_REVIEW", reason: "Reviewer confirmed vamp." },
+          { label: "Outro", startSeconds: 44, endSeconds: 64, confidence: 0.3,
+            status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+            humanReviewAuditId: "review-2", abstained: true, provisional: true,
+            ruleFired: "USER_LISTENING_REVIEW", reason: "Reviewer confirmed outro." },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => section.label)).toEqual(["Hook", "Vamp", "Outro"]);
+    expect(sections.every(section => section.status === "HUMAN_REVIEWED" && section.abstained === false)).toBe(true);
+    expect(sections[1]).toMatchObject({ localSongFormExtension: true, localExtensionReviewRequired: false });
+  });
+
   it("preserves unknown local song-form terms and flags them for human review", () => {
     const input = {
       ...uploadedMaster,
