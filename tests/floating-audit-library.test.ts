@@ -44,6 +44,22 @@ describe("floating audit library", () => {
     expect(app).not.toContain("persistAuditHistory");
     expect(history).not.toContain("reportAccessToken");
   });
+
+  it("shows a browser-observed activity timeline inside the opened audit record", async () => {
+    const [html, app, history] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('id="detailTimeline"');
+    expect(html).toContain('id="detailTimelineNote"');
+    expect(html).toContain("ACTIVITY HISTORY");
+    expect(app).toContain("historyStage");
+    expect(app).toContain("progressPercent");
+    expect(history).toContain("historyEvents");
+    expect(history).toContain("renderHistoryTimeline");
+    expect(html).toContain("observed in this browser");
+  });
 });
 
 
