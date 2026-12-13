@@ -8,21 +8,23 @@ describe("Predictive A&R report integration", () => {
   it("keeps sonic alignment, market momentum and breakout forecasts distinct", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     expect(blocks.map((block) => block.label)).toEqual([
-      "SONIC IDENTITY & POCKET ALIGNMENT · PROVISIONAL",
+      "ARTIST & REPERTOIRE POSITIONING · PROPOSED",
       "REGIONAL MARKET INTELLIGENCE",
       "BREAKOUT & OPPORTUNITY OUTLOOK",
       "A&R RECOMMENDATIONS",
     ]);
-    expect(blocks[0]?.label).toContain("PROVISIONAL");
+    expect(blocks[0]?.label).toContain("PROPOSED");
+    expect(blocks[0]?.value).toContain("Synthetic renderer data is excluded");
     expect(blocks[1]?.value).toContain("UNSCORED");
-    expect(blocks[1]?.value).toContain("OPPORTUNITY-LED");
-    expect(blocks[1]?.value).toContain("MARKET EVIDENCE: NOT YET AVAILABLE");
+    expect(blocks[1]?.value).toContain("MARKET MOMENTUM: UNSCORED");
+    expect(blocks[1]?.value).toContain("MARKET SELECTION");
+    expect(blocks[1]?.value).toContain("No attributable regional performance observations were supplied");
     expect(blocks[1]?.marketVisuals).toEqual([]);
     expect(blocks[2]?.value).toContain("UNAVAILABLE");
     expect(blocks[2]?.value).toContain("validated forecast model");
-    expect(blocks[3]?.value).toContain("PLAYLIST PITCHING");
-    expect(blocks[3]?.value).toContain("ARTIST / GENRE POSITIONING");
-    expect(blocks[3]?.value).toContain("MUSIC VIDEO / SHORT FORM");
+    expect(blocks[3]?.value).toContain("A&R STRENGTHS");
+    expect(blocks[3]?.value).toContain("ARTIST DEVELOPMENT CONTEXT");
+    expect(blocks[3]?.value).toContain("PARTNER PATHWAY");
     expect(blocks.map((block) => block.value).join(" ")).not.toMatch(/breakout probability:\s*\d/i);
   });
 
@@ -31,16 +33,11 @@ describe("Predictive A&R report integration", () => {
       ...(fullAudioFixture as any),
       marketObservations: [],
     });
-    expect(blocks[0]?.value).toContain("No curated regional reference profile");
-    expect(blocks[0]?.value).toContain("Nigeria — Afrobeats / Street-Pop");
-    expect(blocks[0]?.value).toContain("Nigeria — Alté / Alternative R&B");
-    expect(blocks[0]?.value).toContain("Senegal — Mbalax");
-    expect(blocks[0]?.value).toContain("South Africa — Amapiano");
-    expect(blocks[0]?.value).toContain("East Africa — Gengetone");
-    expect(blocks[1]?.value).toContain("OPPORTUNITY-LED");
-    expect(blocks[1]?.value).toContain("Latin American, Caribbean");
-    expect(blocks[3]?.value).toContain("low-cost test");
-    expect(blocks[3]?.value).toContain("Do not allocate paid regional spend from sonic fit alone");
+    expect(blocks[0]?.value).toContain("Synthetic renderer data is excluded");
+    expect(blocks[1]?.value).toContain("MARKET SELECTION");
+    expect(blocks[1]?.value).not.toContain("GLOBAL RESEARCH LANES");
+    expect(blocks[3]?.value).toContain("ARTIST DEVELOPMENT CONTEXT");
+    expect(blocks[3]?.value).toContain("MARKET DECISION");
   });
 
   it("offers a source-curated South African hypothesis from an explicit Amapiano genre context without claiming demand", () => {
@@ -52,7 +49,7 @@ describe("Predictive A&R report integration", () => {
     });
     expect(blocks[1]?.value).toContain("CONDITIONAL TERRITORY HYPOTHESES");
     expect(blocks[1]?.value).toContain("South Africa");
-    expect(blocks[1]?.value).toContain("not ranked demand markets");
+    expect(blocks[1]?.value).toContain("not evidence of current demand");
     expect(blocks[1]?.value).toContain("Wits University — The musical that moved the world to SA’s beat");
     expect(blocks[1]?.marketVisuals).toEqual(expect.arrayContaining([expect.objectContaining({ territory: "South Africa", status: "PREDICTED_CULTURAL_FIT", metric: "cultural_context" })]));
     expect(blocks[1]?.value).toContain("PREDICTED CULTURAL-FIT MARKETS");
@@ -172,7 +169,7 @@ describe("Predictive A&R report integration", () => {
     expect(predicted.every(item => !item.city && !item.cityPoint)).toBe(true);
     expect(blocks[1]?.value).toContain("Duke University Press");
     expect(blocks[1]?.value).toContain("not evidence of current demand");
-    expect(blocks[3]?.value).toContain("TEST MARKET — Ghana / Hiplife");
+    expect(blocks[3]?.value).toContain("LOCAL RESEARCH LEAD — Ghana / Hiplife");
     expect(blocks[3]?.value).not.toMatch(/TEST MARKET — Ghana \/ Accra/);
   });
 
