@@ -25,6 +25,20 @@ export async function accountFetch(url,options={}){
  const headers=new Headers(options.headers||{});headers.set("Authorization","Bearer "+token);
  return fetch(url,{...options,headers,cache:options.cache||"no-store"});
 }
+export async function ensureAccountProfile(displayName = "") {
+ const token=await getAccountAccessToken();
+ if(!token)throw new Error("Sign in to create your account profile.");
+ const response=await fetch("/v1/account/profile",{
+  method:"POST",
+  headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+  body:JSON.stringify(displayName?{displayName}:{}),
+  cache:"no-store",
+ });
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(payload.message||"Unable to create your account profile.");
+ return payload.profile||null;
+}
+
 function announce(session){window.dispatchEvent(new CustomEvent("reson8:accountchange",{detail:{signedIn:Boolean(session?.access_token),email:session?.user?.email||session?.email||""}}));}
 export function initAccountAccess(){
  const root=document.querySelector("#accountAccess");if(!root)return;
@@ -32,9 +46,9 @@ export function initAccountAccess(){
  const modeButtons=[...root.querySelectorAll("[data-account-mode]")];let mode="signup",pendingConfirmationEmail="";
  function showMessage(value){if(message)message.textContent=value;}
  function setMode(next){mode=next;modeButtons.forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.accountMode===mode));});submit.textContent=mode==="signup"?"Create account":"Sign in";password.autocomplete=mode==="signup"?"new-password":"current-password";password.minLength=mode==="signup"?8:1;showMessage("");if(resend)resend.hidden=!pendingConfirmationEmail;}
- async function refreshView(){const token=await getAccountAccessToken();const session=readSession();signedOut.hidden=Boolean(token);signedIn.hidden=!token;if(token){identity.textContent=session?.user?.email||session?.email||"Signed in";}announce(token?session:null);}
+ async function refreshView(){const token=await getAccountAccessToken();const session=readSession();signedOut.hidden=Boolean(token);signedIn.hidden=!token;if(token){identity.textContent=session?.user?.email||session?.email||"Signed in";try{await ensureAccountProfile(session?.user?.user_metadata?.full_name||session?.user?.user_metadata?.name||"");}catch(error){showMessage(error instanceof Error?error.message:"Unable to create your account profile.");announce(session);return false;}}announce(token?session:null);return true;}
  modeButtons.forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.accountMode)));
- form?.addEventListener("submit",async event=>{event.preventDefault();const address=email.value.trim(),secret=password.value;if(!address||!secret){showMessage("Enter your email and password.");return;}if(mode==="signup"&&secret.length<8){showMessage("Use a password with at least 8 characters.");return;}submit.disabled=true;showMessage(mode==="signup"?"Creating your account…":"Signing in…");try{const payload=mode==="signup"?await authRequest("signup?redirect_to="+encodeURIComponent(confirmationRedirect()),{email:address,password:secret}):await authRequest("token?grant_type=password",{email:address,password:secret});if(payload.access_token){writeSession(payload);pendingConfirmationEmail="";if(resend)resend.hidden=true;await refreshView();showMessage(mode==="signup"?"Account created. You are signed in.":"You are signed in. Your audit library is syncing.");}else{pendingConfirmationEmail=address;setMode("signin");if(resend)resend.hidden=false;showMessage("Your account may already exist or may need email confirmation. Check your inbox, then use Resend confirmation email if needed.");}}catch(error){const messageText=error instanceof Error?error.message:"Unable to complete account request.";if(/email_not_confirmed|confirmation|already registered|user exists/i.test(messageText)){pendingConfirmationEmail=address;if(resend)resend.hidden=false;}showMessage(messageText);}finally{submit.disabled=false;}});
+ form?.addEventListener("submit",async event=>{event.preventDefault();const address=email.value.trim(),secret=password.value;if(!address||!secret){showMessage("Enter your email and password.");return;}if(mode==="signup"&&secret.length<8){showMessage("Use a password with at least 8 characters.");return;}submit.disabled=true;showMessage(mode==="signup"?"Creating your account…":"Signing in…");try{const payload=mode==="signup"?await authRequest("signup?redirect_to="+encodeURIComponent(confirmationRedirect()),{email:address,password:secret}):await authRequest("token?grant_type=password",{email:address,password:secret});if(payload.access_token){writeSession(payload);pendingConfirmationEmail="";if(resend)resend.hidden=true;const profileReady=await refreshView();if(profileReady){showMessage(mode==="signup"?"Account created. You are signed in.":"You are signed in. Your audit library is syncing.");if(window.location.pathname==="/"||window.location.pathname==="/index.html")window.location.assign("/audit-history");}}else{pendingConfirmationEmail=address;setMode("signin");if(resend)resend.hidden=false;showMessage("Your account may already exist or may need email confirmation. Check your inbox, then use Resend confirmation email if needed.");}}catch(error){const messageText=error instanceof Error?error.message:"Unable to complete account request.";if(/email_not_confirmed|confirmation|already registered|user exists/i.test(messageText)){pendingConfirmationEmail=address;if(resend)resend.hidden=false;}showMessage(messageText);}finally{submit.disabled=false;}});
 resend?.addEventListener("click",async()=>{const address=pendingConfirmationEmail||email.value.trim();if(!address){showMessage("Enter your email address first.");return;}resend.disabled=true;showMessage("Requesting a new confirmation email…");try{await authRequest("resend?redirect_to="+encodeURIComponent(confirmationRedirect()),{type:"signup",email:address});pendingConfirmationEmail=address;showMessage("A new confirmation email has been requested. Check your inbox and spam folder.");}catch(error){showMessage(error instanceof Error?error.message:"Unable to resend the confirmation email.");}finally{resend.disabled=false;}});
  signOut?.addEventListener("click",async()=>{try{const token=await getAccountAccessToken();if(token)await authRequest("logout",{},token);}catch{}writeSession(null);await refreshView();showMessage("You have signed out.");});
  setMode("signup");refreshView();
