@@ -204,7 +204,9 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown) 
   );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
-    return tags.some((tag) => tag === normalized || tag.includes(normalized) || normalized.includes(tag));
+    // Match complete normalized tags or complete tag tokens only. Substring
+    // matching made broad "Pop" labels falsely match the specific "K-pop" lane.
+    return tags.some(tag => tag === normalized || tag.split(" ").includes(normalized));
   });
   return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
     const genreMatch = matches(reference.matchTerms, genreTags);
@@ -309,7 +311,6 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
 }
 
 function recommendationsBlock(
-  result: ReturnType<typeof buildPredictiveTrendResult>,
   culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[],
   input: { evidence?: unknown; assessment?: unknown },
 ): string {
@@ -400,7 +401,7 @@ export function buildPredictiveOutlookBlocks(input: {
     },
     {
       label: "A&R RECOMMENDATIONS",
-      value: recommendationsBlock(result, regionalReferences, input),
+      value: recommendationsBlock(regionalReferences, input),
       provenance: "STRATEGIC RECOMMENDATION · PROPOSED · not a statement of achieved market performance",
     },
   ];
