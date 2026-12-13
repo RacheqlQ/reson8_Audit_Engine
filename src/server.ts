@@ -86,7 +86,7 @@ export function operatorAuthorized(
 
 async function accountOwnerFromAuthorization(authorization: string | undefined): Promise<string | null | undefined> {
   if (!authorization) return undefined;
-  const match = /^Bearer\s+([^\\s]+)$/i.exec(authorization);
+  const match = /^Bearer\s+([^\s]+)$/i.exec(authorization);
   if (!match) return null;
   const user = await resolveSupabaseUser(match[1]);
   return user?.id ?? null;
