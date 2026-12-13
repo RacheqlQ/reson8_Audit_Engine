@@ -90,3 +90,25 @@ The connected Supabase tools available for this task do not expose Auth URL/SMTP
 - No report contents may expose dependencies, backend secrets, or internal infrastructure details.
 - No new dependencies, database migrations, or workflow edits unless a verified blocker makes one necessary.
 - Do not deploy a separate worker or change the Render service target.
+
+
+## Verified production findings — 2026-12-13
+
+- Comparing the deployed `main` branch with this repair branch confirmed that production does not currently serve `/auth/callback`, `/v1/account/profile`, or `/brain-scene.js`. The page and client code reference these endpoints/assets, so the missing routes explain the failed confirmation callback, incomplete profile setup, and missing animated star/comet/core scene.
+- The repair branch adds those routes and the callback page. It also refreshes the browser cache versions for the intake, history, account-auth, callback, and stylesheet assets.
+- The existing Supabase project remains the correct target. Render has the expected Supabase environment-variable names configured. No secrets were read or copied.
+- Live schema inspection confirmed `profiles.id` matches the Auth user UUID contract and the owner-only RLS policies permit the authenticated profile upsert. The table exists; the separate Data API exposed-schema dashboard setting remains unverified.
+- Aggregate Auth inspection found two existing email-confirmed Auth users and no currently unconfirmed users. Recent Auth audit events include repeated-signup attempts and one confirmation request; one confirmation-send event was logged. This supports trying Sign in / Forgot password for an existing account instead of repeatedly creating the same address.
+- The live audit database contains 232 jobs: 9 owned and 223 unowned. Among jobs with stored reports, 89 unowned jobs have a private-key hash and are eligible for key-based claiming; 27 unowned report jobs have no private-key hash and must not be assigned to an account without independent proof. The claim UI does not persist private keys.
+- Latest CI run 6126 passed the unit suite, build, detector evaluation, responsive Audit History previews, and sample/v2 PDF inspections. The separate five-pass acceptance run was cancelled before completing; a new branch update is being used to obtain a fresh five-pass run. Do not merge until all five passes succeed.
+- No production database mutation, migration, new dependency, worker, Render service change, or workflow edit was made.
+
+## Remaining dashboard actions before live Gmail sign-up
+
+The connected Supabase tools do not expose Auth URL/SMTP or Data API dashboard settings. An authorized project owner must verify:
+
+1. Site URL: `https://reson8-audit-engine.onrender.com`.
+2. Allowed Redirect URL: `https://reson8-audit-engine.onrender.com/auth/callback`.
+3. Data API is enabled and `public` is an exposed schema.
+4. Email sign-ups and email confirmations are enabled.
+5. A custom SMTP provider is configured for public Gmail delivery. Supabase's default sender is restricted to organization team addresses and has a low project-wide sending limit; custom SMTP is supported on the Free Plan. Keep SMTP credentials in the Supabase Dashboard only.
