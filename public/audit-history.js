@@ -1,409 +1,403 @@
-import { accountFetch, getAccountAccessToken } from "./account-auth.js?v=20261213-1";
+/**
+ * Connected Audit Records — data-driven orbital history.
+ * Visual scene (cosmic canvas + 3D core) lives in /brain-scene.js.
+ */
+const AUDIT_RECORDS = [];
+
 const STORAGE_KEY = "reson8.audit-history.v1";
-const MAX_ENTRIES = 40;
-const list = document.querySelector("#libraryBooks");
-const historyOverflow = document.querySelector("#historyOverflow");
-const MAX_ORBIT_NODES = 8;
-const empty = document.querySelector("#auditHistoryEmpty");
-const filterLabel = document.querySelector("#historyFilterLabel");
-const count = document.querySelector("#libraryCount");
-const detail = document.querySelector("#auditDetail");
-const detailTitle = document.querySelector("#detailTitle");
-const detailMeta = document.querySelector("#detailMeta");
-const detailTimeline = document.querySelector("#detailTimeline");
-const MAX_HISTORY_EVENTS = 12;
-const closeDetail = document.querySelector("#closeAuditDetail");
-const storageNote = document.querySelector("#detailAccessNote");
-const privateKeyInput = document.querySelector("#auditPrivateKey");
-const sampleButton = document.querySelector("#loadSampleReport");
-const fullButton = document.querySelector("#loadFullReport");
-const reportMessage = document.querySelector("#detailReportMessage");
-const reportViewer = document.querySelector("#detailReportViewer");
-let reportObjectUrl = null;
+const ORBIT_COUNT = 10;
+const OVERFLOW_COUNT = 10;
 
-let filter = "all";
-let selectedId = null;
-let entries = readEntries();
+const els = {
+  books: document.getElementById("libraryBooks"),
+  overflow: document.getElementById("historyOverflow"),
+  empty: document.getElementById("auditHistoryEmpty"),
+  filterBtn: document.getElementById("historyFilterButton"),
+  filterMenu: document.getElementById("historyFilterMenu"),
+  filterLabel: document.getElementById("historyFilterLabel"),
+  prev: document.getElementById("orbitPrev"),
+  next: document.getElementById("orbitNext"),
+  dots: document.getElementById("orbitalDots"),
+  counter: document.getElementById("orbitalCounter"),
+  stage: document.getElementById("orbitalStage"),
+  overlay: document.getElementById("auditReportOverlay"),
+  reportId: document.getElementById("auditReportId"),
+  reportTitle: document.getElementById("auditReportTitle"),
+  reportSub: document.getElementById("auditReportSub"),
+  reportStatus: document.getElementById("auditReportStatus"),
+  reportVerdict: document.getElementById("auditReportVerdict"),
+  reportEngine: document.getElementById("auditReportEngine"),
+  reportClose: document.getElementById("auditReportClose"),
+  metricLufs: document.getElementById("metricLufs"),
+  metricPeak: document.getElementById("metricPeak"),
+  metricTempo: document.getElementById("metricTempo"),
+  metricParity: document.getElementById("metricParity"),
+};
 
-function readEntries() {
+const STATUS_KEY = { "in-progress": "processing", processing: "processing", queued: "processing", completed: "completed", failed: "failed" };
+const STATUS_TEXT = { processing: "In progress", completed: "Completed", failed: "Failed" };
+
+function mod(n, m) { return ((n % m) + m) % m; }
+
+function dateLabel(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Date unavailable";
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function readLocalEntries() {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     if (!Array.isArray(value)) return [];
-    return value.filter((entry) => entry && typeof entry.jobId === "string" && typeof entry.submittedAt === "string").slice(0, MAX_ENTRIES);
-  } catch {
-    if (storageNote) storageNote.textContent = "Browser storage is unavailable. This collection will only remain visible while this page is open.";
-    return [];
+    return value
+      .filter((e) => e && typeof e.jobId === "string")
+      .map((e) => ({
+        id: e.jobId,
+        title: String(e.displayName || "Untitled audit"),
+        artist: "Artist not supplied",
+        date: e.submittedAt || new Date().toISOString(),
+        status: STATUS_KEY[e.status] ? e.status : "in-progress",
+        kind: "audit",
+        local: true,
+      }));
+  } catch { return []; }
+}
+
+function mergeRecords() {
+  const seen = new Set();
+  const all = [...readLocalEntries(), ...AUDIT_RECORDS].filter((r) => {
+    if (!r || typeof r.id !== "string" || seen.has(r.id)) return false;
+    seen.add(r.id);
+    return true;
+  });
+  all.sort((a, b) => new Date(b.date) - new Date(a.date));
+  return all;
+}
+
+let allRecords = mergeRecords();
+let visibleRecords = allRecords.slice();
+let activeIndex = 0;
+let targetAngle = 0;
+let currentAngle = 0;
+let isDragging = false;
+let dragStartX = 0;
+let dragStartAngle = 0;
+let dragMoved = false;
+let filter = "all";
+const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+let orbitFrame = 0;
+
+function matchesFilter(record) {
+  const key = STATUS_KEY[record.status] || "processing";
+  if (filter === "in-progress") return key === "processing";
+  return filter === "all" || key === filter;
+}
+
+function statusEl(record) {
+  const key = STATUS_KEY[record.status] || "processing";
+  return `<span class="history-node-status" data-status="${key}">${STATUS_TEXT[key]}</span>`;
+}
+
+function iconMark(index) { return `R8 · ${String(index + 1).padStart(2, "0")}`; }
+
+function renderCards() {
+  if (!els.books || !els.overflow) return;
+  const visible = visibleRecords;
+  const orbit = visible.slice(0, ORBIT_COUNT);
+  const overflow = visible.slice(ORBIT_COUNT, ORBIT_COUNT + OVERFLOW_COUNT);
+
+  els.books.replaceChildren();
+  orbit.forEach((record, index) => {
+    const key = STATUS_KEY[record.status] || "processing";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "library-volume";
+    btn.dataset.bookId = record.id;
+    btn.dataset.bookStatus = key;
+    btn.dataset.recordKind = record.kind;
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = `
+      <span class="volume-spine" aria-hidden="true"></span>
+      <span class="volume-cover">
+        <span class="volume-top-row">
+          <span class="volume-mark">${iconMark(index)}</span>
+          <span class="volume-tap-hint">Tap to expand</span>
+        </span>
+        <span class="volume-title">${escapeHtml(record.title)}</span>
+        <span class="volume-artist">${escapeHtml(record.artist)}</span>
+        <span class="volume-footer">
+          <time datetime="${escapeHtml(record.date)}">${dateLabel(record.date)}</time>
+          ${statusEl(record)}
+        </span>
+      </span>`;
+    els.books.appendChild(btn);
+  });
+
+  els.overflow.replaceChildren();
+  overflow.forEach((record) => {
+    const key = STATUS_KEY[record.status] || "processing";
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "history-node-list-item";
+    row.dataset.bookId = record.id;
+    row.dataset.listStatus = key;
+    row.dataset.recordKind = record.kind;
+    row.setAttribute("aria-expanded", "false");
+    const progress = typeof record.progress === "number" ? record.progress : (key === "completed" ? 100 : 50);
+    row.innerHTML = `
+      <strong>${escapeHtml(record.title)}</strong>
+      <span>${escapeHtml(record.artist)}</span>
+      <time datetime="${escapeHtml(record.date)}">${dateLabel(record.date)}</time>
+      ${statusEl(record)}
+      <span class="history-node-list-progress" style="--node-progress:${progress}%"><span class="history-node-progress-fill"></span></span>`;
+    els.overflow.appendChild(row);
+  });
+
+  if (els.empty) {
+    const emptyVisible = orbit.length + overflow.length === 0;
+    els.empty.hidden = !emptyVisible;
   }
+  bindRecordClicks();
 }
 
-function saveEntries() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_ENTRIES)));
-  } catch {
-    if (storageNote) storageNote.textContent = "Browser storage is unavailable. This collection will only remain visible while this page is open.";
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function findRecord(id) { return allRecords.find((r) => r.id === id); }
+
+function openReport(record) {
+  if (!record || !els.overlay) return;
+  const key = STATUS_KEY[record.status] || "processing";
+  els.reportId.textContent = `RECORD · ${record.id.slice(0, 8).toUpperCase()}`;
+  els.reportTitle.textContent = record.title;
+  els.reportSub.textContent = `Audited ${dateLabel(record.date)} · ${record.artist}`;
+  els.reportStatus.textContent = STATUS_TEXT[key];
+  els.reportStatus.dataset.status = key;
+  els.reportVerdict.dataset.status = key;
+
+  if (record.kind === "local-report") {
+    els.reportVerdict.textContent = "Locally generated report artifact. No server audit job is attached to this record; no measured metrics are available from this page.";
+    els.reportEngine.textContent = "LOCAL REPORT ARTIFACT";
+  } else if (key === "failed") {
+    els.reportVerdict.textContent = "This audit did not complete. No reliable result is asserted. Re-submit with a valid source to obtain a measured report.";
+    els.reportEngine.textContent = "RESON8 NEURAL ENGINE · AUDIT RECORD";
+  } else if (key === "processing") {
+    els.reportVerdict.textContent = "This audit is still in progress. Measurements are provisional until the pipeline completes and the report is issued.";
+    els.reportEngine.textContent = "RESON8 NEURAL ENGINE · AUDIT RECORD";
+  } else {
+    els.reportVerdict.textContent = "Audit completed. Measured values are available in the issued report; this view does not reproduce metrics that have not been supplied for this record.";
+    els.reportEngine.textContent = "RESON8 NEURAL ENGINE · AUDIT RECORD";
   }
+  // No fabricated metric values — only what is genuinely available for this record.
+  els.metricLufs.textContent = "In report";
+  els.metricPeak.textContent = "In report";
+  els.metricTempo.textContent = "In report";
+  els.metricParity.textContent = record.kind === "local-report" ? "N/A" : "In report";
+  els.overlay.classList.add("is-open");
 }
 
-function normalizedStatus(status) {
-  return ["queued", "processing", "completed", "failed"].includes(status) ? status : "queued";
-}
+function closeReport() { els.overlay?.classList.remove("is-open"); }
 
-function statusLabel(status) {
-  if (status === "processing") return "In progress";
-  return status.charAt(0).toUpperCase() + status.slice(1);
-}
-
-function sourceLabel(source) {
-  return source === "combined" ? "Master + DSP" : source === "catalog" ? "DSP catalog" : "Master recording";
-}
-
-function matchesFilter(entry) {
-  if (filter === "in-progress") return entry.status === "queued" || entry.status === "processing";
-  return filter === "all" || entry.status === filter;
-}
-
-function progressForStatus(status) {
-  return status === "completed" ? 100 : status === "processing" ? 68 : status === "queued" ? 24 : 100;
-}
-
-function createHistoryNode(entry, index) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "library-volume";
-  button.dataset.bookId = entry.jobId;
-  button.dataset.orbitIndex = String(index);
-  button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
-  button.setAttribute("aria-label", `Open audit book: ${entry.displayName || "Untitled audit"} by ${entry.artistName || "artist not supplied"}, ${statusLabel(normalizedStatus(entry.status))}, submitted ${new Date(entry.submittedAt).toLocaleDateString()}`);
-
-  const spine = document.createElement("span");
-  spine.className = "volume-spine";
-  spine.setAttribute("aria-hidden", "true");
-  const cover = document.createElement("span");
-  cover.className = "volume-cover";
-  const mark = document.createElement("span");
-  mark.className = "volume-mark";
-  mark.textContent = "R8";
-  const title = document.createElement("span");
-  title.className = "volume-title";
-  title.textContent = entry.displayName || "Untitled audit";
-  const artist = document.createElement("span");
-  artist.className = "volume-artist";
-  artist.textContent = entry.artistName || "Artist not supplied";
-  const footer = document.createElement("span");
-  footer.className = "volume-footer";
-  const date = document.createElement("time");
-  date.dateTime = entry.submittedAt;
-  date.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  const status = document.createElement("span");
-  status.className = "history-node-status";
-  status.dataset.status = normalizedStatus(entry.status);
-  status.textContent = statusLabel(status.dataset.status);
-  footer.append(date, status);
-  cover.append(mark, title, artist, footer);
-  button.append(spine, cover);
-  button.addEventListener("click", () => selectAudit(entry.jobId));
-  return button;
-}
-function createHistoryListItem(entry) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "history-node-list-item";
-  button.dataset.bookId = entry.jobId;
-  button.setAttribute("aria-expanded", String(selectedId === entry.jobId));
-  const title = document.createElement("strong");
-  title.textContent = entry.displayName || "Untitled audit";
-  const artist = document.createElement("span");
-  artist.textContent = entry.artistName || "Artist not supplied";
-  const date = document.createElement("time");
-  date.dateTime = entry.submittedAt;
-  date.textContent = new Date(entry.submittedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  const status = document.createElement("span");
-  status.className = "history-node-status";
-  status.dataset.status = normalizedStatus(entry.status);
-  status.textContent = statusLabel(status.dataset.status);
-  const progress = document.createElement("span");
-  progress.className = "history-node-list-progress";
-  progress.style.setProperty("--node-progress", progressForStatus(entry.status) + "%");
-  const progressFill = document.createElement("span");
-  progressFill.className = "history-node-progress-fill";
-  progress.append(progressFill);
-  button.append(title, artist, date, status, progress);
-  button.addEventListener("click", () => selectAudit(entry.jobId));
-  return button;
-}
-
-function render() {
-  if (!list || !empty) return;
-  list.replaceChildren();
-  historyOverflow?.replaceChildren();
-  const visible = entries.filter(matchesFilter);
-  if (count) count.textContent = String(entries.length).padStart(2, "0");
-  empty.hidden = visible.length > 0;
-  if (!entries.length) empty.textContent = "Your history is waiting for its first audit. Complete an audit and it will appear here.";
-  else if (!visible.length) empty.textContent = "No audits match this filter.";
-
-  visible.slice(0, MAX_ORBIT_NODES).forEach((entry, index) => list.append(createHistoryNode(entry, index)));
-  visible.slice(MAX_ORBIT_NODES).forEach((entry) => historyOverflow?.append(createHistoryListItem(entry)));
-  if (historyOverflow) historyOverflow.hidden = visible.length <= MAX_ORBIT_NODES;
-  if (selectedId && !visible.some((entry) => entry.jobId === selectedId)) closeAudit();
-  else if (selectedId) updateSelectedBook();
-}
-
-function updateSelectedBook() {
-  document.querySelectorAll("[data-book-id]").forEach((book) => {
-    book.setAttribute("aria-expanded", String(book.dataset.bookId === selectedId));
+function bindRecordClicks() {
+  els.books?.querySelectorAll(".library-volume").forEach((book) => {
+    book.addEventListener("click", () => {
+      if (dragMoved) return;
+      const idx = visibleRecords.findIndex((r) => r.id === book.dataset.bookId);
+      if (idx < 0 || idx >= ORBIT_COUNT) return;
+      rotateToIndex(idx);
+      book.setAttribute("aria-expanded", "true");
+      openReport(findRecord(book.dataset.bookId));
+    });
+  });
+  els.overflow?.querySelectorAll(".history-node-list-item").forEach((row) => {
+    row.addEventListener("click", () => {
+      row.setAttribute("aria-expanded", "true");
+      openReport(findRecord(row.dataset.bookId));
+    });
   });
 }
 
-function addMeta(label, value) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "detail-meta-item";
-  const heading = document.createElement("span");
-  heading.textContent = label;
-  const content = document.createElement("strong");
-  content.textContent = value;
-  wrapper.append(heading, content);
-  detailMeta.append(wrapper);
+function rebuildDots() {
+  if (!els.dots) return;
+  els.dots.replaceChildren();
+  visibleRecords.slice(0, ORBIT_COUNT).forEach((record, idx) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "orbital-dot" + (idx === activeIndex ? " is-active" : "");
+    dot.setAttribute("aria-label", `Focus audit card ${idx + 1}`);
+    dot.addEventListener("click", () => rotateToIndex(idx));
+    els.dots.appendChild(dot);
+  });
+  updateCounter();
 }
 
-function renderHistoryTimeline(entry) {
-  if (!detailTimeline) return;
-  detailTimeline.replaceChildren();
-  const storedEvents = Array.isArray(entry.historyEvents) ? entry.historyEvents.filter((event) => event && typeof event === "object") : [];
-  const currentStatus = normalizedStatus(entry.status);
-  const events = storedEvents.length
-    ? storedEvents.slice(-MAX_HISTORY_EVENTS)
-    : [
-      { at: entry.submittedAt, status: "queued", stage: "Audit submitted", progressPercent: null },
-      ...(currentStatus === "queued" ? [] : [{ at: null, status: currentStatus, stage: "Current status", progressPercent: null }]),
-    ];
-  for (const event of events) {
-    const status = normalizedStatus(event.status);
-    const stage = String(event.stage || "").trim();
-    const title = status === "completed" ? "Audit completed" : status === "failed" ? "Audit failed" : stage || statusLabel(status);
-    const item = document.createElement("li");
-    item.className = "detail-timeline-item";
-    const marker = document.createElement("span");
-    marker.className = "detail-timeline-marker";
-    marker.setAttribute("aria-hidden", "true");
-    const content = document.createElement("div");
-    content.className = "detail-timeline-content";
-    const heading = document.createElement("strong");
-    heading.textContent = title;
-    const time = document.createElement("time");
-    const at = typeof event.at === "string" && event.at ? event.at : "";
-    const date = at ? new Date(at) : null;
-    time.dateTime = at;
-    time.textContent = !date || Number.isNaN(date.getTime()) ? "Time not recorded" : date.toLocaleString();
-    const description = document.createElement("p");
-    const details = [statusLabel(status)];
-    if (stage && title !== stage) details.push(stage);
-    if (Number.isFinite(event.progressPercent)) details.push(Math.round(event.progressPercent) + "% overall");
-    description.textContent = details.join(" · ");
-    content.append(heading, time, description);
-    item.append(marker, content);
-    detailTimeline.append(item);
-  }
+function updateCounter() {
+  const total = Math.min(visibleRecords.length, ORBIT_COUNT);
+  if (!els.counter) return;
+  if (!total) { els.counter.textContent = "00 / 00"; return; }
+  els.counter.textContent = `${String(activeIndex + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+  Array.from(els.dots?.children || []).forEach((dot, idx) => dot.classList.toggle("is-active", idx === activeIndex));
 }
 
-function selectAudit(jobId) {
-  const entry = entries.find((item) => item.jobId === jobId);
-  if (!entry || !detail || !detailMeta) return;
-  selectedId = jobId;
-  detailTitle.textContent = entry.displayName || "Untitled audit";
-  detailMeta.replaceChildren();
-  addMeta("Submitted", new Date(entry.submittedAt).toLocaleString());
-  addMeta("Source", sourceLabel(entry.sourceType));
-  addMeta("Status", statusLabel(normalizedStatus(entry.status)));
-  addMeta("Audit reference", entry.jobId);
-  renderHistoryTimeline(entry);
-  const keyLabel = document.querySelector('label[for="auditPrivateKey"]');
-  if (keyLabel) keyLabel.hidden = Boolean(entry.accountOwned);
-  if (privateKeyInput) privateKeyInput.hidden = Boolean(entry.accountOwned);
-  if (storageNote) storageNote.textContent = entry.accountOwned
-    ? "Signed-in account access is active. Reports are retrieved securely for this account; no private key is required."
-    : "This browser shows the latest status seen here. Enter the private key issued for this audit; it is used only for this request and is never saved in browser history.";
-  clearReportViewer();
-  if (privateKeyInput) privateKeyInput.value = "";
-  if (reportMessage) reportMessage.textContent = "";
-  detail.hidden = false;
-  detail.classList.remove("is-open");
-  requestAnimationFrame(() => detail.classList.add("is-open"));
-  updateSelectedBook();
-  detail.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+function rotateToIndex(idx) {
+  const count = Math.min(visibleRecords.length, ORBIT_COUNT);
+  if (!count) return;
+  const step = (Math.PI * 2) / count;
+  const wrapped = mod(idx, count);
+  const desired = -wrapped * step;
+  let delta = desired - targetAngle;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  targetAngle += delta;
+  activeIndex = wrapped;
+  updateCounter();
 }
 
-function clearReportViewer() {
-  if (reportObjectUrl) URL.revokeObjectURL(reportObjectUrl);
-  reportObjectUrl = null;
-  if (reportViewer) {
-    reportViewer.replaceChildren();
-    reportViewer.hidden = true;
-  }
-}
-
-async function loadAuditReport(tier) {
-  const entry = entries.find((item) => item.jobId === selectedId);
-  const token = privateKeyInput?.value.trim().replace(/\s+/g, "").toLowerCase();
-  if (!entry) return;
-  if (!entry.accountOwned && (!token || !/^[0-9a-f]{64}$/.test(token))) {
-    if (reportMessage) reportMessage.textContent = "Enter the 64-character private key issued for this audit.";
-    return;
-  }
-  if (reportMessage) reportMessage.textContent = "Retrieving " + tier + " report…";
-  if (sampleButton) sampleButton.disabled = true;
-  if (fullButton) fullButton.disabled = true;
-  try {
-    const response = entry.accountOwned
-      ? await accountFetch("/v1/account/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier)
-      : await fetch("/v1/audits/" + encodeURIComponent(entry.jobId) + "/reports/" + tier, { cache: "no-store", headers: { "x-reson8-report-token": token } });
-    if (!response.ok) {
-      let message = "This account or key could not open the " + tier + " report for this audit.";
-      try { const payload = await response.json(); if (typeof payload.message === "string") message = payload.message; } catch {}
-      throw new Error(message);
-    }
-    const blob = await response.blob();
-    if (blob.type && !blob.type.includes("pdf")) throw new Error("The report response was not a PDF.");
-    clearReportViewer();
-    reportObjectUrl = URL.createObjectURL(blob);
-    const frame = document.createElement("iframe");
-    frame.className = "audit-report-frame";
-    frame.title = (tier === "sample" ? "Sample" : "Full") + " audit report";
-    frame.src = reportObjectUrl;
-    reportViewer.append(frame);
-    reportViewer.hidden = false;
-    if (reportMessage) reportMessage.textContent = tier.charAt(0).toUpperCase() + tier.slice(1) + " report loaded securely for this " + (entry.accountOwned ? "account." : "private key.");
-  } catch (error) {
-    if (reportMessage) reportMessage.textContent = error instanceof Error ? error.message : "Report retrieval failed.";
-  } finally {
-    if (sampleButton) sampleButton.disabled = false;
-    if (fullButton) fullButton.disabled = false;
-  }
-}
-
-function closeAudit() {
-  selectedId = null;
-  clearReportViewer();
-  if (privateKeyInput) privateKeyInput.value = "";
-  if (reportMessage) reportMessage.textContent = "";
-  if (detail) detail.hidden = true;
-  updateSelectedBook();
-}
-
-function upsert(detailEvent, statusOverride) {
-  if (!detailEvent || typeof detailEvent.jobId !== "string" || !detailEvent.jobId) return;
-  const index = entries.findIndex((entry) => entry.jobId === detailEvent.jobId);
-  const current = index >= 0 ? entries[index] : {};
-  const nextStatus = normalizedStatus(statusOverride || detailEvent.status || current.status);
-  const submittedAt = detailEvent.submittedAt || current.submittedAt || new Date().toISOString();
-  const historyEvents = Array.isArray(current.historyEvents) ? current.historyEvents.slice(-MAX_HISTORY_EVENTS) : [];
-  const observedAt = typeof detailEvent.historyAt === "string" ? detailEvent.historyAt : submittedAt;
-  const stage = String(detailEvent.historyStage || detailEvent.stage || statusLabel(nextStatus)).slice(0, 80);
-  const rawProgress = detailEvent.progressPercent;
-  const progressPercent = typeof rawProgress === "number" && Number.isFinite(rawProgress) ? Math.max(0, Math.min(100, rawProgress)) : null;
-  const latestEvent = historyEvents[historyEvents.length - 1];
-  if (!latestEvent) {
-    historyEvents.push({ at: observedAt, status: nextStatus, stage, progressPercent });
-  } else if (latestEvent.status === nextStatus && latestEvent.stage === stage) {
-    if (progressPercent !== null) latestEvent.progressPercent = progressPercent;
-    latestEvent.updatedAt = observedAt;
-  } else {
-    historyEvents.push({ at: observedAt, status: nextStatus, stage, progressPercent });
-  }
-  const next = {
-    jobId: detailEvent.jobId,
-    displayName: String(detailEvent.displayName || detailEvent.trackTitle || current.displayName || "Untitled audit").slice(0, 100),
-    artistName: String(detailEvent.artistName || detailEvent.artist || current.artistName || "").slice(0, 100),
-    sourceType: ["master", "catalog", "combined"].includes(detailEvent.sourceType) ? detailEvent.sourceType : current.sourceType || "master",
-    submittedAt,
-    status: nextStatus,
-    historyEvents: historyEvents.slice(-MAX_HISTORY_EVENTS),
-  };
-  if (index >= 0) entries.splice(index, 1);
-  entries.unshift(next);
-  entries = entries.slice(0, MAX_ENTRIES);
-  saveEntries();
-  render();
-}
-
-document.addEventListener("reson8:audit-submitted", (event) => upsert(event.detail));
-document.addEventListener("reson8:audit-status", (event) => upsert(event.detail, event.detail?.status));
-
-document.addEventListener("click", (event) => {
-  const button = event.target.closest?.("[data-history-filter]");
-  if (!button) return;
-  filter = button.dataset.historyFilter || "all";
-  if (filterLabel) filterLabel.textContent = button.textContent.trim();
-  render();
-});
-
-closeDetail?.addEventListener("click", closeAudit);
-sampleButton?.addEventListener("click", () => loadAuditReport("sample"));
-fullButton?.addEventListener("click", () => loadAuditReport("full"));
-
-window.addEventListener("storage", (event) => {
-  if (event.key !== STORAGE_KEY) return;
-  entries = readEntries();
-  render();
-});
-
-async function syncAccountHistory() {
-  const token = await getAccountAccessToken();
-  if (!token) {
-    entries = entries.filter((entry) => !entry.accountOwned);
-    render();
-    return;
-  }
-  try {
-    const response = await accountFetch("/v1/account/audits");
-    if (!response.ok) throw new Error("Account history could not be loaded.");
-    const payload = await response.json();
-    const remote = (Array.isArray(payload.audits) ? payload.audits : []).map((item) => ({
-      jobId: item.jobId,
-      displayName: item.displayName || item.filename || "Untitled audit",
-      artistName: item.artistName || "",
-      sourceType: item.sourceType || "master",
-      submittedAt: item.submittedAt,
-      status: normalizedStatus(item.status),
-      sample: item.sample,
-      full: item.full,
-      accountOwned: true,
-    }));
-    const remoteIds = new Set(remote.map((entry) => entry.jobId));
-    entries = [...remote, ...entries.filter((entry) => !remoteIds.has(entry.jobId) && !entry.accountOwned)].slice(0, MAX_ENTRIES);
-    render();
-  } catch (error) {
-    if (storageNote) storageNote.textContent = error instanceof Error ? error.message : "Unable to sync your account library.";
-  }
-}
-
-const claimForm = document.querySelector("#claimAuditForm");
-claimForm?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const jobId = document.querySelector("#claimAuditId")?.value.trim();
-  const accessKey = document.querySelector("#claimAuditKey")?.value.trim();
-  const message = document.querySelector("#claimAuditMessage");
-  const button = claimForm.querySelector('button[type="submit"]');
-  if (!jobId || !accessKey) return;
-  button.disabled = true;
-  if (message) message.textContent = "Verifying the private audit key…";
-  try {
-    const response = await accountFetch("/v1/account/claim", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jobId, accessKey }),
+function layoutOrbit() {
+  const books = els.books ? Array.from(els.books.querySelectorAll(".library-volume")) : [];
+  const count = books.length;
+  if (count) {
+    currentAngle = reduceMotion ? targetAngle : currentAngle + (targetAngle - currentAngle) * 0.14;
+    const step = (Math.PI * 2) / count;
+    const stageWidth = els.stage?.clientWidth || 1048;
+    const cardWidth = books[0]?.getBoundingClientRect().width || 260;
+    const availableRadius = Math.max(0, (stageWidth - cardWidth * 0.82) / 2);
+    const rx = Math.min(370, Math.max(0, Math.min(availableRadius, stageWidth * 0.355)));
+    const ry = 148;
+    books.forEach((book, i) => {
+      const theta = currentAngle + i * step;
+      const x = Math.sin(theta) * rx;
+      const y = Math.cos(theta) * ry + 22;
+      const depth = (Math.cos(theta) + 1) * 0.5;
+      const scale = 0.72 + depth * 0.36;
+      const opacity = 0.42 + depth * 0.58;
+      const zIndex = Math.round(2 + depth * 18);
+      const rotateY = -Math.sin(theta) * 18;
+      book.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotateY(${rotateY.toFixed(1)}deg)`;
+      book.style.opacity = opacity.toFixed(3);
+      book.style.zIndex = String(zIndex);
+      book.classList.toggle("is-active", i === activeIndex && depth > 0.75);
     });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.message || "This audit could not be added.");
-    document.querySelector("#claimAuditKey").value = "";
-    if (message) message.textContent = "Audit added to your account library.";
-    await syncAccountHistory();
-  } catch (error) {
-    if (message) message.textContent = error instanceof Error ? error.message : "Unable to add this audit.";
-  } finally {
-    button.disabled = false;
   }
+  if (!reduceMotion) orbitFrame = requestAnimationFrame(layoutOrbit);
+}
+
+function applyFilter(key, label) {
+  filter = key;
+  if (els.filterLabel) els.filterLabel.textContent = label;
+  els.filterMenu?.querySelectorAll('[role="menuitem"]').forEach((item) => {
+    item.setAttribute("aria-checked", item.dataset.historyFilter === key ? "true" : "false");
+  });
+  visibleRecords = allRecords.filter(matchesFilter);
+  activeIndex = 0; targetAngle = 0; currentAngle = 0;
+  renderCards(); rebuildDots(); setMenuOpen(false);
+}
+
+function setMenuOpen(open) {
+  els.filterBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+  if (els.filterMenu) els.filterMenu.hidden = !open;
+}
+
+// --- Event wiring -----------------------------------------------------------
+els.filterBtn?.addEventListener("click", (e) => { e.stopPropagation(); setMenuOpen(els.filterMenu?.hidden); });
+document.addEventListener("click", (e) => {
+  if (!els.filterMenu?.hidden && !els.filterMenu?.contains(e.target) && e.target !== els.filterBtn) setMenuOpen(false);
+  const btn = e.target.closest?.('[data-history-filter]');
+  if (btn) applyFilter(btn.dataset.historyFilter, btn.textContent.trim());
 });
-window.addEventListener("reson8:accountchange", () => { void syncAccountHistory(); });
-render();
-void syncAccountHistory();
+
+els.stage?.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".orbital-controls")) return;
+  isDragging = true; dragMoved = false;
+  dragStartX = e.clientX; dragStartAngle = targetAngle;
+  els.stage.classList.add("is-dragging");
+});
+window.addEventListener("pointermove", (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - dragStartX;
+  if (Math.abs(dx) > 6) dragMoved = true;
+  targetAngle = dragStartAngle + dx * 0.0065;
+});
+window.addEventListener("pointerup", () => {
+  if (!isDragging) return;
+  isDragging = false;
+  els.stage?.classList.remove("is-dragging");
+  const count = Math.min(visibleRecords.length, ORBIT_COUNT);
+  if (!count) return;
+  const step = (Math.PI * 2) / count;
+  rotateToIndex(mod(Math.round(-targetAngle / step), count));
+});
+
+els.prev?.addEventListener("click", () => rotateToIndex(activeIndex - 1));
+els.next?.addEventListener("click", () => rotateToIndex(activeIndex + 1));
+els.stage?.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { e.preventDefault(); rotateToIndex(activeIndex - 1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); rotateToIndex(activeIndex + 1); }
+});
+
+els.reportClose?.addEventListener("click", closeReport);
+els.overlay?.addEventListener("click", (e) => { if (e.target === els.overlay) closeReport(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && els.overlay?.classList.contains("is-open")) closeReport();
+});
+
+function persistAuditHistoryEntry(entry) {
+  if (!entry?.jobId) return;
+  try {
+    const entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const safeEntries = Array.isArray(entries) ? entries : [];
+    const index = safeEntries.findIndex((item) => item?.jobId === entry.jobId);
+    if (index >= 0) safeEntries[index] = { ...safeEntries[index], ...entry };
+    else safeEntries.unshift(entry);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(safeEntries.slice(0, 100)));
+  } catch { /* History remains usable in memory when storage is unavailable. */ }
+}
+
+document.addEventListener("reson8:audit-status", (event) => {
+  const detail = event.detail || {};
+  if (!detail.jobId) return;
+  const nextStatus = STATUS_KEY[detail.status] || "processing";
+  const record = allRecords.find((item) => item.id === detail.jobId);
+  if (!record) return;
+  record.status = nextStatus;
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (Array.isArray(stored)) {
+      const entry = stored.find((item) => item?.jobId === detail.jobId);
+      if (entry) {
+        entry.status = nextStatus;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      }
+    }
+  } catch { /* Keep the in-memory status update if browser storage is unavailable. */ }
+  applyFilter(filter, els.filterLabel?.textContent || "All audits");
+});
+
+document.addEventListener("reson8:audit-submitted", (event) => {
+  const d = event.detail || {};
+  if (!d.jobId) return;
+  allRecords.unshift({
+    id: d.jobId,
+    title: String(d.displayName || "Untitled audit"),
+    artist: "Artist not supplied",
+    date: d.submittedAt || new Date().toISOString(),
+    status: "processing", kind: "audit", local: true,
+  });
+  persistAuditHistoryEntry({
+    jobId: d.jobId,
+    displayName: String(d.displayName || "Untitled audit"),
+    status: "queued",
+    submittedAt: d.submittedAt || new Date().toISOString(),
+  });
+  applyFilter("all", "All audits");
+});
+window.addEventListener("storage", (e) => {
+  if (e.key !== STORAGE_KEY) return;
+  allRecords = mergeRecords();
+  applyFilter(filter, els.filterLabel?.textContent || "All audits");
+});
+
+renderCards(); rebuildDots();
+if (reduceMotion) layoutOrbit();
+else orbitFrame = requestAnimationFrame(layoutOrbit);
