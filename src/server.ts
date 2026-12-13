@@ -165,7 +165,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.get("/v1/account/audits", async (request, reply) => {
-    const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
     if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to view your audit library." });
     if (!store.listAccountAudits) return reply.code(503).send({ error: "ACCOUNT_LIBRARY_UNAVAILABLE", message: "Account history is not available." });
     try {
@@ -178,7 +178,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   });
 
   app.post<{ Body: { jobId?: string; accessKey?: string } }>("/v1/account/claim", async (request, reply) => {
-    const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
     if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in before adding an existing audit." });
     const jobId = typeof request.body?.jobId === "string" ? request.body.jobId.trim() : "";
     const accessKey = typeof request.body?.accessKey === "string" ? request.body.accessKey : "";
@@ -197,7 +197,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   app.get<{
     Params: { jobId: string; tier: "sample" | "full" };
   }>("/v1/account/audits/:jobId/reports/:tier", async (request, reply) => {
-    const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
     if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to open account reports." });
     const { jobId, tier } = request.params;
     if (tier !== "sample" && tier !== "full") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
@@ -227,7 +227,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
       if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
 
       const submittedUrls = Array.isArray(request.body?.urls)
@@ -508,7 +508,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
       if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
 
       const filename = request.headers["x-audio-filename"];
