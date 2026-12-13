@@ -13,7 +13,7 @@ export function canonicalArrangementOccurrenceLabel(
   if (/^verse(?:\s+\d+)?$/i.test(label)) return "Verse " + (++counters.verse);
   if (/^chorus(?:\s+\d+)?$/i.test(label)) {
     const occurrence = ++counters.chorus;
-    return chorusOccurrences > 1 ? "Chorus " + occurrence : label;
+    return chorusOccurrences > 1 || /\s+\d+$/i.test(label) ? "Chorus " + occurrence : "Chorus";
   }
   if (/^final\s+chorus$/i.test(label)) return "Final Chorus";
   return label;
