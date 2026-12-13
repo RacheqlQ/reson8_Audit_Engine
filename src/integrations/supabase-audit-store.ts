@@ -103,6 +103,14 @@ export interface SupabaseAuditStore {
   getAuditReportPayload(jobId: string, tier: "sample" | "full", ownerId?: string): Promise<unknown | null>;
   verifyAuditAccessToken(jobId: string, token: string): Promise<boolean>;
   diagnoseAuditReportAccess(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
+  requestEmailLoginCode(email: string): Promise<void>;
+  verifyEmailLoginCode(email: string, token: string): Promise<{ accessToken: string; refreshToken: string; user: { id: string; email: string | null } }>;
+  getAuthenticatedUser(accessToken: string): Promise<{ id: string; email: string | null } | null>;
+  refreshAuthenticatedSession(refreshToken: string): Promise<{ accessToken: string; refreshToken: string; user: { id: string; email: string | null } } | null>;
+  listOwnedAudits(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string; displayName: string; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number } }>>;
+  isAuditOwnedBy(jobId: string, ownerId: string): Promise<boolean>;
+  claimAudit(jobId: string, ownerId: string, accessToken: string): Promise<boolean>;
+  listOwnedAuditEvents(jobId: string, ownerId: string): Promise<Array<{ eventType: string; status: string; message: string | null; createdAt: string }>>;
 }
 
 export function createSupabaseAuditStore(
@@ -236,9 +244,79 @@ export function createSupabaseAuditStore(
         .abortSignal(AbortSignal.timeout(5_000));
       if (error) throw new Error("Supabase database readiness check failed");
     },
+    async requestEmailLoginCode(email) {
+      const { error } = await admin.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) throw new Error("Unable to send a sign-in code");
+    },
+    async verifyEmailLoginCode(email, token) {
+      const { data, error } = await admin.auth.verifyOtp({ email, token, type: "email" });
+      if (error || !data.session || !data.user) throw new Error("The sign-in code is invalid or expired");
+      return { accessToken: data.session.access_token, refreshToken: data.session.refresh_token, user: { id: data.user.id, email: data.user.email ?? email } };
+    },
+    async getAuthenticatedUser(accessToken) {
+      const { data, error } = await admin.auth.getUser(accessToken);
+      if (error || !data.user) return null;
+      return { id: data.user.id, email: data.user.email ?? null };
+    },
+    async refreshAuthenticatedSession(refreshToken) {
+      const authClient = createClient(url, secretKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
+      const { data, error } = await authClient.auth.refreshSession({ refresh_token: refreshToken });
+      if (error || !data.session || !data.user) return null;
+      return { accessToken: data.session.access_token, refreshToken: data.session.refresh_token, user: { id: data.user.id, email: data.user.email ?? null } };
+    },
+    async listOwnedAudits(ownerId) {
+      const { data: jobs, error } = await admin.from("audit_jobs")
+        .select("id,status,source_type,original_filename,created_at,completed_at")
+        .eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(100);
+      if (error) throw new Error("Unable to read the private audit library");
+      const ids = (jobs ?? []).map(job => job.id as string);
+      const { data: reports, error: reportError } = ids.length
+        ? await admin.from("audit_reports").select("audit_job_id,tier,version,access_status")
+          .in("audit_job_id", ids).order("version", { ascending: false })
+        : { data: [], error: null };
+      if (reportError) throw new Error("Unable to read report availability");
+      return (jobs ?? []).map(job => {
+        const latest = new Map<string, { available: boolean; version: number }>();
+        for (const report of reports ?? []) if (report.audit_job_id === job.id && !latest.has(report.tier)) {
+          latest.set(report.tier, { available: report.access_status === "available" || report.access_status === "unlocked", version: Number(report.version) });
+        }
+        const filename = String(job.original_filename ?? "Untitled audit");
+        const displayName = filename.replace(/\\.[^.]+$/, "").slice(0, 100) || "Untitled audit";
+        const sample = latest.get("sample"), full = latest.get("full");
+        return { jobId: String(job.id), status: String(job.status), sourceType: String(job.source_type ?? "master"),
+          displayName, submittedAt: String(job.created_at), completedAt: job.completed_at ? String(job.completed_at) : null,
+          sample: sample ?? { available: false }, full: full ?? { available: false } };
+      });
+    },
+    async isAuditOwnedBy(jobId, ownerId) {
+      const { data, error } = await admin.from("audit_jobs").select("id").eq("id", jobId).eq("owner_id", ownerId).maybeSingle();
+      if (error) throw new Error("Unable to verify audit ownership");
+      return Boolean(data);
+    },
+    async claimAudit(jobId, ownerId, accessToken) {
+      if (!await this.verifyAuditAccessToken(jobId, accessToken)) return false;
+      await admin.from("profiles").upsert({ id: ownerId }, { onConflict: "id" });
+      const { data: existing, error: readError } = await admin.from("audit_jobs").select("owner_id").eq("id", jobId).maybeSingle();
+      if (readError || !existing) return false;
+      if (existing.owner_id === ownerId) return true;
+      if (existing.owner_id !== null) return false;
+      const { data, error } = await admin.from("audit_jobs").update({ owner_id: ownerId })
+        .eq("id", jobId).is("owner_id", null).select("id").maybeSingle();
+      return !error && Boolean(data);
+    },
+    async listOwnedAuditEvents(jobId, ownerId) {
+      if (!await this.isAuditOwnedBy(jobId, ownerId)) throw new Error("Audit job not found");
+      const { data, error } = await admin.from("audit_events")
+        .select("event_type,status,message,created_at").eq("audit_job_id", jobId)
+        .order("created_at", { ascending: true }).limit(200);
+      if (error) throw new Error("Unable to read audit history");
+      return (data ?? []).map(event => ({ eventType: String(event.event_type), status: String(event.status),
+        message: typeof event.message === "string" ? event.message : null, createdAt: String(event.created_at) }));
+    },
     createJobDependencies() {
       return {
         createJob: async (input) => {
+          if (input.ownerId) await admin.from("profiles").upsert({ id: input.ownerId }, { onConflict: "id" });
           const { data, error } = await admin.from("audit_jobs").insert({
             owner_id: input.ownerId, status: "queued", original_filename: input.filename,
             mime_type: input.mimeType, size_bytes: input.sizeBytes, sha256: input.sha256,
@@ -251,6 +329,7 @@ export function createSupabaseAuditStore(
           return data.id as string;
         },
         createCatalogJob: async (input) => {
+          if (input.ownerId) await admin.from("profiles").upsert({ id: input.ownerId }, { onConflict: "id" });
           const { data, error } = await admin.from("audit_jobs").insert({
             owner_id: input.ownerId, status: "queued", source_type: "dsp_link",
             catalog_url: input.catalogUrl,
