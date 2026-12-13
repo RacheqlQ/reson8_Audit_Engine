@@ -8,7 +8,7 @@
     linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.006));
 }
 .brain-network { position:absolute; inset:0; z-index:0; width:100%; height:100%; color:rgba(105,193,205,.35); pointer-events:none; }
-.library-atmosphere { position:absolute; inset:0; z-index:2; display:grid; place-items:center; margin:0; pointer-events:none; }
+.library-atmosphere { position:absolute; inset:0; z-index:2; height:auto; display:grid; place-items:center; margin:0; pointer-events:none; }
 .library-brain { width:156px; filter:drop-shadow(0 0 18px rgba(93,220,206,.4)) drop-shadow(0 0 40px rgba(222,185,106,.2)); animation:reson8-brain-pulse 7s ease-in-out infinite; }
 .library-brain svg { display:block; width:100%; overflow:visible; }
 .brain-orbit { width:300px; height:110px; border-color:rgba(99,212,203,.26); box-shadow:0 0 26px rgba(83,203,208,.1); }
