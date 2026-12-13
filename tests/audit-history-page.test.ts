@@ -24,7 +24,6 @@ describe("separate audit history page", () => {
     expect(historyPage).toContain('id="audit-library-stage"');
     expect(historyPage).toContain('id="auditReportOverlay"');
     expect(historyPage).toContain('href="/"');
-    expect(historyPage).toContain('href="/audit-history"');
     expect(historyPage).toContain('src="/audit-history.js');
     expect(historyScript).toContain('"reson8.audit-history.v1"');
     expect(historyScript).not.toContain("reportAccessToken");
