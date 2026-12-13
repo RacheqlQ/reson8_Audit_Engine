@@ -159,6 +159,18 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
   });
 
+  app.get("/brain-scene.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("brain-scene.js"));
+  });
+
+  app.get("/auth/callback", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(await servePublicFile("auth-callback.html"));
+  });
+
+  app.get("/auth-callback.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("auth-callback.js"));
+  });
+
   app.get("/v1/auth/config", async (_request, reply) => {
     const url = process.env.SUPABASE_URL;
     const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY;
@@ -166,6 +178,54 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       return reply.code(503).send({ error: "ACCOUNT_AUTH_UNAVAILABLE", message: "Account sign-in is not configured." });
     }
     return reply.header("cache-control", "public, max-age=300").send({ url, publishableKey });
+  });
+
+  app.post<{ Body: { displayName?: string } }>("/v1/account/profile", async (request, reply) => {
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to create your profile." });
+
+    const authorization = /^Bearer\s+([^\s]+)$/i.exec(request.headers.authorization ?? "");
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+    if (!authorization || !supabaseUrl || !publishableKey) {
+      return reply.code(503).send({ error: "ACCOUNT_PROFILE_UNAVAILABLE", message: "Profile setup is temporarily unavailable." });
+    }
+
+    const rawDisplayName = request.body?.displayName;
+    if (rawDisplayName !== undefined && (typeof rawDisplayName !== "string" || rawDisplayName.trim().length > 80)) {
+      return reply.code(400).send({ error: "ACCOUNT_PROFILE_INVALID", message: "Display name must be 80 characters or fewer." });
+    }
+    const displayName = typeof rawDisplayName === "string" ? rawDisplayName.trim() : "";
+    const profile = {
+      id: ownerId,
+      updated_at: new Date().toISOString(),
+      ...(displayName ? { display_name: displayName } : {}),
+    };
+
+    try {
+      const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/rest/v1/profiles?on_conflict=id", {
+        method: "POST",
+        headers: {
+          apikey: publishableKey,
+          Authorization: "Bearer " + authorization[1],
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=representation",
+        },
+        body: JSON.stringify(profile),
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        request.log.error({ event: "account_profile_upsert_failed", statusCode: response.status }, "account profile setup failed");
+        return reply.code(502).send({ error: "ACCOUNT_PROFILE_FAILED", message: "Unable to create your account profile. Please try again." });
+      }
+      const rows = await response.json().catch(() => []);
+      return reply.header("cache-control", "private, no-store").send({
+        profile: Array.isArray(rows) ? rows[0] ?? { id: ownerId } : { id: ownerId },
+      });
+    } catch (error) {
+      request.log.error({ err: error }, "account profile setup failed");
+      return reply.code(502).send({ error: "ACCOUNT_PROFILE_FAILED", message: "Unable to create your account profile. Please try again." });
+    }
   });
 
   app.get("/v1/account/audits", async (request, reply) => {
@@ -407,46 +467,32 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
   app.get<{
     Params: { jobId: string; tier: "sample" | "full" };
-    Headers: { "x-reson8-operator-key"?: string; "x-reson8-report-token"?: string };
+    Headers: { authorization?: string; "x-reson8-operator-key"?: string; "x-reson8-report-token"?: string };
   }>("/v1/audits/:jobId/reports/:tier", async (request, reply) => {
     const tier = request.params.tier;
     if (tier !== "sample" && tier !== "full") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
 
     const reportToken = request.headers["x-reson8-report-token"];
-    if (!store.verifyAuditAccessToken) {
-      return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
-    }
+    let accountOwnerId: string | null | undefined;
+    let authorizedByKey = false;
     try {
-      const diagnostic = store.diagnoseAuditReportAccess
-        ? await store.diagnoseAuditReportAccess(request.params.jobId, tier, reportToken)
-        : null;
-      const authorized = Boolean(reportToken) && await store.verifyAuditAccessToken(request.params.jobId, reportToken!);
-      if (!authorized) {
-        const normalized = diagnostic?.normalized;
+      authorizedByKey = Boolean(reportToken && store.verifyAuditAccessToken)
+        && await store.verifyAuditAccessToken!(request.params.jobId, reportToken!);
+      if (!authorizedByKey) {
+        accountOwnerId = await accountOwnerFromAuthorization(request.headers.authorization);
+      }
+      if (!authorizedByKey && !accountOwnerId) {
+        const diagnostic = store.diagnoseAuditReportAccess
+          ? await store.diagnoseAuditReportAccess(request.params.jobId, tier, reportToken)
+          : null;
         request.log.warn({
           event: "report_access_denied",
           auditId: request.params.jobId,
           reason: diagnostic?.reason ?? (!reportToken ? "token_missing" : "token_hash_mismatch"),
           requestId: request.id,
-          suppliedKeyLength: normalized?.suppliedLength ?? reportToken?.length ?? 0,
-          whitespaceRemoved: normalized?.whitespaceRemoved ?? 0,
-          nonHexCharactersRemoved: normalized?.nonHexRemoved ?? 0,
-          hashAlgorithm: "sha256",
-          secretOrPepperConfigured: Boolean(process.env.REPORT_ACCESS_TOKEN_SECRET || process.env.REPORT_TOKEN_SECRET || process.env.REPORT_ACCESS_PEPPER || process.env.REPORT_TOKEN_PEPPER),
-        }, "report access denied");
-        return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
-      }
-      if (diagnostic?.reason) {
-        request.log.warn({
-          event: "report_access_denied",
-          auditId: request.params.jobId,
-          reason: diagnostic.reason,
-          requestId: request.id,
-          suppliedKeyLength: diagnostic.normalized?.suppliedLength ?? reportToken!.length,
-          whitespaceRemoved: diagnostic.normalized?.whitespaceRemoved ?? 0,
-          nonHexCharactersRemoved: diagnostic.normalized?.nonHexRemoved ?? 0,
-          hashAlgorithm: "sha256",
-          secretOrPepperConfigured: Boolean(process.env.REPORT_ACCESS_TOKEN_SECRET || process.env.REPORT_TOKEN_SECRET || process.env.REPORT_ACCESS_PEPPER || process.env.REPORT_TOKEN_PEPPER),
+          suppliedKeyLength: diagnostic?.normalized?.suppliedLength ?? reportToken?.length ?? 0,
+          whitespaceRemoved: diagnostic?.normalized?.whitespaceRemoved ?? 0,
+          nonHexCharactersRemoved: diagnostic?.normalized?.nonHexRemoved ?? 0,
         }, "report access denied");
         return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
       }
@@ -478,10 +524,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
       let report: { bytes: Uint8Array; contentType: string; filename: string };
       try {
-        report = await store.getAuditReport(request.params.jobId, tier);
+        report = await store.getAuditReport(request.params.jobId, tier, authorizedByKey ? undefined : accountOwnerId!);
       } catch (error) {
         if (!store.getAuditReportPayload) throw error;
-        const payload = await store.getAuditReportPayload(request.params.jobId, tier);
+        const payload = await store.getAuditReportPayload(request.params.jobId, tier, authorizedByKey ? undefined : accountOwnerId!);
         if (payload === null || payload === undefined) throw error;
         return await sendPdf(payload);
       }

@@ -179,7 +179,13 @@ export function createSupabaseAuditStore(
       throw new Error(`Unable to persist submitted DSP links: ${error.message}`);
     }
   };
-  const readAuditReportPayload = async (jobId: string): Promise<unknown | null> => {
+  const readAuditReportPayload = async (jobId: string, ownerId?: string): Promise<unknown | null> => {
+    if (ownerId) {
+      const { data: job, error: jobError } = await admin.from("audit_jobs")
+        .select("id,owner_id").eq("id", jobId).maybeSingle();
+      if (jobError) throw new Error("Unable to verify audit report ownership");
+      if (!job || job.owner_id !== ownerId) throw new Error("Audit job not found");
+    }
     const { data: events, error: eventsError } = await admin.from("audit_events")
       .select("event_type,status,payload,created_at")
       .eq("audit_job_id", jobId)
@@ -1133,8 +1139,8 @@ export function createSupabaseAuditStore(
       if (!reports?.length) throw new Error("Report not found");
       throw new Error("Unable to retrieve a compiled PDF or valid report payload");
     },
-    async getAuditReportPayload(jobId) {
-      return readAuditReportPayload(jobId);
+    async getAuditReportPayload(jobId, _tier, ownerId) {
+      return readAuditReportPayload(jobId, ownerId);
     },
     async markFailed(jobId, claimToken, message, signal, errorCode = "processing_error") {
       await fencedStep(jobId, claimToken, "fail", {

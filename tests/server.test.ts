@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
 const ACCESS_TOKEN = "a".repeat(64);
+const originalFetch = globalThis.fetch;
 const store = {
   verifyAuditAccessToken: async (jobId: string, token: string) => jobId === "job-1" && token === ACCESS_TOKEN,
   createJobDependencies: () => { throw new Error("not used"); },
@@ -37,6 +38,65 @@ describe("anonymous capability API surface", () => {
     const response = await app.inject({ method: "GET", url: "/v1/audits/other-job", headers: { "x-reson8-report-token": ACCESS_TOKEN } });
     expect(response.statusCode).toBe(404);
     await app.close();
+  });
+
+  it("allows an authenticated audit owner to open a report without a private job key", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "artist@example.com",
+    }), { status: 200 })) as typeof fetch;
+    const getAuditReport = vi.fn(async (_jobId: string, _tier: "sample" | "full", ownerId?: string) => {
+      if (ownerId !== "11111111-1111-4111-8111-111111111111") throw new Error("Audit job not found");
+      return { bytes: new Uint8Array([37, 80, 68, 70, 45]), contentType: "application/pdf", filename: "report.pdf" };
+    });
+    const app = buildServer({ ...store, getAuditReport } as any);
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/audits/job-1/reports/sample",
+        headers: { authorization: "Bearer valid-account-session" },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toContain("application/pdf");
+      expect(getAuditReport).toHaveBeenCalledWith("job-1", "sample", "11111111-1111-4111-8111-111111111111");
+    } finally {
+      await app.close();
+      globalThis.fetch = originalFetch;
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("keeps account ownership enforced when a report falls back to its stored payload", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "artist@example.com",
+    }), { status: 200 })) as typeof fetch;
+    const getAuditReportPayload = vi.fn(async (_jobId: string, _tier: "sample" | "full", ownerId?: string) => {
+      if (ownerId !== "11111111-1111-4111-8111-111111111111") throw new Error("Audit job not found");
+      return new Uint8Array([37, 80, 68, 70, 45]);
+    });
+    const app = buildServer({
+      ...store,
+      getAuditReport: async () => { throw new Error("Stored PDF wrapper unavailable"); },
+      getAuditReportPayload,
+    } as any);
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/v1/audits/job-1/reports/sample",
+        headers: { authorization: "Bearer valid-account-session" },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(getAuditReportPayload).toHaveBeenCalledWith("job-1", "sample", "11111111-1111-4111-8111-111111111111");
+    } finally {
+      await app.close();
+      globalThis.fetch = originalFetch;
+      vi.unstubAllEnvs();
+    }
   });
 
   it("returns the exact same 404 response for each private report denial reason", async () => {

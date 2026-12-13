@@ -63,6 +63,69 @@ describe("orbital audit history", () => {
     expect(script).toContain("No reliable result is asserted");
   });
 
+  it("serves the animated cosmic scene through the production API", async () => {
+    const server = await readFile(new URL("../src/server.ts", import.meta.url), "utf8");
+    expect(server).toContain('app.get("/brain-scene.js"');
+    expect(server).toContain('servePublicFile("brain-scene.js")');
+  });
+
+  it("opens the issued PDF in the report viewer instead of a status-only placeholder", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('id="auditReportFrame"');
+    expect(html).toContain('id="reportAccessKey"');
+    expect(script).toContain("reports/");
+    expect(script).toContain("URL.createObjectURL");
+    expect(script).toContain("x-reson8-report-token");
+  });
+
+  it("lets a signed-in user claim a legacy browser audit with its private key", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('id="claimAuditButton"');
+    expect(script).toContain('fetch("/v1/account/claim"');
+    expect(script).toContain("JSON.stringify({ jobId: record.id, accessKey })");
+    expect(script).toContain("const refreshed = findRecord(jobId)");
+    expect(script).toContain("await syncAccountHistory()");
+  });
+
+  it("uses the owner-scoped report route for signed-in records", async () => {
+    const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(script).toContain('"/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier');
+    expect(script).toContain('"/v1/audits/" + encodeURIComponent(record.id) + "/reports/" + tier');
+  });
+
+  it("loads the account-owned history and auth controls on the history page", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(html).toContain('id="accountAccess"');
+    expect(script).toContain('from "./account-auth.js');
+    expect(script).toContain("/v1/account/audits");
+  });
+
+  it("keeps the atomic core clear and shows a readable mobile card with adjacent records", async () => {
+    const [html, script] = await Promise.all([
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
+    expect(script).toContain("const isMobile = stageWidth <= 760;");
+    expect(script).toContain("book.hidden = !(isActive || isPrevious || isNext);");
+    expect(script).toContain("const sideOffset = stageWidth * 0.41;");
+    expect(script).toContain("const mobileIndex = mod(Math.round(-targetAngle / step), count);");
+    expect(html).toContain(".orbital-stage { height: 500px;");
+    expect(script).toContain('els.stage?.classList.toggle("is-mobile-orbit", isMobile);');
+    expect(html).toContain(".orbital-stage.is-mobile-orbit { height: 500px;");
+    expect(html).toContain(".library-atmosphere { top: 20%;");
+    expect(html).toContain("#coreCanvas { width: 190px;");
+    expect(html).toContain(".library-volume { width: min(260px, 66vw);");
+  });
+
   it("uses a central brain scene and keeps older audit records reachable", async () => {
     const [html, script, scene] = await Promise.all([
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
@@ -80,6 +143,9 @@ describe("orbital audit history", () => {
     expect(script).toContain("OVERFLOW_COUNT");
     expect(script).toContain("escapeHtml");
     expect(script).not.toContain("reportAccessToken");
+    expect(html).toContain('id="cosmicCanvas"');
+    expect(scene).toContain("Deep field twinkling stars");
+    expect(scene).toContain("Falling asteroids & comets");
     expect(scene.length).toBeGreaterThan(1000);
   });
 });
