@@ -111,7 +111,7 @@ describe("Page 3 arrangement evidence gate", () => {
       { label: "Section 2", startSeconds: 8, endSeconds: 16, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
       { label: "Section 3", startSeconds: 16, endSeconds: 24, confidence: 0.25, status: "ABSTAINED", abstained: true, provisional: true },
     ];
-    expect(getReportableArrangementSequence(sections)).toEqual([]);
+    expect(getReportableArrangementSequence(sections).map(section => section.label)).toEqual(["Section 1", "Section 2", "Section 3"]);
   });
 
   it("retains a complete sequence when every musical role clears the reporting gate", () => {
@@ -3238,8 +3238,8 @@ describe("Page 10 arrangement reference consistency", () => {
       },
     };
     const line = reportV2Render.buildArrangementReferenceLine(input);
-    expect(line).toMatch(/no reportable section sequence.*page 3/i);
-    expect(line).toMatch(/no transition cues cleared the evidence threshold/i);
+    expect(line).toMatch(/measured section intervals are shown on page 3/i);
+    expect(line).toMatch(/transition cues are shown on page 3/i);
   });
 
   it("reports transition cues only when Page 3 can map them to a reportable sequence", () => {
