@@ -26,6 +26,9 @@ describe("floating audit library", () => {
     expect(script).toContain("URL.revokeObjectURL");
     expect(css).toContain(".library-volume");
     expect(css).toContain("@media(prefers-reduced-motion:reduce)");
+    expect(css).toContain("Keep the opened record fully legible throughout its entrance");
+    expect(css).toContain(".audit-detail .detail-meta-item strong { color:#f7f4e9;");
+    expect(css).not.toContain("from { opacity:0; transform:translateY(14px)");
   });
 
   it("connects intake events to the shared metadata-only history store", async () => {
