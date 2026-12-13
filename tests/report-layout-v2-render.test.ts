@@ -3536,7 +3536,9 @@ it("applies the listening review to the exact Phillo fixture audit ID used by PD
   const summary = reportV2Render.buildArrangementGuidanceSummary(philloAuditInput);
   expect(summary).toContain("Final Chorus → Outro");
   expect(summary).toMatch(/user listening review/i);
-  expect(reportV2Render.buildHumanListeningChecks(philloAuditInput).join(" ")).toMatch(/Final Chorus.*Outro.*user listening review/i);
+  const listeningChecks = reportV2Render.buildHumanListeningChecks(philloAuditInput);
+  expect(listeningChecks.join(" ")).toMatch(/Final Chorus.*Outro.*user listening review/i);
+  expect(listeningChecks[0]).toMatch(/Final Chorus.*Outro.*user listening review/i);
 });
 
 it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement copy", () => {
