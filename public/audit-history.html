@@ -892,6 +892,27 @@
         animation: none !important;
       }
     }
+    .history-policy-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 18px;
+      padding: 16px 12px 4px;
+      color: var(--muted-2);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+    .history-policy-links a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 160ms ease;
+    }
+    .history-policy-links a:hover,
+    .history-policy-links a:focus-visible {
+      color: var(--teal);
+      outline-offset: 3px;
+    }
+
   </style>
   <link rel="stylesheet" href="/auth-ui.css?v=20261213-1" />
 </head>
@@ -990,6 +1011,14 @@
 
     <div class="history-node-list" id="historyOverflow" aria-label="Additional audit history" aria-live="polite">
     </div>
+    <nav class="history-policy-links" aria-label="Policies">
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/security">Security</a>
+      <a href="/data-retention">Data retention</a>
+      <a href="/cookies">Cookies</a>
+      <a href="/acceptable-use">Acceptable use</a>
+    </nav>
   </section>
 
   <script src="/brain-scene.js?v=20261213-1" defer></script>
