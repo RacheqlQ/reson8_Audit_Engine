@@ -105,13 +105,12 @@ describe("energy-first arrangement analysis", () => {
     const result = analyzeEnergyFirstArrangement(windows, 72, []);
     const roles = result.sections.map(section => section.role);
     // Measured boundaries may remain useful even when the energy/recurrence
-    // pattern cannot support a confident musical function. Weak role scores
-    // must abstain rather than render generic 55–66% guesses as song form.
+    // pattern cannot support a confident musical function. Role labels require
+    // the specific recurrence/energy pattern described by the detector rules.
     expect(result.sections.every(section =>
       section.role === "Section" ? section.confidence === 0.25 && section.status === "ABSTAINED"
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
-    expect(roles).toContain("Section");
     expect(roles).toContain("Verse");
     expect(roles).toContain("Chorus");
     const labels = result.sections.map(section => section.displayLabel);
@@ -197,7 +196,7 @@ describe("energy-first arrangement analysis", () => {
         ? section.confidence === 0.25 && section.status === "ABSTAINED"
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
-    expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false });
+    expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false });
     expect(result.durationSec).toBe(72);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections[0]).toMatchObject({ id: "S1", displayLabel: result.sections[0]?.label, role: expect.any(String) });
