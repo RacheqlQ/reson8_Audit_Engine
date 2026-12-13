@@ -642,6 +642,8 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
 
 function sections(i:AuditReportInput):Section[]{
  const a=sanitizeAssessmentForEvidence(i.assessment,i.sonicDna,i.evidence),e=i.evidence,s=i.sonicDna,hasAudio=Boolean(s&&s.provenance==="uploaded_audio_master"),hasMasterAudio=hasSubmittedMasterAudio(e,s),tempoReliable=isReliableTempo(s);
+ const tonalSource=i.tonalResolution??(s?.harmonicFeatures&&typeof s.harmonicFeatures==="object"?(s.harmonicFeatures as Record<string,unknown>).tonalResolution:undefined)??s?.tonalResolution;
+ const tonalResolution=tonalSource&&typeof tonalSource==="object"?tonalSource as Record<string,unknown>:{};
  const catalogSources=Array.isArray(e.catalogSources)?e.catalogSources.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
  const sourceCombination=String(e.sourceCombination??"");
  const sourceCombinationLabel=sourceCombination==="master_and_dsp"||(sourceCombination==="combined"&&hasMasterAudio&&catalogSources.length>0)?"Combined — uploaded master audio + submitted DSP catalog link.":sourceCombination==="master_only"?"Master audio only.":sourceCombination==="dsp_only"?"DSP catalog link only.":hasMasterAudio?"Master audio submitted; DSP source combination not recorded.":"DSP source combination not recorded.";
