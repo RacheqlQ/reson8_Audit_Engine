@@ -45,12 +45,30 @@ function announce(session){window.dispatchEvent(new CustomEvent("reson8:accountc
 export function initAccountAccess(){
  const root=document.querySelector("#accountAccess");if(!root)return;
  const form=root.querySelector("#accountForm"),displayName=root.querySelector("#accountDisplayName"),email=root.querySelector("#accountEmail"),password=root.querySelector("#accountPassword"),submit=root.querySelector("#accountSubmit"),message=root.querySelector("#accountMessage"),signedOut=root.querySelector("#accountSignedOut"),signedIn=root.querySelector("#accountSignedIn"),identity=root.querySelector("#accountIdentity"),signOut=root.querySelector("#accountSignOut"),resend=root.querySelector("#accountResend"),forgotPassword=root.querySelector("#accountForgotPassword");
- const modeButtons=[...root.querySelectorAll("[data-account-mode]")];let mode="signin",pendingConfirmationEmail="";
+ const modeButtons=[...root.querySelectorAll("[data-account-mode]")],claimForm=root.querySelector("#claimAuditForm"),claimId=root.querySelector("#claimAuditId"),claimKey=root.querySelector("#claimAuditKey"),claimMessage=root.querySelector("#claimAuditMessage");let mode="signin",pendingConfirmationEmail="";
  function showMessage(value){if(message)message.textContent=value;}
  function setMode(next){mode=next;if(displayName){displayName.hidden=mode!=="signup";const nameLabel=root.querySelector('label[for="accountDisplayName"]');if(nameLabel)nameLabel.hidden=mode!=="signup";}modeButtons.forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.accountMode===mode));});submit.textContent=mode==="signup"?"Create account":"Sign in";password.autocomplete=mode==="signup"?"new-password":"current-password";password.minLength=mode==="signup"?8:1;showMessage("");if(resend)resend.hidden=!pendingConfirmationEmail;if(forgotPassword)forgotPassword.hidden=mode!=="signin";}
  async function refreshView(){const token=await getAccountAccessToken();const session=readSession();signedOut.hidden=Boolean(token);signedIn.hidden=!token;if(token){identity.textContent=session?.user?.email||session?.email||"Signed in";try{await ensureAccountProfile(displayName?.value.trim()||session?.user?.user_metadata?.full_name||session?.user?.user_metadata?.name||"");}catch(error){showMessage(error instanceof Error?error.message:"Unable to create your account profile.");announce(session);return false;}}announce(token?session:null);return true;}
  modeButtons.forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.accountMode)));
  form?.addEventListener("submit",async event=>{event.preventDefault();const address=email.value.trim(),secret=password.value,name=displayName?.value.trim()||"";if(!address||!secret){showMessage("Enter your email and password.");return;}if(name.length>80){showMessage("Your display name must be 80 characters or fewer.");return;}if(mode==="signup"&&secret.length<8){showMessage("Use a password with at least 8 characters.");return;}submit.disabled=true;showMessage(mode==="signup"?"Creating your account…":"Signing in…");try{const payload=mode==="signup"?await authRequest("signup?redirect_to="+encodeURIComponent(confirmationRedirect()),{email:address,password:secret,data:name?{full_name:name}:{}}):await authRequest("token?grant_type=password",{email:address,password:secret});if(payload.access_token){writeSession(payload);pendingConfirmationEmail="";if(resend)resend.hidden=true;const profileReady=await refreshView();if(profileReady){showMessage(mode==="signup"?"Account created. You are signed in.":"You are signed in. Your audit library is syncing.");if(window.location.pathname==="/"||window.location.pathname==="/index.html")window.location.assign("/audit-history");}}else if(mode==="signup"&&payload.user&&(payload.user.identities?.length??1)>0){pendingConfirmationEmail=address;setMode("signin");if(resend)resend.hidden=false;showMessage("Account created. Check your inbox for the confirmation link.");}else{pendingConfirmationEmail="";setMode("signin");if(resend)resend.hidden=true;showMessage("An account may already exist for this email. Try signing in. If the password is not accepted, choose Forgot password to reset it. If your email is not confirmed, sign-in will offer a new confirmation email.");}}catch(error){const messageText=error instanceof Error?error.message:"Unable to complete account request.";if(/email_not_confirmed|confirmation|already registered|user exists/i.test(messageText)){pendingConfirmationEmail=address;if(resend)resend.hidden=false;}showMessage(messageText);}finally{submit.disabled=false;}});
+claimForm?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const jobId=claimId?.value.trim()||"",accessKey=claimKey?.value||"",token=await getAccountAccessToken(),button=claimForm.querySelector('button[type="submit"]');
+ if(!token){if(claimMessage)claimMessage.textContent="Sign in before adding an older audit.";return;}
+ if(!jobId||!accessKey.trim()){if(claimMessage)claimMessage.textContent="Enter the audit reference and its private key.";return;}
+ if(button)button.disabled=true;
+ if(claimMessage)claimMessage.textContent="Verifying the audit and adding it to your library…";
+ try{
+  const response=await fetch("/v1/account/claim",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({jobId,accessKey}),cache:"no-store"});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.message||"This audit could not be added to your account.");
+  if(claimId)claimId.value="";
+  if(claimKey)claimKey.value="";
+  if(claimMessage)claimMessage.textContent="Audit added to your account.";
+  announce(readSession());
+ }catch(error){if(claimMessage)claimMessage.textContent=error instanceof Error?error.message:"Unable to add this audit to your account.";}
+ finally{if(button)button.disabled=false;}
+});
 forgotPassword?.addEventListener("click",async()=>{
  const address=email.value.trim();
  if(!address){showMessage("Enter your email address first.");email.focus();return;}
