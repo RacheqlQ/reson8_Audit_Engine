@@ -41,6 +41,16 @@ document.addEventListener("visibilitychange",()=>{
  void getAccountAccessToken().then(token=>announce(token?readSession():null));
 });
 
+export async function reauthenticateAccount(password){
+ const session=readSession(),email=session?.user?.email||session?.email||"";
+ if(!email)throw new Error("Your sign-in session has expired. Sign in again to continue.");
+ if(typeof password!=="string"||!password)throw new Error("Enter your account password to unlock your audit reports.");
+ const payload=await authRequest("token?grant_type=password",{email,password});
+ if(!payload.access_token||!payload.refresh_token)throw new Error("The account password could not be verified.");
+ writeSession(payload,{preserveStart:true});
+ announce(payload);
+ return true;
+}
 export async function accountFetch(url,options={}){
  const token=await getAccountAccessToken();if(!token)throw new Error("Your account session has expired. Please sign in again.");
  const headers=new Headers(options.headers||{});headers.set("Authorization","Bearer "+token);
