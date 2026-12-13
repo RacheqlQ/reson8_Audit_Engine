@@ -715,7 +715,7 @@ function sections(i:AuditReportInput):Section[]{
  const vocalAnalysisPerformed=Boolean(vocalFeatures&&["analyzed","measured","completed"].includes(vocalStatus));
  const sonicDnaBody: string[] = [];
  if (hasAudio) {
-  if (hasMultipleTuningWindows(s)) sonicDnaBody.push("More than one tuning window was detected; a single tuning reference is not confirmed.");
+  if (hasMultipleTuningWindows(s) && tonalResolution.status !== "CONFIRMED") sonicDnaBody.push("Multiple windows contribute to the tuning-offset estimate; this does not establish or invalidate the selected song key.");
   sonicDnaBody.push(e.fixture ? "FIXTURE VALUES — synthetic audio-profile test data" : "The Sonic DNA dashboard separates confirmed measurements from provisional findings and unavailable results. Only supported measurements are presented as confirmed.");
   sonicDnaBody.push(audioGenre.status==="PROVISIONAL"&&audioGenrePrimary
    ? "Audio-only genre hypothesis: "+audioGenrePrimary+" (provisional broad-family inference; heuristic compatibility score "+text(audioGenre.confidence)+"/100, not a calibrated probability). Supporting acoustic evidence: "+(audioGenreEvidence.join("; ")||"not recorded")+". DSP-matched genre evidence, when available, remains the primary metadata source."
