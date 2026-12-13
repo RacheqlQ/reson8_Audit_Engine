@@ -3318,6 +3318,17 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
         { label: "Final Chorus", startSeconds: 159, endSeconds: 179, provisional: true, ...testSectionEvidence },
         { label: "Verse 3", startSeconds: 179, endSeconds: 192, provisional: true, ...testSectionEvidence },
       ],
+      humanArrangementReview: {
+        auditId: "d2790023-0b4d-431b-a00a-3d7b484ebf33",
+        source: "USER_REVIEW",
+        status: "CONFIRMED",
+        scope: "terminal_sections",
+        reason: "User listening review corrects the ending; not DSP classification.",
+        sections: [
+          { label: "Final Chorus", startSeconds: 159.289, endSeconds: 179.397 },
+          { label: "Outro", startSeconds: 179.397, endSeconds: 192.037 },
+        ],
+      },
     };
 
     const model = reportV2Render.buildPage8EnergyContourModel(input);
