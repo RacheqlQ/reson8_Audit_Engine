@@ -124,7 +124,7 @@ export function matchReferenceArrangements(
   });
 }
 
-/** A missing DSP genre must never receive the full weight of a genre-matched template. */
+/** Legacy research helper only; never feed this weight into production section-role assignment. */
 export function arrangementReferencePriorWeight(genreHint?: string): number {
   return genreHint?.trim() ? 0.12 : 0.035;
 }
@@ -211,8 +211,8 @@ function segmentEnergy(windows: AnalysisWindow[], start: number, end: number, sm
 /**
  * Attach the legacy perturbation-agreement measurement as an independent
  * robustness diagnostic. It must never rescore or abstain energy-first roles:
- * section labels are decided by measured energy, novelty, recurrence and
- * optional reference priors, not by the former vocal-mask consensus gate.
+ * section labels are decided by this recording's measured energy, novelty,
+ * recurrence and positional evidence, never by reference-track templates.
  */
 export function attachPerturbationDiagnostic(
   result: EnergyArrangementResult,
@@ -327,7 +327,7 @@ export function normalizePreChorusSequence<T extends { role: string; confidence:
 }
 
 export function analyzeEnergyFirstArrangement(
-  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), genreHint?: string
+  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string
 ): EnergyArrangementResult {
   const windows = [...inputWindows].filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) &&
     window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs)).sort((a, b) => a.startSeconds - b.startSeconds);
