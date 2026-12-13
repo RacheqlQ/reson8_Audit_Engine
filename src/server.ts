@@ -123,6 +123,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/css; charset=utf-8").send(await servePublicFile("styles.css"));
   });
 
+  app.get("/account-auth.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("account-auth.js"));
+  });
+
   app.get("/app.js", async (_request, reply) => {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("app.js"));
   });
