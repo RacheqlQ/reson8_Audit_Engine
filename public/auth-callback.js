@@ -43,7 +43,7 @@ function showPasswordReset(config) {
     } finally {
       if (submit) submit.disabled = false;
     }
-  }, { once: true });
+  });
 }
 
 async function completeConfirmation() {
