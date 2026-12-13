@@ -3306,6 +3306,13 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
     expect(checks).not.toContain("Verse 3");
   });
 
+  it("does not apply a supplied human review to a different audit record", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    input.auditId = "unrelated-audit-record";
+    const source = (reportV2Render as any).mergedVocalArrangementSource(input);
+    expect(source.humanArrangementReview).toBeUndefined();
+  });
+
   it("draws a distinct proposed editorial curve over the measured Phillo master contour", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.auditId = "d2790023-0b4d-431b-a00a-3d7b484ebf33";
