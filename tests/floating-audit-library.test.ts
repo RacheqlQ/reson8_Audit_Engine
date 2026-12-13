@@ -89,7 +89,7 @@ describe("orbital audit history", () => {
     expect(html).toContain('id="claimAuditButton"');
     expect(script).toContain('fetch("/v1/account/claim"');
     expect(script).toContain("accessKey: normalizeReportAccessKey(els.reportKey?.value || \"\")");
-    expect(script).toContain("record.accountOwned = true");
+    expect(script).toContain("const refreshed = findRecord(jobId)");
     expect(script).toContain("await syncAccountHistory()");
   });
 
