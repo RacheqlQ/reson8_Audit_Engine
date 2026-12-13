@@ -1,129 +1,1027 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0a0c0f" />
-  <title>Reson8 — Audit History</title>
-  <link rel="stylesheet" href="/styles.css?v=20261129-1" />
-  <link rel="stylesheet" href="/ui-effects.css?v=20261211-library-1" />
-  <link rel="stylesheet" href="/audit-history-orbit.css?v=20261213-library-4" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080a0d" />
+  <title>Connected Audit Records — The Reson8 Brain</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    @keyframes brain-hover {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-9px) rotate(2deg); }
+    }
+    @keyframes orbit-spin-slow {
+      from { transform: rotate(-16deg); }
+      to { transform: rotate(344deg); }
+    }
+    @keyframes orbit-spin-rev {
+      from { transform: rotate(34deg); }
+      to { transform: rotate(-326deg); }
+    }
+    @keyframes packet-flow {
+      to { stroke-dashoffset: -120; }
+    }
+    @keyframes book-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    :root {
+      --bg: #080a0d;
+      --muted-2: #626c77;
+      --muted: #8e98a3;
+      --line: #262c33;
+      --line-strong: #343c45;
+      --text: #f2f4f5;
+      --accent: #d9ff4f;
+      --teal: #5ed8c0;
+      --gold: #e6c77a;
+      --danger: #f07b7b;
+    }
+
+    * { box-sizing: border-box; }
+    button, input { font: inherit; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .eyebrow, .kicker {
+      color: var(--muted-2);
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      font-weight: 800;
+      margin: 0 0 6px;
+      text-transform: uppercase;
+    }
+
+    h2, h3 {
+      margin: 0;
+      letter-spacing: -0.025em;
+    }
+
+    h2 {
+      font-family: Poppins, Inter, sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+    }
+
+    .ghost-btn {
+      background: rgba(16, 19, 24, 0.72);
+      color: var(--muted);
+      border: 1px solid var(--line);
+      padding: 7px 12px;
+      cursor: pointer;
+      font-size: 11px;
+      transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+    }
+
+    .ghost-btn:hover,
+    .ghost-btn:focus-visible {
+      border-color: var(--line-strong);
+      color: var(--text);
+      background: rgba(24, 29, 36, 0.85);
+      outline: none;
+    }
+
+    .history-filter {
+      position: relative;
+      min-width: 164px;
+    }
+
+    .history-filter-trigger {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 38px;
+    }
+
+    .history-filter-trigger b {
+      font-size: 15px;
+      line-height: 1;
+      transition: transform 160ms ease;
+    }
+
+    .history-filter-trigger[aria-expanded="true"] b {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: 40;
+      min-width: 190px;
+      margin: 0;
+      padding: 5px;
+      border: 1px solid var(--line-strong);
+      background: rgb(16, 19, 24);
+      box-shadow: rgba(0, 0, 0, 0.52) 0 12px 32px;
+      list-style: none;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .dropdown-menu[hidden] {
+      display: none !important;
+    }
+
+    .dropdown-menu li + li {
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .dropdown-menu [role="menuitem"] {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 9px 11px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .dropdown-menu [role="menuitem"]:hover,
+    .dropdown-menu [role="menuitem"][aria-checked="true"] {
+      background: rgba(217, 255, 79, 0.08);
+      color: var(--text);
+    }
+
+    .dropdown-menu [role="menuitem"][aria-checked="true"]::after {
+      content: "●";
+      font-size: 8px;
+      color: var(--accent);
+    }
+
+    .library-stage {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      min-height: 700px;
+      padding: 26px 32px 36px;
+      border: 1px solid rgba(94, 216, 192, 0.22);
+      background:
+        radial-gradient(circle at 50% 34%, rgba(94, 216, 192, 0.12), transparent 44%),
+        radial-gradient(circle at 24% 22%, rgba(217, 255, 79, 0.06), transparent 38%),
+        radial-gradient(circle at 78% 70%, rgba(110, 155, 255, 0.07), transparent 42%),
+        linear-gradient(160deg, rgba(14, 18, 26, 0.94), rgba(6, 8, 12, 0.98));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        0 28px 80px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .library-stage::before {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse at 50% 42%, rgb(0, 0, 0) 20%, transparent 82%);
+      -webkit-mask-image: radial-gradient(ellipse at 50% 42%, rgb(0, 0, 0) 20%, transparent 82%);
+      content: "";
+      pointer-events: none;
+    }
+
+    #cosmicCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .library-stage-heading {
+      position: relative;
+      z-index: 25;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .library-stage-heading h2 {
+      margin: 4px 0 0;
+      font-size: 21px;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .brain-orbit-scene {
+      position: relative;
+      z-index: 3;
+      margin-top: 8px;
+      padding-bottom: 10px;
+    }
+
+    /* 3D Orbital Stage */
+    .orbital-stage {
+      position: relative;
+      height: 520px;
+      width: 100%;
+      perspective: 1400px;
+      user-select: none;
+      touch-action: pan-y;
+      cursor: grab;
+      z-index: 3;
+    }
+
+    .orbital-stage.is-dragging {
+      cursor: grabbing;
+    }
+
+    .library-atmosphere {
+      position: absolute;
+      left: 50%;
+      top: 41%;
+      transform: translate(-50%, -50%);
+      width: 340px;
+      height: 310px;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .core-aura {
+      position: absolute;
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, rgba(94, 216, 192, 0.32) 0%, rgba(217, 255, 79, 0.16) 28%, rgba(101, 168, 255, 0.11) 50%, rgba(230, 199, 122, 0.05) 66%, transparent 76%);
+      filter: blur(18px);
+    }
+
+    #coreCanvas {
+      position: relative;
+      z-index: 7;
+      width: 272px;
+      height: 272px;
+      display: block;
+      filter:
+        drop-shadow(0 0 26px rgba(94, 216, 192, 0.48))
+        drop-shadow(0 0 54px rgba(101, 168, 255, 0.24));
+    }
+
+    .brain-hub-label {
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 9px;
+      letter-spacing: 0.28em;
+      color: #8af3df;
+      opacity: 0.94;
+      white-space: nowrap;
+      text-shadow: 0 0 16px rgba(94, 216, 192, 0.7);
+    }
+
+    /* Revolving Orbital Hyper-Realistic Glassmorphism Cards */
+    .library-books {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+    }
+
+    .library-volume {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 260px;
+      min-height: 152px;
+      margin-left: -130px;
+      margin-top: -76px;
+      display: flex;
+      align-items: stretch;
+      text-align: left;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 6px;
+      background:
+        linear-gradient(142deg, rgba(38, 50, 68, 0.52) 0%, rgba(15, 21, 32, 0.72) 52%, rgba(7, 10, 16, 0.88) 100%);
+      backdrop-filter: blur(26px) saturate(185%);
+      -webkit-backdrop-filter: blur(26px) saturate(185%);
+      color: var(--text);
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+        inset 0 -1px 0 rgba(94, 216, 192, 0.12),
+        0 22px 52px rgba(0, 0, 0, 0.65);
+      will-change: transform, opacity;
+      transition: border-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    /* Vivid top prism light bar */
+    .library-volume::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      background: linear-gradient(90deg, rgba(217, 255, 79, 0.95), rgba(94, 216, 192, 0.9), rgba(101, 168, 255, 0.8));
+      opacity: 0.65;
+      transition: opacity 220ms ease;
+    }
+
+    .library-volume[data-book-status="completed"]::before {
+      background: linear-gradient(90deg, #5ed8c0, #65a8ff, #d9ff4f);
+    }
+
+    .library-volume[data-book-status="failed"]::before {
+      background: linear-gradient(90deg, #ff6b8b, #f07b7b, #e6c77a);
+    }
+
+    .library-volume[data-book-status="in-progress"]::before {
+      background: linear-gradient(90deg, #d9ff4f, #5ed8c0, #e6c77a);
+    }
+
+    /* Hyper-realistic glass diagonal specular reflection */
+    .library-volume::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(122deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 28%, transparent 52%),
+        radial-gradient(circle at 88% 86%, rgba(94, 216, 192, 0.08), transparent 45%);
+      pointer-events: none;
+    }
+
+    .library-volume:hover,
+    .library-volume:focus-visible {
+      border-color: rgba(217, 255, 79, 0.72);
+      outline: none;
+    }
+
+    .library-volume.is-active {
+      border-color: rgba(126, 240, 218, 0.85);
+      background:
+        linear-gradient(142deg, rgba(42, 56, 76, 0.72) 0%, rgba(16, 23, 35, 0.84) 55%, rgba(8, 12, 19, 0.94) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        inset 0 0 24px rgba(94, 216, 192, 0.08),
+        0 30px 72px rgba(0, 0, 0, 0.82),
+        0 0 38px rgba(94, 216, 192, 0.26),
+        0 0 20px rgba(217, 255, 79, 0.16);
+    }
+
+    .library-volume.is-active::before {
+      opacity: 1;
+    }
+
+    .library-volume[data-book-status="failed"].is-active {
+      border-color: rgba(255, 107, 139, 0.85);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        inset 0 0 24px rgba(255, 107, 139, 0.08),
+        0 30px 72px rgba(0, 0, 0, 0.82),
+        0 0 38px rgba(255, 107, 139, 0.25);
+    }
+
+    .library-volume[hidden] {
+      display: none !important;
+    }
+
+    .volume-spine {
+      width: 5px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, rgba(217, 255, 79, 0.9), rgba(94, 216, 192, 0.35));
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .library-volume[data-book-status="failed"] .volume-spine {
+      background: linear-gradient(180deg, #ff6b8b, rgba(240, 123, 123, 0.25));
+    }
+
+    .library-volume[data-book-status="completed"] .volume-spine {
+      background: linear-gradient(180deg, #5ed8c0, rgba(101, 168, 255, 0.35));
+    }
+
+    .volume-cover {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      min-width: 0;
+      padding: 14px 15px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .volume-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .volume-mark {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+      text-shadow: 0 0 10px rgba(217, 255, 79, 0.35);
+    }
+
+    .volume-tap-hint {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 8.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal);
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+
+    .library-volume.is-active .volume-tap-hint {
+      opacity: 0.95;
+    }
+
+    .volume-title {
+      font-family: Poppins, Inter, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.32;
+      color: #f6f8fb;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .volume-artist {
+      font-size: 11px;
+      font-weight: 500;
+      color: #9ba7b4;
+    }
+
+    .volume-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 10px;
+      color: #b1bcc8;
+    }
+
+    .history-node-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2.5px 8px;
+      border-radius: 2px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 1px solid var(--line-strong);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .history-node-status[data-status="completed"] {
+      border-color: rgba(94, 216, 192, 0.5);
+      background: rgba(94, 216, 192, 0.14);
+      color: #7ef0da;
+      box-shadow: 0 0 12px rgba(94, 216, 192, 0.14);
+    }
+
+    .history-node-status[data-status="failed"] {
+      border-color: rgba(255, 107, 139, 0.5);
+      background: rgba(255, 107, 139, 0.14);
+      color: #ff8fa6;
+      box-shadow: 0 0 12px rgba(255, 107, 139, 0.14);
+    }
+
+    .history-node-status[data-status="processing"] {
+      border-color: rgba(217, 255, 79, 0.58);
+      background: rgba(217, 255, 79, 0.14);
+      color: #e4ff7a;
+      box-shadow: 0 0 12px rgba(217, 255, 79, 0.14);
+    }
+
+    /* Orbital Controls Bar */
+    .orbital-controls {
+      position: relative;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    .orbital-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line-strong);
+      background: rgba(16, 20, 26, 0.85);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+    }
+
+    .orbital-nav-btn:hover,
+    .orbital-nav-btn:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(217, 255, 79, 0.08);
+      outline: none;
+    }
+
+    .orbital-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(14, 17, 22, 0.72);
+      backdrop-filter: blur(8px);
+    }
+
+    .orbital-dot {
+      width: 7px;
+      height: 7px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--line-strong);
+      cursor: pointer;
+      transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .orbital-dot.is-active {
+      background: var(--accent);
+      transform: scale(1.3);
+      box-shadow: 0 0 10px rgba(217, 255, 79, 0.65);
+    }
+
+    .orbital-counter {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      min-width: 52px;
+      text-align: center;
+    }
+
+    .orbital-hint {
+      text-align: center;
+      margin: 8px 0 0;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+    }
+
+    /* Expanded Audit Report Overlay */
+    .audit-report-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      background: rgba(6, 8, 11, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    .audit-report-overlay.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .audit-report-card {
+      width: 100%;
+      max-width: 680px;
+      border: 1px solid rgba(217, 255, 79, 0.42);
+      background: linear-gradient(155deg, rgba(22, 27, 35, 0.94), rgba(10, 13, 18, 0.97));
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 28px 80px rgba(0, 0, 0, 0.75),
+        0 0 42px rgba(94, 216, 192, 0.12);
+      padding: 24px 26px;
+      transform: translateY(14px) scale(0.96);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .audit-report-overlay.is-open .audit-report-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .audit-report-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .audit-report-id {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .audit-report-title {
+      font-family: Poppins, Inter, sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0 0 4px;
+    }
+
+    .audit-report-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .audit-report-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0;
+    }
+
+    .report-metric {
+      padding: 11px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .report-metric-label {
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+      margin-bottom: 5px;
+    }
+
+    .report-metric-value {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .audit-report-verdict {
+      padding: 13px 15px;
+      border: 1px solid rgba(94, 216, 192, 0.24);
+      background: rgba(94, 216, 192, 0.06);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    .audit-report-verdict[data-status="failed"] {
+      border-color: rgba(240, 123, 123, 0.28);
+      background: rgba(240, 123, 123, 0.06);
+    }
+
+    .audit-report-verdict[data-status="processing"] {
+      border-color: rgba(217, 255, 79, 0.3);
+      background: rgba(217, 255, 79, 0.06);
+    }
+
+    .audit-report-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .history-empty {
+      margin: 18px auto 0;
+      padding: 18px 14px;
+      max-width: 520px;
+      border: 1px dashed var(--line-strong);
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    /* Additional Audit History Overflow List */
+    .history-node-list {
+      position: relative;
+      z-index: 4;
+      margin-top: 22px;
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-node-list-item {
+      display: grid;
+      grid-template-columns: minmax(220px, 2.2fr) minmax(110px, 1fr) 105px 105px 120px;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--line);
+      background: rgba(14, 17, 22, 0.72);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .history-node-list-item:hover,
+    .history-node-list-item:focus-visible {
+      border-color: var(--line-strong);
+      background: rgba(22, 27, 34, 0.85);
+      outline: none;
+    }
+
+    .history-node-list-item[hidden] {
+      display: none !important;
+    }
+
+    .history-node-list-item strong {
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-node-list-item > span:nth-child(2),
+    .history-node-list-item time {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .history-node-list-item time {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    .history-node-list-progress {
+      position: relative;
+      height: 4px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .history-node-progress-fill {
+      display: block;
+      height: 100%;
+      width: var(--node-progress, 100%);
+      background: var(--teal);
+    }
+
+    .history-node-list-item[data-list-status="failed"] .history-node-progress-fill {
+      background: var(--danger);
+    }
+
+    .history-node-list-item[data-list-status="processing"] .history-node-progress-fill {
+      background: var(--accent);
+    }
+
+
+    .heading-actions {
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .heading-actions > a.ghost-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 38px;
+      text-decoration: none;
+    }
+
+    @media (max-width: 960px) {
+      .audit-report-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .history-node-list-item {
+        grid-template-columns: 1fr auto;
+      }
+      .history-node-list-item > span:nth-child(2),
+      .history-node-list-progress {
+        display: none;
+      }
+    }
+
+
+    @media (max-width: 560px) {
+      .orbital-stage { min-height: 340px; overflow: hidden; touch-action: pan-y; }
+      .library-books { overflow: visible; }
+      .library-volume { width: min(260px, 72vw); }
+      .audit-report-overlay { position: fixed; padding: 12px; overflow-y: auto; }
+      .audit-report-card { max-height: calc(100dvh - 24px); overflow-y: auto; padding: 18px; }
+      .audit-report-header, .audit-report-footer { flex-wrap: wrap; }
+      .audit-report-title { overflow-wrap: anywhere; }
+      .history-node-list-item { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; }
+      .history-node-list-item strong { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+      .history-node-list-item time { grid-column: 1; }
+      .history-node-list-item [data-status] { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+      .auth-panel { position: fixed; top: auto; right: 12px; left: 12px; bottom: 12px; width: auto; max-height: min(80dvh, 520px); overflow-y: auto; }
+      .heading-actions { flex-wrap: wrap; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .library-brain,
+      .network-pulse {
+        animation: none !important;
+      }
+    }
+    .history-policy-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 18px;
+      padding: 16px 12px 4px;
+      color: var(--muted-2);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+    .history-policy-links a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 160ms ease;
+    }
+    .history-policy-links a:hover,
+    .history-policy-links a:focus-visible {
+      color: var(--teal);
+      outline-offset: 3px;
+    }
+
+  </style>
+  <link rel="stylesheet" href="/auth-ui.css?v=20261213-1" />
 </head>
-<body class="history-page library-page">
-  <div class="app-shell">
-    <aside class="rail" data-sticky-nav>
-      <div class="brand">
-        <div class="brand-mark" data-tilt aria-hidden="true">R8</div>
-        <div class="brand-copy"><strong>RESON8</strong><span>A&amp;R AUDIT ENGINE</span></div>
-        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-controls="primaryNav" aria-expanded="true" title="Collapse sidebar"><span aria-hidden="true">‹</span></button>
+<body>
+  <section class="library-stage" id="audit-library-stage" aria-labelledby="libraryHeading">
+    <canvas id="cosmicCanvas" aria-hidden="true"></canvas>
+    <div class="library-stage-heading">
+      <div>
+        <p class="kicker">AUDIT HISTORY</p>
+        <h2 id="libraryHeading">Connected audit records</h2>
       </div>
-      <nav class="nav" id="primaryNav" aria-label="Primary">
-        <a class="nav-item" href="/" title="Intake"><span>01</span><span class="nav-label">Intake</span></a>
-        <a class="nav-item active" href="/audit-history" aria-current="page" title="Audit History"><span>02</span><span class="nav-label">Audit History</span></a>
-      </nav>
-      <div class="rail-footer"><div class="secure-dot"></div><div><strong>Private workspace</strong><span>Evidence-first processing</span></div></div>
-    </aside>
-    <main class="main" tabindex="-1">
-      <header class="topbar library-topbar" data-spotlight>
-        <div>
-          <p class="eyebrow">RESON8 / AUDIT MEMORY</p>
-          <h1>Audit History</h1>
-          <p class="history-page-intro">Every completed audit becomes a volume in your Reson8 library. Choose a floating glass book to open its record and reports.</p>
+      <div class="heading-actions">
+        <a class="ghost-btn" href="/" title="Back to intake">Intake</a>
+        <div id="authMount"></div>
+      <div class="history-filter" data-dropdown>
+        <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">
+          <span id="historyFilterLabel">All audits</span>
+          <b aria-hidden="true">⌄</b>
+        </button>
+        <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
+          <li role="none"><button type="button" role="menuitem" aria-checked="true" data-history-filter="all">All audits</button></li>
+          <li role="none"><button type="button" role="menuitem" aria-checked="false" data-history-filter="in-progress">In progress</button></li>
+          <li role="none"><button type="button" role="menuitem" aria-checked="false" data-history-filter="completed">Completed</button></li>
+          <li role="none"><button type="button" role="menuitem" aria-checked="false" data-history-filter="failed">Failed</button></li>
+        </ul>
+      </div>
+      </div>
+    </div>
+
+    <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Revolving glassmorphism audit records orbiting the central Reson8 3D Intelligence Core">
+      <div class="orbital-stage" id="orbitalStage" tabindex="0" aria-label="Orbital audit carousel. Drag horizontally or use arrow keys to rotate.">
+        <div class="library-atmosphere" aria-hidden="true">
+          <div class="core-aura"></div>
+          <canvas id="coreCanvas" width="520" height="520"></canvas>
+          <span class="brain-hub-label">RESON8 CORE · NEURAL MATRIX</span>
         </div>
-        <div class="library-count"><span id="libraryCount">0</span><small>AUDITS</small></div>
-      </header>
 
-<section class="account-access" id="accountAccess" aria-label="Reson8 account">
-  <div class="account-access-copy"><p class="kicker">YOUR RESON8 ACCOUNT</p><strong>Keep your Sample and Full reports in one library.</strong><span>Sign up with your email and password, then sign in on any device.</span></div>
-  <div id="accountSignedOut">
-    <div class="account-mode-switch"><button type="button" data-account-mode="signup" aria-pressed="true">Create account</button><button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button></div>
-    <form id="accountForm" class="account-form">
-      <label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-      <label for="accountPassword">Password</label><input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
-      <button class="primary-btn" id="accountSubmit" type="submit">Create account</button>
-    </form>
-  </div>
-  <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button><form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form></div>
-  <p id="accountMessage" class="account-message" role="status" aria-live="polite">Create an account to sync your audit history across devices.</p>
-</section>
+        <div class="library-books" id="libraryBooks" aria-label="Orbital audit history cards" aria-live="polite" aria-relevant="additions text">
+        </div>
+      </div>
 
-      <section class="library-stage" id="libraryScene" aria-labelledby="libraryHeading">
-        <div class="library-stage-heading">
-          <div><p class="kicker">AUDIT HISTORY</p><h2 id="libraryHeading">Connected audit records</h2></div>
-          <div class="history-filter" data-dropdown>
-            <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu"><span id="historyFilterLabel">All audits</span><b aria-hidden="true">⌄</b></button>
-            <ul class="dropdown-menu" id="historyFilterMenu" role="menu" aria-labelledby="historyFilterButton" hidden>
-              <li role="none"><button type="button" role="menuitem" data-history-filter="all">All audits</button></li>
-              <li role="none"><button type="button" role="menuitem" data-history-filter="in-progress">In progress</button></li>
-              <li role="none"><button type="button" role="menuitem" data-history-filter="completed">Completed</button></li>
-              <li role="none"><button type="button" role="menuitem" data-history-filter="failed">Failed</button></li>
-            </ul>
+      <div class="orbital-controls" aria-label="Orbital rotation controls">
+        <button type="button" class="orbital-nav-btn" id="orbitPrev" aria-label="Rotate previous audit record">‹</button>
+        <div class="orbital-dots" id="orbitalDots" role="tablist" aria-label="Select orbital audit card"></div>
+        <span class="orbital-counter" id="orbitalCounter">01 / 08</span>
+        <button type="button" class="orbital-nav-btn" id="orbitNext" aria-label="Rotate next audit record">›</button>
+      </div>
+      <p class="orbital-hint">Drag or swipe orbit to revolve · Tap front card to expand full audit report</p>
+    </div>
+
+    <!-- Expanded Forward Audit Report Overlay -->
+    <div class="audit-report-overlay" id="auditReportOverlay" role="dialog" aria-modal="true" aria-labelledby="auditReportTitle">
+      <div class="audit-report-card">
+        <div class="audit-report-header">
+          <div>
+            <div class="audit-report-id" id="auditReportId">RECORD · R8</div>
+            <h3 class="audit-report-title" id="auditReportTitle">Audit Record</h3>
+            <div class="audit-report-sub" id="auditReportSub">Timestamp · Artist</div>
+          </div>
+          <span class="history-node-status" id="auditReportStatus" data-status="completed">Completed</span>
+        </div>
+
+        <div class="audit-report-grid">
+          <div class="report-metric">
+            <span class="report-metric-label">Integrated LUFS</span>
+            <span class="report-metric-value" id="metricLufs">-9.4 LUFS</span>
+          </div>
+          <div class="report-metric">
+            <span class="report-metric-label">True Peak</span>
+            <span class="report-metric-value" id="metricPeak">-0.3 dBTP</span>
+          </div>
+          <div class="report-metric">
+            <span class="report-metric-label">Tempo / Key</span>
+            <span class="report-metric-value" id="metricTempo">93 BPM · Gm</span>
+          </div>
+          <div class="report-metric">
+            <span class="report-metric-label">DSP Parity</span>
+            <span class="report-metric-value" id="metricParity">3 / 3 Verified</span>
           </div>
         </div>
-        <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Floating glass books arranged around the central Reson8 brain">
-          <svg class="brain-network" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".48">
-              <path d="M500 220 L120 62 L320 35 L500 220 L680 35 L880 62 L500 220 L880 378 L680 405 L500 220 L320 405 L120 378 Z"/>
-              <path d="M120 62 L320 405 M880 62 L680 405 M320 35 L880 378 M680 35 L120 378"/>
-              <ellipse cx="500" cy="220" rx="390" ry="178" stroke-dasharray="3 9" opacity=".42"/>
-              <ellipse cx="500" cy="220" rx="270" ry="128" stroke-dasharray="2 12" opacity=".28"/>
-            </g>
-            <g fill="#e6c77a"><circle cx="120" cy="62" r="3"/><circle cx="320" cy="35" r="2.5"/><circle cx="680" cy="35" r="2.5"/><circle cx="880" cy="62" r="3"/></g>
-            <g fill="#5ed8c0"><circle cx="120" cy="378" r="3"/><circle cx="320" cy="405" r="2.5"/><circle cx="680" cy="405" r="2.5"/><circle cx="880" cy="378" r="3"/></g>
-          </svg>
-          <div class="library-atmosphere" aria-hidden="true">
-            <div class="brain-orbit orbit-one"></div><div class="brain-orbit orbit-two"></div>
-            <div class="library-brain">
-              <svg viewBox="0 0 180 150">
-                <defs><radialGradient id="brainGlow"><stop offset="0" stop-color="#d9f8f1" stop-opacity=".95"/><stop offset=".5" stop-color="#5ed8c0" stop-opacity=".56"/><stop offset=".78" stop-color="#e8c77d" stop-opacity=".28"/><stop offset="1" stop-color="#65a8ff" stop-opacity="0"/></radialGradient></defs>
-                <ellipse cx="90" cy="78" rx="78" ry="65" fill="url(#brainGlow)"/>
-                <path d="M88 35c-18-17-42-6-43 12-17 2-24 22-13 35-9 15 3 33 20 32 7 19 29 20 39 6m1-85c18-17 42-6 43 12 17 2 24 22 13 35 9 15-3 33-20 32-7 19-29 20-39 6M90 35v85M55 52c15 2 17 15 10 23m-24 7c14-6 23 2 21 15m63-45c-15 2-17 15-10 23m24 7c-14-6-23 2-21 15M72 38c-4 9 2 16 12 17m24-17c4 9-2 16-12 17" fill="none" stroke="#d7f7f0" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
-              </svg>
-            </div>
-          </div>
-          <div class="library-books" id="libraryBooks" aria-label="Floating glass books in your audit library" aria-live="polite" aria-relevant="additions text"></div>
-          <span class="brain-hub-label" aria-hidden="true">THE RESON8 BRAIN</span>
-        </div>
-        <p class="history-empty" id="auditHistoryEmpty">Your history is waiting for its first audit. Complete an audit and it will connect to the Reson8 brain here.</p>
-        <div class="history-node-list" id="historyOverflow" aria-label="Additional audit history" aria-live="polite"></div>
-      </section>
 
-      <section class="audit-detail" id="auditDetail" aria-labelledby="detailTitle" hidden>
-        <div class="detail-book-spine" aria-hidden="true"></div>
-        <div class="audit-detail-content">
-          <div class="audit-detail-heading"><div><p class="kicker">AUDIT DETAILS</p><h2 id="detailTitle">Selected audit</h2></div><button class="ghost-btn" id="closeAuditDetail" type="button" aria-label="Close selected audit">Close ×</button></div>
-          <div class="detail-meta" id="detailMeta"></div>
-          <section class="detail-history" aria-labelledby="detailHistoryTitle">
-            <div class="detail-history-heading">
-              <h3 id="detailHistoryTitle">ACTIVITY HISTORY</h3>
-              <span class="detail-history-tag">BROWSER-OBSERVED</span>
-            </div>
-            <ol class="detail-timeline" id="detailTimeline" aria-label="Audit activity history"></ol>
-            <p class="detail-history-note" id="detailTimelineNote">This timeline records status and stage updates observed in this browser. Older entries may show only submission and current status; it is not a complete server-side event log.</p>
-          </section>
-          <div class="detail-report-access">
-            <label for="auditPrivateKey">Private audit key</label>
-            <div class="detail-report-controls">
-              <input id="auditPrivateKey" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Paste the 64-character key for this audit" />
-              <button class="ghost-btn" id="loadSampleReport" type="button">View Sample PDF</button>
-              <button class="ghost-btn" id="loadFullReport" type="button">View Full PDF</button>
-            </div>
-            <p class="detail-access-note" id="detailAccessNote">This browser shows the latest status seen here. Enter the private key issued for this audit; it is used only for this request and is never saved in browser history.</p>
-            <p class="detail-report-message" id="detailReportMessage" role="status" aria-live="polite"></p>
-            <div class="detail-report-viewer" id="detailReportViewer" hidden></div>
-          </div>
+        <div class="audit-report-verdict" id="auditReportVerdict" data-status="completed">
+          Sonic DNA fingerprint verified. Master loudness, phase correlation (+0.86), and ISRC metadata match across Apple Music, TIDAL, and Spotify.
         </div>
-      </section>
-      <footer class="footer policy-footer" data-reveal>
-        <span>Reson8 A&amp;R Audit Engine</span>
-        <nav class="policy-links" aria-label="Policies"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/security">Security</a><a href="/data-retention">Data Retention</a><a href="/cookies">Cookies &amp; Local Storage</a><a href="/acceptable-use">Acceptable Use</a></nav>
-        <span>Evidence before opinion.</span>
-      </footer>
-    </main>
-    <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
-  </div>
-  <script src="/ui-effects.js?v=20261205-2" type="module" defer></script>
-  <script src="/account-auth.js?v=20261213-1" type="module" defer></script>
-  <script src="/audit-history.js?v=20261213-account-1" type="module" defer></script>
+
+        <div class="audit-report-footer">
+          <span id="auditReportEngine">RESON8 NEURAL ENGINE v4.2 · CLEARANCE LOG</span>
+          <button type="button" class="ghost-btn" id="auditReportClose">Close Report</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="history-empty" id="auditHistoryEmpty" hidden>
+      No audit records match the selected filter.
+    </p>
+
+    <div class="history-node-list" id="historyOverflow" aria-label="Additional audit history" aria-live="polite">
+    </div>
+    <nav class="history-policy-links" aria-label="Policies">
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/security">Security</a>
+      <a href="/data-retention">Data retention</a>
+      <a href="/cookies">Cookies</a>
+      <a href="/acceptable-use">Acceptable use</a>
+    </nav>
+  </section>
+
+  <script src="/brain-scene.js?v=20261213-1" defer></script>
+  <script src="/audit-history.js?v=20261213-1" type="module"></script>
 </body>
 </html>
