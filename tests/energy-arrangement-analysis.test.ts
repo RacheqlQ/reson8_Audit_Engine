@@ -37,6 +37,19 @@ describe("energy-first arrangement analysis", () => {
     }
   });
 
+  it("keeps reference arrangements evaluation-only and never lets them change detected section roles", () => {
+    const windows = windowsForTrack(72, [-27, -19, -10, -19, -10, -26]);
+    const withoutReferences = analyzeEnergyFirstArrangement(windows, 72, [], "unmatched genre");
+    const withReferences = analyzeEnergyFirstArrangement(windows, 72, loadReferenceArrangementCorpus(), "Pop");
+    expect(withReferences.sections.map(section => section.role))
+      .toEqual(withoutReferences.sections.map(section => section.role));
+    expect(withReferences.referenceKnowledge).toMatchObject({
+      salamiPolicy: "VALIDATION_ONLY",
+      salamiAppliedToSectionRoles: false,
+      roleLabelsInfluenced: false,
+    });
+  });
+
   it("matches each of the ten references by genre without falling back to unrelated priors", () => {
     const corpus = loadReferenceArrangementCorpus();
     expect(matchReferenceArrangements(corpus)).toHaveLength(10);
