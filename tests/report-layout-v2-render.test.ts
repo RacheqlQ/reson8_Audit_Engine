@@ -186,6 +186,26 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus", "Outro"]);
   });
 
+  it("keeps a machine Pre-Chorus label only when the next section is Chorus or Final Chorus", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Pre-Chorus", startSeconds: 12, endSeconds: 24, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Outro"]);
+    expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true });
+  });
+
+  it("does not override a human-reviewed Pre-Chorus label when a reviewer has confirmed it", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Pre-Chorus", startSeconds: 0, endSeconds: 12, ...testSectionEvidence,
+        status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-pre" },
+      { label: "Bridge", startSeconds: 12, endSeconds: 24, ...testSectionEvidence },
+    ]);
+    expect(sections[0]).toMatchObject({ label: "Pre-Chorus", status: "HUMAN_REVIEWED" });
+  });
+
   it("does not relabel Hook or Ostinato as a conventional Chorus or Bridge", () => {
     const sections = normalizeArrangementSections([
       { label: "Hook", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
