@@ -164,18 +164,6 @@ function renderAssessmentDiagnostics(payload){
   }
   panel.classList.remove("hidden");
 }
-const AUDIT_HISTORY_STORAGE_KEY = "reson8.audit-history.v1";
-function persistAuditHistoryEntry(entry){
-  if(!entry?.jobId)return;
-  try{
-    const entries=JSON.parse(localStorage.getItem(AUDIT_HISTORY_STORAGE_KEY)||"[]");
-    const safeEntries=Array.isArray(entries)?entries:[];
-    const index=safeEntries.findIndex(item=>item?.jobId===entry.jobId);
-    if(index>=0)safeEntries[index]={...safeEntries[index],...entry};
-    else safeEntries.unshift(entry);
-    localStorage.setItem(AUDIT_HISTORY_STORAGE_KEY,JSON.stringify(safeEntries.slice(0,100)));
-  }catch(error){console.warn("Audit history could not be saved in this browser.",error);}
-}
 function stopPolling(){auditPoller.stop();}
 function applyAuditPayload(payload){
   currentAuditPayload={...payload,displayName:currentAuditPayload?.displayName??payload.displayName};
