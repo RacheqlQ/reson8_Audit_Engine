@@ -124,11 +124,6 @@ export function matchReferenceArrangements(
   });
 }
 
-/** Legacy research helper only; never feed this weight into production section-role assignment. */
-export function arrangementReferencePriorWeight(genreHint?: string): number {
-  return genreHint?.trim() ? 0.12 : 0.035;
-}
-
 /** Maximum proximity of a normalized audio time to any internal reference section boundary. */
 export function referenceBoundaryAffinity(normalizedTime: number, references: ReferenceArrangementManifest[]): number {
   if (!Number.isFinite(normalizedTime)) return 0;
