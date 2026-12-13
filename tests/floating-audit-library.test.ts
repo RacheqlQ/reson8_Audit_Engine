@@ -81,6 +81,12 @@ describe("orbital audit history", () => {
     expect(script).toContain("x-reson8-report-token");
   });
 
+  it("uses the owner-scoped report route for signed-in records", async () => {
+    const script = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(script).toContain('"/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier');
+    expect(script).toContain('"/v1/audits/" + encodeURIComponent(record.id) + "/reports/" + tier');
+  });
+
   it("loads the account-owned history and auth controls on the history page", async () => {
     const [html, script] = await Promise.all([
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
