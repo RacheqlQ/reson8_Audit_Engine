@@ -2620,7 +2620,7 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
  const reviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
- const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\\s+\\d+)?$/i.test(String(section.label??"").trim()));
+ const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const sectionCopy=sections.length
   ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3"
    :neutralOnly?"Measured section intervals are shown on page 3; musical roles remain unclassified"
