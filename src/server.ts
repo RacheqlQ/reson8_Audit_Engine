@@ -527,7 +527,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         report = await store.getAuditReport(request.params.jobId, tier, authorizedByKey ? undefined : accountOwnerId!);
       } catch (error) {
         if (!store.getAuditReportPayload) throw error;
-        const payload = await store.getAuditReportPayload(request.params.jobId, tier);
+        const payload = await store.getAuditReportPayload(request.params.jobId, tier, authorizedByKey ? undefined : accountOwnerId!);
         if (payload === null || payload === undefined) throw error;
         return await sendPdf(payload);
       }
