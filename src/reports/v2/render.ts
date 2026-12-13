@@ -2539,9 +2539,10 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
 }
 export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  const parts:string[]=[];
- const arrangementSource=mergedVocalArrangementSource(input);
- const sections=normalizeArrangementSections(arrangementSectionsFrom(arrangementSource));
- const canonical=rec(rec(arrangementSource.arrangementAnalysis));
+ // Page 7 must use the same evidence threshold and section sequence as
+ // Page 3. Rendering raw normalized candidates here created a contradiction:
+ // Page 3 could abstain while Page 7 still presented an arrangement sequence.
+ const sections=buildPage3ArrangementEvidence(input).sections;
  // Reference-corpus provenance is internal calibration metadata and must never
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
