@@ -411,7 +411,7 @@ export function ensurePredictiveOutlookBlocks(blocks: readonly OutlookBlock[]): 
       "RELEASE ROLL-OUT: Confirm release lifecycle, metadata, assets, delivery deadlines and owners before scheduling preparation, release-window and follow-through activity.",
       "REGIONAL TESTING: No territory-specific demand is established. Choose test markets only after local scene research, distribution access and a dated baseline are available.",
       "RIGHTS / DELIVERY GATE: Verify master and composition ownership, splits, samples, performer agreements, credits, artwork permissions and distributor delivery before pitching.",
-    ].join("\\n"),
+    ].join("\n"),
     provenance: "PROPOSED ACTION PLAN · safe fallback when upstream recommendations are missing",
   };
   return [regional, recommendations];
