@@ -863,7 +863,7 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
  const measuredSectionSource=arrangementSectionsFrom(vocalPage).length?arrangementSectionsFrom(vocalPage):arrangementSectionsFrom(nested).length?arrangementSectionsFrom(nested):arrangementSectionsFrom(legacy);
  // The adapter resolves source precedence against the uploaded master. Use that canonical result first, including sparse measured sequences; never replace it with a stale nested timeline.
  const hasHumanReview=rec(vocalPage.humanArrangementReview).source==="USER_REVIEW"&&rec(vocalPage.humanArrangementReview).status==="CONFIRMED";
- const sectionSource=hasHumanReview?arrangementSectionsFrom(vocalPage):data.structure?.length?data.structure:measuredSectionSource;
+ const sectionSource=originalAvailable&&hasHumanReview?arrangementSectionsFrom(vocalPage):data.structure?.length?data.structure:measuredSectionSource;
  const normalizedSections=normalizeArrangementSections(sectionSource);
  const sections=normalizedSections.map(section=>({
   label:String(section.label??"Section"),
@@ -2505,14 +2505,14 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
  const withoutUnsupportedMasterClaim=raw
   .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"");
  const sentences=withoutUnsupportedMasterClaim.match(/[^.!?]+[.!?]?/g)??[withoutUnsupportedMasterClaim];
- const sanitizedRaw=sentences.filter(sentence=>
-  !(unsupportedTruePeakLimiterAdvice&&/true[- ]peak/i.test(sentence)&&/\blimit(?:er|ing)\b/i.test(sentence)&&
-    /\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b/i.test(sentence))
- ).join(" ").trim();
+ const isUnsupportedTruePeakLimiterSentence=(sentence:string)=>unsupportedTruePeakLimiterAdvice&&/true[- ]peak/i.test(sentence)&&/\\blimit(?:er|ing)\\b/i.test(sentence)&&
+  /\\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\\b/i.test(sentence);
+ const sanitizedRaw=sentences.filter(sentence=>!isUnsupportedTruePeakLimiterSentence(sentence)).join(" ").trim();
  const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference||unsupportedTruePeakLimiterAdvice;
  if(!unsupported)return readerFacingCopy(raw||"Review the approved master on full-range monitoring; no mastering-quality verdict is inferred from signal measurements alone.");
  const retained=sentences.filter(sentence=>
-  !(/(?:integrated loudness|LUFS|loudness range|\bLRA\b|dynamic range)/i.test(sentence)&&
+  !isUnsupportedTruePeakLimiterSentence(sentence)&&
+  !(/(?:integrated loudness|LUFS|loudness range|\\bLRA\\b|dynamic range)/i.test(sentence)&&
     /(?:compression|frequency spectrum|frequency balance|spectral balance)/i.test(sentence))
  ).join(" ").trim();
  const loudness=finite(audio.loudnessLufs)?"Integrated loudness "+Number(audio.loudnessLufs).toFixed(2)+" LUFS":"Integrated loudness";
