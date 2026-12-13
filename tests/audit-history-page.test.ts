@@ -78,6 +78,9 @@ describe("separate audit history page", () => {
     expect(auth).toContain('redirectToCallback("resend")');
     expect(auth).toContain('redirectToCallback("recover")');
     expect(auth).toContain("auth-callback");
+    expect(auth).toContain('accountFetch("/v1/account/claim"');
+    expect(auth).toContain('redirectToCallback("resend")');
+    expect(auth).toContain('redirectToCallback("recover")');
     expect(callback).toContain("/account-auth.js");
     expect(server).toContain('app.get("/auth/callback"');
   });
