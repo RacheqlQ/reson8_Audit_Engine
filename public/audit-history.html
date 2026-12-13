@@ -998,6 +998,22 @@
       outline-offset: 3px;
     }
 
+  
+    /* Minimal, non-disruptive account password control beside the history display. */
+    .history-password-compact { display:flex; justify-content:flex-end; align-items:center; width:auto; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
+    .history-password-compact .history-unlock-form { display:flex; align-items:center; gap:5px; width:176px; margin:0; }
+    .history-password-compact input { width:100%; min-width:0; height:30px; padding:5px 9px; border:1px solid rgba(255,255,255,.09); border-radius:3px; background:rgba(8,10,13,.38); color:var(--text); font:11px Inter, sans-serif; outline:none; transition:border-color .18s ease, background .18s ease; }
+    .history-password-compact input::placeholder { color:rgba(142,152,163,.55); }
+    .history-password-compact input:focus { border-color:rgba(94,216,192,.5); background:rgba(8,10,13,.72); }
+    .history-password-compact .history-unlock-submit { flex:0 0 30px; width:30px; height:30px; padding:0; border:1px solid rgba(255,255,255,.09); border-radius:3px; background:transparent; color:rgba(142,152,163,.72); cursor:pointer; }
+    .history-password-compact .history-unlock-submit:hover { border-color:rgba(94,216,192,.45); color:var(--teal); }
+    .history-password-compact .account-message { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    .visually-hidden { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip:rect(0,0,0,0)!important; white-space:nowrap!important; border:0!important; }
+    .library-stage-heading { align-items:center; }
+    .heading-actions { align-items:center; }
+    .history-password-compact[hidden] { display:none!important; }
+    @media(max-width:620px) { .history-password-compact { width:100%; justify-content:flex-end; } .history-password-compact .history-unlock-form { width:154px; } }
+
   </style>
 </head>
 <body>
@@ -1025,19 +1041,13 @@
       </div>
     </div>
 
-    <section class="history-account history-password-strip" id="accountAccess" aria-label="Unlock audit reports">
-      <div class="history-account-copy">
-        <p class="kicker">PRIVATE REPORT ACCESS</p>
-        <strong>Your audit library</strong>
-        <span>Sign in on the standalone login page first. Enter your password once here to unlock your Sample and Full reports for this session.</span>
-      </div>
+    <section class="history-account history-password-compact" id="accountAccess" aria-label="Report access">
       <form id="historyUnlockForm" class="history-unlock-form">
-        <label for="historyUnlockPassword">Account password</label>
-        <input id="historyUnlockPassword" type="password" autocomplete="current-password" required placeholder="Enter your password">
-        <button class="ghost-btn" id="historyUnlockSubmit" type="submit">Unlock reports</button>
-        <p id="historyUnlockMessage" class="account-message" role="status" aria-live="polite">Your signed-in account loads your audit records automatically.</p>
+        <label class="visually-hidden" for="historyUnlockPassword">Password</label>
+        <input id="historyUnlockPassword" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Account password">
+        <button class="history-unlock-submit" id="historyUnlockSubmit" type="submit" aria-label="Unlock reports" title="Unlock reports">↗</button>
+        <p id="historyUnlockMessage" class="account-message" role="status" aria-live="polite"></p>
       </form>
-      <a class="ghost-btn" href="/login" id="historyLoginLink">Sign in</a>
     </section>
 
     <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Revolving glassmorphism audit records orbiting the central Reson8 3D Intelligence Core">
@@ -1134,6 +1144,6 @@
   </section>
 
   <script src="/brain-scene.js?v=20261213-1" defer></script>
-  <script src="/audit-history.js?v=20261214-2" type="module"></script>
+  <script src="/audit-history.js?v=20261214-3" type="module"></script>
 </body>
 </html>
