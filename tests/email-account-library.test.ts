@@ -138,6 +138,19 @@ describe("email account library API", () => {
     expect(history).toContain('id="accountSubmit" type="submit">Sign in</button>');
   });
 
+  it("honors the login-first page mode and wires the signed-in legacy audit claim form", async () => {
+    const [auth, intake] = await Promise.all([
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    ]);
+    expect(auth).toContain('modeButtons.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.accountMode || "signin"');
+    expect(auth).toContain('root.querySelector("#claimAuditForm")');
+    expect(auth).toContain('fetch("/v1/account/claim"');
+    expect(auth).toContain("Audit added to your account.");
+    expect(intake).toContain('id="claimAuditForm"');
+    expect(intake).toContain('data-account-mode="signin" aria-pressed="true"');
+  });
+
   it("offers confirmation resend after a successful signup that requires email verification", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     expect(auth).toContain('mode==="signup"&&payload.user&&(payload.user.identities?.length??0)>0');
