@@ -347,7 +347,7 @@ function recommendationsBlock(
     seenMarketTests.add(key);
     return true;
   }).slice(0, 2).map(reference =>
-    "LOCAL RESEARCH LEAD — " + reference.territory + " / " + reference.genreLane + " (" + reference.matchBasis + "): obtain a knowledgeable local review and verify language, cultural fit and realistic campaign access. This is a research lead, not a demand ranking. Source: " + reference.sourceTitle + "."
+    "TEST MARKET — " + reference.territory + " / " + reference.genreLane + " (" + reference.matchBasis + "): obtain a knowledgeable local review and verify language, cultural fit and realistic campaign access. This is a research lead, not a demand ranking. Source: " + reference.sourceTitle + "."
   );
   const actions = [
     "NEXT A&R REVIEW: compare a representative set of the artist's recordings; annotate writing, melody, lyrical point of view, hook, arrangement and performance, and record which strengths recur.",
