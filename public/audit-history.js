@@ -168,8 +168,9 @@ function addMeta(label, value) {
 function renderHistoryTimeline(entry) {
   if (!detailTimeline) return;
   detailTimeline.replaceChildren();
-  const events = Array.isArray(entry.historyEvents) && entry.historyEvents.length
-    ? entry.historyEvents.slice(-MAX_HISTORY_EVENTS)
+  const storedEvents = Array.isArray(entry.historyEvents) ? entry.historyEvents.filter((event) => event && typeof event === "object") : [];
+  const events = storedEvents.length
+    ? storedEvents.slice(-MAX_HISTORY_EVENTS)
     : [{ at: entry.submittedAt, status: "queued", stage: "Secure intake", progressPercent: 0 }];
   for (const event of events) {
     const status = normalizedStatus(event.status);
@@ -291,8 +292,8 @@ function upsert(detailEvent, statusOverride) {
   const historyEvents = Array.isArray(current.historyEvents) ? current.historyEvents.slice(-MAX_HISTORY_EVENTS) : [];
   const observedAt = typeof detailEvent.historyAt === "string" ? detailEvent.historyAt : submittedAt;
   const stage = String(detailEvent.historyStage || detailEvent.stage || statusLabel(nextStatus)).slice(0, 80);
-  const rawProgress = Number(detailEvent.progressPercent);
-  const progressPercent = Number.isFinite(rawProgress) ? Math.max(0, Math.min(100, rawProgress)) : null;
+  const rawProgress = detailEvent.progressPercent;
+  const progressPercent = typeof rawProgress === "number" && Number.isFinite(rawProgress) ? Math.max(0, Math.min(100, rawProgress)) : null;
   const latestEvent = historyEvents[historyEvents.length - 1];
   if (!latestEvent) {
     historyEvents.push({ at: observedAt, status: nextStatus, stage, progressPercent });
