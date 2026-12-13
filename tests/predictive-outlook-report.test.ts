@@ -75,6 +75,15 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toMatch(/breakout probability:\s*\d|guaranteed placement|confirmed audience/i);
   });
 
+  it("supplies non-empty evidence-aware Page 4 blocks when an upstream adapter omits them", async () => {
+    const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
+    const blocks = ensurePredictiveOutlookBlocks([]);
+    expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
+    expect(blocks[0]?.value).toMatch(/UNSCORED|orientation only/i);
+    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\\s\\S]*PRESS KIT \\/ EPK:[\\s\\S]*VISUAL CAMPAIGN:[\\s\\S]*RELEASE ROLL-OUT:[\\s\\S]*RIGHTS \\/ DELIVERY GATE:/i);
+    expect(blocks[1]?.provenance).toMatch(/fallback/i);
+  });
+
   it("preserves the six-page Sample and eleven-page Full report allocation", async () => {
     expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain("Predictive A&R & Regional Micro-Trend Outlook");
     const sample = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "sample"));
