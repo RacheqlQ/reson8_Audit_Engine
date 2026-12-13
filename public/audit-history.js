@@ -205,7 +205,7 @@ function bindRecordClicks() {
       if (dragMoved) return;
       const idx = visibleRecords.findIndex((r) => r.id === book.dataset.bookId);
       if (idx < 0 || idx >= ORBIT_COUNT) return;
-      if (idx !== activeIndex) { rotateToIndex(idx); return; }
+      rotateToIndex(idx);
       book.setAttribute("aria-expanded", "true");
       openReport(findRecord(book.dataset.bookId));
     });
