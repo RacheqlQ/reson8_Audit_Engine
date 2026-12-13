@@ -347,6 +347,12 @@ function layoutOrbit() {
     const stageWidth = els.stage?.clientWidth || 1048;
     const isMobile = stageWidth <= 560;
     if (isMobile) {
+      const step = (Math.PI * 2) / count;
+      const mobileIndex = mod(Math.round(-targetAngle / step), count);
+      if (mobileIndex !== activeIndex) {
+        activeIndex = mobileIndex;
+        updateCounter();
+      }
       const previousIndex = (activeIndex - 1 + count) % count;
       const nextIndex = (activeIndex + 1) % count;
       const sideOffset = stageWidth * 0.41;
