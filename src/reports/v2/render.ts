@@ -2672,7 +2672,7 @@ export function buildHumanListeningChecks(input:AuditReportInput):string[]{
    ?"Review "+tonic+" "+mode+" as the single provisional tonal-centre reading; listen for melodic resolution and bass-root movement before approving release metadata."
    :"Listen for a stable melodic centre and bass-root movement before assigning the track key.";
  const arrangementSource=mergedVocalArrangementSource(input);
- const detectedSections=getReportableArrangementSequence(arrangementSectionsFrom(arrangementSource)).map(section=>str(section.label,"")).filter(Boolean);
+ const detectedSections=buildPage3ArrangementEvidence(input).sections.map(section=>str(section.label,"")).filter(Boolean);
  const supplied=arr(rec(input.assessment).listeningChecks).map(value=>str(value,"")).filter(Boolean);
  const keySpecific=/\b[A-G](?:#|b)?[\s-]+(?:major|minor)\b|\bkey\b|\btonal(?:ity| centre| center)?\b/i;
  let inserted=false;
