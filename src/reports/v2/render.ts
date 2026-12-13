@@ -1623,26 +1623,37 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  page.drawRectangle({x,y:top-3,width,height:3,color:C.gold});
  page.drawText("DETAILED A&R RECOMMENDATIONS",{x:x+14,y:top-19,size:8.2,font:fonts.bold,color:C.charcoal});
  page.drawText("CREATIVE DEVELOPMENT  ·  DISCOVERY  ·  CAMPAIGN EXECUTION",{x:x+14,y:top-31,size:5.0,font:fonts.bold,color:C.teal});
- const paragraphs=normalizePdfText(block.value).split(/\r?\n/).filter(Boolean);
- let y=top-46;
- const bodySize=5.15,lineStep=6.05;
- for(const paragraph of paragraphs){
+ const paragraphs=normalizePdfText(block.value).split(/\r?\n/).filter(Boolean).map(paragraph=>{
   const colon=paragraph.indexOf(":");
   const hasHeading=colon>2&&colon<52;
-  const heading=hasHeading?paragraph.slice(0,colon+1):"";
-  const body=hasHeading?paragraph.slice(colon+1).trim():paragraph;
-  if(heading){
-   page.drawText(heading.toUpperCase(),{x:x+14,y,size:5.15,font:fonts.bold,color:C.gold});
-   y-=6.4;
+  return {heading:hasHeading?paragraph.slice(0,colon+1):"",body:hasHeading?paragraph.slice(colon+1).trim():paragraph};
+ });
+ const availableHeight=top-46-(bottom+19);
+ let bodySize=5.15;
+ let lineStep=bodySize*1.17;
+ let laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
+ const requiredHeight=()=>laidOut.reduce((sum,item)=>sum+(item.heading?bodySize*1.3:0)+item.lines.length*lineStep+bodySize*.3,0);
+ // Never silently drop the final A&R workstreams. Reduce typography only as
+ // much as needed to fit the complete recommendation set inside its panel.
+ while(requiredHeight()>availableHeight&&bodySize>3.35){
+  bodySize=Math.max(3.35,bodySize-.15);
+  lineStep=bodySize*1.17;
+  laidOut=paragraphs.map(item=>({...item,lines:wrap(item.body,fonts.regular,bodySize,width-30)}));
+ }
+ if(requiredHeight()>availableHeight){
+  throw new Error("Page 4 A&R recommendations exceed the available panel height; preserve the complete recommendation set instead of truncating it.");
+ }
+ let y=top-46;
+ for(const item of laidOut){
+  if(item.heading){
+   page.drawText(item.heading.toUpperCase(),{x:x+14,y,size:bodySize,font:fonts.bold,color:C.gold});
+   y-=bodySize*1.3;
   }
-  const lines=wrap(body,fonts.regular,bodySize,width-30);
-  const needed=(heading?6.4:0)+lines.length*lineStep+1.5;
-  if(y-needed<bottom+19)break;
-  for(const line of lines){
+  for(const line of item.lines){
    page.drawText(line,{x:x+14,y,size:bodySize,font:fonts.regular,color:C.ink});
    y-=lineStep;
   }
-  y-=1.5;
+  y-=bodySize*.3;
  }
  if(block.provenance&&y>bottom+10){
   page.drawText(normalizePdfText(block.provenance),{x:x+14,y:bottom+8,size:4.35,font:fonts.italic,color:C.muted});
