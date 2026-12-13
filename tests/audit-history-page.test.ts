@@ -13,20 +13,25 @@ describe("separate audit history page", () => {
     expect(html).toContain('src="/audit-history.js');
   });
 
-  it("serves a standalone history page with the same browser-local log", async () => {
-    const [historyPage, historyScript, server] = await Promise.all([
+  it("serves the connected-record library as a standalone history page", async () => {
+    const [historyPage, historyScript, server, records] = await Promise.all([
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
       readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-records.js", import.meta.url), "utf8"),
     ]);
 
-    expect(historyPage).toContain('id="auditHistoryList"');
+    expect(historyPage).toContain("<title>Connected Audit Records");
+    expect(historyPage).toContain('id="audit-library-stage"');
+    expect(historyPage).toContain('id="libraryBooks"');
+    expect(historyPage).toContain('id="auditReportOverlay"');
     expect(historyPage).toContain('href="/"');
-    expect(historyPage).toContain('href="/audit-history"');
     expect(historyPage).toContain('src="/audit-history.js');
     expect(historyScript).toContain('"reson8.audit-history.v1"');
     expect(historyScript).not.toContain("reportAccessToken");
+    expect(records).toContain("R8-");
     expect(server).toContain('app.get("/audit-history"');
+    expect(server).toContain('servePublicFile("audit-history.html")');
   });
 
   it("publishes individually addressable policy pages linked from both primary pages", async () => {
@@ -48,6 +53,7 @@ describe("separate audit history page", () => {
       expect(policy).toContain('aria-label="Policies"');
       expect(policy).toContain("policy-disclaimer");
     }
+    expect(history).toContain('aria-label="Policies"');
     expect(historyScript).toContain('"reson8.audit-history.v1"');
     expect(policies[2]).toContain("operator verification");
     expect(policies[3]).toContain("A fixed deletion deadline has not yet been established");
