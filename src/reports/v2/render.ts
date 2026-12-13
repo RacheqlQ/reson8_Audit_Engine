@@ -1903,7 +1903,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
     const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
-     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". Final Chorus, Outro reflect the human listening review; earlier section labels remain provisional."+(unclassifiedNote?"; "+unclassifiedNote:"");
+     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". Final Chorus → Outro (human listening review); earlier section labels remain provisional."+(unclassifiedNote?"; "+unclassifiedNote:"");
     }else{
      answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+unclassifiedNote+"Section labels remain provisional; confirm by listening.";
     }
@@ -2499,8 +2499,8 @@ export function buildProductionArrangementGuidance(input:AuditReportInput):strin
  );
  const sanitizedRaw=raw
   .replace(/The observed master exhibits[\s\S]*?frequency spectrum[^.]*\.?/i,"")
-  .replace(/[^.!?]*true[- ]peak[^.!?]*(?:\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|limiting)\b)[^.!?]*[.!?]?/gi,"")
-  .replace(/[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|limiting)\b[^.!?]*true[- ]peak[^.!?]*[.!?]?/gi,"");
+  .replace(/[^.!?]*true[- ]peak[^.!?]*(?:\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b)[^.!?]*[.!?]?/gi,"")
+  .replace(/[^.!?]*\b(?:reduce|reducing|lower|lowering|decrease|decreasing)\b[\s\S]{0,180}\blimit(?:er|ing)\b[^.!?]*true[- ]peak[^.!?]*[.!?]?/gi,"");
  const sentences=sanitizedRaw.match(/[^.!?]+[.!?]?/g)??[sanitizedRaw];
  const unsupported=sanitizedRaw!==raw||unsupportedLoudnessInference;
  if(!unsupported)return readerFacingCopy(raw||"Review the approved master on full-range monitoring; no mastering-quality verdict is inferred from signal measurements alone.");
