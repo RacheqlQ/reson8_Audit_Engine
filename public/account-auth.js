@@ -1,4 +1,5 @@
 const SESSION_KEY = "reson8.account.session.v1";
+const AUTH_APP_ORIGIN = "https://reson8-audit-engine.onrender.com";
 let projectConfigPromise;
 let refreshPromise;
 
@@ -35,7 +36,7 @@ function returnPath() {
 }
 
 function authCallbackUrl() {
-  const url = new URL("/auth/callback", window.location.origin);
+  const url = new URL("/auth/callback", AUTH_APP_ORIGIN);
   url.searchParams.set("next", returnPath());
   return url.toString();
 }
