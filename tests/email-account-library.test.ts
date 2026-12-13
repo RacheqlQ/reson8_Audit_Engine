@@ -111,6 +111,13 @@ describe("email account library API", () => {
     expect(auth).toContain("email_address_not_authorized");
     expect(callback).toContain("persistAccountSession");
     expect(callback).toContain("/auth/v1/user");
+    expect(callback).toContain('hash.get("type") === "recovery"');
+    expect(callback).toContain('method: "PUT"');
+    expect(auth).toContain('authRequest("recover?redirect_to="');
+    expect(auth).toContain("invalid_credentials");
+    expect(intake).toContain('id="accountForgotPassword"');
+    expect(callback).toContain('id="passwordResetForm"');
+
   });
 
   it("rejects invalid Supabase sessions without querying account data", async () => {
