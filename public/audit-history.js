@@ -73,10 +73,12 @@ function createHistoryNode(entry, index) {
   button.setAttribute("aria-label", `Open ${entry.displayName || "Untitled audit"} by ${entry.artistName || "artist not supplied"}, ${statusLabel(normalizedStatus(entry.status))}, submitted ${new Date(entry.submittedAt).toLocaleDateString()}`);
 
   const angle = -Math.PI / 2 + (index * Math.PI * 2 / MAX_ORBIT_NODES);
-  const x = 50 + Math.cos(angle) * 37;
-  const y = 50 + Math.sin(angle) * 39;
+  const x = 50 + Math.cos(angle) * 36;
+  const y = 50 + Math.sin(angle) * 38;
   button.style.setProperty("--node-x", x.toFixed(2) + "%");
   button.style.setProperty("--node-y", y.toFixed(2) + "%");
+  button.style.setProperty("--orbit-index", String(index));
+  button.style.setProperty("--book-yaw", (Math.cos(angle) * 4).toFixed(1) + "deg");
   button.style.setProperty("--node-progress", progressForStatus(entry.status) + "%");
 
   const title = document.createElement("span");
