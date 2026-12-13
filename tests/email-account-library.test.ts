@@ -159,6 +159,13 @@ describe("email account library API", () => {
     expect(auth).toContain("if(resend)resend.hidden=false");
   });
 
+  it("honors hidden state for signed-in and conditional account controls on Audit History", async () => {
+    const history = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
+    expect(history).toContain(".history-account [hidden] { display: none !important; }");
+    expect(history).toContain('id="accountSignedIn" class="account-signed-in" hidden');
+    expect(history).toContain('id="accountForgotPassword" type="button" hidden');
+  });
+
   it("keeps the Audit History account form readable at tablet widths", async () => {
     const history = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
     expect(history).toContain("@media (max-width: 820px)");
