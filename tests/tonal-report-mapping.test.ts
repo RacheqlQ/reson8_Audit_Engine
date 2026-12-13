@@ -80,7 +80,7 @@ describe("tonal resolution payload-to-report mapping", () => {
       tuningEvidenceWindows: 3,
     };
     expect(buildKeyDiagnosticLines(reportInput)).toContain(
-      "More than one tuning window was detected; a single tuning reference is not confirmed.",
+      "The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established. Song-key confirmation is assessed separately.",
     );
   });
 
