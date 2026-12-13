@@ -109,6 +109,7 @@ for(const [name,input] of variants){
   if(name==="full-audio-based"&&tier==="full"){
    if(!normalizedExtracted.includes("Confirmed song key: A minor."))throw new Error(filename+" failed to render the confirmed audio-derived tonic");
    if(!normalizedExtracted.includes("The selected tuning reference supports this confirmed song key; additional analysis windows do not reduce key confidence."))throw new Error(filename+" omitted the selected-reference confirmation explanation.");
+   if(normalizedExtracted.includes("The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established."))throw new Error(filename+" incorrectly downgraded a confirmed song key because additional tuning-analysis windows were present.");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){
