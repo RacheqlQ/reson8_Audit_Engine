@@ -122,6 +122,13 @@ describe("email account library API", () => {
 
   });
 
+  it("keeps the Audit History account form readable at tablet widths", async () => {
+    const history = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
+    expect(history).toContain("@media (max-width: 820px)");
+    expect(history).toContain(".history-account .account-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);");
+    expect(history).toContain(".history-account .account-form button { grid-column: 1 / -1; grid-row: 3;");
+  });
+
   it("offers password recovery from both intake and audit-history sign-in panels", async () => {
     const [intake, history] = await Promise.all([
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
