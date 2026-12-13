@@ -885,7 +885,11 @@
       .history-node-list-item time { grid-column: 1; }
       .history-node-list-item [data-status] { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
       .auth-panel { position: fixed; top: auto; right: 12px; left: 12px; bottom: 12px; width: auto; max-height: min(80dvh, 520px); overflow-y: auto; }
-      .heading-actions { flex-wrap: wrap; }
+      .library-stage-heading { flex-direction: column; gap: 10px; }
+      .library-stage-heading h2 { max-width: none; font-size: 25px; line-height: 1.08; }
+      .heading-actions { width: 100%; flex-wrap: nowrap; justify-content: flex-start; }
+      .history-filter { flex: 1; min-width: 0; }
+      .history-filter-trigger { width: 100%; justify-content: space-between; }
     }
 
     @media (prefers-reduced-motion: reduce) {
