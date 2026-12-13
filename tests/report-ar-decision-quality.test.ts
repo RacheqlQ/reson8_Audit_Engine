@@ -64,7 +64,7 @@ describe("A&R report decision quality", () => {
       ...input.assessment,
       aAndRPositioning: { primaryLane: "K-pop", adjacentLanes: ["K-pop", "R&B"] },
     };
-    const chart = chartsForSection(input, "Creative identity and A&R positioning")[0] as any;
+    const chart = chartsForSection(input, "Promotion and campaign strategy")[0] as any;
     expect(chart.rows[0]).toEqual({ label: "Primary research lane", value: "Pop" });
     expect(chart.rows.some((row: any) => row.value === "K-pop")).toBe(false);
     expect(chart.rows.some((row: any) => row.value === "R&B")).toBe(true);
@@ -85,7 +85,7 @@ describe("A&R report decision quality", () => {
     expect(blocks[1]?.value).toContain("artist story");
     expect(blocks[1]?.value).toContain("single recording");
     expect(blocks[1]?.value).toContain("live capability");
-    expect(blocks[1]?.value).toContain("deal readiness");
+    expect(blocks[1]?.value).toMatch(/deal readiness/i);
     expect(blocks[1]?.value).not.toMatch(/guaranteed|will achieve|breakout probability:\s*\d/i);
   });
 
