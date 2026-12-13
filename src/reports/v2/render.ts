@@ -292,16 +292,16 @@ function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>
   ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&String(section.humanReviewAuditId??"").trim().length>0);
 }
 function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
+ // A reportable arrangement is first a measured timeline, not a set of
+ // confident semantic role names. Preserve two or more valid measured
+ // intervals even when the detector abstains on Verse/Chorus/Bridge labels.
+ // normalizeArrangementSections has already rejected invalid boundaries and
+ // unsupported labels, and converts low-confidence roles to neutral Section N.
  if(sections.length<2)return false;
- const allRolesSupported=sections.every(section=>
-  isRecognizedArrangementLabel(String(section.label??""))&&String(section.status??"").toUpperCase()!=="ABSTAINED"
+ const measuredIntervals=sections.every(section=>
+  finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
  );
- if(allRolesSupported)return true;
- const earlierBoundariesRetained=sections.slice(0,-2).every(section=>{
-  const label=String(section.label??"").trim();
-  return /^Section(?:\s+\d+)?$/i.test(label)&&String(section.status??"").toUpperCase()==="ABSTAINED";
- });
- return hasHumanReviewedFinalChorusOutro(sections)&&earlierBoundariesRetained;
+ return measuredIntervals;
 }
 export function getReportableArrangementSequence(values:unknown[]):Array<Record<string,unknown>>{
  const normalized=normalizeArrangementSections(values);
