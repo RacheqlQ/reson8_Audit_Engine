@@ -70,9 +70,11 @@ describe("UI effect delivery", () => {
     expect(appScript.indexOf("const submittedAt=new Date().toISOString()")).toBeLessThan(appScript.indexOf("currentAuditPayload={jobId:payload.jobId,status:\"queued\""));
     expect(history).toContain('document.addEventListener("reson8:audit-submitted"');
     expect(history).toContain('document.addEventListener("reson8:audit-status"');
-    expect(appScript).toContain('const AUDIT_HISTORY_STORAGE_KEY = "reson8.audit-history.v1"');
-    expect(appScript).toContain("localStorage.setItem(AUDIT_HISTORY_STORAGE_KEY");
-    expect(appScript).toContain("persistAuditHistoryEntry({...statusDetail");
+    expect(appScript).not.toContain("localStorage");
+    expect(appScript).not.toContain("sessionStorage");
+    expect(history).toContain('const STORAGE_KEY = "reson8.audit-history.v1"');
+    expect(history).toContain("localStorage.setItem(STORAGE_KEY");
+    expect(history).toContain("persistAuditHistoryEntry({");
     expect(history).toContain("record.status = nextStatus");
     expect(history).not.toContain("reportAccessToken");
     expect(history).toContain("localStorage.setItem(STORAGE_KEY");
