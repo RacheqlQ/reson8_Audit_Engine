@@ -350,7 +350,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    (finite(item.confidence)&&Number(item.confidence)<0.63));
   if (!abstained) return humanReviewed ? { ...item, abstained: false, provisional: false } : item;
   const existingNeutralLabel = [str(item.label,""),str(item.displayLabel,"")]
-   .find(label=>/^section\\s+\\d+$/i.test(label.trim()));
+   .find(label=>/^section\s+\d+$/i.test(label.trim()));
   const neutralLabel = existingNeutralLabel || "Section " + (index + 1);
   return { ...item, label: neutralLabel, displayLabel: neutralLabel, status: "ABSTAINED", abstained: true };
  });
