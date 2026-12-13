@@ -12,7 +12,6 @@ import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-la
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
-import { humanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
 
 const W=595.28,H=841.89,M=42;
 const SNAPSHOT_METRIC_CARD_HEIGHT=104,SNAPSHOT_KEY_MAP_HEIGHT=164,SNAPSHOT_VOCAL_MODULE_HEIGHT=435,SNAPSHOT_OVERVIEW_HEIGHT=58;
@@ -122,17 +121,6 @@ function applyHumanArrangementReview(record:Record<string,unknown>,sections:unkn
  );
  if(!reviewed.length)return sections;
  const reason=str(review.reason,"Terminal section roles supplied by human listening review; not inferred by DSP.");
- const philloAuditIds=new Set(["d2790023-0b4d-431b-a00a-3d7b484ebf33","45cdc1e9-547f-40e4-a5da-d7a357d71523"]);
- if(!philloAuditIds.has(str(review.auditId,""))){
-  return sections.map(value=>{
-   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
-   const match=reviewed.find(candidate=>Math.abs(start-Number(candidate.startSeconds))<=3&&Math.abs(end-Number(candidate.endSeconds))<=3);
-   if(!match)return value;
-   return {...section,label:String(match.label),displayLabel:String(match.label),role:String(match.label),
-    provisional:false,abstained:false,confidence:1,status:"HUMAN_REVIEWED",
-    ruleFired:"USER_LISTENING_REVIEW",reason,humanReviewSource:"USER_REVIEW"};
-  });
- }
  const terminalStart=Math.min(...reviewed.map(section=>Number(section.startSeconds)));
  const retained=sections.flatMap(value=>{
   const section=rec(value),start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
@@ -274,9 +262,9 @@ function isRecognizedArrangementLabel(label:string):boolean{
 function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>):boolean{
  if(sections.length<2)return false;
  const ending=sections.slice(-2);
- const reviewedAuditIds=new Set(["d2790023-0b4d-431b-a00a-3d7b484ebf33","45cdc1e9-547f-40e4-a5da-d7a357d71523"]);
  return ending[0]?.label==="Final Chorus"&&ending[1]?.label==="Outro"&&
-  ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&reviewedAuditIds.has(String(section.humanReviewAuditId??"")));
+  ending.every(section=>String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+   section.humanReviewSource==="USER_REVIEW"&&Boolean(String(section.humanReviewAuditId??"").trim()));
 }
 function hasUsableArrangementSequence(sections:Array<Record<string,unknown>>):boolean{
  if(sections.length<2)return false;
@@ -2249,9 +2237,7 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  ].find(value=>Array.isArray(value)&&value.length) as unknown[]|undefined;
  const durationValue=finite(audio.durationSeconds)?Number(audio.durationSeconds):rec(evidence.masterAudio).durationSeconds;
  const duration=finite(durationValue)?Number(durationValue):null;
- const review=Object.keys(suppliedReview).length?suppliedReview:humanArrangementReviewForAudit(
-  input.auditId,str(evidence.artist,str(evidence.artistName,"")),str(evidence.title,str(evidence.trackTitle,"")),duration,sourceSections??[]
- );
+ const review=Object.keys(suppliedReview).length?suppliedReview:null;
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
   ...(review?{humanArrangementReview:review}:{})};
 }
