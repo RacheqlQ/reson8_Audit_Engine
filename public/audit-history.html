@@ -1000,8 +1000,8 @@
 
   
     /* Minimal, non-disruptive account password control beside the history display. */
-    .history-password-compact { display:flex; justify-content:flex-end; align-items:center; width:auto; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
-    .history-password-compact .history-unlock-form { display:flex; align-items:center; gap:5px; width:176px; margin:0; }
+    .history-password-compact { display:flex; justify-content:flex-end; align-items:center; width:176px; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
+    .history-password-compact { gap:5px; }
     .history-password-compact input { width:100%; min-width:0; height:30px; padding:5px 9px; border:1px solid rgba(255,255,255,.09); border-radius:3px; background:rgba(8,10,13,.38); color:var(--text); font:11px Inter, sans-serif; outline:none; transition:border-color .18s ease, background .18s ease; }
     .history-password-compact input::placeholder { color:rgba(142,152,163,.55); }
     .history-password-compact input:focus { border-color:rgba(94,216,192,.5); background:rgba(8,10,13,.72); }
@@ -1012,7 +1012,7 @@
     .library-stage-heading { align-items:center; }
     .heading-actions { align-items:center; }
     .history-password-compact[hidden] { display:none!important; }
-    @media(max-width:620px) { .history-password-compact { width:100%; justify-content:flex-end; } .history-password-compact .history-unlock-form { width:154px; } }
+    @media(max-width:620px) { .history-password-compact { width:146px; } }
 
   </style>
 </head>
@@ -1025,6 +1025,12 @@
         <h2 id="libraryHeading">Connected audit records</h2>
       </div>
       <div class="heading-actions">
+        <form id="historyUnlockForm" class="history-unlock-form history-password-compact">
+          <label class="visually-hidden" for="historyUnlockPassword">Password</label>
+          <input id="historyUnlockPassword" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Account password">
+          <button class="history-unlock-submit" id="historyUnlockSubmit" type="submit" aria-label="Unlock reports" title="Unlock reports">↗</button>
+          <p id="historyUnlockMessage" class="account-message" role="status" aria-live="polite"></p>
+        </form>
         <a class="ghost-btn" href="/" title="Back to intake">Intake</a>
       <div class="history-filter" data-dropdown>
         <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">
@@ -1041,14 +1047,7 @@
       </div>
     </div>
 
-    <section class="history-account history-password-compact" id="accountAccess" aria-label="Report access">
-      <form id="historyUnlockForm" class="history-unlock-form">
-        <label class="visually-hidden" for="historyUnlockPassword">Password</label>
-        <input id="historyUnlockPassword" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Account password">
-        <button class="history-unlock-submit" id="historyUnlockSubmit" type="submit" aria-label="Unlock reports" title="Unlock reports">↗</button>
-        <p id="historyUnlockMessage" class="account-message" role="status" aria-live="polite"></p>
-      </form>
-    </section>
+
 
     <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Revolving glassmorphism audit records orbiting the central Reson8 3D Intelligence Core">
       <div class="orbital-stage" id="orbitalStage" tabindex="0" aria-label="Orbital audit carousel. Drag horizontally or use arrow keys to rotate.">
@@ -1144,6 +1143,6 @@
   </section>
 
   <script src="/brain-scene.js?v=20261213-1" defer></script>
-  <script src="/audit-history.js?v=20261214-3" type="module"></script>
+  <script src="/audit-history.js?v=20261214-4" type="module"></script>
 </body>
 </html>
