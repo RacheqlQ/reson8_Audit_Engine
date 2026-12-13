@@ -180,6 +180,54 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.header("cache-control", "public, max-age=300").send({ url, publishableKey });
   });
 
+  app.post<{ Body: { displayName?: string } }>("/v1/account/profile", async (request, reply) => {
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to create your profile." });
+
+    const authorization = /^Bearer\\s+([^\\s]+)$/i.exec(request.headers.authorization ?? "");
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+    if (!authorization || !supabaseUrl || !publishableKey) {
+      return reply.code(503).send({ error: "ACCOUNT_PROFILE_UNAVAILABLE", message: "Profile setup is temporarily unavailable." });
+    }
+
+    const rawDisplayName = request.body?.displayName;
+    if (rawDisplayName !== undefined && (typeof rawDisplayName !== "string" || rawDisplayName.trim().length > 80)) {
+      return reply.code(400).send({ error: "ACCOUNT_PROFILE_INVALID", message: "Display name must be 80 characters or fewer." });
+    }
+    const displayName = typeof rawDisplayName === "string" ? rawDisplayName.trim() : "";
+    const profile = {
+      id: ownerId,
+      updated_at: new Date().toISOString(),
+      ...(displayName ? { display_name: displayName } : {}),
+    };
+
+    try {
+      const response = await fetch(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/profiles?on_conflict=id", {
+        method: "POST",
+        headers: {
+          apikey: publishableKey,
+          Authorization: "Bearer " + authorization[1],
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=representation",
+        },
+        body: JSON.stringify(profile),
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        request.log.error({ event: "account_profile_upsert_failed", statusCode: response.status }, "account profile setup failed");
+        return reply.code(502).send({ error: "ACCOUNT_PROFILE_FAILED", message: "Unable to create your account profile. Please try again." });
+      }
+      const rows = await response.json().catch(() => []);
+      return reply.header("cache-control", "private, no-store").send({
+        profile: Array.isArray(rows) ? rows[0] ?? { id: ownerId } : { id: ownerId },
+      });
+    } catch (error) {
+      request.log.error({ err: error }, "account profile setup failed");
+      return reply.code(502).send({ error: "ACCOUNT_PROFILE_FAILED", message: "Unable to create your account profile. Please try again." });
+    }
+  });
+
   app.get("/v1/account/audits", async (request, reply) => {
     const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
     if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to view your audit library." });
