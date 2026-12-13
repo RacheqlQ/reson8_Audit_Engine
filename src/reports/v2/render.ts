@@ -2236,7 +2236,7 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const review=Object.keys(suppliedReview).length&&String(suppliedReview.auditId??"")===input.auditId
   ?suppliedReview:null;
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
-  humanArrangementReview:review};
+  humanArrangementReview:review??undefined};
 }
 export function buildVocalActivityCoveragePct(input:AuditReportInput):number|null{
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis);
