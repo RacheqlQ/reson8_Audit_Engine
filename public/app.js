@@ -1,4 +1,5 @@
 import { normalizeReportAccessKey, readPdfResponse, selectReportAccessKey, triggerPdfDownload } from "./report-download.js?v=20261121-9";
+import { getAccountAccessToken } from "./account-auth.js?v=20261213-1";
 import { createAuditPoller } from "./audit-polling.js?v=20261124-1";
 import { detectTrackPlatform } from "./dsp-url.js?v=20261116-2";
 const input=document.querySelector("#audioFile"),dropzone=document.querySelector("#dropzone"),filePanel=document.querySelector("#filePanel"),fileName=document.querySelector("#fileName"),fileDetails=document.querySelector("#fileDetails"),removeFile=document.querySelector("#removeFile"),submit=document.querySelector("#submitAudit"),actionMessage=document.querySelector("#actionMessage"),preflightState=document.querySelector("#preflightState"),resultPanel=document.querySelector("#resultPanel"),resultName=document.querySelector("#resultName"),jobId=document.querySelector("#jobId"),serverHash=document.querySelector("#serverHash");
@@ -228,12 +229,22 @@ function applyAuditPayload(payload){
   auditStatus.className=payload.status==="failed"?"failed":payload.status==="completed"?"completed":"queued";
   if(listeningReviewPanel&&currentAuditPayload?.jobId&&selectedFile){listeningReviewPanel.classList.remove("hidden");updateListeningReviewControls();}
   const identity = payload.identity && typeof payload.identity === "object" ? payload.identity : {};
+  const progressStages=Array.isArray(payload.progress?.stages)?payload.progress.stages:[];
+  const activeStage=progressStages.find(stage=>stage.status==="in_progress")||progressStages.find(stage=>stage.status==="failed")||progressStages.find(stage=>Number(stage.percent)>0&&Number(stage.percent)<100);
+  const stageDefinition=EVIDENCE_STEPS.find(step=>step.id===activeStage?.id);
+  const fallbackStage=Number.isInteger(payload.currentStepIndex)?EVIDENCE_STEPS[payload.currentStepIndex]?.title:null;
+  const historyStage=payload.status==="completed"?"Audit finalization":stageDefinition?.title||activeStage?.id||fallbackStage||"Processing";
+  const rawProgressPercent=payload.progress?.overallPercent;
+  const progressPercent=typeof rawProgressPercent==="number"&&Number.isFinite(rawProgressPercent)?Math.max(0,Math.min(100,rawProgressPercent)):null;
   const historyStatus={
     jobId:payload.jobId||currentAuditPayload?.jobId,
     displayName:currentAuditPayload?.displayName,
     trackTitle:payload.trackTitle||payload.title||identity.title,
     artistName:payload.artistName||payload.artist||identity.artist,
-    status:payload.status||"queued"
+    status:payload.status||"queued",
+    historyAt:new Date().toISOString(),
+    historyStage,
+    progressPercent
   };
   document.dispatchEvent(new CustomEvent("reson8:audit-status",{detail:historyStatus}));
   if(payload.status==="completed"){
@@ -255,15 +266,17 @@ async function submitAudit(){
   try{
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
     const urls=hasCatalog?getCatalogUrls():[];
+    const accountToken=await getAccountAccessToken();
     let response;
     if(hasMaster){
       const extension=extensionOf(selectedFile.name);
       const audioMimeTypes={mp3:"audio/mpeg",wav:"audio/wav",flac:"audio/flac",aiff:"audio/aiff",aif:"audio/aiff",aifc:"audio/aiff",caf:"audio/caf",au:"audio/basic",snd:"audio/basic"};
       const headers={"Content-Type":audioMimeTypes[extension]||selectedFile.type||"application/octet-stream","X-Audio-Filename":selectedFile.name};
+      if(accountToken)headers.Authorization="Bearer "+accountToken;
       if(hasCatalog){headers["X-Catalog-Url"]=urls[0];headers["X-Catalog-Urls"]=JSON.stringify(urls);}
       response=await fetch("/v1/audits",{method:"POST",headers,body:selectedFile});
     }else if(hasCatalog){
-      response=await fetch("/v1/audits/catalog",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({urls})});
+      response=await fetch("/v1/audits/catalog",{method:"POST",headers:{"Content-Type":"application/json",...(accountToken?{Authorization:"Bearer "+accountToken}:{})},body:JSON.stringify({urls})});
     }else throw new Error("Provide a valid master file, DSP link, or both.");
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(payload.message||"Audit intake failed");
@@ -271,7 +284,7 @@ async function submitAudit(){
     const displayName=submittedName.replace(/[\s]+/g," ").trim().slice(0,100)||"Untitled audit";
     jobId.textContent=payload.jobId||"—";jobId.title=payload.jobId||"";if(unlockAuditId)unlockAuditId.textContent=payload.jobId||"—";resultName.textContent=displayName+" — AUDIT ACCEPTED";serverHash.textContent=payload.sha256||"—";serverHash.title=payload.sha256||"";reportAccessToken=payload.reportAccessToken||null;currentAuditPayload={jobId:payload.jobId,status:"queued",currentStepIndex:0,displayName};resultPanel.classList.remove("hidden");reportActions.classList.add("hidden");auditStatus.textContent="QUEUED";auditStatus.className="queued";
     if(hasMaster){listeningReviewPanel.classList.remove("hidden");listeningDecisions=[];renderListeningDecisions();drawReviewWaveform();if(!masterPlaybackUrl)loadPrivateMasterPlayback();}else listeningReviewPanel.classList.add("hidden");
-    const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",submittedAt:new Date().toISOString()};
+    const submittedAt=new Date().toISOString();const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",submittedAt,historyAt:submittedAt,historyStage:"Secure intake",progressPercent:0};
     document.dispatchEvent(new CustomEvent("reson8:audit-submitted",{detail:historyEntry}));
     resultMessage.textContent=hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";
     if(reportAccessToken){

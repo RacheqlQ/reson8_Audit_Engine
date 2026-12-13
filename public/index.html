@@ -47,6 +47,20 @@
         </div>
       </header>
 
+<section class="account-access" id="accountAccess" aria-label="Reson8 account">
+  <div class="account-access-copy"><p class="kicker">YOUR RESON8 ACCOUNT</p><strong>Keep your Sample and Full reports in one library.</strong><span>Sign up with your email and password, then sign in on any device.</span></div>
+  <div id="accountSignedOut">
+    <div class="account-mode-switch"><button type="button" data-account-mode="signup" aria-pressed="true">Create account</button><button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button></div>
+    <form id="accountForm" class="account-form">
+      <label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+      <label for="accountPassword">Password</label><input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+      <button class="primary-btn" id="accountSubmit" type="submit">Create account</button>
+    </form>
+  </div>
+  <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button><form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form></div>
+  <p id="accountMessage" class="account-message" role="status" aria-live="polite">Create an account to sync your audit history across devices.</p>
+</section>
+
       <section class="workspace" id="intake">
         <div class="primary-column">
           <div class="section-heading">
@@ -222,7 +236,7 @@
     </main>
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
-  <script src="/app.js?v=20261129-2" type="module"></script>
+  <script src="/app.js?v=20261213-account-1" type="module"></script>
   <script src="/wave-mesh.js?v=20261209-1" defer></script>
   <script src="/ui-effects.js?v=20261205-1" type="module" defer></script>
   <script src="/audit-history.js?v=20261205-1" type="module" defer></script>

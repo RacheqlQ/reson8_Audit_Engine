@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { DEFAULT_SUPABASE_PUBLISHABLE_KEY, resolveSupabaseUser } from "./auth/supabase-auth.js";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob } from "./jobs/create-audit-job.js";
@@ -11,6 +12,8 @@ import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
+  claimAuditForOwner?(jobId: string, token: string, ownerId: string): Promise<boolean>;
+  listAccountAudits?(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
@@ -81,6 +84,14 @@ export function operatorAuthorized(
   return timingSafeEqual(supplied, expected);
 }
 
+async function accountOwnerFromAuthorization(authorization: string | undefined): Promise<string | null | undefined> {
+  if (!authorization) return undefined;
+  const match = /^Bearer\s+([^\s]+)$/i.exec(authorization);
+  if (!match) return null;
+  const user = await resolveSupabaseUser(match[1]);
+  return user?.id ?? null;
+}
+
 export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
   const app = Fastify({
     logger: true,
@@ -110,6 +121,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
 
   app.get("/styles.css", async (_request, reply) => {
     return reply.type("text/css; charset=utf-8").send(await servePublicFile("styles.css"));
+  });
+
+  app.get("/account-auth.js", async (_request, reply) => {
+    return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("account-auth.js"));
   });
 
   app.get("/app.js", async (_request, reply) => {
@@ -144,6 +159,66 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
   });
 
+  app.get("/v1/auth/config", async (_request, reply) => {
+    const url = process.env.SUPABASE_URL;
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !publishableKey || !/^https:\/\//i.test(url)) {
+      return reply.code(503).send({ error: "ACCOUNT_AUTH_UNAVAILABLE", message: "Account sign-in is not configured." });
+    }
+    return reply.header("cache-control", "public, max-age=300").send({ url, publishableKey });
+  });
+
+  app.get("/v1/account/audits", async (request, reply) => {
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to view your audit library." });
+    if (!store.listAccountAudits) return reply.code(503).send({ error: "ACCOUNT_LIBRARY_UNAVAILABLE", message: "Account history is not available." });
+    try {
+      const audits = await store.listAccountAudits(ownerId);
+      return reply.header("cache-control", "private, no-store").send({ audits });
+    } catch (error) {
+      request.log.error({ err: error }, "account audit history lookup failed");
+      return reply.code(500).send({ error: "ACCOUNT_HISTORY_FAILED", message: "Unable to load your audit library." });
+    }
+  });
+
+  app.post<{ Body: { jobId?: string; accessKey?: string } }>("/v1/account/claim", async (request, reply) => {
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in before adding an existing audit." });
+    const jobId = typeof request.body?.jobId === "string" ? request.body.jobId.trim() : "";
+    const accessKey = typeof request.body?.accessKey === "string" ? request.body.accessKey : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId) || accessKey.length > 128 || !accessKey.trim()) return reply.code(400).send({ error: "AUDIT_CLAIM_INPUT_INVALID", message: "Enter a valid audit reference and its private key." });
+    if (!store.claimAuditForOwner) return reply.code(503).send({ error: "AUDIT_CLAIM_UNAVAILABLE", message: "Existing audit recovery is unavailable." });
+    try {
+      const claimed = await store.claimAuditForOwner(jobId, accessKey, ownerId);
+      if (!claimed) return reply.code(404).send({ error: "AUDIT_CLAIM_FAILED", message: "That audit reference and private key could not be verified." });
+      return reply.header("cache-control", "no-store").send({ status: "claimed", jobId });
+    } catch (error) {
+      request.log.error({ err: error }, "account audit claim failed");
+      return reply.code(500).send({ error: "AUDIT_CLAIM_FAILED", message: "Unable to add this audit to your account." });
+    }
+  });
+
+  app.get<{
+    Params: { jobId: string; tier: "sample" | "full" };
+  }>("/v1/account/audits/:jobId/reports/:tier", async (request, reply) => {
+    const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+    if (!ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_REQUIRED", message: "Sign in to open account reports." });
+    const { jobId, tier } = request.params;
+    if (tier !== "sample" && tier !== "full") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+    if (tier === "full" && paymentsEnabled()) return reply.code(402).send({ error: "PAYMENT_REQUIRED", message: "Verified payment is required; payment verification is not configured." });
+    try {
+      const report = await store.getAuditReport(jobId, tier, ownerId);
+      return reply.type("application/pdf").header("cache-control", "private, no-store")
+        .header("content-disposition", tier === "full" ? 'inline; filename="audit-report.pdf"' : 'inline; filename="audit-report-sample.pdf"')
+        .send(Buffer.from(report.bytes));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to retrieve report";
+      if (message === "Audit job not found" || message === "Report not found") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+      request.log.error({ err: error }, "account report retrieval failed");
+      return reply.code(500).send({ error: "REPORT_RETRIEVAL_FAILED", message: "Unable to retrieve report" });
+    }
+  });
+
   app.post<{
     Body: { url?: string; urls?: string[] };
   }>("/v1/audits/catalog", async (request, reply) => {
@@ -156,7 +231,8 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = null;
+      const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+      if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
 
       const submittedUrls = Array.isArray(request.body?.urls)
         ? request.body.urls
@@ -436,7 +512,8 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = null;
+      const ownerId = (await accountOwnerFromAuthorization(request.headers.authorization)) ?? null;
+      if (request.headers.authorization && !ownerId) return reply.code(401).send({ error: "ACCOUNT_SESSION_INVALID", message: "Please sign in again." });
 
       const filename = request.headers["x-audio-filename"];
 

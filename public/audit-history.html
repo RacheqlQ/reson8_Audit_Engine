@@ -7,7 +7,7 @@
   <title>Reson8 — Audit History</title>
   <link rel="stylesheet" href="/styles.css?v=20261129-1" />
   <link rel="stylesheet" href="/ui-effects.css?v=20261211-library-1" />
-  <link rel="stylesheet" href="/audit-history-orbit.css?v=20261212-orbit-1" />
+  <link rel="stylesheet" href="/audit-history-orbit.css?v=20261213-library-4" />
 </head>
 <body class="history-page library-page">
   <div class="app-shell">
@@ -28,10 +28,24 @@
         <div>
           <p class="eyebrow">RESON8 / AUDIT MEMORY</p>
           <h1>Audit History</h1>
-          <p class="history-page-intro">Every completed audit becomes part of the Reson8 brain's memory. Select a connected node to reopen its audit record.</p>
+          <p class="history-page-intro">Every completed audit becomes a volume in your Reson8 library. Choose a floating glass book to open its record and reports.</p>
         </div>
         <div class="library-count"><span id="libraryCount">0</span><small>AUDITS</small></div>
       </header>
+
+<section class="account-access" id="accountAccess" aria-label="Reson8 account">
+  <div class="account-access-copy"><p class="kicker">YOUR RESON8 ACCOUNT</p><strong>Keep your Sample and Full reports in one library.</strong><span>Sign up with your email and password, then sign in on any device.</span></div>
+  <div id="accountSignedOut">
+    <div class="account-mode-switch"><button type="button" data-account-mode="signup" aria-pressed="true">Create account</button><button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button></div>
+    <form id="accountForm" class="account-form">
+      <label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+      <label for="accountPassword">Password</label><input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+      <button class="primary-btn" id="accountSubmit" type="submit">Create account</button>
+    </form>
+  </div>
+  <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button><form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form></div>
+  <p id="accountMessage" class="account-message" role="status" aria-live="polite">Create an account to sync your audit history across devices.</p>
+</section>
 
       <section class="library-stage" id="libraryScene" aria-labelledby="libraryHeading">
         <div class="library-stage-heading">
@@ -46,7 +60,7 @@
             </ul>
           </div>
         </div>
-        <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Reson8 intelligence hub">
+        <div class="brain-orbit-scene" id="brainOrbit" role="group" aria-label="Floating glass books arranged around the central Reson8 brain">
           <svg class="brain-network" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
             <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".48">
               <path d="M500 220 L120 62 L320 35 L500 220 L680 35 L880 62 L500 220 L880 378 L680 405 L500 220 L320 405 L120 378 Z"/>
@@ -67,7 +81,7 @@
               </svg>
             </div>
           </div>
-          <div class="library-books" id="libraryBooks" aria-label="Recent audit history nodes orbiting the Reson8 brain" aria-live="polite" aria-relevant="additions text"></div>
+          <div class="library-books" id="libraryBooks" aria-label="Floating glass books in your audit library" aria-live="polite" aria-relevant="additions text"></div>
           <span class="brain-hub-label" aria-hidden="true">THE RESON8 BRAIN</span>
         </div>
         <p class="history-empty" id="auditHistoryEmpty">Your history is waiting for its first audit. Complete an audit and it will connect to the Reson8 brain here.</p>
@@ -79,6 +93,14 @@
         <div class="audit-detail-content">
           <div class="audit-detail-heading"><div><p class="kicker">AUDIT DETAILS</p><h2 id="detailTitle">Selected audit</h2></div><button class="ghost-btn" id="closeAuditDetail" type="button" aria-label="Close selected audit">Close ×</button></div>
           <div class="detail-meta" id="detailMeta"></div>
+          <section class="detail-history" aria-labelledby="detailHistoryTitle">
+            <div class="detail-history-heading">
+              <h3 id="detailHistoryTitle">ACTIVITY HISTORY</h3>
+              <span class="detail-history-tag">BROWSER-OBSERVED</span>
+            </div>
+            <ol class="detail-timeline" id="detailTimeline" aria-label="Audit activity history"></ol>
+            <p class="detail-history-note" id="detailTimelineNote">This timeline records status and stage updates observed in this browser. Older entries may show only submission and current status; it is not a complete server-side event log.</p>
+          </section>
           <div class="detail-report-access">
             <label for="auditPrivateKey">Private audit key</label>
             <div class="detail-report-controls">
@@ -101,6 +123,7 @@
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
   <script src="/ui-effects.js?v=20261205-2" type="module" defer></script>
-  <script src="/audit-history.js?v=20261212-orbit-1" type="module" defer></script>
+  <script src="/account-auth.js?v=20261213-1" type="module" defer></script>
+  <script src="/audit-history.js?v=20261213-account-1" type="module" defer></script>
 </body>
 </html>

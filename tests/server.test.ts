@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
 const ACCESS_TOKEN = "a".repeat(64);
 const store = {
@@ -8,11 +8,17 @@ const store = {
   getAuditReport: async () => ({ bytes: new Uint8Array([37, 80, 68, 70]), contentType: "application/pdf", filename: "report.pdf" }),
 };
 describe("anonymous capability API surface", () => {
-  it("does not expose a browser authentication configuration endpoint", async () => {
+  it("exposes only the public Supabase key, never the service credential", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "server-only-secret");
     const app = buildServer({ createJobDependencies: () => { throw new Error("not used"); }, getAuditStatus: store.getAuditStatus, getAuditReport: store.getAuditReport, verifyAuditAccessToken: store.verifyAuditAccessToken } as any);
     const response = await app.inject({ method: "GET", url: "/v1/auth/config" });
-    expect(response.statusCode).toBe(404);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ url: "https://example.supabase.co", publishableKey: "sb_publishable_public-example" });
+    expect(response.body).not.toContain("server-only-secret");
     await app.close();
+    vi.unstubAllEnvs();
   });
   it("requires the matching job capability before returning audit status", async () => {
     const app = buildServer(store as any);

@@ -321,3 +321,14 @@ h3 { font-size:16px; }
   font:inherit;
   font-size:11px;
 }
+
+
+/* Email/password account access for cross-device audit libraries. */
+.account-access{display:grid;grid-template-columns:minmax(180px,.85fr) minmax(260px,1.15fr);gap:16px 24px;align-items:center;margin:18px 0 24px;padding:18px 20px;border:1px solid rgba(119,177,183,.22);border-radius:16px;background:linear-gradient(135deg,rgba(22,39,48,.88),rgba(10,17,24,.94));box-shadow:0 16px 42px rgba(0,0,0,.16)}
+.account-access-copy{display:grid;gap:7px}.account-access-copy strong{color:#f4f2e9;font-size:14px}.account-access-copy>span{color:#aebfc4;font-size:11px;line-height:1.5}
+.account-mode-switch{display:flex;gap:6px;margin-bottom:10px}.account-mode-switch button{padding:7px 12px;border:1px solid rgba(157,190,194,.22);border-radius:999px;background:transparent;color:#b7c7ca;font:inherit;font-size:10px;cursor:pointer}.account-mode-switch button[aria-pressed=true]{border-color:rgba(104,204,190,.55);background:rgba(76,177,163,.13);color:#e7f4ef}
+.account-form{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px}.account-form label{color:#c1d0d2;font-size:10px}.account-form input{width:100%;min-width:0;padding:10px;border:1px solid rgba(157,190,194,.28);border-radius:8px;background:#07121b;color:#fff;font:inherit;font-size:12px}.account-form button{grid-column:1/-1;justify-self:start;min-height:36px;padding:8px 16px}
+.account-signed-in{display:flex;align-items:center;gap:12px}.account-signed-in span{color:#e8f2ed;font-size:12px}.account-message{grid-column:1/-1;margin:0;color:#9eb3b8;font-size:10px;line-height:1.5}.account-access [hidden]{display:none!important}
+@media(max-width:760px){.account-access{grid-template-columns:1fr;gap:14px;padding:15px}.account-form{grid-template-columns:1fr}.account-form button{grid-column:1}}
+
+.claim-audit-form{display:grid;grid-template-columns:minmax(120px,1fr) minmax(150px,1fr) auto;gap:7px;align-items:center;width:100%;margin-top:12px}.claim-audit-form strong{grid-column:1/-1;color:#d8e5e2;font-size:10px}.claim-audit-form input{min-width:0;padding:8px;border:1px solid rgba(157,190,194,.28);border-radius:7px;background:#07121b;color:#fff;font:inherit;font-size:10px}.claim-audit-form span{grid-column:1/-1;color:#9eb3b8;font-size:10px}@media(max-width:760px){.claim-audit-form{grid-template-columns:1fr}.claim-audit-form strong,.claim-audit-form span{grid-column:1}.claim-audit-form button{justify-self:start}}
