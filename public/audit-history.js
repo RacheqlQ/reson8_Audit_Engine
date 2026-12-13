@@ -171,6 +171,7 @@ function renderCards() {
     els.empty.hidden = !emptyVisible;
   }
   bindRecordClicks();
+  if (reduceMotion) layoutOrbit();
 }
 
 function escapeHtml(value) {
@@ -336,33 +337,58 @@ function rotateToIndex(idx) {
   targetAngle += delta;
   activeIndex = wrapped;
   updateCounter();
+  if (reduceMotion) layoutOrbit();
 }
 
 function layoutOrbit() {
   const books = els.books ? Array.from(els.books.querySelectorAll(".library-volume")) : [];
   const count = books.length;
   if (count) {
-    currentAngle = reduceMotion ? targetAngle : currentAngle + (targetAngle - currentAngle) * 0.14;
-    const step = (Math.PI * 2) / count;
     const stageWidth = els.stage?.clientWidth || 1048;
-    const cardWidth = books[0]?.getBoundingClientRect().width || 260;
-    const availableRadius = Math.max(0, (stageWidth - cardWidth * 0.82) / 2);
-    const rx = Math.min(370, Math.max(0, Math.min(availableRadius, stageWidth * 0.355)));
-    const ry = 148;
-    books.forEach((book, i) => {
-      const theta = currentAngle + i * step;
-      const x = Math.sin(theta) * rx;
-      const y = Math.cos(theta) * ry + 22;
-      const depth = (Math.cos(theta) + 1) * 0.5;
-      const scale = 0.72 + depth * 0.36;
-      const opacity = 0.42 + depth * 0.58;
-      const zIndex = Math.round(2 + depth * 18);
-      const rotateY = -Math.sin(theta) * 18;
-      book.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotateY(${rotateY.toFixed(1)}deg)`;
-      book.style.opacity = opacity.toFixed(3);
-      book.style.zIndex = String(zIndex);
-      book.classList.toggle("is-active", i === activeIndex && depth > 0.75);
-    });
+    const isMobile = stageWidth <= 560;
+    if (isMobile) {
+      const previousIndex = (activeIndex - 1 + count) % count;
+      const nextIndex = (activeIndex + 1) % count;
+      const sideOffset = stageWidth * 0.41;
+      books.forEach((book, i) => {
+        const isActive = i === activeIndex;
+        const isPrevious = i === previousIndex;
+        const isNext = i === nextIndex;
+        book.hidden = !(isActive || isPrevious || isNext);
+        const x = isActive ? 0 : isPrevious ? -sideOffset : sideOffset;
+        const y = 110;
+        const scale = isActive ? 1 : 0.56;
+        const opacity = isActive ? 1 : 0.38;
+        const zIndex = isActive ? 20 : 3;
+        const rotateY = isPrevious ? 12 : isNext ? -12 : 0;
+        book.style.transform = `translate3d(${x.toFixed(1)}px, ${y}px, 0) scale(${scale.toFixed(3)}) rotateY(${rotateY}deg)`;
+        book.style.opacity = opacity.toFixed(3);
+        book.style.zIndex = String(zIndex);
+        book.classList.toggle("is-active", isActive);
+      });
+    } else {
+      books.forEach((book) => { book.hidden = false; });
+      currentAngle = reduceMotion ? targetAngle : currentAngle + (targetAngle - currentAngle) * 0.14;
+      const step = (Math.PI * 2) / count;
+      const cardWidth = books[0]?.getBoundingClientRect().width || 260;
+      const availableRadius = Math.max(0, (stageWidth - cardWidth * 0.82) / 2);
+      const rx = Math.min(370, Math.max(0, Math.min(availableRadius, stageWidth * 0.355)));
+      const ry = 148;
+      books.forEach((book, i) => {
+        const theta = currentAngle + i * step;
+        const x = Math.sin(theta) * rx;
+        const y = Math.cos(theta) * ry + 22;
+        const depth = (Math.cos(theta) + 1) * 0.5;
+        const scale = 0.72 + depth * 0.36;
+        const opacity = 0.42 + depth * 0.58;
+        const zIndex = Math.round(2 + depth * 18);
+        const rotateY = -Math.sin(theta) * 18;
+        book.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotateY(${rotateY.toFixed(1)}deg)`;
+        book.style.opacity = opacity.toFixed(3);
+        book.style.zIndex = String(zIndex);
+        book.classList.toggle("is-active", i === activeIndex && depth > 0.75);
+      });
+    }
   }
   if (!reduceMotion) orbitFrame = requestAnimationFrame(layoutOrbit);
 }
@@ -530,3 +556,4 @@ renderCards(); rebuildDots();
 void syncAccountHistory();
 if (reduceMotion) layoutOrbit();
 else orbitFrame = requestAnimationFrame(layoutOrbit);
+window.addEventListener("resize", () => { if (reduceMotion) layoutOrbit(); });
