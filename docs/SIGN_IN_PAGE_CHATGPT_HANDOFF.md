@@ -23,6 +23,7 @@ The Render service already has the environment-variable names `SUPABASE_URL`, `S
 - Profile rows are keyed by `id`, referencing `auth.users(id)`.
 - Authenticated users have SELECT, INSERT, UPDATE, and DELETE grants on `public.profiles`.
 - Owner-only RLS policies exist for all four operations and bind `id` to `auth.uid()`.
+- The connected database inspection confirmed the grants and RLS policies, but did not expose the project's Data API enablement / exposed-schema dashboard setting. Before live profile testing, confirm the Data API is enabled and `public` is an exposed schema; this is separate from table grants and RLS.
 - `public.audit_jobs.owner_id` references `public.profiles(id)`.
 - No profile-creation trigger exists. The application creates/updates the signed-in user's profile through the authenticated profile endpoint; this avoids a privileged browser write.
 - No database migration is required for the current profile contract.
