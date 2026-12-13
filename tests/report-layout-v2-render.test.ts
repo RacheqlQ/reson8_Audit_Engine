@@ -3356,7 +3356,7 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
     const reviewedOutro = model.suggested.sections.find((section: any) => section.label === "Outro");
     expect(reviewedFinalChorus?.adjustment).toBeGreaterThan(0);
     expect(reviewedOutro?.adjustment).toBeLessThan(0);
-    expect(model.summary).toMatch(/editorial target/i);
+    expect(model.summary).toMatch(/role-aware editorial energy target/i);
     expect(model.summary).toMatch(/not measured/i);
     expect(model.summary).not.toContain("available..");
 
