@@ -136,7 +136,8 @@ describe("email account library API", () => {
     expect(auth).toContain('setMode("signin")');
     expect(intake).not.toContain('id="accountAccess"');
     expect(intake).not.toContain('id="accountForm"');
-    expect(intake).toContain('href="/login"');
+    expect(intake).not.toContain('href="/login"');
+    expect(intake).toContain("Bring the record into focus.");
     expect(login).toContain('id="accountAccess"');
     expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
     expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
