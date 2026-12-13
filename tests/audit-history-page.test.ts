@@ -75,6 +75,7 @@ describe("separate audit history page", () => {
     ]);
     const callback = await readFile(new URL("../public/auth-callback.html", import.meta.url), "utf8");
     expect(auth).toContain("redirect_to=");
+    expect(auth).toContain("https://reson8-audit-engine.onrender.com");
     expect(auth).toContain('redirectToCallback("resend")');
     expect(auth).toContain('redirectToCallback("recover")');
     expect(auth).toContain("auth-callback");
