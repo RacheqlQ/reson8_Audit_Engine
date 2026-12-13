@@ -80,7 +80,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const blocks = ensurePredictiveOutlookBlocks([]);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
     expect(blocks[0]?.value).toMatch(/UNSCORED|orientation only/i);
-    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \\/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:[\s\S]*RIGHTS \\/ DELIVERY GATE:/i);
+    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:[\s\S]*RIGHTS \/ DELIVERY GATE:/i);
     expect(blocks[1]?.provenance).toMatch(/fallback/i);
   });
 
