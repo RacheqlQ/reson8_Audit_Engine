@@ -52,8 +52,10 @@
   <div id="accountSignedOut">
     <div class="account-mode-switch"><button type="button" data-account-mode="signup" aria-pressed="true">Create account</button><button type="button" data-account-mode="signin" aria-pressed="false">Sign in</button></div>
     <form id="accountForm" class="account-form">
-      <label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-      <label for="accountPassword">Password</label><input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+      <label class="account-name-label" for="accountDisplayName">Display name</label><input class="account-name-input" id="accountDisplayName" type="text" autocomplete="name" maxlength="80" placeholder="Your name">
+      <label for="accountEmail">Email address</label><label for="accountPassword">Password</label>
+      <input id="accountEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+      <input id="accountPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
       <button class="primary-btn" id="accountSubmit" type="submit">Create account</button>
     </form>
     <button class="ghost-btn" id="accountResend" type="button" hidden>Resend confirmation email</button>
