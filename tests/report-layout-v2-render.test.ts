@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -225,6 +225,18 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       { label: "Outro", startSeconds: 56, endSeconds: 64, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Bridge", "Final Chorus", "Outro"]);
+  });
+
+  it("distinguishes human-reviewed, provisional and abstained section labels on Page 3", () => {
+    expect(buildArrangementSectionStatusLabel({
+      status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 0.3,
+    })).toBe("HUMAN REVIEWED");
+    expect(buildArrangementSectionStatusLabel({
+      status: "PROVISIONAL", confidence: 0.72,
+    })).toBe("PROVISIONAL · 72%");
+    expect(buildArrangementSectionStatusLabel({
+      status: "ABSTAINED", abstained: true, confidence: 0.25,
+    })).toBe("ROLE UNCLASSIFIED");
   });
 
   it("formats vocal interval labels with a stable mm:ss separator", () => {
