@@ -313,6 +313,7 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
 function recommendationsBlock(
   culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[],
   input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown },
+  marketEvidenceAvailable: boolean,
 ): string {
   const evidence = record(input.evidence);
   const assessment = record(input.assessment);
@@ -343,6 +344,9 @@ function recommendationsBlock(
   lines.push("A&R CREATIVE READ: " + (creativeIdentity
     ? creativeIdentity
     : "A track-specific creative proposition and artist story have not been supplied. A single recording is not enough to establish a repeatable artist identity; complete a human listening review and catalogue review first."));
+  lines.push(marketEvidenceAvailable
+    ? "COMMERCIAL EVIDENCE BOUNDARY: Market observations are reported separately. The recording-led recommendations below do not imply audience demand, playlist acceptance or forecast outcomes."
+    : "COMMERCIAL EVIDENCE BOUNDARY: Market telemetry was not supplied or did not meet observation requirements. The recommendations below are recording-led actions and conditional research hypotheses, not evidence of audience demand, territory performance, playlist traction or forecast outcomes.");
   if (sourceGenre) {
     lines.push("RECORDING LANE: Start with the source-returned " + sourceGenre + " recording descriptor. Keep adjacent-lane language as a listening hypothesis until the wider catalogue supports it.");
   } else {
@@ -473,7 +477,7 @@ export function buildPredictiveOutlookBlocks(input: {
     },
     {
       label: "A&R RECOMMENDATIONS",
-      value: recommendationsBlock(regionalReferences, input),
+      value: recommendationsBlock(regionalReferences, input, result.marketMomentum.some(item => item.status === "OBSERVED")),
       provenance: "PROPOSED ACTION PLAN · grounded in supplied assessment, source-returned identity and conditional research context",
     },
   ];
