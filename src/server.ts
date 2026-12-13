@@ -37,6 +37,14 @@ export interface AuditStore {
   saveListeningReview?(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   diagnoseAuditReportAccess?(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
   checkDatabaseReadiness?(): Promise<void>;
+  requestEmailLoginCode?(email: string): Promise<void>;
+  verifyEmailLoginCode?(email: string, token: string): Promise<{ accessToken: string; refreshToken: string; user: { id: string; email: string | null } }>;
+  getAuthenticatedUser?(accessToken: string): Promise<{ id: string; email: string | null } | null>;
+  refreshAuthenticatedSession?(refreshToken: string): Promise<{ accessToken: string; refreshToken: string; user: { id: string; email: string | null } } | null>;
+  listOwnedAudits?(ownerId: string): Promise<Array<Record<string, unknown>>>;
+  isAuditOwnedBy?(jobId: string, ownerId: string): Promise<boolean>;
+  claimAudit?(jobId: string, ownerId: string, accessToken: string): Promise<boolean>;
+  listOwnedAuditEvents?(jobId: string, ownerId: string): Promise<Array<Record<string, unknown>>>;
 }
 
 const PUBLIC_RATE_LIMIT = Number(process.env.PUBLIC_AUDIT_RATE_LIMIT_PER_HOUR ?? 30);
@@ -58,6 +66,38 @@ function allowPublicRequest(ip: string): boolean {
 
 async function servePublicFile(filename: string) {
   return readFile(new URL(`../public/${filename}`, import.meta.url));
+}
+
+type Reson8User = { id: string; email: string | null };
+type Reson8Session = { accessToken: string; refreshToken: string };
+function readReson8Session(request: { headers: { cookie?: string | string[] } }): Reson8Session | null {
+  const header = request.headers.cookie;
+  if (typeof header !== "string") return null;
+  const item = header.split(";").map(value => value.trim()).find(value => value.startsWith("reson8_session="));
+  if (!item) return null;
+  try {
+    const value = JSON.parse(Buffer.from(item.slice("reson8_session=".length), "base64url").toString("utf8")) as Record<string, unknown>;
+    return typeof value.accessToken === "string" && typeof value.refreshToken === "string"
+      ? { accessToken: value.accessToken, refreshToken: value.refreshToken } : null;
+  } catch { return null; }
+}
+function writeReson8Session(reply: { header(name: string, value: string): unknown }, session: Reson8Session): void {
+  const value = Buffer.from(JSON.stringify(session)).toString("base64url");
+  reply.header("set-cookie", `reson8_session=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`);
+}
+function clearReson8Session(reply: { header(name: string, value: string): unknown }): void {
+  reply.header("set-cookie", "reson8_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+}
+async function requestUser(store: AuditStore, request: { headers: { cookie?: string | string[] } }, reply: { header(name: string, value: string): unknown }): Promise<Reson8User | null> {
+  const session = readReson8Session(request);
+  if (!session || !store.getAuthenticatedUser) return null;
+  const user = await store.getAuthenticatedUser(session.accessToken);
+  if (user) return user;
+  if (!store.refreshAuthenticatedSession) { clearReson8Session(reply); return null; }
+  const refreshed = await store.refreshAuthenticatedSession(session.refreshToken);
+  if (!refreshed) { clearReson8Session(reply); return null; }
+  writeReson8Session(reply, refreshed);
+  return refreshed.user;
 }
 
 export function paymentsEnabled(value: string | undefined = process.env.PAYMENTS_ENABLED): boolean {
@@ -144,6 +184,68 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
     return reply.type("text/javascript; charset=utf-8").send(await servePublicFile("audit-history.js"));
   });
 
+  app.post<{ Body: { email?: string } }>("/v1/auth/request-code", async (request, reply) => {
+    const email = typeof request.body?.email === "string" ? request.body.email.trim().toLowerCase() : "";
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return reply.code(400).send({ error: "INVALID_EMAIL", message: "Enter a valid email address." });
+    if (!allowPublicRequest("auth:" + request.ip)) return reply.code(429).send({ error: "AUTH_RATE_LIMITED", message: "Too many sign-in attempts. Try again later." });
+    if (!store.requestEmailLoginCode) return reply.code(503).send({ error: "AUTH_UNAVAILABLE", message: "Account sign-in is not configured." });
+    try {
+      await store.requestEmailLoginCode(email);
+      return reply.header("cache-control", "no-store").send({ message: "If this address can receive a sign-in code, one has been sent." });
+    } catch (error) {
+      request.log.error({ err: error }, "email sign-in code request failed");
+      return reply.code(503).send({ error: "AUTH_EMAIL_UNAVAILABLE", message: "Email sign-in is temporarily unavailable. Check the account email provider configuration." });
+    }
+  });
+  app.post<{ Body: { email?: string; token?: string } }>("/v1/auth/verify-code", async (request, reply) => {
+    const email = typeof request.body?.email === "string" ? request.body.email.trim().toLowerCase() : "";
+    const token = typeof request.body?.token === "string" ? request.body.token.trim() : "";
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6,8}$/.test(token)) {
+      return reply.code(400).send({ error: "INVALID_SIGN_IN_CODE", message: "Enter the email address and the verification code." });
+    }
+    if (!store.verifyEmailLoginCode) return reply.code(503).send({ error: "AUTH_UNAVAILABLE", message: "Account sign-in is not configured." });
+    try {
+      const session = await store.verifyEmailLoginCode(email, token);
+      writeReson8Session(reply, session);
+      return reply.header("cache-control", "no-store").send({ user: session.user });
+    } catch {
+      return reply.code(401).send({ error: "INVALID_SIGN_IN_CODE", message: "The sign-in code is invalid or expired." });
+    }
+  });
+  app.get("/v1/auth/session", async (request, reply) => {
+    const user = await requestUser(store, request, reply);
+    if (!user) return reply.code(401).header("cache-control", "no-store").send({ error: "NOT_SIGNED_IN" });
+    return reply.header("cache-control", "no-store").send({ user });
+  });
+  app.post("/v1/auth/signout", async (_request, reply) => {
+    clearReson8Session(reply);
+    return reply.header("cache-control", "no-store").send({ status: "signed_out" });
+  });
+  app.get("/v1/audits/history", async (request, reply) => {
+    const user = await requestUser(store, request, reply);
+    if (!user) return reply.code(401).send({ error: "NOT_SIGNED_IN" });
+    if (!store.listOwnedAudits) return reply.code(503).send({ error: "AUDIT_LIBRARY_UNAVAILABLE" });
+    try { return reply.header("cache-control", "no-store").send({ audits: await store.listOwnedAudits(user.id) }); }
+    catch (error) { request.log.error({ err: error }, "private audit library lookup failed"); return reply.code(500).send({ error: "AUDIT_LIBRARY_FAILED" }); }
+  });
+  app.get<{ Params: { jobId: string } }>("/v1/audits/:jobId/history", async (request, reply) => {
+    const user = await requestUser(store, request, reply);
+    if (!user) return reply.code(401).send({ error: "NOT_SIGNED_IN" });
+    if (!store.listOwnedAuditEvents) return reply.code(503).send({ error: "AUDIT_HISTORY_UNAVAILABLE" });
+    try { return reply.header("cache-control", "no-store").send({ events: await store.listOwnedAuditEvents(request.params.jobId, user.id) }); }
+    catch { return reply.code(404).send({ error: "AUDIT_NOT_FOUND" }); }
+  });
+  app.post<{ Params: { jobId: string }; Body: { accessToken?: string }; Headers: { "x-reson8-report-token"?: string } }>("/v1/audits/:jobId/claim", async (request, reply) => {
+    const user = await requestUser(store, request, reply);
+    if (!user) return reply.code(401).send({ error: "NOT_SIGNED_IN" });
+    const accessToken = request.headers["x-reson8-report-token"] ?? request.body?.accessToken;
+    if (!accessToken || !store.claimAudit) return reply.code(404).send({ error: "AUDIT_NOT_FOUND" });
+    try {
+      const claimed = await store.claimAudit(request.params.jobId, user.id, accessToken);
+      return claimed ? reply.send({ status: "claimed" }) : reply.code(404).send({ error: "AUDIT_NOT_FOUND", message: "The key is invalid or this audit belongs to another account." });
+    } catch { return reply.code(404).send({ error: "AUDIT_NOT_FOUND" }); }
+  });
+
   app.post<{
     Body: { url?: string; urls?: string[] };
   }>("/v1/audits/catalog", async (request, reply) => {
@@ -156,7 +258,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = null;
+      const user = await requestUser(store, request, reply);\n      const ownerId = user?.id ?? null;
 
       const submittedUrls = Array.isArray(request.body?.urls)
         ? request.body.urls
@@ -436,7 +538,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
-      const ownerId = null;
+      const user = await requestUser(store, request, reply);\n      const ownerId = user?.id ?? null;
 
       const filename = request.headers["x-audio-filename"];
 
