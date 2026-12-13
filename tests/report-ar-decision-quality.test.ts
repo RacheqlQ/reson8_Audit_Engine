@@ -65,7 +65,7 @@ describe("A&R report decision quality", () => {
       aAndRPositioning: { primaryLane: "K-pop", adjacentLanes: ["K-pop", "R&B"] },
     };
     const chart = chartsForSection(input, "Promotion and campaign strategy")[0] as any;
-    expect(chart.rows[0]).toEqual({ label: "Primary research lane", value: "Pop" });
+    expect(chart.rows[0]).toEqual({ label: "Source-returned genre cue", value: "Pop" });
     expect(chart.rows.some((row: any) => row.value === "K-pop")).toBe(false);
     expect(chart.rows.some((row: any) => row.value === "R&B")).toBe(true);
   });
