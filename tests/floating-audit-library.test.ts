@@ -46,10 +46,11 @@ describe("floating audit library", () => {
   });
 
   it("shows a browser-observed activity timeline inside the opened audit record", async () => {
-    const [html, app, history] = await Promise.all([
+    const [html, app, history, intake] = await Promise.all([
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
       readFile(new URL("../public/app.js", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
     ]);
     expect(html).toContain('id="detailTimeline"');
     expect(html).toContain('id="detailTimelineNote"');
@@ -59,6 +60,8 @@ describe("floating audit library", () => {
     expect(history).toContain("historyEvents");
     expect(history).toContain("renderHistoryTimeline");
     expect(html).toContain("observed in this browser");
+    expect(html).toContain("audit-history.js?v=20261213-library-history-1");
+    expect(intake).toContain("app.js?v=20261213-library-history-1");
   });
 });
 
@@ -72,7 +75,7 @@ describe("brain-centred audit history", () => {
     expect(html).toContain('aria-label="Additional audit history"');
     expect(html).toContain("Audit History");
     expect(html.toLowerCase()).toContain("floating glass books");
-    expect(html).toContain("audit-history-orbit.css?v=20261213-library-3");
+    expect(html).toContain("audit-history-orbit.css?v=20261213-library-4");
     expect(html).toContain("library-books");
     expect(html).toContain("central Reson8 brain");
   });
