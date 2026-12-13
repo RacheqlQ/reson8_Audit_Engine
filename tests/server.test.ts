@@ -77,7 +77,7 @@ describe("anonymous capability API surface", () => {
     }), { status: 200 })) as typeof fetch;
     const getAuditReportPayload = vi.fn(async (_jobId: string, _tier: "sample" | "full", ownerId?: string) => {
       if (ownerId !== "11111111-1111-4111-8111-111111111111") throw new Error("Audit job not found");
-      return { report: { pdfBase64: Buffer.from("%PDF-").toString("base64") } };
+      return new Uint8Array([37, 80, 68, 70, 45]);
     });
     const app = buildServer({
       ...store,
