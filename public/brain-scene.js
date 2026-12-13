@@ -461,6 +461,37 @@
           ctx.restore();
         }
 
+        // Atomic electron orbits around the Reson8 nucleus.
+        function drawAtomicOrbit(radius, tiltX, tiltY, spin, phase, colorRgb, time, speed) {
+          ctx.save();
+          ctx.beginPath();
+          for (let i = 0; i <= 112; i++) {
+            const angle = (i / 112) * Math.PI * 2;
+            const point = proj(rot3D([Math.cos(angle), Math.sin(angle), 0], tiltX, tiltY, spin), radius);
+            if (i === 0) ctx.moveTo(point.sx, point.sy);
+            else ctx.lineTo(point.sx, point.sy);
+          }
+          ctx.strokeStyle = `rgba(${colorRgb}, 0.48)`;
+          ctx.lineWidth = 1.15;
+          ctx.stroke();
+
+          const electronAngle = phase + time * speed;
+          const electron = proj(rot3D([Math.cos(electronAngle), Math.sin(electronAngle), 0], tiltX, tiltY, spin), radius);
+          const glow = ctx.createRadialGradient(electron.sx, electron.sy, 0, electron.sx, electron.sy, 13);
+          glow.addColorStop(0, '#ffffff');
+          glow.addColorStop(0.24, `rgba(${colorRgb}, 0.98)`);
+          glow.addColorStop(1, `rgba(${colorRgb}, 0)`);
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(electron.sx, electron.sy, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(electron.sx, electron.sy, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
         let startTs = null;
         function renderCore(ts) {
           if (startTs === null) startTs = ts;
@@ -488,6 +519,11 @@
           drawAstrolabeRing(160, -0.82, 0.55, -time * 0.44, '217,255,79', 64, 8);
           drawAstrolabeRing(202, 0.42, -0.78, time * 0.22, '230,199,122', 80, 10);
           drawAstrolabeRing(140, 0.25, 0.95, -time * 0.52, '101,168,255', 60, 12);
+
+          // Three orbital planes and orbiting electrons frame the central atom.
+          drawAtomicOrbit(92, 1.02, 0.18, time * 0.16, 0.2, '94,216,192', time, 1.12);
+          drawAtomicOrbit(100, -0.72, 0.48, -time * 0.21, 2.1, '217,255,79', time, -0.94);
+          drawAtomicOrbit(108, 0.34, -0.92, time * 0.13, 4.25, '230,199,122', time, 0.78);
 
           // 3. Equatorial Sonic DNA Harmonic Waveform Ring
           ctx.beginPath();
@@ -565,6 +601,29 @@
               ctx.arc(p.sx, p.sy, nr * 2.2, 0, Math.PI * 2);
               ctx.fill();
             });
+
+          // Atomic nucleus: a luminous central cluster with distinct proton/neutron facets.
+          const nucleusPulse = 1 + 0.1 * Math.sin(time * 3.1);
+          const nucleusGlow = ctx.createRadialGradient(cx - 4, cy - 5, 1, cx, cy, 25 * nucleusPulse);
+          nucleusGlow.addColorStop(0, 'rgba(255,255,255,1)');
+          nucleusGlow.addColorStop(0.28, 'rgba(217,255,79,0.98)');
+          nucleusGlow.addColorStop(0.62, 'rgba(94,216,192,0.82)');
+          nucleusGlow.addColorStop(1, 'rgba(94,216,192,0)');
+          ctx.fillStyle = nucleusGlow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 25 * nucleusPulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          const nucleusParticles = [
+            [-7, -3, '#fff4bf'], [5, -7, '#8df0dc'], [8, 4, '#f4d17f'],
+            [-3, 8, '#b9fff0'], [-9, 6, '#e9f7ff'], [2, 1, '#ffffff'],
+          ];
+          nucleusParticles.forEach(([dx, dy, color]) => {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(cx + dx * nucleusPulse, cy + dy * nucleusPulse, 3.4, 0, Math.PI * 2);
+            ctx.fill();
+          });
 
           ctx.restore();
           requestAnimationFrame(renderCore);
