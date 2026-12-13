@@ -67,6 +67,7 @@ describe("UI effect delivery", () => {
     expect(effects).toContain('new win.IntersectionObserver');
     expect(appScript).toContain('"reson8:audit-submitted"');
     expect(appScript).toContain('"reson8:audit-status"');
+    expect(appScript.indexOf("const submittedAt=new Date().toISOString()")).toBeLessThan(appScript.indexOf("currentAuditPayload={jobId:payload.jobId,status:\"queued\""));
     expect(history).toContain('document.addEventListener("reson8:audit-submitted"');
     expect(history).toContain('document.addEventListener("reson8:audit-status"');
     expect(appScript).toContain('const AUDIT_HISTORY_STORAGE_KEY = "reson8.audit-history.v1"');
