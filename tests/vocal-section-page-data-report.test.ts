@@ -39,7 +39,7 @@ describe("canonical arrangement section labels", () => {
     ]);
     expect(sections.filter(section => section.label === "Final Chorus")).toHaveLength(1);
     expect(sections.map(section => section.label)).toEqual([
-      "Intro", "Chorus", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+      "Intro", "Chorus 1", "Chorus 2", "Bridge", "Final Chorus", "Outro",
     ]);
   });
 });
