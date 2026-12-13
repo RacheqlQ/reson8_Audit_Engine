@@ -2229,7 +2229,8 @@ export function mergedVocalArrangementSource(input:AuditReportInput):Record<stri
  const audio=rec(input.sonicDna),persisted=rec(audio.vocalArrangementAnalysis),page=rec(input.vocalAndSectionPageData);
  const suppliedReview=rec(page.humanArrangementReview);
  const legacy=rec(audio.vocalFeatures);
- const review=Object.keys(suppliedReview).length?suppliedReview:null;
+ const review=Object.keys(suppliedReview).length&&String(suppliedReview.auditId??"")===input.auditId
+  ?suppliedReview:null;
  return {...legacy,...persisted,...rec(persisted.vocalAndSectionPageData),...page,
   ...(review?{humanArrangementReview:review}:{})};
 }
