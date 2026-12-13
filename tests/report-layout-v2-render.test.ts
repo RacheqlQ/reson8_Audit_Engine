@@ -2,7 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -259,6 +259,56 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       ["T1", 8, "Intro", "Verse 1"],
       ["T2", 42, "Verse 1", "Chorus 1"],
     ]);
+  });
+});
+
+describe("Page 3 canonical arrangement evidence", () => {
+  const uploadedMaster = {
+    evidence: { masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" } },
+    sonicDna: { provenance: "uploaded_audio_master", durationSeconds: 64 },
+  } as any;
+
+  it("keeps low-confidence role hypotheses neutral in Page 3 and the Page 7 arrangement summary", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Chorus", displayLabel: "Chorus", startSeconds: 12, endSeconds: 32,
+            ...testSectionEvidence, confidence: 0.42, status: "ABSTAINED", abstained: true },
+          { label: "Verse", startSeconds: 32, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const page3 = buildPage3ArrangementEvidence(input).sections.map(section => section.label);
+    const page7 = buildArrangementGuidanceSummary(input);
+    expect(page3).toEqual(["Intro", "Section 2", "Verse 1"]);
+    expect(page7).toContain("Intro, Section 2, Verse 1");
+    expect(page7).not.toContain("Chorus");
+  });
+
+  it("keeps annotated repeated chorus occurrences distinct and chronologically numbered on Page 3", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Verse", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Chorus", startSeconds: 12, endSeconds: 24, repeat_group: "chorus", repeat_index: 1, ...testSectionEvidence },
+          { label: "Chorus", startSeconds: 24, endSeconds: 36, repeat_group: "chorus", repeat_index: 2, ...testSectionEvidence },
+          { label: "Bridge", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
+          { label: "Final Chorus", startSeconds: 48, endSeconds: 60, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 60, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => section.label)).toEqual([
+      "Verse 1", "Chorus 1", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+    ]);
+    expect(sections).toHaveLength(6);
+    expect(buildArrangementGuidanceSummary(input)).toContain("Verse 1, Chorus 1, Chorus 2, Bridge, Final Chorus, Outro");
   });
 });
 
