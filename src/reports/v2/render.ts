@@ -402,6 +402,26 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
    }
   }else merged.push({...item,...(boundaryConflict?{boundaryConflict:true,boundaryReviewRequired:true}:{}),index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
+ // A machine Pre-Chorus must hand directly into a Chorus. Human-reviewed
+ // annotations retain authority and are not rewritten by this structural guard.
+ for(let index=0;index<merged.length;index++){
+  const item=merged[index]!;
+  const humanReviewed=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  if(/^pre[ -]?chorus$/i.test(String(item.label??""))&&!humanReviewed){
+   const nextLabel=String(merged[index+1]?.label??"");
+   if(!/^Chorus(?:\\s+\\d+)?$/i.test(nextLabel)&&!/^Final Chorus$/i.test(nextLabel)){
+    const neutralLabel="Section "+(index+1);
+    item.label=neutralLabel;
+    item.displayLabel=neutralLabel;
+    item.status="ABSTAINED";
+    item.abstained=true;
+    item.provisional=true;
+    item.confidence=0.25;
+    item.ruleFired="PRE_CHORUS_HANDOFF_NOT_CONFIRMED";
+    item.reason="A Pre-Chorus label requires a direct hand-off into a Chorus; this sequence does not support that role.";
+   }
+  }
+ }
  // "Final Chorus" is a singular terminal designation. Assessment prose or
  // upstream classifiers can occasionally repeat it on earlier refrain-like
  // sections; preserve the last occurrence and demote earlier ones to numbered
@@ -418,8 +438,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   if(item.label==="Final Chorus"&&!humanReviewedFinal&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus))
    item.label="Chorus";
  }
- // Rebuild Verse occurrences from chronological order; retain the
- // source's Chorus numbering because only verse numbering is being repaired.
+ // Rebuild Verse and repeated Chorus occurrences from chronological order.
  const canonical=renumberArrangementSectionLabels(merged);
  // Preserve all measured structural intervals, including short fills and turnarounds.
  return canonical.map((item,index)=>({...item,index:index+1}));
