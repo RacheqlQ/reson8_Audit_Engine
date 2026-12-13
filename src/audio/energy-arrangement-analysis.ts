@@ -63,7 +63,7 @@ export interface EnergyArrangementResult {
   };
   contourPoints: Array<{ timeSeconds: number; normalizedEnergy: number; sectionId: string; displayLabel: string }>;
   /** Internal library provenance: SALAMI is a validation corpus, never a direct label source for another recording. */
-  referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false; roleLabelsInfluenced: false };
+  referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false; roleLabelsInfluenced: false; boundariesInfluenced: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
 const MIN_SECTION_SECONDS = 12;
@@ -350,11 +350,9 @@ export function analyzeEnergyFirstArrangement(
     const fluxScale = Math.max(1e-6, fluxP95);
     const measuredNovelty = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
       .24 * clamp(Math.abs(afterLow - beforeLow) / .25) + .28 * clamp(localFlux / fluxScale);
-    // Reference section boundaries can reinforce a real acoustic transition, but
-    // cannot create one: the measured novelty score remains the candidate gate.
-    const normalizedTime = windows[index]!.startSeconds / duration;
-    const boundaryAffinity = referenceBoundaryAffinity(normalizedTime, refs);
-    novelty[index] = measuredNovelty * (1 + referenceBoundaryBoost * boundaryAffinity);
+    // Boundary novelty is measured from this recording only. Reference
+    // arrangements cannot move or reinforce another recording's section cuts.
+    novelty[index] = measuredNovelty;
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
   const threshold = Math.max(novMedian + 2.2 * novMad, quantile(novelty, .90));
@@ -482,5 +480,5 @@ export function analyzeEnergyFirstArrangement(
   return { status: "INFERRED_PROVISIONAL",
     provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: Number(duration.toFixed(2)),
     dynamicRangeDb, sections, transitions, vocalSummary, contourPoints,
-    referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false } };
+    referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false, boundariesInfluenced: false } };
 }
