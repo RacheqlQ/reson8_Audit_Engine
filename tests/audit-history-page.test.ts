@@ -83,6 +83,7 @@ describe("separate audit history page", () => {
     const intake = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
     expect(intake).toContain('id="accountResend"');
     expect(intake).toContain('id="accountRecovery"');
+    expect(intake).toContain('/styles.css?v=20261213-2');
     expect(auth).toContain('accountFetch("/v1/account/claim"');
     expect(auth).toContain('redirectToCallback("resend")');
     expect(auth).toContain('redirectToCallback("recover")');
