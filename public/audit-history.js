@@ -250,7 +250,10 @@ async function openIssuedReport(tier) {
       if (!/^[0-9a-f]{64}$/.test(key)) throw new Error("Enter the 64-character private audit key issued when this audit was submitted.");
       headers["x-reson8-report-token"] = key;
     }
-    const response = await fetch("/v1/audits/" + encodeURIComponent(record.id) + "/reports/" + tier, {
+    const reportPath = record.accountOwned
+      ? "/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier
+      : "/v1/audits/" + encodeURIComponent(record.id) + "/reports/" + tier;
+    const response = await fetch(reportPath, {
       method: "GET",
       headers,
       cache: "no-store",
