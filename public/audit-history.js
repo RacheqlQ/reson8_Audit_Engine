@@ -356,6 +356,7 @@ function layoutOrbit() {
   const books = els.books ? Array.from(els.books.querySelectorAll(".library-volume")) : [];
   const count = books.length;
   if (count) {
+    const compactViewport = window.matchMedia?.("(max-width: 560px)")?.matches ?? false;
     currentAngle = reduceMotion ? targetAngle : currentAngle + (targetAngle - currentAngle) * 0.14;
     const step = (Math.PI * 2) / count;
     const stageWidth = els.stage?.clientWidth || 1048;
@@ -377,7 +378,6 @@ function layoutOrbit() {
       book.style.zIndex = String(zIndex);
       const isActive = i === activeIndex && depth > 0.75;
       book.classList.toggle("is-active", isActive);
-      const compactViewport = window.matchMedia?.("(max-width: 560px)")?.matches ?? false;
       if (compactViewport) {
         book.style.pointerEvents = isActive ? "auto" : "none";
         book.tabIndex = isActive ? 0 : -1;
