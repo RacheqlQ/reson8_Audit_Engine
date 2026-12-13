@@ -79,6 +79,7 @@ export interface SupabaseAuditStore {
   markCompleted(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   markFailed(jobId: string, claimToken: string, message: string, signal?: AbortSignal, errorCode?: AuditFailureCode): Promise<void>;
   recordProviderAttempt(jobId: string, attempt: ProviderAttemptDiagnostic): Promise<void>;
+  listAccountAudits(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
     jobId: string;
     status: "queued" | "processing" | "completed" | "failed";
@@ -892,6 +893,48 @@ export function createSupabaseAuditStore(
         }
       }
       return { reason: "storage_object_missing", normalized };
+    },
+    async listAccountAudits(ownerId) {
+      const { data: jobs, error: jobsError } = await admin.from("audit_jobs")
+        .select("id,status,source_type,original_filename,created_at,completed_at,catalog_metadata")
+        .eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(100);
+      if (jobsError) throw new Error("Unable to read account audit history");
+      const ids = (jobs ?? []).map((job) => job.id as string);
+      const reportsByJob = new Map<string, { sample?: number; full?: number }>();
+      if (ids.length) {
+        const { data: reports, error: reportsError } = await admin.from("audit_reports")
+          .select("audit_job_id,tier,version,access_status")
+          .in("audit_job_id", ids).eq("access_status", "available")
+          .order("version", { ascending: false });
+        if (reportsError) throw new Error("Unable to read account report availability");
+        for (const report of reports ?? []) {
+          const current = reportsByJob.get(report.audit_job_id) ?? {};
+          if (report.tier === "sample" && current.sample === undefined) current.sample = report.version;
+          if (report.tier === "full" && current.full === undefined) current.full = report.version;
+          reportsByJob.set(report.audit_job_id, current);
+        }
+      }
+      return (jobs ?? []).map((job) => {
+        const metadata = job.catalog_metadata && typeof job.catalog_metadata === "object"
+          ? job.catalog_metadata as Record<string, unknown> : {};
+        const artist = typeof metadata.artist === "string" ? metadata.artist
+          : typeof metadata.artistName === "string" ? metadata.artistName : null;
+        const title = typeof metadata.title === "string" ? metadata.title
+          : typeof metadata.trackTitle === "string" ? metadata.trackTitle : null;
+        const reports = reportsByJob.get(job.id) ?? {};
+        return {
+          jobId: job.id as string,
+          status: String(job.status ?? "queued"),
+          sourceType: typeof job.source_type === "string" ? job.source_type : null,
+          filename: typeof job.original_filename === "string" ? job.original_filename : null,
+          submittedAt: String(job.created_at),
+          completedAt: typeof job.completed_at === "string" ? job.completed_at : null,
+          sample: { available: reports.sample !== undefined, ...(reports.sample !== undefined ? { version: reports.sample } : {}) },
+          full: { available: reports.full !== undefined, ...(reports.full !== undefined ? { version: reports.full } : {}) },
+          displayName: title,
+          artistName: artist,
+        };
+      });
     },
     async getAuditStatus(jobId) {
       const statusStartedAt = Date.now();
