@@ -52,6 +52,14 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.value).not.toContain("K-pop");
   });
 
+  it("keeps Page 4 to the regional map and detailed recommendations when telemetry panels have no data", () => {
+    const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
+    expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
+    expect(blocks[0]?.value).toMatch(/geographic orientation only|no territory-specific fit/i);
+    expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
+    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\\s\\S]*PRESS KIT \\/ EPK:[\\s\\S]*VISUAL CAMPAIGN:[\\s\\S]*RELEASE ROLL-OUT:/i);
+  });
+
   it("provides concrete A&R workstreams rather than generic empty forecast panels", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     const recommendations = blocks[1]?.value ?? "";
