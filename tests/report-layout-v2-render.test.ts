@@ -3375,6 +3375,19 @@ describe("Phillo human-reviewed arrangement ending and Page 8 editorial contour"
 
 
 describe("Phillo page-by-page evidence and execution corrections", () => {
+  it("builds Page 3 from the human-reviewed terminal sequence while retaining neutral earlier boundaries", () => {
+    const { sections, transitions } = reportV2Render.buildPage3ArrangementEvidence(philloAuditInput);
+    expect(sections.slice(-2).map(section => section.label)).toEqual(["Final Chorus", "Outro"]);
+    expect(sections.slice(0, -2).filter(section => /^Section \\d+$/i.test(String(section.label))).length).toBeGreaterThanOrEqual(20);
+    expect(transitions).toHaveLength(sections.length - 1);
+    expect(transitions.at(-1)).toMatchObject({
+      fromLabel: "Final Chorus",
+      toLabel: "Outro",
+      status: "HUMAN_REVIEWED",
+      ruleFired: "USER_LISTENING_REVIEW",
+    });
+  });
+
   it("does not overstate Apple Music and ID3 identity matching on the cover", () => {
     const input = structuredClone(philloAuditInput) as any;
     input.assessment.releaseStrategy = {
