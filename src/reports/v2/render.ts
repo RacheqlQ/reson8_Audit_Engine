@@ -1721,7 +1721,11 @@ export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  const resolution=rec(canonical.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
  const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
- const tuningLimitation=hasMultipleTuningWindows(audio)?["More than one tuning window was detected; a single tuning reference is not confirmed."]:[];
+ // Tuning-offset window count is not a key-confidence test. Never append a
+ // tuning-window warning to a key that the canonical tonal resolver confirmed.
+ const tuningLimitation=resolution.status!=="CONFIRMED"&&hasMultipleTuningWindows(audio)
+  ?["The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established. Song-key confirmation is assessed separately."]
+  :[];
  if(resolution.status==="CONFIRMED"&&confirmedLabel){
   const disagreement=harmonic.independentEstimatorDisagrees===true;
   return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
