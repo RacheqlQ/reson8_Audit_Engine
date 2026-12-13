@@ -1,3 +1,5 @@
+export const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_zTvdkcKbxBGJ_DH4pL6BgQ_4NS_iIMi";
+
 export interface SupabaseAuthenticatedUser { id: string; email?: string; }
 
 export interface SupabaseAuthConfig {
@@ -9,7 +11,7 @@ export async function resolveSupabaseUser(
   accessToken: string,
   config: SupabaseAuthConfig = {
     url: process.env.SUPABASE_URL,
-    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY,
+    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY,
   },
   fetcher: typeof fetch = fetch,
 ): Promise<SupabaseAuthenticatedUser | null> {
