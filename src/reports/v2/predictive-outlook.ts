@@ -345,8 +345,8 @@ function recommendationsBlock(
     ? creativeIdentity
     : "A track-specific creative proposition and artist story have not been supplied. A single recording is not enough to establish a repeatable artist identity; complete a human listening review and catalogue review first."));
   lines.push(marketEvidenceAvailable
-    ? "COMMERCIAL EVIDENCE BOUNDARY: Market observations are reported separately. The recording-led recommendations below do not imply audience demand, playlist acceptance or forecast outcomes."
-    : "COMMERCIAL EVIDENCE BOUNDARY: Market telemetry was not supplied or did not meet observation requirements. The recommendations below are recording-led actions and conditional research hypotheses, not evidence of audience demand, territory performance, playlist traction or forecast outcomes.");
+    ? "COMMERCIAL EVIDENCE BOUNDARY: Commercial observations are reported separately. The recording-led recommendations below do not imply audience demand, playlist acceptance or forecast outcomes."
+    : "COMMERCIAL EVIDENCE BOUNDARY: Commercial audience and territory-performance data were not supplied or did not meet observation requirements. The recommendations below are recording-led actions and conditional research hypotheses, not evidence of audience demand, territory performance, playlist traction or forecast outcomes.");
   if (sourceGenre) {
     lines.push("RECORDING LANE: Start with the source-returned " + sourceGenre + " recording descriptor. Keep adjacent-lane language as a listening hypothesis until the wider catalogue supports it.");
   } else {
