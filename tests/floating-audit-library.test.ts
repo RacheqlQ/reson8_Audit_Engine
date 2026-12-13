@@ -143,6 +143,9 @@ describe("orbital audit history", () => {
     expect(script).toContain("OVERFLOW_COUNT");
     expect(script).toContain("escapeHtml");
     expect(script).not.toContain("reportAccessToken");
+    expect(html).toContain('id="cosmicCanvas"');
+    expect(scene).toContain("Deep field twinkling stars");
+    expect(scene).toContain("Falling asteroids & comets");
     expect(scene.length).toBeGreaterThan(1000);
   });
 });
