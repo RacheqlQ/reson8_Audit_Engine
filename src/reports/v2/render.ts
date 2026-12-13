@@ -282,7 +282,7 @@ function normalizeArrangementLabel(value:string,index=0):string{
  return label.replace(/^final chorus$/i,"Final Chorus");
 }
 function isRecognizedArrangementLabel(label:string):boolean{
- return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|chorus(?:\s+\d+)?|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|solo|breakdown|drop|outro|ending|coda)$/i.test(label.trim());
+ return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|pre[ -]?hook|chorus(?:\s+\d+)?|post[ -]?(?:chorus|hook)|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|ostinato|solo|breakdown|build|drop|break|outro|ending|closing|coda|unclassified)$/i.test(label.trim());
 }
 function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>):boolean{
  if(sections.length<2)return false;
@@ -352,10 +352,15 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   const rawLabel=str(item.label,""),displayLabel=str(item.displayLabel,"");
   const genericLabel=!rawLabel||/^section(?:\s+\d+)?$/i.test(rawLabel)||/^unknown(?:\s+\d+)?$/i.test(rawLabel);
   const label=normalizeArrangementLabel(genericLabel?(displayLabel||rawLabel):rawLabel,merged.length),previous=merged[merged.length-1];
-  const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
-  // Source section estimates can overlap. Clip the later block to the prior
-  // block's end and discard any interval that no longer has positive length.
+  const start=Math.max(0,Number(item.startSeconds)),end=Number(item.endSeconds);
+  // Preserve source timestamps. The annotation contract requires overlaps to be
+  // visible as review conflicts, never silently clipped into false precision.
   if(end<=start)continue;
+  const boundaryConflict=Boolean(previous&&start<Number(previous.endSeconds)-0.001);
+  if(boundaryConflict){
+   previous.boundaryConflict=true;
+   previous.boundaryReviewRequired=true;
+  }
   const previousIsVerse=previous&&/^Verse(?:\s+\d+)?$/i.test(String(previous.label??""));
   const currentIsVerse=/^Verse(?:\s+\d+)?$/i.test(label);
   const previousRepeatIndex = previous?.repeatIndex ?? previous?.repeat_index;
@@ -371,7 +376,7 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
     previous.mergedSubsectionCount=(finite(previous.mergedSubsectionCount)?Number(previous.mergedSubsectionCount):1)+1;
     previous.reason="Adjacent verse-like blocks were merged into one continuous verse; confirm the boundary by listening.";
    }
-  }else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
+  }else merged.push({...item,...(boundaryConflict?{boundaryConflict:true,boundaryReviewRequired:true}:{}),index:merged.length+1,startSeconds:start,endSeconds:end,label});
  }
  // "Final Chorus" is a singular terminal designation. Assessment prose or
  // upstream classifiers can occasionally repeat it on earlier refrain-like
@@ -3327,7 +3332,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const topColor=rgb(Math.min(1,color.red+.20),Math.min(1,color.green+.20),Math.min(1,color.blue+.20));
    const sideColor=rgb(color.red*.48,color.green*.48,color.blue*.48);
    page.drawRectangle({x:bx+1,y:sectionY-1,width:segmentWidth,height:segmentHeight,color:C.charcoal,opacity:.13});
-   page.drawRectangle({x:bx,y:sectionY,width:segmentWidth,height:segmentHeight,color,opacity:.88,borderColor:C.white,borderWidth:.35});
+   page.drawRectangle({x:bx,y:sectionY,width:segmentWidth,height:segmentHeight,color,opacity:.88,borderColor:section.boundaryConflict?C.amber:C.white,borderWidth:section.boundaryConflict?1.2:.35});
    page.drawSvgPath("M "+bx+" "+(sectionY+segmentHeight)+" L "+(bx+depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" Z",{color:topColor,opacity:.92});
    page.drawSvgPath("M "+(bx+segmentWidth-depth)+" "+sectionY+" L "+(bx+segmentWidth)+" "+(sectionY-depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" Z",{color:sideColor,opacity:.88});
    page.drawLine({start:{x:bx+2,y:sectionY+segmentHeight-1},end:{x:bx+segmentWidth-2,y:sectionY+segmentHeight-1},color:C.white,thickness:.45,opacity:.65});
@@ -3427,7 +3432,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const confidence=humanReviewed?"HUMAN REVIEWED":finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
   const similarity=finite(section.similarityScore)?Math.round(Math.max(0,Math.min(1,Number(section.similarityScore)))*100):null;
-  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%");
+  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%")+(section.boundaryReviewRequired?" · BOUNDARY CHECK":"");
   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
