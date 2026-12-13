@@ -75,6 +75,38 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toMatch(/breakout probability:\s*\d|guaranteed placement|confirmed audience/i);
   });
 
+  it("keeps track-specific A&R recommendations actionable without market telemetry", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Alternative R&B", releaseDate: "" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreClassification: { primaryGenre: "Alternative R&B" } },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        creativeIdentity: "A restrained, nocturnal vocal-led recording with a gradual emotional build.",
+        strengths: ["The restrained opening leaves clear space for the lead vocal and establishes an intimate first impression."],
+        risks: ["The central refrain needs a human memorability check before it becomes the lead campaign excerpt."],
+        promotionPlan: {
+          playlistCategories: ["Alternative R&B discovery"],
+          pitchingAngles: ["Lead with the contrast between the intimate opening and the wider refrain."],
+          contentIdeas: ["Create a performance-led excerpt that preserves the opening-to-refrain contrast."],
+        },
+      },
+      marketObservations: [],
+    };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    const recommendations = blocks.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("restrained, nocturnal vocal-led recording");
+    expect(recommendations).toContain("restrained opening leaves clear space");
+    expect(recommendations).toContain("central refrain needs a human memorability check");
+    expect(recommendations).toContain("Alternative R&B discovery");
+    expect(recommendations).toContain("PRESS KIT / EPK:");
+    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).toContain("RELEASE ROLL-OUT:");
+    expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
+    expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:[^\\n]*market telemetry was not supplied/i);
+    expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
+  });
+
   it("supplies non-empty evidence-aware Page 4 blocks when an upstream adapter omits them", async () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const blocks = ensurePredictiveOutlookBlocks([]);
