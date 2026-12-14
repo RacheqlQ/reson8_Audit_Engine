@@ -1,15 +1,17 @@
 // Reson8 Mastersource intake — attached 3D Venus–Earth 8:13 orbital mesh.
 // Visual layer only; public/app.js remains responsible for validation and audit submission.
 (function () {
-      const canvas = document.getElementById('wave-canvas');
-      const ctx = canvas.getContext('2d');
-      const dropzone = document.getElementById('dropzone');
+      const canvas = document.getElementById('wave-canvas') || document.getElementById('soundCore');
+      const dropzone = document.getElementById('dropzone') || document.getElementById('observatoryCard');
+      const ctx = canvas && canvas.getContext('2d');
       const fileInput = document.getElementById('audioFile');
-      const dropTitle = dropzone.querySelector('.drop-copy strong');
-      const dropSub = dropzone.querySelector('.drop-copy span');
+      const dropTitle = dropzone && dropzone.querySelector('.drop-copy strong');
+      const dropSub = dropzone && dropzone.querySelector('.drop-copy span');
       const loadedBadge = document.getElementById('loaded-badge');
 
-      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!canvas || !dropzone || !ctx) return;
+
+      let prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       // Sacred Geometry & Earth–Venus 8:13 Orbital Constants
       const PHI = (1 + Math.sqrt(5)) / 2; // 1.6180339887
@@ -27,7 +29,7 @@
       let R_EARTH_Y = 1.08;
       let R_VENUS_X = R_EARTH_X / PHI;
       let R_VENUS_Y = R_EARTH_Y / PHI;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let dpr = 1;
 
       function updateDimensions() {
         const rect = dropzone.getBoundingClientRect();
@@ -35,8 +37,12 @@
           W = rect.width;
           H = rect.height;
         }
-        canvas.width = W * dpr;
-        canvas.height = H * dpr;
+        // Re-read DPR after orientation/zoom/display changes (not just at first load).
+        // A modest mobile cap avoids oversized backing stores on iPhone and Android GPUs.
+        const mobileViewport = window.matchMedia && window.matchMedia('(max-width: 700px)').matches;
+        dpr = Math.min(window.devicePixelRatio || 1, mobileViewport ? 1.5 : 2);
+        canvas.width = Math.max(1, Math.round(W * dpr));
+        canvas.height = Math.max(1, Math.round(H * dpr));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const aspect = W / Math.max(1, H);
@@ -48,17 +54,21 @@
         R_VENUS_Y = R_EARTH_Y / PHI;
       }
 
+      let resizeObserver = null;
+      function handleResize() {
+        updateDimensions();
+        if (prefersReducedMotion) renderFrame(simTime);
+      }
       updateDimensions();
       if (window.ResizeObserver) {
-        new ResizeObserver(() => {
-          updateDimensions();
-          if (prefersReducedMotion) renderFrame(simTime);
-        }).observe(dropzone);
+        resizeObserver = new ResizeObserver(handleResize);
+        resizeObserver.observe(dropzone);
       } else {
-        window.addEventListener('resize', () => {
-          updateDimensions();
-          if (prefersReducedMotion) renderFrame(simTime);
-        });
+        window.addEventListener('resize', handleResize, { passive: true });
+      }
+      // visualViewport catches iOS Safari viewport changes and mobile browser chrome shifts.
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', handleResize, { passive: true });
       }
 
       // Starlight mesh cells (born, glowing, and dying out inside the 3D wave mesh)
@@ -578,7 +588,14 @@
         }
       }
 
+      let animationFrame = 0;
+      let pageVisible = !document.hidden;
+      let cardVisible = true;
+      const motionPreference = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
       function animate(now) {
+        animationFrame = 0;
+        if (prefersReducedMotion || !pageVisible || !cardVisible) return;
         if (lastTimestamp === null) lastTimestamp = now;
         const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
         lastTimestamp = now;
@@ -587,15 +604,59 @@
         updateStarCells(dt * speed);
         updateMeteors(dt * speed);
         renderFrame(simTime);
-        requestAnimationFrame(animate);
+        animationFrame = requestAnimationFrame(animate);
       }
 
-      if (prefersReducedMotion) {
-        renderFrame(12.5);
-      } else {
-        requestAnimationFrame(animate);
+      function startAnimation() {
+        if (prefersReducedMotion) {
+          renderFrame(simTime);
+          return;
+        }
+        if (pageVisible && cardVisible && !animationFrame) {
+          lastTimestamp = null;
+          animationFrame = requestAnimationFrame(animate);
+        }
+      }
+      function stopAnimation() {
+        if (animationFrame) cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
+        lastTimestamp = null;
       }
 
+      if (window.IntersectionObserver) {
+        const visibilityObserver = new IntersectionObserver((entries) => {
+          cardVisible = entries.some((entry) => entry.isIntersecting);
+          if (cardVisible) startAnimation(); else stopAnimation();
+        }, { threshold: 0.01 });
+        visibilityObserver.observe(dropzone);
+      }
+      document.addEventListener('visibilitychange', () => {
+        pageVisible = !document.hidden;
+        if (pageVisible) startAnimation(); else stopAnimation();
+      });
+      if (motionPreference && motionPreference.addEventListener) {
+        motionPreference.addEventListener('change', (event) => {
+          prefersReducedMotion = event.matches;
+          stopAnimation();
+          startAnimation();
+        });
+      } else if (motionPreference && motionPreference.addListener) {
+        motionPreference.addListener((event) => {
+          prefersReducedMotion = event.matches;
+          stopAnimation();
+          startAnimation();
+        });
+      }
+      window.addEventListener('pagehide', stopAnimation, { once: true });
+      window.addEventListener('pageshow', () => {
+        pageVisible = !document.hidden;
+        startAnimation();
+      });
+
+      startAnimation();
+
+      // Intake-only upload interactions; the same renderer also powers the sign-in observatory.
+      if (fileInput && dropTitle && dropSub && loadedBadge) {
       // Dropzone Interaction
       dropzone.addEventListener('keydown', (event) => {
         if (event.target === dropzone && (event.key === 'Enter' || event.key === ' ')) {
@@ -654,5 +715,6 @@
             loadedBadge.textContent = '';
           }
         }).observe(filePanel, { attributes: true, attributeFilter: ['class'] });
+      }
       }
     })();
