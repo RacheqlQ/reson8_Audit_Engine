@@ -17,8 +17,8 @@ const NarrativeSchema = z.object({
   assessmentVersion: z.string().min(1),
   executiveSummary: z.string().min(120),
   creativeIdentity: z.string().min(100),
-  strengths: z.array(z.string().min(20)).min(3).max(12),
-  risks: z.array(z.string().min(20)).min(2).max(12),
+  strengths: z.array(z.string().min(20)).max(10),
+  risks: z.array(z.string().min(20)).max(10),
 });
 const PositioningSchema = z.object({
   aAndRPositioning: z.object({
@@ -1936,7 +1936,7 @@ export class GroqClient implements GroqAssessmentClient {
       ? A_AND_R_DEVELOPMENT_CONTEXT
       : A_AND_R_DEVELOPMENT_SUMMARY;
     const tasks=[
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return exactly 3 strengths and 2 risks, one concise sentence each, with no preamble or repeated points.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return up to 10 distinct strengths and up to 10 distinct risks, one concise sentence each, only where directly supported by the supplied recording analysis, artist context or cited records. Return fewer whenever evidence supports fewer; return an empty array when none are defensible. Do not pad, duplicate, speculate, or treat missing commercial telemetry as a recording risk. Do not use a fixed target count.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
