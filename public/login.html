@@ -17,7 +17,6 @@ button,input{font:inherit}
 button{touch-action:manipulation}
 .login-shell{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:100vh;min-height:100svh;width:100%;overflow-x:clip;background:radial-gradient(circle at 26% 34%,rgba(94,216,192,.08),transparent 48%),radial-gradient(circle at 76% 24%,rgba(217,255,79,.035),transparent 42%),radial-gradient(circle at 68% 82%,rgba(101,168,255,.055),transparent 46%),linear-gradient(160deg,#0a0d13 0%,#06080b 100%)}
 .login-shell:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.016) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.016) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 48%,#000 18%,transparent 82%);-webkit-mask-image:radial-gradient(ellipse at 50% 48%,#000 18%,transparent 82%)}
-#cosmicLoginCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;pointer-events:none}
 .login-topbar{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;max-width:1440px;margin:0 auto;padding:28px 44px 0}
 .brand-lockup{display:inline-flex;align-items:center;gap:12px;min-width:0}
 .brand-badge{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(217,255,79,.38);border-radius:6px;background:linear-gradient(145deg,rgba(217,255,79,.11),rgba(94,216,192,.06));box-shadow:0 0 16px rgba(217,255,79,.09);color:#d6f56b;font:700 12.5px "JetBrains Mono",monospace;letter-spacing:.06em}
@@ -32,7 +31,7 @@ button{touch-action:manipulation}
 .hero-desc{max-width:495px;margin:0;color:#8f9ba8;font-size:14px;line-height:1.65}
 .observatory-card{position:relative;height:clamp(250px,31vw,340px);margin-top:4px;overflow:hidden;border:1px solid rgba(255,255,255,.11);border-radius:10px;background:linear-gradient(152deg,rgba(20,28,40,.48),rgba(9,12,19,.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 24px 60px rgba(0,0,0,.52);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
 .observatory-card:before{content:"";position:absolute;top:0;left:0;right:0;height:1px;z-index:3;background:linear-gradient(90deg,transparent,rgba(94,216,192,.55) 35%,rgba(217,255,79,.45) 65%,transparent)}
-#soundCore{position:absolute;inset:0;width:100%;height:100%;display:block}
+#wave-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .observatory-hud{position:absolute;left:18px;right:18px;bottom:14px;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;color:rgba(169,186,203,.78);font:9px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase}
 .observatory-hud strong{color:rgba(217,255,79,.9);font-weight:600}
 .auth-card{position:relative;min-width:0;overflow:hidden;padding:clamp(24px,3vw,34px);border:1px solid rgba(255,255,255,.14);border-radius:10px;background:linear-gradient(150deg,rgba(24,33,47,.58),rgba(11,16,24,.82) 55%,rgba(8,11,16,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.04),0 28px 72px rgba(0,0,0,.65),0 0 40px rgba(94,216,192,.07);backdrop-filter:blur(28px) saturate(165%);-webkit-backdrop-filter:blur(28px) saturate(165%)}
@@ -81,7 +80,6 @@ button{touch-action:manipulation}
 </head>
 <body>
 <div class="login-shell">
-  <canvas id="cosmicLoginCanvas" aria-hidden="true"></canvas>
   <header class="login-topbar">
     <div class="brand-lockup"><span class="brand-badge" aria-hidden="true">R8</span><span><span class="brand-name">Reson8</span><span class="brand-sub">A&amp;R Intelligence Workstation</span></span></div>
     <div class="status-chip" role="status"><span class="status-dot" aria-hidden="true"></span><span>Secure account access</span></div>
@@ -92,7 +90,7 @@ button{touch-action:manipulation}
       <h1 class="hero-title">Precision Sonic DNA &amp; Clearance Intelligence.</h1>
       <p class="hero-desc">Evidence-led A&amp;R intelligence for independent music and the teams shaping what comes next. Bring your records into focus with a secure, persistent audit workspace.</p>
       <div class="observatory-card" id="observatoryCard" aria-label="Animated Reson8 sonic observatory">
-        <canvas id="soundCore" aria-hidden="true"></canvas>
+        <canvas id="wave-canvas" aria-hidden="true"></canvas>
         <div class="observatory-hud"><span><strong>13:8</strong> VENUS–EARTH HARMONIC LOCK</span><span>SONIC DNA WAVE · <strong>ACTIVE</strong></span></div>
       </div>
     </section>
@@ -139,33 +137,7 @@ button{touch-action:manipulation}
 <script type="module" src="/account-auth.js?v=20261214-5"></script>
 <script>
 (()=>{const toggle=document.getElementById("pwdToggle"),input=document.getElementById("accountPassword");if(!toggle||!input)return;toggle.addEventListener("click",()=>{const show=input.type==="password";input.type=show?"text":"password";toggle.textContent=show?"Hide":"Show";toggle.setAttribute("aria-pressed",String(show));toggle.setAttribute("aria-label",show?"Hide passphrase":"Show passphrase");});})();
-(()=> {
- const canvas=document.getElementById("soundCore"),host=document.getElementById("observatoryCard"),ctx=canvas?.getContext("2d");
- if(!canvas||!host||!ctx)return;
- const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,PHI=(1+Math.sqrt(5))/2,TAU=Math.PI*2;
- let width=0,height=0,dpr=1,time=0,raf=0,visible=!document.hidden;
- const stars=Array.from({length:26},(_,i)=>({x:Math.random(),y:Math.random(),r:.45+Math.random()*.9,p:Math.random()*TAU,accent:i%5===0}));
- function resize(){const rect=host.getBoundingClientRect();width=Math.max(1,rect.width);height=Math.max(1,rect.height);dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);if(reduce)render(0);}
- function point(angle,rx,ry){return{x:Math.cos(angle)*rx,y:Math.sin(angle)*ry};}
- function render(t){
-  ctx.clearRect(0,0,width,height);const cx=width/2,cy=height*.48,rx=Math.min(width*.31,210),ry=Math.min(height*.31,92),vx=rx/PHI,vy=ry/PHI;
-  ctx.save();ctx.globalCompositeOperation="lighter";
-  for(const star of stars){const alpha=reduce?.28:.14+.25*(.5+.5*Math.sin(t*.7+star.p));ctx.fillStyle=star.accent?"rgba(217,255,79,"+alpha+")":"rgba(220,232,245,"+alpha+")";ctx.beginPath();ctx.arc(star.x*width,star.y*height,star.r,0,TAU);ctx.fill();}
-  for(const [rxx,ryy,color] of [[rx,ry,"rgba(220,232,245,.16)"],[vx,vy,"rgba(217,255,79,.19)"]]){ctx.beginPath();ctx.ellipse(cx,cy,rxx,ryy,0,0,TAU);ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();}
-  ctx.beginPath();for(let i=0;i<=220;i++){const a=i/220*TAU,x=Math.sin(2*a)*rx*.55,y=Math.sin(a)*ry*.88;if(i===0)ctx.moveTo(cx+x,cy+y);else ctx.lineTo(cx+x,cy+y);}ctx.strokeStyle="rgba(217,255,79,.35)";ctx.lineWidth=1.4;ctx.stroke();
-  ctx.beginPath();for(let i=0;i<=220;i++){const a=i/220*TAU,x=Math.sin(2*a+Math.PI)*rx*.55,y=Math.sin(a+Math.PI)*ry*.88;if(i===0)ctx.moveTo(cx+x,cy+y);else ctx.lineTo(cx+x,cy+y);}ctx.strokeStyle="rgba(220,232,245,.24)";ctx.lineWidth=1;ctx.stroke();
-  const earthAngle=t*.42-Math.PI/2,venusAngle=earthAngle*(13/8),earth=point(earthAngle,rx,ry),venus=point(venusAngle,vx,vy);
-  for(let i=0;i<52;i++){const a=i/52*TAU*5,ep=point(a,rx,ry),vp=point(a*13/8,vx,vy);ctx.beginPath();ctx.moveTo(cx+ep.x,cy+ep.y);ctx.lineTo(cx+vp.x,cy+vp.y);ctx.strokeStyle=i%8===0?"rgba(217,255,79,.12)":"rgba(220,232,245,.045)";ctx.lineWidth=.65;ctx.stroke();}
-  function planet(p,r,color){const x=cx+p.x,y=cy+p.y,g=ctx.createRadialGradient(x,y,0,x,y,r*5);g.addColorStop(0,"rgba("+color+",.7)");g.addColorStop(.25,"rgba("+color+",.22)");g.addColorStop(1,"rgba("+color+",0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r*5,0,TAU);ctx.fill();ctx.fillStyle="rgba(255,255,255,.92)";ctx.beginPath();ctx.arc(x,y,r*.65,0,TAU);ctx.fill();}
-  planet(earth,5,"220,232,245");planet(venus,4.5,"217,255,79");ctx.restore();
- }
- function frame(){if(!visible)return;time+=.012;render(time);raf=requestAnimationFrame(frame);}
- const observer=window.ResizeObserver?new ResizeObserver(resize):null;observer?.observe(host);resize();
- if(!reduce&&!document.hidden)raf=requestAnimationFrame(frame);
- document.addEventListener("visibilitychange",()=>{visible=!document.hidden;if(!visible){cancelAnimationFrame(raf);raf=0;}else if(!reduce&&!raf)raf=requestAnimationFrame(frame);});
- window.addEventListener("pagehide",()=>{cancelAnimationFrame(raf);raf=0;});
-})();
-(()=>{const c=document.getElementById("cosmicLoginCanvas"),ctx=c?.getContext("2d");if(!ctx)return;let w=0,h=0,d=1,t=0,raf=0;const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;const stars=Array.from({length:64},()=>({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.1,p:Math.random()*6.28,s:.5+Math.random()*1.2}));const resize=()=>{d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);if(reduce)draw();else if(!raf&&!document.hidden)raf=requestAnimationFrame(draw);};function draw(){ctx.clearRect(0,0,w,h);for(const s of stars){const a=.15+.4*(.5+.5*Math.sin(t*s.s+s.p));ctx.fillStyle="rgba(180,220,220,"+a+")";ctx.beginPath();ctx.arc(s.x*w,s.y*h,s.r,0,Math.PI*2);ctx.fill();}if(!reduce){t+=.008;raf=requestAnimationFrame(draw);}}resize();addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelAnimationFrame(raf);else if(!reduce){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}});})();
 </script>
+<script src="/wave-mesh.js?v=20261215-shared-1" defer></script>
 </body>
 </html>
