@@ -23,7 +23,7 @@ describe("email account library API", () => {
     expect(login).toContain("@media (max-width: 600px)");
     expect(login).toContain("env(safe-area-inset-bottom)");
     expect(login).toContain("overflow-x:clip");
-    expect(login).toContain("#accountForm input,.claim-audit-form input{font-size:16px}");
+    expect(login).toContain("#accountForm input,.claim-audit-form input{font-size: 16px}");
     expect(login).toContain('/account-auth.js?v=20261214-3');
     expect(login).not.toContain("Clearance Granted");
     expect(login).not.toContain("Request Workstation Access");
