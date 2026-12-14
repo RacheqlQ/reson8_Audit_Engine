@@ -15,7 +15,7 @@ import { adaptReportV2 } from "./v2/adapters.js";
 import { buildStrengthRiskSummary, isPostReleaseCampaignReady } from "./v2/render.js";
 
 export function strengthRiskChartDisclosure():string{
- return "Counts evidence-backed strength and risk items used in the assessment summary. Generic fallback threat statements and proposed opportunities shown in the written SWOT are not counted. Displayed detail is capped at ten items per group.";
+ return "Counts distinct, evidence-backed strength and risk inferences listed in the SWOT above. The two counts may differ; there is no target number. Proposed opportunities and generic fallback statements are not counted.";
 }
 export type AuditReportTier = "sample" | "full";
 export interface AuditReportInput { auditId:string; generatedAt:string; evidence:Record<string,unknown>; sonicDna:Record<string,unknown>|null; marketObservations?: readonly MarketObservation[]; assessment:ArAssessment; executionMode?:"master"|"combined"|"dsp_link"; realMasterContract?:RealMasterAuditContract; marketPlacement?:MarketPlacementPlan; tonalResolution?:TonalResolution|null; vocalAndSectionPageData?:VocalArrangementAnalysis|null; }
