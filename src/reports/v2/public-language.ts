@@ -11,14 +11,17 @@ function candidateNames(value: string): string[] {
 export function sanitizePublicReportLine(value: string): string {
   const line = value.trim();
   if (/^(?:vocal analysis:\s*not performed\b|vocal presence\/absence is unknown\b|no vocal conclusion is available\b|learned audio model:\s*disabled\b|detection model status:\s*disabled\b)/i.test(line)) return "";
-  if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
-  // Translate internal catalogue-matching shorthand into bounded, reader-facing language.
+  if (!line || INTERNAL_LINE.test(line)) return "";
+
+  // Translate internal catalogue-matching shorthand before removing numeric
+  // confidence diagnostics, so the public summary retains the useful genre cue.
   if (/\b(?:reconciled|matched) metadata\b/i.test(line)) {
     const genre = line.match(/\b(?:primary )?genre\s+["“']?([A-Za-z][A-Za-z &/-]{1,35}?)["”']?(?=\s+(?:with confidence|and |yet |but )|[,.;]|$)/i)?.[1]?.trim();
     return genre
-      ? `Catalogue sources return ${genre} as a genre tag; treat it as a research cue, not evidence of audience demand or commercial performance.`
+      ? \`Catalogue sources return \${genre} as a genre tag; treat it as a research cue, not evidence of audience demand or commercial performance.\`
       : "Catalogue sources provide identification and release metadata for research; this does not establish audience demand or commercial performance.";
   }
+  if (/\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
 
   if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
   if (/^required environment variables?:/i.test(line)) return "";
