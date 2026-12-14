@@ -24,6 +24,7 @@ function confirmationRedirect(flow="confirm"){const url=new URL("/auth/callback"
 export function persistAccountSession(session){writeSession(session);announce(session);}
 export async function getAccountAccessToken(){
  const session=readSession();if(!session?.access_token)return null;
+ rememberAccountEmail(session.user?.email||session.email);
  if(!Number(session.session_started_at)){session.session_started_at=Date.now();writeSession(session,{preserveStart:true});}
  scheduleSessionExpiry(Number(session.session_started_at));
  if(Date.now()-Number(session.session_started_at)>=SESSION_MAX_AGE_MS){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return null;}
@@ -75,7 +76,9 @@ export async function ensureAccountProfile(displayName = "") {
 
 
 export async function signOutAccount(){
- const token=readSession()?.access_token||null;
+ const currentSession=readSession();
+ const token=currentSession?.access_token||null;
+ rememberAccountEmail(currentSession?.user?.email||currentSession?.email);
  writeSession(null);
  announce(null);
  if(token)void authRequest("logout",{},token).catch(()=>{});
