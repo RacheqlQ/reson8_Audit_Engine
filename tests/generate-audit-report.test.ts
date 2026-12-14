@@ -44,6 +44,20 @@ describe("A4 report layout and fixture coverage",()=>{
   const panel=chartsForSection(input,"Promotion and campaign strategy")[0];
   expect(panel?.rows.map(row=>row.value??row.label)).toEqual(["Pop","R&B","Hip-Hop"]);
  });
+ it("allows up to ten independently supported strengths and risks without padding missing evidence",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={...input.assessment,confidence:0.8,
+   strengths:Array.from({length:12},(_,i)=>`Recording strength ${i+1}: independently documented musical observation.`),
+   risks:Array.from({length:12},(_,i)=>`Development risk ${i+1}: independently documented review item.`)};
+  const panel=chartsForSection(input,"Strengths and creative leverage")[0];
+  expect(panel?.rows[0]?.value).toBe(10);
+  expect(panel?.rows[1]?.value).toBe(10);
+  const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+  expect(report).toContain("Recording strength 10: independently documented musical observation.");
+  expect(report).toContain("Development risk 10: independently documented review item.");
+  expect(report).not.toContain("Recording strength 11:");
+  expect(report).not.toContain("Development risk 11:");
+ });
  it("counts only the same in-scope SWOT items that the written report can display",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment={...input.assessment,confidence:0.8,
