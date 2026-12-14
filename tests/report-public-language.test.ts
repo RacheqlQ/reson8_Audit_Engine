@@ -142,6 +142,14 @@ describe("public report language", () => {
     );
   });
 
+  it("sanitizes the exact Human Nature fixture metadata sentence without exposing confidence", () => {
+    expect(sanitizePublicReportLine(
+      "Reconciled metadata from tidal and apple_music confirms title, artist, album, ISRC, and primary genre Pop with confidence 1, providing a solid identity foundation.",
+    )).toBe(
+      "Catalogue sources return Pop as a genre tag; treat it as a research cue, not evidence of audience demand or commercial performance.",
+    );
+  });
+
   it("removes credentials, database details, and implementation dependencies from public report lines", () => {
     const unsafe = [
       "Database host: db.internal.example; schema: public.",
