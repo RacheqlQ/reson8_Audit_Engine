@@ -19,6 +19,24 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(combined).not.toMatch(/SONIC IDENTITY & POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT & OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
   });
 
+  it("does not present catalogue metadata as a recording strength on Page 4", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        strengths: [
+          "Reconciled metadata from TIDAL and Apple Music confirms title, artist, album and ISRC, providing a solid identity foundation.",
+          "The measured low-end remains controlled while the arrangement builds toward the refrain.",
+        ],
+      },
+    };
+    const recommendations = buildPredictiveOutlookBlocks(input)
+      .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).not.toMatch(/Reconciled metadata|solid identity foundation/i);
+    expect(recommendations).toContain("The measured low-end remains controlled");
+  });
+
   it("rebuilds a stale one-line Page 4 recommendation block from the current recording and assessment", async () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const input = {
