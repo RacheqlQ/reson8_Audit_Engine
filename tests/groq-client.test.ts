@@ -177,7 +177,7 @@ describe("Gemini meaning-first content validation", () => {
 });
 
 describe("GroqClient section groups",()=>{
- it("spells out the narrative minimums and corrects an under-length strengths array",async()=>{
+ it("allows evidence-variable SWOT counts without triggering minimum-count retries",async()=>{
   let narrativeCalls=0;
   const narrativePayloads:Array<Record<string,any>>=[];
   let narrativeSystem="";
