@@ -224,8 +224,8 @@ function releaseGaps(evidence: UnknownRecord): string[] {
 }
 function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing: MarketingContext): SwotItem[] {
   const technicalOrIdentity = /(?:\bBPM\b|tempo|tonal centre|key reading|spectral|loudness|RMS|vocal-band|signal-derived|ISRC|UPC|metadata parity|reconciliation|release date conflict)/i;
-  const strengths = list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)).slice(0, 3);
-  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)).slice(0, 3);
+  const strengths = [...new Set(list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
+  const risks = [...new Set(list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
   const market = record(evidence.artistMarketContext);
   const opportunities = list(market.opportunities).filter(cleanPlaceholder).slice(0, 4);
   const threats = list(market.threats).filter(cleanPlaceholder).slice(0, 4);
