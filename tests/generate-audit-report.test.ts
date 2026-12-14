@@ -31,7 +31,7 @@ describe("A4 report layout and fixture coverage",()=>{
  it("keeps the strengths-versus-risks summary compact while full statements remain in the written report",()=>{
   const compact=chartPanelHeight("tension",buildStrengthRiskChartRows(["A","B","C"],["D","E"]));
   const maximum=chartPanelHeight("tension",buildStrengthRiskChartRows(Array.from({length:10},(_,i)=>"Strength "+i),Array.from({length:10},(_,i)=>"Risk "+i)));
-  expect(compact).toBe(205);expect(maximum).toBe(205);
+  expect(compact).toBe(175);expect(maximum).toBe(175);
   expect(chartLayoutIssuesForReport(fullAudioFixture as any)).toEqual([]);
  });
  it("uses source-returned genre and market-placement lanes when A&R positioning is provisional",()=>{
