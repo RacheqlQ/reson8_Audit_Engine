@@ -141,7 +141,7 @@ describe("orbital audit history", () => {
     expect(script).toContain("volume-spine");
     expect(script).toContain("historyOverflow");
     expect(script).toContain("ORBIT_COUNT");
-    expect(script).toContain("OVERFLOW_COUNT");
+    expect(script).toContain("visible.slice(ORBIT_COUNT)");
     expect(script).toContain("escapeHtml");
     expect(script).not.toContain("reportAccessToken");
     expect(html).toContain('id="cosmicCanvas"');
