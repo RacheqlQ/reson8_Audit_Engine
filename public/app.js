@@ -1,5 +1,5 @@
 import { normalizeReportAccessKey, readPdfResponse, selectReportAccessKey, triggerPdfDownload } from "./report-download.js?v=20261121-9";
-import { getAccountAccessToken } from "./account-auth.js?v=20261214-3";
+import { getAccountAccessToken, initIntakeAccountControls } from "./account-auth.js?v=20261214-5";
 import { createAuditPoller } from "./audit-polling.js?v=20261124-1";
 import { detectTrackPlatform } from "./dsp-url.js?v=20261116-2";
 const input=document.querySelector("#audioFile"),dropzone=document.querySelector("#dropzone"),filePanel=document.querySelector("#filePanel"),fileName=document.querySelector("#fileName"),fileDetails=document.querySelector("#fileDetails"),removeFile=document.querySelector("#removeFile"),submit=document.querySelector("#submitAudit"),actionMessage=document.querySelector("#actionMessage"),preflightState=document.querySelector("#preflightState"),resultPanel=document.querySelector("#resultPanel"),resultName=document.querySelector("#resultName"),jobId=document.querySelector("#jobId"),serverHash=document.querySelector("#serverHash");
@@ -354,5 +354,6 @@ unlockFullReportButton.addEventListener("click",unlockFullReport);
 ["dragenter","dragover"].forEach(type=>dropzone.addEventListener(type,e=>{e.preventDefault();dropzone.classList.add("dragover");}));
 ["dragleave","drop"].forEach(type=>dropzone.addEventListener(type,e=>{e.preventDefault();dropzone.classList.remove("dragover");}));
 dropzone.addEventListener("drop",e=>{const f=e.dataTransfer?.files?.[0];if(f)inspect(f);});
+initIntakeAccountControls();
 renderEvidenceChain(null,0);
 updateSubmit();

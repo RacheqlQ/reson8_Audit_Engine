@@ -24,17 +24,17 @@ describe("email account library API", () => {
     expect(login).toContain("env(safe-area-inset-bottom)");
     expect(login).toContain("overflow-x:clip");
     expect(login).toContain("#accountForm input,.claim-audit-form input{font-size: 16px}");
-    expect(login).toContain('/account-auth.js?v=20261214-3');
+    expect(login).toContain('/account-auth.js?v=20261214-5');
     expect(login).not.toContain("Clearance Granted");
     expect(login).not.toContain("Request Workstation Access");
     expect(login).not.toContain("cdn.tailwindcss.com");
     expect(auth).toContain('authRequest("token?grant_type=password"');
     expect(auth).toContain('authRequest("logout",{},token)');
-    const signOut = auth.slice(auth.indexOf('signOut?.addEventListener("click"'), auth.indexOf('window.addEventListener("reson8:sessionexpired"'));
+    const signOut = auth.slice(auth.indexOf("export async function signOutAccount"), auth.indexOf("export function initIntakeAccountControls"));
     expect(signOut.indexOf("writeSession(null)")).toBeLessThan(signOut.indexOf('authRequest("logout",{},token)'));
     expect(auth).toContain('fetch("/v1/account/profile"');
     expect(auth).toContain('fetch("/v1/account/claim"');
-    expect(auth).toContain('window.location.assign("/audit-history")');
+    expect(auth).toContain('window.location.assign("/")');
   });
 
   it("uses one cache version for the account session module across all account entry points", async () => {
@@ -45,7 +45,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
     ]);
     for (const page of [login, history, intake, callback]) {
-      expect(page).toContain("account-auth.js?v=20261214-3");
+      expect(page).toContain("account-auth.js?v=20261214-5");
       expect(page).not.toContain("account-auth.js?v=20261214-2");
     }
   });
@@ -149,7 +149,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/login.html", import.meta.url), "utf8"),
     ]);
     expect(intake).not.toContain('id="accountDisplayName"');
-    expect(intake).not.toContain('href="/login"');
+    expect(intake).toContain('id="intakeSignInLink" href="/login"');
     expect(intake).not.toContain('class="auth-box"');
     expect(auth).toContain("data:name?{full_name:name}:{}");
     expect(auth).toContain("ensureAccountProfile");
@@ -169,7 +169,7 @@ describe("email account library API", () => {
 
   });
 
-  it("serves a standalone login page and keeps account controls off the public intake page", async () => {
+  it("serves a standalone login page and keeps the full account form off public intake", async () => {
     const [auth, intake, login, history] = await Promise.all([
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
@@ -180,13 +180,13 @@ describe("email account library API", () => {
     expect(auth).toContain('setMode("signin")');
     expect(intake).not.toContain('id="accountAccess"');
     expect(intake).not.toContain('id="accountForm"');
-    expect(intake).not.toContain('href="/login"');
+    expect(intake).toContain('id="intakeSignInLink" href="/login"');
     expect(intake).toContain("Bring the record into focus.");
     expect(login).toContain('id="accountAccess"');
     expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
     expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
     expect(auth).toContain('displayName.hidden=mode!=="signup"');
-    expect(auth).toContain('window.location.assign("/audit-history")');
+    expect(auth).toContain('window.location.assign("/")');
     expect(history).toContain('id="historyUnlockForm"');
     expect(history).toContain('id="historyUnlockPassword"');
     expect(history).not.toContain("PRIVATE REPORT ACCESS");
@@ -285,7 +285,7 @@ describe("email account library API", () => {
 
   it("avoids account-history requests on intake and performs one history load from the signed-in state", async () => {
     const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
-    expect(history).toContain("if (!els.books) return;");
+    expect(history).toContain("if (!els.books) return false;");
     expect(history).toContain('window.addEventListener("reson8:accountchange", (event) => {');
     expect(history).toContain("void syncAccountHistory();");
     expect(history).toContain("void syncAccountHistory();\nif (reduceMotion) layoutOrbit();");

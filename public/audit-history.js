@@ -1,4 +1,4 @@
-import { getAccountAccessToken, reauthenticateAccount } from "./account-auth.js?v=20261214-3";
+import { getAccountAccessToken, reauthenticateAccount } from "./account-auth.js?v=20261214-5";
 import { normalizeReportAccessKey } from "./report-download.js?v=20261121-9";
 
 /**
@@ -9,7 +9,6 @@ const AUDIT_RECORDS = [];
 
 const STORAGE_KEY = "reson8.audit-history.v1";
 const ORBIT_COUNT = 10;
-const OVERFLOW_COUNT = 10;
 
 const els = {
   books: document.getElementById("libraryBooks"),
@@ -122,7 +121,7 @@ function renderCards() {
   if (!els.books || !els.overflow) return;
   const visible = visibleRecords;
   const orbit = visible.slice(0, ORBIT_COUNT);
-  const overflow = visible.slice(ORBIT_COUNT, ORBIT_COUNT + OVERFLOW_COUNT);
+  const overflow = visible.slice(ORBIT_COUNT);
 
   els.books.replaceChildren();
   orbit.forEach((record, index) => {
@@ -477,7 +476,13 @@ els.stage?.addEventListener("keydown", (e) => {
 async function claimCurrentAudit() {
   const record = activeReportRecord;
   if (!record || record.accountOwned || !els.claimAudit) return;
-  const token = await getAccountAccessToken();
+  let token;
+  try { token = await getAccountAccessToken(); }
+  catch (error) {
+    if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to refresh your account session.";
+    if (throwOnError) throw error;
+    return false;
+  }
   if (!token) {
     if (els.reportMessage) els.reportMessage.textContent = "Sign in to your Reson8 account before saving this audit.";
     return;
@@ -556,14 +561,15 @@ document.addEventListener("reson8:audit-status", (event) => {
   applyFilter(filter, els.filterLabel?.textContent || "All audits");
 });
 
-async function syncAccountHistory() {
-  if (!els.books) return;
+async function syncAccountHistory({ throwOnError = false } = {}) {
+  if (!els.books) return false;
   const token = await getAccountAccessToken();
   if (!token) {
     accountRecords = [];
     allRecords = mergeRecords();
     applyFilter(filter, els.filterLabel?.textContent || "All audits");
-    return;
+    if (throwOnError) throw new Error("Sign in again before loading your account audit history.");
+    return false;
   }
   try {
     const response = await fetch("/v1/account/audits", {
@@ -592,8 +598,11 @@ async function syncAccountHistory() {
     if (els.accountMessage) els.accountMessage.textContent = accountRecords.length
       ? accountRecords.length + " account-owned audit record(s) loaded."
       : "Your account is signed in. No account-owned audits are available yet.";
+    return true;
   } catch (error) {
     if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to sync account history.";
+    if (throwOnError) throw error;
+    return false;
   }
 }
 const HISTORY_UNLOCK_KEY = "reson8.audit-history-unlocked.v1";
@@ -616,11 +625,14 @@ els.unlockForm?.addEventListener("submit", async (event) => {
   if (els.unlockMessage) els.unlockMessage.textContent = "Verifying your account password…";
   try {
     await reauthenticateAccount(password);
+    await syncAccountHistory({ throwOnError: true });
     reportsUnlocked = true;
     try { localStorage.setItem(HISTORY_UNLOCK_KEY, activeSessionMarker()); } catch {}
     if (els.unlockPassword) els.unlockPassword.value = "";
     if (els.unlockForm) els.unlockForm.hidden = true;
-    if (els.unlockMessage) els.unlockMessage.textContent = "Reports unlocked. Sample and Full reports are ready when available.";
+    if (els.unlockMessage) els.unlockMessage.textContent = accountRecords.length
+      ? accountRecords.length + " account audit record(s) loaded. Sample and Full reports are ready when available."
+      : "Password accepted, but this account has no linked audit records yet.";
   } catch (error) {
     if (els.unlockMessage) els.unlockMessage.textContent = error instanceof Error ? error.message : "Unable to unlock reports.";
   } finally {
@@ -637,7 +649,7 @@ window.addEventListener("reson8:sessionexpired", () => {
 window.addEventListener("reson8:accountchange", (event) => {
   if (!event.detail?.signedIn) {
     reportsUnlocked = false;
-    try { sessionStorage.removeItem("reson8.audit-history-unlocked"); } catch {}
+    try { localStorage.removeItem(HISTORY_UNLOCK_KEY); } catch {}
     if (els.unlockForm) els.unlockForm.hidden = false;
   }
   void syncAccountHistory();

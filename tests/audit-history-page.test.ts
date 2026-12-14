@@ -122,4 +122,47 @@ describe("separate audit history page", () => {
     expect(previewScript).toContain('if (pathname === loginSignupPath)');
     expect(previewScript).toContain('const loginSignupHtml = loginHtml.replace("</body>"');
   });
+ 
+  it("provides a signed-in intake sign-out control and returns login to intake", async () => {
+    const [intake, app, auth] = await Promise.all([
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+    ]);
+    expect(intake).toContain('id="intakeAccountControls"');
+    expect(intake).toContain('id="intakeSignInLink"');
+    expect(intake).toContain('id="intakeSignOut"');
+    expect(app).toContain("initIntakeAccountControls");
+    expect(auth).toContain('window.location.assign("/")');
+  });
+
+  it("does not report History unlocked until account history sync succeeds and exposes every record", async () => {
+    const [history, store] = await Promise.all([
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+      readFile(new URL("../src/integrations/supabase-audit-store.ts", import.meta.url), "utf8"),
+    ]);
+    expect(history).toContain("syncAccountHistory({ throwOnError: true })");
+    expect(history).toContain("visible.slice(ORBIT_COUNT)");
+    expect(store).toContain(".range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1)");
+    expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
+  });
+
+  it("starts a fresh authenticated session after password reauthentication", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    const reauthentication = auth.slice(
+      auth.indexOf("export async function reauthenticateAccount"),
+      auth.indexOf("export async function accountFetch"),
+    );
+    expect(reauthentication).toContain("writeSession(payload);");
+    expect(reauthentication).not.toContain("preserveStart: true");
+  });
+
+  it("allows Audit History password-only reauthentication using the remembered account email", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    expect(auth).toContain('const ACCOUNT_EMAIL_KEY = "reson8.account.email.v1"');
+    expect(auth).toContain("rememberedAccountEmail()");
+    expect(auth).toContain("session?.user?.email||session?.email||rememberedAccountEmail()");
+    expect(auth).toContain('localStorage.setItem(ACCOUNT_EMAIL_KEY');
+    expect(auth).toContain('reauthenticateAccount(password)');
+  });
 });
