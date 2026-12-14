@@ -2934,11 +2934,11 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const sourceBackedRisks=clean(assessment.risks).filter(item=>!unsupportedVocalRisk.test(item)&&!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
  const reconciledIdentity=arr(rec(rec(input.evidence).reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
  const identityStrength=reconciledIdentity.length>=2?["Artist and recording identity fields are cross-checked against the named catalogue sources; release-date and version differences remain separately unresolved."]:[];
- const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths,...identityStrength])];
+ const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths,...identityStrength])].slice(0,10);
  const risks=[...new Set([
   ...reconciledAssessmentItems(sourceBackedRisks).filter(isReportableSwotItem),
   ...business.risks.filter(item=>!/(?:vocal|singer)/i.test(item))
- ])];
+ ])].slice(0,10);
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
