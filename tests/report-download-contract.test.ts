@@ -56,6 +56,22 @@ describe("report download contract", () => {
     expect(animation.body).toContain("filePanel.classList.contains");
     await app.close();
   });
+  it("uses the exact intake 3D wave-mesh animation on the sign-in observatory", async () => {
+    const app = buildServer(store() as any);
+    const intake = await app.inject({ method: "GET", url: "/" });
+    const login = await app.inject({ method: "GET", url: "/login" });
+    const animation = await app.inject({ method: "GET", url: "/wave-mesh.js" });
+    expect(intake.body).toContain('id="wave-canvas"');
+    expect(login.statusCode).toBe(200);
+    expect(login.body).toContain('id="wave-canvas"');
+    expect(login.body).toContain('/wave-mesh.js?');
+    expect(login.body).not.toContain('id="soundCore"');
+    expect(login.body).not.toContain('id="cosmicLoginCanvas"');
+    expect(animation.body).toContain("getBoundingClientRect()");
+    expect(animation.body).toContain("const TOTAL_ORBITS = 5.0");
+    expect(animation.body).toContain("function renderFrame(time)");
+    await app.close();
+  });
   it("does not reveal report existence without a matching capability token", async () => {
     process.env.RESON8_OPERATOR_KEY = OPERATOR_KEY;
     const app = buildServer(store() as any);
