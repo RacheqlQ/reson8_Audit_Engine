@@ -310,9 +310,54 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
   return lines.join("\n");
 }
 
+function formatTrackTimestamp(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
+}
+
+function recordingLedCreativeOpportunity(input: {
+  evidence?: unknown;
+  sonicDna?: unknown;
+  vocalAndSectionPageData?: unknown;
+}): string {
+  if (record(input.evidence).fixture === true) return "";
+  const audio = record(input.sonicDna);
+  if (audio.provenance !== "uploaded_audio_master" || !finite(audio.durationSeconds) || audio.durationSeconds < 12) return "";
+  const arrangement = record(audio.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
+  const analysis = record(arrangement.arrangementAnalysis);
+  const sections = array(analysis.sections).length ? array(analysis.sections) : array(arrangement.inferredSections);
+  const usable = sections.map(record).filter(section =>
+    typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
+    finite(section.startSeconds) && finite(section.endSeconds) &&
+    section.startSeconds >= 0 && section.endSeconds > section.startSeconds &&
+    section.endSeconds <= audio.durationSeconds! + 1
+  ).sort((left, right) => Number(left.startSeconds) - Number(right.startSeconds));
+  if (!usable.length) return "";
+  const sequence = usable.slice(0, 8).map(section =>
+    clean(section.label ?? section.displayLabel ?? section.role) + " " +
+    formatTrackTimestamp(Number(section.startSeconds)) + "–" + formatTrackTimestamp(Number(section.endSeconds))
+  );
+  const firstChorus = usable.find(section => /chorus/i.test(clean(section.label ?? section.displayLabel ?? section.role)));
+  const firstVerse = usable.find(section => /verse/i.test(clean(section.label ?? section.displayLabel ?? section.role)));
+  const allHumanReviewed = usable.every(section => /human|reviewed|confirmed/i.test(clean(section.provenance ?? section.labelSource ?? section.source)));
+  const confidenceNote = allHumanReviewed
+    ? "The supplied section annotations are marked human-reviewed."
+    : "Treat these machine-derived section roles as provisional and confirm each boundary by listening.";
+  const transitionNote = firstVerse && firstChorus
+    ? "The first mapped Verse-to-Chorus transition begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
+      "; audition the lead-in and the first 10–15 seconds after that boundary before selecting a campaign excerpt or proposing an edit."
+    : firstChorus
+      ? "The first mapped Chorus begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
+        "; audition its lead-in and opening passage before selecting an excerpt."
+      : "No Chorus role is established in the supplied section map; identify the strongest repeatable musical moment by listening rather than relabelling another section as a hook.";
+  return "RECORDING-LED CREATIVE OPPORTUNITY: The uploaded-master analysis maps this structure: " + sequence.join(" · ") +
+    ". " + confidenceNote + " " + transitionNote +
+    " This supports a timestamped listening and excerpt-selection task; it does not establish lyrical meaning, melody quality, hook memorability or audience response.";
+}
+
 function recommendationsBlock(
   culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[],
-  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown },
+  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown; vocalAndSectionPageData?: unknown },
   marketEvidenceAvailable: boolean,
 ): string {
   const evidence = record(input.evidence);
@@ -354,10 +399,10 @@ function recommendationsBlock(
   }
   lines.push(strengths.length
     ? "RECORDING STRENGTHS TO LEAD WITH: " + strengths.join(" ")
-    : "RECORDING STRENGTHS TO ESTABLISH: Review the hook, melody, lyric point of view, performance, arrangement development and mix translation by listening; do not promote synthetic fixture notes as track findings.");
+    : recordingOpportunity\n      ? "RECORDING STRENGTHS TO ESTABLISH: Use the timestamped section map above to audition the opening, first mapped refrain and return sections; document audible strengths with exact timecodes after listening. The section map alone does not establish a memorable hook, lyrical distinction or performance quality."\n      : "RECORDING STRENGTHS TO ESTABLISH: Review the hook, melody, lyric point of view, performance, arrangement development and mix translation by listening; do not promote synthetic fixture notes as track findings.");
   lines.push(risks.length
     ? "DEVELOPMENT POINTS TO TEST: " + risks.join(" ")
-    : "DEVELOPMENT REVIEW: Check whether the opening earns attention, the hook is memorable, each section advances the idea and the ending feels intentional. Record specific timestamps and audition any proposed edits against the approved master.");
+    : recordingOpportunity\n      ? "DEVELOPMENT REVIEW: Compare the mapped opening, verse-to-refrain hand-off and final return against the approved master. Test whether the transition earns its arrival, whether repeated sections add development and whether the ending resolves intentionally; log only audible findings and timestamps."\n      : "DEVELOPMENT REVIEW: Check whether the opening earns attention, the hook is memorable, each section advances the idea and the ending feels intentional. Record specific timestamps and audition any proposed edits against the approved master.");
 
   lines.push("PLAYLIST STRATEGY: " + (playlistCategories.length
     ? "Research these playlist archetypes, then confirm current eligibility, editorial fit, release timing and submission route: " + playlistCategories.join("; ") + ". These are categories to investigate, not named playlists or promised placements."
