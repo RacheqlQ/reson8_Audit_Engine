@@ -98,6 +98,8 @@ describe("separate audit history page", () => {
     expect(historyPage).toContain('grid-template-areas: "unlock intake" "filter filter"');
     expect(historyPage).toContain("env(safe-area-inset-bottom)");
     expect(historyPage).toContain('name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"');
+    expect(historyPage).toContain("padding: calc(20px + env(safe-area-inset-top))");
+    expect(historyPage).toContain("max(16px,env(safe-area-inset-left))");
     expect(historyPage).toContain("touch-action: pan-y");
     expect(historyPage).toContain("100dvh");
     expect(historyScript).toContain("const isMobile = stageWidth <= 820;");
