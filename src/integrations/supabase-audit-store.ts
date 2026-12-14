@@ -939,7 +939,7 @@ export function createSupabaseAuditStore(
       }
       const ids = jobs.map((job) => String(job.id));
       const reportsByJob = new Map<string, { sample?: number; full?: number }>();
-      for (let offset = 0; ids.length > 0; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
+      if (ids.length) for (let offset = 0; ; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
         const { data: page, error: reportsError } = await admin.from("audit_reports")
           .select("audit_job_id,tier,version,access_status")
           .in("audit_job_id", ids).eq("access_status", "available")
