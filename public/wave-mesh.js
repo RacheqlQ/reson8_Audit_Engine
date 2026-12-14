@@ -1,13 +1,15 @@
 // Reson8 Mastersource intake — attached 3D Venus–Earth 8:13 orbital mesh.
 // Visual layer only; public/app.js remains responsible for validation and audit submission.
 (function () {
-      const canvas = document.getElementById('wave-canvas');
-      const ctx = canvas.getContext('2d');
-      const dropzone = document.getElementById('dropzone');
+      const canvas = document.getElementById('wave-canvas') || document.getElementById('soundCore');
+      const dropzone = document.getElementById('dropzone') || document.getElementById('observatoryCard');
+      const ctx = canvas && canvas.getContext('2d');
       const fileInput = document.getElementById('audioFile');
-      const dropTitle = dropzone.querySelector('.drop-copy strong');
-      const dropSub = dropzone.querySelector('.drop-copy span');
+      const dropTitle = dropzone && dropzone.querySelector('.drop-copy strong');
+      const dropSub = dropzone && dropzone.querySelector('.drop-copy span');
       const loadedBadge = document.getElementById('loaded-badge');
+
+      if (!canvas || !dropzone || !ctx) return;
 
       const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -596,6 +598,8 @@
         requestAnimationFrame(animate);
       }
 
+      // Intake-only upload interactions; the same renderer also powers the sign-in observatory.
+      if (fileInput && dropTitle && dropSub && loadedBadge) {
       // Dropzone Interaction
       dropzone.addEventListener('keydown', (event) => {
         if (event.target === dropzone && (event.key === 'Enter' || event.key === ' ')) {
@@ -654,5 +658,6 @@
             loadedBadge.textContent = '';
           }
         }).observe(filePanel, { attributes: true, attributeFilter: ['class'] });
+      }
       }
     })();
