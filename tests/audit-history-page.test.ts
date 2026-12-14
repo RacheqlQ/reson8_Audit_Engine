@@ -122,4 +122,26 @@ describe("separate audit history page", () => {
     expect(previewScript).toContain('if (pathname === loginSignupPath)');
     expect(previewScript).toContain('const loginSignupHtml = loginHtml.replace("</body>"');
   });
+ 
+  it("provides a signed-in intake sign-out control and returns login to intake", async () => {
+    const [intake, app, auth] = await Promise.all([
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+    ]);
+    expect(intake).toContain('id="intakeAccountControls"');
+    expect(intake).toContain('id="intakeSignInLink"');
+    expect(intake).toContain('id="intakeSignOut"');
+    expect(app).toContain("initIntakeAccountControls");
+    expect(auth).toContain('window.location.assign("/")');
+  });
+
+  it("allows Audit History password-only reauthentication using the remembered account email", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    expect(auth).toContain('const ACCOUNT_EMAIL_KEY = "reson8.account.email.v1"');
+    expect(auth).toContain("rememberedAccountEmail()");
+    expect(auth).toContain("session?.user?.email||session?.email||rememberedAccountEmail()");
+    expect(auth).toContain('localStorage.setItem(ACCOUNT_EMAIL_KEY');
+    expect(auth).toContain('reauthenticateAccount(password)');
+  });
 });
