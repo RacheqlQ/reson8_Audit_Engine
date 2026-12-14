@@ -476,7 +476,13 @@ els.stage?.addEventListener("keydown", (e) => {
 async function claimCurrentAudit() {
   const record = activeReportRecord;
   if (!record || record.accountOwned || !els.claimAudit) return;
-  const token = await getAccountAccessToken();
+  let token;
+  try { token = await getAccountAccessToken(); }
+  catch (error) {
+    if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to refresh your account session.";
+    if (throwOnError) throw error;
+    return false;
+  }
   if (!token) {
     if (els.reportMessage) els.reportMessage.textContent = "Sign in to your Reson8 account before saving this audit.";
     return;
@@ -643,7 +649,7 @@ window.addEventListener("reson8:sessionexpired", () => {
 window.addEventListener("reson8:accountchange", (event) => {
   if (!event.detail?.signedIn) {
     reportsUnlocked = false;
-    try { sessionStorage.removeItem("reson8.audit-history-unlocked"); } catch {}
+    try { localStorage.removeItem(HISTORY_UNLOCK_KEY); } catch {}
     if (els.unlockForm) els.unlockForm.hidden = false;
   }
   void syncAccountHistory();
