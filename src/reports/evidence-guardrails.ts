@@ -488,8 +488,9 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   // Catalogue identity and provider reconciliation are metadata diligence,
   // not artistic or recording-performance strengths. Keep those facts in the
   // identity section; never let them inflate SWOT or Page 4 creative findings.
-  if (Array.isArray(result.strengths)) {
-    result.strengths = result.strengths.filter((item: unknown) =>
+  const sanitizedAssessment = result as Record<string, any>;
+  if (Array.isArray(sanitizedAssessment.strengths)) {
+    sanitizedAssessment.strengths = sanitizedAssessment.strengths.filter((item: unknown) =>
       typeof item === "string" &&
       !/\b(?:reconciled|cross-checked|matched|confirmed)\b.{0,100}\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b|\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b.{0,100}\b(?:reconciled|cross-checked|matched|confirmed)\b/i.test(item)
     );
