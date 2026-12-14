@@ -202,9 +202,9 @@ describe("GroqClient section groups",()=>{
   expect(narrativeSystem).toContain("up to 10 distinct evidence-grounded risks");
   expect(narrativeSystem).toContain("return fewer when evidence supports fewer");
   expect(narrativeSystem).toContain("Never pad");
-  expect(narrativeCalls).toBe(2);
-  expect(narrativePayloads[1].correction).toContain("strengths");
-  expect(result.strengths).toHaveLength(3);
+  expect(narrativeCalls).toBe(1);
+  expect(narrativePayloads[0].correction).toBeUndefined();
+  expect(result.strengths).toHaveLength(2);
  });
  it("gives Gemini a larger fallback window while the shared stage deadline remains authoritative",()=>{
   expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6*60_000);
