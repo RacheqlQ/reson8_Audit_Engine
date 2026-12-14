@@ -336,7 +336,7 @@ function recordingLedCreativeOpportunity(input: {
   ).sort((left, right) => Number(left.startSeconds) - Number(right.startSeconds));
   if (!usable.length) return "";
   const roleLabel = (section: RecordValue) => clean(section.label ?? section.displayLabel ?? section.role);
-  const semanticSections = usable.filter(section => !/^section\\s*\\d+$/i.test(roleLabel(section)));
+  const semanticSections = usable.filter(section => !/^section\s*\d+$/i.test(roleLabel(section)));
   const sequence = semanticSections.slice(0, 8).map(section =>
     roleLabel(section) + " " + formatTrackTimestamp(Number(section.startSeconds)) +
     "–" + formatTrackTimestamp(Number(section.endSeconds))
@@ -470,7 +470,7 @@ export function ensurePredictiveOutlookBlocks(
   const regional = blocks.find(block => block.label === "REGIONAL MARKET MAP") ??
     rebuilt.find(block => block.label === "REGIONAL MARKET MAP") ?? {
       label: "REGIONAL MARKET MAP",
-      value: "MARKET MOMENTUM: UNSCORED. No attributable territory-level audience or performance observations were supplied. The map is geographic orientation only; no territory is ranked or recommended.\\nVALIDATION: Collect dated, source-attributed territory observations with comparable metrics and reporting windows before making market claims.",
+      value: "MARKET MOMENTUM: UNSCORED. No attributable territory-level audience or performance observations were supplied. The map is geographic orientation only; no territory is ranked or recommended.\nVALIDATION: Collect dated, source-attributed territory observations with comparable metrics and reporting windows before making market claims.",
       provenance: "EVIDENCE-AWARE FALLBACK · no market observations supplied",
       marketVisuals: [],
     };
@@ -485,7 +485,7 @@ export function ensurePredictiveOutlookBlocks(
         "RELEASE ROLL-OUT: Confirm release lifecycle, metadata, assets, delivery deadlines and owners before scheduling preparation, release-window and follow-through activity.",
         "REGIONAL TESTING: No territory-specific demand is established. Choose test markets only after local scene research, distribution access and a dated baseline are available.",
         "RIGHTS / DELIVERY GATE: Verify master and composition ownership, splits, samples, performer agreements, credits, artwork permissions and distributor delivery before pitching.",
-      ].join("\\n"),
+      ].join("\n"),
       provenance: "PROPOSED ACTION PLAN · evidence-aware fallback because report inputs were unavailable",
     };
   return [regional, recommendations];
