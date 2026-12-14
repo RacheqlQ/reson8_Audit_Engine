@@ -2212,10 +2212,10 @@ describe("Page 5 narrative readability", () => {
 });
 
 describe("Page 5 chart spacing", () => {
-  it("leaves 1 additional point between the dense text card and its chart", () => {
+  it("moves the compact SWOT count chart lower and gives the written analysis more room", () => {
     const page5 = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
     const standard = reportV2Render.reportNarrativeLayout("A&R positioning");
-    expect(page5.chartGap).toBe(standard.chartGap + 1);
+    expect(page5.chartGap).toBe(standard.chartGap + 9);
   });
 });
 
