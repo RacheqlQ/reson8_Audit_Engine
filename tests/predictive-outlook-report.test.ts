@@ -107,6 +107,49 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
   });
 
+  it("derives recording-grounded creative actions when market telemetry and A&R prose are absent", () => {
+    const input = {
+      generatedAt: "2026-12-14T10:00:00.000Z",
+      evidence: { fixture: false, genre: "Alternative R&B", releaseDate: "" },
+      sonicDna: {
+        provenance: "uploaded_audio_master",
+        durationSeconds: 180,
+        bpm: 92,
+        spectralCentroidHz: 2100,
+        energyOverTime: [
+          { timeSeconds: 12, value: -18 }, { timeSeconds: 24, value: -17 },
+          { timeSeconds: 48, value: -16 }, { timeSeconds: 60, value: -15 },
+          { timeSeconds: 84, value: -13 }, { timeSeconds: 96, value: -12 },
+          { timeSeconds: 120, value: -12 }, { timeSeconds: 144, value: -11 },
+        ],
+        vocalArrangementAnalysis: {
+          arrangementAnalysis: {
+            sections: [
+              { label: "Intro", startSeconds: 0, endSeconds: 18, confidence: 0.86, provenance: "MACHINE_INFERRED" },
+              { label: "Verse 1", startSeconds: 18, endSeconds: 54, confidence: 0.81, provenance: "MACHINE_INFERRED" },
+              { label: "Chorus 1", startSeconds: 54, endSeconds: 90, confidence: 0.79, provenance: "MACHINE_INFERRED" },
+              { label: "Verse 2", startSeconds: 90, endSeconds: 126, confidence: 0.77, provenance: "MACHINE_INFERRED" },
+              { label: "Chorus 2", startSeconds: 126, endSeconds: 162, confidence: 0.8, provenance: "MACHINE_INFERRED" },
+              { label: "Outro", startSeconds: 162, endSeconds: 180, confidence: 0.83, provenance: "MACHINE_INFERRED" },
+            ],
+          },
+        },
+      },
+      assessment: {},
+      marketObservations: [],
+    };
+    const recommendations = buildPredictiveOutlookBlocks(input)
+      .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
+    expect(recommendations).toContain("Verse 1");
+    expect(recommendations).toContain("Chorus 1");
+    expect(recommendations).toContain("00:54");
+    expect(recommendations).toMatch(/provisional|human listening review/i);
+    expect(recommendations).toContain("PLAYLIST STRATEGY:");
+    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).not.toMatch(/confirmed hook|memorable melody|audience demand|playlist traction/i);
+  });
+
   it("supplies non-empty evidence-aware Page 4 blocks when an upstream adapter omits them", async () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const blocks = ensurePredictiveOutlookBlocks([]);
