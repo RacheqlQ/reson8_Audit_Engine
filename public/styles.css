@@ -419,3 +419,18 @@ h3 { font-size:16px; }
   .nav-item span:last-child { overflow-wrap: anywhere; }
   .dropzone { min-height: 230px; }
 }
+
+
+/* Intake account controls */
+.intake-account-controls { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex:0 0 auto; }
+.intake-account-controls [hidden] { display:none !important; }
+.intake-account-controls .ghost-btn { min-height:40px; padding:9px 14px; }
+@media (max-width:760px) {
+  .topbar { align-items:flex-start; gap:14px; }
+  .intake-account-controls { margin-left:auto; }
+  .intake-account-controls .ghost-btn { min-height:42px; padding:9px 12px; }
+}
+@media (max-width:480px) {
+  .topbar { flex-wrap:wrap; }
+  .intake-account-controls { width:100%; justify-content:flex-end; }
+}
