@@ -4062,7 +4062,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.kind==="predictive-outlook"){
    const top=H-92;
    const gap=12;
-   const page4Blocks=ensurePredictiveOutlookBlocks(spec.blocks);
+   const page4Blocks=ensurePredictiveOutlookBlocks(spec.blocks,input);
    const regional=page4Blocks.find(block=>block.label==="REGIONAL MARKET MAP")!;
    const recommendations=page4Blocks.find(block=>block.label==="A&R RECOMMENDATIONS")!;
    const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}).marketVisuals??[];
