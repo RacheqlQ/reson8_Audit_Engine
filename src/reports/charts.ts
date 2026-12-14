@@ -108,7 +108,7 @@ function constellationLabelRowHeights(rows:ChartRow[],width:number):number[]{
 export function chartPanelHeight(kind:ChartKind="bars",rows:ChartRow[]=[],width=CARD_W):number{
  if(kind==="constellation")return 218+constellationLabelRowHeights(rows.slice(0,5),width).reduce((sum,height)=>sum+height,0);
  if(kind==="radar")return 345;
- if(kind==="layers")return 180;if(kind==="tension")return 190;
+ if(kind==="layers")return 180;if(kind==="tension")return 175;
  if(kind==="sonic")return 340;
  if(kind==="spectrum")return 270;
  if(kind==="timeline")return 260;
@@ -144,9 +144,9 @@ export function chartPanelLayoutRects(kind:ChartKind,rows:ChartRow[],x=CARD_X,to
    result.push({x:cx,y:panelBottom,width:colW,height:panelH,id:"shape-tension-column-"+col});
    result.push({x:cx,y:panelTop-17,width:colW,height:17,id:"shape-tension-header-"+col});
    result.push({x:cx+9,y:panelTop-15,width:colW-18,height:12,id:"label-tension-title-"+col});
-   result.push({x:cx+9,y:panelTop-42,width:colW-18,height:12,id:"label-tension-count-"+col});
-   result.push({x:cx+9,y:panelTop-66,width:colW-13,height:26,id:"shape-tension-count-bar-and-shadow-"+col});
-   result.push({x:cx+9,y:panelTop-84,width:colW-18,height:10,id:"label-tension-detail-"+col});
+   result.push({x:cx+9,y:panelTop-35,width:colW-18,height:12,id:"label-tension-count-"+col});
+   result.push({x:cx+9,y:panelTop-54,width:colW-13,height:10,id:"shape-tension-count-bar-and-shadow-"+col});
+   result.push({x:cx+9,y:panelTop-70,width:colW-18,height:10,id:"label-tension-detail-"+col});
   });
  }else if(kind==="spectrum"){
   const trackX=x+170,trackW=240;
@@ -468,11 +468,11 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   p.drawRectangle({x,y:panelBottom,width:colW,height:panelHeight,color:C.white,borderColor:accent,borderWidth:.8});
   p.drawRectangle({x,y:panelTop-17,width:colW,height:17,color:accent});
   tracked(p,title,x+9,panelTop-12,b,7,C.white,.5);
-  text(p,String(count)+" "+(count===1?"inference":"inferences"),x+9,panelTop-37,b,9,accent);
-  shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
+  text(p,String(count)+" "+(count===1?"inference":"inferences"),x+9,panelTop-34,b,9,accent);
+  shadowBar(p,x+9,panelTop-55,(colW-18)*count/maxCount,8,accent,c);
   // The assessment above already contains the itemized SWOT copy. Keep this
   // panel comparative: counts and bars only, without repeating the same prose.
-  text(p,count>0?"Itemized detail appears in the assessment above.":"No item recorded.",x+9,panelTop-91,f,6.2,C.muted);
+  text(p,count>0?"Distinct findings listed above.":"No supported inference recorded.",x+9,panelTop-72,f,6.2,C.muted);
  }
 }
 export interface SpectrumScale { min:number; max:number; unit:string; }
