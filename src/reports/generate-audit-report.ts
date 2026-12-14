@@ -258,8 +258,8 @@ export function reportableAssessmentItems(items:string[]):string[] {
 }
 function publicSwotItems(items:unknown):string[] {
  const values=Array.isArray(items)?items:[];
- return reconciledAssessmentItems(values.map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean))
-  .filter(isReportableSwotItem);
+ return [...new Set(reconciledAssessmentItems(values.map(item=>sanitizePublicReportLine(String(item??""))).filter(Boolean))
+  .filter(isReportableSwotItem))].slice(0,10);
 }
 export function reconciledAssessmentItems(items:string[]):string[] {
  return reportableAssessmentItems(items.map(item=>String(item??"").trim()).filter(item=>
