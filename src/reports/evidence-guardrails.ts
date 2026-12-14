@@ -491,7 +491,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   if (Array.isArray(result.strengths)) {
     result.strengths = result.strengths.filter((item: unknown) =>
       typeof item === "string" &&
-      !/\\b(?:reconciled|cross-checked|matched|confirmed)\\b.{0,100}\\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\\b|\\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\\b.{0,100}\\b(?:reconciled|cross-checked|matched|confirmed)\\b/i.test(item)
+      !/\b(?:reconciled|cross-checked|matched|confirmed)\b.{0,100}\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b|\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b.{0,100}\b(?:reconciled|cross-checked|matched|confirmed)\b/i.test(item)
     );
   }
   const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
