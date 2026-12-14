@@ -38,7 +38,7 @@ describe("GET /", () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.body).toContain("Bring the record into focus.");
-    expect(response.body).not.toContain('href="/login"');
+    expect(response.body).toContain('id="intakeSignInLink" href="/login"');
 
     await app.close();
   });
