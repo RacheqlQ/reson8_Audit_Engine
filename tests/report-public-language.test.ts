@@ -146,7 +146,7 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine(
       "Reconciled metadata from tidal and apple_music confirms title, artist, album, ISRC, and primary genre Pop with confidence 1, providing a solid identity foundation.",
     )).toBe(
-      "Catalogue sources return Pop as a genre tag; treat it as a research cue, not evidence of audience demand or commercial performance.",
+      "Catalogue sources return Pop as a genre tag; use it as a starting point for repertoire research.",
     );
   });
 
