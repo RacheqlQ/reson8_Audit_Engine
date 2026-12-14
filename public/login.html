@@ -2,164 +2,144 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080a0d">
   <title>Sign in — Reson8 A&R Audit Engine</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root{color-scheme:dark;--bg:#080a0d;--panel:#101820;--line:#293640;--text:#f2f4f5;--muted:#91a0aa;--teal:#5ed8c0;--lime:#d9ff4f;--gold:#e6c77a}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 24% 50%,#12313a 0,transparent 42%),radial-gradient(ellipse at 80% 20%,#1b2634 0,transparent 36%),var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
-    .shell{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(380px,.95fr);max-width:1440px;margin:auto}
-    .visual{position:relative;display:grid;place-items:center;min-height:100vh;overflow:hidden;border-right:1px solid #26333a;background:linear-gradient(145deg,#0a1118aa,#07101499)}
-    .visual:before,.visual:after{content:"";position:absolute;width:min(70vw,660px);aspect-ratio:1;border:1px solid #5ed8c025;border-radius:50%;box-shadow:0 0 90px #5ed8c012,inset 0 0 90px #5ed8c010}
-    .visual:after{width:min(48vw,440px);border-color:#d9ff4f25;transform:rotate(55deg) scaleY(.55)}
-    .visual canvas{position:absolute;width:min(76%,650px);aspect-ratio:1;z-index:1}
-    .visual-copy{position:absolute;left:clamp(28px,6vw,88px);bottom:clamp(30px,7vh,80px);z-index:2}
-    .eyebrow{font:600 10px "JetBrains Mono",monospace;letter-spacing:.24em;color:var(--teal)}
-    h1{font:600 clamp(28px,4vw,48px) Poppins,sans-serif;letter-spacing:-.04em;margin:12px 0}
-    .visual-copy p{max-width:420px;color:#a7b4bc;line-height:1.7;font-size:14px}
-    .auth-side{display:grid;place-items:center;padding:48px 28px}
-    .auth-wrap{width:min(100%,440px)}
-    .brand{display:flex;align-items:center;gap:12px;margin-bottom:54px}
-    .brand-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #5ed8c080;color:var(--lime);font:700 14px "JetBrains Mono";box-shadow:0 0 24px #5ed8c022}
-    .brand strong{display:block;letter-spacing:.16em;font-size:13px}.brand span{display:block;color:var(--muted);font:9px "JetBrains Mono";letter-spacing:.15em;margin-top:4px}
-    .kicker{color:var(--gold);font:600 10px "JetBrains Mono";letter-spacing:.2em;text-transform:uppercase}
-    h2{font:600 30px Poppins,sans-serif;letter-spacing:-.035em;margin:10px 0 8px}
-    .intro{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 28px}
-    .mode{display:flex;border-bottom:1px solid var(--line);gap:24px;margin-bottom:24px}.mode button{border:0;background:none;color:var(--muted);padding:0 0 12px;cursor:pointer;font:600 12px Inter}.mode button[aria-pressed=true]{color:var(--lime);border-bottom:2px solid var(--lime)}
-    .account-form{display:grid;grid-template-columns:1fr;gap:10px}.account-form label{font-size:11px;color:#b7c1c8;margin-top:5px}.account-form input{width:100%;padding:14px 15px;background:#071117;border:1px solid #30414b;border-radius:3px;color:white;outline:none}.account-form input:focus{border-color:var(--teal);box-shadow:0 0 0 3px #5ed8c018}
-    .primary-btn{margin-top:10px;padding:15px 18px;border:0;border-radius:2px;background:var(--lime);color:#101820;font:700 11px "JetBrains Mono";letter-spacing:.12em;text-transform:uppercase;cursor:pointer}.primary-btn:disabled{opacity:.55;cursor:wait}
-    .ghost-btn{padding:9px 12px;border:1px solid var(--line);background:#101820;color:#c6d0d6;font-size:11px;cursor:pointer}
-    .account-links{display:flex;justify-content:space-between;gap:12px;margin-top:14px}.account-links button{border:0;background:none;color:var(--teal);font-size:11px;cursor:pointer;padding:4px 0}
-    .account-message{min-height:40px;color:#aebbc3;font-size:12px;line-height:1.5;margin-top:16px}.account-signed-in{display:grid;gap:16px;color:var(--teal);font-size:13px}.claim-audit-form{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:18px}.claim-audit-form input{padding:12px;background:#071117;border:1px solid #30414b;color:white}
-    .back{display:inline-block;margin-top:34px;color:#84939c;text-decoration:none;font:10px "JetBrains Mono";letter-spacing:.1em}.back:hover{color:var(--lime)}
-    [hidden]{display:none!important}
-    @media(max-width:800px){.shell{grid-template-columns:1fr}.visual{min-height:34vh;border-right:0;border-bottom:1px solid #26333a}.visual canvas{width:56%;max-height:260px}.visual-copy{left:24px;bottom:18px}.visual-copy h1{font-size:26px;margin:5px 0}.visual-copy p{display:none}.visual:before{width:260px}.visual:after{width:180px}.auth-side{padding:34px 24px 44px}.brand{margin-bottom:32px}}
-    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-  
-    
-    /* Mobile sign-in: keep the supplied sonic hero distinct from the usable account form. */
-    @media (max-width: 800px) {
-      .shell { grid-template-columns: minmax(0,1fr); min-height: 100vh; min-height: 100svh; }
-      .visual { min-height: 230px; border-right: 0; border-bottom: 1px solid #26333a; }
-      .visual-copy { left: 22px; right: 22px; bottom: 16px; }
-      .visual-copy p { display: none; }
-      .auth-side { padding: 28px 22px 38px; }
-      .auth-wrap { width: 100%; max-width: 480px; }
-    }
-    @media (max-width: 600px) {
-      html, body { width: 100%; min-width: 0; }
-      body { min-height: 100vh; min-height: 100svh; }
-      .shell { width: 100%; min-height: 100vh; min-height: 100svh; grid-template-columns: minmax(0,1fr); }
-      .visual {
-        display: block;
-        position: relative;
-        width: 100%;
-        height: clamp(220px, 29vh, 280px);
-        height: clamp(220px, 29svh, 280px);
-        min-height: 220px;
-        max-height: 280px;
-        overflow: hidden;
-        border-right: 0;
-        border-bottom: 1px solid #26333a;
-      }
-      .visual:before { width: 230px; left: 50%; transform: translateX(-50%); top: -36px; }
-      .visual:after { width: 178px; left: 50%; transform: translateX(-50%) rotate(55deg) scaleY(.55); top: -8px; }
-      .visual canvas {
-        position: absolute;
-        top: 2px;
-        left: 50%;
-        width: min(48vw, 176px);
-        height: min(48vw, 176px);
-        max-height: 176px;
-        transform: translateX(-50%);
-      }
-      .visual-copy { left: 18px; right: 18px; bottom: 12px; text-align: left; }
-      .visual-copy .eyebrow { display: block; margin: 0 0 5px; font-size: 8px; letter-spacing: .16em; }
-      .visual-copy h1 { margin: 0; font-size: clamp(22px, 6.3vw, 27px); line-height: 1.12; letter-spacing: -.035em; }
-      .visual-copy p { display: none; }
-      .auth-side {
-        display: block;
-        width: 100%;
-        min-width: 0;
-        padding: 24px max(16px, env(safe-area-inset-right)) calc(34px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-      }
-      .auth-wrap { width: 100%; max-width: 480px; margin: 0 auto; }
-      .brand { gap: 10px; margin-bottom: 24px; }
-      .brand-mark { width: 40px; height: 40px; flex: 0 0 40px; }
-      h2 { margin-top: 8px; font-size: 27px; line-height: 1.15; }
-      .intro { margin: 0 0 22px; font-size: 13px; line-height: 1.55; }
-      .mode { gap: 24px; margin-bottom: 20px; }
-      .mode button { min-height: 44px; padding: 0 0 11px; }
-      .account-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; }
-      .account-form label { margin-top: 7px; line-height: 1.35; }
-      .account-form input, .claim-audit-form input {
-        width: 100%;
-        min-width: 0;
-        min-height: 48px;
-        padding: 12px 14px;
-        font-size: 16px;
-      }
-      .primary-btn { width: 100%; min-height: 48px; padding: 14px 16px; }
-      .account-links { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
-      .account-links button, .ghost-btn { min-height: 44px; padding: 10px 12px; }
-      .account-message { min-height: 36px; overflow-wrap: anywhere; }
-      .account-signed-in { min-width: 0; overflow-wrap: anywhere; }
-      .claim-audit-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; }
-      .claim-audit-form strong, .claim-audit-form span { grid-column: 1; }
-      .claim-audit-form button { width: 100%; min-height: 46px; }
-      .back { margin-top: 24px; }
-    }
-    @media (max-width: 380px) {
-      .visual { height: 224px; min-height: 224px; }
-      .visual canvas { width: 148px; height: 148px; }
-      .visual-copy { left: 15px; right: 15px; }
-      .visual-copy h1 { font-size: 22px; }
-      .auth-side { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
-      .account-links { justify-content: flex-start; }
-    }
-    @media (max-width: 600px) and (max-height: 520px) {
-      .visual { height: 190px; min-height: 190px; }
-      .visual canvas { width: 132px; height: 132px; }
-      .auth-side { padding-top: 18px; }
-      .brand { margin-bottom: 18px; }
-    }
-
-  </style>
+:root{color-scheme:dark;--bg:#080a0d;--text:#f4f7fa;--muted:#9aa6b4;--muted2:#687382;--lime:#d9ff4f;--teal:#5ed8c0;--gold:#e6c77a;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-width:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;min-height:100svh}
+button,input{font:inherit}
+button{touch-action:manipulation}
+.login-shell{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:100vh;min-height:100svh;width:100%;overflow:hidden;background:radial-gradient(circle at 26% 34%,rgba(94,216,192,.08),transparent 48%),radial-gradient(circle at 76% 24%,rgba(217,255,79,.035),transparent 42%),radial-gradient(circle at 68% 82%,rgba(101,168,255,.055),transparent 46%),linear-gradient(160deg,#0a0d13 0%,#06080b 100%)}
+.login-shell:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.016) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.016) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 48%,#000 18%,transparent 82%);-webkit-mask-image:radial-gradient(ellipse at 50% 48%,#000 18%,transparent 82%)}
+#cosmicLoginCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;pointer-events:none}
+.login-topbar{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;max-width:1440px;margin:0 auto;padding:28px 44px 0}
+.brand-lockup{display:inline-flex;align-items:center;gap:12px;min-width:0}
+.brand-badge{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(217,255,79,.38);border-radius:6px;background:linear-gradient(145deg,rgba(217,255,79,.11),rgba(94,216,192,.06));box-shadow:0 0 16px rgba(217,255,79,.09);color:#d6f56b;font:700 12.5px "JetBrains Mono",monospace;letter-spacing:.06em}
+.brand-name{display:block;color:var(--text);font:600 17.5px Outfit,Poppins,sans-serif;letter-spacing:-.02em}
+.brand-sub{display:block;margin-top:4px;color:rgba(94,216,192,.82);font:9px "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase}
+.status-chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid rgba(94,216,192,.22);border-radius:999px;background:rgba(12,17,25,.62);color:#8fdcd0;font:10px "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.status-dot{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#6ee7c8;box-shadow:0 0 8px rgba(110,231,200,.65)}
+.login-main{position:relative;z-index:10;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(360px,.86fr);align-items:center;gap:clamp(28px,4vw,56px);width:100%;max-width:1240px;margin:auto;padding:34px 44px 38px}
+.hero-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.hero-kicker{color:rgba(217,255,79,.84);font:600 10px "JetBrains Mono",monospace;letter-spacing:.22em;text-transform:uppercase}
+.hero-title{margin:0;color:var(--text);font:600 clamp(30px,3.1vw,42px)/1.12 Outfit,Poppins,sans-serif;letter-spacing:-.035em;text-wrap:balance}
+.hero-desc{max-width:495px;margin:0;color:#8f9ba8;font-size:14px;line-height:1.65}
+.observatory-card{position:relative;height:clamp(250px,31vw,340px);margin-top:4px;overflow:hidden;border:1px solid rgba(255,255,255,.11);border-radius:10px;background:linear-gradient(152deg,rgba(20,28,40,.48),rgba(9,12,19,.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 24px 60px rgba(0,0,0,.52);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
+.observatory-card:before{content:"";position:absolute;top:0;left:0;right:0;height:1px;z-index:3;background:linear-gradient(90deg,transparent,rgba(94,216,192,.55) 35%,rgba(217,255,79,.45) 65%,transparent)}
+#soundCore{position:absolute;inset:0;width:100%;height:100%;display:block}
+.observatory-hud{position:absolute;left:18px;right:18px;bottom:14px;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;color:rgba(169,186,203,.78);font:9px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase}
+.observatory-hud strong{color:rgba(217,255,79,.9);font-weight:600}
+.auth-card{position:relative;min-width:0;overflow:hidden;padding:clamp(24px,3vw,34px);border:1px solid rgba(255,255,255,.14);border-radius:10px;background:linear-gradient(150deg,rgba(24,33,47,.58),rgba(11,16,24,.82) 55%,rgba(8,11,16,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.04),0 28px 72px rgba(0,0,0,.65),0 0 40px rgba(94,216,192,.07);backdrop-filter:blur(28px) saturate(165%);-webkit-backdrop-filter:blur(28px) saturate(165%)}
+.auth-card:before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(217,255,79,.52) 30%,rgba(94,216,192,.62) 70%,transparent)}
+.auth-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:24px;padding:4px;border:1px solid rgba(255,255,255,.09);border-radius:7px;background:rgba(7,10,15,.6)}
+.auth-tab{min-width:0;min-height:42px;padding:9px 12px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color 180ms ease,color 180ms ease}
+.auth-tab[aria-pressed=true]{background:rgba(94,216,192,.12);color:#a4ede0;box-shadow:inset 0 0 0 1px rgba(94,216,192,.28)}
+.auth-heading{margin:0 0 6px;color:var(--text);font:600 24px Outfit,Poppins,sans-serif;letter-spacing:-.02em}
+.auth-sub{margin:0 0 24px;color:#8f9ba8;font-size:13px;line-height:1.55}
+#accountForm{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#accountForm label{margin-top:7px;color:#9aa8b8;font:500 10px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase}
+#accountForm input{width:100%;min-width:0;min-height:46px;padding:12px 14px;border:1px solid rgba(255,255,255,.13);border-radius:7px;outline:none;background:rgba(8,11,17,.72);color:var(--text);font-size:14px;transition:border-color 180ms ease,box-shadow 180ms ease}
+#accountForm input::placeholder{color:#5f6b7a}
+#accountForm input:focus{border-color:rgba(94,216,192,.65);background:rgba(10,14,21,.9);box-shadow:0 0 0 3px rgba(94,216,192,.12)}
+.password-wrap{position:relative;display:flex;align-items:center;min-width:0}
+.password-wrap input{padding-right:68px!important}
+.pwd-toggle{position:absolute;right:9px;min-height:38px;padding:6px 8px;border:0;background:transparent;color:#7d8997;font:10px "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.pwd-toggle:hover{color:var(--teal)}
+.primary-cta{width:100%;min-height:48px;margin-top:10px;padding:13px 18px;border:1px solid rgba(217,255,79,.35);border-radius:7px;background:linear-gradient(135deg,#d4f458,#b4e24a);color:#0a0d12;font:600 13px Poppins,Inter,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(217,255,79,.14),inset 0 1px 0 rgba(255,255,255,.55);transition:transform 160ms ease,box-shadow 180ms ease,filter 180ms ease}
+.primary-cta:hover{transform:translateY(-1px);filter:brightness(1.03);box-shadow:0 12px 28px rgba(217,255,79,.22),inset 0 1px 0 rgba(255,255,255,.65)}
+.primary-cta:disabled{opacity:.6;cursor:wait}
+.account-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
+.account-links button{min-height:40px;padding:8px 0;border:0;background:transparent;color:#7cc9bb;font-size:12px;cursor:pointer}
+.account-links button:hover{color:#a4ede0;text-decoration:underline}
+.account-signed-in{display:grid;gap:16px;min-width:0;color:var(--teal);font-size:13px;overflow-wrap:anywhere}
+.ghost-btn{min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:5px;background:#101820;color:#c6d0d6;font-size:12px;cursor:pointer}
+.claim-audit-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:18px;border-top:1px solid var(--line)}
+.claim-audit-form strong{color:var(--text);font-size:13px}
+.claim-audit-form input{width:100%;min-width:0;min-height:46px;padding:12px 14px;border:1px solid #30414b;border-radius:6px;background:#071117;color:#fff;font-size:16px}
+.claim-audit-form button{width:100%}
+#claimAuditMessage{color:var(--muted);font-size:12px;line-height:1.5}
+.account-message{min-height:34px;margin:14px 0 0;color:#aebbc3;font:11px/1.55 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.card-security-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px;padding-top:15px;border-top:1px solid rgba(255,255,255,.07);color:#657180;font:9px "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase}
+.card-security-note span:last-child{color:rgba(94,216,192,.72)}
+.login-footer{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;max-width:1440px;margin:0 auto;padding:0 40px 22px;color:var(--muted2);font:9px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase}
+.back{display:inline-block;margin-top:24px;color:#84939c;text-decoration:none;font:10px "JetBrains Mono",monospace;letter-spacing:.1em}
+.back:hover{color:var(--lime)}
+[hidden]{display:none!important}
+@media(max-width:1100px){.login-main{grid-template-columns:minmax(0,1fr) minmax(340px,.95fr);gap:28px;padding-left:28px;padding-right:28px}.hero-title{font-size:32px}.observatory-card{height:280px}}
+@media(max-width:900px){.login-main{grid-template-columns:minmax(0,1fr);max-width:620px;gap:24px;padding:30px 24px 36px}.hero-col{gap:12px}.hero-title{font-size:32px}.hero-desc{max-width:580px}.observatory-card{height:240px}.auth-card{padding:28px}.login-footer{padding-left:24px;padding-right:24px}}
+@media(max-width:600px){.login-topbar{padding:calc(16px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}.brand-badge{width:34px;height:34px;flex-basis:34px}.brand-name{font-size:16px}.brand-sub{font-size:8px;letter-spacing:.14em}.status-chip{padding:6px 8px;font-size:8px;letter-spacing:.06em}.login-main{gap:18px;padding:24px max(16px,env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.hero-col{gap:9px}.hero-kicker{font-size:9px;letter-spacing:.16em}.hero-title{font-size:clamp(25px,7vw,31px);line-height:1.12}.hero-desc{font-size:12px;line-height:1.5}.observatory-card{height:190px;margin-top:3px}.observatory-hud{left:10px;right:10px;bottom:9px;flex-wrap:wrap;gap:4px;font-size:7px;letter-spacing:.08em}.auth-card{padding:22px 18px 18px;border-radius:8px}.auth-tabs{margin-bottom:18px}.auth-tab{min-height:44px;font-size:12px}.auth-heading{font-size:23px}.auth-sub{margin-bottom:18px;font-size:12px}.account-links{justify-content:flex-start;gap:6px 18px}.account-links button{min-height:44px}.login-footer{display:grid;gap:7px;padding:0 18px calc(14px + env(safe-area-inset-bottom));font-size:8px;line-height:1.5;letter-spacing:.08em}}
+@media(max-width:380px){.login-topbar{gap:8px}.status-chip{max-width:138px;font-size:7px}.login-main{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}.hero-title{font-size:24px}.observatory-card{height:168px}.auth-card{padding:19px 14px 16px}.login-footer{padding-left:14px;padding-right:14px}.card-security-note{align-items:flex-start;flex-direction:column}}
+@media(max-width:600px) and (max-height:560px){.login-main{gap:14px;padding-top:16px}.hero-title{font-size:24px}.observatory-card{height:150px}.auth-card{padding-top:17px;padding-bottom:14px}.auth-sub{margin-bottom:12px}.login-footer{padding-bottom:8px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
-  <div class="shell">
-    <section class="visual" aria-label="Reson8 spectral sound core">
-      <canvas id="soundCore" aria-hidden="true"></canvas>
-      <div class="visual-copy"><span class="eyebrow">RESON8 / SONIC INTELLIGENCE</span><h1>Hear the signal.<br>Understand the record.</h1><p>Evidence-led A&amp;R intelligence for independent music and the teams shaping what comes next.</p></div>
+<div class="login-shell">
+  <canvas id="cosmicLoginCanvas" aria-hidden="true"></canvas>
+  <header class="login-topbar">
+    <div class="brand-lockup"><span class="brand-badge" aria-hidden="true">R8</span><span><span class="brand-name">Reson8</span><span class="brand-sub">A&amp;R Intelligence Workstation</span></span></div>
+    <div class="status-chip" role="status"><span class="status-dot" aria-hidden="true"></span><span>Secure account access</span></div>
+  </header>
+  <main class="login-main">
+    <section class="hero-col" aria-label="Reson8 Sonic DNA Observatory">
+      <span class="hero-kicker">AUDIO FORENSICS &amp; CLEARANCE</span>
+      <h1 class="hero-title">Precision Sonic DNA &amp; Clearance Intelligence.</h1>
+      <p class="hero-desc">Evidence-led A&amp;R intelligence for independent music and the teams shaping what comes next. Bring your records into focus with a secure, persistent audit workspace.</p>
+      <div class="observatory-card" id="observatoryCard" aria-label="Animated Reson8 sonic observatory">
+        <canvas id="soundCore" aria-hidden="true"></canvas>
+        <div class="observatory-hud"><span><strong>13:8</strong> VENUS–EARTH HARMONIC LOCK</span><span>SONIC DNA WAVE · <strong>ACTIVE</strong></span></div>
+      </div>
     </section>
-    <main class="auth-side"><div class="auth-wrap">
-      <a class="brand" href="/" style="color:inherit;text-decoration:none"><span class="brand-mark">R8</span><span><strong>RESON8</strong><span>A&amp;R AUDIT ENGINE</span></span></a>
-      <section id="accountAccess" aria-label="Reson8 account access">
-        <p class="kicker">Operator access / secure sign-in</p><h2>Welcome back.</h2><p class="intro">Sign in to continue to your audit workspace and connected reports.</p>
+    <section class="auth-card" aria-labelledby="authHeading">
+      <div class="auth-tabs" role="group" aria-label="Account mode">
+        <button type="button" class="auth-tab" data-account-mode="signin" aria-pressed="true">Sign In</button>
+        <button type="button" class="auth-tab" data-account-mode="signup" aria-pressed="false">Create Account</button>
+      </div>
+      <div id="accountAccess" aria-label="Reson8 account access">
+        <h2 class="auth-heading" id="authHeading">Access Workstation</h2>
+        <p class="auth-sub" id="authSub">Sign in to continue to your audit workspace and connected reports.</p>
         <div id="accountSignedOut">
-          <div class="mode"><button type="button" data-account-mode="signin" aria-pressed="true">Sign in</button><button type="button" data-account-mode="signup" aria-pressed="false">Create account</button></div>
-          <form id="accountForm" class="account-form">
-            <label for="accountDisplayName" hidden>Display name</label><input id="accountDisplayName" hidden type="text" autocomplete="name" maxlength="80" placeholder="Your name">
-            <label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" required placeholder="name@example.com">
-            <label for="accountPassword">Password</label><input id="accountPassword" type="password" minlength="1" autocomplete="current-password" required placeholder="Enter your password">
-            <button class="primary-btn" id="accountSubmit" type="submit">Sign in to Reson8 <span aria-hidden="true">→</span></button>
+          <form id="accountForm" novalidate>
+            <label for="accountDisplayName" hidden>Display name</label>
+            <input id="accountDisplayName" type="text" autocomplete="name" maxlength="80" placeholder="Your name" hidden>
+            <label for="accountEmail">Work Email</label>
+            <input id="accountEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="name@label.com">
+            <label for="accountPassword">Passphrase</label>
+            <div class="password-wrap"><input id="accountPassword" type="password" minlength="1" autocomplete="current-password" required placeholder="Enter your passphrase"><button type="button" class="pwd-toggle" id="pwdToggle" aria-label="Show passphrase" aria-pressed="false">Show</button></div>
+            <button class="primary-cta" id="accountSubmit" type="submit">Enter Reson8 Workstation</button>
           </form>
-          <div class="account-links"><button id="accountForgotPassword" type="button">Forgot password?</button><button id="accountResend" type="button" hidden>Resend confirmation email</button></div>
+          <div class="account-links"><button id="accountForgotPassword" type="button">Forgot passphrase?</button><button id="accountResend" type="button" hidden>Resend confirmation email</button></div>
         </div>
-        <div id="accountSignedIn" class="account-signed-in" hidden><span id="accountIdentity"></span><button class="ghost-btn" id="accountSignOut" type="button">Sign out</button>
-          <form id="claimAuditForm" class="claim-audit-form"><strong>Add an older audit</strong><input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required><input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required><button class="ghost-btn" type="submit">Add to library</button><span id="claimAuditMessage" role="status"></span></form>
+        <div id="accountSignedIn" class="account-signed-in" hidden>
+          <span id="accountIdentity"></span>
+          <button class="ghost-btn" id="accountSignOut" type="button">Sign out</button>
+          <form id="claimAuditForm" class="claim-audit-form">
+            <strong>Add an older audit to your library</strong>
+            <input id="claimAuditId" type="text" maxlength="36" placeholder="Audit reference" aria-label="Audit reference" required>
+            <input id="claimAuditKey" type="password" maxlength="128" autocomplete="off" placeholder="Private audit key" aria-label="Private audit key" required>
+            <button class="ghost-btn" type="submit">Add to library</button>
+            <span id="claimAuditMessage" role="status"></span>
+          </form>
+          <a class="back" href="/audit-history">Open audit library →</a>
         </div>
+        <div class="card-security-note"><span>Zero-Retention Audio Audit</span><span>Secure Session</span></div>
         <p id="accountMessage" class="account-message" role="status" aria-live="polite"></p>
-      </section>
+      </div>
       <a class="back" href="/">← RETURN TO PUBLIC INTAKE</a>
-    </div></main>
-  </div>
-  <script type="module" src="/account-auth.js?v=20261214-2"></script>
-  <script>
-    (()=>{const c=document.getElementById('soundCore'),ctx=c?.getContext('2d');if(!ctx)return;let w=0,h=0,d=1,t=0;const resize=()=>{d=Math.min(devicePixelRatio||1,2);w=c.clientWidth;h=c.clientHeight;c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0)};resize();addEventListener('resize',resize);const draw=()=>{t+=.008;ctx.clearRect(0,0,w,h);const x=w/2,y=h/2,r=Math.min(w,h)*.22;for(let ring=0;ring<5;ring++){ctx.beginPath();ctx.ellipse(x,y,r+ring*18,r*.42+ring*13,t*(ring%2?-.16:.12),0,Math.PI*2);ctx.strokeStyle='rgba(94,216,192,'+(.28-ring*.035)+')';ctx.lineWidth=1;ctx.stroke()}for(let i=0;i<96;i++){const a=i*Math.PI*2/96+t*(i%2?.08:-.05),pulse=.7+.3*Math.sin(t*3+i*.42),rr=r*(.78+.22*pulse);ctx.beginPath();ctx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.42,1.1+(i%5)*.24,0,Math.PI*2);ctx.fillStyle=i%7===0?'#d9ff4f':'#5ed8c0';ctx.globalAlpha=.35+.55*pulse;ctx.fill()}ctx.globalAlpha=1;const glow=ctx.createRadialGradient(x,y,2,x,y,r*.9);glow.addColorStop(0,'rgba(94,216,192,.25)');glow.addColorStop(1,'rgba(94,216,192,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();requestAnimationFrame(draw)};if(!matchMedia('(prefers-reduced-motion: reduce)').matches)draw();else{ctx.beginPath();ctx.arc(w/2,h/2,Math.min(w,h)*.2,0,Math.PI*2);ctx.strokeStyle='#5ed8c0';ctx.stroke()}})();
-  </script>
+    </section>
+  </main>
+  <footer class="login-footer"><span>RESON8 AUDIT ENGINE · ENCRYPTED TLS SESSION</span><span>SHA-256 MASTER FINGERPRINTING READY</span></footer>
+</div>
+<script type="module" src="/account-auth.js?v=20261214-3"></script>
+<script>
+(()=>{const toggle=document.getElementById("pwdToggle"),input=document.getElementById("accountPassword");if(!toggle||!input)return;toggle.addEventListener("click",()=>{const show=input.type==="password";input.type=show?"text":"password";toggle.textContent=show?"Hide":"Show";toggle.setAttribute("aria-pressed",String(show));toggle.setAttribute("aria-label",show?"Hide passphrase":"Show passphrase");});})();
+(()=>{const c=document.getElementById("cosmicLoginCanvas"),ctx=c?.getContext("2d");if(!ctx)return;let w=0,h=0,d=1,t=0,raf=0;const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;const stars=Array.from({length:64},()=>({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.1,p:Math.random()*6.28,s:.5+Math.random()*1.2}));const resize=()=>{d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);draw();};function draw(){ctx.clearRect(0,0,w,h);for(const s of stars){const a=.15+.4*(.5+.5*Math.sin(t*s.s+s.p));ctx.fillStyle="rgba(180,220,220,"+a+")";ctx.beginPath();ctx.arc(s.x*w,s.y*h,s.r,0,Math.PI*2);ctx.fill();}if(!reduce){t+=.008;raf=requestAnimationFrame(draw);}}resize();addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelAnimationFrame(raf);else if(!reduce){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}});})();
+</script>
 </body>
 </html>
