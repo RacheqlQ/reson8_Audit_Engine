@@ -10,9 +10,11 @@ const reportTiers=["sample","full"] as const;
 // Embedded typography makes multi-fixture PDF rendering slower than pure unit tests.
 vi.setConfig({ testTimeout: 30_000 });
 describe("A4 report layout and fixture coverage",()=>{
- it("clarifies that the SWOT chart excludes generic fallback threats and proposed opportunities",()=>{
-  expect(strengthRiskChartDisclosure()).toContain("Generic fallback threat statements");
-  expect(strengthRiskChartDisclosure()).toContain("proposed opportunities");
+ it("clarifies that only distinct evidence-backed strength and risk inferences are counted",()=>{
+  const disclosure=strengthRiskChartDisclosure().toLowerCase();
+  expect(disclosure).toContain("generic fallback statements are not counted");
+  expect(disclosure).toContain("proposed opportunities");
+  expect(disclosure).toContain("there is no target number");
  });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
