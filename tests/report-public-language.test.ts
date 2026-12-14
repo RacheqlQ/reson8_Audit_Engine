@@ -129,6 +129,19 @@ describe("public report language", () => {
   });
 
 
+  it("rewrites internal reconciled-metadata language without overstating commercial evidence", () => {
+    expect(sanitizePublicReportLine(
+      'RECONCILED metadata that lists Apple Music as a provider assigning the primary genre "Pop" with confidence 1, and Tidal also supplying the same classification.',
+    )).toBe(
+      "Catalogue sources return Pop as a genre tag; treat it as a research cue, not evidence of audience demand or commercial performance.",
+    );
+    expect(sanitizePublicReportLine(
+      "Reconciled metadata confirms the recording identity and release details.",
+    )).toBe(
+      "Catalogue sources provide identification and release metadata for research; this does not establish audience demand or commercial performance.",
+    );
+  });
+
   it("removes credentials, database details, and implementation dependencies from public report lines", () => {
     const unsafe = [
       "Database host: db.internal.example; schema: public.",
