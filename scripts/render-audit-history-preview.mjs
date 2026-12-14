@@ -108,15 +108,15 @@ async function capture(name, width, height, selected = false, pagePath = null) {
 }
 try {
   await capture("desktop-1280", 1280, 1250);
-  await capture("tablet-768", 768, 1250);
-  await capture("mobile-360", 360, 1600);
+  await capture("tablet-768", 768, 1024);
+  await capture("mobile-360", 360, 844);
   await capture("desktop-selected-1280", 1280, 1600, true);
-  await capture("mobile-selected-360", 360, 2200, true);
-  await capture("mobile-login-320", 320, 1200, false, "/login.html");
-  await capture("mobile-login-360", 360, 1400, false, "/login.html");
-  await capture("mobile-login-390", 390, 1400, false, "/login.html");
-  await capture("mobile-login-430", 430, 1400, false, "/login.html");
-  await capture("tablet-login-768", 768, 1400, false, "/login.html");
+  await capture("mobile-selected-360", 360, 844, true);
+  await capture("mobile-login-320", 320, 640, false, "/login.html");
+  await capture("mobile-login-360", 360, 800, false, "/login.html");
+  await capture("mobile-login-390", 390, 844, false, "/login.html");
+  await capture("mobile-login-430", 430, 932, false, "/login.html");
+  await capture("tablet-login-768", 768, 1024, false, "/login.html");
 } finally {
   await new Promise((resolve) => server.close(resolve));
 }
