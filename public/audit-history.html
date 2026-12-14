@@ -1078,9 +1078,10 @@
       .brain-hub-label { bottom: 0; font-size: 8px; letter-spacing: .14em; }
       .library-books { overflow: visible; }
       .library-volume { width: min(290px, calc(100vw - 44px)); margin-left: -145px; margin-top: -76px; }
-      .orbital-controls { gap: 8px; flex-wrap: nowrap; }
-      .orbital-nav-btn { width: 44px; min-width: 44px; height: 44px; }
-      .orbital-dots { max-width: min(48vw, 220px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+      .orbital-controls { width: 100%; min-width: 0; gap: 8px; flex-wrap: nowrap; }
+      .orbital-nav-btn { width: 44px; min-width: 44px; height: 44px; flex: 0 0 44px; }
+      .orbital-counter { flex: 0 0 52px; min-width: 52px; }
+      .orbital-dots { flex: 1 1 0; min-width: 0; max-width: none; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
       .orbital-dots::-webkit-scrollbar { display: none; }
       .orbital-hint { max-width: 34rem; padding: 0 8px; font-size: 9px; line-height: 1.5; }
       .history-node-list { gap: 8px; }
