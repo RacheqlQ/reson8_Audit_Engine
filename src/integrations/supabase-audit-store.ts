@@ -939,21 +939,24 @@ export function createSupabaseAuditStore(
       }
       const ids = jobs.map((job) => String(job.id));
       const reportsByJob = new Map<string, { sample?: number; full?: number }>();
-      if (ids.length) for (let offset = 0; ; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
-        const { data: page, error: reportsError } = await admin.from("audit_reports")
-          .select("audit_job_id,tier,version,access_status")
-          .in("audit_job_id", ids).eq("access_status", "available")
-          .order("version", { ascending: false })
-          .range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1);
-        if (reportsError) throw new Error("Unable to read account report availability");
-        const reports = page ?? [];
-        for (const report of reports) {
-          const current = reportsByJob.get(report.audit_job_id) ?? {};
-          if (report.tier === "sample" && current.sample === undefined) current.sample = report.version;
-          if (report.tier === "full" && current.full === undefined) current.full = report.version;
-          reportsByJob.set(report.audit_job_id, current);
+      for (let idOffset = 0; idOffset < ids.length; idOffset += ACCOUNT_AUDIT_PAGE_SIZE) {
+        const idPage = ids.slice(idOffset, idOffset + ACCOUNT_AUDIT_PAGE_SIZE);
+        for (let offset = 0; ; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
+          const { data: page, error: reportsError } = await admin.from("audit_reports")
+            .select("audit_job_id,tier,version,access_status")
+            .in("audit_job_id", idPage).eq("access_status", "available")
+            .order("version", { ascending: false })
+            .range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1);
+          if (reportsError) throw new Error("Unable to read account report availability");
+          const reports = page ?? [];
+          for (const report of reports) {
+            const current = reportsByJob.get(report.audit_job_id) ?? {};
+            if (report.tier === "sample" && current.sample === undefined) current.sample = report.version;
+            if (report.tier === "full" && current.full === undefined) current.full = report.version;
+            reportsByJob.set(report.audit_job_id, current);
+          }
+          if (reports.length < ACCOUNT_AUDIT_PAGE_SIZE) break;
         }
-        if (reports.length < ACCOUNT_AUDIT_PAGE_SIZE) break;
       }
       return jobs.map((job) => {
         const metadata = job.catalog_metadata && typeof job.catalog_metadata === "object"
