@@ -2932,9 +2932,7 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const sourceBackedStrengths=clean(assessment.strengths).filter(item=>!unsupportedIdentityStrength.test(item));
  const unsupportedVocalRisk=/vocal activity is undetermined due to signal-diagnostic limitations|mixed-master vocal-range activity|vocal (?:feature detection|presence|band activity)|human vocal|singer/i;
  const sourceBackedRisks=clean(assessment.risks).filter(item=>!unsupportedVocalRisk.test(item)&&!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
- const reconciledIdentity=arr(rec(rec(input.evidence).reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
- const identityStrength=reconciledIdentity.length>=2?["Artist and recording identity fields are cross-checked against the named catalogue sources; release-date and version differences remain separately unresolved."]:[];
- const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths,...identityStrength])].slice(0,10);
+ const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths])].slice(0,10);
  const risks=[...new Set([
   ...reconciledAssessmentItems(sourceBackedRisks).filter(isReportableSwotItem),
   ...business.risks.filter(item=>!/(?:vocal|singer)/i.test(item))
