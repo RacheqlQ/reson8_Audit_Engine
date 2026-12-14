@@ -149,7 +149,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/login.html", import.meta.url), "utf8"),
     ]);
     expect(intake).not.toContain('id="accountDisplayName"');
-    expect(intake).not.toContain('href="/login"');
+    expect(intake).toContain('id="intakeSignInLink" href="/login"');
     expect(intake).not.toContain('class="auth-box"');
     expect(auth).toContain("data:name?{full_name:name}:{}");
     expect(auth).toContain("ensureAccountProfile");
@@ -169,7 +169,7 @@ describe("email account library API", () => {
 
   });
 
-  it("serves a standalone login page and keeps account controls off the public intake page", async () => {
+  it("serves a standalone login page and keeps the full account form off public intake", async () => {
     const [auth, intake, login, history] = await Promise.all([
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
       readFile(new URL("../public/index.html", import.meta.url), "utf8"),
@@ -186,7 +186,7 @@ describe("email account library API", () => {
     expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
     expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
     expect(auth).toContain('displayName.hidden=mode!=="signup"');
-    expect(auth).toContain('window.location.assign("/audit-history")');
+    expect(auth).toContain('window.location.assign("/")');
     expect(history).toContain('id="historyUnlockForm"');
     expect(history).toContain('id="historyUnlockPassword"');
     expect(history).not.toContain("PRIVATE REPORT ACCESS");
