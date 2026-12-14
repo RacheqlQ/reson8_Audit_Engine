@@ -51,7 +51,7 @@ export async function reauthenticateAccount(password){
  if(typeof password!=="string"||!password)throw new Error("Enter your account password to unlock your audit reports.");
  const payload=await authRequest("token?grant_type=password",{email,password});
  if(!payload.access_token||!payload.refresh_token)throw new Error("The account password could not be verified.");
- writeSession(payload,{preserveStart:true});
+ writeSession(payload);
  announce(payload);
  return true;
 }
