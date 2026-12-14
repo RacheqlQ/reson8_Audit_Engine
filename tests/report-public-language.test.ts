@@ -133,12 +133,12 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine(
       'RECONCILED metadata that lists Apple Music as a provider assigning the primary genre "Pop" with confidence 1, and Tidal also supplying the same classification.',
     )).toBe(
-      "Catalogue sources return Pop as a genre tag; treat it as a research cue, not evidence of audience demand or commercial performance.",
+      "Catalogue sources return Pop as a genre tag; use it as a starting point for repertoire research.",
     );
     expect(sanitizePublicReportLine(
       "Reconciled metadata confirms the recording identity and release details.",
     )).toBe(
-      "Catalogue sources provide identification and release metadata for research; this does not establish audience demand or commercial performance.",
+      "Catalogue sources provide identification and release metadata for catalogue research.",
     );
   });
 
