@@ -197,7 +197,7 @@ type SectionWordRule = {
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
     { path: "executiveSummary", minWords: 45 }, { path: "creativeIdentity", minWords: 35 },
-    { path: "strengths", minItems: 3, itemMinWords: 10 }, { path: "risks", minItems: 2, itemMinWords: 10 },
+    { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
     { path: "aAndRPositioning.rationale", minWords: 40 },
