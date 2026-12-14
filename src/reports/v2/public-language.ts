@@ -11,6 +11,14 @@ function candidateNames(value: string): string[] {
 export function sanitizePublicReportLine(value: string): string {
   const line = value.trim();
   if (/^(?:vocal analysis:\s*not performed\b|vocal presence\/absence is unknown\b|no vocal conclusion is available\b|learned audio model:\s*disabled\b|detection model status:\s*disabled\b)/i.test(line)) return "";
+  // Translate internal catalogue-matching shorthand before the generic confidence
+  // guard so the source-backed genre cue is retained without exposing model scores.
+  if (/\b(?:reconciled|matched) metadata\b/i.test(line)) {
+    const genre = line.match(/\b(?:primary )?genre\s+["“']?([A-Za-z][A-Za-z &/-]{1,35}?)["”']?(?=\s+(?:with confidence|and |yet |but )|[,.;]|$)/i)?.[1]?.trim();
+    return genre
+      ? `Catalogue sources return ${genre} as a genre tag; use it as a starting point for repertoire research.`
+      : "Catalogue sources provide identification and release metadata for catalogue research.";
+  }
   if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
 
   if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";

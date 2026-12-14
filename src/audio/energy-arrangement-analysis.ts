@@ -63,7 +63,7 @@ export interface EnergyArrangementResult {
   };
   contourPoints: Array<{ timeSeconds: number; normalizedEnergy: number; sectionId: string; displayLabel: string }>;
   /** Internal library provenance: SALAMI is a validation corpus, never a direct label source for another recording. */
-  referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false };
+  referenceKnowledge?: { curatedReferenceCount: number; salamiPolicy: "VALIDATION_ONLY"; salamiAppliedToSectionRoles: false; roleLabelsInfluenced: false; boundariesInfluenced: false };
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
 const MIN_SECTION_SECONDS = 12;
@@ -122,11 +122,6 @@ export function matchReferenceArrangements(
     const genreTokens: string[] = reference.genre.toLowerCase().match(/[a-z0-9]+(?:&[a-z0-9]+)?/g) ?? [];
     return meaningfulTokens.some(token => genreTokens.includes(token));
   });
-}
-
-/** A missing DSP genre must never receive the full weight of a genre-matched template. */
-export function arrangementReferencePriorWeight(genreHint?: string): number {
-  return genreHint?.trim() ? 0.12 : 0.035;
 }
 
 /** Maximum proximity of a normalized audio time to any internal reference section boundary. */
@@ -211,8 +206,8 @@ function segmentEnergy(windows: AnalysisWindow[], start: number, end: number, sm
 /**
  * Attach the legacy perturbation-agreement measurement as an independent
  * robustness diagnostic. It must never rescore or abstain energy-first roles:
- * section labels are decided by measured energy, novelty, recurrence and
- * optional reference priors, not by the former vocal-mask consensus gate.
+ * section labels are decided by this recording's measured energy, novelty,
+ * recurrence and positional evidence, never by reference-track templates.
  */
 export function attachPerturbationDiagnostic(
   result: EnergyArrangementResult,
@@ -300,7 +295,22 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
   return merged;
 }
 
+/** A final chorus is only defensible when it repeats an earlier chorus at the end of the recording. */
+export function promoteFinalChorusOnlyWhenRepeated<T extends { role: string }>(sections: T[]): T[] {
+  const chorusIndexes = sections.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
+  if (chorusIndexes.length < 2) return sections;
+  const finalChorusIndex = chorusIndexes.at(-1);
+  if (finalChorusIndex === undefined) return sections;
+  const terminal = finalChorusIndex === sections.length - 1 ||
+    (finalChorusIndex === sections.length - 2 && /^(?:Outro|Ending|Coda)$/i.test(sections.at(-1)?.role ?? ""));
+  if (!terminal) return sections;
+  return sections.map((section, index) => index === finalChorusIndex
+    ? { ...section, role: "Final Chorus" } as T
+    : section);
+}
+
 /** A Pre-Chorus is only labelled as such when it leads directly into a Chorus. */
+
 export function normalizePreChorusSequence<T extends { role: string; confidence: number }>(sections: T[]): T[] {
   return sections.map((section, index) => {
     const nextRole = sections[index + 1]?.role;
@@ -312,7 +322,7 @@ export function normalizePreChorusSequence<T extends { role: string; confidence:
 }
 
 export function analyzeEnergyFirstArrangement(
-  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), genreHint?: string
+  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string
 ): EnergyArrangementResult {
   const windows = [...inputWindows].filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) &&
     window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs)).sort((a, b) => a.startSeconds - b.startSeconds);
@@ -326,8 +336,8 @@ export function analyzeEnergyFirstArrangement(
   const vocalSummary = buildVocalSummary(windows, duration);
   if (duration < 12 || dynamicRangeDb < MIN_DYNAMIC_RANGE_DB) return abstained(duration, dynamicRangeDb, windows);
 
-  const refs = matchReferenceArrangements(references, genreHint);
-  const referenceBoundaryBoost = refs.length ? arrangementReferencePriorWeight(genreHint) : 0;
+  // Keep the curated corpus available for validation metadata only; it does not score roles or boundaries.
+  const refs = references;
   const radius = Math.max(2, Math.round(3 / step)), low = windows.map(window => window.lowBandRatio ?? window.spectralBandEnergy?.[0] ?? 0);
   const flux = movingAverage(windows.map(window => Math.max(0, window.spectralFlux)), Math.max(1, Math.round(.25 / step)));
   const candidates: Array<{ index: number; score: number }> = [];
@@ -340,11 +350,9 @@ export function analyzeEnergyFirstArrangement(
     const fluxScale = Math.max(1e-6, fluxP95);
     const measuredNovelty = .48 * clamp(Math.abs(afterEnergy - beforeEnergy) / 5) +
       .24 * clamp(Math.abs(afterLow - beforeLow) / .25) + .28 * clamp(localFlux / fluxScale);
-    // Reference section boundaries can reinforce a real acoustic transition, but
-    // cannot create one: the measured novelty score remains the candidate gate.
-    const normalizedTime = windows[index]!.startSeconds / duration;
-    const boundaryAffinity = referenceBoundaryAffinity(normalizedTime, refs);
-    novelty[index] = measuredNovelty * (1 + referenceBoundaryBoost * boundaryAffinity);
+    // Boundary novelty is measured from this recording only. Reference
+    // arrangements cannot move or reinforce another recording's section cuts.
+    novelty[index] = measuredNovelty;
   }
   const novMedian = median(novelty), novMad = median(novelty.map(value => Math.abs(value - novMedian))) || .01;
   const threshold = Math.max(novMedian + 2.2 * novMad, quantile(novelty, .90));
@@ -397,34 +405,27 @@ export function analyzeEnergyFirstArrangement(
     const previous = raw[index - 1], next = raw[index + 1];
     if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
     if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
-    if (repeats && segment.relativeEnergy < .72) scores.Verse = .57;
-    if (repeats && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
-    if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 && next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .62;
-    if (!first && !last && !repeats && ratio > .38 && ratio < .84 && segment.relativeEnergy < .68) scores.Bridge = .56;
-    if (!first && !last && !repeats && segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .56;
-    if (!first && !last && !repeats && segment.relativeEnergy >= .72 && segment.flux < quantile(flux, .85)) scores.Instrumental = .57;
-    const referenceBonuses: Partial<Record<ReferenceSectionRole, number>> = {};
-    for (const reference of refs) for (const template of reference.sections) {
-      const mid = (segment.start + segment.end) / (2 * duration), templateMid = (template.startRatio + template.endRatio) / 2;
-      const positionSimilarity = clamp(1 - Math.abs(mid - templateMid) * 2);
-      const energySimilarity = clamp(1 - Math.abs(segment.relativeEnergy - template.relativeEnergy));
-      const durationRatio = (segment.end - segment.start) / duration;
-      const templateDuration = template.endRatio - template.startRatio;
-      const durationSimilarity = clamp(1 - Math.abs(durationRatio - templateDuration) * 2);
-      const groupSize = reference.sections.filter(item => item.recurrenceGroup === template.recurrenceGroup).length;
-      const recurrenceSimilarity = (groupSize >= 2) === repeats ? 1 : .35;
-      // Convert the measured dB/s slope to a within-track [-1, 1] change
-      // before comparing it with the manifest's normalized qualitative prior.
-      const normalizedSlope = clamp(segment.slope * (segment.end - segment.start) / Math.max(2.2, dynamicRangeDb), -1, 1);
-      const slopeSimilarity = clamp(1 - Math.abs(normalizedSlope - template.energySlope) / 2);
-      const referencePriorWeight = arrangementReferencePriorWeight(genreHint);
-      const bonus = referencePriorWeight * (.40 * positionSimilarity + .25 * energySimilarity +
-        .15 * durationSimilarity + .10 * slopeSimilarity + .10 * recurrenceSimilarity);
-      referenceBonuses[template.role] = Math.max(referenceBonuses[template.role] ?? 0, bonus);
-    }
-    for (const [role, bonus] of Object.entries(referenceBonuses) as Array<[ReferenceSectionRole, number]>) {
-      scores[role] += bonus;
-    }
+    // A repeated lower-energy cluster is a defensible Verse hypothesis; a
+    // repeated higher-energy cluster is a Chorus hypothesis. Keep both
+    // provisional and abstain when recurrence is absent.
+    if (!first && !last && repeats && segment.relativeEnergy < .72) scores.Verse = .65;
+    if (!first && !last && repeats && segment.relativeEnergy >= .72) scores.Chorus = .55 + segment.relativeEnergy * .22;
+    // Pre-Chorus requires a measured upward build that hands into a materially
+    // higher-energy following section, not merely a short section before a hook.
+    if (!first && !last && segment.slope >= .08 && segment.end - segment.start <= 24 &&
+      next && next.relativeEnergy >= segment.relativeEnergy + .12) scores["Pre-Chorus"] = .65;
+    const distinctBridge = Boolean(previous && next && segment.vector.length &&
+      similarity(segment.vector, previous.vector) < .78 && similarity(segment.vector, next.vector) < .78);
+    if (!first && !last && !repeats && ratio > .38 && ratio < .84 &&
+      segment.relativeEnergy < .68 && distinctBridge) scores.Bridge = .65;
+    const surroundingEnergy = previous && next ? (previous.meanDb + next.meanDb) / 2 : segment.meanDb;
+    const clearBreakdown = segment.meanDb <= surroundingEnergy - 3;
+    if (!first && !last && !repeats && ratio > .25 && ratio < .9 && clearBreakdown &&
+      segment.relativeEnergy < .42 && segment.lowBand < .28 && segment.flux < quantile(flux, .6)) scores.Breakdown = .65;
+    // Mixed-master vocal absence is not sufficient proof of an instrumental section.
+    // Retain that role as a human-listening decision rather than auto-labelling it.
+    // Reference manifests are validation/evaluation material only. They must never
+    // add role scores, alter boundaries or transfer another recording's song form.
     const role = (Object.entries(scores) as Array<[ReferenceSectionRole, number]>).sort((a, b) => b[1] - a[1])[0]!;
     // The role score is a provisional evidence score, not a calibrated
     // probability. Retain only roles supported at or above the shared 0.63
@@ -434,9 +435,7 @@ export function analyzeEnergyFirstArrangement(
     return { ...segment, role: role[1] >= minimumRoleConfidence ? role[0] : "Section" as const, confidence: role[1] >= minimumRoleConfidence ? clamp(role[1], minimumRoleConfidence, .82) : .25 };
   }), Math.max(0.15, step * 1.5), 0.9);
   scored.splice(0, scored.length, ...normalizePreChorusSequence(scored));
-  const chorusIndexes = scored.map((section, index) => section.role === "Chorus" ? index : -1).filter(index => index >= 0);
-  const finalChorusIndex = chorusIndexes.filter(index => index >= scored.length - 3).at(-1);
-  if (finalChorusIndex !== undefined) scored[finalChorusIndex]!.role = "Final Chorus";
+  scored.splice(0, scored.length, ...promoteFinalChorusOnlyWhenRepeated(scored));
   const counters = new Map<string, number>();
   const sections: CanonicalArrangementSection[] = scored.map((section, index) => {
     const key = section.role === "Final Chorus" ? "Final Chorus" : section.role;
@@ -450,11 +449,11 @@ export function analyzeEnergyFirstArrangement(
       relativeEnergy: Number(section.relativeEnergy.toFixed(3)), energySlope: Number(section.slope.toFixed(4)),
       recurrenceCluster: section.cluster, vocalLikeCoverage: Number(section.vocal.toFixed(3)),
       provisional: true, abstained: section.role === "Section",
-      ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_REFERENCE_PRIOR",
+      ruleFired: section.role === "Section" ? "ENERGY_RECURRENCE_ROLE_ABSTAIN" : "ENERGY_RECURRENCE_ROLE_EVIDENCE",
       confidence: section.confidence, clusterId: "R" + section.cluster, similarityScore: null,
       status: section.role === "Section" ? "ABSTAINED" : "PROVISIONAL",
       reason: section.role === "Section" ? "Energy, recurrence and position evidence did not support a canonical role." :
-        "Provisional role from measured section energy, spectral novelty, recurrence and optional genre-matched reference prior." };
+        "Provisional role from this recording's measured section energy, spectral novelty, recurrence and positional evidence only." };
   });
   const transitions: CanonicalArrangementTransition[] = sections.slice(1).map((section, index) => {
     const left = scored[index]!, right = scored[index + 1]!, boundary = section.startSeconds;
@@ -481,5 +480,5 @@ export function analyzeEnergyFirstArrangement(
   return { status: "INFERRED_PROVISIONAL",
     provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: Number(duration.toFixed(2)),
     dynamicRangeDb, sections, transitions, vocalSummary, contourPoints,
-    referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false } };
+    referenceKnowledge: { curatedReferenceCount: refs.length, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false, boundariesInfluenced: false } };
 }

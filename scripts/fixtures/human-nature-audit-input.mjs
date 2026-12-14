@@ -3806,7 +3806,7 @@ export const humanNatureAuditInput = {
       }
     },
     "strengths": [
-      "Reconciled metadata from tidal and apple_music confirms title, artist, album, ISRC, and primary genre Pop with confidence 1, providing a solid identity foundation.",
+      "Tidal and Apple Music records agree on the track title, artist, album, ISRC and primary genre Pop, providing a consistent identity foundation.",
       "Measured acoustic profile shows a moderate spectral centroid (median 1,333 Hz) and low high‑band energy ratio (median 0.006), indicating a warm, mid‑focused mix typical of 1980s pop productions.",
       "Spectral flatness median of 0.41 and crest factor median of 10.28 dB suggest a balanced frequency distribution and controlled dynamics, supporting mix clarity and listener accessibility."
     ],

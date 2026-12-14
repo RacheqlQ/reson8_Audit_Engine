@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v13-external-research-2026-11-30";
+export const GROQ_PROMPT_VERSION = "audit-ar-v14-expanded-evidence-swot-2026-12-14";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -17,8 +17,8 @@ const NarrativeSchema = z.object({
   assessmentVersion: z.string().min(1),
   executiveSummary: z.string().min(120),
   creativeIdentity: z.string().min(100),
-  strengths: z.array(z.string().min(20)).min(3).max(12),
-  risks: z.array(z.string().min(20)).min(2).max(12),
+  strengths: z.array(z.string().min(20)).max(10),
+  risks: z.array(z.string().min(20)).max(10),
 });
 const PositioningSchema = z.object({
   aAndRPositioning: z.object({
@@ -170,7 +170,7 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
         : value !== null && value !== undefined;
     });
 }
-const NARRATIVE_SYSTEM_PROMPT = SYSTEM_PROMPT + " Return exactly 3 distinct evidence-grounded strengths and exactly 2 distinct evidence-grounded risks; each must be specific, evidence-linked and non-repetitive. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Use one concise sentence per strength and risk; omit preambles, repetition and commentary outside the requested JSON fields.";
+const NARRATIVE_SYSTEM_PROMPT = SYSTEM_PROMPT + " Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks. Include only findings directly supported by the supplied recording analysis, artist context or cited records; return fewer when evidence supports fewer, and return an empty list when none are supportable. Never pad, speculate, convert missing telemetry into a risk, or repeat the same observation in different wording. Each finding must be specific, independently useful and traceable to its evidence. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Use one concise sentence per strength and risk; omit preambles, repetition and commentary outside the requested JSON fields.";
 const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. aAndRPositioning.rationale and commercialRead.rationale must each contain at least 40 words. Name evidence gaps plainly; never pad or infer demand.";
 
 const PRODUCTION_SYSTEM_PROMPT = NARRATIVE_SYSTEM_PROMPT + " RMS/dBFS are descriptive, not mastering readiness; loudness changes require a measured fault and destination target.";
@@ -197,7 +197,7 @@ type SectionWordRule = {
 const SECTION_WORD_RULES: Record<string, SectionWordRule[]> = {
   narrative: [
     { path: "executiveSummary", minWords: 45 }, { path: "creativeIdentity", minWords: 35 },
-    { path: "strengths", minItems: 3, itemMinWords: 10 }, { path: "risks", minItems: 2, itemMinWords: 10 },
+    { path: "strengths", minItems: 0, itemMinWords: 10 }, { path: "risks", minItems: 0, itemMinWords: 10 },
   ],
   positioning: [
     { path: "aAndRPositioning.rationale", minWords: 40 },
@@ -364,7 +364,8 @@ function thresholdContractInstructions(group: string): string {
   const limits = rules.map(rule => rule.minItems !== undefined
     ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
     : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
-  return limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "";
+  const variableSwot = group === "narrative" ? " SWOT strengths and risks are evidence-variable: up to 10 each, no minimum; empty arrays are valid." : "";
+  return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
 }
 
 function compactedSchemaConstraintInstructions(schema: unknown): string {
@@ -1936,7 +1937,7 @@ export class GroqClient implements GroqAssessmentClient {
       ? A_AND_R_DEVELOPMENT_CONTEXT
       : A_AND_R_DEVELOPMENT_SUMMARY;
     const tasks=[
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return exactly 3 strengths and 2 risks, one concise sentence each, with no preamble or repeated points.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Return up to 10 distinct strengths and up to 10 distinct risks, one concise sentence each, only where directly supported by the supplied recording analysis, artist context or cited records. Return fewer whenever evidence supports fewer; return an empty array when none are defensible. Do not pad, duplicate, speculate, or treat missing commercial telemetry as a recording risk. Do not use a fixed target count.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),

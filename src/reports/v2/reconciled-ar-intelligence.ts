@@ -224,8 +224,8 @@ function releaseGaps(evidence: UnknownRecord): string[] {
 }
 function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing: MarketingContext): SwotItem[] {
   const technicalOrIdentity = /(?:\bBPM\b|tempo|tonal centre|key reading|spectral|loudness|RMS|vocal-band|signal-derived|ISRC|UPC|metadata parity|reconciliation|release date conflict)/i;
-  const strengths = list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)).slice(0, 3);
-  const risks = list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)).slice(0, 3);
+  const strengths = [...new Set(list(assessment.strengths).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
+  const risks = [...new Set(list(assessment.risks).filter(cleanPlaceholder).filter(value => !technicalOrIdentity.test(value)))].slice(0, 10);
   const market = record(evidence.artistMarketContext);
   const opportunities = list(market.opportunities).filter(cleanPlaceholder).slice(0, 4);
   const threats = list(market.threats).filter(cleanPlaceholder).slice(0, 4);
@@ -233,14 +233,14 @@ function buildSwot(assessment: UnknownRecord, evidence: UnknownRecord, marketing
   const safeStrengths = fixture ? [] : strengths;
   const safeRisks = fixture ? [] : risks;
   return [
-    { category: "Strengths", items: safeStrengths.length ? safeStrengths : ["Artist-specific strengths require a documented review of the artist's story, repertoire, identity and audience response."] },
-    { category: "Weaknesses", items: safeRisks.length ? safeRisks : ["Artist-development priorities have not yet been established from the artist profile, repertoire and career goals."] },
+    { category: "Strengths", items: safeStrengths },
+    { category: "Weaknesses", items: safeRisks },
     { category: "Opportunities", items: opportunities.length ? opportunities : marketing.lifecycle === "POST_RELEASE"
       ? [marketing.identityConfidence !== "MATCHED"
         ? "[PROPOSED] POST-RELEASE — develop the positioning-led catalogue campaign only after recording identity, release version and genre lane are corroborated and the recording has received human listening review; keep pitching and cutdown approvals on hold until those gates close."
         : "[PROPOSED] POST-RELEASE — develop a positioning-led catalogue campaign around the artist's differentiators, audience relationship and documented response; select channels after audience and territory research."]
       : ["[PROPOSED] PRE-RELEASE — define the artist proposition, target audience, competitive lane and campaign objective before choosing channels, creative assets or promotional spend."] },
-    { category: "Threats", items: threats.length ? threats : ["Competitive conditions, territory demand and partner fit have not yet been researched; do not treat genre labels or audio descriptors as proof of market demand.", "Audience demand and commercial performance are not supported by the supplied evidence."] }
+    { category: "Threats", items: threats }
   ];
 }
 function buildSmartActions(

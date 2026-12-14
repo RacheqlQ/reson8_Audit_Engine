@@ -177,7 +177,7 @@ describe("Gemini meaning-first content validation", () => {
 });
 
 describe("GroqClient section groups",()=>{
- it("spells out the narrative minimums and corrects an under-length strengths array",async()=>{
+ it("allows evidence-variable SWOT counts without triggering minimum-count retries",async()=>{
   let narrativeCalls=0;
   const narrativePayloads:Array<Record<string,any>>=[];
   let narrativeSystem="";
@@ -198,11 +198,32 @@ describe("GroqClient section groups",()=>{
   });
   const client=new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{});
   const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
-  expect(narrativeSystem).toContain("exactly 3 distinct evidence-grounded strengths");
-  expect(narrativeSystem).toContain("exactly 2 distinct evidence-grounded risks");
-  expect(narrativeCalls).toBe(2);
-  expect(narrativePayloads[1].correction).toContain("strengths");
-  expect(result.strengths).toHaveLength(3);
+  expect(narrativeSystem).toContain("up to 10 distinct evidence-grounded strengths");
+  expect(narrativeSystem).toContain("up to 10 distinct evidence-grounded risks");
+  expect(narrativeSystem).toContain("return fewer when evidence supports fewer");
+  expect(narrativeSystem).toContain("Never pad");
+  expect(narrativeCalls).toBe(1);
+  expect(narrativePayloads[0].correction).toBeNull();
+  expect(result.strengths).toHaveLength(2);
+ });
+ it("accepts empty SWOT arrays when no findings are supported",async()=>{
+  let narrativeSystem="";
+  const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
+   const body=JSON.parse(String(init?.body));
+   const payload=JSON.parse(body.messages[1].content);
+   const response=p(payload.sectionGroup);
+   if(payload.sectionGroup==="narrative"){
+    narrativeSystem=body.messages[0].content;
+    response.strengths=[];
+    response.risks=[];
+   }
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(response)}}]}),{status:200});
+  });
+  const client=new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{});
+  const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
+  expect(narrativeSystem).toContain("return an empty list when none are supportable");
+  expect(result.strengths).toEqual([]);
+  expect(result.risks).toEqual([]);
  });
  it("gives Gemini a larger fallback window while the shared stage deadline remains authoritative",()=>{
   expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6*60_000);
@@ -1368,7 +1389,7 @@ describe("repeated structured-output validation recovery", () => {
 
 describe("complete local A&R provider contract", () => {
   it.each([
-    ["narrative", "executiveSummary>=45 words", "strengths>=3 items, each>=10 words"],
+    ["narrative", "executiveSummary>=45 words", "SWOT strengths and risks are evidence-variable: up to 10 each, no minimum; empty arrays are valid."],
     ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
     ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
     ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],

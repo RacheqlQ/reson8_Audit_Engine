@@ -485,6 +485,16 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
+  // Catalogue identity and provider reconciliation are metadata diligence,
+  // not artistic or recording-performance strengths. Keep those facts in the
+  // identity section; never let them inflate SWOT or Page 4 creative findings.
+  const sanitizedAssessment = result as Record<string, any>;
+  if (Array.isArray(sanitizedAssessment.strengths)) {
+    sanitizedAssessment.strengths = sanitizedAssessment.strengths.filter((item: unknown) =>
+      typeof item === "string" &&
+      !/\b(?:reconciled|cross-checked|matched|confirmed)\b.{0,100}\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b|\b(?:metadata|catalog(?:ue)?|artist identity|recording identity|ISRC|UPC|release date|provider|platform)\b.{0,100}\b(?:reconciled|cross-checked|matched|confirmed)\b/i.test(item)
+    );
+  }
   const humanReview=result.humanVocalReview&&typeof result.humanVocalReview==="object"&&!Array.isArray(result.humanVocalReview)
     ?result.humanVocalReview as Record<string,unknown>:{};
   const humanVocalReviewConfirmed=humanReview.status==="CONFIRMED"&&humanReview.scope==="human_vocal_presence"&&humanReview.source==="USER_REVIEW";

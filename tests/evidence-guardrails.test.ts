@@ -590,6 +590,32 @@ describe("Phillo evidence guardrails", () => {
     expect(result.strengths).toEqual([]);
   });
 
+  it("keeps catalogue identity reconciliation out of creative strengths", () => {
+    const assessment = {
+      ...baseAssessment,
+      strengths: [
+        "Reconciled metadata from tidal and apple_music confirms title, artist, album, ISRC, and primary genre Pop with confidence 1, providing a solid identity foundation.",
+        "The measured opening leaves clear space for the lead vocal and establishes an intimate first impression.",
+      ],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      bpm: 92,
+      tempoConfidence: 0.9,
+      genreClassification: { primaryGenre: "Pop", abstained: false },
+    }, {
+      artist: "Michael Jackson",
+      title: "Human Nature",
+      album: "Thriller",
+      releaseDate: "1982-11-30",
+      isrc: "USSM19902992",
+      reconciliation: { reconciledFields: ["artist", "title", "album", "isrc", "genre"] },
+    });
+    expect(result.strengths).toEqual([
+      "The measured opening leaves clear space for the lead vocal and establishes an intimate first impression.",
+    ]);
+  });
+
   it("removes claims that release details are reconciled while Page 2 identity fields remain unconfirmed", () => {
     const assessment = {
       ...baseAssessment,

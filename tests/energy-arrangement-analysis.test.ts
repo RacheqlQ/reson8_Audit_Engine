@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeEnergyFirstArrangement, arrangementReferencePriorWeight, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, attachPerturbationDiagnostic, loadReferenceArrangementCorpus, matchReferenceArrangements, referenceBoundaryAffinity } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 function windowsForTrack(durationSeconds: number, energyByBlock: number[], blockSeconds = 12): AnalysisWindow[] {
@@ -37,6 +37,20 @@ describe("energy-first arrangement analysis", () => {
     }
   });
 
+  it("keeps reference arrangements evaluation-only and never lets them change detected section roles", () => {
+    const windows = windowsForTrack(72, [-27, -19, -10, -19, -10, -26]);
+    const withoutReferences = analyzeEnergyFirstArrangement(windows, 72, [], "unmatched genre");
+    const withReferences = analyzeEnergyFirstArrangement(windows, 72, loadReferenceArrangementCorpus(), "Pop");
+    expect(withReferences.sections.map(section => [section.role, section.startSeconds, section.endSeconds]))
+      .toEqual(withoutReferences.sections.map(section => [section.role, section.startSeconds, section.endSeconds]));
+    expect(withReferences.referenceKnowledge).toMatchObject({
+      salamiPolicy: "VALIDATION_ONLY",
+      salamiAppliedToSectionRoles: false,
+      roleLabelsInfluenced: false,
+      boundariesInfluenced: false,
+    });
+  });
+
   it("matches each of the ten references by genre without falling back to unrelated priors", () => {
     const corpus = loadReferenceArrangementCorpus();
     expect(matchReferenceArrangements(corpus)).toHaveLength(10);
@@ -44,12 +58,6 @@ describe("energy-first arrangement analysis", () => {
       expect(matchReferenceArrangements(corpus, manifest.genre).some(match => match.id === manifest.id)).toBe(true);
     }
     expect(matchReferenceArrangements(corpus, "unmatched experimental genre")).toEqual([]);
-  });
-
-  it("uses a restrained genre-neutral prior when no DSP genre is available", () => {
-    expect(arrangementReferencePriorWeight()).toBe(0.035);
-    expect(arrangementReferencePriorWeight("Afrobeats")).toBe(0.12);
-    expect(arrangementReferencePriorWeight("Afrobeats")).toBeGreaterThan(arrangementReferencePriorWeight());
   });
 
   it("lets a genre-matched reference reinforce nearby measured boundaries without forcing exact timing", () => {
@@ -87,26 +95,70 @@ describe("energy-first arrangement analysis", () => {
       const pattern = block === 1 || block === 3 ? 1 : block === 2 || block === 4 ? 2 : block;
       return {
         ...window,
-        lowBandRatio: pattern === 1 ? .16 : pattern === 2 ? .28 : .12,
-        spectralCentroidHz: pattern === 1 ? 1050 : pattern === 2 ? 1750 : 800 + pattern * 100,
-        chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : .1 * index),
-        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : index * .2),
-        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : index * .2),
+        lowBandRatio: pattern === 1 ? .16 : pattern === 2 ? .28 : pattern === 3 ? .22 : .12,
+        spectralCentroidHz: pattern === 1 ? 1050 : pattern === 2 ? 1750 : pattern === 3 ? 2350 : 800 + pattern * 100,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : pattern === 3 ? (index === 4 ? 1 : 0) : .1 * index),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : pattern === 3 ? (index === 1 ? 100 : 0) : index * .2),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : pattern === 3 ? (index === 4 ? 12 : 0) : index * .2),
         vocalActivity: false,
       };
     });
     const result = analyzeEnergyFirstArrangement(windows, 72, []);
     const roles = result.sections.map(section => section.role);
     // Measured boundaries may remain useful even when the energy/recurrence
-    // pattern cannot support a confident musical function. Weak role scores
-    // must abstain rather than render generic 55–66% guesses as song form.
+    // pattern cannot support a confident musical function. Role labels require
+    // the specific recurrence/energy pattern described by the detector rules.
     expect(result.sections.every(section =>
       section.role === "Section" ? section.confidence === 0.25 && section.status === "ABSTAINED"
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
-    expect(roles).toContain("Section");
+    expect(roles).toContain("Verse");
+    expect(roles).toContain("Chorus");
     const labels = result.sections.map(section => section.displayLabel);
     expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("recognizes a rising pre-chorus only when it hands into a repeated higher-energy chorus", () => {
+    const windows = windowsForTrack(84, [-27, -20, -18, -8, -20, -8, -26]).map(window => {
+      const block = Math.floor(window.startSeconds / 12);
+      const pattern = block === 1 || block === 4 ? 1 : block === 3 || block === 5 ? 2 : block === 2 ? 3 : block;
+      const rmsDbfs = block === 2 ? -20 + ((window.startSeconds - 24) / 12) * 4 : window.rmsDbfs;
+      return {
+        ...window,
+        rmsDbfs,
+        lowBandRatio: pattern === 1 ? .16 : pattern === 2 ? .28 : pattern === 3 ? .22 : .12,
+        spectralCentroidHz: pattern === 1 ? 1050 : pattern === 2 ? 1750 : pattern === 3 ? 2350 : 800 + pattern * 100,
+        chroma: Array.from({ length: 12 }, (_, index) => pattern === 1 ? Math.sin(index + 1) : pattern === 2 ? Math.cos(index + 1) : pattern === 3 ? (index === 4 ? 1 : 0) : .1 * index),
+        mfcc: Array.from({ length: 13 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index * 1.7 : pattern === 3 ? (index === 1 ? 100 : 0) : index * .2),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => pattern === 1 ? index : pattern === 2 ? index + 2 : pattern === 3 ? (index === 4 ? 12 : 0) : index * .2),
+        vocalActivity: false,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 84, []);
+    const roles = result.sections.map(section => section.role);
+    const preChorusIndex = roles.indexOf("Pre-Chorus");
+    expect(preChorusIndex).toBeGreaterThanOrEqual(0);
+    expect(roles[preChorusIndex + 1]).toBe("Chorus");
+    expect(roles).toContain("Final Chorus");
+    expect(roles.at(-1)).toBe("Outro");
+  });
+
+  it("labels a distinctive middle contrast as Bridge only when it differs from both adjacent sections", () => {
+    const windows = windowsForTrack(72, [-27, -20, -8, -22, -8, -26]).map(window => {
+      const block = Math.floor(window.startSeconds / 12);
+      const pattern = block === 2 || block === 4 ? 2 : block;
+      return {
+        ...window,
+        lowBandRatio: pattern === 2 ? .28 : .12,
+        spectralCentroidHz: pattern === 2 ? 1750 : 800 + pattern * 250,
+        chroma: Array.from({ length: 12 }, (_, index) => block === 3 ? (index === 0 ? 1 : 0) : pattern === 2 ? Math.cos(index + 1) : Math.sin(index + 1 + pattern)),
+        mfcc: Array.from({ length: 13 }, (_, index) => block === 3 ? (index === 1 ? 100 : 0) : pattern === 2 ? index * 1.7 : index * (0.2 + pattern * .3)),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => block === 3 ? (index === 0 ? 12 : 0) : pattern === 2 ? index + 2 : index + pattern),
+        vocalActivity: false,
+      };
+    });
+    const result = analyzeEnergyFirstArrangement(windows, 72, []);
+    expect(result.sections.some(section => section.role === "Bridge")).toBe(true);
   });
 
   it("deliberately abstains on flat signals with a single Section 1 at confidence 0.25", () => {
@@ -148,7 +200,7 @@ describe("energy-first arrangement analysis", () => {
         ? section.confidence === 0.25 && section.status === "ABSTAINED"
         : section.confidence >= 0.63 && section.status === "PROVISIONAL"
     )).toBe(true);
-    expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false });
+    expect(result.referenceKnowledge).toEqual({ curatedReferenceCount: 0, salamiPolicy: "VALIDATION_ONLY", salamiAppliedToSectionRoles: false, roleLabelsInfluenced: false, boundariesInfluenced: false });
     expect(result.durationSec).toBe(72);
     expect(result.sections.length).toBeGreaterThanOrEqual(2);
     expect(result.sections[0]).toMatchObject({ id: "S1", displayLabel: result.sections[0]?.label, role: expect.any(String) });
@@ -341,10 +393,34 @@ describe("canonical section occurrence normalization", () => {
       "Verse 1", "Verse 2", "Verse 3",
     ]);
     expect(numbered.find(item => item.start === 53.17)?.label).toBe("Section");
-    expect(numbered.filter(item => item.label === "Chorus").map(item => item.label)).toEqual([
-      "Chorus", "Chorus", "Chorus",
+    expect(numbered.filter(item => /^Chorus\s+\d+$/.test(item.label)).map(item => item.label)).toEqual([
+      "Chorus 1", "Chorus 2", "Chorus 3",
     ]);
     expect(numbered.find(item => item.role === "Final Chorus")?.label).toBe("Final Chorus");
+  });
+
+  it("does not promote a lone late chorus to Final Chorus", async () => {
+    const { promoteFinalChorusOnlyWhenRepeated } = await import("../src/audio/energy-arrangement-analysis.js");
+    const sections = promoteFinalChorusOnlyWhenRepeated([
+      { role: "Verse" }, { role: "Chorus" }, { role: "Bridge" },
+    ]);
+    expect(sections.map(section => section.role)).toEqual(["Verse", "Chorus", "Bridge"]);
+  });
+
+  it("promotes the last chorus only when an earlier chorus occurrence exists", async () => {
+    const { promoteFinalChorusOnlyWhenRepeated } = await import("../src/audio/energy-arrangement-analysis.js");
+    const sections = promoteFinalChorusOnlyWhenRepeated([
+      { role: "Verse" }, { role: "Chorus" }, { role: "Bridge" }, { role: "Chorus" }, { role: "Outro" },
+    ]);
+    expect(sections.map(section => section.role)).toEqual(["Verse", "Chorus", "Bridge", "Final Chorus", "Outro"]);
+  });
+
+  it("does not promote a repeated chorus when a bridge follows it before the ending", async () => {
+    const { promoteFinalChorusOnlyWhenRepeated } = await import("../src/audio/energy-arrangement-analysis.js");
+    const sections = promoteFinalChorusOnlyWhenRepeated([
+      { role: "Chorus" }, { role: "Chorus" }, { role: "Bridge" }, { role: "Outro" },
+    ]);
+    expect(sections.map(section => section.role)).toEqual(["Chorus", "Chorus", "Bridge", "Outro"]);
   });
 
   it("only labels a pre-chorus when it leads into a chorus", async () => {

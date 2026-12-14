@@ -100,12 +100,12 @@ describe("native PDF chart helpers", () => {
     expect(faces[0].options.color).not.toEqual(front?.options.color);
     expect(faces[1].options.color).not.toEqual(front?.options.color);
   });
-  it("gives Strengths/Risks count bars a visible solid extrusion and reserves the expanded footprint", () => {
+  it("gives Strengths/Risks count bars a visible solid extrusion within the compact footprint", () => {
     const rows = buildStrengthRiskChartRows(["Documented strength"], ["Documented risk"]);
     const rects = chartPanelLayoutRects("tension", rows, 48, 700, chartPanelHeight("tension", rows));
     const bars = rects.filter((rect) => rect.id.startsWith("shape-tension-count-bar-and-shadow-"));
     expect(bars).toHaveLength(2);
-    expect(bars.every((rect) => rect.height === 26)).toBe(true);
+    expect(bars.every((rect) => rect.height >= 8 && rect.height <= 10)).toBe(true);
     expect(chartPanelLayoutErrors("tension", rows, 48, 700, chartPanelHeight("tension", rows))).toEqual([]);
   });
   it("labels unavailable evidence-scorecard dimensions as not scored, not N/D", () => {

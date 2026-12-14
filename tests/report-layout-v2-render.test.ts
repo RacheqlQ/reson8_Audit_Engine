@@ -1,8 +1,8 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -157,6 +157,108 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
     ]).map(section => section.label)).toEqual(["Section 1", "Section 2", "Verse 1"]);
   });
 
+  it("never restores a low-confidence song-form label from a stale displayLabel", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Chorus", displayLabel: "Chorus", startSeconds: 0, endSeconds: 16,
+        ...testSectionEvidence, confidence: 0.42, status: "ABSTAINED", abstained: true },
+      { label: "Verse", displayLabel: "Verse", startSeconds: 16, endSeconds: 32,
+        ...testSectionEvidence, confidence: 0.41, status: "ABSTAINED", abstained: true },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Section 1", "Section 2"]);
+  });
+
+  it("numbers repeated chorus occurrences separately instead of merging them", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 16, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 16, endSeconds: 32, repeat_group: "chorus", repeat_index: 1, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 32, endSeconds: 48, repeat_group: "chorus", repeat_index: 2, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Chorus 2"]);
+    expect(sections).toHaveLength(3);
+  });
+
+  it("does not call a lone refrain a Final Chorus without an earlier chorus occurrence", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Intro", startSeconds: 0, endSeconds: 8, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 8, endSeconds: 32, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 32, endSeconds: 40, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Intro", "Chorus", "Outro"]);
+  });
+
+  it("keeps a machine Pre-Chorus label only when the next section is Chorus or Final Chorus", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Pre-Chorus", startSeconds: 12, endSeconds: 24, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Section 2", "Bridge", "Outro"]);
+    expect(sections[1]).toMatchObject({ status: "ABSTAINED", abstained: true });
+  });
+
+  it("does not override a human-reviewed Pre-Chorus label when a reviewer has confirmed it", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Pre-Chorus", startSeconds: 0, endSeconds: 12, ...testSectionEvidence,
+        status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-pre" },
+      { label: "Bridge", startSeconds: 12, endSeconds: 24, ...testSectionEvidence },
+    ]);
+    expect(sections[0]).toMatchObject({ label: "Pre-Chorus", status: "HUMAN_REVIEWED" });
+  });
+
+  it("does not relabel Hook or Ostinato as a conventional Chorus or Bridge", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Hook", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Ostinato", startSeconds: 12, endSeconds: 28, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Hook", "Ostinato"]);
+  });
+
+  it("preserves overlapping source boundaries and flags both affected sections for review", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 20, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 18, endSeconds: 32, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [0, 20], [18, 32],
+    ]);
+    expect(sections.map(section => section.boundaryConflict)).toEqual([true, true]);
+    expect(sections.every(section => section.boundaryReviewRequired === true)).toBe(true);
+  });
+
+  it("demotes a Final Chorus label when a non-ending section follows it", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Chorus", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 12, endSeconds: 24, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 24, endSeconds: 36, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Chorus 1", "Chorus 2", "Bridge", "Outro"]);
+  });
+
+  it("keeps Final Chorus only for a repeated chorus in the terminal position", () => {
+    const sections = normalizeArrangementSections([
+      { label: "Verse", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+      { label: "Chorus", startSeconds: 12, endSeconds: 28, ...testSectionEvidence },
+      { label: "Bridge", startSeconds: 28, endSeconds: 40, ...testSectionEvidence },
+      { label: "Final Chorus", startSeconds: 40, endSeconds: 56, ...testSectionEvidence },
+      { label: "Outro", startSeconds: 56, endSeconds: 64, ...testSectionEvidence },
+    ]);
+    expect(sections.map(section => section.label)).toEqual(["Verse 1", "Chorus 1", "Bridge", "Final Chorus", "Outro"]);
+  });
+
+  it("distinguishes human-reviewed, provisional and abstained section labels on Page 3", () => {
+    expect(buildArrangementSectionStatusLabel({
+      status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", humanReviewAuditId: "review-1", confidence: 0.3,
+    })).toBe("HUMAN REVIEWED");
+    expect(buildArrangementSectionStatusLabel({
+      status: "PROVISIONAL", confidence: 0.72,
+    })).toBe("PROV 72%");
+    expect(buildArrangementSectionStatusLabel({
+      status: "ABSTAINED", abstained: true, confidence: 0.25,
+    })).toBe("UNCLASSIFIED");
+  });
+
   it("formats vocal interval labels with a stable mm:ss separator", () => {
     expect(formatVocalActivityInterval(47, 50)).toBe("0:47–0:50");
     expect(formatVocalActivityInterval(62, 128)).toBe("1:02–2:08");
@@ -219,6 +321,152 @@ describe("Page 3 timestamp and transition ledger formatting", () => {
       ["T1", 8, "Intro", "Verse 1"],
       ["T2", 42, "Verse 1", "Chorus 1"],
     ]);
+  });
+});
+
+describe("Page 3 canonical arrangement evidence", () => {
+  const uploadedMaster = {
+    evidence: { masterAudio: { provenance: "uploaded_audio_master", evidenceClass: "OBSERVED" } },
+    sonicDna: { provenance: "uploaded_audio_master", durationSeconds: 64 },
+  } as any;
+
+  it("keeps low-confidence role hypotheses neutral in Page 3 and the Page 7 arrangement summary", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Chorus", displayLabel: "Chorus", startSeconds: 12, endSeconds: 32,
+            ...testSectionEvidence, confidence: 0.42, status: "ABSTAINED", abstained: true },
+          { label: "Verse", startSeconds: 32, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const page3 = buildPage3ArrangementEvidence(input).sections.map(section => section.label);
+    const page7 = buildArrangementGuidanceSummary(input);
+    expect(page3).toEqual(["Intro", "Section 2", "Verse 1"]);
+    expect(page7).toContain("Intro, Section 2, Verse 1");
+    expect(page7).not.toContain("Chorus");
+  });
+
+  it("preserves human-reviewed section labels independently of machine confidence thresholds", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        arrangementAnalysis: {
+          sections: [
+            { label: "Hook", startSeconds: 0, endSeconds: 16, confidence: 0.3,
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
+              humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
+              reason: "Reviewer confirmed the hook boundary." },
+            { label: "Vamp", startSeconds: 16, endSeconds: 32, confidence: 0.3,
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
+              humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
+              reason: "Reviewer confirmed the vamp boundary." },
+            { label: "Outro", startSeconds: 32, endSeconds: 64, confidence: 0.3,
+              status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW", abstained: true, provisional: true,
+              humanReviewAuditId: "review-1", ruleFired: "USER_LISTENING_REVIEW",
+              reason: "Reviewer confirmed the outro boundary." },
+          ],
+        },
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => section.label)).toEqual(["Hook", "Vamp", "Outro"]);
+    expect(sections[1]).toMatchObject({ localSongFormExtension: true, localExtensionReviewRequired: false });
+    expect(sections.every(section => section.status === "HUMAN_REVIEWED")).toBe(true);
+  });
+
+  it("preserves human-reviewed roles in legacy inferredSections as well as canonical sections", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Hook", startSeconds: 0, endSeconds: 20, confidence: 0.3,
+            status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+            humanReviewAuditId: "review-2", abstained: true, provisional: true,
+            ruleFired: "USER_LISTENING_REVIEW", reason: "Reviewer confirmed hook." },
+          { label: "Vamp", startSeconds: 20, endSeconds: 44, confidence: 0.3,
+            status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+            humanReviewAuditId: "review-2", abstained: true, provisional: true,
+            ruleFired: "USER_LISTENING_REVIEW", reason: "Reviewer confirmed vamp." },
+          { label: "Outro", startSeconds: 44, endSeconds: 64, confidence: 0.3,
+            status: "HUMAN_REVIEWED", humanReviewSource: "USER_REVIEW",
+            humanReviewAuditId: "review-2", abstained: true, provisional: true,
+            ruleFired: "USER_LISTENING_REVIEW", reason: "Reviewer confirmed outro." },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => section.label)).toEqual(["Hook", "Vamp", "Outro"]);
+    expect(sections.every(section => section.status === "HUMAN_REVIEWED" && section.abstained === false)).toBe(true);
+    expect(sections[1]).toMatchObject({ localSongFormExtension: true, localExtensionReviewRequired: false });
+  });
+
+  it("preserves unknown local song-form terms and flags them for human review", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Intro", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Vamp", startSeconds: 12, endSeconds: 40, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 40, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    const vamp = sections.find(section => section.label === "Vamp");
+    expect(vamp).toMatchObject({ status: "REVIEW_REQUIRED", localExtensionReviewRequired: true });
+    expect(buildArrangementSectionStatusLabel(vamp)).toBe("LOCAL REVIEW");
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/local song-form term.*listening review/i);
+    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/local song-form term retained for review/i);
+  });
+
+  it("carries overlapping boundaries into Page 3 with an explicit listening-review warning", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Verse", startSeconds: 0, endSeconds: 20, ...testSectionEvidence },
+          { label: "Bridge", startSeconds: 18, endSeconds: 32, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 32, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => [section.startSeconds, section.endSeconds])).toEqual([
+      [0, 20], [18, 32], [32, 64],
+    ]);
+    expect(sections.map(section => section.boundaryConflict)).toEqual([true, true, undefined]);
+    expect(buildArrangementGuidanceSummary(input)).toMatch(/overlapping section boundaries.*listening review/i);
+    expect(buildSectionArrangementRecommendations(input).join(" ")).toMatch(/overlapping boundary retained.*before making section-specific edits/i);
+  });
+
+  it("keeps annotated repeated chorus occurrences distinct and chronologically numbered on Page 3", () => {
+    const input = {
+      ...uploadedMaster,
+      vocalAndSectionPageData: {
+        inferredSections: [
+          { label: "Verse", startSeconds: 0, endSeconds: 12, ...testSectionEvidence },
+          { label: "Chorus", startSeconds: 12, endSeconds: 24, repeat_group: "chorus", repeat_index: 1, ...testSectionEvidence },
+          { label: "Chorus", startSeconds: 24, endSeconds: 36, repeat_group: "chorus", repeat_index: 2, ...testSectionEvidence },
+          { label: "Bridge", startSeconds: 36, endSeconds: 48, ...testSectionEvidence },
+          { label: "Final Chorus", startSeconds: 48, endSeconds: 60, ...testSectionEvidence },
+          { label: "Outro", startSeconds: 60, endSeconds: 64, ...testSectionEvidence },
+        ],
+        detectedTransitions: [],
+      },
+    };
+    const sections = buildPage3ArrangementEvidence(input).sections;
+    expect(sections.map(section => section.label)).toEqual([
+      "Verse 1", "Chorus 1", "Chorus 2", "Bridge", "Final Chorus", "Outro",
+    ]);
+    expect(sections).toHaveLength(6);
+    expect(buildArrangementGuidanceSummary(input)).toContain("Verse 1, Chorus 1, Chorus 2, Bridge, Final Chorus, Outro");
   });
 });
 
@@ -507,7 +755,7 @@ describe("Page 8 dual energy contour model", () => {
     expect(model.summary).toContain("First chorus arrives at 60.00s");
     expect(model.summary).toContain("Nearest tentative beat grid anchor: 60.00s");
     expect(model.suggested.sections.map((section: any) => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 7", "Verse 2",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
     ]);
   });
 
@@ -914,7 +1162,7 @@ describe("Phillo signal and cover rendering regressions", () => {
 });
 
 describe("arrangement section normalization", () => {
-  it("clips overlapping section estimates and merges adjacent duplicate labels", () => {
+  it("preserves overlapping source boundaries, flags conflicts and merges adjacent duplicate labels", () => {
     const sections = reportV2Render.normalizeArrangementSections([
       { index: 1, label: "Intro", startSeconds: 0, endSeconds: 10, provisional: true, ...testSectionEvidence },
       { index: 2, label: "Verse 1", startSeconds: 8, endSeconds: 20, provisional: true, ...testSectionEvidence },
@@ -923,16 +1171,13 @@ describe("arrangement section normalization", () => {
     ]);
     expect(sections.map(({ label, startSeconds, endSeconds }) => ({ label, startSeconds, endSeconds }))).toEqual([
       { label: "Intro", startSeconds: 0, endSeconds: 10 },
-      { label: "Verse 1", startSeconds: 10, endSeconds: 30 },
-      { label: "Chorus", startSeconds: 30, endSeconds: 45 },
+      { label: "Verse 1", startSeconds: 8, endSeconds: 30 },
+      { label: "Chorus", startSeconds: 29, endSeconds: 45 },
     ]);
-    expect(sections.every((section, index) =>
-      Number(section.endSeconds) > Number(section.startSeconds)
-      && (index === 0 || Number(section.startSeconds) >= Number(sections[index - 1]!.endSeconds))
-    )).toBe(true);
+    expect(sections.map(section => section.boundaryReviewRequired)).toEqual([true, true, true]);
   });
 
-  it("renumbers Verse occurrences chronologically while preserving supplied Chorus labels", () => {
+  it("renumbers Verse and repeated Chorus occurrences chronologically", () => {
     const sections = normalizeArrangementSections([
       { label: "Intro", startSeconds: 0, endSeconds: 8, provisional: true, ...testSectionEvidence },
       { label: "Verse 2", startSeconds: 8, endSeconds: 24, provisional: true, ...testSectionEvidence },
@@ -943,7 +1188,7 @@ describe("arrangement section normalization", () => {
       { label: "Final Chorus", startSeconds: 88, endSeconds: 104, provisional: true, ...testSectionEvidence },
     ]);
     expect(sections.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 3", "Verse 2", "Chorus 8", "Verse 3", "Final Chorus",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Verse 3", "Final Chorus",
     ]);
   });
 });
@@ -1355,7 +1600,7 @@ describe("DSP playlist matrix evidence provenance", () => {
 });
 
 describe("canonical arrangement labels in the report adapter", () => {
-  it("uses chronological Verse occurrence numbers and preserves supplied Chorus labels", () => {
+  it("uses chronological Verse and Chorus occurrence numbers in the report adapter", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.vocalAndSectionPageData = {
       arrangementAnalysis: {
@@ -1369,7 +1614,7 @@ describe("canonical arrangement labels in the report adapter", () => {
     };
     const adapted = adaptReportV2(input);
     expect(adapted.structure?.map(section => section.label)).toEqual([
-      "Intro", "Verse 1", "Chorus 4", "Verse 2",
+      "Intro", "Verse 1", "Chorus 1", "Verse 2",
     ]);
   });
 });
@@ -1967,10 +2212,10 @@ describe("Page 5 narrative readability", () => {
 });
 
 describe("Page 5 chart spacing", () => {
-  it("leaves 1 additional point between the dense text card and its chart", () => {
+  it("moves the compact SWOT count chart lower and gives the written analysis more room", () => {
     const page5 = reportV2Render.reportNarrativeLayout("Strengths, risks and actions");
     const standard = reportV2Render.reportNarrativeLayout("A&R positioning");
-    expect(page5.chartGap).toBe(standard.chartGap + 1);
+    expect(page5.chartGap).toBe(standard.chartGap + 9);
   });
 });
 

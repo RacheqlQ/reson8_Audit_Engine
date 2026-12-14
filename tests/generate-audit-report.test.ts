@@ -10,9 +10,11 @@ const reportTiers=["sample","full"] as const;
 // Embedded typography makes multi-fixture PDF rendering slower than pure unit tests.
 vi.setConfig({ testTimeout: 30_000 });
 describe("A4 report layout and fixture coverage",()=>{
- it("clarifies that the SWOT chart excludes generic fallback threats and proposed opportunities",()=>{
-  expect(strengthRiskChartDisclosure()).toContain("Generic fallback threat statements");
-  expect(strengthRiskChartDisclosure()).toContain("proposed opportunities");
+ it("clarifies that only distinct evidence-backed strength and risk inferences are counted",()=>{
+  const disclosure=strengthRiskChartDisclosure().toLowerCase();
+  expect(disclosure).toContain("generic fallback statements are not counted");
+  expect(disclosure).toContain("proposed opportunities");
+  expect(disclosure).toContain("there is no target number");
  });
  it("defines exactly five generic fixtures across two report tiers",()=>{
   expect(allFixtures).toHaveLength(5);
@@ -31,7 +33,7 @@ describe("A4 report layout and fixture coverage",()=>{
  it("keeps the strengths-versus-risks summary compact while full statements remain in the written report",()=>{
   const compact=chartPanelHeight("tension",buildStrengthRiskChartRows(["A","B","C"],["D","E"]));
   const maximum=chartPanelHeight("tension",buildStrengthRiskChartRows(Array.from({length:10},(_,i)=>"Strength "+i),Array.from({length:10},(_,i)=>"Risk "+i)));
-  expect(compact).toBe(205);expect(maximum).toBe(205);
+  expect(compact).toBe(175);expect(maximum).toBe(175);
   expect(chartLayoutIssuesForReport(fullAudioFixture as any)).toEqual([]);
  });
  it("uses source-returned genre and market-placement lanes when A&R positioning is provisional",()=>{
@@ -44,6 +46,31 @@ describe("A4 report layout and fixture coverage",()=>{
   const panel=chartsForSection(input,"Promotion and campaign strategy")[0];
   expect(panel?.rows.map(row=>row.value??row.label)).toEqual(["Pop","R&B","Hip-Hop"]);
  });
+ it("allows up to ten independently supported strengths and risks without padding missing evidence",()=>{
+  const input=structuredClone(fullAudioFixture) as any;
+  input.assessment={...input.assessment,confidence:0.8,
+   strengths:Array.from({length:12},(_,i)=>`Recording strength ${i+1}: independently documented musical observation.`),
+   risks:Array.from({length:12},(_,i)=>`Development risk ${i+1}: independently documented review item.`)};
+  const panel=chartsForSection(input,"Strengths and creative leverage")[0];
+  expect(panel?.rows[0]?.value).toBe(10);
+  expect(panel?.rows[1]?.value).toBe(10);
+  const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+  expect(report).toContain("Recording strength 10: independently documented musical observation.");
+  expect(report).toContain("Development risk 10: independently documented review item.");
+  expect(report).not.toContain("Recording strength 11:");
+  expect(report).not.toContain("Development risk 11:");
+ });
+  it("keeps unsupported SWOT categories empty instead of inserting fallback findings",()=>{
+   const input=structuredClone(fullAudioFixture) as any;
+   input.assessment={...input.assessment,confidence:0.8,strengths:[],risks:[]};
+   const panel=chartsForSection(input,"Strengths and creative leverage")[0];
+   expect(panel?.rows[0]?.value).toBe(0);
+   expect(panel?.rows[1]?.value).toBe(0);
+   const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join(" ");
+   expect(report).not.toContain("Artist-specific strengths require a documented review");
+   expect(report).not.toContain("Artist-development priorities have not yet been established");
+   expect(report).not.toContain("Audience demand and commercial performance are not supported");
+  });
  it("counts only the same in-scope SWOT items that the written report can display",()=>{
   const input=structuredClone(fullAudioFixture) as any;
   input.assessment={...input.assessment,confidence:0.8,

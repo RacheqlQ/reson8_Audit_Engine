@@ -11,7 +11,7 @@ import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { BLACKBEARD_BRANDMARK_PNG } from "./brandmark-asset.js";
-import { buildPredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
+import { buildPredictiveOutlookBlocks, ensurePredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
 import { humanArrangementReviewForAudit } from "./human-arrangement-reviews.js";
@@ -169,16 +169,19 @@ function arrangementSectionsFrom(value:unknown):unknown[]{
  const source=canonical.length?canonical:arr(record.inferredSections);
  if(!source.length)return [];
  const normalized=canonical.length?canonical.map((value,index)=>{
-  const section=rec(value),abstained=section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED";
+  const section=rec(value),humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+   section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+  const abstained=!humanReviewed&&(section.abstained===true||String(section.status??"").toUpperCase()==="ABSTAINED");
   return {...section,
    label:str(section.label,str(section.displayLabel,str(section.role,"Section "+(index+1)))),
    startSeconds:section.startSeconds??section.startSec,
    endSeconds:section.endSeconds??section.endSec,
-   provisional:true,
-   ruleFired:str(section.ruleFired,"ENERGY_FIRST_SECTION_ANALYSIS"),
-   reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
-   confidence:finite(section.confidence)?section.confidence:0.25,
-   status:abstained?"ABSTAINED":"PROVISIONAL",
+   provisional:!humanReviewed,
+   ruleFired:str(section.ruleFired,humanReviewed?"USER_LISTENING_REVIEW":"ENERGY_FIRST_SECTION_ANALYSIS"),
+   reason:str(section.reason,abstained?"Energy-first analyzer abstained on this section.":humanReviewed?"Section role supplied by human listening review.":"Energy, spectral novelty and recurrence support a provisional section boundary."),
+   confidence:finite(section.confidence)?section.confidence:humanReviewed?1:0.25,
+   status:abstained?"ABSTAINED":humanReviewed?"HUMAN_REVIEWED":"PROVISIONAL",
+   abstained:humanReviewed?false:abstained,
   };
  }):source.map(value=>{
   const section=rec(value);
@@ -276,13 +279,13 @@ function normalizeArrangementLabel(value:string,index=0):string{
  if(/^outro$/i.test(label))return "Outro";
  const verse=label.match(/^verse\s+(\d+)$/i);if(verse)return "Verse "+verse[1];
  const chorus=label.match(/^chorus\s*(\d+)$/i);if(chorus)return "Chorus "+chorus[1];
- if(/^pre[ -]?chorus$/i.test(label))return "Pre-chorus";
+ if(/^pre[ -]?chorus$/i.test(label))return "Pre-Chorus";
  if(/^chorus$/i.test(label))return "Chorus";
  if(/^bridge$/i.test(label))return "Bridge";
  return label.replace(/^final chorus$/i,"Final Chorus");
 }
 function isRecognizedArrangementLabel(label:string):boolean{
- return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|chorus(?:\s+\d+)?|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|solo|breakdown|drop|outro|ending|coda)$/i.test(label.trim());
+ return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|pre[ -]?hook|chorus(?:\s+\d+)?|post[ -]?(?:chorus|hook)|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|ostinato|solo|breakdown|build|drop|break|outro|ending|closing|coda|unclassified)$/i.test(label.trim());
 }
 function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>):boolean{
  if(sections.length<2)return false;
@@ -321,15 +324,16 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
   };
  }).filter(item=>{
   const validInterval=finite(item.startSeconds)&&finite(item.endSeconds)&&item.endSeconds>item.startSeconds;
-  const rawLabel=String(item.label??item.displayLabel??"");
-  const neutralSection=/^\d+$/.test(rawLabel.trim())||/^section(?:\s+\d+)?$/i.test(rawLabel.trim());
-  const recognized=isRecognizedArrangementLabel(rawLabel)||neutralSection;
+  const rawLabel=String(item.label??item.displayLabel??"").trim();
+  const displayLabel=str(item.displayLabel,"").trim();
+  const neutralSection=/^\d+$/.test(rawLabel)||/^section(?:\s+\d+)?$/i.test(rawLabel);
+  const effectiveLabel=neutralSection?(displayLabel||rawLabel):rawLabel;
+  const recognized=isRecognizedArrangementLabel(effectiveLabel)||neutralSection;
+  const localExtension=!!effectiveLabel&&!recognized;
   const evidenceComplete=!!str(item.ruleFired,"")&&!!str(item.reason,"")&&finite(item.confidence)&&!!str(item.status,"");
-  // Older persisted signal payloads contain explicit provisional labels and
-  // boundaries but predate the richer rule/status evidence fields. Retain
-  // recognized musical roles and neutral Section N labels, adding conservative
-  // provisional defaults without treating neutral labels as a usable song form.
-  return validInterval&&recognized&&(evidenceComplete||item.provisional===true);
+  // Keep unknown local song-form terms as extensions, but require a human
+  // listening review before treating them as established musical roles.
+  return validInterval&&(recognized||localExtension)&&(evidenceComplete||item.provisional===true||localExtension);
  }).map((item):Record<string,unknown>=>({
   ...item,
   ruleFired:str(item.ruleFired,"LEGACY_PROVISIONAL_ARRANGEMENT"),
@@ -340,50 +344,114 @@ export function normalizeArrangementSections(values:unknown[]):Array<Record<stri
  .map((item,index)=>{
   // Preserve measured boundaries, but never promote a sub-threshold role
   // hypothesis into a named song-form claim in the report.
-  const abstained= item.abstained===true ||
+  const humanReviewed=String(item.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+   item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  const sourceLabel=str(item.label,str(item.displayLabel,"")).trim();
+  const neutralSection=/^\d+$/.test(sourceLabel)||/^section(?:\s+\d+)?$/i.test(sourceLabel);
+  const localExtensionLabel=neutralSection?str(item.displayLabel,sourceLabel).trim():sourceLabel;
+  const localNeutralLabel=/^\d+$/.test(localExtensionLabel)||/^section(?:\s+\d+)?$/i.test(localExtensionLabel)||/^unknown(?:\s+\d+)?$/i.test(localExtensionLabel);
+  const localSongFormExtension=!!localExtensionLabel&&!localNeutralLabel&&!isRecognizedArrangementLabel(localExtensionLabel);
+  const localExtensionReviewRequired=localSongFormExtension&&!humanReviewed;
+  if(localSongFormExtension&&humanReviewed){
+   return {...item,label:localExtensionLabel,displayLabel:localExtensionLabel,localSongFormExtension:true,
+    localExtensionReviewRequired:false,abstained:false,provisional:false};
+  }
+  if(localExtensionReviewRequired){
+   return {...item,label:localExtensionLabel,displayLabel:localExtensionLabel,status:"REVIEW_REQUIRED",
+    localSongFormExtension:true,localExtensionReviewRequired:true,provisional:true,abstained:false,
+    ruleFired:str(item.ruleFired,"LOCAL_SONG_FORM_EXTENSION"),
+    reason:"Unrecognized local song-form term retained as supplied; confirm the label by human listening review."};
+  }
+  const abstained=!humanReviewed&&(item.abstained===true ||
    String(item.status??"").toUpperCase()==="ABSTAINED" ||
-   (finite(item.confidence)&&Number(item.confidence)<0.63);
-  return abstained?{...item,label:"Section "+(index+1),status:"ABSTAINED",abstained:true}:item;
+   (finite(item.confidence)&&Number(item.confidence)<0.63));
+  if (!abstained) return humanReviewed ? { ...item, abstained: false, provisional: false } : item;
+  const existingNeutralLabel = [str(item.label,""),str(item.displayLabel,"")]
+   .find(label=>/^section\s+\d+$/i.test(label.trim()));
+  const neutralLabel = existingNeutralLabel || "Section " + (index + 1);
+  return { ...item, label: neutralLabel, displayLabel: neutralLabel, status: "ABSTAINED", abstained: true };
  });
  const merged:Array<Record<string,unknown>>=[];
  for(const item of sorted){
   const rawLabel=str(item.label,""),displayLabel=str(item.displayLabel,"");
   const genericLabel=!rawLabel||/^section(?:\s+\d+)?$/i.test(rawLabel)||/^unknown(?:\s+\d+)?$/i.test(rawLabel);
   const label=normalizeArrangementLabel(genericLabel?(displayLabel||rawLabel):rawLabel,merged.length),previous=merged[merged.length-1];
-  const start=Math.max(0,Number(item.startSeconds),previous?Number(previous.endSeconds):0),end=Number(item.endSeconds);
-  // Source section estimates can overlap. Clip the later block to the prior
-  // block's end and discard any interval that no longer has positive length.
+  const start=Math.max(0,Number(item.startSeconds)),end=Number(item.endSeconds);
+  // Preserve source timestamps. The annotation contract requires overlaps to be
+  // visible as review conflicts, never silently clipped into false precision.
   if(end<=start)continue;
+  const boundaryConflict=Boolean(previous&&start<Number(previous.endSeconds)-0.001);
+  if(previous&&boundaryConflict){
+   previous.boundaryConflict=true;
+   previous.boundaryReviewRequired=true;
+  }
   const previousIsVerse=previous&&/^Verse(?:\s+\d+)?$/i.test(String(previous.label??""));
   const currentIsVerse=/^Verse(?:\s+\d+)?$/i.test(label);
-  const adjacentVerseContinuation=Boolean(previous&&previousIsVerse&&currentIsVerse&&start-Number(previous.endSeconds)<=1.5);
-  if(previous&&(previous.label===label||adjacentVerseContinuation)){
+  const previousRepeatIndex = previous?.repeatIndex ?? previous?.repeat_index;
+  const currentRepeatIndex = item.repeatIndex ?? item.repeat_index;
+  const explicitRepeatedOccurrence = Boolean(previous && previous.label === label &&
+   previousRepeatIndex !== undefined && currentRepeatIndex !== undefined &&
+   Number(previousRepeatIndex) !== Number(currentRepeatIndex));
+  const adjacentVerseContinuation=Boolean(previous&&previousIsVerse&&currentIsVerse&&
+   start-Number(previous.endSeconds)<=1.5&&!explicitRepeatedOccurrence);
+  if(previous&&(previous.label===label&&!explicitRepeatedOccurrence||adjacentVerseContinuation)){
    previous.endSeconds=Math.max(Number(previous.endSeconds),end);
    if(adjacentVerseContinuation){
     previous.mergedSubsectionCount=(finite(previous.mergedSubsectionCount)?Number(previous.mergedSubsectionCount):1)+1;
     previous.reason="Adjacent verse-like blocks were merged into one continuous verse; confirm the boundary by listening.";
    }
-  }else merged.push({...item,index:merged.length+1,startSeconds:start,endSeconds:end,label});
+  }else merged.push({...item,...(boundaryConflict?{boundaryConflict:true,boundaryReviewRequired:true}:{}),index:merged.length+1,startSeconds:start,endSeconds:end,label});
+ }
+ // A machine Pre-Chorus must hand directly into a Chorus. Human-reviewed
+ // annotations retain authority and are not rewritten by this structural guard.
+ for(let index=0;index<merged.length;index++){
+  const item=merged[index]!;
+  const humanReviewed=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  if(/^pre[ -]?chorus$/i.test(String(item.label??""))&&!humanReviewed){
+   const nextLabel=String(merged[index+1]?.label??"");
+   if(!/^Chorus(?:\s+\d+)?$/i.test(nextLabel)&&!/^Final Chorus$/i.test(nextLabel)){
+    const neutralLabel="Section "+(index+1);
+    item.label=neutralLabel;
+    item.displayLabel=neutralLabel;
+    item.status="ABSTAINED";
+    item.abstained=true;
+    item.provisional=true;
+    item.confidence=0.25;
+    item.ruleFired="PRE_CHORUS_HANDOFF_NOT_CONFIRMED";
+    item.reason="A Pre-Chorus label requires a direct hand-off into a Chorus; this sequence does not support that role.";
+   }
+  }
  }
  // "Final Chorus" is a singular terminal designation. Assessment prose or
  // upstream classifiers can occasionally repeat it on earlier refrain-like
  // sections; preserve the last occurrence and demote earlier ones to numbered
  // Chorus sections so the timeline and A&R arrangement arc share one canonical role.
  const finalChorusIndexes=merged.map((item,index)=>item.label==="Final Chorus"?index:-1).filter(index=>index>=0);
- const finalChorusIndex=finalChorusIndexes.at(-1)??-1; let chorusNumber=0;
+ const finalChorusIndex=finalChorusIndexes.at(-1)??-1;
+ const finalCandidateIsTerminal=finalChorusIndex>=0&&finalChorusIndex>=merged.length-2&&
+  (finalChorusIndex===merged.length-1||/^(?:Outro|Ending|Coda)$/i.test(String(merged[finalChorusIndex+1]?.label??"")));
+ const hasEarlierChorus=finalChorusIndex>=0&&merged.slice(0,finalChorusIndex)
+  .some(item=>/^Chorus(?:\s+\d+)?$/i.test(String(item.label??"")));
  for(let index=0;index<merged.length;index++){
   const item=merged[index]!;
-  if(item.label==="Chorus"||/^Chorus\s+\d+$/i.test(String(item.label)))chorusNumber++;
-  if(item.label==="Final Chorus"&&index!==finalChorusIndex){
-   chorusNumber++;
-   item.label="Chorus "+chorusNumber;
-  }
+  const humanReviewedFinal=item.status==="HUMAN_REVIEWED"&&item.humanReviewSource==="USER_REVIEW"&&!!str(item.humanReviewAuditId,"");
+  if(item.label==="Final Chorus"&&!humanReviewedFinal&&!(index===finalChorusIndex&&finalCandidateIsTerminal&&hasEarlierChorus))
+   item.label="Chorus";
  }
- // Rebuild Verse occurrences from chronological order; retain the
- // source's Chorus numbering because only verse numbering is being repaired.
+ // Rebuild Verse and repeated Chorus occurrences from chronological order.
  const canonical=renumberArrangementSectionLabels(merged);
  // Preserve all measured structural intervals, including short fills and turnarounds.
  return canonical.map((item,index)=>({...item,index:index+1}));
+}
+export function buildArrangementSectionStatusLabel(value:unknown):string{
+ const section=rec(value),status=String(section.status??"").toUpperCase();
+ const humanReviewed=status==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+ if(humanReviewed)return "HUMAN REVIEWED";
+ if(section.localExtensionReviewRequired===true||status==="REVIEW_REQUIRED")return "LOCAL REVIEW";
+ if(status==="ABSTAINED"||section.abstained===true||/^unclassified$/i.test(str(section.label,"")))return "UNCLASSIFIED";
+ return finite(section.confidence)
+  ?"PROV "+Math.round(Math.max(0,Math.min(1,Number(section.confidence)))*100)+"%"
+  :"PROVISIONAL";
 }
 export function normalizeTransitions(values:unknown[],sections?:Array<Record<string,unknown>>,minimumGapSeconds=12):Array<Record<string,unknown>>{
  const sorted=values.map(value=>rec(value)).filter(item=>finite(item.timestampSeconds)&&!!str(item.evidenceRef,"")&&!!str(item.ruleFired,""))
@@ -2560,11 +2628,16 @@ export function buildArrangementGuidanceSummary(input:AuditReportInput):string{
  // Reference-corpus provenance is internal calibration metadata and must never
  // be rendered in the client-facing arrangement narrative.
  if(sections.length){
-  const unclassified=sections.filter(section=>!isRecognizedArrangementLabel(String(section.label??""))).length;
+  const localExtensions=sections.filter(section=>section.localSongFormExtension===true).length;
+  const localExtensionReviews=sections.filter(section=>section.localExtensionReviewRequired===true).length;
+  const unclassified=sections.filter(section=>(!isRecognizedArrangementLabel(String(section.label??""))&&section.localSongFormExtension!==true)||/^unclassified$/i.test(String(section.label??""))).length;
+  const boundaryConflicts=sections.filter(section=>section.boundaryReviewRequired===true).length;
   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
   const unclassifiedNote=unclassified?(unclassified===1?"1 block retains a neutral label and remains unclassified.":unclassified+" blocks retain neutral labels and remain unclassified."):"";
+  const localExtensionNote=localExtensionReviews?(localExtensionReviews===1?"1 local song-form term is retained for listening review.":localExtensionReviews+" local song-form terms are retained for listening review."):localExtensions?(localExtensions===1?"1 human-reviewed local song-form term is retained.":localExtensions+" human-reviewed local song-form terms are retained."):"";
+  const boundaryNote=boundaryConflicts?"Overlapping section boundaries are retained for listening review; confirm the affected timestamps before section-specific edits. ":"";
   const reviewNote=humanReviewedEnding?"The terminal Final Chorus → Outro roles reflect user listening review; earlier role labels remain provisional.":"Role labels remain provisional pending listening review.";
-  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
+  parts.push("Arrangement sequence: "+sections.map(item=>String(item.label)).join(", ")+". "+unclassifiedNote+" "+localExtensionNote+" "+boundaryNote+reviewNote+" Detailed section timestamps and transition cues appear on page 3.");
  }else{
   parts.push("Arrangement sequence: no stable section sequence could be assigned from the available audio observations.");
  }
@@ -2608,6 +2681,18 @@ export function buildSectionArrangementRecommendations(input:AuditReportInput):s
   const label=String(section.label??"Section");
   const start=Number(section.startSeconds),end=Number(section.endSeconds);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)continue;
+  if(section.localExtensionReviewRequired===true){
+   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): local song-form term retained for review; confirm the intended musical function by listening before making section-specific edits. [Local label review required; see page 3.]");
+   continue;
+  }
+  if(section.localSongFormExtension===true){
+   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): human-reviewed local song-form term retained; keep its supplied meaning and do not substitute a conventional section label. [Human listening review; see page 3.]");
+   continue;
+  }
+  if(section.boundaryReviewRequired===true){
+   lines.push(label+" ("+clock(start)+"–"+clock(end)+"): overlapping boundary retained; confirm the exact hand-off by listening before making section-specific edits. [Boundary review required; see page 3.]");
+   continue;
+  }
   const basis=section.humanReviewSource==="USER_REVIEW"||section.status==="HUMAN_REVIEWED"
    ?"user listening review"
    :"measured audio boundaries and structural changes; section role remains provisional";
@@ -2847,13 +2932,11 @@ export function buildStrengthRiskSummary(input:AuditReportInput,assessmentOverri
  const sourceBackedStrengths=clean(assessment.strengths).filter(item=>!unsupportedIdentityStrength.test(item));
  const unsupportedVocalRisk=/vocal activity is undetermined due to signal-diagnostic limitations|mixed-master vocal-range activity|vocal (?:feature detection|presence|band activity)|human vocal|singer/i;
  const sourceBackedRisks=clean(assessment.risks).filter(item=>!unsupportedVocalRisk.test(item)&&!/vocal (?:feature detection|presence|band activity)|human vocal|singer/i.test(item));
- const reconciledIdentity=arr(rec(rec(input.evidence).reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
- const identityStrength=reconciledIdentity.length>=2?["Artist and recording identity fields are cross-checked against the named catalogue sources; release-date and version differences remain separately unresolved."]:[];
- const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths,...identityStrength])];
+ const strengths=[...new Set([...reconciledAssessmentItems(sourceBackedStrengths).filter(isReportableSwotItem),...business.strengths])].slice(0,10);
  const risks=[...new Set([
   ...reconciledAssessmentItems(sourceBackedRisks).filter(isReportableSwotItem),
   ...business.risks.filter(item=>!/(?:vocal|singer)/i.test(item))
- ])];
+ ])].slice(0,10);
  return {strengths,risks,strengthCount:strengths.length,riskCount:risks.length};
 }
 export function buildReleaseCampaignLabels(input:AuditReportInput){
@@ -3318,7 +3401,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
    const topColor=rgb(Math.min(1,color.red+.20),Math.min(1,color.green+.20),Math.min(1,color.blue+.20));
    const sideColor=rgb(color.red*.48,color.green*.48,color.blue*.48);
    page.drawRectangle({x:bx+1,y:sectionY-1,width:segmentWidth,height:segmentHeight,color:C.charcoal,opacity:.13});
-   page.drawRectangle({x:bx,y:sectionY,width:segmentWidth,height:segmentHeight,color,opacity:.88,borderColor:C.white,borderWidth:.35});
+   page.drawRectangle({x:bx,y:sectionY,width:segmentWidth,height:segmentHeight,color,opacity:.88,borderColor:section.boundaryConflict||section.localExtensionReviewRequired?C.amber:C.white,borderWidth:section.boundaryConflict||section.localExtensionReviewRequired?1.2:.35});
    page.drawSvgPath("M "+bx+" "+(sectionY+segmentHeight)+" L "+(bx+depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" Z",{color:topColor,opacity:.92});
    page.drawSvgPath("M "+(bx+segmentWidth-depth)+" "+sectionY+" L "+(bx+segmentWidth)+" "+(sectionY-depth)+" L "+(bx+segmentWidth)+" "+(sectionY+segmentHeight)+" L "+(bx+segmentWidth-depth)+" "+(sectionY+segmentHeight+depth)+" Z",{color:sideColor,opacity:.88});
    page.drawLine({start:{x:bx+2,y:sectionY+segmentHeight-1},end:{x:bx+segmentWidth-2,y:sectionY+segmentHeight-1},color:C.white,thickness:.45,opacity:.65});
@@ -3388,7 +3471,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  // No timestamped series: omit the waveform and its redundant note; no placeholder is rendered.
  // One compact, fixed-order legend row; only section types present in this track are shown.
  const legendTypes=[
-  {type:"intro",label:"Intro"},{type:"verse",label:"Verse"},{type:"preChorus",label:"Pre-chorus"},
+  {type:"intro",label:"Intro"},{type:"verse",label:"Verse"},{type:"preChorus",label:"Pre-Chorus"},
   {type:"chorus",label:"Chorus"},{type:"bridge",label:"Bridge"},{type:"instrumental",label:"Instrumental/solo"},
   {type:"breakdown",label:"Breakdown/drop"},{type:"outro",label:"Outro"},{type:"vocalActivity",label:"Vocal activity"}
  ] as const;
@@ -3414,11 +3497,9 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  sections.forEach((section,index)=>{
   const col=Math.floor(index/guideRows),row=index%guideRows,gx=left+col*guideColWidth,gy=guideY-24-row*guideRowHeight;
   const start=Math.max(0,Math.min(duration,Number(section.startSeconds))),end=Math.max(start,Math.min(duration,Number(section.endSeconds))),durationLabel=formatArrangementTimelineTime(Math.max(0,end-start));
-  const humanReviewed=String(section.status??"").toUpperCase()==="HUMAN_REVIEWED";
-  const confidence=humanReviewed?"HUMAN REVIEWED":finite(section.confidence)?Math.round(Number(section.confidence)*100)+"%":"—";
+  const confidence=buildArrangementSectionStatusLabel(section);
   page.drawRectangle({x:gx,y:gy-1,width:6,height:6,color:C[getArrangementIdentityColor(String(section.label??"Section"),index)]});
-  const similarity=finite(section.similarityScore)?Math.round(Math.max(0,Math.min(1,Number(section.similarityScore)))*100):null;
-  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(similarity===null?"":" · Similarity "+similarity+"%");
+  const guideLabel=String(section.label??"Section "+(index+1))+" · "+confidence+(section.boundaryReviewRequired?" · BOUNDARY":"");
   const guideLabelSize=Math.max(4.5,Math.min(7.0,98/Math.max(1,fonts.bold.widthOfTextAtSize(guideLabel,7.0))*7.0));
   page.drawText(guideLabel,{x:gx+9,y:gy,size:guideLabelSize,font:fonts.bold,color:C.ink});
 
@@ -3518,7 +3599,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   {x:left,y:laneY-16,size:4.0,font:fonts.italic,color:C.muted});
  const legendY=laneY-26;
  const canonicalLegend:Array<[string,keyof typeof C]>=[
-  ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-chorus",SECTION_PALETTE.preChorus],
+  ["Intro",SECTION_PALETTE.intro],["Verse",SECTION_PALETTE.verse],["Pre-Chorus",SECTION_PALETTE.preChorus],
   ["Chorus",SECTION_PALETTE.chorus],["Bridge",SECTION_PALETTE.bridge],["Instrumental/solo",SECTION_PALETTE.instrumental],
   ["Breakdown/drop",SECTION_PALETTE.breakdown],["Outro",SECTION_PALETTE.outro],["Vocal activity",SECTION_PALETTE.vocalActivity]
  ];
@@ -3590,7 +3671,7 @@ export function snapshotPage3LayoutContract():{
  return {pageNumber:3,metricHeight,keyMapHeight,vocalModuleHeight,overviewHeight,vocalTop,vocalBottom,overviewTop,overviewBottom,bottomMargin:overviewBottom};
 }
 export function reportNarrativeLayout(title:string):{bodyFontSize:number;bodyLineHeight:number;bodyGap:number;chartGap:number}{
- if(title==="Strengths, risks and actions")return {bodyFontSize:5.9,bodyLineHeight:6.9,bodyGap:1.2,chartGap:15};
+ if(title==="Strengths, risks and actions")return {bodyFontSize:5.9,bodyLineHeight:6.9,bodyGap:1.2,chartGap:23};
  return {bodyFontSize:5.8,bodyLineHeight:6.8,bodyGap:1.2,chartGap:14};
 }
 export function reportChartStartTop(pageNumber:number):number{
@@ -3979,16 +4060,15 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.kind==="predictive-outlook"){
    const top=H-92;
    const gap=12;
-   const regional=spec.blocks.find(block=>block.label==="REGIONAL MARKET MAP");
-   const recommendations=spec.blocks.find(block=>block.label==="A&R RECOMMENDATIONS");
-   const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}|undefined)?.marketVisuals??[];
+   const page4Blocks=ensurePredictiveOutlookBlocks(spec.blocks,input);
+   const regional=page4Blocks.find(block=>block.label==="REGIONAL MARKET MAP")!;
+   const recommendations=page4Blocks.find(block=>block.label==="A&R RECOMMENDATIONS")!;
+   const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}).marketVisuals??[];
    const mapHeight=PAGE4_REGIONAL_MAP_HEIGHT;
    drawRegionalMarketPanel(page,visuals,M,top,W-2*M,mapHeight,fonts);
-   if(recommendations){
-    const recommendationTop=top-mapHeight-gap;
-    const recommendationHeight=recommendationTop-82;
-    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
-   }
+   const recommendationTop=top-mapHeight-gap;
+   const recommendationHeight=recommendationTop-82;
+   drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
    chartCursor=74;
   }else if(spec.kind==="narrative"){
    let y=H-92;

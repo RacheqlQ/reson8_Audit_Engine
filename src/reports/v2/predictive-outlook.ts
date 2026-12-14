@@ -9,6 +9,7 @@ import { isReliableTempo } from "../evidence-guardrails.js";
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
 type OutlookBlock = { label: string; value: string; provenance: string; marketVisuals?: RegionalMarketVisual[] };
+type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
@@ -310,9 +311,67 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
   return lines.join("\n");
 }
 
+function formatTrackTimestamp(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
+}
+
+function recordingLedCreativeOpportunity(input: {
+  evidence?: unknown;
+  sonicDna?: unknown;
+  vocalAndSectionPageData?: unknown;
+}): string {
+  if (record(input.evidence).fixture === true) return "";
+  const audio = record(input.sonicDna);
+  const durationSeconds = audio.durationSeconds;
+  if (audio.provenance !== "uploaded_audio_master" || typeof durationSeconds !== "number" || !finite(durationSeconds) || durationSeconds < 12) return "";
+  const arrangement = record(audio.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
+  const analysis = record(arrangement.arrangementAnalysis);
+  const sections = array(analysis.sections).length ? array(analysis.sections) : array(arrangement.inferredSections);
+  const usable = sections.map(record).filter(section =>
+    typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
+    finite(section.startSeconds) && finite(section.endSeconds) &&
+    section.startSeconds >= 0 && section.endSeconds > section.startSeconds &&
+    section.endSeconds <= durationSeconds + 1
+  ).sort((left, right) => Number(left.startSeconds) - Number(right.startSeconds));
+  if (!usable.length) return "";
+  const roleLabel = (section: RecordValue) => clean(section.label ?? section.displayLabel ?? section.role);
+  const semanticSections = usable.filter(section => !/^section\s*\d+$/i.test(roleLabel(section)));
+  const sequence = semanticSections.slice(0, 8).map(section =>
+    roleLabel(section) + " " + formatTrackTimestamp(Number(section.startSeconds)) +
+    "–" + formatTrackTimestamp(Number(section.endSeconds))
+  );
+  const firstChorus = semanticSections.find(section => /chorus/i.test(roleLabel(section)));
+  const firstVerse = semanticSections.find(section => /verse/i.test(roleLabel(section)));
+  const allHumanReviewed = usable.every(section => /human|reviewed|confirmed/i.test(clean(section.provenance ?? section.labelSource ?? section.source)));
+  const confidenceNote = allHumanReviewed
+    ? "The supplied section annotations are marked human-reviewed."
+    : "Treat these machine-derived section roles as provisional and confirm each boundary by listening.";
+  const transitionNote = firstVerse && firstChorus
+    ? "The first mapped Verse-to-Chorus transition begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
+      "; audition the lead-in and the first 10–15 seconds after that boundary before selecting a campaign excerpt or proposing an edit."
+    : firstChorus
+      ? "The first mapped Chorus begins at " + formatTrackTimestamp(Number(firstChorus.startSeconds)) +
+        "; audition its lead-in and opening passage before selecting an excerpt."
+      : "No Chorus role is established in the supplied section map; identify the strongest repeatable musical moment by listening rather than relabelling another section as a hook.";
+  const structureSummary = sequence.length
+    ? "The uploaded-master analysis maps these candidate song-form regions: " + sequence.join(" · ") + "."
+    : "The uploaded-master analysis separates " + usable.length + " candidate regions at " +
+      usable.slice(0, 8).map(section => formatTrackTimestamp(Number(section.startSeconds))).join(", ") +
+      (usable.length > 8 ? " and additional boundaries" : "") +
+      "; song-form roles are not established, so do not label these regions Verse, Chorus or Hook without listening review.";
+  const actionableReview = sequence.length
+    ? transitionNote
+    : "Audition the opening, each detected boundary and the closing passage against the approved master; note where the groove, vocal/instrumental balance or energy materially changes, then approve only audible role labels and excerpt in/out points.";
+  return "RECORDING-LED CREATIVE OPPORTUNITY: " + structureSummary +
+    " " + confidenceNote + " " + actionableReview +
+    " This supports a timestamped listening and excerpt-selection task; it does not establish lyrical meaning, melody quality, hook memorability or audience response.";
+}
+
 function recommendationsBlock(
   culturalReferences: readonly ((typeof CURATED_REGIONAL_CONTEXT_REFERENCES)[number] & { matchBasis: string })[],
-  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown },
+  input: { evidence?: unknown; assessment?: unknown; sonicDna?: unknown; vocalAndSectionPageData?: unknown },
+  marketEvidenceAvailable: boolean,
 ): string {
   const evidence = record(input.evidence);
   const assessment = record(input.assessment);
@@ -322,7 +381,12 @@ function recommendationsBlock(
   const sourceGenre = clean(evidence.genre) || clean(record(audio.genreClassification).primaryGenre);
   const creativeIdentity = fixture ? "" : clean(assessment.creativeIdentity);
   const strengths = (fixture ? [] : array(assessment.strengths)).map(clean)
-    .filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
+    .filter(value => value.length >= 20
+      && !/fixture|synthetic test|not supplied|not provided/i.test(value)
+      // Metadata reconciliation belongs on the identity page, not in the
+      // creative-strength list for A&R positioning.
+      && !/\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\b/i.test(value)
+    ).slice(0, 3);
   const risks = (fixture ? [] : array(assessment.risks)).map(clean)
     .filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
   const playlistCategories = array(promotion.playlistCategories).map(clean).filter(Boolean).slice(0, 4);
@@ -339,10 +403,15 @@ function recommendationsBlock(
   const partner = fixture ? {} : record(assessment.labelPartnerFit);
   const partnerCriteria = array(partner.criteriaToDemonstrate).map(clean).filter(Boolean).slice(0, 2);
   const lines: string[] = [];
+  const recordingOpportunity = recordingLedCreativeOpportunity(input);
 
   lines.push("A&R CREATIVE READ: " + (creativeIdentity
     ? creativeIdentity
     : "A track-specific creative proposition and artist story have not been supplied. A single recording is not enough to establish a repeatable artist identity; complete a human listening review and catalogue review first."));
+  if (recordingOpportunity) lines.push(recordingOpportunity);
+  lines.push(marketEvidenceAvailable
+    ? "COMMERCIAL EVIDENCE BOUNDARY: Commercial observations are reported separately. The recording-led recommendations below do not imply audience demand, playlist acceptance or forecast outcomes."
+    : "COMMERCIAL EVIDENCE BOUNDARY: Commercial audience and territory-performance data were not supplied or did not meet observation requirements. The recommendations below are recording-led actions and conditional research hypotheses, not evidence of audience demand, territory performance, playlist traction or forecast outcomes.");
   if (sourceGenre) {
     lines.push("RECORDING LANE: Start with the source-returned " + sourceGenre + " recording descriptor. Keep adjacent-lane language as a listening hypothesis until the wider catalogue supports it.");
   } else {
@@ -350,10 +419,14 @@ function recommendationsBlock(
   }
   lines.push(strengths.length
     ? "RECORDING STRENGTHS TO LEAD WITH: " + strengths.join(" ")
-    : "RECORDING STRENGTHS TO ESTABLISH: Review the hook, melody, lyric point of view, performance, arrangement development and mix translation by listening; do not promote synthetic fixture notes as track findings.");
+    : recordingOpportunity
+      ? "RECORDING STRENGTHS TO ESTABLISH: Use the timestamped section map above to audition the opening, first mapped refrain and return sections; document audible strengths with exact timecodes after listening. The section map alone does not establish a memorable hook, lyrical distinction or performance quality."
+      : "RECORDING STRENGTHS TO ESTABLISH: Review the hook, melody, lyric point of view, performance, arrangement development and mix translation by listening; do not promote synthetic fixture notes as track findings.");
   lines.push(risks.length
     ? "DEVELOPMENT POINTS TO TEST: " + risks.join(" ")
-    : "DEVELOPMENT REVIEW: Check whether the opening earns attention, the hook is memorable, each section advances the idea and the ending feels intentional. Record specific timestamps and audition any proposed edits against the approved master.");
+    : recordingOpportunity
+      ? "DEVELOPMENT REVIEW: Compare the mapped opening, verse-to-refrain hand-off and final return against the approved master. Test whether the transition earns its arrival, whether repeated sections add development and whether the ending resolves intentionally; log only audible findings and timestamps."
+      : "DEVELOPMENT REVIEW: Check whether the opening earns attention, the hook is memorable, each section advances the idea and the ending feels intentional. Record specific timestamps and audition any proposed edits against the approved master.");
 
   lines.push("PLAYLIST STRATEGY: " + (playlistCategories.length
     ? "Research these playlist archetypes, then confirm current eligibility, editorial fit, release timing and submission route: " + playlistCategories.join("; ") + ". These are categories to investigate, not named playlists or promised placements."
@@ -387,20 +460,46 @@ function recommendationsBlock(
   lines.push("RIGHTS / DELIVERY GATE: Verify master and composition ownership separately, writer and producer splits, samples/interpolations, performer agreements, credits, clean/instrumental versions, artwork permissions and distributor delivery status before pitching or licensing.");
   lines.push("DEAL READINESS: Not assessed from this recording alone. A decision requires representative catalogue review, documented artist goals, rights position, live capability, team capacity and execution resources.");
   lines.push(partnerCriteria.length
-    ? "PARTNER READINESS: Demonstrate " + partnerCriteria.join("; ") + ". Compare independent distribution, label services, licensing, publishing administration and management against the artist's documented goals and rights position; no partner interest is implied."
+    ? "PARTNER READINESS CRITERIA: " + partnerCriteria.join(" ") + " Compare independent distribution, label services, licensing, publishing administration and management against the artist's documented goals and rights position; no partner interest is implied."
     : "PARTNER PATHWAY: Do not infer deal readiness or partner interest from one recording. Compare independent distribution, label services, licensing, publishing administration and management only after catalogue, goals, rights, live capability and execution resources have been reviewed.");
 
   return lines.join("\n");
 }
 
-export function buildPredictiveOutlookBlocks(input: {
-  generatedAt: string;
-  sonicDna: unknown;
-  evidence?: unknown;
-  assessment?: unknown;
-  vocalAndSectionPageData?: unknown;
-  marketObservations?: readonly MarketObservation[];
-}): OutlookBlock[] {
+/** Guarantees Page 4 has both required content blocks and rebuilds missing blocks from the report's evidence. */
+export function ensurePredictiveOutlookBlocks(
+  blocks: readonly OutlookBlock[],
+  input?: PredictiveOutlookInput,
+): OutlookBlock[] {
+  const rebuilt = input ? buildPredictiveOutlookBlocks(input) : [];
+  // Rebuild from current report evidence whenever it is available. A stale
+  // upstream Page 4 block may exist but contain only a genre cue, suppressing
+  // the recording-led recommendations that the current inputs can generate.
+  const regional = (input ? rebuilt.find(block => block.label === "REGIONAL MARKET MAP") : undefined) ??
+    blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
+      label: "REGIONAL MARKET MAP",
+      value: "MARKET MOMENTUM: UNSCORED. No attributable territory-level audience or performance observations were supplied. The map is geographic orientation only; no territory is ranked or recommended.\nVALIDATION: Collect dated, source-attributed territory observations with comparable metrics and reporting windows before making market claims.",
+      provenance: "EVIDENCE-AWARE FALLBACK · no market observations supplied",
+      marketVisuals: [],
+    };
+  const recommendations = (input ? rebuilt.find(block => block.label === "A&R RECOMMENDATIONS") : undefined) ??
+    blocks.find(block => block.label === "A&R RECOMMENDATIONS") ?? {
+      label: "A&R RECOMMENDATIONS",
+      value: [
+        "A&R CREATIVE READ: No report-specific creative evidence was available to rebuild this section. Complete a human listening review and confirm the artist-approved creative proposition before positioning.",
+        "PLAYLIST STRATEGY: Build a shortlist of relevant editorial and independent playlist archetypes after confirming genre, release eligibility, rights and delivery status. Archetypes are research targets, not promised placements.",
+        "PRESS KIT / EPK: Prepare approved biographies, track synopsis, verified credits and splits, contact details, cleared press images, artwork, DSP links and a release note.",
+        "VISUAL CAMPAIGN: Develop an artist-approved visual treatment and performance-led video or visualiser brief. Select excerpts only after human listening and clear all rights.",
+        "RELEASE ROLL-OUT: Confirm release lifecycle, metadata, assets, delivery deadlines and owners before scheduling preparation, release-window and follow-through activity.",
+        "REGIONAL TESTING: No territory-specific demand is established. Choose test markets only after local scene research, distribution access and a dated baseline are available.",
+        "RIGHTS / DELIVERY GATE: Verify master and composition ownership, splits, samples, performer agreements, credits, artwork permissions and distributor delivery before pitching.",
+      ].join("\n"),
+      provenance: "PROPOSED ACTION PLAN · evidence-aware fallback because report inputs were unavailable",
+    };
+  return [regional, recommendations];
+}
+
+export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): OutlookBlock[] {
   const result = buildPredictiveTrendResult({
     generatedAt: input.generatedAt,
     audioFeatures: measuredAudioFeatures(input),
@@ -449,7 +548,7 @@ export function buildPredictiveOutlookBlocks(input: {
     },
     {
       label: "A&R RECOMMENDATIONS",
-      value: recommendationsBlock(regionalReferences, input),
+      value: recommendationsBlock(regionalReferences, input, result.marketMomentum.some(item => item.status === "OBSERVED")),
       provenance: "PROPOSED ACTION PLAN · grounded in supplied assessment, source-returned identity and conditional research context",
     },
   ];

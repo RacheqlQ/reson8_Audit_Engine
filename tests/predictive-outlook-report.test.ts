@@ -19,6 +19,50 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(combined).not.toMatch(/SONIC IDENTITY & POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT & OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
   });
 
+  it("does not present catalogue metadata as a recording strength on Page 4", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        strengths: [
+          "Reconciled metadata from TIDAL and Apple Music confirms title, artist, album and ISRC, providing a solid identity foundation.",
+          "The measured low-end remains controlled while the arrangement builds toward the refrain.",
+        ],
+      },
+    };
+    const recommendations = buildPredictiveOutlookBlocks(input)
+      .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).not.toMatch(/Reconciled metadata|solid identity foundation/i);
+    expect(recommendations).toContain("The measured low-end remains controlled");
+  });
+
+  it("rebuilds a stale one-line Page 4 recommendation block from the current recording and assessment", async () => {
+    const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        creativeIdentity: "A restrained vocal-led recording with a gradual emotional build.",
+      },
+    };
+    const stale = [
+      { label: "REGIONAL MARKET MAP", value: "No market observations supplied.", provenance: "stale" },
+      { label: "A&R RECOMMENDATIONS", value: "Catalogue sources return Pop as a genre tag; use it as a starting point for repertoire research.", provenance: "stale" },
+    ];
+    const rebuilt = ensurePredictiveOutlookBlocks(stale as any, input as any);
+    const recommendations = rebuilt.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("A&R CREATIVE READ:");
+    expect(recommendations).toContain("PLAYLIST STRATEGY:");
+    expect(recommendations).toContain("PRESS KIT / EPK:");
+    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).toContain("RELEASE ROLL-OUT:");
+    expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
+    expect(recommendations.split(/\r?\n/).filter(Boolean).length).toBeGreaterThan(8);
+    expect(recommendations).not.toBe(stale[1].value);
+  });
+
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
@@ -73,6 +117,159 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toContain("RIGHTS");
     expect(recommendations).toContain("ROLL-OUT");
     expect(recommendations).not.toMatch(/breakout probability:\s*\d|guaranteed placement|confirmed audience/i);
+  });
+
+  it("keeps track-specific A&R recommendations actionable without market telemetry", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Alternative R&B", releaseDate: "" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreClassification: { primaryGenre: "Alternative R&B" } },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        creativeIdentity: "A restrained, nocturnal vocal-led recording with a gradual emotional build.",
+        strengths: ["The restrained opening leaves clear space for the lead vocal and establishes an intimate first impression."],
+        risks: ["The central refrain needs a human memorability check before it becomes the lead campaign excerpt."],
+        promotionPlan: {
+          playlistCategories: ["Alternative R&B discovery"],
+          pitchingAngles: ["Lead with the contrast between the intimate opening and the wider refrain."],
+          contentIdeas: ["Create a performance-led excerpt that preserves the opening-to-refrain contrast."],
+        },
+      },
+      marketObservations: [],
+    };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    const recommendations = blocks.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("restrained, nocturnal vocal-led recording");
+    expect(recommendations).toContain("restrained opening leaves clear space");
+    expect(recommendations).toContain("central refrain needs a human memorability check");
+    expect(recommendations).toContain("Alternative R&B discovery");
+    expect(recommendations).toContain("PRESS KIT / EPK:");
+    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).toContain("RELEASE ROLL-OUT:");
+    expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
+    expect(recommendations).toMatch(/COMMERCIAL EVIDENCE BOUNDARY:.*commercial audience and territory-performance data were not supplied/i);
+    expect(recommendations).not.toMatch(/confirmed audience demand|guaranteed placement|breakout probability/i);
+  });
+
+  it("derives recording-grounded creative actions when market telemetry and A&R prose are absent", () => {
+    const input = {
+      generatedAt: "2026-12-14T10:00:00.000Z",
+      evidence: { fixture: false, genre: "Alternative R&B", releaseDate: "" },
+      sonicDna: {
+        provenance: "uploaded_audio_master",
+        durationSeconds: 180,
+        bpm: 92,
+        spectralCentroidHz: 2100,
+        energyOverTime: [
+          { timeSeconds: 12, value: -18 }, { timeSeconds: 24, value: -17 },
+          { timeSeconds: 48, value: -16 }, { timeSeconds: 60, value: -15 },
+          { timeSeconds: 84, value: -13 }, { timeSeconds: 96, value: -12 },
+          { timeSeconds: 120, value: -12 }, { timeSeconds: 144, value: -11 },
+        ],
+        vocalArrangementAnalysis: {
+          arrangementAnalysis: {
+            sections: [
+              { label: "Intro", startSeconds: 0, endSeconds: 18, confidence: 0.86, provenance: "MACHINE_INFERRED" },
+              { label: "Verse 1", startSeconds: 18, endSeconds: 54, confidence: 0.81, provenance: "MACHINE_INFERRED" },
+              { label: "Chorus 1", startSeconds: 54, endSeconds: 90, confidence: 0.79, provenance: "MACHINE_INFERRED" },
+              { label: "Verse 2", startSeconds: 90, endSeconds: 126, confidence: 0.77, provenance: "MACHINE_INFERRED" },
+              { label: "Chorus 2", startSeconds: 126, endSeconds: 162, confidence: 0.8, provenance: "MACHINE_INFERRED" },
+              { label: "Outro", startSeconds: 162, endSeconds: 180, confidence: 0.83, provenance: "MACHINE_INFERRED" },
+            ],
+          },
+        },
+      },
+      assessment: {},
+      marketObservations: [],
+    };
+    const recommendations = buildPredictiveOutlookBlocks(input)
+      .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
+    expect(recommendations).toContain("Verse 1");
+    expect(recommendations).toContain("Chorus 1");
+    expect(recommendations).toContain("00:54");
+    expect(recommendations).toMatch(/provisional|human listening review/i);
+    expect(recommendations).toContain("PLAYLIST STRATEGY:");
+    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).not.toMatch(/confirmed hook|a memorable melody is established|proven audience demand|demonstrated playlist traction/i);
+  });
+
+  it("supplies non-empty evidence-aware Page 4 blocks when an upstream adapter omits them", async () => {
+    const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
+    const blocks = ensurePredictiveOutlookBlocks([]);
+    expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
+    expect(blocks[0]?.value).toMatch(/UNSCORED|orientation only/i);
+    expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:[\s\S]*RIGHTS \/ DELIVERY GATE:/i);
+    expect(blocks[1]?.provenance).toMatch(/fallback/i);
+  });
+
+
+  it("does not print anonymous Section N labels as meaningful song-form roles", () => {
+    const input = {
+      generatedAt: "2026-12-14T10:00:00.000Z",
+      evidence: { fixture: false, genre: "Afro Soul" },
+      sonicDna: {
+        provenance: "uploaded_audio_master",
+        durationSeconds: 90,
+        vocalArrangementAnalysis: { arrangementAnalysis: { sections: [
+          { label: "Section 1", startSeconds: 0, endSeconds: 12, provenance: "MACHINE_INFERRED" },
+          { label: "Section 2", startSeconds: 12, endSeconds: 28, provenance: "MACHINE_INFERRED" },
+          { label: "Section 3", startSeconds: 28, endSeconds: 48, provenance: "MACHINE_INFERRED" },
+          { label: "Section 4", startSeconds: 48, endSeconds: 70, provenance: "MACHINE_INFERRED" },
+          { label: "Section 5", startSeconds: 70, endSeconds: 90, provenance: "MACHINE_INFERRED" },
+        ] } },
+      },
+      assessment: {},
+      marketObservations: [],
+    };
+    const recommendations = buildPredictiveOutlookBlocks(input)
+      .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("5 candidate regions");
+    expect(recommendations).toContain("00:12");
+    expect(recommendations).not.toMatch(/Section [1-5] 00:/);
+    expect(recommendations).toMatch(/song-form roles are not established|roles remain unclassified/i);
+  });
+
+  it("keeps partner readiness criteria grammatical when source criteria already use imperative verbs", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        labelPartnerFit: { criteriaToDemonstrate: [
+          "Provide complete and source-backed metadata documentation.",
+          "Show clear ownership rights and unencumbered master recordings.",
+        ] },
+      },
+    };
+    const recommendations = buildPredictiveOutlookBlocks(input)
+      .find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("PARTNER READINESS CRITERIA:");
+    expect(recommendations).toContain("Provide complete and source-backed metadata documentation.");
+    expect(recommendations).not.toMatch(/Demonstrate Provide|Demonstrate Show/);
+  });
+
+  it("rebuilds missing Page 4 blocks from the current report input instead of discarding track evidence", async () => {
+    const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
+    const input = {
+      generatedAt: "2026-12-14T10:00:00.000Z",
+      evidence: { fixture: false, genre: "Alternative R&B" },
+      sonicDna: {
+        provenance: "uploaded_audio_master",
+        durationSeconds: 120,
+        vocalArrangementAnalysis: { arrangementAnalysis: { sections: [
+          { label: "Verse 1", startSeconds: 12, endSeconds: 42, provenance: "MACHINE_INFERRED" },
+          { label: "Chorus 1", startSeconds: 42, endSeconds: 72, provenance: "MACHINE_INFERRED" },
+        ] } },
+      },
+      assessment: {},
+      marketObservations: [],
+    };
+    const blocks = ensurePredictiveOutlookBlocks([], input);
+    expect(blocks[1]?.value).toContain("RECORDING-LED CREATIVE OPPORTUNITY:");
+    expect(blocks[1]?.value).toContain("Verse 1");
+    expect(blocks[1]?.value).toContain("00:42");
+    expect(blocks[1]?.provenance).not.toMatch(/safe fallback/i);
   });
 
   it("preserves the six-page Sample and eleven-page Full report allocation", async () => {
