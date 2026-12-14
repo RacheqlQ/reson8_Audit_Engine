@@ -41,12 +41,15 @@ const sampleEntries = Array.from({ length: 12 }, (_, index) => {
 });
 const seed = `<script>localStorage.setItem("reson8.audit-history.v1", ${JSON.stringify(JSON.stringify(sampleEntries))});</script>`;
 const originalHtml = await readFile(path.join(publicDir, "audit-history.html"), "utf8");
+const loginHtml = await readFile(path.join(publicDir, "login.html"), "utf8");
 if (!originalHtml.includes('<script src="/audit-history.js')) {
   throw new Error("Audit History page no longer exposes its expected script entrypoint.");
 }
 const previewHtml = originalHtml.replace('<script src="/audit-history.js', seed + '\n<script src="/audit-history.js');
 const selectedPreviewHtml = previewHtml.replace("</body>", '<script>window.addEventListener("load",()=>{document.querySelector(".library-volume")?.click();document.querySelector("#libraryScene")?.style.setProperty("display","none","important");window.scrollTo({top:0,behavior:"auto"});});</script>\n</body>');
 const selectedUrlPath = "/audit-history-preview-selected.html";
+const loginSignupPath = "/login-preview-create-account.html";
+const loginSignupHtml = loginHtml.replace("</body>", '<script>window.addEventListener("load",()=>document.querySelector(\'[data-account-mode="signup"]\')?.click());</script>\n</body>');
 
 const mime = {
   ".html": "text/html; charset=utf-8",
@@ -60,6 +63,11 @@ const server = createServer(async (request, response) => {
     if (pathname === "/audit-history-preview.html") {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       response.end(previewHtml);
+      return;
+    }
+    if (pathname === loginSignupPath) {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(loginSignupHtml);
       return;
     }
     if (pathname === selectedUrlPath) {
@@ -85,8 +93,13 @@ const address = server.address();
 if (!address || typeof address === "string") throw new Error("Preview server did not bind a TCP port.");
 const url = "http://127.0.0.1:" + address.port + "/audit-history-preview.html";
 
-async function capture(name, width, height, selected = false) {
+async function capture(name, width, height, selected = false, pagePath = null) {
   const output = path.join(outputDir, name + ".png");
+  const targetUrl = selected
+    ? "http://127.0.0.1:" + address.port + selectedUrlPath
+    : pagePath
+      ? "http://127.0.0.1:" + address.port + pagePath
+      : url;
   await new Promise((resolve, reject) => {
     const child = spawn(browser, [
       "--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
@@ -94,7 +107,7 @@ async function capture(name, width, height, selected = false) {
       "--window-size=" + width + "," + height,
       "--virtual-time-budget=2500",
       "--screenshot=" + output,
-      selected ? "http://127.0.0.1:" + address.port + selectedUrlPath : url
+      targetUrl
     ], { stdio: "inherit" });
     child.once("error", reject);
     child.once("exit", (code) => code === 0 ? resolve() : reject(new Error("Headless browser exited with code " + code)));
@@ -103,10 +116,17 @@ async function capture(name, width, height, selected = false) {
 }
 try {
   await capture("desktop-1280", 1280, 1250);
-  await capture("tablet-768", 768, 1250);
-  await capture("mobile-360", 360, 1600);
+  await capture("desktop-login-1440", 1440, 1000, false, "/login.html");
+  await capture("tablet-768", 768, 1024);
+  await capture("mobile-360", 360, 844);
   await capture("desktop-selected-1280", 1280, 1600, true);
-  await capture("mobile-selected-360", 360, 2200, true);
+  await capture("mobile-selected-360", 360, 844, true);
+  await capture("mobile-login-320", 320, 640, false, "/login.html");
+  await capture("mobile-login-360", 360, 800, false, "/login.html");
+  await capture("mobile-login-390", 390, 844, false, "/login.html");
+  await capture("mobile-signup-390", 390, 844, false, loginSignupPath);
+  await capture("mobile-login-430", 430, 932, false, "/login.html");
+  await capture("tablet-login-768", 768, 1024, false, "/login.html");
 } finally {
   await new Promise((resolve) => server.close(resolve));
 }

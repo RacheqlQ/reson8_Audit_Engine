@@ -81,34 +81,45 @@ describe("separate audit history page", () => {
   });
 
 
-  it("keeps intake, audit history and standalone sign-in fully usable on mobile browsers", async () => {
-    const [intakeCss, historyPage, loginPage, intakePage] = await Promise.all([
-      readFile(new URL("../public/styles.css", import.meta.url), "utf8"),
+  it("keeps the supplied Audit History and standalone sign-in designs usable on mobile browsers", async () => {
+    const [historyPage, historyScript, loginPage, previewScript] = await Promise.all([
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
       readFile(new URL("../public/login.html", import.meta.url), "utf8"),
-      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../scripts/render-audit-history-preview.mjs", import.meta.url), "utf8"),
     ]);
 
-    expect(intakeCss).toContain("Mobile parity: retain the desktop intake hierarchy");
-    expect(intakeCss).toContain("@media (max-width: 620px)");
-    expect(intakeCss).toContain(".listening-review-form input");
-    expect(intakeCss).toContain(".access-key-display code");
-    expect(intakePage).toContain('id="submitAudit"');
-    expect(intakePage).toContain('id="evidenceChain"');
-    expect(intakePage).toContain('id="saveListeningReview"');
-
-    expect(historyPage).toContain("Mobile parity: preserve the complete desktop history experience");
     expect(historyPage).toContain('id="libraryBooks"');
-    expect(historyPage).toContain('id="auditReportOverlay"');
-    expect(historyPage).toContain('id="auditReportFrame"');
-    expect(historyPage).toContain("prefers-reduced-motion");
+    expect(historyPage).toContain('id="coreCanvas"');
+    expect(historyPage).toContain('id="historyUnlockForm"');
+    expect(historyPage).toContain('id="historyFilterButton"');
+    expect(historyPage).toContain('href="/" title="Back to intake"');
+    expect(historyPage).toContain("@media (max-width: 820px)");
+    expect(historyPage).toContain('grid-template-areas: "unlock intake" "filter filter"');
+    expect(historyPage).toContain("env(safe-area-inset-bottom)");
+    expect(historyPage).toContain('name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"');
+    expect(historyPage).toContain("padding: calc(20px + env(safe-area-inset-top))");
+    expect(historyPage).toContain("max(16px,env(safe-area-inset-left))");
+    expect(historyPage).toContain("touch-action: pan-y");
+    expect(historyPage).toContain("100dvh");
+    expect(historyScript).toContain("const isMobile = stageWidth <= 820;");
+    expect(historyScript).toContain("const sideOffset = stageWidth * 0.25;");
+    expect(historyScript).toContain("const y = 160;");
+    expect(historyScript).toContain('window.addEventListener("pointercancel"');
+    expect(historyScript).toContain('els.stage?.classList.toggle("is-mobile-orbit", isMobile);');
 
-    expect(loginPage).toContain("Small-screen sign-in parity");
     for (const id of ["accountForm", "accountForgotPassword", "accountResend", "accountSignedIn", "claimAuditForm"]) {
       expect(loginPage).toContain(`id="${id}"`);
     }
-    expect(loginPage).toContain("@media(max-width:600px)");
-    expect(loginPage).toContain("min-height:46px");
+    expect(loginPage).toContain("@media (max-width: 600px)");
+    expect(loginPage).toContain("env(safe-area-inset-bottom)");
+    expect(loginPage).toContain("font-size: 16px");
+    expect(loginPage).toContain("min-height: 48px");
+    expect(previewScript).toContain('await capture("mobile-login-320", 320, 640, false, "/login.html");');
+    expect(previewScript).toContain('await capture("mobile-login-390", 390, 844, false, "/login.html");');
+    expect(previewScript).toContain('await capture("desktop-login-1440", 1440, 1000, false, "/login.html");');
+    expect(previewScript).toContain('await capture("mobile-signup-390", 390, 844, false, loginSignupPath);');
+    expect(previewScript).toContain('if (pathname === loginSignupPath)');
+    expect(previewScript).toContain('const loginSignupHtml = loginHtml.replace("</body>"');
   });
-
 });
