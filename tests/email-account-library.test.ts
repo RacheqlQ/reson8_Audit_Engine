@@ -6,6 +6,34 @@ const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 
 describe("email account library API", () => {
+  it("implements the supplied Reson8 workstation sign-in design without demo authentication", async () => {
+    const [login, auth] = await Promise.all([
+      readFile(new URL("../public/login.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+    ]);
+    for (const className of ["login-shell", "login-topbar", "login-main", "hero-col", "observatory-card", "auth-card", "auth-tabs", "login-footer"]) {
+      expect(login).toContain(`class="${className}"`);
+    }
+    for (const id of ["accountAccess", "accountForm", "accountDisplayName", "accountEmail", "accountPassword", "accountSubmit", "accountForgotPassword", "accountResend", "accountSignedIn", "accountSignOut", "claimAuditForm"]) {
+      expect(login).toContain(`id="${id}"`);
+    }
+    expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
+    expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
+    expect(login).toContain('name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"');
+    expect(login).toContain("@media(max-width:600px)");
+    expect(login).toContain("env(safe-area-inset-bottom)");
+    expect(login).toContain("#accountForm input,.claim-audit-form input{font-size:16px}");
+    expect(login).toContain('/account-auth.js?v=20261214-3');
+    expect(login).not.toContain("Clearance Granted");
+    expect(login).not.toContain("Request Workstation Access");
+    expect(login).not.toContain("cdn.tailwindcss.com");
+    expect(auth).toContain('authRequest("token?grant_type=password"');
+    expect(auth).toContain('authRequest("logout",{},token)');
+    expect(auth).toContain('fetch("/v1/account/profile"');
+    expect(auth).toContain('fetch("/v1/account/claim"');
+    expect(auth).toContain('window.location.assign("/audit-history")');
+  });
+
   it("publishes only the browser-safe Supabase project configuration", async () => {
     vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
