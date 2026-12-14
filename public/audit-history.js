@@ -616,11 +616,14 @@ els.unlockForm?.addEventListener("submit", async (event) => {
   if (els.unlockMessage) els.unlockMessage.textContent = "Verifying your account password…";
   try {
     await reauthenticateAccount(password);
+    await syncAccountHistory();
     reportsUnlocked = true;
     try { localStorage.setItem(HISTORY_UNLOCK_KEY, activeSessionMarker()); } catch {}
     if (els.unlockPassword) els.unlockPassword.value = "";
     if (els.unlockForm) els.unlockForm.hidden = true;
-    if (els.unlockMessage) els.unlockMessage.textContent = "Reports unlocked. Sample and Full reports are ready when available.";
+    if (els.unlockMessage) els.unlockMessage.textContent = accountRecords.length
+      ? accountRecords.length + " account audit record(s) loaded. Sample and Full reports are ready when available."
+      : "Password accepted, but this account has no linked audit records yet.";
   } catch (error) {
     if (els.unlockMessage) els.unlockMessage.textContent = error instanceof Error ? error.message : "Unable to unlock reports.";
   } finally {
