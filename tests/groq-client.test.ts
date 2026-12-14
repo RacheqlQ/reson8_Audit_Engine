@@ -206,6 +206,25 @@ describe("GroqClient section groups",()=>{
   expect(narrativePayloads[0].correction).toBeUndefined();
   expect(result.strengths).toHaveLength(2);
  });
+ it("accepts empty SWOT arrays when no findings are supported",async()=>{
+  let narrativeSystem="";
+  const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
+   const body=JSON.parse(String(init?.body));
+   const payload=JSON.parse(body.messages[1].content);
+   const response=p(payload.sectionGroup);
+   if(payload.sectionGroup==="narrative"){
+    narrativeSystem=body.messages[0].content;
+    response.strengths=[];
+    response.risks=[];
+   }
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(response)}}]}),{status:200});
+  });
+  const client=new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{});
+  const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
+  expect(narrativeSystem).toContain("return an empty list when none are supportable");
+  expect(result.strengths).toEqual([]);
+  expect(result.risks).toEqual([]);
+ });
  it("gives Gemini a larger fallback window while the shared stage deadline remains authoritative",()=>{
   expect(GROQ_ASSESSMENT_TIMEOUT_MS).toBe(6*60_000);
   expect(GEMINI_ASSESSMENT_TIMEOUT_MS).toBe(8*60_000);
