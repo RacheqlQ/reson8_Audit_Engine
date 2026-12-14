@@ -121,7 +121,7 @@ describe("orbital audit history", () => {
     expect(script).toContain("const mobileIndex = mod(Math.round(-targetAngle / step), count);");
     expect(html).toContain(".orbital-stage,");
     expect(script).toContain('els.stage?.classList.toggle("is-mobile-orbit", isMobile);');
-    expect(html).toContain(".orbital-stage.is-mobile-orbit { width: 100%; height: 560px;");
+    expect(html).toContain(".orbital-stage.is-mobile-orbit { width: 100%; height: 560px; min-height: 560px; overflow: hidden; touch-action: pan-y;");
     expect(html).toContain(".library-atmosphere { top: 12%;");
     expect(html).toContain("#coreCanvas { width: 180px;");
     expect(html).toContain(".library-volume { width: min(290px, calc(100vw - 44px));");
