@@ -203,7 +203,7 @@ describe("GroqClient section groups",()=>{
   expect(narrativeSystem).toContain("return fewer when evidence supports fewer");
   expect(narrativeSystem).toContain("Never pad");
   expect(narrativeCalls).toBe(1);
-  expect(narrativePayloads[0].correction).toBeUndefined();
+  expect(narrativePayloads[0].correction).toBeNull();
   expect(result.strengths).toHaveLength(2);
  });
  it("accepts empty SWOT arrays when no findings are supported",async()=>{
