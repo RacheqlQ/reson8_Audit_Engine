@@ -38,6 +38,44 @@
     [hidden]{display:none!important}
     @media(max-width:800px){.shell{grid-template-columns:1fr}.visual{min-height:34vh;border-right:0;border-bottom:1px solid #26333a}.visual canvas{width:56%;max-height:260px}.visual-copy{left:24px;bottom:18px}.visual-copy h1{font-size:26px;margin:5px 0}.visual-copy p{display:none}.visual:before{width:260px}.visual:after{width:180px}.auth-side{padding:34px 24px 44px}.brand{margin-bottom:32px}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+  
+    /* Small-screen sign-in parity: same account flows, with touch-safe controls. */
+    @media(max-width:600px){
+      body{min-height:100svh}
+      .shell{min-height:100svh;grid-template-columns:minmax(0,1fr)}
+      .visual{min-height:230px;min-height:30svh;max-height:310px;border-right:0;border-bottom:1px solid #26333a}
+      .visual canvas{width:min(58%,230px);max-height:220px}
+      .visual-copy{left:18px;right:18px;bottom:15px}
+      .visual-copy .eyebrow{font-size:9px;letter-spacing:.16em}
+      .visual-copy h1{font-size:clamp(23px,7vw,30px);line-height:1.12}
+      .auth-side{display:block;padding:26px 18px 34px}
+      .auth-wrap{width:100%;max-width:480px;margin:0 auto}
+      .brand{margin-bottom:26px}
+      h2{font-size:27px}
+      .intro{margin-bottom:22px}
+      .mode{gap:22px;margin-bottom:20px}
+      .mode button{min-height:42px;padding:0 0 11px}
+      .account-form{gap:9px}
+      .account-form label{margin-top:7px}
+      .account-form input,.claim-audit-form input{min-height:46px;padding:13px 14px;font-size:16px}
+      .primary-btn{min-height:48px;width:100%;padding:14px 16px}
+      .account-links{align-items:flex-start;flex-wrap:wrap;gap:8px 18px}
+      .account-links button,.ghost-btn{min-height:42px;padding:10px 12px}
+      .account-signed-in{min-width:0;overflow-wrap:anywhere}
+      .claim-audit-form{grid-template-columns:minmax(0,1fr)}
+      .claim-audit-form strong,.claim-audit-form span{grid-column:1}
+      .claim-audit-form button{min-height:44px}
+      .back{margin-top:25px}
+    }
+    @media(max-width:360px){
+      .auth-side{padding-right:14px;padding-left:14px}
+      .visual{min-height:215px}
+      .visual-copy{left:14px;right:14px}
+      .visual-copy h1{font-size:23px}
+      .account-links{display:grid;grid-template-columns:minmax(0,1fr)}
+      .account-links button{text-align:left}
+    }
+
   </style>
 </head>
 <body>

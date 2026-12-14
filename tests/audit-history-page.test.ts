@@ -80,4 +80,35 @@ describe("separate audit history page", () => {
     expect(effects).toContain(".policy-shell .rail.is-collapsed .nav { display: none; }");
   });
 
+
+  it("keeps intake, audit history and standalone sign-in fully usable on mobile browsers", async () => {
+    const [intakeCss, historyPage, loginPage, intakePage] = await Promise.all([
+      readFile(new URL("../public/styles.css", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/login.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+    ]);
+
+    expect(intakeCss).toContain("Mobile parity: retain the desktop intake hierarchy");
+    expect(intakeCss).toContain("@media (max-width: 620px)");
+    expect(intakeCss).toContain(".listening-review-form input");
+    expect(intakeCss).toContain(".access-key-display code");
+    expect(intakePage).toContain('id="submitAudit"');
+    expect(intakePage).toContain('id="evidenceChain"');
+    expect(intakePage).toContain('id="saveListeningReview"');
+
+    expect(historyPage).toContain("Mobile parity: preserve the complete desktop history experience");
+    expect(historyPage).toContain('id="libraryBooks"');
+    expect(historyPage).toContain('id="auditReportOverlay"');
+    expect(historyPage).toContain('id="auditReportFrame"');
+    expect(historyPage).toContain("prefers-reduced-motion");
+
+    expect(loginPage).toContain("Small-screen sign-in parity");
+    for (const id of ["accountForm", "accountForgotPassword", "accountResend", "accountSignedIn", "claimAuditForm"]) {
+      expect(loginPage).toContain(`id="${id}"`);
+    }
+    expect(loginPage).toContain("@media(max-width:600px)");
+    expect(loginPage).toContain("min-height:46px");
+  });
+
 });

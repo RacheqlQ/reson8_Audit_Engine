@@ -353,3 +353,69 @@ h3 { font-size:16px; }
   .dropzone { min-height:275px; }
   .intake-lede { font-size:12px; }
 }
+
+
+/* Mobile parity: retain the desktop intake hierarchy and every workflow control. */
+@media (max-width: 900px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .rail {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    width: 100%;
+    padding: 12px 16px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    background: rgba(9,11,14,.97);
+    backdrop-filter: blur(16px);
+  }
+  .brand { padding: 0 0 10px; }
+  .sidebar-toggle { flex: 0 0 auto; }
+  .nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; overflow: visible; }
+  .nav-item { min-width: 0; min-height: 42px; padding: 10px 12px; white-space: normal; }
+  .main { min-width: 0; padding: 24px 18px 18px; }
+  .topbar { align-items: flex-start; margin-bottom: 26px; }
+  .workspace { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .primary-column,.evidence-column { min-width: 0; }
+  .evidence-column { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .section-heading { align-items: flex-start; }
+  .section-heading .limit { max-width: 100%; text-align: left; }
+}
+@media (max-width: 620px) {
+  .rail { padding: 10px 12px 9px; }
+  .brand { gap: 10px; padding-bottom: 9px; }
+  .brand-mark { width: 34px; height: 34px; }
+  .sidebar-toggle { min-width: 40px; min-height: 40px; }
+  .nav-item { min-height: 44px; padding: 10px; font-size: 11px; }
+  .main { padding: 21px 14px 16px; }
+  .topbar { margin-bottom: 22px; }
+  .topbar h1 { font-size: clamp(27px, 8vw, 36px); line-height: 1.08; }
+  .intake-lede { max-width: 42rem; font-size: 12px; }
+  .section-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-bottom: 13px; }
+  .section-heading .limit,.limit { margin-top: 0; text-align: left; line-height: 1.5; }
+  .dropzone { min-height: 250px; padding: 18px 12px; }
+  .catalog-input-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .catalog-input-row textarea { width: 100%; min-width: 0; min-height: 116px; }
+  .catalog-input-row button,.action-row .primary-btn { width: 100%; min-height: 46px; }
+  .action-row { gap: 10px; }
+  .result-panel { padding: 14px; }
+  .result-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .result-grid > div { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .result-grid > div:last-child { border-bottom: 0; }
+  .access-key-display { align-items: stretch; }
+  .access-key-display code { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
+  .access-key-display button { min-height: 42px; flex: 1 1 auto; }
+  .capability-save > input { min-height: 44px; }
+  .listening-review { padding: 12px; }
+  .listening-review audio { min-height: 42px; }
+  .listening-review-form input,.listening-review-form select,.listening-review-form textarea,
+  .listening-review > textarea,.review-time-row button { min-height: 44px; }
+  .listening-review-decisions li { min-width: 0; overflow-wrap: anywhere; }
+  .footer { gap: 10px; flex-direction: column; }
+}
+@media (max-width: 360px) {
+  .main { padding-right: 11px; padding-left: 11px; }
+  .nav-item { gap: 7px; padding-right: 7px; padding-left: 7px; }
+  .nav-item span:last-child { overflow-wrap: anywhere; }
+  .dropzone { min-height: 230px; }
+}

@@ -1014,6 +1014,49 @@
     .history-password-compact[hidden] { display:none!important; }
     @media(max-width:620px) { .history-password-compact { width:146px; } }
 
+  
+    /* Mobile parity: preserve the complete desktop history experience, not a reduced card view. */
+    @media (max-width: 820px) {
+      .library-stage { min-height: 0; padding: 20px 18px 26px; }
+      .library-stage-heading { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+      .heading-actions { width: 100%; min-width: 0; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+      .history-unlock-form { flex: 1 1 100%; min-width: 0; }
+      .history-unlock-form input { min-width: 0; width: 100%; }
+      .history-filter { flex: 1 1 100%; min-width: 0; }
+      .orbital-stage { width: 100%; max-width: 100%; }
+      .audit-report-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .audit-report-card { width: 100%; }
+      .audit-report-frame { min-height: 58vh; }
+      .report-open-actions button,.history-unlock-submit,.history-filter-trigger { min-height: 42px; }
+    }
+    @media (max-width: 560px) {
+      .library-stage { padding: 16px 12px 20px; }
+      .library-stage-heading h2 { font-size: 19px; }
+      .heading-actions { display: grid; grid-template-columns: minmax(0,1fr); }
+      .history-unlock-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+      .history-unlock-form input { grid-column: 1 / -1; min-height: 44px; }
+      .history-unlock-submit { min-height: 44px; }
+      .history-filter,.history-filter-trigger { width: 100%; }
+      .orbital-stage { height: 480px; min-height: 480px; }
+      .brain-orbit-scene { margin-top: 2px; }
+      .audit-report-grid { grid-template-columns: minmax(0,1fr); }
+      .audit-report-card { padding: 16px; }
+      .audit-report-header { align-items: flex-start; gap: 10px; }
+      .audit-report-footer { gap: 10px; }
+      .report-open-actions { display: grid; grid-template-columns: minmax(0,1fr); }
+      .report-open-actions button { width: 100%; min-height: 44px; }
+      .report-access-key input { min-height: 44px; }
+      .history-node-list-item { min-width: 0; }
+      .history-node-list-item strong { overflow-wrap: anywhere; }
+      .history-policy-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+    }
+    @media (max-width: 360px) {
+      .library-stage { padding-right: 9px; padding-left: 9px; }
+      .orbital-stage { height: 450px; min-height: 450px; }
+      .audit-report-card { padding: 13px; }
+      .history-policy-links { grid-template-columns: minmax(0,1fr); }
+    }
+
   </style>
 </head>
 <body>
