@@ -147,6 +147,16 @@ describe("separate audit history page", () => {
     expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
   });
 
+  it("starts a fresh authenticated session after password reauthentication", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    const reauthentication = auth.slice(
+      auth.indexOf("export async function reauthenticateAccount"),
+      auth.indexOf("export async function accountFetch"),
+    );
+    expect(reauthentication).toContain("writeSession(payload);");
+    expect(reauthentication).not.toContain("preserveStart: true");
+  });
+
   it("allows Audit History password-only reauthentication using the remembered account email", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     expect(auth).toContain('const ACCOUNT_EMAIL_KEY = "reson8.account.email.v1"');
