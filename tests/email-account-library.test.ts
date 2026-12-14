@@ -20,7 +20,7 @@ describe("email account library API", () => {
     expect(login).toContain('data-account-mode="signin" aria-pressed="true"');
     expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
     expect(login).toContain('name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"');
-    expect(login).toContain("@media(max-width:600px)");
+    expect(login).toContain("@media (max-width: 600px)");
     expect(login).toContain("env(safe-area-inset-bottom)");
     expect(login).toContain("overflow-x:clip");
     expect(login).toContain("#accountForm input,.claim-audit-form input{font-size:16px}");
