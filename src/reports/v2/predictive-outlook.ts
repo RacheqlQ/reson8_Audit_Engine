@@ -385,10 +385,12 @@ function recommendationsBlock(
   const partner = fixture ? {} : record(assessment.labelPartnerFit);
   const partnerCriteria = array(partner.criteriaToDemonstrate).map(clean).filter(Boolean).slice(0, 2);
   const lines: string[] = [];
+  const recordingOpportunity = recordingLedCreativeOpportunity(input);
 
   lines.push("A&R CREATIVE READ: " + (creativeIdentity
     ? creativeIdentity
     : "A track-specific creative proposition and artist story have not been supplied. A single recording is not enough to establish a repeatable artist identity; complete a human listening review and catalogue review first."));
+  if (recordingOpportunity) lines.push(recordingOpportunity);
   lines.push(marketEvidenceAvailable
     ? "COMMERCIAL EVIDENCE BOUNDARY: Commercial observations are reported separately. The recording-led recommendations below do not imply audience demand, playlist acceptance or forecast outcomes."
     : "COMMERCIAL EVIDENCE BOUNDARY: Commercial audience and territory-performance data were not supplied or did not meet observation requirements. The recommendations below are recording-led actions and conditional research hypotheses, not evidence of audience demand, territory performance, playlist traction or forecast outcomes.");
@@ -399,10 +401,14 @@ function recommendationsBlock(
   }
   lines.push(strengths.length
     ? "RECORDING STRENGTHS TO LEAD WITH: " + strengths.join(" ")
-    : recordingOpportunity\n      ? "RECORDING STRENGTHS TO ESTABLISH: Use the timestamped section map above to audition the opening, first mapped refrain and return sections; document audible strengths with exact timecodes after listening. The section map alone does not establish a memorable hook, lyrical distinction or performance quality."\n      : "RECORDING STRENGTHS TO ESTABLISH: Review the hook, melody, lyric point of view, performance, arrangement development and mix translation by listening; do not promote synthetic fixture notes as track findings.");
+    : recordingOpportunity
+      ? "RECORDING STRENGTHS TO ESTABLISH: Use the timestamped section map above to audition the opening, first mapped refrain and return sections; document audible strengths with exact timecodes after listening. The section map alone does not establish a memorable hook, lyrical distinction or performance quality."
+      : "RECORDING STRENGTHS TO ESTABLISH: Review the hook, melody, lyric point of view, performance, arrangement development and mix translation by listening; do not promote synthetic fixture notes as track findings.");
   lines.push(risks.length
     ? "DEVELOPMENT POINTS TO TEST: " + risks.join(" ")
-    : recordingOpportunity\n      ? "DEVELOPMENT REVIEW: Compare the mapped opening, verse-to-refrain hand-off and final return against the approved master. Test whether the transition earns its arrival, whether repeated sections add development and whether the ending resolves intentionally; log only audible findings and timestamps."\n      : "DEVELOPMENT REVIEW: Check whether the opening earns attention, the hook is memorable, each section advances the idea and the ending feels intentional. Record specific timestamps and audition any proposed edits against the approved master.");
+    : recordingOpportunity
+      ? "DEVELOPMENT REVIEW: Compare the mapped opening, verse-to-refrain hand-off and final return against the approved master. Test whether the transition earns its arrival, whether repeated sections add development and whether the ending resolves intentionally; log only audible findings and timestamps."
+      : "DEVELOPMENT REVIEW: Check whether the opening earns attention, the hook is memorable, each section advances the idea and the ending feels intentional. Record specific timestamps and audition any proposed edits against the approved master.");
 
   lines.push("PLAYLIST STRATEGY: " + (playlistCategories.length
     ? "Research these playlist archetypes, then confirm current eligibility, editorial fit, release timing and submission route: " + playlistCategories.join("; ") + ". These are categories to investigate, not named playlists or promised placements."
