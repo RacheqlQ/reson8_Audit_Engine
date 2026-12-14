@@ -16,8 +16,8 @@ export function sanitizePublicReportLine(value: string): string {
   if (/\b(?:reconciled|matched) metadata\b/i.test(line)) {
     const genre = line.match(/\b(?:primary )?genre\s+["“']?([A-Za-z][A-Za-z &/-]{1,35}?)["”']?(?=\s+(?:with confidence|and |yet |but )|[,.;]|$)/i)?.[1]?.trim();
     return genre
-      ? `Catalogue sources return ${genre} as a genre tag; treat it as a research cue, not evidence of audience demand or commercial performance.`
-      : "Catalogue sources provide identification and release metadata for research; this does not establish audience demand or commercial performance.";
+      ? `Catalogue sources return ${genre} as a genre tag; use it as a starting point for repertoire research.`
+      : "Catalogue sources provide identification and release metadata for catalogue research.";
   }
   if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
 
