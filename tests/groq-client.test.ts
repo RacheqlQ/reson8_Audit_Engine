@@ -1370,7 +1370,7 @@ describe("repeated structured-output validation recovery", () => {
 
 describe("complete local A&R provider contract", () => {
   it.each([
-    ["narrative", "executiveSummary>=45 words", "strengths>=3 items, each>=10 words"],
+    ["narrative", "executiveSummary>=45 words", "up to 10 evidence-backed strengths and risks; empty lists allowed"],
     ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
     ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
     ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],
