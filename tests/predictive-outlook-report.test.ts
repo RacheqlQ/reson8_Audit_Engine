@@ -19,6 +19,32 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(combined).not.toMatch(/SONIC IDENTITY & POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT & OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
   });
 
+  it("rebuilds a stale one-line Page 4 recommendation block from the current recording and assessment", async () => {
+    const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      assessment: {
+        ...(fullAudioFixture as any).assessment,
+        creativeIdentity: "A restrained vocal-led recording with a gradual emotional build.",
+      },
+    };
+    const stale = [
+      { label: "REGIONAL MARKET MAP", value: "No market observations supplied.", provenance: "stale" },
+      { label: "A&R RECOMMENDATIONS", value: "Catalogue sources return Pop as a genre tag; use it as a starting point for repertoire research.", provenance: "stale" },
+    ];
+    const rebuilt = ensurePredictiveOutlookBlocks(stale as any, input as any);
+    const recommendations = rebuilt.find(block => block.label === "A&R RECOMMENDATIONS")?.value ?? "";
+    expect(recommendations).toContain("A&R CREATIVE READ:");
+    expect(recommendations).toContain("PLAYLIST STRATEGY:");
+    expect(recommendations).toContain("PRESS KIT / EPK:");
+    expect(recommendations).toContain("VISUAL CAMPAIGN:");
+    expect(recommendations).toContain("RELEASE ROLL-OUT:");
+    expect(recommendations).toContain("RIGHTS / DELIVERY GATE:");
+    expect(recommendations.split(/\\r?\\n/).filter(Boolean).length).toBeGreaterThan(8);
+    expect(recommendations).not.toBe(stale[1].value);
+  });
+
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
