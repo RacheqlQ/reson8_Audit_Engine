@@ -323,7 +323,7 @@ function recordingLedCreativeOpportunity(input: {
   if (record(input.evidence).fixture === true) return "";
   const audio = record(input.sonicDna);
   const durationSeconds = audio.durationSeconds;
-  if (audio.provenance !== "uploaded_audio_master" || !finite(durationSeconds) || durationSeconds < 12) return "";
+  if (audio.provenance !== "uploaded_audio_master" || typeof durationSeconds !== "number" || !finite(durationSeconds) || durationSeconds < 12) return "";
   const arrangement = record(audio.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
   const analysis = record(arrangement.arrangementAnalysis);
   const sections = array(analysis.sections).length ? array(analysis.sections) : array(arrangement.inferredSections);
