@@ -925,35 +925,46 @@ export function createSupabaseAuditStore(
       return { reason: "storage_object_missing", normalized };
     },
     async listAccountAudits(ownerId) {
-      const { data: jobs, error: jobsError } = await admin.from("audit_jobs")
-        .select("id,status,source_type,original_filename,created_at,completed_at,catalog_metadata")
-        .eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(100);
-      if (jobsError) throw new Error("Unable to read account audit history");
-      const ids = (jobs ?? []).map((job) => job.id as string);
+      const ACCOUNT_AUDIT_PAGE_SIZE = 500;
+      const jobs: Array<Record<string, unknown>> = [];
+      for (let offset = 0; ; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
+        const { data: page, error: jobsError } = await admin.from("audit_jobs")
+          .select("id,status,source_type,original_filename,created_at,completed_at,catalog_metadata")
+          .eq("owner_id", ownerId).order("created_at", { ascending: false })
+          .range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1);
+        if (jobsError) throw new Error("Unable to read account audit history");
+        const rows = (page ?? []) as Array<Record<string, unknown>>;
+        jobs.push(...rows);
+        if (rows.length < ACCOUNT_AUDIT_PAGE_SIZE) break;
+      }
+      const ids = jobs.map((job) => String(job.id));
       const reportsByJob = new Map<string, { sample?: number; full?: number }>();
-      if (ids.length) {
-        const { data: reports, error: reportsError } = await admin.from("audit_reports")
+      for (let offset = 0; ids.length > 0; offset += ACCOUNT_AUDIT_PAGE_SIZE) {
+        const { data: page, error: reportsError } = await admin.from("audit_reports")
           .select("audit_job_id,tier,version,access_status")
           .in("audit_job_id", ids).eq("access_status", "available")
-          .order("version", { ascending: false });
+          .order("version", { ascending: false })
+          .range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1);
         if (reportsError) throw new Error("Unable to read account report availability");
-        for (const report of reports ?? []) {
+        const reports = page ?? [];
+        for (const report of reports) {
           const current = reportsByJob.get(report.audit_job_id) ?? {};
           if (report.tier === "sample" && current.sample === undefined) current.sample = report.version;
           if (report.tier === "full" && current.full === undefined) current.full = report.version;
           reportsByJob.set(report.audit_job_id, current);
         }
+        if (reports.length < ACCOUNT_AUDIT_PAGE_SIZE) break;
       }
-      return (jobs ?? []).map((job) => {
+      return jobs.map((job) => {
         const metadata = job.catalog_metadata && typeof job.catalog_metadata === "object"
           ? job.catalog_metadata as Record<string, unknown> : {};
         const artist = typeof metadata.artist === "string" ? metadata.artist
           : typeof metadata.artistName === "string" ? metadata.artistName : null;
         const title = typeof metadata.title === "string" ? metadata.title
           : typeof metadata.trackTitle === "string" ? metadata.trackTitle : null;
-        const reports = reportsByJob.get(job.id) ?? {};
+        const reports = reportsByJob.get(String(job.id)) ?? {};
         return {
-          jobId: job.id as string,
+          jobId: String(job.id),
           status: String(job.status ?? "queued"),
           sourceType: typeof job.source_type === "string" ? job.source_type : null,
           filename: typeof job.original_filename === "string" ? job.original_filename : null,
