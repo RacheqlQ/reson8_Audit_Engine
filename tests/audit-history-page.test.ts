@@ -136,6 +136,17 @@ describe("separate audit history page", () => {
     expect(auth).toContain('window.location.assign("/")');
   });
 
+  it("does not report History unlocked until account history sync succeeds and exposes every record", async () => {
+    const [history, store] = await Promise.all([
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+      readFile(new URL("../src/integrations/supabase-audit-store.ts", import.meta.url), "utf8"),
+    ]);
+    expect(history).toContain("syncAccountHistory({ throwOnError: true })");
+    expect(history).toContain("visible.slice(ORBIT_COUNT)");
+    expect(store).toContain(".range(offset, offset + ACCOUNT_AUDIT_PAGE_SIZE - 1)");
+    expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
+  });
+
   it("allows Audit History password-only reauthentication using the remembered account email", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     expect(auth).toContain('const ACCOUNT_EMAIL_KEY = "reson8.account.email.v1"');
