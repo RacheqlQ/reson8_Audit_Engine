@@ -97,6 +97,7 @@ describe("separate audit history page", () => {
     expect(historyPage).toContain("@media (max-width: 820px)");
     expect(historyPage).toContain('grid-template-areas: "unlock intake" "filter filter"');
     expect(historyPage).toContain("env(safe-area-inset-bottom)");
+    expect(historyPage).toContain('name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"');
     expect(historyPage).toContain("touch-action: pan-y");
     expect(historyPage).toContain("100dvh");
     expect(historyScript).toContain("const isMobile = stageWidth <= 820;");
