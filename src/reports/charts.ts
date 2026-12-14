@@ -468,7 +468,7 @@ function drawTension(p:PDFPage,rows:ChartRow[],f:PDFFont,b:PDFFont,g:ReturnType<
   p.drawRectangle({x,y:panelBottom,width:colW,height:panelHeight,color:C.white,borderColor:accent,borderWidth:.8});
   p.drawRectangle({x,y:panelTop-17,width:colW,height:17,color:accent});
   tracked(p,title,x+9,panelTop-12,b,7,C.white,.5);
-  text(p,String(count)+" documented",x+9,panelTop-37,b,9,accent);
+  text(p,String(count)+" "+(count===1?"inference":"inferences"),x+9,panelTop-37,b,9,accent);
   shadowBar(p,x+9,panelTop-66,(colW-18)*count/maxCount,12,accent,c);
   // The assessment above already contains the itemized SWOT copy. Keep this
   // panel comparative: counts and bars only, without repeating the same prose.
