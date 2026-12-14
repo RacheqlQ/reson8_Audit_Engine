@@ -112,7 +112,7 @@ describe("separate audit history page", () => {
     expect(loginPage).toContain("env(safe-area-inset-bottom)");
     expect(loginPage).toContain("font-size: 16px");
     expect(loginPage).toContain("min-height: 48px");
-    expect(previewScript).toContain('await capture("mobile-login-320", 320, 1200, false, "/login.html");');
-    expect(previewScript).toContain('await capture("mobile-login-390", 390, 1400, false, "/login.html");');
+    expect(previewScript).toContain('await capture("mobile-login-320", 320, 640, false, "/login.html");');
+    expect(previewScript).toContain('await capture("mobile-login-390", 390, 844, false, "/login.html");');
   });
 });
