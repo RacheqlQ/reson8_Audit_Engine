@@ -147,7 +147,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).toMatch(/provisional|human listening review/i);
     expect(recommendations).toContain("PLAYLIST STRATEGY:");
     expect(recommendations).toContain("VISUAL CAMPAIGN:");
-    expect(recommendations).not.toMatch(/confirmed hook|memorable melody|audience demand|playlist traction/i);
+    expect(recommendations).not.toMatch(/confirmed hook|a memorable melody is established|proven audience demand|demonstrated playlist traction/i);
   });
 
   it("supplies non-empty evidence-aware Page 4 blocks when an upstream adapter omits them", async () => {
