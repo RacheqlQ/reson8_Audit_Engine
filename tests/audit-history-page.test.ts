@@ -117,5 +117,7 @@ describe("separate audit history page", () => {
     expect(loginPage).toContain("min-height: 48px");
     expect(previewScript).toContain('await capture("mobile-login-320", 320, 640, false, "/login.html");');
     expect(previewScript).toContain('await capture("mobile-login-390", 390, 844, false, "/login.html");');
+    expect(previewScript).toContain('await capture("desktop-login-1440", 1440, 1000, false, "/login.html");');
+    expect(previewScript).toContain('await capture("mobile-signup-390", 390, 844, false, "/login-preview-create-account.html");');
   });
 });
