@@ -381,7 +381,12 @@ function recommendationsBlock(
   const sourceGenre = clean(evidence.genre) || clean(record(audio.genreClassification).primaryGenre);
   const creativeIdentity = fixture ? "" : clean(assessment.creativeIdentity);
   const strengths = (fixture ? [] : array(assessment.strengths)).map(clean)
-    .filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
+    .filter(value => value.length >= 20
+      && !/fixture|synthetic test|not supplied|not provided/i.test(value)
+      // Metadata reconciliation belongs on the identity page, not in the
+      // creative-strength list for A&R positioning.
+      && !/\\b(?:metadata|catalog(?:ue)? identity|recording identity|ISRC|UPC|release date|provider records?)\\b/i.test(value)
+    ).slice(0, 3);
   const risks = (fixture ? [] : array(assessment.risks)).map(clean)
     .filter(value => value.length >= 20 && !/fixture|synthetic test|not supplied|not provided/i.test(value)).slice(0, 3);
   const playlistCategories = array(promotion.playlistCategories).map(clean).filter(Boolean).slice(0, 4);
