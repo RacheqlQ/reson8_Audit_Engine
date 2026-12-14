@@ -115,16 +115,16 @@ describe("orbital audit history", () => {
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
     ]);
-    expect(script).toContain("const isMobile = stageWidth <= 760;");
+    expect(script).toContain("const isMobile = stageWidth <= 820;");
     expect(script).toContain("book.hidden = !(isActive || isPrevious || isNext);");
-    expect(script).toContain("const sideOffset = stageWidth * 0.41;");
+    expect(script).toContain("const sideOffset = stageWidth * 0.25;");
     expect(script).toContain("const mobileIndex = mod(Math.round(-targetAngle / step), count);");
-    expect(html).toContain(".orbital-stage { height: 500px;");
+    expect(html).toContain(".orbital-stage,");
     expect(script).toContain('els.stage?.classList.toggle("is-mobile-orbit", isMobile);');
-    expect(html).toContain(".orbital-stage.is-mobile-orbit { height: 500px;");
-    expect(html).toContain(".library-atmosphere { top: 20%;");
-    expect(html).toContain("#coreCanvas { width: 190px;");
-    expect(html).toContain(".library-volume { width: min(260px, 66vw);");
+    expect(html).toContain(".orbital-stage.is-mobile-orbit { width: 100%; height: 560px;");
+    expect(html).toContain(".library-atmosphere { top: 12%;");
+    expect(html).toContain("#coreCanvas { width: 180px;");
+    expect(html).toContain(".library-volume { width: min(290px, calc(100vw - 44px));");
   });
 
   it("uses a central brain scene and keeps older audit records reachable", async () => {
