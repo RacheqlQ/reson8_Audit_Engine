@@ -22,6 +22,7 @@ describe("email account library API", () => {
     expect(login).toContain('name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"');
     expect(login).toContain("@media(max-width:600px)");
     expect(login).toContain("env(safe-area-inset-bottom)");
+    expect(login).toContain("overflow-x:clip");
     expect(login).toContain("#accountForm input,.claim-audit-form input{font-size:16px}");
     expect(login).toContain('/account-auth.js?v=20261214-3');
     expect(login).not.toContain("Clearance Granted");
@@ -29,6 +30,8 @@ describe("email account library API", () => {
     expect(login).not.toContain("cdn.tailwindcss.com");
     expect(auth).toContain('authRequest("token?grant_type=password"');
     expect(auth).toContain('authRequest("logout",{},token)');
+    const signOut = auth.slice(auth.indexOf('signOut?.addEventListener("click"'), auth.indexOf('window.addEventListener("reson8:sessionexpired"'));
+    expect(signOut.indexOf("writeSession(null)")).toBeLessThan(signOut.indexOf('authRequest("logout",{},token)'));
     expect(auth).toContain('fetch("/v1/account/profile"');
     expect(auth).toContain('fetch("/v1/account/claim"');
     expect(auth).toContain('window.location.assign("/audit-history")');
