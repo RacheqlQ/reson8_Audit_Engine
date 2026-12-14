@@ -355,7 +355,7 @@ function layoutOrbit() {
   const count = books.length;
   if (count) {
     const stageWidth = els.stage?.clientWidth || 1048;
-    const isMobile = stageWidth <= 760;
+    const isMobile = stageWidth <= 820;
     els.stage?.classList.toggle("is-mobile-orbit", isMobile);
     if (isMobile) {
       const step = (Math.PI * 2) / count;
@@ -366,16 +366,16 @@ function layoutOrbit() {
       }
       const previousIndex = (activeIndex - 1 + count) % count;
       const nextIndex = (activeIndex + 1) % count;
-      const sideOffset = stageWidth * 0.41;
+      const sideOffset = stageWidth * 0.25;
       books.forEach((book, i) => {
         const isActive = i === activeIndex;
         const isPrevious = i === previousIndex;
         const isNext = i === nextIndex;
         book.hidden = !(isActive || isPrevious || isNext);
         const x = isActive ? 0 : isPrevious ? -sideOffset : sideOffset;
-        const y = 110;
-        const scale = isActive ? 1 : 0.56;
-        const opacity = isActive ? 1 : 0.38;
+        const y = 160;
+        const scale = isActive ? 1 : 0.48;
+        const opacity = isActive ? 1 : 0.42;
         const zIndex = isActive ? 20 : 3;
         const rotateY = isPrevious ? 12 : isNext ? -12 : 0;
         book.style.transform = `translate3d(${x.toFixed(1)}px, ${y}px, 0) scale(${scale.toFixed(3)}) rotateY(${rotateY}deg)`;
@@ -454,6 +454,17 @@ window.addEventListener("pointerup", () => {
   if (!count) return;
   const step = (Math.PI * 2) / count;
   rotateToIndex(mod(Math.round(-targetAngle / step), count));
+});
+// A vertical page scroll can cancel a touch pointer on mobile (touch-action: pan-y).
+// Clear the drag state so the next swipe never inherits stale pointer coordinates.
+window.addEventListener("pointercancel", () => {
+  if (!isDragging) return;
+  isDragging = false;
+  els.stage?.classList.remove("is-dragging");
+});
+window.addEventListener("blur", () => {
+  isDragging = false;
+  els.stage?.classList.remove("is-dragging");
 });
 
 els.prev?.addEventListener("click", () => rotateToIndex(activeIndex - 1));
