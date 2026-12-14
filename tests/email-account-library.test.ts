@@ -24,7 +24,7 @@ describe("email account library API", () => {
     expect(login).toContain("env(safe-area-inset-bottom)");
     expect(login).toContain("overflow-x:clip");
     expect(login).toContain("#accountForm input,.claim-audit-form input{font-size: 16px}");
-    expect(login).toContain('/account-auth.js?v=20261214-3');
+    expect(login).toContain('/account-auth.js?v=20261214-4');
     expect(login).not.toContain("Clearance Granted");
     expect(login).not.toContain("Request Workstation Access");
     expect(login).not.toContain("cdn.tailwindcss.com");
@@ -34,7 +34,7 @@ describe("email account library API", () => {
     expect(signOut.indexOf("writeSession(null)")).toBeLessThan(signOut.indexOf('authRequest("logout",{},token)'));
     expect(auth).toContain('fetch("/v1/account/profile"');
     expect(auth).toContain('fetch("/v1/account/claim"');
-    expect(auth).toContain('window.location.assign("/audit-history")');
+    expect(auth).toContain('window.location.assign("/")');
   });
 
   it("uses one cache version for the account session module across all account entry points", async () => {
@@ -45,7 +45,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
     ]);
     for (const page of [login, history, intake, callback]) {
-      expect(page).toContain("account-auth.js?v=20261214-3");
+      expect(page).toContain("account-auth.js?v=20261214-4");
       expect(page).not.toContain("account-auth.js?v=20261214-2");
     }
   });
