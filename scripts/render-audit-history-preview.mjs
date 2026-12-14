@@ -41,12 +41,15 @@ const sampleEntries = Array.from({ length: 12 }, (_, index) => {
 });
 const seed = `<script>localStorage.setItem("reson8.audit-history.v1", ${JSON.stringify(JSON.stringify(sampleEntries))});</script>`;
 const originalHtml = await readFile(path.join(publicDir, "audit-history.html"), "utf8");
+const loginHtml = await readFile(path.join(publicDir, "login.html"), "utf8");
 if (!originalHtml.includes('<script src="/audit-history.js')) {
   throw new Error("Audit History page no longer exposes its expected script entrypoint.");
 }
 const previewHtml = originalHtml.replace('<script src="/audit-history.js', seed + '\n<script src="/audit-history.js');
 const selectedPreviewHtml = previewHtml.replace("</body>", '<script>window.addEventListener("load",()=>{document.querySelector(".library-volume")?.click();document.querySelector("#libraryScene")?.style.setProperty("display","none","important");window.scrollTo({top:0,behavior:"auto"});});</script>\n</body>');
 const selectedUrlPath = "/audit-history-preview-selected.html";
+const loginSignupPath = "/login-preview-create-account.html";
+const loginSignupHtml = loginHtml.replace("</body>", '<script>window.addEventListener("load",()=>document.querySelector(\'[data-account-mode="signup"]\')?.click());</script>\n</body>');
 
 const mime = {
   ".html": "text/html; charset=utf-8",
@@ -60,6 +63,11 @@ const server = createServer(async (request, response) => {
     if (pathname === "/audit-history-preview.html") {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       response.end(previewHtml);
+      return;
+    }
+    if (pathname === loginSignupPath) {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(loginSignupHtml);
       return;
     }
     if (pathname === selectedUrlPath) {
@@ -108,6 +116,7 @@ async function capture(name, width, height, selected = false, pagePath = null) {
 }
 try {
   await capture("desktop-1280", 1280, 1250);
+  await capture("desktop-login-1440", 1440, 1000, false, "/login.html");
   await capture("tablet-768", 768, 1024);
   await capture("mobile-360", 360, 844);
   await capture("desktop-selected-1280", 1280, 1600, true);
@@ -115,6 +124,7 @@ try {
   await capture("mobile-login-320", 320, 640, false, "/login.html");
   await capture("mobile-login-360", 360, 800, false, "/login.html");
   await capture("mobile-login-390", 390, 844, false, "/login.html");
+  await capture("mobile-signup-390", 390, 844, false, loginSignupPath);
   await capture("mobile-login-430", 430, 932, false, "/login.html");
   await capture("tablet-login-768", 768, 1024, false, "/login.html");
 } finally {
