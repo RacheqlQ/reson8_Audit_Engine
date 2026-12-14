@@ -467,15 +467,18 @@ export function ensurePredictiveOutlookBlocks(
   input?: PredictiveOutlookInput,
 ): OutlookBlock[] {
   const rebuilt = input ? buildPredictiveOutlookBlocks(input) : [];
-  const regional = blocks.find(block => block.label === "REGIONAL MARKET MAP") ??
-    rebuilt.find(block => block.label === "REGIONAL MARKET MAP") ?? {
+  // Rebuild from current report evidence whenever it is available. A stale
+  // upstream Page 4 block may exist but contain only a genre cue, suppressing
+  // the recording-led recommendations that the current inputs can generate.
+  const regional = (input ? rebuilt.find(block => block.label === "REGIONAL MARKET MAP") : undefined) ??
+    blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
       label: "REGIONAL MARKET MAP",
       value: "MARKET MOMENTUM: UNSCORED. No attributable territory-level audience or performance observations were supplied. The map is geographic orientation only; no territory is ranked or recommended.\nVALIDATION: Collect dated, source-attributed territory observations with comparable metrics and reporting windows before making market claims.",
       provenance: "EVIDENCE-AWARE FALLBACK · no market observations supplied",
       marketVisuals: [],
     };
-  const recommendations = blocks.find(block => block.label === "A&R RECOMMENDATIONS") ??
-    rebuilt.find(block => block.label === "A&R RECOMMENDATIONS") ?? {
+  const recommendations = (input ? rebuilt.find(block => block.label === "A&R RECOMMENDATIONS") : undefined) ??
+    blocks.find(block => block.label === "A&R RECOMMENDATIONS") ?? {
       label: "A&R RECOMMENDATIONS",
       value: [
         "A&R CREATIVE READ: No report-specific creative evidence was available to rebuild this section. Complete a human listening review and confirm the artist-approved creative proposition before positioning.",
