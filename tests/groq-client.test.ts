@@ -198,8 +198,10 @@ describe("GroqClient section groups",()=>{
   });
   const client=new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{});
   const result=await client.assess({evidence:{artist:"Fixture Artist"},sonicDna:null});
-  expect(narrativeSystem).toContain("exactly 3 distinct evidence-grounded strengths");
-  expect(narrativeSystem).toContain("exactly 2 distinct evidence-grounded risks");
+  expect(narrativeSystem).toContain("up to 10 distinct evidence-grounded strengths");
+  expect(narrativeSystem).toContain("up to 10 distinct evidence-grounded risks");
+  expect(narrativeSystem).toContain("return fewer when evidence supports fewer");
+  expect(narrativeSystem).toContain("Never pad");
   expect(narrativeCalls).toBe(2);
   expect(narrativePayloads[1].correction).toContain("strengths");
   expect(result.strengths).toHaveLength(3);
