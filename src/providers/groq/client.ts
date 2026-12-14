@@ -364,7 +364,8 @@ function thresholdContractInstructions(group: string): string {
   const limits = rules.map(rule => rule.minItems !== undefined
     ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
     : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
-  return limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "";
+  const variableSwot = group === "narrative" ? " SWOT strengths and risks are evidence-variable: up to 10 each, no minimum; empty arrays are valid." : "";
+  return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
 }
 
 function compactedSchemaConstraintInstructions(schema: unknown): string {
