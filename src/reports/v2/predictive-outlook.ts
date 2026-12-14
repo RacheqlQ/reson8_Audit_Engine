@@ -322,7 +322,8 @@ function recordingLedCreativeOpportunity(input: {
 }): string {
   if (record(input.evidence).fixture === true) return "";
   const audio = record(input.sonicDna);
-  if (audio.provenance !== "uploaded_audio_master" || !finite(audio.durationSeconds) || audio.durationSeconds < 12) return "";
+  const durationSeconds = audio.durationSeconds;
+  if (audio.provenance !== "uploaded_audio_master" || !finite(durationSeconds) || durationSeconds < 12) return "";
   const arrangement = record(audio.vocalArrangementAnalysis ?? input.vocalAndSectionPageData);
   const analysis = record(arrangement.arrangementAnalysis);
   const sections = array(analysis.sections).length ? array(analysis.sections) : array(arrangement.inferredSections);
@@ -330,7 +331,7 @@ function recordingLedCreativeOpportunity(input: {
     typeof (section.label ?? section.displayLabel ?? section.role) === "string" &&
     finite(section.startSeconds) && finite(section.endSeconds) &&
     section.startSeconds >= 0 && section.endSeconds > section.startSeconds &&
-    section.endSeconds <= audio.durationSeconds! + 1
+    section.endSeconds <= durationSeconds + 1
   ).sort((left, right) => Number(left.startSeconds) - Number(right.startSeconds));
   if (!usable.length) return "";
   const sequence = usable.slice(0, 8).map(section =>
