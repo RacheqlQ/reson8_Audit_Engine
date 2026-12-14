@@ -37,6 +37,19 @@ describe("email account library API", () => {
     expect(auth).toContain('window.location.assign("/audit-history")');
   });
 
+  it("uses one cache version for the account session module across all account entry points", async () => {
+    const [login, history, intake, callback] = await Promise.all([
+      readFile(new URL("../public/login.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
+    ]);
+    for (const page of [login, history, intake, callback]) {
+      expect(page).toContain("account-auth.js?v=20261214-3");
+      expect(page).not.toContain("account-auth.js?v=20261214-2");
+    }
+  });
+
   it("publishes only the browser-safe Supabase project configuration", async () => {
     vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
