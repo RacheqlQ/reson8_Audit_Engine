@@ -1942,7 +1942,8 @@ export function buildExecutiveSummary(input:AuditReportInput,data:ReportV2Data=a
  const albumRow=identityRows.find(row=>row.field==="Album");
  const album=str(evidence.album,"");
  const albumConfirmed=albumRow?.status==="Cross-checked";
- const releaseClause=marketing.lifecycle==="POST_RELEASE"
+ const postRelease=marketing.lifecycle==="POST_RELEASE"||release.context==="POST-RELEASE";
+ const releaseClause=postRelease
   ?release.verdict==="DETERMINED"
    ?"Release context: post-release. Release date: "+release.date+"."
    :"Release context: post-release. Confirm the recording version and release date against the distributor and DSP catalogue before setting campaign targets."
@@ -2485,10 +2486,10 @@ export function buildNextActionLine(input: AuditReportInput): string {
  // distributed. Do not let an incomplete marketing-context object turn that
  // into pre-release instructions.
  const hasDspLink=hasSubmittedDspDestination(evidence);
- const lifecycle=hasDspLink?"POST_RELEASE":marketing.lifecycle;
+ const lifecycle=hasDspLink||buildReleaseDateStatus(input).context==="POST-RELEASE"?"POST_RELEASE":marketing.lifecycle;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
  const fallback=lifecycle==="POST_RELEASE"
-  ?"Start by confirming the recording identifier, recording identity and correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release campaign to bring the released track back to listeners. Contact playlist editors and press only with suitable, current submission details."
+  ?"Start by confirming the correct track version with the distributor and checking the recording identifier and release version. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release campaign to bring the track back to listeners. Contact playlist editors and press only with suitable, current submission details."
   :"Start by confirming the correct track version, recording identifier and release version with the distributor. Confirm distributor delivery and rights, then prepare the final master and artwork, agree the release date, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before release and review audience and platform results after launch.";
  return "Recommended next step: "+(lifecycleAlignedRecommendation||fallback);
 }
