@@ -2057,8 +2057,14 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  // Provider names and diagnostics are operational details, not report content.
  // Collapse multiple unavailable providers into one neutral disclosure.
  return unavailable
-  ?["A music-platform search could not be completed. No playlist target is asserted from this result."]
+  ?["A music-platform search could not be completed; no playlist target is asserted from this result."]
   :[];
+}
+
+export function buildPlaylistArchetypesDisclosureLine(input:AuditReportInput):string{
+ const archetypes=buildPlaylistArchetypesLine(input).split(/(?<=[.!?])\\s+/)[0]?.replace(/[.!?]+$/,"")??"Playlist archetypes to research";
+ const status=buildPlaylistProviderStatusLines(input).map(sanitizePublicReportLine).find(Boolean);
+ return status?archetypes+"; "+status.replace(/[.!?]+$/,"")+".":buildPlaylistArchetypesLine(input);
 }
 
 export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
@@ -3376,7 +3382,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     paragraph("Pitch execution","Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility. No named target or placement is verified in this report. Proposed owner: campaign lead (appointment pending)."),
-    paragraph("DSP playlist archetypes to investigate",[buildPlaylistArchetypesLine(input),...buildPlaylistProviderStatusLines(input)].filter(Boolean).join(" ")),
+    paragraph("DSP playlist archetypes to investigate",buildPlaylistArchetypesDisclosureLine(input)),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
