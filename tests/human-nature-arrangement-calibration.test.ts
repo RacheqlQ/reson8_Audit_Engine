@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { recurrenceDurationCompatible } from "../src/audio/energy-arrangement-analysis.js";
+
+type HumanNatureReference = {
+  id: string;
+  durationSeconds: number;
+  annotationPurpose: string;
+  runtimeInfluence: boolean;
+  sections: Array<{ index: number; label: string; occurrence?: number; startSeconds: number; endSeconds: number; bars: number }>;
+};
+
+const reference = JSON.parse(readFileSync(resolve(process.cwd(), "fixtures/arrangement-ground-truth/human-nature-thriller.json"), "utf8")) as HumanNatureReference;
+
+describe("Human Nature arrangement calibration reference", () => {
+  it("preserves the supplied ten-section album-version map as evaluation-only ground truth", () => {
+    expect(reference).toMatchObject({
+      id: "human-nature-thriller-album-version",
+      durationSeconds: 246,
+      annotationPurpose: "EVALUATION_ONLY",
+      runtimeInfluence: false,
+    });
+    expect(reference.sections).toHaveLength(10);
+    expect(reference.sections.map(section => section.label)).toEqual([
+      "Intro", "Verse", "Verse", "Chorus", "Verse", "Chorus",
+      "Bridge / Interlude", "Verse", "Chorus", "Outro",
+    ]);
+    expect(reference.sections[0]?.startSeconds).toBe(0);
+    expect(reference.sections.at(-1)?.endSeconds).toBe(246);
+    expect(reference.sections.every((section, index) =>
+      section.endSeconds > section.startSeconds &&
+      (index === 0 || section.startSeconds === reference.sections[index - 1]!.endSeconds)
+    )).toBe(true);
+  });
+
+  it("recognizes a sixteen-bar refrain as the same recurrence family as an eight-bar refrain", () => {
+    expect(recurrenceDurationCompatible(20.5, 41)).toBe(true);
+  });
+
+  it("continues to accept ordinary duration variation within a recurring section family", () => {
+    expect(recurrenceDurationCompatible(20, 23)).toBe(true);
+  });
+
+  it("does not merge unrelated sections merely because their durations are close to a two-times ratio", () => {
+    expect(recurrenceDurationCompatible(20, 34)).toBe(false);
+    expect(recurrenceDurationCompatible(20, 47)).toBe(false);
+  });
+});
