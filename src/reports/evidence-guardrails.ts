@@ -485,6 +485,13 @@ function sanitizeMeasurementQualityNarrative<T extends Record<string, any>>(valu
     result.productionArrangementGuidance = cleanText(result.productionArrangementGuidance, productionNeutral, 240);
   }
   if (typeof result.industryPractice === "string") result.industryPractice = cleanText(result.industryPractice, industryNeutral, 160);
+  for (const key of ["promotionPlan", "labelPartnerFit"]) {
+    const nested = result[key] && typeof result[key] === "object" ? { ...result[key] } : null;
+    if (nested && typeof nested.industryPractice === "string") {
+      nested.industryPractice = cleanText(nested.industryPractice, industryNeutral, 160);
+      result[key] = nested;
+    }
+  }
   for (const key of ["strengths", "risks", "listeningChecks"]) {
     if (Array.isArray(result[key])) result[key] = result[key].map((item: unknown) => typeof item === "string" ? cleanText(item) : item);
   }
