@@ -19,7 +19,7 @@ export function sanitizePublicReportLine(value: string): string {
       ? `Catalogue sources return ${genre} as a genre tag; use it as a starting point for repertoire research.`
       : "Catalogue sources provide identification and release metadata for catalogue research.";
   }
-  if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
+  // Raw backend/provider diagnostics, exception names, invalidation codes, stack traces and internal field labels belong in operational logs only.\n  if (/\\b(?:Error|TypeError|RangeError|ReferenceError|SyntaxError):|\\bat\\s+[\\w.$]+\\s*\\(|\\b(?:stackFingerprint|stackFrames|errorName|errorCode|failureClass|failureKind|providerErrorCode|validationField|validationRule|retryable|completionTokenBudget|estimatedInputTokens)\\b|\\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*(?:_ERROR|_FAILED|_FAILURE|_INVALID(?:ATED)?|_VIOLATION|_UNAVAILABLE|_TRUNCATED|_ABORTED|_TIMEOUT|_EXCEPTION|_REJECTED)\\b|\\b(?:malformed_output|threshold_violation|completion_truncated|capacity_or_503|provider_unavailable|invalid_request_error|json_validate_failed|database unavailable)\\b/i.test(line)) return "";\n  if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
 
   if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
   if (/^required environment variables?:/i.test(line)) return "";
