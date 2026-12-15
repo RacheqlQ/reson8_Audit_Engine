@@ -78,6 +78,23 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
+  it("maps Afro-soul to source-backed West African, South African and UK diaspora research contexts", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Afro Soul" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], languages: [] },
+      marketObservations: [],
+    });
+    const markers = blocks[0]?.marketVisuals ?? [];
+    expect(markers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ territory: "Nigeria", kind: "PREDICTED_CULTURAL_FIT" }),
+      expect.objectContaining({ territory: "South Africa", kind: "PREDICTED_CULTURAL_FIT" }),
+      expect.objectContaining({ territory: "United Kingdom", kind: "PREDICTED_CULTURAL_FIT" }),
+    ]));
+    expect(blocks[0]?.value).toContain("proposed research");
+    expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
+  });
+
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
