@@ -593,9 +593,10 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       if (ownerId && store.findOwnedMasterStatus) {
         const digest = await sha256(bytes);
         const existingStatus = await store.findOwnedMasterStatus(ownerId, digest);
-        // Failed audits deliberately continue through full validation and the
-        // existing atomic retry path in createJobDependencies().
-        if (existingStatus && existingStatus !== "failed") {
+        // Active audits short-circuit. Failed audits continue into the atomic
+        // retry path; completed audits continue into the existing reuse path so
+        // createAuditJob can issue a fresh report access token.
+        if (existingStatus === "queued" || existingStatus === "processing") {
           return reply.code(409).header("cache-control", "no-store").send({
             error: "DUPLICATE_AUDIT_EXISTS",
             message: "This exact audio master already has an audit in your account. Open Audit History to view or continue it.",
