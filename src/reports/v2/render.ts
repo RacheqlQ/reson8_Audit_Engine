@@ -3007,15 +3007,13 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   });
  });
  const tableBottom=top-headerH-rows.length*rowH,summaryTop=tableBottom-10;
- const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No metadata source was checked.";
- // Normalize response status suffixes before merging provider names with recognized catalogue records.
- const providerNames=arr(e.providerResponses).map(value=>{const item=rec(value);const raw=typeof value==="string"?value.replace(/:\s*(?:recognized|partial|unavailable|failed).*$/i,""):item.platform??item.provider??item.source??item.name;return sourceName(raw);}).filter(Boolean);
+ const checked=arr(e.metadataSourcesChecked).map(sourceName).filter(Boolean).join(", ")||"No catalogue source was checked for this audit.";
  const catalogSources=arr(e.catalogSources).map(value=>rec(value));
- const recognizedSources=catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean);
- const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No catalogue match was supplied for this audit.";
+ const recognizedSources=[...new Set(catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean))];
+ const providers=recognizedSources.join(", ")||"No catalogue match was supplied for this audit.";
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
- const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated." :"Platform coverage was not assessed for this audit.");
+ const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" catalogue match(es) returned; broader platform coverage was not assessed." :"Platform coverage was not assessed for this audit.");
  const coverageDetail=(recognizedSources.length?"Catalogue matches: "+recognizedSources.join(", ")+". ":"No catalogue matches were supplied for this audit. ")+ "Availability on other platforms was not assessed.";
  const musicBrainzNote=buildMusicBrainzLookupNote(input);
  const identityDifferences=buildIdentityReconciliationRows(input)
