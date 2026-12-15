@@ -23,10 +23,13 @@ export function restoreStoredReportMarketPlacement(input: AuditReportInput): Aud
       && Object.keys(record(existing.commercialStrategy)).length > 0) return input;
   const evidence = record(input.evidence);
   const playlistDiscovery = record(evidence.playlistDiscovery);
+  const executionMode = input.executionMode
+    ?? (evidence.sourceCombination === "combined" || evidence.sourceType === "combined" ? "combined"
+      : evidence.sourceCombination === "dsp_link" || evidence.sourceType === "dsp_link" ? "dsp_link" : "master");
   return {
     ...input,
     marketPlacement: buildMarketPlacementPlan({
-      executionMode: input.executionMode,
+      executionMode,
       evidence,
       sonicDna: input.sonicDna && typeof input.sonicDna === "object"
         ? input.sonicDna as unknown as Record<string, unknown> : null,
