@@ -268,17 +268,81 @@ export function createSupabaseAuditStore(
             }
             const existingMetadata = existing.catalog_metadata && typeof existing.catalog_metadata === "object"
               ? existing.catalog_metadata as Record<string, unknown> : {};
-            const existingLinks = Array.isArray(existingMetadata.submittedLinks)
-              ? existingMetadata.submittedLinks.filter((value): value is string => typeof value === "string")
-              : existing.catalog_url ? [String(existing.catalog_url)] : [];
             const requestedLinks = input.catalogUrls?.length ? input.catalogUrls : input.catalogUrl ? [input.catalogUrl] : [];
-            const sameLinks = existingLinks.length === requestedLinks.length
-              && existingLinks.every((link, index) => link === requestedLinks[index]);
-            if (existing.source_type !== input.sourceType || !sameLinks) {
-              throw new Error("AUDIT_DUPLICATE_SOURCE_CONFLICT");
-            }
+            if (existing.source_type === "dsp_link") throw new Error("AUDIT_DUPLICATE_SOURCE_CONFLICT");
+            const mergedSource = mergeDuplicateSourceContext({
+              sourceType: String(existing.source_type ?? "master"),
+              catalogUrl: typeof existing.catalog_url === "string" ? existing.catalog_url : null,
+              catalogMetadata: existingMetadata,
+              requestedLinks,
+            });
 
             let existingStatus = String(existing.status);
+            if (mergedSource.changed) {
+              // Mark the row combined before writing its DSP context. The claim
+              // RPC deliberately holds combined jobs until both inputs exist.
+              const { error: sourceTypeError } = await admin.from("audit_jobs")
+                .update({ source_type: mergedSource.sourceType })
+                .eq("id", existing.id);
+              if (sourceTypeError) throw new Error("Unable to update the existing audit source type");
+              const { error: sourceContextError } = await admin.from("audit_jobs")
+                .update({
+                  catalog_url: mergedSource.catalogUrl,
+                  catalog_metadata: {
+                    ...mergedSource.catalogMetadata,
+                    sourceContextUpdatedAt: new Date().toISOString(),
+                  },
+                })
+                .eq("id", existing.id);
+              if (sourceContextError) throw new Error("Unable to attach DSP links to the existing master audit");
+              const { error: sourceEventError } = await admin.from("audit_events").insert({
+                audit_job_id: existing.id,
+                event_type: "catalog_links_submitted",
+                status: "submitted",
+                message: "Additional DSP links were attached to this existing master audit.",
+                payload: { submittedLinks: requestedLinks, mergedLinks: mergedSource.catalogMetadata.submittedLinks ?? [] },
+              });
+              if (sourceEventError) throw new Error("Unable to record the added DSP links");
+
+              // A completed/failed audit can be safely queued again with the
+              // expanded source context. An in-flight worker will detect the
+              // post-claim source event at finalization and queue a second pass.
+              if (existingStatus === "completed") {
+                const { data: queued, error: queueError } = await admin.from("audit_jobs")
+                  .update({
+                    status: "queued", completed_at: null, started_at: null,
+                    lease_expires_at: null, claim_token: null, worker_id: null,
+                    error_code: null, error_message: null,
+                  })
+                  .eq("id", existing.id).eq("status", "completed").select("id").maybeSingle();
+                if (queueError) throw new Error("Unable to queue the expanded audit source context");
+                if (queued) existingStatus = "queued";
+                else {
+                  const { data: current, error: currentError } = await admin.from("audit_jobs")
+                    .select("status").eq("id", existing.id).maybeSingle();
+                  if (currentError || !current) throw new Error("Unable to confirm the updated audit status");
+                  existingStatus = String(current.status);
+                }
+              } else if (existingStatus === "failed") {
+                // The normal failed-job retry block below will clear its failure state.
+              } else {
+                const { data: current, error: currentError } = await admin.from("audit_jobs")
+                  .select("status").eq("id", existing.id).maybeSingle();
+                if (currentError || !current) throw new Error("Unable to confirm the updated audit status");
+                existingStatus = String(current.status);
+                if (existingStatus === "completed") {
+                  const { error: requeueError } = await admin.from("audit_jobs")
+                    .update({
+                      status: "queued", completed_at: null, started_at: null,
+                      lease_expires_at: null, claim_token: null, worker_id: null,
+                      error_code: null, error_message: null,
+                    })
+                    .eq("id", existing.id).eq("status", "completed");
+                  if (requeueError) throw new Error("Unable to queue the expanded audit source context");
+                  existingStatus = "queued";
+                }
+              }
+            }
             if (existingStatus === "failed") {
               const { error: retryEventError } = await admin.from("audit_events").insert({
                 audit_job_id: existing.id,
@@ -954,6 +1018,39 @@ export function createSupabaseAuditStore(
     },
     async markCompleted(jobId, claimToken, signal) {
       await fencedStep(jobId, claimToken, "complete", {}, signal);
+
+      // If DSP sources were attached after this worker claimed the job, its
+      // in-memory source snapshot may not include them. Queue a clean second
+      // pass so the final report always reflects the full submitted source set.
+      const { data: latestClaim, error: claimReadError } = await admin.from("audit_events")
+        .select("created_at").eq("audit_job_id", jobId).eq("event_type", "processing_claimed")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (claimReadError) throw new Error("Unable to verify audit source changes before finalization");
+      if (!latestClaim?.created_at) return;
+      const { data: addedSources, error: sourceReadError } = await admin.from("audit_events")
+        .select("id").eq("audit_job_id", jobId).eq("event_type", "catalog_links_submitted")
+        .gt("created_at", latestClaim.created_at).limit(1);
+      if (sourceReadError) throw new Error("Unable to verify newly submitted DSP links");
+      if (!addedSources?.length) return;
+
+      const { data: requeued, error: requeueError } = await admin.from("audit_jobs")
+        .update({
+          status: "queued", completed_at: null, started_at: null,
+          lease_expires_at: null, claim_token: null, worker_id: null,
+        })
+        .eq("id", jobId).eq("status", "completed").select("id").maybeSingle();
+      if (requeueError) throw new Error("Unable to requeue audit after DSP source update");
+      if (requeued) {
+        const { error: eventError } = await admin.from("audit_events").insert({
+          audit_job_id: jobId,
+          event_type: "audit_source_context_requeued",
+          status: "queued",
+          message: "The audit was queued again to include DSP links added during processing.",
+          payload: { reason: "dsp_sources_added_during_processing" },
+        });
+        if (eventError) throw new Error("Unable to record the source-context requeue");
+        console.info(JSON.stringify({ worker: "audit", jobId, event: "audit_requeued_for_added_dsp_sources" }));
+      }
     },
     async verifyAuditAccessToken(jobId, token) {
       const normalized = normalizeReportAccessKey(token);
