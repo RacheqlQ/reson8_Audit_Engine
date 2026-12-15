@@ -161,6 +161,7 @@ describe("public report language", () => {
       "INVALIDATED",
       "WORKER_LEASE_EXPIRED",
       "JOB_STALE_RETRY_EXHAUSTED",
+      "PROVIDER_PROMPT_BUDGET_EXCEEDED",
       "SUPABASE_ROW_NOT_FOUND",
       "PDF dependency: pdf-lib 1.17.1",
     ];
