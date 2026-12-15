@@ -134,7 +134,7 @@ describe("voting-backed confirmation and report consistency", () => {
 
 
 describe("DSP-driven release lifecycle decision tree", () => {
-  it("selects PRE_RELEASE without a supplied DSP link even when a release date is reconciled", () => {
+  it("selects POST_RELEASE from a source-attributed reconciled historical date without claiming a DSP link was supplied", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.generatedAt = "2026-12-04T12:00:00.000Z";
     input.evidence.releaseDate = "2026-10-01";
@@ -152,7 +152,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
 
     const result = buildReconciledArIntelligence(input);
     expect(result.releaseDate.verdict).toBe("DETERMINED");
-    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
     expect(result.smartActions[2].specific).toMatch(/pre-release|distributor|pitch/i);
     expect(result.smartActions[2].specific).not.toMatch(/re-pitch|catalog momentum/i);
     expect(result.answers[4].answer).toMatch(/PRE-RELEASE/);
