@@ -28,18 +28,43 @@ export function buildStoredAuditReportInput(input: {
   const eventPayload = (type: string): JsonRecord => record(latest(type)?.payload);
   const reconciliationEvent = latest("evidence_reconciliation");
   const reconciliationPayload = record(reconciliationEvent?.payload);
-  const identity = record(reconciliationPayload.identity);
-  const rawReconciledFields = array(reconciliationPayload.reconciledFields);
+  const rawIdentity = record(reconciliationPayload.identity);
+  const rawFieldProvenance = record(rawIdentity.fieldProvenance);
+  const fieldProvenance = Object.fromEntries(
+    Object.entries(rawFieldProvenance).filter(([, provider]) => string(provider).toLowerCase() !== "spotify"),
+  );
+  const identity: JsonRecord = {
+    ...rawIdentity,
+    sourceProviders: array(rawIdentity.sourceProviders).map(string).filter((provider) => provider.toLowerCase() !== "spotify"),
+    fieldProvenance,
+  };
+  for (const field of ["artist", "title", "album", "releaseDate", "isrc", "upc", "label"]) {
+    if (string(rawFieldProvenance[field]).toLowerCase() === "spotify") identity[field] = null;
+  }
+  if (string(rawFieldProvenance.genre).toLowerCase() === "spotify") identity.genres = [];
+  const rawReconciledFields = array(reconciliationPayload.reconciledFields)
+    .filter((field) => string(rawFieldProvenance[string(field)]).toLowerCase() !== "spotify");
+  const safeSources = array(reconciliationPayload.sources)
+    .filter((source) => string(record(source).provider).toLowerCase() !== "spotify");
+  const safeConflicts = array(reconciliationPayload.conflicts)
+    .filter((value) => !JSON.stringify(value).toLowerCase().includes("spotify"));
+  const safeReleaseContextDifferences = array(reconciliationPayload.releaseContextDifferences)
+    .filter((value) => !JSON.stringify(value).toLowerCase().includes("spotify"));
   const reconciliation = {
     ...reconciliationPayload,
     status: string(reconciliationEvent?.status) || string(reconciliationPayload.status) || "partial",
+    sources: safeSources,
+    conflicts: safeConflicts,
+    reconciledFields: rawReconciledFields,
     reconciledRecordingFields: array(reconciliationPayload.reconciledRecordingFields).length
       ? array(reconciliationPayload.reconciledRecordingFields)
+          .filter((field) => string(rawFieldProvenance[string(field)]).toLowerCase() !== "spotify")
       : rawReconciledFields.filter((field) => ["title", "artist", "isrc"].includes(string(field))),
     releaseContextFields: array(reconciliationPayload.releaseContextFields).length
       ? array(reconciliationPayload.releaseContextFields)
+          .filter((field) => string(rawFieldProvenance[string(field)]).toLowerCase() !== "spotify")
       : rawReconciledFields.filter((field) => ["album", "upc", "label", "releaseDate"].includes(string(field))),
-    releaseContextDifferences: array(reconciliationPayload.releaseContextDifferences),
+    releaseContextDifferences: safeReleaseContextDifferences,
   };
   const listeningReviewPayload = eventPayload("human_listening_review");
   const humanListeningReview = record(listeningReviewPayload.review);
@@ -158,8 +183,7 @@ export function buildStoredAuditReportInput(input: {
     hasMaster ? (hasDspLinks ? "combined" : "master") : "dsp_link";
   const generatedAt = string(job.completed_at) || string(job.updated_at) ||
     string(latest("report_generated")?.created_at) || new Date().toISOString();
-  const catalogMetadata = record(job.catalog_metadata);
-  const releaseDate = string(identity.releaseDate) || string(catalogMetadata.releaseDate);
+  const releaseDate = string(identity.releaseDate);
   const fieldProvenance = record(identity.fieldProvenance);
   const releaseDateConflicted = [...array(reconciliation.conflicts), ...array(reconciliation.releaseContextDifferences)]
     .some((value) => string(record(value).field) === "releaseDate");
@@ -175,6 +199,7 @@ export function buildStoredAuditReportInput(input: {
     ? (releaseTimestamp < generatedTimestamp ? "POST_RELEASE" : "PRE_RELEASE")
     : "NOT_DETERMINED";
 
+  const primarySafeMetadata = metadataSources.find((source) => string(source.platform) !== "spotify");
   const rawFeatures = record(dna?.raw_features);
   const harmonicFeatures = record(dna?.harmonic_features ?? rawFeatures.harmonicFeatures);
   const vocalFeatures = record(dna?.vocal_features ?? rawFeatures.vocalFeatures);
@@ -216,23 +241,23 @@ export function buildStoredAuditReportInput(input: {
     sizeBytes: typeof job.size_bytes === "number" ? job.size_bytes : null,
     durationSeconds: typeof job.duration_seconds === "number" ? job.duration_seconds : null,
     sha256: string(job.sha256) || null,
-    artist: string(identity.artist) || string(catalogMetadata.artist),
-    title: string(identity.title) || string(catalogMetadata.title),
-    album: string(identity.album) || string(catalogMetadata.album),
+    artist: string(identity.artist) || null,
+    title: string(identity.title) || null,
+    album: string(identity.album) || null,
     releaseDate: releaseDate || null,
     releaseDateStatus: releaseDateDetermined ? "DETERMINED" : "NOT_DETERMINED",
     releaseContext,
-    isrc: string(identity.isrc) || string(catalogMetadata.isrc) || null,
-    upc: string(identity.upc) || string(catalogMetadata.upc) || null,
-    label: string(identity.label) || string(catalogMetadata.label) || null,
-    genres: array(identity.genres).length ? array(identity.genres) : array(catalogMetadata.genres),
+    isrc: string(identity.isrc) || null,
+    upc: string(identity.upc) || null,
+    label: string(identity.label) || null,
+    genre: string(primarySafeMetadata?.genre) || null,
+    genres: array(identity.genres),
     identity,
     sourceProviders: array(identity.sourceProviders),
     fieldProvenance,
     reconciliation,
-    sources,
+    sources: safeSources,
     recognition,
-    catalogMetadata,
     catalogLinks: submittedLinks,
     dspLinks: submittedLinks,
     metadataSources,
