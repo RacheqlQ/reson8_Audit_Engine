@@ -1186,7 +1186,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(blocks.find(block => block.label === "TEMPO")?.value).toBe("Not measured");
     expect(blocks.find(block => block.label === "SONG KEY")?.value).toBe("Not measured");
     const positioning = reportV2Render.normalizeTempoKeyCopy(
-      "The track has a 100 BPM candidate tempo and provisional F# major tonal centre (50% window agreement).",
+      "The track has a 100 BPM candidate tempo and candidate F# major tonal centre (50% window agreement).",
       input,
       adaptReportV2(input),
     );
@@ -1856,7 +1856,7 @@ describe("v2 report limitation disclosure", () => {
       "The supplied master has an unresolved identity conflict."
     ]);
     expect(lines).toEqual([
-      "Rights clearance has not been verified.",
+      "Rights clearance remains pending.",
       "The supplied master has an unresolved identity conflict."
     ]);
   });
@@ -1869,7 +1869,7 @@ describe("v2 report limitation disclosure", () => {
     ]);
     expect(lines).toEqual([
       "No valid timestamped energy series was supplied.",
-      "No verified commercial metrics were supplied."
+      "Commercial performance data was not supplied."
     ]);
   });
 });
@@ -3958,7 +3958,7 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
-  expect(lines).toMatch(/track-level discovery hypothesis/i);
+  expect(lines).toMatch(/starting point for track discovery/i);
   expect(lines).toMatch(/Audience hypotheses, not analytics/i);
   expect(lines).toMatch(/West and Southern African/i);
   expect(lines).toMatch(/global Afro-fusion/i);
