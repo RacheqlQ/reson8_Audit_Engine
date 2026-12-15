@@ -2,7 +2,8 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -17,6 +18,43 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+describe("reviewer-facing SWOT page geometry", () => {
+  it("keeps four distinct SWOT cards above a separate full-width chart with clear gutters", () => {
+    const layout = calculateSwotPageLayout([108, 116, 96, 104], 175);
+    expect(layout.cards).toHaveLength(4);
+    expect(layout.cards[0].x).not.toBe(layout.cards[1].x);
+    expect(layout.cards[0].y + layout.cards[0].height).toBe(layout.cards[1].y + layout.cards[1].height);
+    expect(layout.cards[2].y + layout.cards[2].height).toBe(layout.cards[3].y + layout.cards[3].height);
+    const firstRowBottom = Math.min(layout.cards[0].y, layout.cards[1].y);
+    const secondRowTop = Math.max(layout.cards[2].y + layout.cards[2].height, layout.cards[3].y + layout.cards[3].height);
+    const secondRowBottom = Math.min(layout.cards[2].y, layout.cards[3].y);
+    expect(secondRowTop).toBeLessThan(firstRowBottom);
+    expect(layout.chart.width).toBeGreaterThan(layout.cards[0].width);
+    expect(layout.chart.y + layout.chart.height).toBeLessThan(secondRowBottom);
+    expect(layout.fits).toBe(true);
+  });
+
+  it("fails the layout contract instead of allowing long SWOT copy to collide with the chart or footer", () => {
+    const layout = calculateSwotPageLayout([240, 240, 240, 240], 175);
+    expect(layout.fits).toBe(false);
+    expect(layout.chart.y).toBeLessThan(76);
+  });
+});
+
+describe("complete reviewer-facing SWOT content", () => {
+  it("keeps all four categories separate and preserves the full supported finding copy", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const strength = "Distinctive rhythmic phrasing gives the recording a clear musical identity and a repeatable editorial discussion point. ".repeat(2);
+    const weakness = "The release package still requires a source-led review of rights, credits and version identity before partner delivery. ".repeat(2);
+    input.assessment = { ...input.assessment, confidence: 0.8, strengths: [strength], risks: [weakness] };
+    const sections = buildSwotSmartSections(input);
+    expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
+    expect(sections[0].items[0]).toContain(strength.trim());
+    expect(sections[1].items[0]).toContain(weakness.trim());
+    expect(sections.every(section => section.items.length > 0)).toBe(true);
+  });
+});
+
 describe("human-vocal report confirmation provenance", () => {
   it("only labels human vocals confirmed when the persisted analysis explicitly confirms a stem-assisted result", () => {
     expect(buildVocalConfirmationLabel({
