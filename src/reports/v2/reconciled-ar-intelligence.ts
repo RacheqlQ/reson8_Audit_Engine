@@ -80,19 +80,7 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   ];
   const releaseDateConflict = releaseDateConflictRecords
     .some(value => text(record(value).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
-  const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
-  const metadataDate = text(record(evidence.catalogMetadata).releaseDate)?.slice(0, 10);
-  const normalizedSource = rawSource.toLowerCase().replace(/[^a-z0-9]+/g, "");
-  const matchingRecognizedCatalogDate = Boolean(
-    metadataDate === date
-    && catalogSources.some(item => {
-      const status = String(item.status ?? "").toLowerCase();
-      const platform = (text(item.platform) ?? text(item.provider) ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-      return ["recognized", "matched", "cross_checked"].includes(status) && platform === normalizedSource;
-    })
-  );
-  const independentlyReconciled = reconciledFields.includes("releaseDate") ||
-    (matchingRecognizedCatalogDate && !releaseDateConflict);
+  const independentlyReconciled = reconciledFields.includes("releaseDate") && !releaseDateConflict;
   const source = rawSource.toLowerCase() === "apple_music" ? "Apple Music"
     : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
     : rawSource.toLowerCase() === "id3" ? "ID3"
