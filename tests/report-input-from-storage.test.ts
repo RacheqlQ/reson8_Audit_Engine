@@ -111,7 +111,8 @@ describe("stored audit report input recovery", () => {
     expect(input?.evidence.releaseDateStatus).toBe("DETERMINED");
     expect(input?.evidence.releaseContext).toBe("POST_RELEASE");
     expect(buildReleaseDateStatus(input!).verdict).toBe("DETERMINED");
-    expect(buildReleaseDateStatus(input!).source).toContain("apple_music");
+    expect(buildReleaseDateStatus(input!).context).toBe("POST-RELEASE");
+    expect(buildReleaseDateStatus(input!).source).toContain("Apple Music");
   });
 
   it("recovers top-level persisted vocal-arrangement analysis, including abstained sections and energy evidence", () => {
