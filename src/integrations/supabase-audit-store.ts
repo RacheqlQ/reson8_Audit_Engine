@@ -52,6 +52,7 @@ export interface SupabaseAuditStore {
   admin: SupabaseClient;
   checkDatabaseReadiness(): Promise<void>;
   createJobDependencies(): CreateAuditJobDependencies;
+  findOwnedMasterByHash(ownerId: string, digest: string): Promise<boolean>;
   claimNextQueuedJob(): Promise<AuditJobRecord | null>;
   failExpiredProcessingJobs(): Promise<number>;
   renewLease(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
