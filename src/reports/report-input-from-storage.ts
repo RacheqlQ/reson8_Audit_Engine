@@ -1,5 +1,6 @@
 import type { AuditReportInput } from "./generate-audit-report.js";
 import { buildMarketPlacementPlan } from "../strategy/market-placement.js";
+import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
 
 type JsonRecord = Record<string, unknown>;
 type StoredEvent = JsonRecord & { event_type?: unknown; status?: unknown; payload?: unknown; created_at?: unknown };
@@ -53,7 +54,13 @@ export function buildStoredAuditReportInput(input: {
     string(latest("report_generated")?.created_at) || new Date().toISOString();
   const catalogMetadata = record(job.catalog_metadata);
   const releaseDate = string(identity.releaseDate) || string(catalogMetadata.releaseDate);
-  const releaseTimestamp = releaseDate ? Date.parse(releaseDate) : Number.NaN;
+  const releaseDateDetermined = isReleaseDateIndependentlyReconciled({
+    releaseDate,
+    fieldProvenance: identity.fieldProvenance,
+    identity,
+    reconciliation,
+  });
+  const releaseTimestamp = releaseDateDetermined ? Date.parse(releaseDate) : Number.NaN;
   const generatedTimestamp = Date.parse(generatedAt);
   const releaseContext = Number.isFinite(releaseTimestamp) && Number.isFinite(generatedTimestamp)
     ? (releaseTimestamp <= generatedTimestamp ? "POST_RELEASE" : "PRE_RELEASE")
@@ -100,7 +107,8 @@ export function buildStoredAuditReportInput(input: {
     title: string(identity.title) || string(catalogMetadata.title),
     album: string(identity.album) || string(catalogMetadata.album),
     releaseDate: releaseDate || null,
-    releaseDateStatus: releaseDate ? "DETERMINED" : "NOT_DETERMINED",
+    releaseDateStatus: releaseDateDetermined ? "DETERMINED" : releaseDate ? "UNVERIFIED" : "NOT_DETERMINED",
+    fieldProvenance: record(identity.fieldProvenance),
     releaseContext,
     isrc: string(identity.isrc) || string(catalogMetadata.isrc) || null,
     upc: string(identity.upc) || string(catalogMetadata.upc) || null,
