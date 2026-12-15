@@ -8,7 +8,7 @@ import { hasSubmittedMasterAudio } from "../../audio/master-audio-evidence.js";
 import { renumberArrangementSectionLabels } from "../../audio/arrangement-labels.js";
 import { hasMultipleTuningWindows, hasReportableKeyCandidates, hasVerifiedCommercialMetrics, isReliableKey, isReliableTempo, isReportableSwotItem } from "../evidence-guardrails.js";
 import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
-import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
+import { sanitizePublicReportLines, sanitizePublicReportLine, sanitizePublicReportText } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { BLACKBEARD_BRANDMARK_PNG } from "./brandmark-asset.js";
 import { WORLD_COUNTRY_OUTLINES } from "./world-map-data.js";
@@ -61,7 +61,8 @@ type PageSpec={title:string;blocks:Block[];lines?:string[];kind?:string};
 const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const finite=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value);
 export function normalizePdfText(value:string):string {
- return value
+ const publicText=sanitizePublicReportText(value);
+ return publicText
   .replace(/[\u2018\u2019]/g,"'")
   .replace(/[\u201c\u201d]/g,'"')
   // Narrow no-break and word-joiner spaces are invisible but outside Latin-1;
@@ -106,7 +107,7 @@ export function normalizePdfText(value:string):string {
   .replace(/\u2022/g,"-")
   .replace(/\u00a0/g," ")
   .replace(/\u20a6/g,"NGN ")
-  .replace(/Vocal-band activity proxy:\s*([\d.]+)% of analyzed windows; inferred from [^.]+/gi,"Vocal-like activity spans $1% of the arrangement.")
+  .replace(/Vocal-band activity proxy:\s*([\d.]+)% of analy[sz]ed windows; inferred from [^.]+/gi,"Vocal-like activity spans $1% of the arrangement.")
   .replace(/F0 median\s*([\d.]+)\s*Hz\s*is a periodicity candidate, not a validated singer pitch/gi,"Median register estimate: $1 Hz; confirm vocal identity by listening.")
   .replace(/HEURISTIC_SIGNAL_DERIVED/gi,"Signal-derived estimate")
   .replace(/F0 candidate range/gi,"register estimate range")
@@ -1864,31 +1865,10 @@ export function buildTempoDiagnosticLines(input: AuditReportInput): string[] {
  return lines;
 }
 export function buildAnalysisProvenanceLine(input:AuditReportInput):string{
- const sonic=rec(input.sonicDna),raw=rec(sonic.rawFeatures);
- const analysisVersion=str(sonic.analysisVersion??raw.analysisVersion,"not recorded");
- const decoderVersion=str(sonic.decoderVersion??raw.decoderVersion,"not recorded for this historical record");
- const recovery=str(rec(input.evidence).reportInputRecovery,"");
- const recoveryNote=recovery==="PERSISTED_AUDIT_REPLAY"?" Report regenerated from persisted audit records; no new audio analysis or A&R assessment was performed.":"";
- return "Sonic DNA analysis version: "+analysisVersion+"; audio decoder version: "+decoderVersion+". Historical records are not assigned a decoder version that was not persisted."+recoveryNote;
+  const recovery=str(rec(input.evidence).reportInputRecovery,"");
+  const recoveryNote=recovery==="PERSISTED_AUDIT_REPLAY"?" Report regenerated from persisted audit records; no new audio analysis or A&R assessment was performed.":"";
+  return "Audio analysis details are retained with this audit record."+recoveryNote;
 }
-
-export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
- if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))
-  return ["Key analysis requires an uploaded master recording."];
- const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
- const canonical=adaptReportV2(input);
- const resolution=rec(canonical.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
- const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
- const confirmedLabel=[tonic,mode].filter(Boolean).join(" ");
- // Tuning-offset window count is not a key-confidence test. Never append a
- // tuning-window warning to a key that the canonical tonal resolver confirmed.
- const tuningLimitation=resolution.status!=="CONFIRMED"&&hasMultipleTuningWindows(audio)
-  ?["The tuning-offset estimate draws on multiple analysis windows; a single tuning reference is not established. Song-key confirmation is assessed separately."]
-  :[];
- if(resolution.status==="CONFIRMED"&&confirmedLabel){
-  const disagreement=harmonic.independentEstimatorDisagrees===true;
-  return ["Confirmed song key: "+confirmedLabel+".",...(disagreement?["A secondary pitch-frequency reading differs; the confirmed key is retained from the window-consensus result."]:[]),...(hasMultipleTuningWindows(audio)?["The selected tuning reference supports this confirmed song key; the reading remains consistent across the available tuning checks."]:[]),"Use this key when reviewing melodic resolution and arrangement changes.",...tuningLimitation];
- }
  if(resolution.status==="PROVISIONAL"&&confirmedLabel)
   return ["Provisional song key: "+confirmedLabel+".","The selected tonic is a working reading, not a confirmed key.","Action: listen for melodic resolution and bass-root movement before approving the key for release metadata.",...tuningLimitation];
  if(resolution.status==="UNAVAILABLE")
@@ -2477,7 +2457,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const lifecycle=hasDspLink?"POST_RELEASE":marketing.lifecycle;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
  const fallback=lifecycle==="POST_RELEASE"
-  ?"Start by confirming the correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a focused campaign to bring the released track back to listeners. Contact playlist editors and press only with suitable, current submission details."
+  ?"Start by confirming the recording identity and correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release catalogue reactivation campaign to bring the track back to listeners. Contact playlist editors and press only with suitable, current submission details."
   :"Prepare the final master and artwork, agree the release date with the distributor, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before the release date, then review the first audience and platform results after launch.";
  return "Recommended next step: "+(lifecycleAlignedRecommendation||fallback);
 }
