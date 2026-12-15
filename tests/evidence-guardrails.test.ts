@@ -266,6 +266,10 @@ describe("Phillo evidence guardrails", () => {
       creativeIdentity: "RMS level median -18.5 dBFS suggests a well-balanced mix suitable for professional mastering.",
       productionArrangementGuidance: "Review the low spectral centroid and rolloff metrics to ensure the low-mid frequencies do not mask higher register instrumentation.",
       industryPractice: "Mid-range tracks with -14.9 LUFS integrated loudness typically receive a final mastering target of -12 LUFS. Maintaining a spectral centroid below 2 kHz helps avoid harshness on consumer earbuds.",
+      promotionPlan: {
+        ...baseAssessment.promotionPlan,
+        industryPractice: "Use -14 LUFS as the standard mastering target and increase the limiter to meet platform loudness expectations.",
+      },
       strengths: [
         "Catalog popularity is high (0.881), indicating strong historical interest.",
         "RMS level median -18.5 dBFS suggests a well-balanced mix suitable for professional mastering.",
@@ -309,6 +313,8 @@ describe("Phillo evidence guardrails", () => {
     expect(result.industryPractice).not.toContain("-12 LUFS");
     expect(result.industryPractice).not.toContain("below 2 kHz");
     expect(result.industryPractice).toContain("destination-specific release specification");
+    expect(result.promotionPlan.industryPractice).not.toContain("-14 LUFS");
+    expect(result.promotionPlan.industryPractice).toContain("destination-specific release specification");
     expect(isReportableSwotItem("No commercial telemetry is available to establish demand.")).toBe(false);
     expect(isReportableSwotItem("The arrangement develops through clearly differentiated sections supported by measured audio evidence.")).toBe(true);
   });
