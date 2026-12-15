@@ -18,6 +18,38 @@ const hasHttpUrl = (value: unknown): boolean =>
     ? /^https?:\/\//i.test(value.trim())
     : Array.isArray(value) && value.some(item => typeof item === "string" && /^https?:\/\//i.test(item.trim()));
 
+/** A source-attributed date is not established until the reconciliation ledger
+ * explicitly includes releaseDate and contains no release-date conflict. */
+export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
+  const evidence = record(evidenceValue);
+  const identity = record(evidence.identity);
+  const date = text(evidence.releaseDate) ?? text(identity.releaseDate);
+  if (!date) return false;
+  const dateOnly = date.slice(0, 10);
+  const match = dateOnly.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return false;
+
+  const provenance = record(evidence.fieldProvenance ?? identity.fieldProvenance).releaseDate;
+  const source = typeof provenance === "string"
+    ? text(provenance)
+    : text(record(provenance).source) ?? text(record(provenance).provider);
+  if (!source || /^(?:unknown|unavailable|unverified|not[_ -]?supplied)$/i.test(source)) return false;
+
+  const reconciliation = record(evidence.reconciliation);
+  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
+  if (!reconciledFields.includes("releaseDate")) return false;
+  const conflicts = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ];
+  return !conflicts.some(item =>
+    text(record(item).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate"
+  );
+}
+
 export function resolveMarketingLifecycle(input: {
   evidence?: UnknownRecord | null;
   executionMode?: "master" | "combined" | "dsp_link";
@@ -50,10 +82,6 @@ export function resolveMarketingLifecycle(input: {
     ? reconciliation.reconciledFields
     : [];
   const releaseDate = text(evidence.releaseDate);
-  const releaseDateProvenance = record(evidence.fieldProvenance).releaseDate;
-  const releaseDateSource = text(evidence.releaseDateSource)
-    ?? (typeof releaseDateProvenance === "string" ? text(releaseDateProvenance)
-      : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
 
   // Validate ISO calendar dates before using them as lifecycle evidence.
   const isoCalendarDate = releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
@@ -70,16 +98,8 @@ export function resolveMarketingLifecycle(input: {
     ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate)
     : NaN;
   const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
-  const releaseDateConflictRecords = [
-    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
-    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
-  ];
-  const releaseDateConflict = releaseDateConflictRecords
-    .some(value => text(record(value).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
   const historicalReleaseDateReconciled = Boolean(
-    releaseDateSource
-    && reconciledFields.includes("releaseDate")
-    && !releaseDateConflict
+    isReleaseDateIndependentlyReconciled(evidence)
     && Number.isFinite(releaseDateMs)
     && Number.isFinite(reportDateMs)
     && releaseDateMs < reportDateMs
