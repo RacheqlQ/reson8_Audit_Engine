@@ -74,8 +74,12 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const rawSource = text(evidence.releaseDateSource) ?? text(provenance.releaseDate) ?? "";
   const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied)$/i.test(rawSource);
-  const releaseDateConflict = Array.isArray(reconciliation.conflicts) && reconciliation.conflicts
-    .some(value => text(record(value).field)?.toLowerCase() === "releasedate");
+  const releaseDateConflictRecords = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ];
+  const releaseDateConflict = releaseDateConflictRecords
+    .some(value => text(record(value).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
   const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
   const metadataDate = text(record(evidence.catalogMetadata).releaseDate)?.slice(0, 10);
   const normalizedSource = rawSource.toLowerCase().replace(/[^a-z0-9]+/g, "");
