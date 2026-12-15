@@ -2051,12 +2051,12 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  }
  return outcomes.flatMap(outcome=>{
   const provider=outcome.provider==="spotify"?"Spotify":outcome.provider==="apple_music"?"Apple Music":str(outcome.provider,"DSP provider");
-  const status=str(outcome.status,"unavailable");
-  const reason=safeProviderReason(outcome.reason);
-  if(status==="not_configured"||status==="unavailable") {
-   return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
+  const status=str(outcome.status,"unavailable").toLowerCase();
+  // Report only the research outcome, never provider diagnostics or internal
+  // failure labels. A partial/error outcome is not evidence of a playlist match.
+  if(!["success","succeeded","complete","completed","available"].includes(status)){
+   return ["A music-platform search could not be completed. No playlist target is asserted from this result."];
   }
-  if(status==="partial")return [provider+" provider partially available: "+reason];
   return [];
  });
 }
@@ -2106,7 +2106,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // The editorial sequence intentionally omits neutral/abstained blocks when
    // no role has cleared the evidence threshold. Keep those measured intervals
    // in the uncertainty count so the report does not imply they disappeared.
-   const measuredSections=normalizeArrangementSections(arrangementSectionsFrom(source));
+   const measuredSections=normalizeArrangementSections(arr(source.sections));
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
     const label=String(section.label??"").trim();
@@ -2117,7 +2117,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    if(sections.length>0&&(recognizedCount>0||humanReviewedCount>0)){
     const unclassifiedNote=unclassified?(unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
-     answer="Human-reviewed ending: Final Chorus → Outro. "+(unclassifiedNote?unclassifiedNote+". ":"")+"Confirm remaining section roles by listening.";
+     answer="Human-reviewed ending: Final Chorus → Outro. Human listening review confirms these terminal roles. "+(unclassifiedNote?unclassifiedNote+". ":"")+"Confirm remaining section roles by listening.";
     }else{
      const named=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).map(section=>String(section.label));
      answer="Normalized macro arrangement: "+named.join(", ")+". "+(unclassifiedNote?unclassifiedNote+". ":"")+"Section labels remain provisional; confirm by human listening review.";
