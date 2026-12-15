@@ -3724,18 +3724,20 @@ export function snapshotPage3LayoutContract():{
 }
 export type SwotPageGeometry={
  firstRowTop:number;firstRowBottom:number;secondRowTop:number;secondRowBottom:number;
- chartTop:number;chartBottom:number;
+ actionTop:number;actionBottom:number;chartTop:number;chartBottom:number;
 };
-export function calculateSwotPageGeometry(firstRowHeight:number,secondRowHeight:number,chartHeight=175):SwotPageGeometry{
+export function calculateSwotPageGeometry(firstRowHeight:number,secondRowHeight:number,chartHeight=175,actionHeight=48):SwotPageGeometry{
  const firstRowTop=H-112;
  const firstRowBottom=firstRowTop-firstRowHeight;
  const secondRowTop=firstRowBottom-10;
  const secondRowBottom=secondRowTop-secondRowHeight;
- const chartTop=secondRowBottom-20;
+ const actionTop=secondRowBottom-10;
+ const actionBottom=actionTop-actionHeight;
+ const chartTop=actionBottom-18;
  const chartBottom=chartTop-chartHeight;
- if(![firstRowHeight,secondRowHeight,chartHeight].every(value=>Number.isFinite(value)&&value>0)||chartBottom<76)
+ if(![firstRowHeight,secondRowHeight,chartHeight,actionHeight].every(value=>Number.isFinite(value)&&value>0)||chartBottom<76)
   throw new Error("SWOT analysis and comparison chart cannot fit safely above the report footer.");
- return {firstRowTop,firstRowBottom,secondRowTop,secondRowBottom,chartTop,chartBottom};
+ return {firstRowTop,firstRowBottom,secondRowTop,secondRowBottom,actionTop,actionBottom,chartTop,chartBottom};
 }
 function measureSwotCardHeight(group:SwotSection,width:number,font:PDFFont):number{
  const bodyWidth=width-20,bodySize=5.8,lineHeight=6.8,itemGap=2.4;
@@ -3755,16 +3757,22 @@ function drawSwotCard(page:PDFPage,group:SwotSection,x:number,top:number,width:n
   y-=2.4;
  });
 }
-function drawSwotPage(page:PDFPage,groups:SwotSection[],fonts:Fonts):number{
+function drawSwotPage(page:PDFPage,groups:SwotSection[],input:AuditReportInput,fonts:Fonts):number{
  const gap=12,width=(W-2*M-gap)/2,xs=[M,M+width+gap];
  page.drawText("FOUR-PART SWOT ANALYSIS · COMPLETE FINDINGS",{x:M,y:H-88,size:6.5,font:fonts.bold,color:C.gold});
  page.drawText("Each item is shown in full. The comparison chart is independently separated below.",{x:M,y:H-99,size:6.1,font:fonts.regular,color:C.muted});
  const first=groups.slice(0,2),second=groups.slice(2,4);
  const firstHeight=Math.max(...first.map(group=>measureSwotCardHeight(group,width,fonts.regular)));
  const secondHeight=Math.max(...second.map(group=>measureSwotCardHeight(group,width,fonts.regular)));
- const layout=calculateSwotPageGeometry(firstHeight,secondHeight,175);
+ const actions=buildSwotNextActions(input),actionLines=wrap(actions,fonts.regular,6.1,W-2*M-24);
+ const actionHeight=28+actionLines.length*7.2+6;
+ const layout=calculateSwotPageGeometry(firstHeight,secondHeight,175,actionHeight);
  first.forEach((group,index)=>drawSwotCard(page,group,xs[index]!,layout.firstRowTop,width,firstHeight,fonts));
  second.forEach((group,index)=>drawSwotCard(page,group,xs[index]!,layout.secondRowTop,width,secondHeight,fonts));
+ page.drawRectangle({x:M,y:layout.actionBottom,width:W-2*M,height:actionHeight,color:C.white,borderColor:C.line,borderWidth:.7});
+ page.drawRectangle({x:M,y:layout.actionTop-3,width:W-2*M,height:3,color:C.gold});
+ page.drawText("PRIORITY ACTIONS",{x:M+9,y:layout.actionTop-15,size:6.5,font:fonts.bold,color:C.gold});
+ actionLines.forEach((line,index)=>page.drawText(line,{x:M+9,y:layout.actionTop-27-index*7.2,size:6.1,font:fonts.regular,color:C.ink}));
  page.drawLine({start:{x:M,y:layout.chartTop+8},end:{x:W-M,y:layout.chartTop+8},color:C.line,thickness:.65});
  page.drawText("STRENGTH / RISK COUNT COMPARISON",{x:M,y:layout.chartTop+12,size:6.1,font:fonts.bold,color:C.muted});
  return layout.chartTop;
@@ -4170,7 +4178,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
    chartCursor=74;
   }else if(spec.kind==="swot"){
-   chartCursor=drawSwotPage(page,buildSwotSections(input),fonts);
+   chartCursor=drawSwotPage(page,buildSwotSections(input),input,fonts);
   }else if(spec.kind==="narrative"){
    let y=H-92;
    const compactNarrative=spec.title==="Promotion and campaign strategy";
