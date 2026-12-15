@@ -287,7 +287,7 @@ describe("email account library API", () => {
   it("avoids account-history requests on intake and performs one history load from the signed-in state", async () => {
     const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(history).toContain("if (!els.books) return false;");
-    expect(history).toContain('window.addEventListener("reson8:accountchange", (event) => {');
+    expect(history).toContain('window.addEventListener("reson8:accountchange", () => {');
     expect(history).toContain("void syncAccountHistory();");
     expect(history).toContain("void syncAccountHistory();\nif (reduceMotion) layoutOrbit();");
     expect(history).toMatch(/renderCards\(\); rebuildDots\(\);\s*void syncAccountHistory\(\);/);
