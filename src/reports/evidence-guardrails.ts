@@ -401,25 +401,25 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       let result = item;
       if (!fullyReconciled) {
         result = result.replace(
-          /[^.!?]*\\b(?:fully|completely|all)\\s+(?:reconciled|matched|confirmed)\\s+(?:release\\s+)?(?:metadata|catalog(?:ue)?\\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
+          /[^.!?]*\b(?:fully|completely|all)\s+(?:reconciled|matched|confirmed)\s+(?:release\s+)?(?:metadata|catalog(?:ue)?\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
           "Release details remain subject to independent source review.",
         );
         result = result.replace(
-          /[^.!?]*\\b(?:track|recording|release)\\s+(?:is\\s+)?(?:fully\\s+)?reconciled\\s+(?:from|across|by)\\s+[^.!?]*[.!?]?/gi,
+          /[^.!?]*\b(?:track|recording|release)\s+(?:is\s+)?(?:fully\s+)?reconciled\s+(?:from|across|by)\s+[^.!?]*[.!?]?/gi,
           identityDisclosure,
         );
         result = result.replace(
-          /[^.!?]*\\b(?:RECONCILED|reconciled)\\s+(?:release|catalog(?:ue)?)\\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
+          /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
           "Release details remain subject to independent source review.",
         );
       }
       if (!releaseDateReconciled) {
         result = result.replace(
-          /[^.!?]*\\b(?:confirmed|verified|established|reconciled)\\s+(?:historical\\s+)?release date\\b[^.!?]*[.!?]?/gi,
+          /[^.!?]*\b(?:confirmed|verified|established|reconciled)\s+(?:historical\s+)?release date\b[^.!?]*[.!?]?/gi,
           "Release date remains subject to independent source review.",
         );
         result = result.replace(
-          /[^.!?]*\\brelease date\\s+(?:is\\s+)?(?:confirmed|verified|established|reconciled)\\b[^.!?]*[.!?]?/gi,
+          /[^.!?]*\brelease date\s+(?:is\s+)?(?:confirmed|verified|established|reconciled)\b[^.!?]*[.!?]?/gi,
           "Release date remains subject to independent source review.",
         );
       }
@@ -428,9 +428,9 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       const genreReconciled = Boolean(genreValue) && reconciled.includes("genre") && !hasConflict("genre");
       if (!genreReconciled) {
         result = result
-          .replace(/First,\\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
+          .replace(/First,\s*confirm that both providers independently assign[^.!?]*primary genre[^.!?]*[.!?]?/gi,
             "Page 2 records genre as unavailable; provider genre tags have not been source-reconciled.")
-          .replace(/[^.!?]*\\bstrong platform consensus\\b[^.!?]*[.!?]?/gi,
+          .replace(/[^.!?]*\bstrong platform consensus\b[^.!?]*[.!?]?/gi,
             "No platform genre consensus is established while Page 2 records genre as unavailable.");
       }
       return result;
