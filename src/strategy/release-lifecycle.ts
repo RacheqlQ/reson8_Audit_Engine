@@ -39,8 +39,8 @@ export function resolveMarketingLifecycle(input: {
   const releaseDateReconciled = Array.isArray(record(evidence.reconciliation).reconciledFields)
     && (record(evidence.reconciliation).reconciledFields as unknown[]).includes("releaseDate");
   const reportDate = text(input.generatedAt)?.slice(0, 10);
-  const confirmedPastRelease = Boolean(releaseDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDate)
-    && releaseDateSource && releaseDateReconciled && reportDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(reportDate)
+  const confirmedPastRelease = Boolean(releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(releaseDate)
+    && releaseDateSource && releaseDateReconciled && reportDate && /^\d{4}-\d{2}-\d{2}$/.test(reportDate)
     && releaseDate < reportDate);
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink || confirmedPastRelease;
 
