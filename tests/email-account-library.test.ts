@@ -30,7 +30,7 @@ describe("email account library API", () => {
     expect(login).not.toContain("Request Workstation Access");
     expect(login).not.toContain("cdn.tailwindcss.com");
     expect(auth).toContain('authRequest("token?grant_type=password"');
-    expect(auth).toContain('authRequest("logout",{},token)');
+    expect(auth).toContain('authRequest("logout?scope=local",{},token)');
     const signOut = auth.slice(auth.indexOf("export async function signOutAccount"), auth.indexOf("export function initIntakeAccountControls"));
     expect(signOut.indexOf("writeSession(null)")).toBeLessThan(signOut.indexOf('authRequest("logout",{},token)'));
     expect(auth).toContain('fetch("/v1/account/profile"');
