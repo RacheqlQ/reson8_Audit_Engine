@@ -150,7 +150,17 @@ describe("public report language", () => {
     );
   });
 
-  it("removes backend exception names, failure codes, invalidation labels and stack details", () => {\n    const unsafe = [\n      "UNCLASSIFIED_STAGE_ERROR: report generation failed",\n      "provider_unavailable after completion_truncated",\n      "TypeError: Cannot read properties of undefined",\n      "stackFingerprint stk-4c3d811f",\n      "validationField scorecard.tempoLaneFit.rationale",\n      "DATABASE_CONNECTION_FAILED",\n    ];\n    for (const line of unsafe) expect(sanitizePublicReportLine(line)).toBe("");\n  });\n\n  it("removes credentials, database details, and implementation dependencies from public report lines", () => {
+  it("removes backend exception names, failure codes, invalidation labels and stack details", () => {
+    const unsafe = [
+      "UNCLASSIFIED_STAGE_ERROR: report generation failed",
+      "provider_unavailable after completion_truncated",
+      "TypeError: Cannot read properties of undefined",
+      "stackFingerprint stk-4c3d811f",
+      "validationField scorecard.tempoLaneFit.rationale",
+      "DATABASE_CONNECTION_FAILED",
+    ];
+    for (const line of unsafe) expect(sanitizePublicReportLine(line)).toBe("");
+  });\n\n  it("removes credentials, database details, and implementation dependencies from public report lines", () => {
     const unsafe = [
       "Database host: db.internal.example; schema: public.",
       "Supabase request failed: https://project.supabase.co/rest/v1/audits",
