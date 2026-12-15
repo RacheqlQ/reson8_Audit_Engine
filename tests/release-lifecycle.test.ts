@@ -16,7 +16,7 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.identityConfidence).toBe("NOT_APPLICABLE");
   });
 
-  it("does not treat a reconciled historical release date as a supplied DSP link", () => {
+  it("uses a reconciled historical release date for lifecycle without claiming a DSP link was supplied", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2025-08-24",
@@ -27,7 +27,7 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.lifecycle).toBe("POST_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
   });
 
