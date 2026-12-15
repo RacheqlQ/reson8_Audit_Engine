@@ -396,8 +396,10 @@ function catalogMetadataInput(metadata: CatalogMetadata | readonly CatalogMetada
   const sources: readonly CatalogMetadata[] = Array.isArray(metadata) ? metadata : [metadata as CatalogMetadata];
   const result: Record<string, unknown> = {};
   for (const source of sources) {
-    // Ambiguous ISRC matches remain visible as lookup evidence, but their
-    // candidate-only fields must not win identity reconciliation.
+    // Spotify-derived values are excluded from report identity. Ambiguous
+    // MusicBrainz candidates remain visible as lookup evidence, but cannot win
+    // recording identity fields without a unique match.
+    if (source.platform === "spotify") continue;
     if (source.platform === "musicbrainz" && source.evidenceStatus !== "recognized") continue;
     const fields = {
       title: source.title,
@@ -409,7 +411,6 @@ function catalogMetadataInput(metadata: CatalogMetadata | readonly CatalogMetada
       releaseDate: source.releaseDate,
       genres: source.genre ? [source.genre] : [],
     };
-    if (source.platform === "spotify") result.spotify = fields;
     if (source.platform === "musicbrainz") result.musicbrainz = fields;
     if (source.platform === "tidal") result.tidal = fields;
     if (source.platform === "apple_music") result.apple_music = fields;
@@ -911,7 +912,7 @@ export async function processAuditJob(
       reconciliation: reconciliationEvidence(reportReconciliation),
       genreClassification,
       metadataSourcesChecked: [
-        ...catalogResults.map((result) => result.link.platform),
+        ...catalogResults.map((result) => result.link.platform).filter((provider) => provider !== "spotify"),
         // Only successful, non-Spotify ISRC resolutions are named as checked
         // metadata sources. Failed automatic attempts remain internal diagnostics.
         ...(isrcLookup?.outcomes.filter((outcome) => outcome.status === "recognized" && outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
@@ -924,7 +925,7 @@ export async function processAuditJob(
       // This collection is deliberately restricted to the links supplied by
       // the user. ISRC discovery contributes reconciled field provenance but
       // does not masquerade as a submitted DSP link in reports or coverage charts.
-      catalogSources: catalogResults.map((result) => ({
+      catalogSources: catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => ({
         platform: result.link.platform,
         catalogId: result.link.catalogId,
         canonicalUrl: result.link.canonicalUrl,
