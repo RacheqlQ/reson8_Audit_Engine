@@ -432,7 +432,7 @@ function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>
     ["label", /\blabel\b/i],
     ["genre", /\bgenre\b/i],
   ];
-  const conflictLanguage = /\b(?:conflict(?:ing)?|contradict(?:ory|s)?|discrepanc(?:y|ies)|inconsistent|unresolved|differ(?:s|ent|ing)|do not match|does not match)\b/i;
+  const conflictLanguage = /\b(?:conflict(?:s|ing)?|contradict(?:ory|s)?|discrepanc(?:y|ies)|inconsistent|unresolved|differ(?:s|ent|ing)|do not match|does not match)\b/i;
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
       return item.split(/(?<=[.!?])\s+(?=[A-Z])/).filter((sentence) => {
