@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildStoredAuditReportInput } from "../src/reports/report-input-from-storage.js";
-import { buildIdentityReconciliationRows } from "../src/reports/v2/render.js";
+import { buildIdentityReconciliationRows, buildReleaseDateStatus } from "../src/reports/v2/render.js";
 
 describe("stored audit report input recovery", () => {
   it("rebuilds a report input from persisted audio, identity, catalog and assessment records", () => {
@@ -39,10 +39,11 @@ describe("stored audit report input recovery", () => {
           releaseContextFields: ["album"],
           releaseContextDifferences: [],
         } },
-        { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812" } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812", fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" } } },
         { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812" } },
         { event_type: "catalog_ingestion", status: "partial", payload: { platform: "musicbrainz", catalogId: "USSM19902992", lookupType: "isrc", canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USSM19902992" } },
-        { event_type: "catalog_ingestion", status: "unavailable", payload: { platform: "spotify", provider: "spotify" } },
+        { event_type: "catalog_ingestion", status: "partial", payload: { platform: "musicbrainz", catalogId: "mb-recording-1", canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USSM19902992", fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" }, raw: { recordings: [] } } },
+        { event_type: "catalog_ingestion", status: "unavailable", payload: { platform: "spotify", provider: "spotify", lookupType: "isrc" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
         { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:00:00.000Z", payload: { tier: "sample" } },
       ],
@@ -58,7 +59,6 @@ describe("stored audit report input recovery", () => {
       releaseDateStatus: "NOT_DETERMINED",
       releaseContext: "NOT_DETERMINED",
       evidenceStatus: "verified",
-      metadataSourcesUnavailable: ["spotify"],
       reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
     });
     expect(input?.sonicDna).toMatchObject({
@@ -70,8 +70,14 @@ describe("stored audit report input recovery", () => {
     expect(input?.tonalResolution).toEqual(tonalResolution);
     expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: "musicbrainz", releaseDate: "tidal" });
     expect(input?.evidence.reconciliation).toMatchObject({ status: "reconciled", reconciledRecordingFields: ["artist", "title"], releaseContextFields: ["album"] });
-    expect(input?.evidence.catalogSources).toEqual([expect.objectContaining({ platform: "tidal", catalogId: "1781812", status: "recognized" })]);
+    expect(input?.evidence.catalogSources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "tidal", catalogId: "1781812", status: "recognized" }),
+      expect.objectContaining({ platform: "musicbrainz", status: "partial" }),
+    ]));
+    expect((input?.evidence.catalogSources as Array<Record<string, unknown>>).some((source) => source.platform === "spotify")).toBe(false);
     expect((input?.evidence.metadataSources as Array<Record<string, unknown>>).filter((source) => source.platform === "tidal")).toHaveLength(1);
+    expect(input?.marketPlacement.isrcCoverage).toMatchObject({ status: "RESOLVED", resolvedVia: "musicbrainz", matchedPlatforms: ["tidal", "musicbrainz"] });
+    expect(input?.evidence.metadataSourcesChecked).not.toContain("spotify");
     expect(buildIdentityReconciliationRows(input!).find(row => row.field === "Recording code")).toMatchObject({ value: "USSM19902992", status: "Source-returned", source: "MusicBrainz" });
     expect(input?.marketPlacement).toMatchObject({
       version: "market-placement-v1",
@@ -81,6 +87,31 @@ describe("stored audit report input recovery", () => {
     });
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
+  });
+
+  it("marks a recovered release date determined only when the source field was independently reconciled", () => {
+    const input = buildStoredAuditReportInput({
+      job: { id: "job-release-date", source_type: "dsp_link", completed_at: "2026-12-10T12:00:00.000Z" },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        { event_type: "evidence_reconciliation", status: "reconciled", payload: {
+          evidenceStatus: "verified",
+          evidenceClass: "RECONCILED",
+          identity: { releaseDate: "2026-12-01", fieldProvenance: { releaseDate: "apple_music" } },
+          conflicts: [],
+          reconciledFields: ["releaseDate"],
+          reconciledRecordingFields: [],
+          releaseContextFields: ["releaseDate"],
+          releaseContextDifferences: [],
+        } },
+      ],
+    });
+
+    expect(input?.evidence.releaseDateStatus).toBe("DETERMINED");
+    expect(input?.evidence.releaseContext).toBe("POST_RELEASE");
+    expect(buildReleaseDateStatus(input!).verdict).toBe("DETERMINED");
+    expect(buildReleaseDateStatus(input!).source).toContain("apple_music");
   });
 
   it("recovers top-level persisted vocal-arrangement analysis, including abstained sections and energy evidence", () => {
