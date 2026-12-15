@@ -248,10 +248,11 @@ async function openIssuedReport(tier) {
   try {
     const accountToken = await getAccountAccessToken();
     const reportPath = "/v1/audits/" + encodeURIComponent(record.id) + "/reports/" + tier;
+    const accountReportPath = "/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier;
     let response;
     if (accountToken) {
       const headers = { Authorization: "Bearer " + accountToken };
-      response = await fetch(reportPath, { method: "GET", headers, cache: "no-store" });
+      response = await fetch(record.accountOwned ? accountReportPath : reportPath, { method: "GET", headers, cache: "no-store" });
       // A browser-local history card may represent an audit that is already
       // account-owned. Try the session first; only an unowned legacy audit
       // needs its private key, and that key is used once to claim ownership.
@@ -262,7 +263,7 @@ async function openIssuedReport(tier) {
         }
         record = await claimAuditForAccount(record, accountToken, accessKey);
         activeReportRecord = record;
-        response = await fetch(reportPath, { method: "GET", headers, cache: "no-store" });
+        response = await fetch(accountReportPath, { method: "GET", headers, cache: "no-store" });
       }
     } else {
       if (record.accountOwned) throw new Error("Your account session has expired. Sign in again to open this report.");
@@ -619,7 +620,7 @@ async function syncAccountHistory({ throwOnError = false } = {}) {
     return false;
   }
 }
-window.addEventListener("reson8:accountchange", () => {
+window.addEventListener("reson8:accountchange", (event) => {
   void syncAccountHistory();
 });
 
