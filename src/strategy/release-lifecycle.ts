@@ -50,10 +50,44 @@ export function resolveMarketingLifecycle(input: {
   const reconciledFields = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields
     : [];
+  const releaseDate = text(evidence.releaseDate);
+  const releaseDateProvenance = record(evidence.fieldProvenance).releaseDate;
+  const releaseDateSource = text(evidence.releaseDateSource)
+    ?? (typeof releaseDateProvenance === "string" ? text(releaseDateProvenance)
+      : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
+  // Validate ISO calendar dates before using them as lifecycle evidence.
+  const isoCalendarDate = releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  const isoCalendarDateValid = !isoCalendarDate || (() => {
+    const year = Number(isoCalendarDate[1]);
+    const month = Number(isoCalendarDate[2]);
+    const day = Number(isoCalendarDate[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    return parsed.getUTCFullYear() === year
+      && parsed.getUTCMonth() === month - 1
+      && parsed.getUTCDate() === day;
+  })();
+  const releaseDateMs = releaseDate && isoCalendarDateValid
+    ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate)
+    : NaN;
+  const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
+  const releaseDateConflictRecords = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ];
+  const releaseDateConflict = releaseDateConflictRecords
+    .some(value => text(record(value).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate");
+  const historicalReleaseDateReconciled = Boolean(
+    releaseDateSource
+    && reconciledFields.includes("releaseDate")
+    && !releaseDateConflict
+    && Number.isFinite(releaseDateMs)
+    && Number.isFinite(reportDateMs)
+    && releaseDateMs < reportDateMs
+  );
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
     && matchedProviders.length > 0;
-  const postRelease = dspLinkSupplied;
+  const postRelease = dspLinkSupplied || historicalReleaseDateReconciled;
 
   if (!postRelease) {
     return {
@@ -61,7 +95,7 @@ export function resolveMarketingLifecycle(input: {
       identityConfidence: "NOT_APPLICABLE",
       dspLinkSupplied: false,
       matchedProviders: [],
-      nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. A reconciled historical date does not establish that a DSP link was supplied.",
+      nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. An unverified historical date alone does not establish a released track.",
     };
   }
 
@@ -72,6 +106,6 @@ export function resolveMarketingLifecycle(input: {
     matchedProviders,
     nextGate: isrcMatched
       ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
-      : "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.",
+      : historicalReleaseDateReconciled && !dspLinkSupplied\n        ? "A source-attributed historical release date was reconciled before this report; use the post-release strategy branch while confirming live DSP availability and the exact recording version."\n        : "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.",
   };
 }
