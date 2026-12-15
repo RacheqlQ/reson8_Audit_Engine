@@ -30,9 +30,9 @@ function platformFromUrl(value: string): string | null {
 }
 function consensusText(values: readonly (string | null)[]): string | null {
   if (!values.length || values.some(value => typeof value !== "string" || !value.trim())) return null;
-  const normalized = values.map(value => value!.trim().replace(/\\s+/g, " ").toLocaleLowerCase());
+  const normalized = values.map(value => value!.trim().replace(/\s+/g, " ").toLocaleLowerCase());
   if (new Set(normalized).size !== 1) return null;
-  return values[0]!.trim().replace(/\\s+/g, " ");
+  return values[0]!.trim().replace(/\s+/g, " ");
 }
 
 function consensusReleaseField(
