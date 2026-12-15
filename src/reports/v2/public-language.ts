@@ -24,14 +24,14 @@ export function sanitizePublicReportLine(value: string): string {
   if (/\b(?:Error|TypeError|RangeError|ReferenceError|SyntaxError):|\bat\s+[\w.$]+\s*\(|\b(?:stackFingerprint|stackFrames|errorName|errorCode|failureClass|failureKind|providerErrorCode|validationField|validationRule|retryable|completionTokenBudget|estimatedInputTokens)\b|\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*(?:_ERROR|_FAILED|_FAILURE|_INVALID(?:ATED)?|_VIOLATION|_UNAVAILABLE|_TRUNCATED|_ABORTED|_TIMEOUT|_EXCEPTION|_REJECTED|_CANCELLED|_CANCELED|_NOT_FOUND|_MISSING|_UNSUPPORTED|_CORRUPT|_CONFLICT|_DUPLICATE|_STALE|_EXPIRED|_LOCKED|_OVERFLOW|_LIMIT_EXCEEDED|_RETRY_EXHAUSTED|_EXCEEDED|_BLOCKED|_DENIED|_BREACHED|_RATE_LIMITED|_RATE_LIMIT)\b|\b(?:malformed_output|threshold_violation|completion_truncated|capacity_or_503|provider_unavailable|invalid_request_error|json_validate_failed|database unavailable)\b/i.test(line)) return "";
   if (!line || INTERNAL_LINE.test(line) || /\bconfidence.{0,30}\d/i.test(line) || /\bconfidence score\b/i.test(line)) return "";
 
-  if (/^playlist discovery not run:/i.test(line)) return "A playlist search was not attempted for this audit because no usable recording identifier or saved search result was available; no playlist target is asserted.";
+  if (/^playlist discovery not run:/i.test(line)) return "Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.";
   if (/^required environment variables?:/i.test(line)) return "";
   // Never expose credentials, private access material, internal database details,
   // or implementation/dependency diagnostics in reader-facing report copy.
   if (/\b(?:GROQ|GEMINI|SUPABASE|DATABASE|RENDER|AWS|NODE|REDIS|POSTGRES|PORT|APP|SERVICE|AUDIT|QUEUE|WORKER|DB)_[A-Z0-9_]+\b|\bsk-[A-Za-z0-9_-]{16,}\b|\bgsk_[A-Za-z0-9_-]{16,}\b|\bAIza[0-9A-Za-z_-]{30,}\b|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{20,}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/i.test(line)) return "";
   if (/\b[A-Z0-9]+_(?:API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|SECRET|PASSWORD)\b/i.test(line)) return "";
   if (/\b(?:api[_ -]?keys?|access[_ -]?tokens?|refresh[_ -]?tokens?|bearer\s+[a-z0-9._~+/-]+|passwords?|client[_ -]?secrets?|private[_ -]?keys?|connection strings?|authorization headers?|service[_ -]?role|process\.env|\.env(?:\b|$)|database schema|database host|database table|row.level security|storage bucket|internal endpoint)\b/i.test(line)) return "";
-  if (/^\s*(?:Sonic DNA analysis version|audio decoder version|decoder version|database host|database schema|database table|internal endpoint|service URL|package(?:\.json)?|installed packages?|dependency diagnostics?)\s*:/i.test(line) || /\b(?:supabase|groq|gemini(?:[- ]\w+)?|ffmpeg|audiobox|fastify|postgres(?:ql)?|redis|vitest|typescript|npm|node\.js|pdf-lib|pdfkit|zod|p-limit|undici|dotenv|tsx|esbuild|vite|rollup|tsup|pg|openai\/gpt[-\w./]+|node_modules|package-lock\.json)\b/i.test(line) && /\b(?:provider|model|dependency|package|version|endpoint|server|database|query|stack|configured|environment|runtime|request|response)\b/i.test(line)) return "";
+  if (/^\s*(?:Sonic DNA analysis version|audio decoder version|decoder version|database host|database schema|database table|internal endpoint|service URL|package(?:\.json)?|installed packages?|dependency diagnostics?)\s*:/i.test(line) || /\bpackage(?:\.json)?\s+dependencies\b/i.test(line) || /\b(?:supabase|groq|gemini(?:[- ]\w+)?|ffmpeg|audiobox|fastify|postgres(?:ql)?|redis|vitest|typescript|npm|node\.js|pdf-lib|pdfkit|zod|p-limit|undici|dotenv|tsx|esbuild|vite|rollup|tsup|pg|openai\/gpt[-\w./]+|node_modules|package-lock\.json)\b/i.test(line) && /\b(?:provider|model|dependency|package|version|endpoint|server|database|query|stack|configured|environment|runtime|request|response)\b/i.test(line)) return "";
   if (/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[^\s/]+\.(?:internal|onrender\.com|render\.com|supabase\.co))(?:[/:?#\s]|$)/i.test(line)) return "";
   if (/\b(?:postgres(?:ql)?:\/\/|redis:\/\/|mysql:\/\/|mongodb(?:\+srv)?:\/\/|Bearer\s+[A-Za-z0-9._~+/-]{12,})/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
@@ -122,12 +122,12 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\bPROVISIONAL\b/gi, "candidate")
     .replace(/\bconfidence\b/gi, "")
     .replace(/\buploaded-master\b/gi, "uploaded recording")
-    .replace(/\s*[·•]\s*/g, " · ")
+    .replace(/\s*•\s*/g, " - ").replace(/\s*·\s*/g, " · ")
     .replace(/\b(source|review|identity|release|the|a|an)\s+\1\b/gi, "$1")
     .replace(/\s{2,}/g, " ")
     .replace(/^(?:Not yet measured|Not measured):/i, "Not available:")
     .replace(/\s*·\s*(?:·\s*)+/g, " · ")
-    .replace(/^\s*[·,;:-]+\s*|\s*[·,;:-]+\s*$/g, "")
+    .replace(/^\s*[·,;:]+\s*|^\s*-\s+|\s*[·,;:]+\s*$|\s+-\s*$/g, "")
     .trim();
 
   if (!result || /^[·,;:-]+$/.test(result)) return "";
@@ -165,7 +165,7 @@ export function sanitizePublicReportText(value: string): string {
   return value.split(/\r?\n/).map(paragraph => {
     // Protect decimal points (tempo, percentages, frequencies and measurements)
     // before sentence splitting so values such as 41.4% remain intact.
-    const protectedParagraph = paragraph.replace(/(\d)\.(?=\d)/g, "$1\uE000");
+    const protectedParagraph = paragraph.replace(/(\d)\.(?=\d)/g, "$1\uE000").replace(/\bLast\.fm\b/gi, match => match.replace(".", "\uE000"));
     const sentences = protectedParagraph.match(/[^.!?]+[.!?]+(?:["')\]]*)|[^.!?]+$/g) ?? [protectedParagraph];
     return sanitizePublicReportLines(sentences.map(sentence => sentence.replace(/\uE000/g, ".").trim())).join(" ");
   }).filter(Boolean).join("\n");
