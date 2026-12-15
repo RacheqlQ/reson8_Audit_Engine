@@ -348,6 +348,14 @@ export function createSupabaseAuditStore(
               // expanded source context. An in-flight worker will detect the
               // post-claim source event at finalization and queue a second pass.
               if (existingStatus === "completed") {
+                const { error: retryEventError } = await admin.from("audit_events").insert({
+                  audit_job_id: existing.id,
+                  event_type: "audit_retry_requested",
+                  status: "queued",
+                  message: "Additional DSP links expanded a completed master audit; a fresh source-context pass was requested.",
+                  payload: { reason: "source_context_expanded" },
+                });
+                if (retryEventError) throw new Error("Unable to record the expanded master audit retry");
                 const { data: queued, error: queueError } = await admin.from("audit_jobs")
                   .update({
                     status: "queued", completed_at: null, started_at: null,
@@ -371,6 +379,14 @@ export function createSupabaseAuditStore(
                 if (currentError || !current) throw new Error("Unable to confirm the updated audit status");
                 existingStatus = String(current.status);
                 if (existingStatus === "completed") {
+                  const { error: retryEventError } = await admin.from("audit_events").insert({
+                    audit_job_id: existing.id,
+                    event_type: "audit_retry_requested",
+                    status: "queued",
+                    message: "DSP links were added while the master audit was processing; a fresh source-context pass was requested.",
+                    payload: { reason: "source_context_expanded" },
+                  });
+                  if (retryEventError) throw new Error("Unable to record the expanded master audit retry");
                   const { error: requeueError } = await admin.from("audit_jobs")
                     .update({
                       status: "queued", completed_at: null, started_at: null,
@@ -488,6 +504,14 @@ export function createSupabaseAuditStore(
                 }));
               }
               if (existingStatus === "completed") {
+                const { error: retryEventError } = await admin.from("audit_events").insert({
+                  audit_job_id: existing.id,
+                  event_type: "audit_retry_requested",
+                  status: "queued",
+                  message: "Additional DSP links expanded a completed catalog audit; a fresh source-context pass was requested.",
+                  payload: { reason: "source_context_expanded" },
+                });
+                if (retryEventError) throw new Error("Unable to record the expanded DSP audit retry");
                 const { data: queued, error: queueError } = await admin.from("audit_jobs")
                   .update({
                     status: "queued", completed_at: null, started_at: null,
@@ -509,6 +533,14 @@ export function createSupabaseAuditStore(
                 if (currentError || !current) throw new Error("Unable to confirm the updated DSP audit status");
                 existingStatus = String(current.status);
                 if (existingStatus === "completed") {
+                  const { error: retryEventError } = await admin.from("audit_events").insert({
+                    audit_job_id: existing.id,
+                    event_type: "audit_retry_requested",
+                    status: "queued",
+                    message: "DSP links were added while the catalog audit was processing; a fresh source-context pass was requested.",
+                    payload: { reason: "source_context_expanded" },
+                  });
+                  if (retryEventError) throw new Error("Unable to record the expanded DSP audit retry");
                   const { error: requeueError } = await admin.from("audit_jobs")
                     .update({
                       status: "queued", completed_at: null, started_at: null,
@@ -1193,6 +1225,14 @@ export function createSupabaseAuditStore(
         && Number.isFinite(claimTimestamp) && sourceContextUpdatedAt > claimTimestamp;
       if (!addedSourcesResult.data?.length && !metadataChangedAfterClaim) return;
 
+      const { error: retryEventError } = await admin.from("audit_events").insert({
+        audit_job_id: jobId,
+        event_type: "audit_retry_requested",
+        status: "queued",
+        message: "DSP links were added during processing; a fresh source-context pass was requested.",
+        payload: { reason: "source_context_expanded" },
+      });
+      if (retryEventError) throw new Error("Unable to record the source-context retry request");
       const { data: requeued, error: requeueError } = await admin.from("audit_jobs")
         .update({
           status: "queued", completed_at: null, started_at: null,
