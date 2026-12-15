@@ -36,7 +36,7 @@ export function resolveMarketingLifecycle(input: {
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
   // Release-date metadata can establish a historical release date, but it
   // must never masquerade as a supplied DSP link. The marketing branch is
-  // intentionally selected only by an actual link or trusted intake mode.
+  // also follows a source-attributed, reconciled release date that predates the report.
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
