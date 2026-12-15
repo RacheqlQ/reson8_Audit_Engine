@@ -1214,6 +1214,13 @@ export function getReadableAxisLabelPlacement(
  };
 }
 
+export function calculatePage8TransitionTableLayout(tableTitleY:number,rowCount:number):{rowStart:number;rowGap:number;fontSize:number;footerY:number}{
+ const rowGap=9;
+ const safeRows=Math.max(1,Math.min(10,Math.floor(rowCount)));
+ const rowStart=tableTitleY-22;
+ return {rowStart,rowGap,fontSize:5.2,footerY:rowStart-safeRows*rowGap-5};
+}
+
 export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;summaryLineGap:number;titleY:number;originY:number;chartTopY:number}{
  const summaryY=top-23;
  const summaryLineGap=8.2;
@@ -1222,7 +1229,7 @@ export function calculatePage8ContourLayout(top:number,summaryLineCount:number):
  // narrative line pushed the transition table into the footer. The narrative
  // still gets a clear 16pt baseline gap before its heading, and the contour
  // begins at a fixed, tested 20pt separation below that heading.
- const originY=top-300;
+ const originY=top-210;
  return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+151};
 }
 
@@ -1436,23 +1443,23 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
  page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["ENERGY CARRY",319]];
- headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
- const rows=model.transitions.transitions.slice(0,10),rowStart=tableTitleY-21;
+ headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-12,size:4.8,font:fonts.bold,color:C.muted}));
+ const tableLayout=calculatePage8TransitionTableLayout(tableTitleY,model.transitions.transitions.length);\n const rows=model.transitions.transitions.slice(0,10),rowStart=tableLayout.rowStart;
  rows.forEach((item,index)=>{
-  const y=rowStart-index*8;
-  if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:8,color:C.paper,opacity:.72});
+  const y=rowStart-index*tableLayout.rowGap;
+  if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:9,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" STRONG":retention<.75?" LOW":" MID");
   const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
   const values=[
    [marker+item.id,0],[item.fromLabel+" -> "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
    [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),260],[retentionLabel,319]
   ];
-  values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:4.5,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
+  values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:tableLayout.fontSize,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
  });
  const best=getTransitionContinuitySummaryIds(model.transitions);
  const endText=model.transitions.endRetention===null?"End energy carry-through not calculated":("End energy carry-through "+model.transitions.endRetention.toFixed(2)+" (last 20% / highest section mean).");
  const pathText=best.length?"Strongest energy-continuity transitions: "+best.join(", ")+".":"No transition met both provisional energy-continuity and end-of-track guide thresholds; no continuity path is shown.";
- const footerY=rowStart-Math.max(1,rows.length)*8-4;
+ const footerY=tableLayout.footerY;
  const footerLines=wrap(endText+" "+pathText,fonts.italic,4.7,width);
  const footerLineGap=6;
  footerLines.forEach((line,index)=>page.drawText(line,{x,y:footerY-index*footerLineGap,size:4.7,font:fonts.italic,color:C.muted}));
