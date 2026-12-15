@@ -873,16 +873,24 @@ export async function processAuditJob(
     );
 
     const identity = reconciliation.identity;
+    const reportIdentity: TrackIdentity = hasRecordingIdentityConflict(reconciliation)
+      ? {
+          ...identity,
+          genres: [],
+          fieldProvenance: { ...identity.fieldProvenance, genre: null },
+        }
+      : identity;
+    const reportReconciliation: MetadataReconciliation = { ...reconciliation, identity: reportIdentity };
     const evidence = {
-      ...(metadata ? catalogEvidence(metadata, identity) : { auditType: "MASTER-BASED AUDIT" }),
+      ...(metadata ? catalogEvidence(metadata, reportIdentity) : { auditType: "MASTER-BASED AUDIT" }),
       auditType: hasMaster && hasCatalog ? "COMBINED MASTER + DSP AUDIT" : hasCatalog ? "METADATA-BASED AUDIT" : "MASTER-BASED AUDIT",
       ...recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted),
-      ...identityEvidence(identity),
+      ...identityEvidence(reportIdentity),
       evidenceClass: reconciliation.status === "reconciled"
         ? "RECONCILED"
-        : identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
-      identity: identityEvidence(identity),
-      reconciliation: reconciliationEvidence(reconciliation),
+        : reportIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
+      identity: identityEvidence(reportIdentity),
+      reconciliation: reconciliationEvidence(reportReconciliation),
       genreClassification,
       metadataSourcesChecked: [
         ...catalogResults.map((result) => result.link.platform),
@@ -937,8 +945,10 @@ export async function processAuditJob(
       upc: conflictedFields.has("upc") ? null : sourceIdentity.upc,
       label: conflictedFields.has("label") ? null : sourceIdentity.label,
       releaseDate: conflictedFields.has("releaseDate") ? null : sourceIdentity.releaseDate,
+      genres: hasRecordingIdentityConflict(assessmentReconciliation) ? [] : sourceIdentity.genres,
       fieldProvenance: Object.freeze({
         ...sourceIdentity.fieldProvenance,
+        genre: hasRecordingIdentityConflict(assessmentReconciliation) ? null : sourceIdentity.fieldProvenance.genre,
         title: conflictedFields.has("title") ? null : sourceIdentity.fieldProvenance.title,
         artist: conflictedFields.has("artist") ? null : sourceIdentity.fieldProvenance.artist,
         album: conflictedFields.has("album") ? null : sourceIdentity.fieldProvenance.album,
