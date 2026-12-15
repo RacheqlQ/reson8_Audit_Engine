@@ -540,4 +540,32 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     sourceTitle: "Oxford University Press — Sixties British Pop, Outside In: Common Roots",
     sourceUrl: "https://academic.oup.com/book/58057/chapter-abstract/485235532"
   }
+
+  {
+    id: "nigeria-afro-soul",
+    matchTerms: ["afro soul", "afrosoul"],
+    territory: "Nigeria",
+    genreLane: "Nigerian Afro-soul",
+    context: "A 2024 University of Nigeria study describes Afro-soul as a Nigerian urban-music subgenre blending soul with Nigerian instrumentation, language and philosophy, and identifies Nigerian practitioners. Nigeria is therefore a primary cultural-research lead for an Afro-soul descriptor; this is not evidence of this recording's audience or demand.",
+    sourceTitle: "Okolie & Onwuegbuna — Evolving Trends in Radio Popularization of Nigerian Urban Music, Nsukka Journal of the Humanities (2024), p. 92",
+    sourceUrl: "https://www.njh.com.ng/admin/img/paper/NJH-32-1-2024-76-108.pdf"
+  },
+  {
+    id: "south-africa-afro-soul",
+    matchTerms: ["afro soul", "afrosoul"],
+    territory: "South Africa",
+    genreLane: "South African Afro-soul",
+    context: "The same University of Nigeria study explicitly identifies Simphiwe Dana as a South African Afro-soul singer. South Africa is a distinct cultural-research lead alongside Nigeria, not a claim of this recording's audience or demand.",
+    sourceTitle: "Okolie & Onwuegbuna — Evolving Trends in Radio Popularization of Nigerian Urban Music, Nsukka Journal of the Humanities (2024), p. 92",
+    sourceUrl: "https://www.njh.com.ng/admin/img/paper/NJH-32-1-2024-76-108.pdf"
+  },
+  {
+    id: "uk-west-african-afro-soul-diaspora",
+    matchTerms: ["afro soul", "afrosoul"],
+    territory: "United Kingdom",
+    genreLane: "West African diaspora / Afro-soul listening context",
+    context: "Research on Black British music and migration documents the influence of Nigerian and Ghanaian migration and West African cultural aesthetics on music and youth identities in Britain. Use the UK as a diaspora listening, curator and partner-research lead; the source does not establish Afro-soul-specific audience demand for this recording.",
+    sourceTitle: "Monique Charles — Black on Black Sounds: Music, Migration, and the ‘NU-K Blak’ Identity Formation in Early 21st Century Britain, IASPM Journal (2025)",
+    sourceUrl: "https://iaspmjournal.net/index.php/IASPM_Journal/article/download/1495/2101/11415"
+  },
 ] as const;
