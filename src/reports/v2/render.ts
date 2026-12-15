@@ -2142,10 +2142,24 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    if(sections.length>0&&(recognizedCount>0||humanReviewedCount>0)){
     const unclassifiedNote=unclassified?(unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
-     answer="Human-reviewed ending: Final Chorus → Outro. Human listening review confirms these terminal roles. "+(unclassifiedNote?unclassifiedNote+". ":"")+"Confirm remaining section roles by listening.";
+     // Keep all key findings in one sentence. completeCardCopy selects a
+     // single sentence for compact cards; separate sentences silently dropped
+     // the measured abstention count from the reader-facing summary.
+     answer=[
+      "Human-reviewed ending: Final Chorus → Outro",
+      "human listening review confirms these terminal roles",
+      unclassifiedNote,
+      "confirm remaining section roles by listening"
+     ].filter(Boolean).join("; ")+".";
+
     }else{
      const named=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).map(section=>String(section.label));
-     answer="Normalized macro arrangement: "+named.join(", ")+". "+(unclassifiedNote?unclassifiedNote+". ":"")+"Section labels remain provisional; confirm by human listening review.";
+     answer=[
+      "Normalized macro arrangement: "+named.join(", "),
+      unclassifiedNote,
+      "section labels remain provisional; confirm by human listening review"
+     ].filter(Boolean).join("; ")+".";
+
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
 
