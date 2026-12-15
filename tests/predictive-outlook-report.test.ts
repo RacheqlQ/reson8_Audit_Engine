@@ -63,15 +63,21 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toBe(stale[1].value);
   });
 
-  it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
+  it("renders six clearly labelled research-coverage regions when no track-specific cultural fit or telemetry is supported", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], genre: "", primaryGenre: "", languages: [] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals).toEqual([]);
-    expect(blocks[0]?.value).toMatch(/no territory-specific fit|no market observations/i);
+    const coverage = blocks[0]?.marketVisuals ?? [];
+    expect(coverage).toHaveLength(6);
+    expect(coverage.every(item => item.kind === "RESEARCH_COVERAGE" && item.status === "RESEARCH_COVERAGE_ONLY")).toBe(true);
+    expect(coverage.map(item => item.territory)).toEqual(expect.arrayContaining([
+      "North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
+    ]));
+    expect(blocks[0]?.value).toMatch(/research coverage only/i);
+    expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
 
