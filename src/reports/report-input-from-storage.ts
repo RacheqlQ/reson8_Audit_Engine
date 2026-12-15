@@ -82,6 +82,7 @@ export function buildStoredAuditReportInput(input: {
     catalogEventsByKey.set([provider, catalogId, lookupType, sourceUrl].join("|"), source);
   }
   const catalogEventRecords = [...catalogEventsByKey.values()];
+  const isrcOutcomeEvents = catalogEventRecords.filter((source) => string(source.lookupType).toLowerCase() === "isrc");
   const metadataRecordEvents = catalogEventRecords.filter((source) => {
     const platform = string(source.platform) || string(source.provider);
     const fields = record(source.fields);
@@ -132,7 +133,6 @@ export function buildStoredAuditReportInput(input: {
     identity.fieldProvenance = provenance;
   }
   const metadataSourceProviders = new Set(metadataSources.map((source) => string(source.platform)));
-  const isrcOutcomeEvents = catalogEventRecords.filter((source) => string(source.lookupType).toLowerCase() === "isrc");
   const submittedCatalogUrls = new Set([...submittedLinks, string(job.catalog_url)].filter(Boolean));
   const catalogSourceEvents = [
     ...catalogEventRecords.filter((source) => {
