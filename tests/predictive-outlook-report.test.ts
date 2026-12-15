@@ -152,6 +152,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(territories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
     expect(territories.some(item => /South Korea/i.test(item))).toBe(false);
     expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: language \+ artist identity supplied: yoruba/i);
+    expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /language \+ artist identity supplied: yoruba/i.test(item))).toBe(true);
   });
 
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
