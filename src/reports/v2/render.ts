@@ -3113,7 +3113,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   {title:"Predictive A&R & Regional Micro-Trend Outlook",kind:"predictive-outlook",blocks:buildPredictiveOutlookBlocks(input)},
   {title:"Strengths, risks and actions",blocks:buildSwotSmartSections(input).map(section=>({
    label:section.label,
-   value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join("\n\n")||"No evidence-supported item is available."
+   value:section.items.map((item,index)=>(section.label==="STRENGTHS"?"S":section.label==="WEAKNESSES"?"W":section.label==="OPPORTUNITIES"?"O":"T")+(index+1)+" — "+item).join(" ||| ")||"No evidence-supported item is available."
   })),lines:[buildSwotSmartLines(input).find(line=>line.startsWith("NEXT ACTIONS:"))??"NEXT ACTIONS: Complete identity, listening and rights review before external outreach."]},
   {title:"Release and promotion plan",blocks:[],lines:[
    buildReleaseFramingLine(input),
@@ -4217,7 +4217,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const sections=spec.blocks.slice(0,4),width=(W-2*M-12)/2;
    if(sections.length!==4)throw new Error("The reviewer-facing SWOT page requires four distinct categories.");
    const compactOptions={compact:true,bodyFontSize:5.35,bodyLineHeight:6.25,bodyGap:1.1};
-   const bodies=sections.map(block=>block.value.split("\n\n").filter(Boolean));
+   const bodies=sections.map(block=>block.value.split(/\s*\|\|\|\s*/g).filter(Boolean));
    const heights=sections.map((block,index)=>cardHeightFor(width,bodies[index]!,fonts,compactOptions));
    const actionBody=(spec.lines??[]).filter(Boolean);
    const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,{compact:true,bodyFontSize:5.6,bodyLineHeight:6.5,bodyGap:1.2});
