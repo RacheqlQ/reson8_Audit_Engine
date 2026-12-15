@@ -71,7 +71,7 @@ describe("stored audit report input recovery", () => {
     expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: "musicbrainz", releaseDate: "tidal" });
     expect(input?.evidence.reconciliation).toMatchObject({ status: "reconciled", reconciledRecordingFields: ["artist", "title"], releaseContextFields: ["album"] });
     expect(input?.evidence.catalogSources).toEqual([expect.objectContaining({ platform: "tidal", catalogId: "1781812", status: "recognized" })]);
-    expect(input?.evidence.metadataSources.filter((source: Record<string, unknown>) => source.platform === "tidal")).toHaveLength(1);
+    expect((input?.evidence.metadataSources as Array<Record<string, unknown>>).filter((source) => source.platform === "tidal")).toHaveLength(1);
     expect(buildIdentityReconciliationRows(input!).find(row => row.field === "Recording code")).toMatchObject({ value: "USSM19902992", status: "Source-returned", source: "MusicBrainz" });
     expect(input?.marketPlacement).toMatchObject({
       version: "market-placement-v1",
