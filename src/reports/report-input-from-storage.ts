@@ -198,6 +198,15 @@ export function buildStoredAuditReportInput(input: {
             : "The catalogue source could not verify the supplied ISRC.",
       };
     });
+  if (!isrcLookupSources.length && string(identity.isrc) && string(fieldProvenance.isrc)
+    && string(fieldProvenance.isrc).toLowerCase() !== "spotify") {
+    isrcLookupSources.push({
+      platform: string(fieldProvenance.isrc),
+      lookupType: "isrc",
+      status: "recorded",
+      reason: "The historical report retains this ISRC source attribution, but its original provider lookup outcome was not retained.",
+    });
+  }
   const catalogSourcesByKey = new Map<string, JsonRecord>();
   for (const source of catalogSourceEvents) {
     const platform = string(source.platform) || string(source.provider);
