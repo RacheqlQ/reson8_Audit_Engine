@@ -670,7 +670,7 @@ describe("Phillo evidence guardrails", () => {
       ...baseAssessment,
       executiveSummary: "The track Human Nature shows fully reconciled metadata across Tidal, Apple Music and ID3.",
       executionPlan: {
-        days30: "Confirm the 1982 release date (30 Nov 1982) and the fact that the track is RECONCILED from multiple independent sources.",
+        days30: "Create a concise briefing that outlines the song’s provenance, confirmed release date (30 Nov 1982), and the fact that the track is RECONCILED from multiple independent sources.",
       },
     };
     const result = sanitizeAssessmentForEvidence(assessment, {}, {
