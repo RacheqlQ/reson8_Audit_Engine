@@ -2687,7 +2687,15 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
 export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
  const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
- if(checked)return "";
+ const outcomes=arr(evidence.catalogSources).map(value=>rec(value))
+  .filter(source=>/music\s*brainz/i.test(str(source.platform,"")||str(source.provider,"")));
+ const outcome=outcomes[outcomes.length-1];
+ if(outcome&&/^(?:unavailable|failed|error)$/i.test(str(outcome.status,""))){
+  const reason=str(outcome.reason,"The provider did not return a recording match.");
+  return "MusicBrainz lookup was attempted but did not return a recording match. "+safeProviderReason(reason);
+ }
+ if(outcome&&/^(?:recognized|matched|cross_checked)$/i.test(str(outcome.status,"")))return "";
+ if(checked)return "MusicBrainz lookup was attempted, but no recording match was returned for the supplied identifier.";
  const isrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
  const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc);
  return validIsrc
