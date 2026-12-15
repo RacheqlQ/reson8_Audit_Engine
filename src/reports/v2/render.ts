@@ -118,12 +118,12 @@ export function normalizePdfText(value:string):string {
 }
 export function normalizePublicPdfText(value:string):string {
  const repaired=value
-  .replace(/\\bg\\.\\s*(?=Vocal presence\\b)/gi,"")
-  .replace(/1\\.33\\?\\s*kHz/gi,"1.33 kHz")
-  .replace(/\\bNov\\?\\s*(?=\\d)/gi,"Nov ")
-  .replace(/\\bsupported\\.5\\b,?/gi,"supported,")
-  .replace(/([A-Za-z])\\?([A-Za-z])/g,"$1-$2")
-  .replace(/\\?(?=\\s+[A-Z])/g,".");
+  .replace(/\bg\.\s*(?=Vocal presence\b)/gi,"")
+  .replace(/1\.33\?\s*kHz/gi,"1.33 kHz")
+  .replace(/\bNov\?\s*(?=\d)/gi,"Nov ")
+  .replace(/\bsupported\.5\b,?/gi,"supported,")
+  .replace(/([A-Za-z])\?([A-Za-z])/g,"$1-$2")
+  .replace(/\?(?=\s+[A-Z])/g,".");
  return normalizePdfText(sanitizePublicReportText(repaired));
 }
 function drawPublicText(page:PDFPage,value:string,options:Parameters<PDFPage["drawText"]>[1]):void {
@@ -623,7 +623,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/\b\d+(?:\.\d+)?\s*BPM\s+(?:candidate tempo|candidate)\b/gi,bpm);
  }
  if(key!=="Not measured"&&key!=="Key pending"){
-  const keyPattern=/\b(?:possible|provisional)\\s+([A-G](?:#|b)?\\s+(?:major|minor))(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?/gi;
+  const keyPattern=/\b(?:possible|provisional)\s+([A-G](?:#|b)?\s+(?:major|minor))(?:\s+tonal cent(?:er|re))?(?:\s*\(\d+% window agreement\))?/gi;
   result=result.replace(keyPattern,"Key reading: "+key);
  }
  // Assessment prose can carry a candidate key even when the normalized key label is unavailable.
@@ -657,7 +657,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
    const end=noKeyEnd+"No single key is assigned".length;
    result=result.slice(0,leadStart)+(selected?"Selected provisional key: "+selected+"; no confirmation is claimed.":"Key pending; no single key is assigned.")+result.slice(end);
   }
-  result=result.replace(/close alternative:\\s*[A-G](?:#|b)?\\s+(?:major|minor)\\.?/gi,"");
+  result=result.replace(/close alternative:\s*[A-G](?:#|b)?\s+(?:major|minor)\.?/gi,"");
  }
  if(/^(?:Possible|Provisional):/i.test(key)){
   const keyName=key.replace(/^(?:Possible|Provisional):\s*/i,"").trim();
