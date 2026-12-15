@@ -683,15 +683,17 @@ function sections(i:AuditReportInput):Section[]{
   ? playlistDiscovery.candidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))) : [];
  const playlistOutcomes=Array.isArray(playlistDiscovery.outcomes)
   ? playlistDiscovery.outcomes.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))) : [];
- const playlistOutcomeStatusLines=playlistOutcomes.flatMap((outcome)=>{
-  const key=text(outcome.provider),provider=key==="spotify"?"Spotify":key==="apple_music"?"Apple Music":key;
-  const status=text(outcome.status),rawReason=text(outcome.reason)||"No provider reason was supplied.";
-  const reason=sanitizePublicReportLine(rawReason)||"A music-platform search could not be completed.";
-  if(status==="unavailable"||status==="not_configured")return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
-  if(status==="partial")return [provider+" playlist search partially available: "+reason];
-  return [];
- });
- const playlistMoodTags=Array.isArray(playlistDiscovery.moodTagsUsed)?playlistDiscovery.moodTagsUsed.map(text).filter(Boolean):[];
+ const playlistOutcomeStatusLines=playlistOutcomes.length
+   ?playlistOutcomes.flatMap((outcome)=>{
+    const key=text(outcome.provider),provider=key==="spotify"?"Spotify":key==="apple_music"?"Apple Music":key;
+    const status=text(outcome.status),rawReason=text(outcome.reason)||"No provider reason was supplied.";
+    const reason=sanitizePublicReportLine(rawReason)||"A music-platform search could not be completed.";
+    if(status==="unavailable"||status==="not_configured")return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
+    if(status==="partial")return [provider+" playlist search partially available: "+reason];
+    return [];
+   })
+   :playlistCandidates.length?[]:["Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."];
+  const playlistMoodTags=Array.isArray(playlistDiscovery.moodTagsUsed)?playlistDiscovery.moodTagsUsed.map(text).filter(Boolean):[];
  const acousticProfile=s?.acousticFeatureProfile&&typeof s.acousticFeatureProfile==="object"?s.acousticFeatureProfile as Record<string,unknown>:{};
  const audioGenre=s?.audioGenreInference&&typeof s.audioGenreInference==="object"?s.audioGenreInference as Record<string,unknown>:{};
  const audioGenreCandidates=Array.isArray(audioGenre.candidates)?audioGenre.candidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
