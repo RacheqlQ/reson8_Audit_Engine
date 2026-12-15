@@ -2442,6 +2442,8 @@ function plainAandRNowCopy(value:string):string {
   .replace(/\bpre-release campaign\b/gi,"launch campaign")
   .replace(/\bsource-attributed\b/gi,"listed by the distributor or music platform")
   .replace(/\bmatched records?\b/gi,"records listed by the music platform")
+  .replace(/\bmatched source\b/gi,"distributor details")
+  .replace(/\bmatched\b/gi,"listed")
   .replace(/\bsource information\b/gi,"source details")
   .replace(/\bdetails to confirm\b/gi,"next steps")
   .replace(/\bdependency\b/gi,"required step")
