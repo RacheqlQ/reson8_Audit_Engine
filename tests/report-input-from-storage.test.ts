@@ -45,6 +45,7 @@ describe("stored audit report input recovery", () => {
         { event_type: "catalog_ingestion", status: "partial", payload: { platform: "musicbrainz", catalogId: "mb-recording-1", canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USSM19902992", fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" }, raw: { recordings: [] } } },
         { event_type: "catalog_ingestion", status: "unavailable", payload: { platform: "spotify", provider: "spotify", lookupType: "isrc" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
+        { event_type: "ar_external_research_memory", status: "available", payload: { result: { items: [{ title: "Artist biography", sourceName: "Wikipedia", sourceQuality: "secondary", sourceUrl: "https://en.wikipedia.org/wiki/Example_Artist" }] } } },
         { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:00:00.000Z", payload: { tier: "sample" } },
       ],
     });
@@ -78,6 +79,9 @@ describe("stored audit report input recovery", () => {
     expect((input?.evidence.metadataSources as Array<Record<string, unknown>>).filter((source) => source.platform === "tidal")).toHaveLength(1);
     expect(input?.marketPlacement.isrcCoverage).toMatchObject({ status: "RESOLVED", resolvedVia: "dsp_metadata", matchedPlatforms: ["tidal"] });
     expect(input?.evidence.metadataSourcesChecked).not.toContain("spotify");
+    expect(input?.evidence.externalResearch).toMatchObject({
+      items: [expect.objectContaining({ sourceName: "Wikipedia", sourceQuality: "secondary" })],
+    });
     expect(buildIdentityReconciliationRows(input!).find(row => row.field === "Recording code")).toMatchObject({ value: "USSM19902992", status: "Source-returned", source: "TIDAL" });
     expect(input?.marketPlacement).toMatchObject({
       version: "market-placement-v1",
