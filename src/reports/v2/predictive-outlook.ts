@@ -569,7 +569,15 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   // A missing cultural match must not produce an empty atlas. These six broad
   // regions are a research-coverage layer only, never a claim about this song,
   // its audience, demand or commercial opportunity.
-  const researchCoverage: RegionalMarketVisual[] = mapReferences.length || hasObservedMarketActivity ? [] : researchCoverageVisuals();
+  const coverageTargets = ["North America", "United States", "United Kingdom"];
+  const representedTerritories = new Set([
+    ...mapReferences.map(reference => reference.territory),
+    ...result.marketMomentum.map(item => item.territory),
+  ]);
+  const broadCoverage = researchCoverageVisuals();
+  const researchCoverage: RegionalMarketVisual[] = mapReferences.length || hasObservedMarketActivity
+    ? broadCoverage.filter(item => coverageTargets.includes(item.territory) && !representedTerritories.has(item.territory))
+    : broadCoverage;
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -598,7 +606,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     ...researchCoverage,
   ];
   const mapDisclosure = researchCoverage.length
-    ? "Six broad regions are shown for research coverage only. No song-specific regional match or market performance is inferred."
+    ? "The atlas includes broad research-coverage markers. North America, the United States and the United Kingdom are distinguished geographically; coverage markers are not claims of track-specific cultural fit or proven audience activity."
     : hasObservedMarketActivity
       ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
       : "Highlighted territories are source-backed proposed research leads only. The corresponding A&R regional-test notes identify whether each fit is supported by supplied genre, language and/or artist-profile details. They are not audience locations, demand rankings or observed activity.";
