@@ -1102,6 +1102,21 @@ export async function processAuditJob(
         })
         .map((tag) => [tag.toLowerCase(), tag] as const),
     ).values()].slice(0, 12);
+    const releaseDateConflict = [
+      ...assessmentReconciliation.conflicts,
+      ...assessmentReconciliation.releaseContextDifferences,
+    ].some((item) => item.field === "releaseDate");
+    const assessmentReleaseDate = assessmentIdentity.releaseDate;
+    const releaseDateDetermined = Boolean(
+      assessmentReleaseDate
+      && assessmentIdentity.fieldProvenance.releaseDate
+      && assessmentReconciliation.reconciledFields.includes("releaseDate")
+      && !releaseDateConflict,
+    );
+    const releaseDateTimestamp = assessmentReleaseDate ? Date.parse(assessmentReleaseDate) : Number.NaN;
+    const assessmentReleaseContext = releaseDateDetermined && Number.isFinite(releaseDateTimestamp)
+      ? (releaseDateTimestamp < Date.now() ? "POST_RELEASE" : "PRE_RELEASE")
+      : "NOT_DETERMINED";
     const assessmentEvidence = {
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
       ...assessmentRecognition,
@@ -1111,6 +1126,8 @@ export async function processAuditJob(
         ? "RECONCILED"
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(assessmentIdentity),
+      releaseDateStatus: releaseDateDetermined ? "DETERMINED" : "NOT_DETERMINED",
+      releaseContext: assessmentReleaseContext,
       reconciliation: assessmentReconciliationEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       genreClassification,
