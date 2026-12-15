@@ -1625,7 +1625,7 @@ export function projectAtlasCoordinate(longitude: number, latitude: number): [nu
  const x=Math.cos(lat)*Math.sin(delta),y=Math.sin(lat),visible=Math.cos(lat)*Math.cos(delta);
  if(visible < -0.015)return [Number.NaN,Number.NaN];
  // The x scale compensates for the wide PDF panel so the rendered globe remains circular.
- return [.5+x*PAGE4_REGIONAL_MAP_HEIGHT/(2*PAGE4_REGIONAL_MAP_HEIGHT),.5-y/2];
+ return [.5+x/2,.5-y/2];
 }
 function addPdfUriLink(doc:PDFDocument,page:PDFPage,rect:{x:number;y:number;width:number;height:number},url:string):void{
  if (!/^https?:\/\//i.test(url)) return;
@@ -1725,9 +1725,9 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  const proposed=mapped.filter(entry=>entry.item.kind==="PREDICTED_CULTURAL_FIT");
  if(proposed.length>1){
   const root=proposed[0]!;
-  proposed.slice(1).forEach((entry,index)=>drawCulturalArc(page,root.point,entry.point,mapX,mapY,mapW,mapH,index));
+  proposed.slice(1).forEach((entry,index)=>drawCulturalArc(page,root.point,entry.point,globeX,globeY,globeSize,globeSize,index));
   if(proposed.length>2)proposed.slice(1,-1).forEach((entry,index)=>{
-   if(index%2===0)drawCulturalArc(page,entry.point,proposed[index+2]!.point,mapX,mapY,mapW,mapH,index+1);
+   if(index%2===0)drawCulturalArc(page,entry.point,proposed[index+2]!.point,globeX,globeY,globeSize,globeSize,index+1);
   });
  }
  // Place labels with collision checks; compact fallbacks preserve clean typography at print size.
