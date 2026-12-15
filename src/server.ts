@@ -590,21 +590,9 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       // happen before any audit row or storage object is created.
       const validatedUpload = validateAudioUpload({ filename, mimeType: contentType, sizeBytes: bytes.length });
       validateAudioSignature(bytes, validatedUpload.mimeType);
-      if (ownerId && store.findOwnedMasterStatus) {
-        const digest = await sha256(bytes);
-        const existingStatus = await store.findOwnedMasterStatus(ownerId, digest);
-        // Active audits short-circuit. Failed audits continue into the atomic
-        // retry path; completed audits continue into the existing reuse path so
-        // createAuditJob can issue a fresh report access token.
-        if (existingStatus === "queued" || existingStatus === "processing") {
-          return reply.code(409).header("cache-control", "no-store").send({
-            error: "DUPLICATE_AUDIT_EXISTS",
-            message: "This exact audio master already has an audit in your account. Open Audit History to view or continue it.",
-            historyUrl: "/audit-history",
-            status: existingStatus,
-          });
-        }
-      }
+      // Let createAuditJob resolve duplicate masters through the established
+      // idempotent reuse/retry path. Rejecting active duplicates here strands
+      // users with an existing job instead of reconnecting them to it.
       await validateAudioDuration(bytes, validatedUpload.mimeType);
 
       let catalogUrls: string[] | undefined;
