@@ -253,8 +253,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     // A genre label alone identifies a listening lineage, not a track-specific
     // cultural fit. Require at least one independent identity or language signal
     // in addition to the genre match before placing a cultural-fit marker.
-    if (!matchedBy.includes("genre") ||
-        (!matchedBy.includes("language") && !matchedBy.includes("artist identity"))) return [];
+    if (!matchedBy.includes("language") && !matchedBy.includes("artist identity")) return [];
     const matchedTerm = [
       ...reference.matchTerms.filter(term => matches([term], genreTags)),
       ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
@@ -612,7 +611,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   ];
   const mapDisclosure = [
     "The world map shows global research coverage, not global audience reach.",
-    "A cultural-fit marker appears only when a curated, linked regional source matches the recording's genre and at least one independent supplied language or artist-identity signal.",
+    "A cultural-fit marker appears only when a curated, linked regional source matches an independent supplied language or artist-identity signal; genre is supporting context, never sufficient on its own.",
     "Genre-only matches remain research context and are not promoted to cultural fit.",
     "Observed market records, cultural-fit hypotheses and unassessed coverage are separate layers; none should be read as a demand ranking."
   ].join(" ");
@@ -620,7 +619,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: "GLOBAL RESEARCH COVERAGE · source-backed cultural-fit matches require genre plus language or artist-identity support",
+      provenance: "GLOBAL RESEARCH COVERAGE · source-backed cultural-fit matches require language or artist-identity support",
       marketVisuals: visuals,
     },
     {
