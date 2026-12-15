@@ -2875,7 +2875,7 @@ describe("cover lifecycle and identity consistency", () => {
     } as any;
     const summary = reportV2Render.buildExecutiveSummary(input);
     expect(summary).toContain("Release context: post-release.");
-    expect(summary).toMatch(/release date is pending independent source review/i);
+    expect(summary).toMatch(/confirm the recording version and release date against the distributor/i);
     expect(summary).not.toMatch(/fully reconciled|confirmed release date/i);
   });
 });
