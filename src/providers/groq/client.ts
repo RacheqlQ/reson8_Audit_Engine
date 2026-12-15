@@ -747,7 +747,8 @@ function compactNarrativeContext(value: unknown, field = ""): unknown {
     const preserveLongValue = /^(claim|value|normalizedValue|source|provider|sourceName|sourceQuality|sourceUrl|url|canonicalUrl|retrievedAt|artist|title|isrc)$/i.test(field);
     // Keep enough of each attributed research excerpt for strategic reasoning;
     // the prior generic 32-character compactor made web research effectively unusable.
-    const limit = /^summary$/i.test(field) ? 220
+    const limit = /^(?:sourceUrl|url|canonicalUrl|retrievedAt|publishedAt|releaseDate)$/i.test(field) ? Number.MAX_SAFE_INTEGER
+      : /^summary$/i.test(field) ? 220
       : preserveLongValue ? 160
       : /^(description|commentary|notes|detail|reason|rawPayload)$/i.test(field) ? 24 : 32;
     return value.length > limit ? value.slice(0, limit) + "…" : value;
@@ -882,7 +883,8 @@ function compactPromptValue(value: unknown, depth = 0, fieldName = ""): unknown 
 
 function compactEvidenceScoreValue(value: unknown, depth = 0, stringLimit = 112, arrayLimit = 4, fieldName = ""): unknown {
   const descriptiveField = /^(detail|rawPayload|description|reason|notes|commentary|warning|warnings)$/i.test(fieldName);
-  const maxStringLength = fieldName === "summary" ? Math.max(stringLimit, 220)
+  const maxStringLength = /^(?:sourceUrl|url|canonicalUrl|retrievedAt|publishedAt|releaseDate)$/i.test(fieldName) ? Number.MAX_SAFE_INTEGER
+    : fieldName === "summary" ? Math.max(stringLimit, 220)
     : fieldName === "limitations" ? 72 : descriptiveField ? Math.min(stringLimit, 32) : stringLimit;
   if (value === null || typeof value !== "object") {
     return typeof value === "string" && value.length > maxStringLength ? value.slice(0, maxStringLength) + "…" : value;
