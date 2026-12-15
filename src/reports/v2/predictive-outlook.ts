@@ -180,38 +180,67 @@ function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
   return "RELEASE MATURITY: CATALOGUE WINDOW — " + days + " days since the supplied release date. Assess current catalogue activity separately from launch-week performance.";
 }
 
-function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown) {
+function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, assessment?: unknown) {
   if (record(evidence).fixture === true) return [];
   const dna = record(sonicDna);
+  const evidenceRecord = record(evidence);
+  const assessmentRecord = record(assessment);
   const normalize = (value: unknown) => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
-  // Genre is the sole cultural-fit selector. A reconciled source genre wins;
-  // otherwise use the explicit primary genre and structured genre fields.
-  // Language, artist identity, geography and waveform features never create
-  // cultural-fit markers on their own.
-  const evidenceGenre = clean(record(evidence).genre);
+  const evidenceGenre = clean(evidenceRecord.genre);
   const classifiedGenre = clean(record(dna.genreClassification).primaryGenre);
   const genreTags = evidenceGenre
     ? explicitTags(evidenceGenre)
     : classifiedGenre
       ? explicitTags(classifiedGenre)
       : explicitTags(dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres);
+  const languageTags = explicitTags(
+    dna.languages,
+    dna.lyricLanguage,
+    dna.language,
+    evidenceRecord.languages,
+    evidenceRecord.lyricLanguage,
+  );
+  // Only explicit artist-profile fields are considered. Artist display names
+  // are deliberately excluded: a name is not reliable evidence of heritage.
+  const artistContext = record(evidenceRecord.artistDevelopmentContext
+    ?? evidenceRecord.artistProfile
+    ?? assessmentRecord.artistDevelopmentContext
+    ?? assessmentRecord.artistProfile);
+  const artistMarket = record(evidenceRecord.artistMarketContext
+    ?? assessmentRecord.artistMarketPositioning);
+  const artistIdentityTags = explicitTags(
+    artistContext.nationality, artistContext.nationalities,
+    artistContext.countryOfOrigin, artistContext.originCountry, artistContext.homeCountry,
+    artistContext.artistOrigin, artistContext.culturalBackground, artistContext.heritage,
+    artistContext.diaspora, artistContext.artistIdentity,
+    artistMarket.nationality, artistMarket.countryOfOrigin, artistMarket.originCountry,
+    artistMarket.culturalBackground, artistMarket.heritage, artistMarket.diaspora,
+    evidenceRecord.artistNationality, evidenceRecord.artistOrigin,
+    evidenceRecord.artistCulturalBackground, evidenceRecord.artistHeritage,
+  );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
     return tags.some(tag => tag === normalized || tag.split(" ").includes(normalized));
   });
   return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
-    if (!matches(reference.matchTerms, genreTags)) return [];
-    const matchedTerm = reference.matchTerms.find(term => matches([term], genreTags));
-    // Cultural-fit hypotheses are territory-level; city-level cultural
-    // resonance is too ambiguous to infer from a genre label.
+    const matchedBy: string[] = [];
+    if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
+    if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
+    if (reference.artistMatchTerms?.length && matches(reference.artistMatchTerms, artistIdentityTags)) matchedBy.push("artist identity");
+    if (!matchedBy.length) return [];
+    const matchedTerm = [
+      ...reference.matchTerms.filter(term => matches([term], genreTags)),
+      ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
+      ...(reference.artistMatchTerms ?? []).filter(term => matches([term], artistIdentityTags)),
+    ][0];
     return [{
       ...reference,
       city: undefined,
       cityPoint: undefined,
-      matchBasis: "Recording genre supplied: " + matchedTerm,
+      matchBasis: matchedBy.join(" + ") + " supplied: " + matchedTerm,
     }];
   });
 }
@@ -223,9 +252,9 @@ function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown): st
   );
 }
 
-function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, context: { evidence: unknown; generatedAt: string; sonicDna: unknown }): string {
+function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, context: { evidence: unknown; generatedAt: string; sonicDna: unknown; assessment?: unknown }): string {
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
-  const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence);
+  const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   if (!result.marketMomentum.length) {
     const fallbackLines = [
       "MARKET MOMENTUM: UNSCORED. No attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established.",
@@ -439,7 +468,7 @@ function recommendationsBlock(
     lines.push("REGIONAL TEST — " + reference.territory + " / " + reference.genreLane + ": seek local listener / curator review; validate language, lyrical and cultural context, scene fit and campaign access before activation. Proposed research context only, not observed demand. Source: " + reference.sourceTitle + ".");
   }
   if (!culturalReferences.length) {
-    lines.push("REGIONAL TESTING: No territory-specific fit is supported by the supplied identity and language context. Select a test market only after artist-approved identity, local scene research, distribution access and a measurable baseline are available.");
+    lines.push("REGIONAL TESTING: No territory-specific fit is supported by the supplied genre, language or artist-profile context. Select a test market only after artist-approved identity, local scene research, distribution access and a measurable baseline are available.");
   }
 
   lines.push((careerStage || artistGoals.length || repertoire.length)
