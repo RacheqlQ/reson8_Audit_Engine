@@ -3008,11 +3008,11 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
  const providerNames=arr(e.providerResponses).map(value=>{const item=rec(value);const raw=typeof value==="string"?value.replace(/:\s*(?:recognized|partial|unavailable|failed).*$/i,""):item.platform??item.provider??item.source??item.name;return sourceName(raw);}).filter(Boolean);
  const catalogSources=arr(e.catalogSources).map(value=>rec(value));
  const recognizedSources=catalogSources.filter(item=>item.status==="recognized").map(item=>sourceName(item.platform??item.provider??item.source)).filter(Boolean);
- const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No provider response was recorded.";
+ const providers=[...new Set([...providerNames,...recognizedSources])].join(", ")||"No catalogue match was supplied for this audit.";
  const recognizedCount=catalogSources.filter(item=>item.status==="recognized").length;
  const platformCoverage=sanitizePublicReportLine(str(e.platformCoverage,""));
- const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated.":"No provider coverage result was recorded.");
- const coverageDetail=(recognizedSources.length?"Recognized: "+recognizedSources.join(", ")+". ":"Recognized: no music-platform record was returned. ")+ "Unchecked / pending: other platforms were not enumerated in this audit.";
+ const coverage=platformCoverage|| (recognizedCount>0?recognizedCount+" provider record(s) recognized; total platform coverage was not enumerated." :"Platform coverage was not assessed for this audit.");
+ const coverageDetail=(recognizedSources.length?"Catalogue matches: "+recognizedSources.join(", ")+". ":"No catalogue matches were supplied for this audit. ")+ "Availability on other platforms was not assessed.";
  const musicBrainzNote=buildMusicBrainzLookupNote(input);
  const identityDifferences=buildIdentityReconciliationRows(input)
   .filter(row=>["Conflict","Release variant"].includes(row.status))
@@ -3022,8 +3022,8 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   : "No explicit identity or release-variant conflicts were returned in the checked fields; verify remaining release details with the distributor.";
  const summaryHeight=card(page,M,summaryTop,width,"MUSIC PLATFORM COVERAGE",[
   "Sources checked: "+checked,
-  "Provider responses: "+providers,
-  "Platform coverage: "+coverage,
+  "Catalogue matches: "+providers,
+  "Coverage: "+coverage,
   coverageDetail,
   ...(musicBrainzNote?[musicBrainzNote]:[]),
   identitySummary,
