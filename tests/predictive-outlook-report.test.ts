@@ -215,6 +215,17 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.value).toContain("local listener / curator review");
   });
 
+  it("keeps the atlas visible for Pop while distinguishing North America, the United States and the UK", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence = { ...input.evidence, fixture: false, genre: "Pop", artist: "Michael Jackson", title: "Human Nature" };
+    input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: ["English"] };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
+    expect(territories).toEqual(expect.arrayContaining(["North America", "United States", "United Kingdom"]));
+    expect(blocks[0]?.value).toMatch(/not asserted as a track-specific cultural fit/i);
+    expect(blocks[1]?.value).toContain("Pop");
+  });
+
   it("uses reconciled Pop rather than conflicting K-pop free-form context", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence = { ...input.evidence, fixture: false, artist: "Michael Jackson", title: "Human Nature", genre: "Pop" };
