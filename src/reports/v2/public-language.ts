@@ -29,7 +29,7 @@ export function sanitizePublicReportLine(value: string): string {
   // or implementation/dependency diagnostics in reader-facing report copy.
   if (/\b[A-Z0-9]+_(?:API_KEY|ACCESS_TOKEN|REFRESH_TOKEN|SECRET|PASSWORD)\b/i.test(line)) return "";
   if (/\b(?:api[_ -]?keys?|access[_ -]?tokens?|refresh[_ -]?tokens?|bearer\s+[a-z0-9._~+/-]+|passwords?|client[_ -]?secrets?|private[_ -]?keys?|connection strings?|authorization headers?|service[_ -]?role|process\.env|\.env(?:\b|$)|database schema|database host|database table|row.level security|storage bucket|internal endpoint)\b/i.test(line)) return "";
-  if (/\b(?:supabase|groq|gemini(?:[- ]\w+)?|ffmpeg|audiobox|fastify|postgres(?:ql)?|redis|vitest|typescript|npm|node\.js|openai\/gpt[-\w./]+|dependency|dependencies|package\.json|package-lock\.json|node_modules|installed packages?|sql|database schema|table name|column name|query plan|bucket name)\b/i.test(line)) return "";
+  if (/^\s*(?:Sonic DNA analysis version|audio decoder version|decoder version|database host|database schema|database table|internal endpoint|service URL|package(?:\.json)?|installed packages?|dependency diagnostics?)\s*:/i.test(line) || /\b(?:supabase|groq|gemini(?:[- ]\w+)?|ffmpeg|audiobox|fastify|postgres(?:ql)?|redis|vitest|typescript|npm|node\.js|openai\/gpt[-\w./]+|node_modules|package-lock\.json)\b/i.test(line) && /\b(?:provider|model|dependency|package|version|endpoint|server|database|query|stack|configured|environment|runtime|request|response)\b/i.test(line)) return "";
   if (/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[^\s/]+\.(?:internal|onrender\.com|render\.com|supabase\.co))(?:[/:?#\s]|$)/i.test(line)) return "";
   if (/\b(?:postgres(?:ql)?:\/\/|redis:\/\/|mysql:\/\/|mongodb(?:\+srv)?:\/\/|Bearer\s+[A-Za-z0-9._~+/-]{12,})/i.test(line)) return "";
   if (/^.*provider unavailable:/i.test(line)) return "A music-platform search could not be completed.";
@@ -149,4 +149,13 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
     if (hasUnassessedSingerCount && /(?:verified|confirmed|named) singer/i.test(line)) return false;
     return true;
   });
+}
+
+
+/** Sanitize prose at sentence granularity so one diagnostic fragment cannot erase an entire report paragraph. */
+export function sanitizePublicReportText(value: string): string {
+  return value.split(/\r?\n/).map(paragraph => {
+    const sentences = paragraph.match(/[^.!?]+[.!?]+(?:["')\]]*)|[^.!?]+$/g) ?? [paragraph];
+    return sanitizePublicReportLines(sentences.map(sentence => sentence.trim())).join(" ");
+  }).filter(Boolean).join("\n");
 }
