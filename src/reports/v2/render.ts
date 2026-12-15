@@ -2106,7 +2106,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // The editorial sequence intentionally omits neutral/abstained blocks when
    // no role has cleared the evidence threshold. Keep those measured intervals
    // in the uncertainty count so the report does not imply they disappeared.
-   const measuredSections=normalizeArrangementSections(arr(source.sections));
+   const measuredSections=arrangementSectionsFrom(source);
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
     const label=String(section.label??"").trim();
