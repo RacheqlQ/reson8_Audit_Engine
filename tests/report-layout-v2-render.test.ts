@@ -3923,7 +3923,7 @@ it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement cop
   };
   const page4 = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
   const page7 = reportV2Render.buildArrangementGuidanceSummary(input);
-  expect(page4).toMatch(/Final Chorus, Outro/);
+  expect(page4).toMatch(/Final Chorus (?:→|->) Outro/);
   expect(page4).not.toContain("Verse 3");
   expect(page7).toContain("Final Chorus");
   expect(page7).toContain("Outro");
