@@ -108,6 +108,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => /West Africa|Nigeria/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.value).toMatch(/language/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — West Africa \/ Contemporary Afrobeats: Match basis: language supplied: yoruba/i);
   });
 
   it("uses supplied artist cultural background as an additional cultural-fit signal", () => {
