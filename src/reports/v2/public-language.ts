@@ -163,7 +163,10 @@ export function sanitizePublicReportLines(lines: string[]): string[] {
 /** Sanitize prose at sentence granularity so one diagnostic fragment cannot erase an entire report paragraph. */
 export function sanitizePublicReportText(value: string): string {
   return value.split(/\r?\n/).map(paragraph => {
-    const sentences = paragraph.match(/[^.!?]+[.!?]+(?:["')\]]*)|[^.!?]+$/g) ?? [paragraph];
-    return sanitizePublicReportLines(sentences.map(sentence => sentence.trim())).join(" ");
+    // Protect decimal points (tempo, percentages, frequencies and measurements)
+    // before sentence splitting so values such as 41.4% remain intact.
+    const protectedParagraph = paragraph.replace(/(\d)\.(?=\d)/g, "$1\uE000");
+    const sentences = protectedParagraph.match(/[^.!?]+[.!?]+(?:["')\]]*)|[^.!?]+$/g) ?? [protectedParagraph];
+    return sanitizePublicReportLines(sentences.map(sentence => sentence.replace(/\uE000/g, ".").trim())).join(" ");
   }).filter(Boolean).join("\n");
 }
