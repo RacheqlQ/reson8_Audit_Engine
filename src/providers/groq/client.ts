@@ -1115,7 +1115,7 @@ function providerErrorType(status: number): ProviderAttemptDiagnostic["errorType
 async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: string, input: GroqAssessmentInput,
   groupName: string, instructions: string, schema: z.ZodType<T>, sleepImpl:(ms:number, signal?:AbortSignal)=>Promise<void>, signal?: AbortSignal, requestTimeoutMs = GROQ_REQUEST_TIMEOUT_MS, endpoint = "https://api.groq.com/openai/v1/chat/completions", providerName = "groq"): Promise<T> {
   const learningContext = typeof input.evidence.listeningCalibrationContext === "string" ? input.evidence.listeningCalibrationContext : "";
-  if (learningContext) instructions = instructions + "\\n" + learningContext;
+  if (learningContext) instructions = instructions + "\n" + learningContext;
   let lastError = "No valid response was returned";
   // Preserve the latest failed candidate so each bounded repair is an iteration
   // over the prior output, not a fresh one-shot generation from narration.
