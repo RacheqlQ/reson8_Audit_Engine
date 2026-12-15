@@ -252,7 +252,10 @@ async function openIssuedReport(tier) {
     let response;
     if (accountToken) {
       const headers = { Authorization: "Bearer " + accountToken };
-      response = await fetch(record.accountOwned ? accountReportPath : reportPath, { method: "GET", headers, cache: "no-store" });
+      // Probe account ownership first even for browser-local cards. The account-history
+      // sync can still be in flight when a user opens a card; a job submitted while
+      // signed in must not fall through to the private-key flow during that race.
+      response = await fetch(accountReportPath, { method: "GET", headers, cache: "no-store" });
       // A browser-local history card may represent an audit that is already
       // account-owned. Try the session first; only an unowned legacy audit
       // needs its private key, and that key is used once to claim ownership.
