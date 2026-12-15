@@ -189,7 +189,7 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
   }
  }
  const failedPlaylistSearchNotices=normalizedUnsafeText.split("A music-platform search could not be completed.").length-1;
- if(failedPlaylistSearchNotices.length<2){
+ if(failedPlaylistSearchNotices<2){
   throw new Error("Generated fixture PDF must disclose both attempted playlist-provider failures without exposing provider diagnostics.");
  }
  const forbiddenClaims=[
