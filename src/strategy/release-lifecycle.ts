@@ -34,7 +34,9 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const parsed = new Date(Date.UTC(year, month - 1, day));
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return false;
 
-  const provenance = record(evidence.fieldProvenance ?? identity.fieldProvenance).releaseDate ?? evidence.releaseDateSource;
+  const provenance = record(evidence.fieldProvenance).releaseDate
+    ?? record(identity.fieldProvenance).releaseDate
+    ?? evidence.releaseDateSource;
   const source = typeof provenance === "string"
     ? text(provenance)
     : text(record(provenance).source) ?? text(record(provenance).provider);
