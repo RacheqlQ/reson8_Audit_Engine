@@ -642,7 +642,7 @@ export function createSupabaseAuditStore(
       await fencedStep(jobId, claimToken, "evidence", {
         canonicalArtist: identity.artist, canonicalTitle: identity.title, album: identity.album,
         releaseDate: identity.releaseDate, label: identity.label, isrc: identity.isrc,
-        upc: metadataSources.find((source) => source.upc)?.upc ?? null,
+        upc: metadataSources.find((source) => source.platform !== "spotify" && source.evidenceStatus === "recognized" && source.upc)?.upc ?? null,
         spotifyId: spotifyId ?? (recognition.matched ? recognition.spotifyId ?? null : null),
         appleMusicId: appleMusicId ?? (recognition.matched ? recognition.appleMusicId ?? null : null),
         musicbrainzId: recognition.matched ? recognition.musicbrainzId ?? null : null,
