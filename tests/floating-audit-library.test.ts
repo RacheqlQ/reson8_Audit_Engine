@@ -90,7 +90,7 @@ describe("orbital audit history", () => {
     expect(script).toContain('fetch("/v1/account/claim"');
     expect(script).toContain("JSON.stringify({ jobId: record.id, accessKey })");
     expect(script).toContain("const refreshed = findRecord(record.id)");
-    expect(script).toContain("await syncAccountHistory()");
+    expect(script).toContain("await syncAccountHistory({ throwOnError: true })");
   });
 
   it("uses the owner-scoped report route for signed-in records", async () => {
