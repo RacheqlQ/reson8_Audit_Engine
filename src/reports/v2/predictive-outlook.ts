@@ -198,9 +198,14 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
       : explicitTags(dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres);
   const languageTags = explicitTags(
     dna.languages,
+    dna.languageTags,
+    dna.primaryLanguage,
     dna.lyricLanguage,
     dna.language,
     evidenceRecord.languages,
+    evidenceRecord.languageTags,
+    evidenceRecord.primaryLanguage,
+    evidenceRecord.language,
     evidenceRecord.lyricLanguage,
   );
   // Only explicit artist-profile fields are considered. Artist display names
@@ -213,13 +218,14 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     ?? assessmentRecord.artistMarketPositioning);
   const artistIdentityTags = explicitTags(
     artistContext.nationality, artistContext.nationalities,
-    artistContext.countryOfOrigin, artistContext.originCountry, artistContext.homeCountry,
-    artistContext.artistOrigin, artistContext.culturalBackground, artistContext.heritage,
-    artistContext.diaspora, artistContext.artistIdentity,
-    artistMarket.nationality, artistMarket.countryOfOrigin, artistMarket.originCountry,
-    artistMarket.culturalBackground, artistMarket.heritage, artistMarket.diaspora,
-    evidenceRecord.artistNationality, evidenceRecord.artistOrigin,
-    evidenceRecord.artistCulturalBackground, evidenceRecord.artistHeritage,
+    artistContext.country, artistContext.countryOfOrigin, artistContext.originCountry, artistContext.homeCountry,
+    artistContext.artistOrigin, artistContext.origin, artistContext.culturalBackground, artistContext.heritage,
+    artistContext.diaspora, artistContext.artistIdentity, artistContext.identity,
+    artistMarket.nationality, artistMarket.country, artistMarket.countryOfOrigin, artistMarket.originCountry,
+    artistMarket.artistOrigin, artistMarket.culturalBackground, artistMarket.heritage, artistMarket.diaspora,
+    artistMarket.artistIdentity,
+    evidenceRecord.artistNationality, evidenceRecord.artistOrigin, evidenceRecord.artistCountry,
+    evidenceRecord.artistCulturalBackground, evidenceRecord.artistHeritage, evidenceRecord.artistIdentity,
   );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
