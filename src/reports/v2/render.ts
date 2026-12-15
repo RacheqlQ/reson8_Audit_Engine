@@ -1215,21 +1215,21 @@ export function getReadableAxisLabelPlacement(
 }
 
 export function calculatePage8TransitionTableLayout(tableTitleY:number,rowCount:number):{rowStart:number;rowGap:number;fontSize:number;footerY:number}{
- const rowGap=14;
+ const rowGap=16;
  const safeRows=Math.max(1,Math.min(10,Math.floor(rowCount)));
- const rowStart=tableTitleY-26;
- return {rowStart,rowGap,fontSize:7.2,footerY:rowStart-(safeRows-1)*rowGap-9};
+ const rowStart=tableTitleY-29;
+ return {rowStart,rowGap,fontSize:8,footerY:rowStart-(safeRows-1)*rowGap-11};
 }
 
 export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;summaryLineGap:number;titleY:number;originY:number;chartTopY:number}{
  const summaryY=top-23;
  const summaryLineGap=8.2;
  const titleY=summaryY-Math.max(0,summaryLineCount-1)*summaryLineGap-16;
- // Keep a consistent visual gap below the heading while allowing the plot to
- // move down slightly for the longest supported summary. The chart's upper
- // mesh boundary includes the energy relief and rear-wall projection.
- const originY=Math.min(top-220,titleY-181);
- return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+154};
+ // The projected rear edge is 150 points above the plot origin. Place it
+ // 16 points below the heading so the contour reads as one editorial unit.
+ // Longer summaries move the complete chart down without changing that gap.
+ const originY=Math.min(top-205,titleY-166);
+ return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+150};
 }
 
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
@@ -1440,19 +1440,20 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
  explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
- page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
- const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["ENERGY CARRY",319]];
- headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-12,size:5.1,font:fonts.bold,color:C.muted}));
+ page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:6.2,font:fonts.bold,color:C.ink});
+ const headers=[["TRANSITION / FROM → TO",0],["TIME",230],["Δ ENERGY",282],["CARRY",350]];
+ headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-14,size:6.2,font:fonts.bold,color:C.muted}));
  const tableLayout=calculatePage8TransitionTableLayout(tableTitleY,model.transitions.transitions.length);
  const rows=model.transitions.transitions.slice(0,10),rowStart=tableLayout.rowStart;
  rows.forEach((item,index)=>{
   const y=rowStart-index*tableLayout.rowGap;
-  if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:10,color:C.paper,opacity:.72});
+  if(index%2===0)page.drawRectangle({x,y:y-3,width:width,height:13.5,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" STRONG":retention<.75?" LOW":" MID");
   const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
+  const transitionLabel=marker+item.id+"  "+item.fromLabel+" -> "+item.toLabel;
   const values=[
-   [marker+item.id,0],[item.fromLabel+" -> "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
-   [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),260],[retentionLabel,319]
+   [transitionLabel,0],[timeLabel(item.timestampSeconds),230],
+   [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),282],[retentionLabel,350]
   ];
   values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:tableLayout.fontSize,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
  });
