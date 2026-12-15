@@ -34,15 +34,10 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  const releaseDate = text(evidence.releaseDate);
-  const releaseDateSource = text(record(evidence.fieldProvenance).releaseDate) ?? text(evidence.releaseDateSource);
-  const releaseDateReconciled = Array.isArray(record(evidence.reconciliation).reconciledFields)
-    && (record(evidence.reconciliation).reconciledFields as unknown[]).includes("releaseDate");
-  const reportDate = text(input.generatedAt)?.slice(0, 10);
-  const confirmedPastRelease = Boolean(releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(releaseDate)
-    && releaseDateSource && releaseDateReconciled && reportDate && /^\d{4}-\d{2}-\d{2}$/.test(reportDate)
-    && releaseDate < reportDate);
-  const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink || confirmedPastRelease;
+  // Release-date metadata can establish a historical release date, but it
+  // must never masquerade as a supplied DSP link. The marketing branch is
+  // intentionally selected only by an actual link or trusted intake mode.
+  const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
     ? evidence.catalogSources.map(record)
