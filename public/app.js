@@ -283,6 +283,11 @@ async function submitAudit(){
       response=await fetch("/v1/audits/catalog",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+accountToken},body:JSON.stringify({urls})});
     }else throw new Error("Provide a valid master file, DSP link, or both.");
     const payload=await response.json().catch(()=>({}));
+    if(!response.ok&&payload.error==="DUPLICATE_AUDIT_EXISTS"&&payload.historyUrl){
+      const historyLink=document.createElement("a");historyLink.href=payload.historyUrl;historyLink.textContent="Open Audit History";
+      actionMessage.replaceChildren(document.createTextNode((payload.message||"This master already has an audit. ")+" "),historyLink);
+      submit.disabled=false;updateSubmit();return;
+    }
     if(!response.ok)throw new Error(payload.message||"Audit intake failed");
     const submittedName=hasMaster?selectedFile.name.replace(/\.[^.]+$/,""):catalogPlatform.textContent+" "+(new URL(urls[0]).pathname.split("/").filter(Boolean).at(-1)||"catalog");
     const displayName=submittedName.replace(/[\s]+/g," ").trim().slice(0,100)||"Untitled audit";
