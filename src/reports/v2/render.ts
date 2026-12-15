@@ -3197,16 +3197,25 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
  return fields.map(([key,label])=>{
   const conflict=conflicts.find(item=>item.field===key);
   const releaseDifference=releaseDifferences.find(item=>item.field===key);  const sourceEvidence=key==="genre"?genreEvidence:e; const raw=key==="genre"?(sourceEvidence.genre??sourceEvidence.genres):e[key];
-  const differingValues=conflict??releaseDifference;  const value=differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
+  const differingValues=conflict??releaseDifference;
+  const releaseDateRecords=(key==="releaseDate"?arr(e.metadataSources).length?arr(e.metadataSources):arr(e.catalogSources):[]).map(value=>rec(value));
+  const releaseDateClaims=releaseDateRecords.flatMap(item=>{
+   const provider=str(item.platform??item.provider,"").replace(/_/g," ").replace(/\\b\\w/g,letter=>letter.toUpperCase());
+   const date=str(item.releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
+   return provider&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)?[provider+": "+date]:[];
+  });
+  const value=releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
   const checkedSources=arr(e.metadataSourcesChecked).map(value=>str(value,"")).filter(Boolean);
   const reconciledFields=arr(rec(e.reconciliation).reconciledFields).map(value=>str(value,"").toLowerCase());
   const fieldCrossChecked=reconciledFields.includes(key.toLowerCase())||reconciledFields.includes(label.toLowerCase());
-  const source=(conflict||releaseDifference)&&checkedSources.length>1
-   ?checkedSources.every(value=>/^(?:apple_music|id3)$/i.test(value))?"Multiple sources checked":checkedSources.join(" + ")+" (value-level attribution unavailable)"
-   :fieldCrossChecked&&checkedSources.length>1
-    ?checkedSources.join(" + ")+" (field-level match)"
-    :sourceLabel.replace("Field source: ","");
+  const source=releaseDateClaims.length
+   ?releaseDateClaims.map(claim=>claim.split(":")[0]).join(" + ")+" (platform-reported dates)"
+   :(conflict||releaseDifference)&&checkedSources.length>1
+    ?checkedSources.every(value=>/^(?:apple_music|id3)$/i.test(value))?"Multiple sources checked":checkedSources.join(" + ")+" (value-level attribution unavailable)"
+    :fieldCrossChecked&&checkedSources.length>1
+     ?checkedSources.join(" + ")+" (field-level match)"
+     :sourceLabel.replace("Field source: ","");
   const fieldStatus=metadataFieldStatus(sourceEvidence,key);
   const releaseDateDetermined=key==="releaseDate"&&buildReleaseDateStatus(input).verdict==="DETERMINED";
   const status=releaseDateDetermined?"DETERMINED":conflict?"Conflict":releaseDifference?"Release variant":fieldStatus.startsWith("Available")&&source!=="unavailable"?"Source-returned":identityStatusLabel(fieldStatus);
