@@ -2717,6 +2717,7 @@ export function buildSpotifyCatalogLookupNote(input:AuditReportInput):string{
 
 export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):string{
  const evidence=rec(input.evidence),discovery=rec(evidence.playlistDiscovery);
+ if(!Object.keys(discovery).length)return "";
  const candidates=arr(discovery.candidates);
  if(candidates.length)return "Playlist discovery returned "+candidates.length+" candidate(s); verify current availability, fit and eligibility before outreach.";
  const outcomes=arr(discovery.outcomes).map(value=>rec(value));
@@ -3439,7 +3440,10 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :[]),
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
-    paragraph("Pitch execution",buildPlaylistDiscoveryAvailabilityLine(input)+" Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility. No named target or placement is verified in this report. Proposed owner: campaign lead (appointment pending)."),
+    paragraph("Pitch execution","Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility. No named target or placement is verified in this report. Proposed owner: campaign lead (appointment pending)."),
+    ...(buildPlaylistDiscoveryAvailabilityLine(input)
+      ?[paragraph("Playlist provider status",buildPlaylistDiscoveryAvailabilityLine(input))]
+      :[]),
     paragraph("DSP playlist archetypes to investigate",buildPlaylistArchetypesDisclosureLine(input)),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
