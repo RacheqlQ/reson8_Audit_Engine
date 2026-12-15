@@ -2084,7 +2084,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
      .replace(/\s+/g," ").trim();
     answer=candidates.join("; ")+". "+answer;
-    const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(input.sonicDna).tonalResolution);
+    const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(rec(input.sonicDna).harmonicFeatures).tonalResolution??rec(input.sonicDna).tonalResolution);
     if(tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
      const selected=String(tonal.tonic)+" "+String(tonal.mode);
      const agreement=finite(tonal.windowAgreement)?" ("+(Number(tonal.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
@@ -2098,9 +2098,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const arrangementSource=mergedVocalArrangementSource(input);
    const sections=buildPage3ArrangementEvidence(input).sections;
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
-   if(sections.length>0&&recognizedCount>0){
+   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
+   if(sections.length>0&&(recognizedCount>0||humanReviewedEnding)){
     const unclassified=sections.length-recognizedCount;
-    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
     const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
      answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(humanReviewedEnding?"; Final Chorus → Outro (human listening review)":"")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Earlier section labels remain provisional; confirm by human listening review.";
@@ -2579,9 +2579,10 @@ function buildArIntelligence(input: AuditReportInput) {
  const sonicDna={...audio,vocalArrangementAnalysis};
  const canonicalReportData=adaptReportV2(input);
  const result=buildReconciledArIntelligence({evidence:enrichedEvidence,sonicDna,assessment:rec(input.assessment),tonalResolution:input.tonalResolution,tempoResolution:canonicalReportData.tempo,generatedAt:input.generatedAt});
+ const sourceAlignedResult={...result,releaseDate:{...result.releaseDate,source:humanizeSource(str(result.releaseDate?.source,resolvedSource))}};
  const lifecycleAlignedResult=hasSubmittedDspDestination(evidence)
-  ?{...result,marketingContext:{...result.marketingContext,lifecycle:"POST_RELEASE" as const}}
-  :result;
+  ?{...sourceAlignedResult,marketingContext:{...sourceAlignedResult.marketingContext,lifecycle:"POST_RELEASE" as const}}
+  :sourceAlignedResult;
  const hasCanonicalBandProxy=canonical.status!=="UNAVAILABLE"&&finite(vocalSummary.coverageRatio)&&vocalSummary.coverageRatio>=0&&vocalSummary.coverageRatio<=1;
  if(!hasPersistedVocalCueEvidence(vocalArrangementAnalysis)&&!hasCanonicalBandProxy){
   return {...lifecycleAlignedResult,vocalCadence:{...lifecycleAlignedResult.vocalCadence,vocalPresencePct:null,vocalMedianF0Hz:null}};
