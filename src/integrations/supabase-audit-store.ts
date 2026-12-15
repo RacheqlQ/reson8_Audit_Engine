@@ -656,6 +656,8 @@ export function createSupabaseAuditStore(
           conflicts: reconciliation.conflicts,
           releaseContextDifferences: reconciliation.releaseContextDifferences,
           identity,
+          isrcMetadataSources,
+          isrcLookupOutcomes,
         },
       }, signal);
     },
