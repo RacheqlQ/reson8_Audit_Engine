@@ -57,9 +57,21 @@ export function resolveMarketingLifecycle(input: {
       : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
   const releaseDateMs = releaseDate ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate) : NaN;
   const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
+  const releaseDateConflict = Array.isArray(reconciliation.conflicts) && reconciliation.conflicts
+    .some(value => text(record(value).field)?.toLowerCase() === "releasedate");
+  const metadataDate = text(record(evidence.catalogMetadata).releaseDate)?.slice(0, 10);
+  const normalizedSource = releaseDateSource?.toLowerCase().replace(/[^a-z0-9]+/g, "") ?? "";
+  const matchingRecognizedCatalogDate = Boolean(
+    metadataDate === releaseDate
+    && catalogSources.some(source => {
+      const status = String(source.status ?? "").toLowerCase();
+      const platform = (text(source.platform) ?? text(source.provider) ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+      return ["recognized", "matched", "cross_checked"].includes(status) && platform === normalizedSource;
+    })
+  );
   const historicalReleaseDateReconciled = Boolean(
     releaseDateSource
-    && reconciledFields.includes("releaseDate")
+    && (reconciledFields.includes("releaseDate") || (matchingRecognizedCatalogDate && !releaseDateConflict))
     && Number.isFinite(releaseDateMs)
     && Number.isFinite(reportDateMs)
     && releaseDateMs < reportDateMs
