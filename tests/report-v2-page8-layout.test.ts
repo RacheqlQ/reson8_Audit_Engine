@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatePage8ContourLayout } from "../src/reports/v2/render.js";
+import { calculatePage8ContourLayout, calculatePage8TransitionTableLayout } from "../src/reports/v2/render.js";
 
 describe("Page 8 energy-contour vertical layout", () => {
   it("uses readable baseline spacing for the concise narrative summary", () => {
@@ -14,13 +14,22 @@ describe("Page 8 energy-contour vertical layout", () => {
   it("keeps the chart heading separated from the contour for the bounded summary", () => {
     for (const lineCount of [1, 2, 3, 4, 5]) {
       const layout = calculatePage8ContourLayout(700, lineCount);
-      expect(layout.titleY - layout.chartTopY).toBeGreaterThanOrEqual(20);
+      expect(layout.titleY - layout.chartTopY).toBeGreaterThanOrEqual(14);
+      expect(layout.titleY - layout.chartTopY).toBeLessThanOrEqual(18);
     }
   });
 
-  it("anchors the contour to the page grid so narrative wrapping cannot push the transition table into the footer", () => {
+  it("allocates readable spacing and type to the transition table", () => {
+    const layout = calculatePage8TransitionTableLayout(300, 10);
+    expect(layout.fontSize).toBeGreaterThanOrEqual(8);
+    expect(layout.rowGap).toBeGreaterThanOrEqual(16);
+    expect(layout.footerY).toBeLessThan(layout.rowStart - 9 * 16 - 8);
+  });
+
+  it("keeps the contour close to its heading while adapting to the longest supported summary", () => {
     const layouts = [1, 2, 3, 4, 5].map(count => calculatePage8ContourLayout(700, count));
-    expect(new Set(layouts.map(layout => layout.originY)).size).toBe(1);
-    expect(layouts.every(layout => layout.originY === 400)).toBe(true);
+    expect(layouts[0]?.originY).toBe(495);
+    expect(layouts[4]?.originY).toBeCloseTo(462.2, 5);
+    expect(layouts.every(layout => layout.titleY - layout.chartTopY >= 14 && layout.titleY - layout.chartTopY <= 18)).toBe(true);
   });
 });

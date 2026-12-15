@@ -1214,16 +1214,22 @@ export function getReadableAxisLabelPlacement(
  };
 }
 
+export function calculatePage8TransitionTableLayout(tableTitleY:number,rowCount:number):{rowStart:number;rowGap:number;fontSize:number;footerY:number}{
+ const rowGap=16;
+ const safeRows=Math.max(1,Math.min(10,Math.floor(rowCount)));
+ const rowStart=tableTitleY-29;
+ return {rowStart,rowGap,fontSize:8,footerY:rowStart-(safeRows-1)*rowGap-11};
+}
+
 export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;summaryLineGap:number;titleY:number;originY:number;chartTopY:number}{
  const summaryY=top-23;
  const summaryLineGap=8.2;
  const titleY=summaryY-Math.max(0,summaryLineCount-1)*summaryLineGap-16;
- // Keep the chart anchored to the page grid: moving it with every wrapped
- // narrative line pushed the transition table into the footer. The narrative
- // still gets a clear 16pt baseline gap before its heading, and the contour
- // begins at a fixed, tested 20pt separation below that heading.
- const originY=top-300;
- return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+151};
+ // The projected rear edge is 150 points above the plot origin. Place it
+ // 16 points below the heading so the contour reads as one editorial unit.
+ // Longer summaries move the complete chart down without changing that gap.
+ const originY=Math.min(top-205,titleY-166);
+ return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+150};
 }
 
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
@@ -1434,25 +1440,27 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawRectangle({x,y:explainerY-(explainerLines.length-1)*explainerLineGap-4,width:2.2,height:explainerHeight,color:C.teal});
  explainerLines.forEach((line,index)=>page.drawText(line,{x:x+8,y:explainerY-index*explainerLineGap,size:5.8,font:fonts.regular,color:C.ink}));
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
- page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
- const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["ENERGY CARRY",319]];
- headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-11,size:4.4,font:fonts.bold,color:C.muted}));
- const rows=model.transitions.transitions.slice(0,10),rowStart=tableTitleY-21;
+ page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:6.2,font:fonts.bold,color:C.ink});
+ const headers=[["TRANSITION / SECTIONS",0],["TIME",230],["ENERGY CHANGE",282],["CARRY",350]];
+ headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-14,size:6.2,font:fonts.bold,color:C.muted}));
+ const tableLayout=calculatePage8TransitionTableLayout(tableTitleY,model.transitions.transitions.length);
+ const rows=model.transitions.transitions.slice(0,10),rowStart=tableLayout.rowStart;
  rows.forEach((item,index)=>{
-  const y=rowStart-index*8;
-  if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:8,color:C.paper,opacity:.72});
+  const y=rowStart-index*tableLayout.rowGap;
+  if(index%2===0)page.drawRectangle({x,y:y-3,width:width,height:13.5,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" STRONG":retention<.75?" LOW":" MID");
   const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
+  const transitionLabel=marker+item.id+"  "+item.fromLabel+" -> "+item.toLabel;
   const values=[
-   [marker+item.id,0],[item.fromLabel+" -> "+item.toLabel,42],[timeLabel(item.timestampSeconds),214],
-   [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),260],[retentionLabel,319]
+   [transitionLabel,0],[timeLabel(item.timestampSeconds),230],
+   [(item.energyChange>=0?"+":"")+item.energyChange.toFixed(2),282],[retentionLabel,350]
   ];
-  values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:4.5,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
+  values.forEach(([value,offset])=>page.drawText(String(value),{x:x+Number(offset),y,size:tableLayout.fontSize,font:fonts.regular,color:marker&&Number(offset)===0?C.gold:C.ink}));
  });
  const best=getTransitionContinuitySummaryIds(model.transitions);
  const endText=model.transitions.endRetention===null?"End energy carry-through not calculated":("End energy carry-through "+model.transitions.endRetention.toFixed(2)+" (last 20% / highest section mean).");
  const pathText=best.length?"Strongest energy-continuity transitions: "+best.join(", ")+".":"No transition met both provisional energy-continuity and end-of-track guide thresholds; no continuity path is shown.";
- const footerY=rowStart-Math.max(1,rows.length)*8-4;
+ const footerY=tableLayout.footerY;
  const footerLines=wrap(endText+" "+pathText,fonts.italic,4.7,width);
  const footerLineGap=6;
  footerLines.forEach((line,index)=>page.drawText(line,{x,y:footerY-index*footerLineGap,size:4.7,font:fonts.italic,color:C.muted}));
@@ -3597,7 +3605,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:5.0,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-132,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(20,200/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
+ const guideY=top-132,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=calculatePage3GuideRowHeight(sections.length),guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
@@ -3770,6 +3778,13 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
   page.drawText(registerMaxLabel,{x:registerBarX+registerBarW-registerMaxWidth,y:registerBarY-7,size:3.5,font:fonts.regular,color:C.muted});
   return height;
+}
+export function calculatePage3GuideRowHeight(sectionCount:number):number{
+ const guideRows=Math.ceil(Math.max(0,sectionCount)/2);
+ if(guideRows===0)return 20;
+ // Sparse arrangements can use more of the reserved guide lane, while dense
+ // arrangements retain the existing 200pt total-height ceiling and row spacing.
+ return Math.min(30,200/guideRows);
 }
 export function snapshotPage3LayoutContract():{
  pageNumber:number;metricHeight:number;keyMapHeight:number;vocalModuleHeight:number;overviewHeight:number;
