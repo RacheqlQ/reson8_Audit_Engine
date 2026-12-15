@@ -2763,6 +2763,19 @@ export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  if(hasReleaseDateConflict(input)||(releaseRow&&["Conflict","Release variant"].includes(releaseRow.status)))return "Release date conflict";
  return release.verdict==="DETERMINED" ? release.date : "Release date pending";
 }
+export function sanitizeCampaignPhaseCopy(
+ value:string,
+ lifecycle:"PRE_RELEASE"|"POST_RELEASE",
+ fallback:string,
+ releaseDateDetermined=true,
+):string{
+ const postReleaseConflict=/\bpre[- ]release\b|\bpre[- ]save\b|\bbefore (?:the )?(?:release|launch)\b|\brelease[- ]day\b|\blaunch (?:the )?release\b/i;
+ const preReleaseConflict=/\bpost[- ]release\b|\bcatalog(?:ue)? reactivation\b|\bre[- ]pitch\b/i;
+ if(lifecycle==="POST_RELEASE"&&(postReleaseConflict.test(value)||(!releaseDateDetermined&&/\banniversary\b/i.test(value))))return fallback;
+ if(lifecycle==="PRE_RELEASE"&&preReleaseConflict.test(value))return fallback;
+ return value;
+}
+
 export function filterReleasePrioritiesForLifecycle(
  values:unknown[],
  lifecycle:"PRE_RELEASE"|"POST_RELEASE"
@@ -3332,14 +3345,21 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
   };
   const executionFallback=(phase:string)=>isPostRelease?"Post-release action: "+phase+". Confirm completion with dated source records; do not substitute estimated streams, sales, revenue, audience reach or conversion for unavailable reporting.":"Pre-release action: "+phase+". Build a release-ready asset and delivery checklist; confirm distributor deadlines, DSP pitch eligibility, rights and metadata before scheduling.";
   const postReleasePhase=(label:string,value:unknown,fallback:string):Block=>{
-   const block=paragraph(label,value,fallback);
-   if(!isPostRelease)return block;
+   const postReleaseFallback=label===campaignLabels.first30
+    ?"Complete the post-release identity, rights and approved-master checks; prepare the artist story, press materials and cleared visual assets before activation."
+    :label===campaignLabels.days3160
+     ?"Build a dated shortlist of relevant curators, media and creators; approve the pitch materials and rights terms, then activate only against the confirmed post-release objectives."
+     :"Run only the approved post-release campaign; compare dated platform and artist-owned reporting with the baseline, log partner responses and document the next investment decision.";
+   const safeFallback=isPostRelease?postReleaseFallback:fallback;
+   const block=paragraph(label,value,safeFallback);
+   const lifecycleSafe=sanitizeCampaignPhaseCopy(block.value,isPostRelease?"POST_RELEASE":"PRE_RELEASE",safeFallback,releaseStatus.verdict==="DETERMINED");
+   if(!isPostRelease)return {...block,value:lifecycleSafe};
    const anchor=label===campaignLabels.first30
     ? releaseStatus.verdict==="DETERMINED"
-      ? "Post-release action relative to the audit date; release date independently determined as "+releaseStatus.date+" from "+releaseStatus.source+". "
-      : "Post-release context follows the supplied DSP link; release date and catalogue identity remain pending independent source review. "
+      ?"Post-release action relative to the audit date; release date independently determined as "+releaseStatus.date+" from "+releaseStatus.source+". "
+      :"Post-release context follows the supplied DSP link; release date and catalogue identity remain pending independent source review. "
     : "";
-   return {label:/post-release/i.test(label)?label:label+" · post-release (audit-relative)",value:anchor+block.value};
+   return {label:/post-release/i.test(label)?label:label+" · post-release (audit-relative)",value:anchor+lifecycleSafe};
   };
   const historicalPhase=(label:string,value:unknown,fallback:string):Block=>{
    const block=paragraph(label,value,fallback);
