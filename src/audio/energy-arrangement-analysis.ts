@@ -81,6 +81,20 @@ export function recurrenceDurationCompatible(leftSeconds: number, rightSeconds: 
   const phraseMultiple = Math.round(ratio);
   return phraseMultiple >= 2 && phraseMultiple <= 3 && Math.abs(ratio - phraseMultiple) <= 0.16;
 }
+/**
+ * A phrase-grid boundary is retained only when at least one independent,
+ * recording-derived transition cue supports it. Phrase similarity is
+ * deliberately not a veto: separate verses can share the same backing.
+ */
+export function hasIndependentPhraseBoundaryEvidence(
+  localFeatureChange: number,
+  energyChangeDb: number,
+  vocalChange: number,
+): boolean {
+  return (Number.isFinite(localFeatureChange) && localFeatureChange >= 0.1) ||
+    (Number.isFinite(energyChangeDb) && energyChangeDb >= 1.25) ||
+    (Number.isFinite(vocalChange) && vocalChange >= 0.18);
+}
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const median = (values: number[]) => {
@@ -400,11 +414,7 @@ export function analyzeEnergyFirstArrangement(
         mean(smooth.slice(index, Math.min(smooth.length, index + radius))));
       const vocalChange = Math.abs(mean(before.map(window => window.vocalActivity ? 1 : 0)) -
         mean(after.map(window => window.vocalActivity ? 1 : 0)));
-      if (localFeatureChange < 0.1 && energyChange < 1.25 && vocalChange < 0.18) continue;
-      const previousPhrase = windows.filter(window => window.startSeconds >= gridTime - eightBarPhraseSeconds && window.startSeconds < gridTime);
-      const nextPhrase = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + eightBarPhraseSeconds);
-      const repeatedPassSimilarity = similarity(frameVector(previousPhrase), frameVector(nextPhrase));
-      if (repeatedPassSimilarity >= 0.92) continue;
+      if (!hasIndependentPhraseBoundaryEvidence(localFeatureChange, energyChange, vocalChange)) continue;
       const nearby = candidates.findIndex(candidate =>
         Math.abs(windows[candidate.index]!.startSeconds - gridTime) <= Math.max(step * 2, 1.25));
       if (nearby >= 0) candidates[nearby] = { index, score: Math.max(candidates[nearby]!.score, novelty[index]!) };
