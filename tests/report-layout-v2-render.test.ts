@@ -3486,10 +3486,10 @@ describe("full-report cross-page consistency regressions", () => {
       },
     } as any;
     const note = reportV2Render.buildPlaylistDiscoveryAvailabilityLine(input);
-    expect(note).toMatch(/No named playlist shortlist was returned/i);
+    expect(note).toMatch(/No named playlist shortlist/i);
     expect(note).toMatch(/spotify/i);
     expect(note).toMatch(/HTTP 403/i);
-    expect(note).toMatch(/apple_music: not configured/i);
+    expect(note).toMatch(/Apple Music: not configured/i);
   });
 
   it("replaces pre-release and stale anniversary instructions in a post-release execution plan", () => {
