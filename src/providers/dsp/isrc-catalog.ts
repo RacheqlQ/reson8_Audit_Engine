@@ -28,7 +28,22 @@ function platformFromUrl(value: string): string | null {
     return null;
   } catch { return null; }
 }
-function musicBrainzMetadata(
+function consensusText(values: readonly (string | null)[]): string | null {
+  if (!values.length || values.some(value => typeof value !== "string" || !value.trim())) return null;
+  const normalized = values.map(value => value!.trim().replace(/\\s+/g, " ").toLocaleLowerCase());
+  if (new Set(normalized).size !== 1) return null;
+  return values[0]!.trim().replace(/\\s+/g, " ");
+}
+
+function consensusReleaseField(
+  recordings: Awaited<ReturnType<MusicBrainzClient["lookupIsrc"]>>,
+  field: "title" | "date" | "label",
+): string | null {
+  if (recordings.some(recording => recording.releases.length === 0)) return null;
+  return consensusText(recordings.flatMap(recording => recording.releases.map(release => release[field])));
+}
+
+export function buildMusicBrainzIsrcMetadata(
   isrc: string,
   recordings: Awaited<ReturnType<MusicBrainzClient["lookupIsrc"]>>,
   retrievedAt: string,
@@ -36,17 +51,27 @@ function musicBrainzMetadata(
   if (!recordings.length) return null;
   const uniqueIdentity = recordings.length === 1;
   const recording = uniqueIdentity ? recordings[0] : null;
-  const releaseCandidates = recording?.releases ?? [];
-  const release = releaseCandidates.length === 1 ? releaseCandidates[0] : null;
   const recordingId = recording?.recordingId ?? null;
-  const title = recording?.title ?? null;
-  const artist = recording?.artist ?? null;
+  // An ambiguous ISRC can still yield useful fields when every returned
+  // recording independently agrees. Never select one candidate arbitrarily.
+  const title = uniqueIdentity ? recording?.title ?? null : consensusText(recordings.map(item => item.title));
+  const artist = uniqueIdentity ? recording?.artist ?? null : consensusText(recordings.map(item => item.artist));
+  const album = uniqueIdentity
+    ? recording?.releases.length === 1 ? recording.releases[0]?.title ?? null : null
+    : consensusReleaseField(recordings, "title");
+  const releaseDate = uniqueIdentity
+    ? recording?.releases.length === 1 ? recording.releases[0]?.date ?? null : null
+    : consensusReleaseField(recordings, "date");
+  const label = uniqueIdentity
+    ? recording?.releases.length === 1 ? recording.releases[0]?.label ?? null : null
+    : consensusReleaseField(recordings, "label");
   const linkedPlatformUrls = (recording?.externalUrls ?? []).filter(item => platformFromUrl(item.resource));
   const externalIds: Record<string,string> = recordingId ? { musicbrainz: recordingId } : {};
   for (const item of linkedPlatformUrls) {
     const platform = platformFromUrl(item.resource);
     if (platform && !externalIds[platform]) externalIds[platform] = item.resource;
   }
+  const releaseSelected = uniqueIdentity && recording?.releases.length === 1;
   return {
     platform: "musicbrainz",
     sourceUrl: `https://musicbrainz.org/ws/2/isrc/${encodeURIComponent(isrc)}`,
@@ -56,13 +81,13 @@ function musicBrainzMetadata(
     catalogId: recordingId,
     artist,
     title,
-    album: release?.title ?? null,
-    releaseDate: release?.date ?? null,
+    album,
+    releaseDate,
     isrc,
     upc: null,
     catalogPopularity: null,
     catalogPopularityScale: null,
-    label: release?.label ?? null,
+    label,
     genre: null,
     artworkUrl: null,
     previewUrl: null,
@@ -72,9 +97,11 @@ function musicBrainzMetadata(
       provider: "musicbrainz",
       matchedRecordingCount: recordings.length,
       recordings,
-      tags: recording?.tags ?? [],
+      tags: [...new Set(recordings.flatMap(item => item.tags))],
       externalPlatformUrls: linkedPlatformUrls,
-      releaseSelection: release ? "single_release_match" : "not_selected_ambiguous_or_unavailable",
+      releaseSelection: releaseSelected ? "single_release_match"
+        : uniqueIdentity ? "not_selected_ambiguous_or_unavailable"
+        : "candidate_consensus_only",
     },
     evidenceStatus: uniqueIdentity && title && artist ? "recognized" : "partial",
     retrievedAt,
@@ -94,7 +121,7 @@ export async function collectIsrcCatalogMetadata(
     try {
       const recordings = await new MusicBrainzClient().lookupIsrc(isrc, signal);
       const retrievedAt = new Date().toISOString();
-      const source = musicBrainzMetadata(isrc, recordings, retrievedAt);
+      const source = buildMusicBrainzIsrcMetadata(isrc, recordings, retrievedAt);
       if (source) metadata.push(source);
       outcomes.push({
         provider: "musicbrainz",

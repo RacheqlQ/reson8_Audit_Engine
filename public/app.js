@@ -286,7 +286,7 @@ async function submitAudit(){
     if(hasMaster){listeningReviewPanel.classList.remove("hidden");listeningDecisions=[];renderListeningDecisions();drawReviewWaveform();if(!masterPlaybackUrl)loadPrivateMasterPlayback();}else listeningReviewPanel.classList.add("hidden");
     const submittedAt=new Date().toISOString();const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",submittedAt,historyAt:submittedAt,historyStage:"Secure intake",progressPercent:0};
     document.dispatchEvent(new CustomEvent("reson8:audit-submitted",{detail:historyEntry}));
-    resultMessage.textContent=hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";
+    resultMessage.textContent=hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";if(!accountToken){resultMessage.textContent+=" This audit was submitted anonymously and will not sync to other devices until you sign in and claim it using its private audit key.";tokenSaveMessage.textContent="This audit is not attached to an account yet. To sync it across devices, sign in to your account on the other device and claim this audit using the private key shown here. Keep the key private."; }
     if(reportAccessToken){
       revealAccessTokenButton.disabled=false;
       copyAccessTokenButton.disabled=false;
