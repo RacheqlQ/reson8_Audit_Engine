@@ -3432,6 +3432,22 @@ describe("full-report cross-page consistency regressions", () => {
   });
   });
 
+  it("replaces pre-release and stale anniversary instructions in a post-release execution plan", () => {
+    const fallback = "Run the approved post-release campaign and review dated reporting against the baseline.";
+    expect(reportV2Render.sanitizeCampaignPhaseCopy(
+      "Develop a targeted pre-release activation plan and launch on the anniversary week.",
+      "POST_RELEASE",
+      fallback,
+      false,
+    )).toBe(fallback);
+    expect(reportV2Render.sanitizeCampaignPhaseCopy(
+      "Monitor the post-release catalogue campaign and report outcomes.",
+      "POST_RELEASE",
+      fallback,
+      false,
+    )).toBe("Monitor the post-release catalogue campaign and report outcomes.");
+  });
+
   it("reports actual Last.fm tags only when a qualitative result is present", () => {
     const withTags = buildDiscoveryContextLine({
       evidence: {
