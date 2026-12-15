@@ -302,7 +302,15 @@ export function createSupabaseAuditStore(
                 message: "Additional DSP links were attached to this existing master audit.",
                 payload: { submittedLinks: requestedLinks, mergedLinks: mergedSource.catalogMetadata.submittedLinks ?? [] },
               });
-              if (sourceEventError) throw new Error("Unable to record the added DSP links");
+              if (sourceEventError) {
+                // The authoritative worker input is catalog_metadata; the event
+                // is supplementary history and must not strand a valid intake.
+                console.warn(JSON.stringify({
+                  event: "catalog_links_event_write_failed",
+                  jobId: existing.id,
+                  errorCode: sourceEventError.code ?? null,
+                }));
+              }
 
               // A completed/failed audit can be safely queued again with the
               // expanded source context. An in-flight worker will detect the
@@ -1027,11 +1035,23 @@ export function createSupabaseAuditStore(
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (claimReadError) throw new Error("Unable to verify audit source changes before finalization");
       if (!latestClaim?.created_at) return;
-      const { data: addedSources, error: sourceReadError } = await admin.from("audit_events")
-        .select("id").eq("audit_job_id", jobId).eq("event_type", "catalog_links_submitted")
-        .gt("created_at", latestClaim.created_at).limit(1);
-      if (sourceReadError) throw new Error("Unable to verify newly submitted DSP links");
-      if (!addedSources?.length) return;
+      const [addedSourcesResult, currentJobResult] = await Promise.all([
+        admin.from("audit_events").select("id").eq("audit_job_id", jobId)
+          .eq("event_type", "catalog_links_submitted").gt("created_at", latestClaim.created_at).limit(1),
+        admin.from("audit_jobs").select("catalog_metadata").eq("id", jobId).maybeSingle(),
+      ]);
+      if (addedSourcesResult.error || currentJobResult.error) {
+        throw new Error("Unable to verify newly submitted DSP links");
+      }
+      const currentMetadata = currentJobResult.data?.catalog_metadata
+        && typeof currentJobResult.data.catalog_metadata === "object"
+        ? currentJobResult.data.catalog_metadata as Record<string, unknown> : {};
+      const sourceContextUpdatedAt = typeof currentMetadata.sourceContextUpdatedAt === "string"
+        ? Date.parse(currentMetadata.sourceContextUpdatedAt) : Number.NaN;
+      const claimTimestamp = Date.parse(latestClaim.created_at);
+      const metadataChangedAfterClaim = Number.isFinite(sourceContextUpdatedAt)
+        && Number.isFinite(claimTimestamp) && sourceContextUpdatedAt > claimTimestamp;
+      if (!addedSourcesResult.data?.length && !metadataChangedAfterClaim) return;
 
       const { data: requeued, error: requeueError } = await admin.from("audit_jobs")
         .update({
