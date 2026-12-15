@@ -218,7 +218,7 @@ describe("DSP-driven release lifecycle decision tree", () => {
 
     const result = buildReconciledArIntelligence(input);
     expect(result.releaseDate.context).toBe("POST-RELEASE");
-    expect(result.marketingContext.lifecycle).toBe("PRE_RELEASE");
+    expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
     expect(result.marketingContext.dspLinkSupplied).toBe(false);
   });
 
