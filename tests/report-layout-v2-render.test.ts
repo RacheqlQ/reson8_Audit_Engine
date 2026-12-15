@@ -32,6 +32,9 @@ describe("reviewer-facing SWOT page geometry", () => {
     expect(layout.chart.width).toBeGreaterThan(layout.cards[0].width);
     expect(layout.chart.y + layout.chart.height).toBeLessThan(secondRowBottom);
     expect(layout.fits).toBe(true);
+    expect(firstRowBottom - secondRowTop).toBeGreaterThanOrEqual(16);
+    expect(secondRowBottom - layout.actions.y - layout.actions.height).toBeGreaterThanOrEqual(14);
+    expect(layout.actions.y - (layout.chart.y + layout.chart.height)).toBeGreaterThanOrEqual(26);
   });
 
   it("fails the layout contract instead of allowing long SWOT copy to collide with the chart or footer", () => {
