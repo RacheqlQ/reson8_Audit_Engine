@@ -4174,7 +4174,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const summaryWithoutLabel=summary.replace(/^Executive summary:\\s*/,"");
     const coverSummary=completeSummaryCopy(summaryWithoutLabel,520);
     const next=buildNextActionLine(input);
-    const coverNext=completeCardCopy(next.replace(/^Recommended next step:\\s*/,""),30);
+    const coverNext=completeCardCopy(next.replace(/^Recommended next step:\\s*/,""),160);
     const summaryTop=metricTop-Math.max(130,metricHeight+20);
     const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
      coverSummary,
