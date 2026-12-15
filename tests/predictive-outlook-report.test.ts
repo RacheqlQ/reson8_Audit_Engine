@@ -95,35 +95,60 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
-  it("does not use language or artist identity to create cultural fits when genre is absent", () => {
+  it("uses supplied language context to add cultural-fit regions even when genre is absent", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, artist: "Nigerian Artist", genre: "" },
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, artist: "Unspecified Artist", genre: "" },
       sonicDna: {
         ...(fullAudioFixture as any).sonicDna,
-        genreContext: [],
-        genre: "",
-        primaryGenre: "",
-        genreTags: [],
-        subgenres: [],
-        languages: ["Yoruba", "English"],
-        lyricLanguage: "Yoruba",
+        genreContext: [], genre: "", primaryGenre: "", genreTags: [], subgenres: [],
+        languages: ["Yoruba", "English"], lyricLanguage: "Yoruba",
       },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals).toEqual([]);
-    expect(blocks[0]?.value).toMatch(/no territory-specific fit|no market observations/i);
+    expect(blocks[0]?.marketVisuals?.some(item => /West Africa|Nigeria/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.value).toMatch(/language/i);
   });
 
-  it("uses the reconciled genre as the only selector even when language points elsewhere", () => {
+  it("uses supplied artist cultural background as an additional cultural-fit signal", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
-      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
-      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: ["Korean"] },
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        artist: "Artist with an uninformative stage name",
+        genre: "",
+        artistDevelopmentContext: { nationality: "Nigerian", culturalBackground: "Nigerian" },
+      },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: [], genre: "", primaryGenre: "", genreTags: [], subgenres: [], languages: [],
+      },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals?.some(item => /South Korea/i.test(item.territory))).toBe(false);
-    expect(blocks[0]?.marketVisuals?.some(item => /North America|United Kingdom/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.value).toMatch(/artist/i);
+  });
+
+  it("combines genre, language and supplied artist identity without allowing language to override genre", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        genre: "Pop",
+        artistDevelopmentContext: { nationality: "Nigerian" },
+      },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: ["K-pop"], languages: ["Yoruba", "Korean"], lyricLanguage: "Yoruba",
+      },
+      marketObservations: [],
+    });
+    const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
+    expect(territories.some(item => /North America|United Kingdom/i.test(item))).toBe(true);
+    expect(territories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
+    expect(territories.some(item => /South Korea/i.test(item))).toBe(false);
   });
 
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
