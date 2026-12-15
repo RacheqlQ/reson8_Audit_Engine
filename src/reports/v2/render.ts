@@ -2975,6 +2975,14 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
  const transitions=hasMasterAudio&&sections.length?normalizeTransitions(arrangementTransitionsFrom(source),sections):[];
  return {sections,transitions};
 }
+export function buildVocalBandEnergyDisclosure(input:AuditReportInput):string{
+ const vocal=mergedVocalArrangementSource(input),audio=rec(input.sonicDna),legacy=rec(audio.vocalFeatures);
+ const value=[vocal.vocalBandEnergyDbfs,audio.vocalBandEnergyDbfs,legacy.vocalBandEnergyDbfs]
+  .find(candidate=>typeof candidate==="number"&&Number.isFinite(candidate));
+ return typeof value==="number"
+  ?value.toFixed(1)+" dBFS"
+  :"Not determined — no dedicated vocal-band energy measurement is available.";
+}
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
  const reviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
@@ -3345,6 +3353,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
       :(()=>{const vocal=mergedVocalArrangementSource(input);return vocal.vocalConfidenceStatus==="CONFIRMED"&&vocal.analysisMode==="STEM_ASSISTED"
        ?"Human-vocal presence is supported by the supplied vocal analysis. Review section labels and transition timings against the recording."
        :"Vocal-range activity was measured in the full mix and may include instruments. Human-vocal identity is not established; performer identity and singer count are not assessed; section labels and transition timings remain listening guides.";})()),
+    paragraph("Vocal-band energy",buildVocalBandEnergyDisclosure(input)),
     paragraph("Production and arrangement guidance",buildProductionArrangementGuidance(input)),
     paragraph("Arrangement sequence observations",buildArrangementGuidanceSummary(input)+"\n\n"+buildSectionArrangementRecommendations(input).join("\n"),"No reliable structural signal analysis was available."),
     paragraph("Transition energy continuity",buildTransitionEnergyContinuityLine(input)),
