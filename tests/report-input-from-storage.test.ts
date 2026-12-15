@@ -89,6 +89,41 @@ describe("stored audit report input recovery", () => {
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
+  it("withholds identity fields that exist only on ambiguous MusicBrainz candidates", () => {
+    const input = buildStoredAuditReportInput({
+      job: { id: "job-ambiguous-isrc", source_type: "dsp_link", completed_at: "2026-12-10T12:00:00.000Z" },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        { event_type: "evidence_reconciliation", status: "partial", payload: {
+          identity: { isrc: "USSM19902992", fieldProvenance: { isrc: "musicbrainz" }, sourceProviders: ["musicbrainz"] },
+          reconciledFields: ["isrc"],
+          reconciledRecordingFields: ["isrc"],
+          conflicts: [],
+        } },
+        { event_type: "catalog_ingestion", status: "partial", payload: {
+          platform: "musicbrainz",
+          provider: "musicbrainz",
+          catalogId: "USSM19902992",
+          lookupType: "isrc",
+          isrc: "USSM19902992",
+          fields: { isrc: "USSM19902992" },
+          raw: { matchedRecordingCount: 2, releaseSelection: "not_selected_ambiguous_or_unavailable", recordings: [{ title: "Candidate A" }, { title: "Candidate B" }] },
+        } },
+      ],
+    });
+
+    expect(input?.evidence.isrc).toBeNull();
+    expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: null });
+    expect(input?.evidence.reconciliation.reconciledFields).not.toContain("isrc");
+    expect(input?.marketPlacement.isrcCoverage).toMatchObject({
+      status: "ISRC_UNRESOLVED",
+      resolvedVia: "unresolved",
+      matchedPlatforms: [],
+      catalogPresenceTier: "NO_CATALOG_MATCH",
+    });
+  });
+
   it("marks a recovered release date determined only when the source field was independently reconciled", () => {
     const input = buildStoredAuditReportInput({
       job: { id: "job-release-date", source_type: "dsp_link", completed_at: "2026-12-10T12:00:00.000Z" },
