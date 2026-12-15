@@ -160,7 +160,6 @@ describe("multi-DSP audit processing", () => {
       saveRecognition: async () => {},
       saveEvidence: async () => {},
       saveCatalogMetadata: async () => {},
-      saveIsrcLookupOutcome: async () => {},
       decode: async () => ({ samples: new Float32Array(), sampleRate: 44100, channels: 1 }),
       saveSonicDna: async () => {},
       generateAssessment: async (input) => {
