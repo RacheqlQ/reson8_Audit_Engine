@@ -38,6 +38,21 @@ function attachFixtureEvidence(input){
 const phillo=attachFixtureEvidence(structuredClone(philloAuditInput));
 if(phillo.vocalAndSectionPageData.energyOverTimeMethod!=="SHORT_TERM_RMS_3S_HOP_0_5S_NORMALIZED_RMS"||phillo.vocalAndSectionPageData.energyOverTime?.length!==379)throw new Error("Phillo fixture did not preserve the stored 379-point master-energy series.");
 const humanNature=structuredClone(humanNaturePage8ContractInput);
+humanNature.evidence={
+ ...humanNature.evidence,
+ providerOutcomes:[
+  {provider:"musicbrainz",status:"unavailable",reason:"MusicBrainz ISRC lookup failed with HTTP 503"},
+  {provider:"spotify",status:"unavailable",reason:"Spotify API returned HTTP 403 Forbidden"}
+ ],
+ playlistDiscovery:{
+  status:"unavailable",candidates:[],
+  outcomes:[
+   {provider:"spotify",status:"unavailable",reason:"Spotify playlist search returned HTTP 403 Forbidden"},
+   {provider:"apple_music",status:"not_configured",reason:"Apple Music developer token is not configured."}
+  ]
+ },
+ externalResearch:{items:[],limitations:["Last.fm track context unavailable: HTTP 403"]}
+};
 const page8Model=buildPage8EnergyContourModel(humanNature);
 const page8Mesh=projectEnergySurface(page8Model.original.points,{
  originX:100,originY:200,scaleX:420,scaleY:128,depthX:-68,depthY:40,samples:200,depthRows:8,ribbonDepth:.4
@@ -162,6 +177,7 @@ if(humanNatureFullPage5Lower.includes("confirm tempo:")||humanNatureFullPage5Low
 if(humanNatureFullPage5.includes("confirmed tempo")||humanNatureFullPage5.includes("confirmed key")||humanNatureFullPage5.includes("LUFS")||humanNatureFullPage5.includes("RMS"))throw new Error("Page 5 must not contain signal measurements or technical listening actions.");
 
 if(!humanNatureFullPage2.includes("Genre")||!humanNatureFullPage2.includes("Pop")||!humanNatureFullPage2.includes("Apple Music")||!humanNatureFullPage2.includes("Catalogue records"))throw new Error("Page 2 must show source-returned catalogue fields and the provider-attributed genre without claiming a cross-check.");
+if(!humanNatureFullPage2.includes("MusicBrainz lookup was attempted")||!humanNatureFullPage2.includes("HTTP 503"))throw new Error("Page 2 must disclose a failed MusicBrainz lookup rather than hiding it because it was attempted.");
 if(humanNatureFullPage5.includes("1982-11-29")||humanNatureFullPage5.includes("1982-11-30"))throw new Error("Page 5 must not repeat conflicting release-date claims while Page 2 leaves the date pending.");
 if(humanNatureFullPage5.includes("E minor.;")||humanNatureFullPage5.includes("upc.")||humanNatureFullPage5.includes("audience demand")||humanNatureFullPage5.includes("commercial performance")||!humanNatureFullPage6.includes("Marketability and campaign performance are not scored without attributable telemetry"))throw new Error("A&R page 5 must exclude business claims; commercial evidence limits belong in the business strategy page.");
 if(/Days 1-14|Days 15-30|Days 31-60|Days 61-90/i.test(humanNatureFullPage5)||!humanNatureFullPage11.includes("30 / 60 / 90-DAY EXECUTION PLAN"))throw new Error("Page 5 must stay focused on SWOT and immediate priorities; the detailed execution timeline belongs on page 11.");
@@ -172,7 +188,7 @@ if(humanNatureFullPage9.includes("Quincy Jones")||humanNatureFullPage9.includes(
 if(!humanNatureFullPage9.includes("Last.fm community tags")||!humanNatureFullPage9.includes("qualitative discovery context"))throw new Error("Page 9 must retain Last.fm only as qualified qualitative context, not commercial performance evidence.");
 const normalizedHumanNatureFullPage9=humanNatureFullPage9.replace(/\s+/g," ");
 const normalizedHumanNatureFullPage9Raw=execFileSync("pdftotext",["-f","9","-l","9","-raw",humanNatureFullFile.pathname,"-"],{encoding:"utf8"}).replace(/\s+/g," ");
-if(!normalizedHumanNatureFullPage9.includes("Last.fm community tags may be reviewed as qualitative discovery context only")||!normalizedHumanNatureFullPage9.includes("not evidence of streams, listeners or commercial performance")||!normalizedHumanNatureFullPage9Raw.includes("Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility."))throw new Error("Page 9 must preserve the complete qualified Last.fm disclosure and the current named-target-list execution instruction; identity, rights and human-review gates are asserted separately.");
+if(!normalizedHumanNatureFullPage9.includes("Last.fm community tags may be reviewed as qualitative discovery context only")||!normalizedHumanNatureFullPage9.includes("not evidence of streams, listeners or commercial performance")||!normalizedHumanNatureFullPage9Raw.includes("Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility.")||!normalizedHumanNatureFullPage9.includes("Playlist provider status")||!normalizedHumanNatureFullPage9.includes("Spotify")||!normalizedHumanNatureFullPage9.includes("HTTP 403")||!normalizedHumanNatureFullPage9.includes("apple_music: not configured"))throw new Error("Page 9 must preserve the qualified Last.fm disclosure, the complete named-target-list instruction and explicit Spotify / Apple Music playlist-provider outcomes.");
 const energyContinuityValues=[...humanNatureFullPage8.matchAll(/([0-9]+[.][0-9]{2})[ ]+(?:STRONG|LOW|MID)/g)].map(match=>Number(match[1]));
 if(!energyContinuityValues.length||energyContinuityValues.some(value=>value>1))throw new Error("Page 8 energy-continuity values must remain within the 0.00–1.00 range.");
 const normalizedHumanNatureFullPage10Text=humanNatureFullPage10.toLowerCase();
