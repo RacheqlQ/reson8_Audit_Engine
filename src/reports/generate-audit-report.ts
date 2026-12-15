@@ -692,18 +692,22 @@ function sections(i:AuditReportInput):Section[]{
   ? playlistDiscovery.candidates.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))) : [];
  const playlistOutcomes=Array.isArray(playlistDiscovery.outcomes)
   ? playlistDiscovery.outcomes.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))) : [];
- const playlistOutcomeStatusLines=playlistOutcomes.length
-   ?playlistOutcomes.flatMap((outcome)=>{
-    const status=text(outcome.status).toLowerCase();
-    // Keep customer-facing copy focused on the research outcome. Provider
-    // names, raw reasons and internal failure classifications stay internal.
-    if(status==="unavailable"||status==="not_configured"||status==="partial"){
-     return ["A music-platform search could not be completed. No playlist target is asserted from this result."];
-    }
-    if(status==="no_matches")return ["No qualifying playlist match was returned."];
-    return [];
-   })
-   :playlistCandidates.length?[]:["Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."];
+ const unavailablePlaylistSearch=playlistOutcomes.some((outcome)=>{
+  const status=text(outcome.status).toLowerCase();
+  return ["unavailable","not_configured","partial","failed","error","timeout"].includes(status);
+ });
+ const completedPlaylistSearchWithoutMatches=playlistOutcomes.some((outcome)=>{
+  const status=text(outcome.status).toLowerCase();
+  return ["no_matches","no_match","empty"].includes(status);
+ });
+ // Consolidate provider outcomes at report level; never expose provider
+ // identifiers, raw errors, or duplicate failure notices.
+ const playlistOutcomeStatusLines=unavailablePlaylistSearch
+  ?["A music-platform search could not be completed. No playlist target is asserted from this result."]
+  :completedPlaylistSearchWithoutMatches
+   ?["No qualifying playlist match was returned."]
+   :playlistOutcomes.length||playlistCandidates.length?[]
+    :["Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."];
   const playlistMoodTags=Array.isArray(playlistDiscovery.moodTagsUsed)?playlistDiscovery.moodTagsUsed.map(text).filter(Boolean):[];
  const acousticProfile=s?.acousticFeatureProfile&&typeof s.acousticFeatureProfile==="object"?s.acousticFeatureProfile as Record<string,unknown>:{};
  const audioGenre=s?.audioGenreInference&&typeof s.audioGenreInference==="object"?s.audioGenreInference as Record<string,unknown>:{};
