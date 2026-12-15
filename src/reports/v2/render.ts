@@ -1616,12 +1616,16 @@ function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number],
   previous=next;
  }
 }
-/** Equirectangular longitude/latitude projection used by the printed flat atlas. */
+/** Orthographic globe projection, centred on the Atlantic/Africa so the main world regions remain legible. */
 export function projectAtlasCoordinate(longitude: number, latitude: number): [number, number] {
  if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
   throw new RangeError("Atlas coordinates must be valid longitude and latitude values");
  }
- return [(longitude + 180) / 360, (90 - latitude) / 180];
+ const radians=Math.PI/180,lat=latitude*radians,delta=(longitude-10)*radians;
+ const x=Math.cos(lat)*Math.sin(delta),y=Math.sin(lat),visible=Math.cos(lat)*Math.cos(delta);
+ if(visible < -0.015)return [Number.NaN,Number.NaN];
+ // The x scale compensates for the wide PDF panel so the rendered globe remains circular.
+ return [.5+x*PAGE4_REGIONAL_MAP_HEIGHT/(2*PAGE4_REGIONAL_MAP_HEIGHT),.5-y/2];
 }
 function addPdfUriLink(doc:PDFDocument,page:PDFPage,rect:{x:number;y:number;width:number;height:number},url:string):void{
  if (!/^https?:\/\//i.test(url)) return;
@@ -1640,22 +1644,38 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  drawWrapped(page,disclosure.slice(0,220),x+15,top-43,width-30,fonts.regular,5.0,C.muted,5.8);
  const mapX=x+12,mapY=bottom+34,mapW=width-24,mapH=height-90;
  const ocean=rgb(8/255,24/255,39/255),land=rgb(37/255,76/255,91/255),grid=rgb(24/255,53/255,68/255);
- page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:ocean,borderColor:rgb(.22,.39,.47),borderWidth:.45});
- for(let i=1;i<8;i++){
-  const gx=mapX+mapW*i/8,gy=mapY+mapH*i/6;
-  page.drawLine({start:{x:gx,y:mapY+2},end:{x:gx,y:mapY+mapH-2},color:grid,thickness:.28,opacity:.55});
-  if(i<6)page.drawLine({start:{x:mapX+2,y:gy},end:{x:mapX+mapW-2,y:gy},color:grid,thickness:.28,opacity:.55});
+ // Raised, shaded globe with a dark atmospheric rim and dimensional shadow.
+ const globeSize=Math.min(mapH,mapW),globeX=mapX+(mapW-globeSize)/2,globeY=mapY+(mapH-globeSize)/2;
+ const cx=globeX+globeSize/2,cy=globeY+globeSize/2,r=globeSize*.485;
+ page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:rgb(5/255,15/255,27/255)});
+ page.drawEllipse({x:cx+2,y:cy-3,xScale:r+2,yScale:r+2,color:rgb(2/255,8/255,16/255),opacity:.8});
+ page.drawEllipse({x:cx,y:cy,xScale:r+4,yScale:r+4,color:rgb(21/255,69/255,91/255),borderColor:rgb(95/255,177/255,202/255),borderWidth:1.4,opacity:.95});
+ page.drawEllipse({x:cx,y:cy,xScale:r,yScale:r,color:rgb(15/255,52/255,76/255),borderColor:rgb(83/255,150/255,176/255),borderWidth:.7});
+ for(let layer=8;layer>=1;layer--){
+  const scale=layer/8;
+  page.drawEllipse({x:cx-r*.12,y:cy+r*.10,xScale:r*scale,yScale:r*scale,color:rgb((12+layer*1.2)/255,(57+layer*2)/255,(82+layer*2.2)/255),opacity:.12});
  }
- // Accurate country outlines from Natural Earth 1:110m; this is a geographic map, not decorative continent dots.
- const countryBoundary=rgb(91/255,132/255,145/255),highlightBoundary=rgb(237/255,196/255,115/255);
+ // Curved latitude/longitude graticule reinforces the spherical atlas rather than a flat map.
+ for(const lat of [-60,-30,0,30,60]){
+  const latR=lat*Math.PI/180,rx=r*Math.cos(latR),ry=Math.max(1.5,r*.18*Math.cos(latR));
+  page.drawEllipse({x:cx-rx,y:cy-r*Math.sin(latR)-ry*.5,xScale:rx,yScale:ry,color:rgb(96/255,157/255,178/255),borderColor:grid,borderWidth:.28,opacity:.30});
+ }
+ for(const lon of [-60,-30,0,30,60]){
+  const factor=Math.cos(lon*Math.PI/180);
+  page.drawEllipse({x:cx-r*factor,y:cy-r,xScale:r*factor,yScale:r,color:rgb(96/255,157/255,178/255),borderColor:grid,borderWidth:.24,opacity:.24});
+ }
+ // Natural Earth country boundaries are projected onto the visible hemisphere.
+ const countryBoundary=rgb(158/255,194/255,195/255),highlightBoundary=rgb(255/255,216/255,132/255);
  for(const country of WORLD_COUNTRY_OUTLINES){
   const highlighted=country.iso==="USA"||country.iso==="GBR";
   for(const ring of country.polygons){
-   const pts=ring.map(([longitude,latitude])=>{const p=projectAtlasCoordinate(longitude,latitude);return {x:mapX+mapW*p[0],y:mapY+mapH*(1-p[1])};});
+   const pts=ring.map(([longitude,latitude])=>{const p=projectAtlasCoordinate(longitude,latitude);return Number.isFinite(p[0])?{x:cx+p[0]*globeSize-cx,y:cy+(0.5-p[1])*globeSize}:null;});
    for(let i=0;i<pts.length;i++){
     const a=pts[i]!,b=pts[(i+1)%pts.length]!;
-    if(Math.abs(a.x-b.x)>mapW*.55)continue;
-    page.drawLine({start:a,end:b,color:highlighted?highlightBoundary:countryBoundary,thickness:highlighted?.72:.34,opacity:highlighted?.92:.68});
+    if(!a||!b)continue;
+    const ax=(a.x-cx)/r,ay=(a.y-cy)/r,bx=(b.x-cx)/r,by=(b.y-cy)/r;
+    if(ax*ax+ay*ay>1.01||bx*bx+by*by>1.01)continue;
+    page.drawLine({start:a,end:b,color:highlighted?highlightBoundary:countryBoundary,thickness:highlighted?1.0:.58,opacity:highlighted?.98:.92});
    }
   }
  }
@@ -1717,7 +1737,10 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  ];
  for(const entry of mapped){
   const {item,point,territoryPoint,label}=entry;
-  const pxv=mapX+mapW*point[0],pyv=mapY+mapH*(1-point[1]);
+  if(!Number.isFinite(point[0])||!Number.isFinite(point[1]))continue;
+  const pxv=cx+point[0]*globeSize-cx,pyv=cy+(0.5-point[1])*globeSize;
+  const normalizedX=(pxv-cx)/r,normalizedY=(pyv-cy)/r;
+  if(normalizedX*normalizedX+normalizedY*normalizedY>1.015)continue;
   const isPrediction=item.kind==="PREDICTED_CULTURAL_FIT";
   const isCoverage=item.kind==="RESEARCH_COVERAGE";
   const isCityAnchor=Boolean(item.city&&atlasCityCoordinates[item.city]);
