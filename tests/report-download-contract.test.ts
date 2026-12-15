@@ -66,6 +66,8 @@ describe("report download contract", () => {
     expect(login.body).not.toContain("VENUS–EARTH HARMONIC LOCK");
     expect(login.body).not.toContain("SONIC DNA WAVE");
     expect(login.body).not.toContain("ACTIVE</strong>");
+    expect(login.body).not.toContain("RETURN TO PUBLIC INTAKE");
+    expect(login.body).not.toContain("class=\"observatory-hud\"");
     await app.close();
   });
   it("uses the exact intake 3D wave-mesh animation on the sign-in observatory", async () => {
