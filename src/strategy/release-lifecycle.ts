@@ -25,8 +25,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const identity = record(evidence.identity);
   const date = text(evidence.releaseDate) ?? text(identity.releaseDate);
   if (!date) return false;
-  const dateOnly = date.slice(0, 10);
-  const match = dateOnly.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
   if (!match) return false;
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const parsed = new Date(Date.UTC(year, month - 1, day));
