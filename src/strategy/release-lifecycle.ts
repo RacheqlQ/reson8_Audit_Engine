@@ -34,9 +34,8 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  // Marketing lifecycle is determined only by an explicitly supplied DSP link
-  // or trusted intake/execution provenance that confirms one. A reconciled
-  // historical release date determines release-date context, not DSP-link intake.
+  // A reconciled historical release date establishes post-release context,
+  // independently of whether a DSP link was supplied at intake.
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
@@ -55,6 +54,7 @@ export function resolveMarketingLifecycle(input: {
   const releaseDateSource = text(evidence.releaseDateSource)
     ?? (typeof releaseDateProvenance === "string" ? text(releaseDateProvenance)
       : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
+
   // Validate ISO calendar dates before using them as lifecycle evidence.
   const isoCalendarDate = releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
   const isoCalendarDateValid = !isoCalendarDate || (() => {
@@ -99,13 +99,20 @@ export function resolveMarketingLifecycle(input: {
     };
   }
 
+  let nextGate: string;
+  if (isrcMatched) {
+    nextGate = "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently.";
+  } else if (historicalReleaseDateReconciled && !dspLinkSupplied) {
+    nextGate = "A source-attributed historical release date was reconciled before this report; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
+  } else {
+    nextGate = "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.";
+  }
+
   return {
     lifecycle: "POST_RELEASE",
     identityConfidence: isrcMatched ? "MATCHED" : "UNVERIFIED",
     dspLinkSupplied,
     matchedProviders,
-    nextGate: isrcMatched
-      ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
-      : historicalReleaseDateReconciled && !dspLinkSupplied\n        ? "A source-attributed historical release date was reconciled before this report; use the post-release strategy branch while confirming live DSP availability and the exact recording version."\n        : "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.",
+    nextGate,
   };
 }
