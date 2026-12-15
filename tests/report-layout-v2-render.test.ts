@@ -1897,7 +1897,7 @@ describe("v2 DSP playlist provider diagnostics", () => {
       ]
     };
     const lines = reportV2Render.buildPlaylistProviderStatusLines(input).join(" ");
-    expect(lines).toBe("A music-platform search could not be completed; no playlist target is asserted from this result.");
+    expect(lines).toBe("A music-platform search could not be completed. No playlist target is asserted from this result.");
     expect(lines).not.toContain("Spotify");
     expect(lines).not.toContain("Apple Music");
     expect(lines).not.toContain("HTTP 403");
