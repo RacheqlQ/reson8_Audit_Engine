@@ -3873,3 +3873,34 @@ it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", (
   expect(lines).not.toMatch(/\b\d+[,.]?\d*\s*(?:streams|listeners|playlist placements)\b/i);
 });
 
+
+
+describe("SWOT page detail and chart separation", () => {
+  it("keeps complete, separately grouped findings instead of truncating them into folded summary lines", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const longStrength = "The recording presents a distinctive rhythmic motif and melodic hook that can support a clear artist-led campaign. ".repeat(4);
+    const longRisk = "Rights clearance and release-version confirmation must be completed before external pitching or commercial use. ".repeat(4);
+    input.assessment.strengths = [longStrength];
+    input.assessment.risks = [longRisk];
+
+    const groups = reportV2Render.buildSwotSections(input);
+    expect(groups.map(group => group.title)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
+    expect(groups[0]?.items[0]).toContain("distinctive rhythmic motif and melodic hook");
+    expect(groups[0]?.items[0]?.length).toBeGreaterThan(145);
+    expect(groups[1]?.items[0]).toContain("Rights clearance and release-version confirmation");
+    expect(reportV2Render.buildSwotSmartLines(input)[0]).toContain("distinctive rhythmic motif and melodic hook");
+  });
+
+  it("reserves a distinct chart zone beneath the four SWOT cards with clear separation", () => {
+    const layout = reportV2Render.calculateSwotPageGeometry(160, 140, 175);
+    expect(layout.chartTop).toBe(layout.secondRowBottom - 20);
+    expect(layout.chartBottom).toBe(layout.chartTop - 175);
+    expect(layout.chartBottom).toBeGreaterThan(76);
+    expect(layout.firstRowBottom).toBeGreaterThan(layout.secondRowTop);
+    expect(layout.secondRowBottom).toBeGreaterThan(layout.chartTop);
+  });
+
+  it("fails closed rather than allowing an oversized SWOT page to collide with the footer", () => {
+    expect(() => reportV2Render.calculateSwotPageGeometry(260, 260, 175)).toThrow(/SWOT analysis and comparison chart cannot fit/);
+  });
+});
