@@ -2103,9 +2103,11 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const humanReviewedCount=sections.filter(isHumanReviewed).length;
    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
    const unclassified=sections.filter(section=>{
-    if(isHumanReviewed(section)||isRecognizedArrangementLabel(String(section.label??"")))return false;
+    if(isHumanReviewed(section))return false;
     const label=String(section.label??"").trim();
-    return String(section.status??"").toUpperCase()==="ABSTAINED"||/^section [0-9]+$/i.test(label)||!isRecognizedArrangementLabel(label);
+    const neutralSection=label.toLowerCase()==="section"||label.toLowerCase().startsWith("section ");
+    if(neutralSection||String(section.status??"").toUpperCase()==="ABSTAINED")return true;
+    return !isRecognizedArrangementLabel(label);
    }).length;
    if(sections.length>0&&(recognizedCount>0||humanReviewedCount>0)){
     const unclassifiedNote=unclassified?(unclassified+" blocks remain unclassified"):"";
