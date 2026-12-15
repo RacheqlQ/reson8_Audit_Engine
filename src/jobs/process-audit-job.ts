@@ -1156,6 +1156,21 @@ export async function processAuditJob(
         isrc: source.isrc, upc: source.upc, label: source.label, genre: source.genre,
         externalIds: source.externalIds, raw: source.platform === "musicbrainz" ? source.raw : {},
       })),
+      // Preserve failed and successful provider attempts alongside successful
+      // metadata records. A missing metadata record must never imply that a
+      // provider was not called or that its request succeeded.
+      providerOutcomes: [
+        ...catalogResults.map(result => ({
+          provider: result.link.platform,
+          status: result.status,
+          reason: result.error ?? catalogLookupReason(result.status),
+        })),
+        ...(isrcLookup?.outcomes ?? []).map(outcome => ({
+          provider: outcome.provider,
+          status: outcome.status,
+          reason: outcome.reason,
+        })),
+      ],
       // The PDF renderers consume the report evidence projection, not only
       // the private assessment input. Keep the exact same deduplicated source
       // inventory and cautious community-tag context visible to both.
