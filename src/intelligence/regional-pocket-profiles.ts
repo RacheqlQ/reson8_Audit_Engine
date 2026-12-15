@@ -303,6 +303,7 @@ export const INITIAL_REGIONAL_POCKET_COVERAGE: readonly RegionalPocketProfile[] 
     provenance: [],
     features: {},
   }
+
 ] as const;
 
 
@@ -315,6 +316,7 @@ export interface CuratedRegionalContextReference {
   id: string;
   matchTerms: readonly string[];
   languageMatchTerms?: readonly string[];
+  artistMatchTerms?: readonly string[];
   territory: string;
   city?: string;
   cityPoint?: readonly [number, number];
@@ -440,6 +442,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     id: "nigeria-afrobeats",
     matchTerms: ["afrobeats"],
     languageMatchTerms: ["yoruba", "igbo", "hausa", "nigerian pidgin", "pidgin english", "nigerian english"],
+    artistMatchTerms: ["nigerian", "nigeria", "west african"],
     territory: "West Africa",
     genreLane: "Contemporary Afrobeats",
     context: "Afrobeats is a broad contemporary popular-music category with Nigerian and wider West African associations. Do not conflate it with the distinct historical genre Afrobeat; language, artist identity and local listening review must narrow any territory hypothesis.",
@@ -520,5 +523,125 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     context: "K-pop scholarship describes a hybrid and evolving popular music field. A K-pop tag alone does not establish language fluency, local audience response or suitability for a Korean-market campaign.",
     sourceTitle: "Cambridge University Press — What’s behind the ‘K’? Common audio features of Korean popular music",
     sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/whats-behind-the-k-common-audio-features-of-korean-popular-music-before-and-after-the-rise-of-kpop/E0A20BDA5FD01DD9FB6F65BC7A6EE172"
-  }
+  },
+{
+    id: "north-america-mainstream-pop-lineage",
+    matchTerms: ["pop", "popular music"],
+    territory: "North America",
+    genreLane: "Mainstream Pop / American popular-music lineage",
+    context: "American popular music is a documented source stream in the development of modern popular music, shaped by African-American, European-American and Latin-American traditions. Treat North America as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
+    sourceTitle: "U.S. Department of State — Streams of Tradition: The Sources of Popular Music",
+    sourceUrl: "https://www.govinfo.gov/content/pkg/GOVPUB-S20-PURL-gpo1267/pdf/GOVPUB-S20-PURL-gpo1267.pdf"
+  },
+  {
+    id: "united-kingdom-mainstream-pop-lineage",
+    matchTerms: ["pop", "popular music"],
+    territory: "United Kingdom",
+    genreLane: "Mainstream Pop / British popular-song lineage",
+    context: "British popular-song history includes the music-hall and ballad traditions and has developed in continuing exchange with American popular music. Treat the United Kingdom as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
+    sourceTitle: "Oxford University Press — Sixties British Pop, Outside In: Common Roots",
+    sourceUrl: "https://academic.oup.com/book/58057/chapter-abstract/485235532"
+  },
+  {
+    id: "nigeria-afro-soul",
+    matchTerms: ["afro soul", "afrosoul"],
+    languageMatchTerms: ["yoruba", "igbo", "hausa", "nigerian pidgin", "pidgin english"],
+    artistMatchTerms: ["nigerian", "nigeria", "west african", "yoruba", "igbo", "hausa"],
+    territory: "Nigeria",
+    genreLane: "Nigerian Afro-soul",
+    context: "A 2024 University of Nigeria study describes Afro-soul as a Nigerian urban-music subgenre blending soul with Nigerian instrumentation, language and philosophy, and identifies Nigerian practitioners. Nigeria is therefore a primary cultural-research lead for an Afro-soul descriptor; this is not evidence of this recording's audience or demand.",
+    sourceTitle: "Okolie & Onwuegbuna — Evolving Trends in Radio Popularization of Nigerian Urban Music, Nsukka Journal of the Humanities (2024), p. 92",
+    sourceUrl: "https://www.njh.com.ng/admin/img/paper/NJH-32-1-2024-76-108.pdf"
+  },
+  {
+    id: "south-africa-afro-soul",
+    matchTerms: ["afro soul", "afrosoul"],
+    territory: "South Africa",
+    genreLane: "South African Afro-soul",
+    context: "The same University of Nigeria study explicitly identifies Simphiwe Dana as a South African Afro-soul singer. South Africa is a distinct cultural-research lead alongside Nigeria, not a claim of this recording's audience or demand.",
+    sourceTitle: "Okolie & Onwuegbuna — Evolving Trends in Radio Popularization of Nigerian Urban Music, Nsukka Journal of the Humanities (2024), p. 92",
+    sourceUrl: "https://www.njh.com.ng/admin/img/paper/NJH-32-1-2024-76-108.pdf"
+  },
+  {
+    id: "uk-west-african-afro-soul-diaspora",
+    matchTerms: ["afro soul", "afrosoul"],
+    territory: "United Kingdom",
+    genreLane: "West African diaspora / Afro-soul listening context",
+    context: "Research on Black British music and migration documents the influence of Nigerian and Ghanaian migration and West African cultural aesthetics on music and youth identities in Britain. Use the UK as a diaspora listening, curator and partner-research lead; the source does not establish Afro-soul-specific audience demand for this recording.",
+    sourceTitle: "Monique Charles — Black on Black Sounds: Music, Migration, and the ‘NU-K Blak’ Identity Formation in Early 21st Century Britain, IASPM Journal (2025)",
+    sourceUrl: "https://iaspmjournal.net/index.php/IASPM_Journal/article/download/1495/2101/11415"
+  },
+
+  {
+    id: "north-america-african-american-roots",
+    matchTerms: ["blues", "gospel", "rhythm and blues", "r&b", "soul", "neo soul", "funk", "hip hop", "hip-hop", "rap", "house", "techno", "disco", "rock", "rock and roll"],
+    territory: "United States",
+    genreLane: "African-American popular-music roots and related traditions",
+    context: "The Library of Congress documents the interwoven development of blues, gospel, R&B, soul, funk, disco and hip-hop within African-American musical traditions and their exchanges with other cultures. Treat this as a historical-cultural research context, not a claim that this recording has an audience in the United States.",
+    sourceTitle: "Library of Congress — African American Song, Songs of America",
+    sourceUrl: "https://www.loc.gov/collections/songs-of-america/articles-and-essays/musical-styles/ethnic/african-american-song/"
+  },
+  {
+    id: "new-orleans-jazz",
+    matchTerms: ["jazz", "bebop", "swing", "ragtime", "jazz fusion", "smooth jazz"],
+    territory: "United States — New Orleans and wider American jazz lineage",
+    genreLane: "Jazz",
+    context: "The Smithsonian traces jazz to New Orleans and describes its African-American roots and the city's many cultural exchanges. This is a historical origin and listening-research context, not a claim of current audience demand.",
+    sourceTitle: "Smithsonian — Jazz",
+    sourceUrl: "https://music.si.edu/story/jazz"
+  },
+  {
+    id: "global-jazz-scenes",
+    matchTerms: ["jazz", "bebop", "swing", "jazz fusion", "smooth jazz"],
+    territory: "Europe, East Asia and South Africa",
+    genreLane: "International jazz scenes",
+    context: "Oxford Bibliographies documents important jazz scenes in Europe, East Asia and South Africa alongside the American core tradition. These are distinct local scene-research leads; a broad Jazz tag does not establish fit in every city or country.",
+    sourceTitle: "Oxford Bibliographies in Music — Jazz",
+    sourceUrl: "https://academic.oup.com/reference/62400/reference-article-abstract/555399677"
+  },
+  {
+    id: "jamaica-reggae-lineage",
+    matchTerms: ["reggae", "roots reggae", "dancehall", "dub", "ska", "rocksteady", "lovers rock"],
+    territory: "Jamaica",
+    genreLane: "Jamaican reggae / ska / dancehall lineage",
+    context: "Smithsonian research documents reggae's Jamaican development, its relationship with Rastafari and earlier Jamaican popular forms, and its cultural significance. Use Jamaica as a primary cultural-review context, not as proof of this recording's listeners or commercial potential.",
+    sourceTitle: "Smithsonian Center for Folklife and Cultural Heritage — Black History in Roots Reggae Music",
+    sourceUrl: "https://folklife.si.edu/magazine/black-history-in-roots-reggae-music"
+  },
+  {
+    id: "reggae-diaspora-contexts",
+    matchTerms: ["reggae", "roots reggae", "dancehall", "dub", "ska", "rocksteady", "lovers rock"],
+    territory: "United Kingdom, North America and Africa",
+    genreLane: "Jamaican diaspora and global reggae contexts",
+    context: "Cambridge University Press describes reggae's global circulation and particular presence in Africa and Jamaican diaspora communities in the United States and Britain. Treat these as diaspora and cultural-research contexts, not evidence of demand for this track.",
+    sourceTitle: "Cambridge University Press — Reggae: the Aesthetic Logic of a Diasporan Culture",
+    sourceUrl: "https://www.cambridge.org/core/books/abs/popular-music-genres/reggae-the-aesthetic-logic-of-a-diasporan-culture/B9501A93FEE60DCF755714C604E86657"
+  },
+  {
+    id: "bronx-hip-hop-origin",
+    matchTerms: ["hip hop", "hip-hop", "rap"],
+    territory: "United States — The Bronx, New York",
+    genreLane: "Hip-hop cultural origin",
+    context: "Smithsonian Institution research documents hip-hop's emergence within Black communities in the Bronx. This is a historical origin and local cultural-review lead, not evidence of current audience demand.",
+    sourceTitle: "Smithsonian Institution — How Hip-Hop Was Born 50 Years Ago at a Block Party in the Bronx",
+    sourceUrl: "https://www.smithsonianmag.com/smithsonian-institution/how-the-block-party-became-an-urban-phenomenon-180980560/"
+  },
+  {
+    id: "jamaican-sound-system-hip-hop-lineage",
+    matchTerms: ["hip hop", "hip-hop", "rap", "grime", "uk garage", "garage", "electronic dance music", "edm"],
+    territory: "Jamaica, United Kingdom and United States",
+    genreLane: "Sound-system, emcee and transatlantic hip-hop lineage",
+    context: "Cambridge University Press documents Jamaican sound-system and emcee culture as an influence on hip-hop and later UK and transatlantic forms. This is a connected historical lineage, not a claim that all hip-hop tracks share Jamaican cultural identity.",
+    sourceTitle: "Cambridge University Press — A History of Sound System and Emcee Culture, The Cambridge Companion to Global Rap (2025)",
+    sourceUrl: "https://www.cambridge.org/core/books/abs/cambridge-companion-to-global-rap/history-of-sound-system-and-emcee-culture/B1EA8783E0586493E6982363D5D36312"
+  },
+  {
+    id: "deep-south-blues",
+    matchTerms: ["blues", "delta blues", "chicago blues", "electric blues"],
+    territory: "United States — Deep South and Mississippi Delta",
+    genreLane: "African-American blues tradition",
+    context: "Cambridge's blues scholarship traces the genre's formation to African-American musical life in the American South, especially the Deep South, before its movement along migration and transport routes. Use this as a historical-cultural reference, not a market forecast.",
+    sourceTitle: "Cambridge University Press — The Development of the Blues, The Cambridge Companion to Blues and Gospel Music",
+    sourceUrl: "https://www.cambridge.org/core/books/abs/cambridge-companion-to-blues-and-gospel-music/development-of-the-blues/992F68911CBC8D87D1C2BD990036D464"
+  },
 ] as const;

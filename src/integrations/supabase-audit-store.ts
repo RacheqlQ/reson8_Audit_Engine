@@ -20,6 +20,7 @@ import { hashReportAccessKey, normalizeReportAccessKey } from "../jobs/report-ac
 import { withAbortTimeout } from "../jobs/with-abort-timeout.js";
 import { persistUploadedReport } from "../jobs/report-persistence.js";
 import { validateHumanListeningReview } from "../reports/human-listening-review.js";
+import { buildListeningCalibrationProfile, type ListeningCalibrationProfile } from "../learning/listening-calibration.js";
 
 export const DEFAULT_STUCK_JOB_TIMEOUT_MS = 10 * 60_000;
 export function configuredStuckJobTimeoutMs(env: Record<string, string | undefined> = process.env): number {
@@ -58,6 +59,7 @@ export interface SupabaseAuditStore {
   downloadMaster(path: string, signal?: AbortSignal): Promise<Uint8Array>;
   getMasterAudio(jobId: string): Promise<{ bytes: Uint8Array; mimeType: string; filename: string } | null>;
   saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
+  loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
   saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
   saveCatalogMetadata(jobId: string, claimToken: string, metadata: CatalogMetadata, signal?: AbortSignal): Promise<void>;
@@ -478,6 +480,16 @@ export function createSupabaseAuditStore(
         else versions.fullVersion = version;
       }
       return { revision, ...versions };
+    },
+    async loadListeningCalibrationProfile() {
+      // Read only the existing review-event stream; the learning projection
+      // discards all labels, notes, timestamps, job IDs and audio references.
+      const { data, error } = await admin.from("audit_events")
+        .select("payload").eq("event_type", "human_listening_review")
+        .order("created_at", { ascending: false }).limit(2000);
+      if (error) throw new Error("Unable to load consented listening calibration events");
+      const payloads = (data ?? []).map((row: { payload?: unknown }) => row.payload);
+      return buildListeningCalibrationProfile(payloads);
     },
     async saveCatalogMetadata(jobId, claimToken, metadata, signal) {
       const spotifyFailure = metadata.raw?.spotifyEnrichment;

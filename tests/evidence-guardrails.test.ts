@@ -356,6 +356,34 @@ describe("Phillo evidence guardrails", () => {
     expect(result.aAndRPositioning.adjacentLanes).toEqual([]);
   });
 
+  it("normalizes stale tempo and key uncertainty prose to the persisted uploaded-master candidates", () => {
+    const assessment = {
+      ...baseAssessment,
+      risks: [
+        "Tempo and confidence metrics could not be fully determined, leaving rhythm-based curation parameters temporarily unverified.",
+        "Tonal center remains provisional due to low window consensus, which may impact downstream harmonic compatibility mapping.",
+        "The recording has a possible F# major tonal centre.",
+      ],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      tempoCandidateBpm: 100,
+      rhythmFeatures: { tempoVerdict: { confirmation_status: "CANDIDATE", primary_candidate_bpm: 100 } },
+      harmonicFeatures: {
+        tonalResolution: {
+          status: "PROVISIONAL",
+          tonic: "F#",
+          mode: "major",
+          candidates: [{ tonic: "F#", mode: "major" }, { tonic: "C#", mode: "major" }],
+        },
+      },
+    });
+    const risks = result.risks.join(" ");
+    expect(risks).not.toMatch(/Tempo and confidence metrics could not be fully determined|Tonal center remains provisional due to low window consensus|possible F# major tonal centre/i);
+    expect(risks).toContain("tempo candidate of 100 BPM");
+    expect(risks).toContain("Competing key readings:");
+  });
+
   it("preserves tempo and lane claims when tempo confidence and provider genre evidence are adequate", () => {
     const result = sanitizeAssessmentForEvidence(baseAssessment, {
       provenance: "uploaded_audio_master",

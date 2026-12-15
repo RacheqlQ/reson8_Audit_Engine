@@ -22,6 +22,13 @@ describe("human listening review validation", () => {
     expect(result.reviewer).toBe("human_listener");
   });
 
+  it("defaults learning contribution to off and accepts only explicit boolean consent", () => {
+    const review = { decisions: [{ timeSeconds: 2, category: "vocal", decision: "confirm" }] };
+    expect(validateHumanListeningReview(review, 240).contributeToEngineLearning).toBe(false);
+    expect(validateHumanListeningReview({ ...review, contributeToEngineLearning: true }, 240).contributeToEngineLearning).toBe(true);
+    expect(() => validateHumanListeningReview({ ...review, contributeToEngineLearning: "yes" }, 240)).toThrow(/consent/i);
+  });
+
   it("rejects out-of-range timestamps, unknown decisions and excessive annotations", () => {
     expect(() => validateHumanListeningReview({
       decisions: [{ timeSeconds: 241, category: "vocal", decision: "confirm" }],

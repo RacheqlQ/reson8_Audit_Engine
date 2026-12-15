@@ -14,6 +14,7 @@ import { runQueueWorkerLoop } from "./worker-loop.js";
 import { withAbortTimeout } from "./with-abort-timeout.js";
 import { startRenderFreeServiceKeepalive } from "./render-free-service-keepalive.js";
 import { AUDIT_QUEUE_POLL_INTERVAL_MS } from "./queue-timing.js";
+import { buildListeningCalibrationProfile, formatListeningCalibrationContext } from "../learning/listening-calibration.js";
 
 const POLL_INTERVAL_MS = AUDIT_QUEUE_POLL_INTERVAL_MS;
 const HEARTBEAT_INTERVAL_MS = 45_000;
@@ -155,6 +156,24 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       store.saveIsrcLookupOutcome(jobId, _claimToken, isrc, outcome, signal),
     decode: async (bytes, _mimeType, signal) => decoder.decode(bytes, signal),
     generateAssessment: async (input, signal) => {
+      // Load advisory calibration only once the claimed job has entered its
+      // normal processing/heartbeat lifecycle. A slow learning query must not
+      // delay shutdown handling or leave a claimed job without lease renewal.
+      let listeningCalibrationContext = formatListeningCalibrationContext(buildListeningCalibrationProfile([]));
+      try {
+        listeningCalibrationContext = formatListeningCalibrationContext(
+          await (store.loadListeningCalibrationProfile
+            ? store.loadListeningCalibrationProfile()
+            : Promise.resolve(buildListeningCalibrationProfile([]))),
+        );
+      } catch (error) {
+        // Learning is advisory and must never prevent an audit from running.
+        console.warn(JSON.stringify({
+          worker: "audit", jobId: job.id, event: "listening_calibration_unavailable",
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        }));
+      }
+      if (signal?.aborted) throw signal.reason ?? new Error("AUDIT_ABORTED");
       const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
       const sectionCache = createResumableAssessmentSectionCache({
         load: (group, provider, model) => store.loadAssessmentSectionGroup(job.id, group, provider, model),
@@ -162,6 +181,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       }, groqModel);
       const assessmentInput = {
         ...input,
+        evidence: { ...input.evidence, listeningCalibrationContext },
         recordProviderAttempt: (attempt: ProviderAttemptDiagnostic) => store.recordProviderAttempt(job.id, attempt),
         loadCompletedSectionGroup: sectionCache.loadCompletedSectionGroup,
         saveCompletedSectionGroup: sectionCache.saveCompletedSectionGroup,
