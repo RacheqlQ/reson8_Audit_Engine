@@ -2109,7 +2109,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // in the uncertainty count so the report does not imply they disappeared.
    // Count the complete canonical measured source, including neutral and
    // abstained intervals omitted from the editorial display sequence.
-   const measuredSections=arrangementSectionsFrom(source).map(value=>rec(value));
+   // Count the detector's raw measured intervals before applying the
+   // separate human-review overlay. This keeps the automatic abstention
+   // count intact while the reviewed ending is presented independently.
+   const measuredSections=arr(source.inferredSections).map(value=>rec(value));
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
     const label=String(section.label??"").trim();
