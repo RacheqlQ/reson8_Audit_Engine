@@ -570,7 +570,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
 
   {
     id: "north-america-african-american-roots",
-    matchTerms: ["blues", "gospel", "rhythm and blues", "r&b", "soul", "neo soul", "funk", "hip hop", "hip-hop", "rap", "house", "techno", "disco"],
+    matchTerms: ["blues", "gospel", "rhythm and blues", "r&b", "soul", "neo soul", "funk", "hip hop", "hip-hop", "rap", "house", "techno", "disco", "rock", "rock and roll"],
     territory: "United States",
     genreLane: "African-American popular-music roots and related traditions",
     context: "The Library of Congress documents the interwoven development of blues, gospel, R&B, soul, funk, disco and hip-hop within African-American musical traditions and their exchanges with other cultures. Treat this as a historical-cultural research context, not a claim that this recording has an audience in the United States.",
@@ -624,7 +624,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
   },
   {
     id: "jamaican-sound-system-hip-hop-lineage",
-    matchTerms: ["hip hop", "hip-hop", "rap", "grime", "uk garage", "garage"],
+    matchTerms: ["hip hop", "hip-hop", "rap", "grime", "uk garage", "garage", "electronic dance music", "edm"],
     territory: "Jamaica, United Kingdom and United States",
     genreLane: "Sound-system, emcee and transatlantic hip-hop lineage",
     context: "Cambridge University Press documents Jamaican sound-system and emcee culture as an influence on hip-hop and later UK and transatlantic forms. This is a connected historical lineage, not a claim that all hip-hop tracks share Jamaican cultural identity.",
