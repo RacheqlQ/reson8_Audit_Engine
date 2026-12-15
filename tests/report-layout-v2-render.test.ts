@@ -3892,8 +3892,10 @@ describe("SWOT page detail and chart separation", () => {
   });
 
   it("reserves a distinct chart zone beneath the four SWOT cards with clear separation", () => {
-    const layout = reportV2Render.calculateSwotPageGeometry(160, 140, 175);
-    expect(layout.chartTop).toBe(layout.secondRowBottom - 20);
+    const layout = reportV2Render.calculateSwotPageGeometry(160, 140, 175, 48);
+    expect(layout.actionTop).toBe(layout.secondRowBottom - 10);
+    expect(layout.actionBottom).toBe(layout.actionTop - 48);
+    expect(layout.chartTop).toBe(layout.actionBottom - 18);
     expect(layout.chartBottom).toBe(layout.chartTop - 175);
     expect(layout.chartBottom).toBeGreaterThan(76);
     expect(layout.firstRowBottom).toBeGreaterThan(layout.secondRowTop);
