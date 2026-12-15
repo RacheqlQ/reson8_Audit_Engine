@@ -339,6 +339,7 @@ export function buildStoredAuditReportInput(input: {
     metadataSourcesChecked,
     ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
     catalogSources,
+    isrcLookupSources,
     evidenceStatus,
     evidenceClass,
     canonicalEvidence,
