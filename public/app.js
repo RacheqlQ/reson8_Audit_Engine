@@ -267,6 +267,7 @@ async function submitAudit(){
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
     const urls=hasCatalog?getCatalogUrls():[];
     const accountToken=await getAccountAccessToken();
+    if(!accountToken)throw new Error("Sign in to your Reson8 account before starting an audit. This links the audit to your account so it appears in Audit History on your other devices.");
     let response;
     if(hasMaster){
       const extension=extensionOf(selectedFile.name);
