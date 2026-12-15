@@ -1844,7 +1844,7 @@ describe("v2 report limitation disclosure", () => {
       "Vocal presence/absence is unknown and is not inferred.",
       "No vocal conclusion is available because the separation model did not complete.",
       "Learned audio model: disabled.",
-      "Rights clearance has not been verified.",
+      "Rights clearance remains pending.",
       "The supplied master has an unresolved identity conflict."
     ]);
     expect(lines).toEqual([
@@ -1857,7 +1857,7 @@ describe("v2 report limitation disclosure", () => {
     const lines = reportV2Render.publicReportLimitations([
       "No valid timestamped energy series was supplied.",
       "Vocal analysis was not performed.",
-      "No verified commercial metrics were supplied."
+      "Commercial performance data was not supplied."
     ]);
     expect(lines).toEqual([
       "No valid timestamped energy series was supplied.",
