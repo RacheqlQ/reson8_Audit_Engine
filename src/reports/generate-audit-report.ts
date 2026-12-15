@@ -828,6 +828,7 @@ const curatorCampaignBody=[
    "Source checked on: "+text(target.verifiedAt)
   ]):["No named curator contact or official submission opportunity has been confirmed from an official source. Playlist catalog availability does not establish an open submission route, acceptance or placement."]),
   // Provider-level failure details are deliberately omitted here; the A&R positioning section carries one consolidated public outcome.
+  ...playlistOutcomeStatusLines,
   "Playlist discovery is a targeting aid only; it does not establish curator interest, editorial acceptance, placement, audience size or commercial performance."
  ];
  const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
@@ -869,7 +870,6 @@ const curatorCampaignBody=[
  {title:"Creative identity and A&R positioning",accent:"violet",body:["Provider-backed genre evidence: "+primaryGenre+(genreSources.length?"; contributing sources: "+genreSources.join(", "):""),a.creativeIdentity.replace(/automated classification model has abstained/gi,""),"Primary lane: "+a.aAndRPositioning.primaryLane,"Adjacent lanes: "+(a.aAndRPositioning.adjacentLanes.length?a.aAndRPositioning.adjacentLanes.join(", "):"Not established — no supported adjacent-lane evidence is available."),
  ...(playlistCandidateLines.length?["DSP playlist candidates aligned to the confirmed genre/adjacent lanes:",...playlistCandidateLines]:["No aligned DSP playlist candidates are currently available from the configured catalogue search APIs."]),
  playlistMoodSummary,
- ...playlistOutcomeStatusLines,
  a.aAndRPositioning.rationale]},
  {title:"Strengths and creative leverage",accent:"teal",body:publicSwotItems(a.strengths).length?publicSwotItems(a.strengths):["No business or creative strengths are supported by the supplied assessment."]},
  {title:"Risks and diligence",accent:"coral",body:publicSwotItems(a.risks)},
