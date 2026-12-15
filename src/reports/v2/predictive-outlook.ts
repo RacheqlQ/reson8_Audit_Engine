@@ -184,46 +184,34 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown) 
   if (record(evidence).fixture === true) return [];
   const dna = record(sonicDna);
   const normalize = (value: unknown) => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  // Only consume explicit, structured identity fields. Do not infer a language,
-  // ethnicity or cultural identity from the waveform or artist name.
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
-  // A reconciled/source-returned recording genre takes precedence over
-  // free-form Sonic DNA context. Conflicting model or legacy tags must not
-  // redirect a recording into an unrelated regional/cultural lane.
+  // Genre is the sole cultural-fit selector. A reconciled source genre wins;
+  // otherwise use the explicit primary genre and structured genre fields.
+  // Language, artist identity, geography and waveform features never create
+  // cultural-fit markers on their own.
   const evidenceGenre = clean(record(evidence).genre);
   const classifiedGenre = clean(record(dna.genreClassification).primaryGenre);
   const genreTags = evidenceGenre
     ? explicitTags(evidenceGenre)
     : classifiedGenre
       ? explicitTags(classifiedGenre)
-      : explicitTags(dna.genreContext, dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres);
-  const languageTags = explicitTags(
-    dna.languageContext, dna.languages, dna.lyricLanguage, dna.detectedLanguage,
-    dna.language, dna.lyricLanguages,
-  );
+      : explicitTags(dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres);
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
-    // Match complete normalized tags or complete tag tokens only. Substring
-    // matching made broad "Pop" labels falsely match the specific "K-pop" lane.
     return tags.some(tag => tag === normalized || tag.split(" ").includes(normalized));
   });
   return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
-    const genreMatch = matches(reference.matchTerms, genreTags);
-    const languageMatch = reference.languageMatchTerms ? matches(reference.languageMatchTerms, languageTags) : false;
-    if (!genreMatch && !languageMatch) return [];
-    const matchBasis = genreMatch
-      ? "Genre context supplied: " + reference.matchTerms.find(term => matches([term], genreTags))
-      : "Language context supplied: " + reference.languageMatchTerms?.find(term => matches([term], languageTags));
-    // Cultural-fit hypotheses are deliberately territory-level. City-level
-    // cultural resonance is too ambiguous to infer from genre/language context;
-    // city detail is reserved for separately supplied observed telemetry.
+    if (!matches(reference.matchTerms, genreTags)) return [];
+    const matchedTerm = reference.matchTerms.find(term => matches([term], genreTags));
+    // Cultural-fit hypotheses are territory-level; city-level cultural
+    // resonance is too ambiguous to infer from a genre label.
     return [{
       ...reference,
       city: undefined,
       cityPoint: undefined,
-      matchBasis: matchBasis + (genreMatch && languageMatch ? " · language context also supplied" : ""),
+      matchBasis: "Recording genre supplied: " + matchedTerm,
     }];
   });
 }
