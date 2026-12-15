@@ -151,6 +151,10 @@ describe("separate audit history page", () => {
     expect(intake).toContain("Anonymous audits stay on this browser until claimed");
     expect(server).toContain("accountOwned: Boolean(ownerId)");
     expect(history).toContain('href="/login#claimAuditForm"');
+    expect(history).toContain("const accountOwned = d.accountOwned === true");
+    expect(history).toContain("accountOwned: e.accountOwned === true");
+    expect(history).toContain("accountOwned,");
+    expect(history).toContain("sourceType: d.sourceType || null");
   });
 
   it("does not report History unlocked until account history sync succeeds and exposes every record", async () => {
