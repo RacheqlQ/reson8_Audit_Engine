@@ -150,7 +150,7 @@ describe("separate audit history page", () => {
   it("keeps anonymous private-key audits available while clearly identifying their local-only history", async () => {
     const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
     const submit = app.slice(app.indexOf("async function submitAudit"));
-    expect(submit).toContain("if(!accountToken)");
+    expect(submit).toContain("if(!accountToken&&reportAccessToken)");
     expect(submit).toContain("This audit is not linked to your account");
     expect(submit).toContain("private key");
     expect(submit).not.toContain("throw new Error(\\"Sign in to your Reson8 account before starting an audit");
