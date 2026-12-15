@@ -72,7 +72,7 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
   if (!job) return null;
   let listeningCalibrationContext = formatListeningCalibrationContext(buildListeningCalibrationProfile([]));
   try {
-    listeningCalibrationContext = formatListeningCalibrationContext(await store.loadListeningCalibrationProfile());
+    listeningCalibrationContext = formatListeningCalibrationContext(await (store.loadListeningCalibrationProfile ? store.loadListeningCalibrationProfile() : Promise.resolve(buildListeningCalibrationProfile([]))));
   } catch (error) {
     // Learning is advisory and must never prevent an audit from running.
     console.warn(JSON.stringify({
