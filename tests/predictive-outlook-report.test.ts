@@ -95,6 +95,37 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
+  it("does not use language or artist identity to create cultural fits when genre is absent", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, artist: "Nigerian Artist", genre: "" },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: [],
+        genre: "",
+        primaryGenre: "",
+        genreTags: [],
+        subgenres: [],
+        languages: ["Yoruba", "English"],
+        lyricLanguage: "Yoruba",
+      },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals).toEqual([]);
+    expect(blocks[0]?.value).toMatch(/no territory-specific fit|no market observations/i);
+  });
+
+  it("uses the reconciled genre as the only selector even when language points elsewhere", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: ["Korean"] },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals?.some(item => /South Korea/i.test(item.territory))).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item => /North America|United Kingdom/i.test(item.territory))).toBe(true);
+  });
+
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
