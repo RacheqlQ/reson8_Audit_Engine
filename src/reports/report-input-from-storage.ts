@@ -50,6 +50,13 @@ export function buildStoredAuditReportInput(input: {
     .filter((value) => !(JSON.stringify(value) ?? "").toLowerCase().includes("spotify"));
   const safeReleaseContextDifferences = array(reconciliationPayload.releaseContextDifferences)
     .filter((value) => !(JSON.stringify(value) ?? "").toLowerCase().includes("spotify"));
+  const recordingIdentityConflict = safeConflicts.some((value) =>
+    ["title", "artist", "isrc"].includes(string(record(value).field)),
+  );
+  if (recordingIdentityConflict) {
+    identity.genres = [];
+    fieldProvenance.genre = null;
+  }
   const reconciliation = {
     ...reconciliationPayload,
     status: string(reconciliationEvent?.status) || string(reconciliationPayload.status) || "partial",
@@ -301,7 +308,7 @@ export function buildStoredAuditReportInput(input: {
     isrc: string(identity.isrc) || null,
     upc: string(identity.upc) || null,
     label: string(identity.label) || null,
-    genre: string(primarySafeMetadata?.genre) || null,
+    genre: recordingIdentityConflict ? null : string(primarySafeMetadata?.genre) || null,
     genres: array(identity.genres),
     identity,
     sourceProviders: array(identity.sourceProviders),
