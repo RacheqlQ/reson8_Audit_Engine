@@ -612,9 +612,14 @@ export function createSupabaseAuditStore(
         musicbrainzId: recognition.matched ? recognition.musicbrainzId ?? null : null,
         evidenceStatus, reconciliationStatus: reconciliation.status, sources,
         eventPayload: {
+          status: reconciliation.status,
           evidenceClass: reconciliation.status === "reconciled" ? "RECONCILED" : hasIdentity ? "RECOGNIZED" : null,
           evidenceStatus, sources, reconciledFields: reconciliation.reconciledFields,
-          conflicts: reconciliation.conflicts, identity,
+          reconciledRecordingFields: reconciliation.reconciledRecordingFields,
+          releaseContextFields: reconciliation.releaseContextFields,
+          conflicts: reconciliation.conflicts,
+          releaseContextDifferences: reconciliation.releaseContextDifferences,
+          identity,
         },
       }, signal);
     },
