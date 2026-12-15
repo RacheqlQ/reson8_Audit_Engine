@@ -25,14 +25,14 @@ describe("email account library API", () => {
     expect(login).toContain("env(safe-area-inset-bottom)");
     expect(login).toContain("overflow-x:clip");
     expect(login).toContain("#accountForm input,.claim-audit-form input{font-size: 16px}");
-    expect(login).toContain('/account-auth.js?v=20261214-5');
+    expect(login).toContain('/account-auth.js?v=20261215-1');
     expect(login).not.toContain("Clearance Granted");
     expect(login).not.toContain("Request Workstation Access");
     expect(login).not.toContain("cdn.tailwindcss.com");
     expect(auth).toContain('authRequest("token?grant_type=password"');
-    expect(auth).toContain('authRequest("logout",{},token)');
+    expect(auth).toContain('authRequest("logout?scope=local",{},token)');
     const signOut = auth.slice(auth.indexOf("export async function signOutAccount"), auth.indexOf("export function initIntakeAccountControls"));
-    expect(signOut.indexOf("writeSession(null)")).toBeLessThan(signOut.indexOf('authRequest("logout",{},token)'));
+    expect(signOut.indexOf("writeSession(null)")).toBeLessThan(signOut.indexOf('authRequest("logout?scope=local",{},token)'));
     expect(auth).toContain('fetch("/v1/account/profile"');
     expect(auth).toContain('fetch("/v1/account/claim"');
     expect(auth).toContain('window.location.assign("/")');
@@ -46,7 +46,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/auth-callback.js", import.meta.url), "utf8"),
     ]);
     for (const page of [login, history, intake, callback]) {
-      expect(page).toContain("account-auth.js?v=20261214-5");
+      expect(page).toContain("account-auth.js?v=20261215-1");
       expect(page).not.toContain("account-auth.js?v=20261214-2");
     }
   });
@@ -259,12 +259,11 @@ describe("email account library API", () => {
     expect(history).not.toContain('id="historyUnlockPassword"');
   });
 
-  it("keeps account sessions across visits but enforces a 24-hour absolute lifetime", async () => {
+  it("keeps account sessions across visits and delegates expiry to Supabase refresh-token policy", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
-    expect(auth).toContain("SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000");
-    expect(auth).toContain("session_started_at");
-    expect(auth).toContain("Date.now()-Number(session.session_started_at)");
-    expect(auth).toContain("writeSession(null)");
+    expect(auth).not.toContain("SESSION_MAX_AGE_MS");
+    expect(auth).not.toContain("scheduleSessionExpiry");
+    expect(auth).toContain('authRequest("token?grant_type=refresh_token"');
     expect(auth).toContain("session_started_at:startedAt");
   });
 
@@ -287,7 +286,7 @@ describe("email account library API", () => {
   it("avoids account-history requests on intake and performs one history load from the signed-in state", async () => {
     const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
     expect(history).toContain("if (!els.books) return false;");
-    expect(history).toContain('window.addEventListener("reson8:accountchange", (event) => {');
+    expect(history).toContain('window.addEventListener("reson8:accountchange", () => {');
     expect(history).toContain("void syncAccountHistory();");
     expect(history).toContain("void syncAccountHistory();\nif (reduceMotion) layoutOrbit();");
     expect(history).toMatch(/renderCards\(\); rebuildDots\(\);\s*void syncAccountHistory\(\);/);

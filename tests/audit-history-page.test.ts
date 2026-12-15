@@ -147,6 +147,22 @@ describe("separate audit history page", () => {
     expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
   });
 
+  it("keeps anonymous private-key audits available while clearly identifying their local-only history", async () => {
+    const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+    const submit = app.slice(app.indexOf("async function submitAudit"));
+    expect(submit).toContain("if(!accountToken&&reportAccessToken)");
+    expect(submit).toContain("This audit is not linked to your account");
+    expect(submit).toContain("private key");
+    expect(submit).not.toContain("Sign in to your Reson8 account before starting an audit");
+  });
+
+  it("refreshes account history when the page regains focus and while it remains open", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(history).toContain('window.addEventListener("focus"');
+    expect(history).toContain('document.addEventListener("visibilitychange"');
+    expect(history).toContain("setInterval");
+  });
+
   it("starts a fresh authenticated session after password reauthentication", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     const reauthentication = auth.slice(
@@ -155,6 +171,13 @@ describe("separate audit history page", () => {
     );
     expect(reauthentication).toContain("writeSession(payload);");
     expect(reauthentication).not.toContain("preserveStart: true");
+  });
+
+  it("lets Supabase refresh-token policy govern session lifetime and keeps device sign-out local", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    expect(auth).not.toContain("SESSION_MAX_AGE_MS");
+    expect(auth).not.toContain("session_started_at)+SESSION_MAX_AGE_MS");
+    expect(auth).toContain('authRequest("logout?scope=local"');
   });
 
   it("keeps remembered-account recovery available without requiring a second password prompt in Audit History", async () => {

@@ -102,6 +102,26 @@ describe("MusicBrainz ISRC catalogue client", () => {
     });
   });
 
+  it("retains unanimous recording-level metadata across multiple ISRC candidates without selecting an arbitrary recording", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      recordings: [
+        { id: "recording-a", title: "Shared Track", "artist-credit": [{ name: "Shared Artist" }], releases: [] },
+        { id: "recording-b", title: "shared   track", "artist-credit": [{ name: "shared artist" }], releases: [] },
+      ],
+    }), { status: 200, headers: { "content-type": "application/json" } })));
+
+    const result = await collectIsrcCatalogMetadata("GBAYE1212345");
+
+    expect(result.metadata[0]).toMatchObject({
+      evidenceStatus: "partial",
+      title: "Shared Track",
+      artist: "Shared Artist",
+      catalogId: null,
+      isrc: "GBAYE1212345",
+    });
+    expect(result.metadata[0].externalIds).toEqual({});
+  });
+
   it("keeps a valid recording match when the optional release-label lookup is unavailable", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const requestedUrl = new URL(String(input));

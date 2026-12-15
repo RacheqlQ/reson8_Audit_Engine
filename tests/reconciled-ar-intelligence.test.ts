@@ -83,7 +83,10 @@ describe("zero-cost reconciled A&R intelligence", () => {
         arrangementAnalysis: {
           status: "INFERRED_PROVISIONAL",
           sections: [{ id: "S1", displayLabel: "Verse 1", startSeconds: 0, endSeconds: 120, role: "Verse" }],
-          transitions: [{ id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", energyDeltaDb: 3, noveltyScore: .8 }],
+          transitions: [
+            { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Vocal re-entry", energyDeltaDb: 3, noveltyScore: .8 },
+            { id: "T2", timestampSeconds: 45, fromLabel: "Verse 1", toLabel: "Chorus", energyDeltaDb: 2, noveltyScore: .8 },
+          ],
           vocalSummary: {
             coverageRatio: .25, intervalCount: 1, medianRegisterHz: 220,
             intervals: [{ startSeconds: 12, endSeconds: 18, meanScore: .4, medianF0Hz: 220 }],
@@ -99,7 +102,8 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.vocalActivityIntervals).toEqual([{ startSeconds: 12, endSeconds: 18 }]);
     expect(result.inferredSections).toEqual([{ label: "Verse 1", startSeconds: 0, endSeconds: 120 }]);
     expect(result.detectedTransitions).toEqual([
-      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Energy/novelty boundary" },
+      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Vocal re-entry" },
+      { id: "T2", timestampSeconds: 45, fromLabel: "Verse 1", toLabel: "Chorus", reason: "Spectral change" },
     ]);
   });
 

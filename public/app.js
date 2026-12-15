@@ -1,5 +1,5 @@
 import { normalizeReportAccessKey, readPdfResponse, selectReportAccessKey, triggerPdfDownload } from "./report-download.js?v=20261121-9";
-import { getAccountAccessToken, initIntakeAccountControls } from "./account-auth.js?v=20261214-5";
+import { getAccountAccessToken, initIntakeAccountControls } from "./account-auth.js?v=20261215-1";
 import { createAuditPoller } from "./audit-polling.js?v=20261124-1";
 import { detectTrackPlatform } from "./dsp-url.js?v=20261116-2";
 const input=document.querySelector("#audioFile"),dropzone=document.querySelector("#dropzone"),filePanel=document.querySelector("#filePanel"),fileName=document.querySelector("#fileName"),fileDetails=document.querySelector("#fileDetails"),removeFile=document.querySelector("#removeFile"),submit=document.querySelector("#submitAudit"),actionMessage=document.querySelector("#actionMessage"),preflightState=document.querySelector("#preflightState"),resultPanel=document.querySelector("#resultPanel"),resultName=document.querySelector("#resultName"),jobId=document.querySelector("#jobId"),serverHash=document.querySelector("#serverHash");
@@ -296,6 +296,7 @@ async function submitAudit(){
       copyAccessTokenButton.disabled=true;
       tokenSaveMessage.textContent="The server did not return an access key. Contact support before leaving this page.";
     }
+    if(!accountToken&&reportAccessToken)tokenSaveMessage.textContent="Private audit created. It is not linked to your account, so it will remain in this browser's history and will not appear on your other devices until you claim it. Reveal or copy the private key now and save it with the job reference; the key cannot be recovered after this page closes. Sign in on another device and use Claim an existing audit to add it to your account.";
     submit.querySelector("span").textContent="Audit processing";pollAudit(payload.jobId,reportAccessToken);
   }catch(e){actionMessage.textContent=e instanceof Error?e.message:"Audit intake failed.";submit.disabled=false;updateSubmit();}
 }
