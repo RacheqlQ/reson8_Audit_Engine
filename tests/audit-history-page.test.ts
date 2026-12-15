@@ -186,3 +186,16 @@ describe("separate audit history page", () => {
     expect(account).toContain("export async function accountFetch");
   });
 });
+
+
+describe("account-owned Audit History report retrieval", () => {
+  it("checks the signed-in account report route before asking for a legacy private key", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    const start = history.indexOf("async function openIssuedReport");
+    const end = history.indexOf("\\nfunction closeReport", start);
+    const flow = history.slice(start, end);
+    expect(flow).toContain('fetch(accountReportPath, { method: "GET", headers, cache: "no-store" })');
+    expect(flow).not.toContain('fetch(record.accountOwned ? accountReportPath : reportPath');
+    expect(flow.indexOf("accountReportPath")).toBeLessThan(flow.indexOf("normalizeReportAccessKey"));
+  });
+});
