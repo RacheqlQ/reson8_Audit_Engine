@@ -3,6 +3,7 @@ import { DEFAULT_SUPABASE_PUBLISHABLE_KEY, resolveSupabaseUser } from "./auth/su
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAuditJob, DuplicateAuditJobError } from "./jobs/create-audit-job.js";
+import { sha256 } from "./jobs/content-hash.js";
 import { CatalogUrlValidationError, createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
 import { MAX_AUDIO_FILE_BYTES, validateAudioDuration, validateAudioSignature, validateAudioUpload } from "./jobs/audio-intake.js";
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
@@ -12,6 +13,7 @@ import { getAssessmentProviderReadiness } from "./providers/provider-policy.js";
 
 export interface AuditStore {
   createJobDependencies(): CreateAuditJobDependencies;
+  findOwnedMasterByHash?(ownerId: string, digest: string): Promise<boolean>;
   claimAuditForOwner?(jobId: string, token: string, ownerId: string): Promise<boolean>;
   listAccountAudits?(ownerId: string): Promise<Array<{ jobId: string; status: string; sourceType: string | null; filename: string | null; submittedAt: string; completedAt: string | null; sample: { available: boolean; version?: number }; full: { available: boolean; version?: number }; displayName: string | null; artistName: string | null }>>;
   getAuditStatus(jobId: string): Promise<{
@@ -588,6 +590,16 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       // happen before any audit row or storage object is created.
       const validatedUpload = validateAudioUpload({ filename, mimeType: contentType, sizeBytes: bytes.length });
       validateAudioSignature(bytes, validatedUpload.mimeType);
+      if (ownerId && store.findOwnedMasterByHash) {
+        const digest = await sha256(bytes);
+        if (await store.findOwnedMasterByHash(ownerId, digest)) {
+          return reply.code(409).header("cache-control", "no-store").send({
+            error: "DUPLICATE_AUDIT_EXISTS",
+            message: "This exact audio master is already in your account Audit History. Open the existing audit rather than submitting the same file again.",
+            historyUrl: "/audit-history",
+          });
+        }
+      }
       await validateAudioDuration(bytes, validatedUpload.mimeType);
 
       let catalogUrls: string[] | undefined;
