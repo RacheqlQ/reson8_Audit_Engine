@@ -401,7 +401,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
       if (!fullyReconciled) {
         result = result.replace(
           /[^.!?]*\b(?:fully|completely|all)\s+(?:reconciled|matched|confirmed)\s+(?:release\s+)?(?:metadata|catalog(?:ue)?\s+(?:identity|details?))[^.!?]*[.!?]?/gi,
-          "Release details remain subject to independent source review.",
+          "Release details remain subject to independent source reconciliation.",
         );
         result = result.replace(
           /[^.!?]*\b(?:track|recording|release)\s+(?:is\s+)?(?:fully\s+)?reconciled\s+(?:from|across|by)\s+[^.!?]*[.!?]?/gi,
@@ -409,7 +409,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
         );
         result = result.replace(
           /[^.!?]*\b(?:RECONCILED|reconciled)\s+(?:release|catalog(?:ue)?)\s+(?:details|identity|metadata)[^.!?]*[.!?]?/g,
-          "Release details remain subject to independent source review.",
+          "Release details remain subject to independent source reconciliation.",
         );
       }
       if (!releaseDateReconciled) {
