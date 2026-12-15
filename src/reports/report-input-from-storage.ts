@@ -27,6 +27,19 @@ export function buildStoredAuditReportInput(input: {
   const latest = (type: string): StoredEvent | undefined =>
     [...events].reverse().find((event) => event.event_type === type);
   const eventPayload = (type: string): JsonRecord => record(latest(type)?.payload);
+  const storedFullReportEvent = [...events].reverse().find(event =>
+    event.event_type === "report_generated"
+    && string(record(event.payload).tier) === "full"
+    && Object.keys(record(record(event.payload).reportInput)).length > 0
+  );
+  const storedReportInput = record(record(storedFullReportEvent?.payload).reportInput);
+  const storedReportEvidence = record(storedReportInput.evidence);
+  const storedExternalResearch = record(storedReportEvidence.externalResearch);
+  const storedPlaylistDiscovery = record(storedReportEvidence.playlistDiscovery);
+  const playlistDiscoveryEvent = eventPayload("playlist_discovery");
+  const playlistDiscovery = Object.keys(playlistDiscoveryEvent).length
+    ? playlistDiscoveryEvent
+    : Object.keys(storedPlaylistDiscovery).length ? storedPlaylistDiscovery : null;
   const reconciliation = eventPayload("evidence_reconciliation");
   const identity = record(reconciliation.identity);
   const listeningReviewPayload = eventPayload("human_listening_review");
@@ -124,11 +137,15 @@ export function buildStoredAuditReportInput(input: {
     metadataSources,
     metadataSourcesChecked: providers,
     metadataSourcesUnavailable: unavailableProviders,
-    providerOutcomes: metadataSources.map(source => ({
-      provider: string(source.platform) || string(source.provider) || "unknown",
-      status: string(source.status) || "recorded",
-      reason: string(source.reason) || null,
-    })).filter(outcome => outcome.provider !== "unknown"),
+    providerOutcomes: array(storedReportEvidence.providerOutcomes).length
+      ? array(storedReportEvidence.providerOutcomes)
+      : metadataSources.map(source => ({
+          provider: string(source.platform) || string(source.provider) || "unknown",
+          status: string(source.status) || "recorded",
+          reason: string(source.reason) || null,
+        })).filter(outcome => outcome.provider !== "unknown"),
+    ...(Object.keys(storedExternalResearch).length ? { externalResearch: storedExternalResearch } : {}),
+    ...(playlistDiscovery ? { playlistDiscovery } : {}),
     catalogSources: recognizedProviders,
     evidenceStatus,
     evidenceClass,
@@ -137,8 +154,6 @@ export function buildStoredAuditReportInput(input: {
     ...(Object.keys(humanListeningReview).length ? { humanListeningReview: { ...humanListeningReview, revision: listeningReviewPayload.revision ?? null, submittedAt: listeningReviewPayload.submittedAt ?? null } } : {}),
   };
 
-  const playlistDiscoveryPayload = eventPayload("playlist_discovery");
-  const playlistDiscovery = Object.keys(playlistDiscoveryPayload).length ? playlistDiscoveryPayload : null;
   const marketPlacement = buildMarketPlacementPlan({ executionMode, evidence, sonicDna, playlistDiscovery });
   const tonalResolution = record(harmonicFeatures.tonalResolution);
   // The analysis writer persists this object as a top-level sonic_dna field
