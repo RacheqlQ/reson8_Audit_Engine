@@ -194,19 +194,16 @@ function releaseMaturityLine(evidence: unknown, generatedAt: string): string {
   return "RELEASE MATURITY: CATALOGUE WINDOW — " + days + " days since the supplied release date. Assess current catalogue activity separately from launch-week performance.";
 }
 
-function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown) {
+function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, assessment?: unknown) {
   if (record(evidence).fixture === true) return [];
   const dna = record(sonicDna);
+  const evidenceRecord = record(evidence);
+  const assessmentRecord = record(assessment);
   const normalize = (value: unknown) => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  // Only consume explicit, structured identity fields. Do not infer a language,
-  // ethnicity or cultural identity from the waveform or artist name.
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
-  // A reconciled/source-returned recording genre takes precedence over
-  // free-form Sonic DNA context. Conflicting model or legacy tags must not
-  // redirect a recording into an unrelated regional/cultural lane.
-  const evidenceGenre = clean(record(evidence).genre);
+  const evidenceGenre = clean(evidenceRecord.genre);
   const classifiedGenre = clean(record(dna.genreClassification).primaryGenre);
   const genreTags = evidenceGenre
     ? explicitTags(evidenceGenre)
@@ -214,44 +211,70 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown) 
       ? explicitTags(classifiedGenre)
       : explicitTags(dna.genreContext, dna.genre, dna.primaryGenre, dna.genreTags, dna.subgenres);
   const languageTags = explicitTags(
-    dna.languageContext, dna.languages, dna.lyricLanguage, dna.detectedLanguage,
-    dna.language, dna.lyricLanguages,
+    dna.languages,
+    dna.languageTags,
+    dna.primaryLanguage,
+    dna.lyricLanguage,
+    dna.language,
+    evidenceRecord.languages,
+    evidenceRecord.languageTags,
+    evidenceRecord.primaryLanguage,
+    evidenceRecord.language,
+    evidenceRecord.lyricLanguage,
+  );
+  // Only explicit artist-profile fields are considered. Artist display names
+  // are deliberately excluded: a name is not reliable evidence of heritage.
+  const artistContext = record(evidenceRecord.artistDevelopmentContext
+    ?? evidenceRecord.artistProfile
+    ?? assessmentRecord.artistDevelopmentContext
+    ?? assessmentRecord.artistProfile);
+  const artistMarket = record(evidenceRecord.artistMarketContext
+    ?? assessmentRecord.artistMarketPositioning);
+  const artistIdentityTags = explicitTags(
+    artistContext.nationality, artistContext.nationalities,
+    artistContext.country, artistContext.countryOfOrigin, artistContext.originCountry, artistContext.homeCountry,
+    artistContext.artistOrigin, artistContext.origin, artistContext.culturalBackground, artistContext.heritage,
+    artistContext.diaspora, artistContext.artistIdentity, artistContext.identity,
+    artistMarket.nationality, artistMarket.country, artistMarket.countryOfOrigin, artistMarket.originCountry,
+    artistMarket.artistOrigin, artistMarket.culturalBackground, artistMarket.heritage, artistMarket.diaspora,
+    artistMarket.artistIdentity,
+    evidenceRecord.artistNationality, evidenceRecord.artistOrigin, evidenceRecord.artistCountry,
+    evidenceRecord.artistCulturalBackground, evidenceRecord.artistHeritage, evidenceRecord.artistIdentity,
   );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
-    // Match complete normalized tags or complete tag tokens only. Substring
-    // matching made broad "Pop" labels falsely match the specific "K-pop" lane.
     return tags.some(tag => tag === normalized || tag.split(" ").includes(normalized));
   });
   return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
-    const genreMatch = matches(reference.matchTerms, genreTags);
-    const languageMatch = reference.languageMatchTerms ? matches(reference.languageMatchTerms, languageTags) : false;
-    if (!genreMatch && !languageMatch) return [];
-    const matchBasis = genreMatch
-      ? "Genre context supplied: " + reference.matchTerms.find(term => matches([term], genreTags))
-      : "Language context supplied: " + reference.languageMatchTerms?.find(term => matches([term], languageTags));
-    // Cultural-fit hypotheses are deliberately territory-level. City-level
-    // cultural resonance is too ambiguous to infer from genre/language context;
-    // city detail is reserved for separately supplied observed telemetry.
+    const matchedBy: string[] = [];
+    if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
+    if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
+    if (reference.artistMatchTerms?.length && matches(reference.artistMatchTerms, artistIdentityTags)) matchedBy.push("artist identity");
+    if (!matchedBy.length) return [];
+    const matchedTerm = [
+      ...reference.matchTerms.filter(term => matches([term], genreTags)),
+      ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
+      ...(reference.artistMatchTerms ?? []).filter(term => matches([term], artistIdentityTags)),
+    ][0];
     return [{
       ...reference,
       city: undefined,
       cityPoint: undefined,
-      matchBasis: matchBasis + (genreMatch && languageMatch ? " · language context also supplied" : ""),
+      matchBasis: matchedBy.join(" + ") + " supplied: " + matchedTerm,
     }];
   });
 }
 
-function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown): string[] {
-  return matchedRegionalContextReferences(sonicDna, evidence).map((reference) =>
+function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown, assessment?: unknown): string[] {
+  return matchedRegionalContextReferences(sonicDna, evidence, assessment).map((reference) =>
     reference.territory + " — " + reference.genreLane + ". Match basis: " + reference.matchBasis + ". " + reference.context +
     " Source: " + reference.sourceTitle + " (" + reference.sourceUrl + ")."
   );
 }
 
-function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, context: { evidence: unknown; generatedAt: string; sonicDna: unknown }): string {
+function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResult>, context: { evidence: unknown; generatedAt: string; sonicDna: unknown; assessment?: unknown }): string {
   const releaseLine = releaseMaturityLine(context.evidence, context.generatedAt);
-  const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence);
+  const hypotheses = conditionalRegionalHypotheses(context.sonicDna, context.evidence, context.assessment);
   if (!result.marketMomentum.length) {
     const fallbackLines = [
       "MARKET MOMENTUM: UNSCORED. No attributable regional performance observations were supplied; audience size, growth, acceleration and territory concentration are not established.",
@@ -520,7 +543,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     regionalProfiles: INITIAL_REGIONAL_POCKET_COVERAGE,
     marketObservations: input.marketObservations ?? [],
   });
-  const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence);
+  const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence, input.assessment);
   const mapReferences = [...new Map(regionalReferences.map(reference => [reference.territory, reference])).values()];
   const hasObservedMarketActivity = result.marketMomentum.some(item => item.status === "OBSERVED");
   // A missing cultural match must not produce an empty atlas. These six broad
