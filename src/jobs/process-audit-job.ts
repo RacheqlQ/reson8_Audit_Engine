@@ -43,7 +43,6 @@ export interface AuditProcessorDependencies {
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   collectCatalogMetadata(url: string, signal?: AbortSignal): Promise<CatalogMetadata>;
   collectIsrcCatalogMetadata?(isrc: string, signal?: AbortSignal): Promise<IsrcCatalogLookup>;
-  saveIsrcLookupOutcome?(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   discoverPlaylists?(input: PlaylistDiscoveryInput, signal?: AbortSignal): Promise<PlaylistDiscoveryResult>;
   researchExternalContext?(artist: string | null, title: string | null, signal?: AbortSignal): Promise<ExternalResearchResult>;
   recognizeUrl(url: string, signal?: AbortSignal): Promise<AuditRecognition>;
