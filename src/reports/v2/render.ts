@@ -657,12 +657,12 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  if(resolution.status==="PROVISIONAL"){
   const selected=resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode):"";
   if(selected){
-   const candidatePhrase="candidate "+selected+" tonal centre"+agreement;
-   result=result.split("possible "+selected+" tonal centre"+agreement).join(candidatePhrase);
-   result=result.split("provisional "+selected+" tonal centre"+agreement).join(candidatePhrase);
-   result=result.split("possible "+selected).join("candidate "+selected);
-   result=result.split("provisional "+selected).join("candidate "+selected);
-   result=result.split(selected+" · provisional").join(candidatePhrase);
+   const provisionalPhrase="provisional "+selected+" tonal centre"+agreement;
+   result=result.split("possible "+selected+" tonal centre"+agreement).join(provisionalPhrase);
+   result=result.split("provisional "+selected+" tonal centre"+agreement).join(provisionalPhrase);
+   result=result.split("possible "+selected).join("provisional "+selected);
+   result=result.split("provisional "+selected).join("provisional "+selected);
+   result=result.split(selected+" · provisional").join(provisionalPhrase);
   }
   const leadStart=result.indexOf("Leading key candidate:");
   const noKeyEnd=leadStart>=0?result.indexOf("No single key is assigned",leadStart):-1;
@@ -2088,7 +2088,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     if(tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
      const selected=String(tonal.tonic)+" "+String(tonal.mode);
      const agreement=finite(tonal.windowAgreement)?" ("+(Number(tonal.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
-     answer=answer.replace("provisional "+selected+" tonal centre"+agreement,"candidate "+selected+" tonal centre"+agreement);
+     const candidatePhrase="candidate "+selected+" tonal centre"+agreement;
+     answer=answer.split("possible "+selected+" tonal centre"+agreement).join(candidatePhrase);
+     answer=answer.split("provisional "+selected+" tonal centre"+agreement).join(candidatePhrase);
     }
    }
   }
