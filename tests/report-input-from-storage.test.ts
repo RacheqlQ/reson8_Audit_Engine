@@ -40,7 +40,7 @@ describe("stored audit report input recovery", () => {
           releaseContextDifferences: [],
         } },
         { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812", fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" } } },
-        { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812" } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812", fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" } } },
         { event_type: "catalog_ingestion", status: "partial", payload: { platform: "musicbrainz", catalogId: "USSM19902992", lookupType: "isrc", canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USSM19902992" } },
         { event_type: "catalog_ingestion", status: "partial", payload: { platform: "musicbrainz", catalogId: "mb-recording-1", canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USSM19902992", fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" }, raw: { recordings: [] } } },
         { event_type: "catalog_ingestion", status: "unavailable", payload: { platform: "spotify", provider: "spotify", lookupType: "isrc" } },
