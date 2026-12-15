@@ -153,7 +153,7 @@ describe("separate audit history page", () => {
     expect(submit).toContain("if(!accountToken&&reportAccessToken)");
     expect(submit).toContain("This audit is not linked to your account");
     expect(submit).toContain("private key");
-    expect(submit).not.toContain("throw new Error(\\"Sign in to your Reson8 account before starting an audit");
+    expect(submit).not.toContain("Sign in to your Reson8 account before starting an audit");
   });
 
   it("refreshes account history when the page regains focus and while it remains open", async () => {
