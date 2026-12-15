@@ -2687,20 +2687,32 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
 export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
  const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
- const outcomes=arr(evidence.catalogSources).map(value=>rec(value))
-  .filter(source=>/music\s*brainz/i.test(str(source.platform,"")||str(source.provider,"")));
- const outcome=outcomes[outcomes.length-1];
- if(outcome&&/^(?:unavailable|failed|error)$/i.test(str(outcome.status,""))){
-  const reason=str(outcome.reason,"The provider did not return a recording match.");
+ const outcomes=[...arr(evidence.metadataSources),...arr(evidence.catalogSources)].map(value=>rec(value))
+  .filter(source=>/music\s*brainz/i.test(str(source.platform,"")||str(source.provider,"")||str(source.source,"")));
+ const failedOutcome=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
+ if(failedOutcome){
+  const reason=str(failedOutcome.reason,"The provider did not return a recording match.");
   return "MusicBrainz lookup was attempted but did not return a recording match. "+safeProviderReason(reason);
  }
- if(outcome&&/^(?:recognized|matched|cross_checked)$/i.test(str(outcome.status,"")))return "";
+ const successfulOutcome=outcomes.find(source=>/^(?:recognized|matched|cross_checked)$/i.test(str(source.status,"")));
+ if(successfulOutcome)return "";
  if(checked)return "MusicBrainz lookup was attempted, but no recording match was returned for the supplied identifier.";
  const isrc=str(evidence.isrc,"").replace(/[^A-Z0-9]/gi,"").toUpperCase();
  const validIsrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc);
  return validIsrc
   ?"No MusicBrainz lookup result was recorded for the available ISRC."
   :"MusicBrainz ISRC lookup was not attempted because no valid recording code (ISRC) was supplied or identified.";
+}
+
+export function buildSpotifyCatalogLookupNote(input:AuditReportInput):string{
+ const evidence=rec(input.evidence);
+ const outcomes=arr(evidence.metadataSources).map(value=>rec(value))
+  .filter(source=>/spotify/i.test(str(source.platform,"")||str(source.provider,"")||str(source.source,"")));
+ const failed=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
+ if(failed)return "Spotify track lookup was attempted but did not return a catalogue match. "+safeProviderReason(str(failed.reason,"The provider did not return a track."));
+ if(outcomes.some(source=>/^(?:recognized|matched|cross_checked)$/i.test(str(source.status,""))))return "";
+ if(outcomes.some(source=>/^not_configured$/i.test(str(source.status,""))))return "Spotify track lookup was not configured for this audit.";
+ return "";
 }
 
 export function buildDiscoveryContextLine(input:AuditReportInput):string{
@@ -3201,6 +3213,7 @@ function drawIdentityReconciliation(page:PDFPage,input:AuditReportInput,fonts:Fo
   "Coverage: "+coverage,
   coverageDetail,
   ...(musicBrainzNote?[musicBrainzNote]:[]),
+  ...(buildSpotifyCatalogLookupNote(input)?[buildSpotifyCatalogLookupNote(input)]:[]),
   identitySummary,
   ...buildCatalogueAnswerLines(input)
  ],fonts,{accent:C.gold,compact:true});
