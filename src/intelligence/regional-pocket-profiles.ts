@@ -316,6 +316,7 @@ export interface CuratedRegionalContextReference {
   id: string;
   matchTerms: readonly string[];
   languageMatchTerms?: readonly string[];
+  artistMatchTerms?: readonly string[];
   territory: string;
   city?: string;
   cityPoint?: readonly [number, number];
@@ -543,6 +544,8 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
   {
     id: "nigeria-afro-soul",
     matchTerms: ["afro soul", "afrosoul"],
+    languageMatchTerms: ["yoruba", "igbo", "hausa", "nigerian pidgin", "pidgin english"],
+    artistMatchTerms: ["nigerian", "nigeria", "west african", "yoruba", "igbo", "hausa"],
     territory: "Nigeria",
     genreLane: "Nigerian Afro-soul",
     context: "A 2024 University of Nigeria study describes Afro-soul as a Nigerian urban-music subgenre blending soul with Nigerian instrumentation, language and philosophy, and identifies Nigerian practitioners. Nigeria is therefore a primary cultural-research lead for an Afro-soul descriptor; this is not evidence of this recording's audience or demand.",
