@@ -29,6 +29,8 @@ describe("shared marketing lifecycle resolver", () => {
     });
     expect(result.lifecycle).toBe("POST_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
+    expect(result.nextGate).toMatch(/source-attributed historical release date/i);
+    expect(result.nextGate).toMatch(/confirming live DSP availability/i);
   });
 
   it("does not infer a released lifecycle from an unverified historical date", () => {
@@ -38,6 +40,20 @@ describe("shared marketing lifecycle resolver", () => {
       executionMode: "master",
     });
     expect(result.lifecycle).toBe("PRE_RELEASE");
+  });
+
+  it("keeps a reconciled future release date in PRE_RELEASE", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "2027-01-20",
+        releaseDateSource: "Distributor",
+        reconciliation: { reconciledFields: ["releaseDate"] },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
   });
 
   it("selects POST_RELEASE from an explicit DSP URL even when identity is unresolved", () => {
