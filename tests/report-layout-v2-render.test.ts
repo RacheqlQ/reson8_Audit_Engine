@@ -23,11 +23,14 @@ describe("reviewer-facing SWOT page geometry", () => {
     const layout = calculateSwotPageLayout([108, 116, 96, 104], 175);
     expect(layout.cards).toHaveLength(4);
     expect(layout.cards[0].x).not.toBe(layout.cards[1].x);
-    expect(layout.cards[0].y).toBe(layout.cards[1].y);
-    expect(layout.cards[2].y).toBe(layout.cards[3].y);
-    expect(layout.cards[2].y + layout.cards[2].height).toBeLessThan(layout.cards[0].y - layout.cards[0].height);
+    expect(layout.cards[0].y + layout.cards[0].height).toBe(layout.cards[1].y + layout.cards[1].height);
+    expect(layout.cards[2].y + layout.cards[2].height).toBe(layout.cards[3].y + layout.cards[3].height);
+    const firstRowBottom = Math.min(layout.cards[0].y, layout.cards[1].y);
+    const secondRowTop = Math.max(layout.cards[2].y + layout.cards[2].height, layout.cards[3].y + layout.cards[3].height);
+    const secondRowBottom = Math.min(layout.cards[2].y, layout.cards[3].y);
+    expect(secondRowTop).toBeLessThan(firstRowBottom);
     expect(layout.chart.width).toBeGreaterThan(layout.cards[0].width);
-    expect(layout.chart.y + layout.chart.height).toBeLessThan(layout.cards[2].y);
+    expect(layout.chart.y + layout.chart.height).toBeLessThan(secondRowBottom);
     expect(layout.fits).toBe(true);
   });
 
