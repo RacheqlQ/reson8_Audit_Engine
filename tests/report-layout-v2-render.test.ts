@@ -3446,7 +3446,7 @@ describe("full-report cross-page consistency regressions", () => {
       evidence: {
         isrc: "USSM19902992",
         metadataSourcesChecked: ["apple_music", "musicbrainz"],
-        metadataSources: [{
+        providerOutcomes: [{
           provider: "musicbrainz",
           status: "unavailable",
           reason: "MusicBrainz ISRC lookup failed with HTTP 503",
@@ -3461,7 +3461,7 @@ describe("full-report cross-page consistency regressions", () => {
   it("surfaces Spotify HTTP failures from stored catalogue-provider outcomes", () => {
     const input = {
       evidence: {
-        metadataSources: [{
+        providerOutcomes: [{
           provider: "spotify",
           status: "unavailable",
           reason: "Spotify API returned HTTP 403 Forbidden",
