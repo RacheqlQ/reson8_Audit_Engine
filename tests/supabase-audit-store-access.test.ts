@@ -485,3 +485,84 @@ describe("report retrieval diagnostics", () => {
     expect(result.reason).toBeNull();
   });
 });
+
+describe("duplicate master DSP source merge persistence", () => {
+  it("upgrades a queued master audit to combined and persists newly submitted DSP links", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const existing = {
+      id: "existing-master-job",
+      status: "queued",
+      source_type: "master",
+      catalog_url: null,
+      catalog_metadata: {},
+      source_audio_path: "owner/existing-master-job/master.wav",
+    };
+    const writes: Array<{ method: string; path: string; body: any }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const url = new URL(request.url);
+      const method = request.method;
+      const bodyText = method === "GET" ? "" : await request.clone().text();
+      const body = bodyText ? JSON.parse(bodyText) : null;
+      writes.push({ method, path: url.pathname, body });
+
+      if (url.pathname.endsWith("/audit_jobs") && method === "POST") {
+        return new Response(JSON.stringify({ code: "23505", message: "duplicate master" }), {
+          status: 409, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_jobs") && method === "GET" && url.searchParams.get("select")?.includes("source_type")) {
+        return new Response(JSON.stringify(existing), {
+          status: 200, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_jobs") && method === "GET") {
+        return new Response(JSON.stringify({ status: "queued" }), {
+          status: 200, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_events") && method === "POST") {
+        return new Response(JSON.stringify([]), {
+          status: 201, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_jobs") && method === "PATCH") {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const store = createSupabaseAuditStore();
+    const created = await store.createJobDependencies().createJob({
+      ownerId: "11111111-1111-1111-1111-111111111111",
+      filename: "master.wav",
+      mimeType: "audio/wav",
+      sizeBytes: 46,
+      sha256: "a".repeat(64),
+      sourceType: "combined",
+      catalogUrl: "https://open.spotify.com/track/new-track",
+      catalogUrls: ["https://open.spotify.com/track/new-track"],
+      reportAccessTokenHash: "b".repeat(64),
+    });
+
+    expect(created).toMatchObject({
+      jobId: "existing-master-job",
+      reusedExisting: true,
+      status: "queued",
+      sourceAudioPath: "owner/existing-master-job/master.wav",
+    });
+    const updates = writes.filter(write => write.method === "PATCH" && write.path.endsWith("/audit_jobs"));
+    expect(updates).toHaveLength(2);
+    expect(updates[0]?.body).toMatchObject({ source_type: "combined" });
+    expect(updates[1]?.body).toMatchObject({
+      catalog_url: "https://open.spotify.com/track/new-track",
+      catalog_metadata: {
+        submittedLinks: ["https://open.spotify.com/track/new-track"],
+      },
+    });
+    expect(writes.some(write => write.method === "POST" && write.path.endsWith("/audit_events")
+      && write.body?.event_type === "catalog_links_submitted")).toBe(true);
+  });
+});
