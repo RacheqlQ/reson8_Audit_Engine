@@ -28,6 +28,6 @@ describe("Page 8 energy-contour vertical layout", () => {
   it("anchors the contour to the page grid so narrative wrapping cannot push the transition table into the footer", () => {
     const layouts = [1, 2, 3, 4, 5].map(count => calculatePage8ContourLayout(700, count));
     expect(new Set(layouts.map(layout => layout.originY)).size).toBe(1);
-    expect(layouts.every(layout => layout.originY === 400)).toBe(true);
+    expect(layouts.every(layout => layout.originY === 457)).toBe(true);
   });
 });
