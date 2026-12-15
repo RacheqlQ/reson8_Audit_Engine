@@ -8,7 +8,7 @@ import { isReliableTempo } from "../evidence-guardrails.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
-const RESEARCH_COVERAGE_REGIONS = ["North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific"] as const;
+const RESEARCH_COVERAGE_REGIONS = ["North America", "United States", "United Kingdom", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific"] as const;
 function researchCoverageVisuals(): RegionalMarketVisual[] {
   return RESEARCH_COVERAGE_REGIONS.map(territory => ({
     territory,
@@ -523,7 +523,7 @@ export function ensurePredictiveOutlookBlocks(
   const regional = (input ? rebuilt.find(block => block.label === "REGIONAL MARKET MAP") : undefined) ??
     blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
       label: "REGIONAL MARKET MAP",
-      value: "Six broad regions are shown for research coverage only. No song-specific regional match or market performance is inferred. Collect dated, source-attributed territory observations before making market claims.",
+      value: "Broad regional and country markers are shown for research coverage only. North America, the United States and the United Kingdom are distinguished geographically; none is asserted as a track-specific cultural fit or proven audience market. Collect dated, source-attributed territory observations before making market claims.",
       provenance: "EVIDENCE-AWARE FALLBACK · broad atlas coverage only; no song-to-region claim is made",
       marketVisuals: researchCoverageVisuals(),
     };
