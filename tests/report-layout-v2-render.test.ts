@@ -1,6 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
@@ -521,12 +521,17 @@ describe("Page 3 canonical arrangement evidence", () => {
 });
 
 describe("PDF text normalization regressions", () => {
-  it("filters backend diagnostics at the shared PDF text boundary while preserving clean report copy", () => {
-    expect(normalizePdfText("Artist recommendation: develop a stronger live set.\nDATABASE_CONNECTION_FAILED\nKeep the release plan focused."))
-      .toBe("Artist recommendation: develop a stronger live set.\nKeep the release plan focused.");
-    expect(normalizePdfText("Gemini model request failed in Fastify.")).toBe("");
-    expect(normalizePdfText("INVALIDATED")).toBe("");
-    expect(normalizePdfText("The final chorus is clear. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
+  it("keeps typography normalization separate from public-copy filtering", () => {
+    expect(normalizePdfText("DATABASE_CONNECTION_FAILED")).toBe("DATABASE_CONNECTION_FAILED");
+    expect(normalizePdfText("Gemini model request failed in Fastify.")).toBe("Gemini model request failed in Fastify.");
+  });
+
+  it("filters diagnostics at the final public PDF text boundary while preserving clean report copy", () => {
+    expect(normalizePublicPdfText("Artist recommendation: develop a stronger live set.\\nDATABASE_CONNECTION_FAILED\\nKeep the release plan focused."))
+      .toBe("Artist recommendation: develop a stronger live set.\\nKeep the release plan focused.");
+    expect(normalizePublicPdfText("Gemini model request failed in Fastify.")).toBe("");
+    expect(normalizePublicPdfText("INVALIDATED")).toBe("");
+    expect(normalizePublicPdfText("The final chorus is clear. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
       .toBe("The final chorus is clear. Confirm the outro by listening.");
   });
 
