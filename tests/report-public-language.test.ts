@@ -185,6 +185,11 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("Apple Music playlist search unavailable: platform credentials are not configured. The platform connection needs attention.")).toBe("A music-platform search could not be completed.");
   });
 
+  it("preserves clean report sentences beside a backend diagnostic sentence", () => {
+    expect(sanitizePublicReportText("The arrangement has a clear final chorus. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
+      .toBe("The arrangement has a clear final chorus. Confirm the outro by listening.");
+  });
+
   it("removes adjacent duplicated words from public report copy", () => {
     expect(sanitizePublicReportLine("Release date and catalogue identity are pending independent source source review."))
       .toBe("Release date and catalogue identity are pending independent source review.");
