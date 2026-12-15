@@ -424,7 +424,8 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const territories = blocks[0]?.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT").map(item => item.territory) ?? [];
     expect(territories).toContain("United States — The Bronx, New York");
     expect(territories).toContain("Jamaica, United Kingdom and United States");
-    expect(blocks[1]?.value).toContain("not a claim that all hip-hop tracks share Jamaican cultural identity");
+    expect(blocks[0]?.marketVisuals?.find(item => item.territory === "Jamaica, United Kingdom and United States")?.basis?.join(" "))
+      .toContain("not a claim that all hip-hop tracks share Jamaican cultural identity");
   });
 
   it("preserves the six-page Sample and eleven-page Full report allocation", async () => {
