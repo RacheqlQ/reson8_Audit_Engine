@@ -2976,12 +2976,13 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
  return {sections,transitions};
 }
 export function buildVocalBandEnergyDisclosure(input:AuditReportInput):string{
- const vocal=mergedVocalArrangementSource(input),audio=rec(input.sonicDna),legacy=rec(audio.vocalFeatures);
- const value=[vocal.vocalBandEnergyDbfs,audio.vocalBandEnergyDbfs,legacy.vocalBandEnergyDbfs]
-  .find(candidate=>typeof candidate==="number"&&Number.isFinite(candidate));
- return typeof value==="number"
+ const audio=rec(input.sonicDna);
+ // Only the dedicated Sonic DNA measurement is a reportable dBFS value. Activity-analysis
+ // fields are not interchangeable with energy measurements and must not be promoted.
+ const value=audio.vocalBandEnergyDbfs;
+ return typeof value==="number"&&Number.isFinite(value)
   ?value.toFixed(1)+" dBFS"
-  :"Not determined — no dedicated vocal-band energy measurement is available.";
+  :"Not determined — no dedicated vocal-band energy measurement is available."; 
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
