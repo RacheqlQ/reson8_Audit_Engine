@@ -56,6 +56,18 @@ describe("report download contract", () => {
     expect(animation.body).toContain("filePanel.classList.contains");
     await app.close();
   });
+  it("keeps technical fingerprinting and planetary status copy off the sign-in page", async () => {
+    const app = buildServer(store() as any);
+    const login = await app.inject({ method: "GET", url: "/login" });
+    expect(login.statusCode).toBe(200);
+    expect(login.body).not.toContain("ENCRYPTED TLS SESSION");
+    expect(login.body).not.toContain("SHA-256 MASTER FINGERPRINTING READY");
+    expect(login.body).not.toContain("13:8");
+    expect(login.body).not.toContain("VENUS–EARTH HARMONIC LOCK");
+    expect(login.body).not.toContain("SONIC DNA WAVE");
+    expect(login.body).not.toContain("ACTIVE</strong>");
+    await app.close();
+  });
   it("uses the exact intake 3D wave-mesh animation on the sign-in observatory", async () => {
     const app = buildServer(store() as any);
     const intake = await app.inject({ method: "GET", url: "/" });
