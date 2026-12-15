@@ -1736,7 +1736,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
    page.drawCircle({x:x+330,y:bottom+17,size:3.1,color:C.gold});
    page.drawText("Research coverage only",{x:x+337,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
   }
-  page.drawText(String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  schematic geography",{x:x+12,y:bottom+5,size:4.4,font:fonts.italic,color:rgb(.72,.81,.84)});
+  page.drawText(String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  Natural Earth country boundaries",{x:x+12,y:bottom+5,size:4.4,font:fonts.italic,color:rgb(.72,.81,.84)});
  }else{
   page.drawCircle({x:x+18,y:bottom+17,size:3.0,color:rgb(232/255,196/255,119/255)});
   page.drawText("No territory markers could be mapped from the supplied location labels.",{x:x+27,y:bottom+15,size:5.1,font:fonts.bold,color:rgb(242/255,215/255,158/255)});
