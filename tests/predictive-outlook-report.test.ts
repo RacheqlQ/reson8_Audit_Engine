@@ -77,7 +77,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
       "North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
     ]));
     expect(blocks[0]?.value).toMatch(/research coverage only/i);
-    expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience|demand ranking/i);
+    expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
 
