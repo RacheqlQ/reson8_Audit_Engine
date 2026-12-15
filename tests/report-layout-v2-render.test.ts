@@ -2382,6 +2382,7 @@ describe("v2 cover key and playback presentation", () => {
     const unavailableData = adaptReportV2(unavailable);
     const metadataOnlyInput = { ...unavailable, tonalResolution: undefined };
     expect(buildCoverKeyLabel(metadataOnlyInput, unavailableData)).toBe("Not analysed");
+    expect(metricBlock(unavailableData, metadataOnlyInput).find(block => /KEY/.test(block.label))?.value).toBe("Not analysed");
   });
 
 
