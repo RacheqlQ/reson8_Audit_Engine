@@ -56,10 +56,13 @@ export function buildStoredAuditReportInput(input: {
     catalogEventsByKey.set([provider, catalogId, lookupType, sourceUrl].join("|"), source);
   }
   const catalogEventRecords = [...catalogEventsByKey.values()];
-  const metadataRecordEvents = catalogEventRecords.filter((source) =>
-    string(source.lookupType).toLowerCase() !== "isrc"
-    && (Object.keys(record(source.fields)).length > 0 || Object.keys(record(source.raw)).length > 0),
-  );
+  const metadataRecordEvents = catalogEventRecords.filter((source) => {
+    const platform = string(source.platform) || string(source.provider);
+    const fields = record(source.fields);
+    const raw = record(source.raw);
+    return string(source.lookupType).toLowerCase() !== "isrc"
+      && (Object.keys(fields).length > 0 || (platform === "musicbrainz" && Array.isArray(raw.recordings)));
+  });
   const metadataSources: JsonRecord[] = metadataRecordEvents.map((source) => {
     const fields = record(source.fields);
     const platform = string(source.platform) || string(source.provider);
@@ -123,6 +126,13 @@ export function buildStoredAuditReportInput(input: {
   const recognition = eventPayload("recognition");
   const metadataSourcesChecked = unique([
     ...metadataSources.map((source) => string(source.platform)).filter((provider) => provider !== "spotify"),
+    ...catalogEventRecords
+      .filter((source) => {
+        const provider = string(source.platform) || string(source.provider);
+        const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
+        return provider !== "spotify" && string(source.lookupType).toLowerCase() !== "isrc" && submittedCatalogUrls.has(sourceUrl);
+      })
+      .map((source) => string(source.platform) || string(source.provider)),
     ...isrcOutcomeEvents
       .filter((source) => (string(source.platform) || string(source.provider)) !== "spotify")
       .map((source) => string(source.platform) || string(source.provider)),
