@@ -148,7 +148,7 @@ describe("separate audit history page", () => {
     expect(intake).toContain("Sign in before submitting to sync Audit History across devices");
     expect(app).toContain("!accountToken&&!anonymousAuditConfirmed");
     expect(app).toContain("payload.accountOwned");
-    expect(app).toContain("will not appear on other devices");
+    expect(intake).toContain("Anonymous audits stay on this browser until claimed");
     expect(server).toContain("accountOwned: Boolean(ownerId)");
     expect(history).toContain('href="/login#claimAuditForm"');
   });
