@@ -555,7 +555,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     ...researchCoverage,
   ];
   const mapDisclosure = researchCoverage.length
-    ? "Six broad regions are shown for research coverage only. No track-specific cultural fit, audience location, demand ranking or market performance is inferred."
+    ? "Six broad regions are shown for research coverage only. No song-specific regional match or market performance is inferred."
     : hasObservedMarketActivity
       ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
       : "Highlighted territories are source-backed proposed research leads only. They are not audience locations, demand rankings or observed activity.";
