@@ -304,6 +304,46 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[1]?.provenance).not.toMatch(/safe fallback/i);
   });
 
+  it("maps Jazz to its New Orleans roots and separately documented international scenes", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Jazz" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreClassification: { primaryGenre: "Jazz" } },
+    };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    const territories = blocks[0]?.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT").map(item => item.territory) ?? [];
+    expect(territories).toContain("United States — New Orleans and wider American jazz lineage");
+    expect(territories).toContain("Europe, East Asia and South Africa");
+    expect(blocks[1]?.value).toContain("local listener / curator review");
+    expect(blocks[1]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
+  });
+
+  it("maps Reggae to Jamaica and documented diaspora contexts", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Roots Reggae" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreClassification: { primaryGenre: "Roots Reggae" } },
+    };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    const territories = blocks[0]?.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT").map(item => item.territory) ?? [];
+    expect(territories).toContain("Jamaica");
+    expect(territories).toContain("United Kingdom, North America and Africa");
+    expect(blocks[1]?.value).toContain("Jamaican diaspora and global reggae contexts");
+  });
+
+  it("maps Hip-hop to its Bronx origin and connected sound-system lineage without claiming shared identity", () => {
+    const input = {
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Hip-hop" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreClassification: { primaryGenre: "Hip-hop" } },
+    };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    const territories = blocks[0]?.marketVisuals?.filter(item => item.kind === "PREDICTED_CULTURAL_FIT").map(item => item.territory) ?? [];
+    expect(territories).toContain("United States — The Bronx, New York");
+    expect(territories).toContain("Jamaica, United Kingdom and United States");
+    expect(blocks[1]?.value).toContain("not a claim that all hip-hop tracks share Jamaican cultural identity");
+  });
+
   it("preserves the six-page Sample and eleven-page Full report allocation", async () => {
     expect(buildReportSectionTitles(fullAudioFixture as any, "full")).toContain("Predictive A&R & Regional Micro-Trend Outlook");
     const sample = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "sample"));
