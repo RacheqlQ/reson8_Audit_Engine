@@ -2399,12 +2399,19 @@ describe("v2 report structure and release framing regressions", () => {
     expect(plan).not.toMatch(/not supplied/i);
   });
 
-  it("uses a recognized matching catalogue date on the cover without clearing unrelated album conflicts", () => {
+  it("requires field-level release-date reconciliation even when a catalogue record is recognized", () => {
     const input = structuredClone(philloAuditInput) as any;
-    const status = reportV2Render.buildReleaseDateStatus(input);
-    expect(status.verdict).toBe("DETERMINED");
-    expect(status.context).toBe("POST-RELEASE");
-    expect(status.source).toContain("Apple Music");
+    const pending = reportV2Render.buildReleaseDateStatus(input);
+    expect(pending.verdict).toBe("UNVERIFIED");
+    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("Release date pending");
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      reconciledFields: ["releaseDate"],
+    };
+    const determined = reportV2Render.buildReleaseDateStatus(input);
+    expect(determined.verdict).toBe("DETERMINED");
+    expect(determined.context).toBe("POST-RELEASE");
+    expect(determined.source).toContain("Apple Music");
     expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
     expect(reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.status).toBe("Conflict");
   });
