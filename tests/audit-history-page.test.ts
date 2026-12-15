@@ -147,6 +147,16 @@ describe("separate audit history page", () => {
     expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
   });
 
+  it("refreshes account-owned history when an open desktop returns to the page and while visible", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(history).toContain("const ACCOUNT_HISTORY_REFRESH_MS = 30_000;");
+    expect(history).toContain('window.setInterval(() => {');
+    expect(history).toContain('window.addEventListener("focus"');
+    expect(history).toContain('document.addEventListener("visibilitychange"');
+    expect(history).toContain("accountHistorySyncInFlight");
+    expect(history).toContain('fetch("/v1/account/audits"');
+  });
+
   it("starts a fresh authenticated session after password reauthentication", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     const reauthentication = auth.slice(

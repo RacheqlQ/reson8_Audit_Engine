@@ -99,7 +99,7 @@ describe("zero-cost reconciled A&R intelligence", () => {
     expect(result.vocalActivityIntervals).toEqual([{ startSeconds: 12, endSeconds: 18 }]);
     expect(result.inferredSections).toEqual([{ label: "Verse 1", startSeconds: 0, endSeconds: 120 }]);
     expect(result.detectedTransitions).toEqual([
-      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Energy/novelty boundary" },
+      { id: "T1", timestampSeconds: 12, fromLabel: "Intro", toLabel: "Verse 1", reason: "Energy shift +3.0 dB; spectral novelty 0.80" },
     ]);
   });
 

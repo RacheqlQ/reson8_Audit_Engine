@@ -163,7 +163,11 @@ function signalHeuristics(sonicDna: UnknownRecord, assessment: UnknownRecord = {
         .map(item => ({
           id: text(item.id)!, timestampSeconds: item.timestampSeconds as number,
           fromLabel: text(item.fromLabel)!, toLabel: text(item.toLabel)!,
-          reason: "Energy/novelty boundary",
+          reason: text(item.reason) ?? text(item.evidenceSummary) ?? ([
+            finite(item.energyDeltaDb) ? "Energy shift " + (Number(item.energyDeltaDb) > 0 ? "+" : "") + Number(item.energyDeltaDb).toFixed(1) + " dB" : null,
+            finite(item.noveltyScore) ? "spectral novelty " + Number(item.noveltyScore).toFixed(2) : null,
+            text(item.ruleFired),
+          ].filter((value): value is string => Boolean(value)).join("; ") || "Provisional section boundary; transition evidence was not separately persisted."),
         }))
       : []
     : Array.isArray(arrangement.detectedTransitions)

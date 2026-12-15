@@ -579,7 +579,14 @@ document.addEventListener("reson8:audit-status", (event) => {
   applyFilter(filter, els.filterLabel?.textContent || "All audits");
 });
 
+let accountHistorySyncInFlight = null;
 async function syncAccountHistory({ throwOnError = false } = {}) {
+  if (accountHistorySyncInFlight) return accountHistorySyncInFlight;
+  accountHistorySyncInFlight = syncAccountHistoryRequest({ throwOnError });
+  try { return await accountHistorySyncInFlight; }
+  finally { accountHistorySyncInFlight = null; }
+}
+async function syncAccountHistoryRequest({ throwOnError = false } = {}) {
   if (!els.books) return false;
   const token = await getAccountAccessToken();
   if (!token) {
@@ -623,8 +630,19 @@ async function syncAccountHistory({ throwOnError = false } = {}) {
     return false;
   }
 }
-window.addEventListener("reson8:accountchange", (event) => {
+window.addEventListener("reson8:accountchange", () => {
   void syncAccountHistory();
+});
+// The account API is the cross-device source of truth. Refresh an open desktop
+// library periodically and when the user returns to the tab; localStorage only
+// contributes same-browser anonymous/legacy entries and cannot sync devices.
+const ACCOUNT_HISTORY_REFRESH_MS = 30_000;
+window.setInterval(() => {
+  if (document.visibilityState === "visible") void syncAccountHistory();
+}, ACCOUNT_HISTORY_REFRESH_MS);
+window.addEventListener("focus", () => { void syncAccountHistory(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void syncAccountHistory();
 });
 
 document.addEventListener("reson8:audit-submitted", (event) => {
