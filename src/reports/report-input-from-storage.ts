@@ -26,24 +26,64 @@ export function buildStoredAuditReportInput(input: {
   const latest = (type: string): StoredEvent | undefined =>
     [...events].reverse().find((event) => event.event_type === type);
   const eventPayload = (type: string): JsonRecord => record(latest(type)?.payload);
-  const reconciliation = eventPayload("evidence_reconciliation");
-  const identity = record(reconciliation.identity);
+  const reconciliationEvent = latest("evidence_reconciliation");
+  const reconciliationPayload = record(reconciliationEvent?.payload);
+  const identity = record(reconciliationPayload.identity);
+  const rawReconciledFields = array(reconciliationPayload.reconciledFields);
+  const reconciliation = {
+    ...reconciliationPayload,
+    status: string(reconciliationEvent?.status) || string(reconciliationPayload.status) || "partial",
+    reconciledRecordingFields: array(reconciliationPayload.reconciledRecordingFields).length
+      ? array(reconciliationPayload.reconciledRecordingFields)
+      : rawReconciledFields.filter((field) => ["title", "artist", "isrc"].includes(string(field))),
+    releaseContextFields: array(reconciliationPayload.releaseContextFields).length
+      ? array(reconciliationPayload.releaseContextFields)
+      : rawReconciledFields.filter((field) => ["album", "upc", "label", "releaseDate"].includes(string(field))),
+    releaseContextDifferences: array(reconciliationPayload.releaseContextDifferences),
+  };
   const listeningReviewPayload = eventPayload("human_listening_review");
   const humanListeningReview = record(listeningReviewPayload.review);
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
     .filter((value): value is string => typeof value === "string");
   const catalogEvents = events.filter((event) => event.event_type === "catalog_ingestion");
-  const metadataSources: JsonRecord[] = catalogEvents.map((event) => ({
-    ...record(event.payload),
-    status: string(event.status) || "recorded",
-  }));
-  const providers = unique(metadataSources.map((source) => string(source.provider)));
+  const metadataSourcesByKey = new Map<string, JsonRecord>();
+  for (const event of catalogEvents) {
+    const source = { ...record(event.payload), status: string(event.status) || "recorded" };
+    const provider = string(source.platform) || string(source.provider);
+    const catalogId = string(source.catalogId);
+    const lookupType = string(source.lookupType);
+    const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
+    const key = [provider, catalogId, lookupType, sourceUrl].join("|");
+    metadataSourcesByKey.set(key, source);
+  }
+  const metadataSources = [...metadataSourcesByKey.values()];
+  const providers = unique(metadataSources.map((source) => string(source.platform) || string(source.provider)));
   const unavailableProviders = unique(metadataSources
     .filter((source) => ["unavailable", "failed", "error"].includes(string(source.status).toLowerCase()))
-    .map((source) => string(source.provider)));
-  const recognizedProviders = unique(metadataSources
-    .filter((source) => string(source.status).toLowerCase() === "recognized" || source.evidenceClass === "RECOGNIZED")
-    .map((source) => string(source.provider)));
+    .map((source) => string(source.platform) || string(source.provider)));
+  const submittedCatalogUrls = new Set([...submittedLinks, string(job.catalog_url)].filter(Boolean));
+  // Keep ISRC discovery separate from user-submitted DSP coverage. It enriches
+  // recording identity, but must not be presented as a supplied catalogue link.
+  const catalogSources = metadataSources
+    .filter((source) => {
+      if (string(source.lookupType).toLowerCase() === "isrc") return false;
+      const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
+      return Boolean(sourceUrl && submittedCatalogUrls.has(sourceUrl));
+    })
+    .map((source) => {
+      const status = string(source.status) || "recorded";
+      return {
+        platform: string(source.platform) || string(source.provider),
+        catalogId: string(source.catalogId) || null,
+        canonicalUrl: string(source.canonicalUrl) || string(source.sourceUrl) || null,
+        status,
+        reason: string(source.reason) || string(source.error) || (
+          status === "recognized" ? "Provider returned track metadata."
+            : status === "unavailable" ? "Provider could not verify this submitted link."
+              : "Provider returned incomplete metadata."
+        ),
+      };
+    });
 
   const hasMaster = Boolean(dna);
   const hasDspLinks = submittedLinks.length > 0 || Boolean(job.catalog_url);
@@ -53,10 +93,19 @@ export function buildStoredAuditReportInput(input: {
     string(latest("report_generated")?.created_at) || new Date().toISOString();
   const catalogMetadata = record(job.catalog_metadata);
   const releaseDate = string(identity.releaseDate) || string(catalogMetadata.releaseDate);
+  const fieldProvenance = record(identity.fieldProvenance);
+  const releaseDateConflicted = [...array(reconciliation.conflicts), ...array(reconciliation.releaseContextDifferences)]
+    .some((value) => string(record(value).field) === "releaseDate");
+  const releaseDateDetermined = Boolean(
+    releaseDate
+    && string(fieldProvenance.releaseDate)
+    && array(reconciliation.reconciledFields).some((field) => string(field) === "releaseDate")
+    && !releaseDateConflicted,
+  );
   const releaseTimestamp = releaseDate ? Date.parse(releaseDate) : Number.NaN;
   const generatedTimestamp = Date.parse(generatedAt);
-  const releaseContext = Number.isFinite(releaseTimestamp) && Number.isFinite(generatedTimestamp)
-    ? (releaseTimestamp <= generatedTimestamp ? "POST_RELEASE" : "PRE_RELEASE")
+  const releaseContext = releaseDateDetermined && Number.isFinite(releaseTimestamp) && Number.isFinite(generatedTimestamp)
+    ? (releaseTimestamp < generatedTimestamp ? "POST_RELEASE" : "PRE_RELEASE")
     : "NOT_DETERMINED";
 
   const rawFeatures = record(dna?.raw_features);
@@ -84,8 +133,12 @@ export function buildStoredAuditReportInput(input: {
     identity,
     sources,
     conflicts: array(reconciliation.conflicts),
+    status: string(reconciliation.status),
     reconciledFields: array(reconciliation.reconciledFields),
-    fieldProvenance: record(identity.fieldProvenance),
+    reconciledRecordingFields: array(reconciliation.reconciledRecordingFields),
+    releaseContextFields: array(reconciliation.releaseContextFields),
+    releaseContextDifferences: array(reconciliation.releaseContextDifferences),
+    fieldProvenance,
   };
   const evidence: JsonRecord = {
     sourceCombination: executionMode,
@@ -100,13 +153,15 @@ export function buildStoredAuditReportInput(input: {
     title: string(identity.title) || string(catalogMetadata.title),
     album: string(identity.album) || string(catalogMetadata.album),
     releaseDate: releaseDate || null,
-    releaseDateStatus: releaseDate ? "DETERMINED" : "NOT_DETERMINED",
+    releaseDateStatus: releaseDateDetermined ? "DETERMINED" : "NOT_DETERMINED",
     releaseContext,
     isrc: string(identity.isrc) || string(catalogMetadata.isrc) || null,
     upc: string(identity.upc) || string(catalogMetadata.upc) || null,
     label: string(identity.label) || string(catalogMetadata.label) || null,
     genres: array(identity.genres).length ? array(identity.genres) : array(catalogMetadata.genres),
     identity,
+    sourceProviders: array(identity.sourceProviders),
+    fieldProvenance,
     reconciliation,
     sources,
     recognition: eventPayload("recognition"),
@@ -116,7 +171,7 @@ export function buildStoredAuditReportInput(input: {
     metadataSources,
     metadataSourcesChecked: providers,
     metadataSourcesUnavailable: unavailableProviders,
-    catalogSources: recognizedProviders,
+    catalogSources,
     evidenceStatus,
     evidenceClass,
     canonicalEvidence,
