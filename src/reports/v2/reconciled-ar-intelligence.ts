@@ -163,7 +163,12 @@ function signalHeuristics(sonicDna: UnknownRecord, assessment: UnknownRecord = {
         .map(item => ({
           id: text(item.id)!, timestampSeconds: item.timestampSeconds as number,
           fromLabel: text(item.fromLabel)!, toLabel: text(item.toLabel)!,
-          reason: "Energy/novelty boundary",
+          reason: text(item.reason) ?? (
+            finite(item.energyDeltaDb) && item.energyDeltaDb >= 1.25 ? "Energy rise" :
+            finite(item.energyDeltaDb) && item.energyDeltaDb <= -1.25 ? "Energy drop" :
+            finite(item.noveltyScore) && item.noveltyScore >= 0.35 ? "Spectral change" :
+            "Measured section change"
+          ),
         }))
       : []
     : Array.isArray(arrangement.detectedTransitions)
