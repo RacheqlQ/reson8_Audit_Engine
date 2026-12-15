@@ -225,7 +225,7 @@ describe("Phase 5 market placement strategy", () => {
     expect(JSON.stringify(plan.commercialStrategy)).not.toMatch(/streamCount|monthlyListeners|conversionRate/i);
   });
 
-  it("keeps a master-only audit in PRE_RELEASE despite a reconciled historical release date", () => {
+  it("uses a reconciled historical release date for POST_RELEASE without claiming a DSP link", () => {
     const plan = buildMarketPlacementPlan({
       executionMode: "master",
       evidence: {
@@ -238,11 +238,11 @@ describe("Phase 5 market placement strategy", () => {
     });
     expect(plan.commercialStrategy).toMatchObject({
       releaseDateVerdict: "DETERMINED",
-      releaseLifecycle: "PRE_RELEASE",
+      releaseLifecycle: "POST_RELEASE",
     });
     expect(plan.commercialStrategy.catalogueAndRightsGates.join(" ")).toMatch(/distributor|launch|pitch/i);
-    expect(plan.rollout[0].actions.join(" ")).toMatch(/Complete distributor delivery/i);
-    expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Audit the original distributor delivery/i);
+    expect(plan.rollout[0].actions.join(" ")).toMatch(/Audit the original distributor delivery/i);
+    expect(plan.rollout[0].actions.join(" ")).not.toMatch(/Complete distributor delivery/i);
   });
 
   it("keeps master-derived strategy evidence identical when DSP context changes", () => {
