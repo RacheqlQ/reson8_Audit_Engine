@@ -287,7 +287,7 @@ describe("email account library API", () => {
   it("does not silently accept anonymous audits that cannot sync across devices", async () => {
     const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
     const submitStart = app.indexOf("async function submitAudit()");
-    const submitEnd = app.indexOf("\\nfunction renderAccessToken", submitStart);
+    const submitEnd = app.indexOf("\nfunction renderAccessToken", submitStart);
     const submitFlow = app.slice(submitStart, submitEnd);
     expect(submitFlow).toContain("const accountToken=await getAccountAccessToken();");
     expect(submitFlow).toContain("if(!accountToken)throw new Error(");
