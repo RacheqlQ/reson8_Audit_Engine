@@ -8,6 +8,20 @@ import { isReliableTempo } from "../evidence-guardrails.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
+const RESEARCH_COVERAGE_REGIONS = ["North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific"] as const;
+function researchCoverageVisuals(): RegionalMarketVisual[] {
+  return RESEARCH_COVERAGE_REGIONS.map(territory => ({
+    territory,
+    metric: "research_coverage",
+    status: "RESEARCH_COVERAGE_ONLY",
+    kind: "RESEARCH_COVERAGE" as const,
+    growthRate: null,
+    acceleration: null,
+    concentrationShare: null,
+    observationCount: 0,
+    basis: ["Broad atlas coverage only; no track-specific cultural match has been established."],
+  }));
+}
 type OutlookBlock = { label: string; value: string; provenance: string; marketVisuals?: RegionalMarketVisual[] };
 type PredictiveOutlookInput = { generatedAt: string; sonicDna: unknown; evidence?: unknown; assessment?: unknown; vocalAndSectionPageData?: unknown; marketObservations?: readonly MarketObservation[] };
 const record = (value: unknown): RecordValue =>
@@ -478,9 +492,9 @@ export function ensurePredictiveOutlookBlocks(
   const regional = (input ? rebuilt.find(block => block.label === "REGIONAL MARKET MAP") : undefined) ??
     blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
       label: "REGIONAL MARKET MAP",
-      value: "MARKET MOMENTUM: UNSCORED. No attributable territory-level audience or performance observations were supplied. The map is geographic orientation only; no territory is ranked or recommended.\nVALIDATION: Collect dated, source-attributed territory observations with comparable metrics and reporting windows before making market claims.",
-      provenance: "EVIDENCE-AWARE FALLBACK · no market observations supplied",
-      marketVisuals: [],
+      value: "Six broad regions are shown for research coverage only. No track-specific cultural fit, audience location, demand ranking or market performance is inferred. Collect dated, source-attributed territory observations before making market claims.",
+      provenance: "EVIDENCE-AWARE FALLBACK · broad atlas coverage only; no song-to-region claim is made",
+      marketVisuals: researchCoverageVisuals(),
     };
   const recommendations = (input ? rebuilt.find(block => block.label === "A&R RECOMMENDATIONS") : undefined) ??
     blocks.find(block => block.label === "A&R RECOMMENDATIONS") ?? {
@@ -512,19 +526,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   // A missing cultural match must not produce an empty atlas. These six broad
   // regions are a research-coverage layer only, never a claim about this song,
   // its audience, demand or commercial opportunity.
-  const researchCoverage: RegionalMarketVisual[] = mapReferences.length || hasObservedMarketActivity ? [] : [
-    "North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
-  ].map(territory => ({
-    territory,
-    metric: "research_coverage",
-    status: "RESEARCH_COVERAGE_ONLY",
-    kind: "RESEARCH_COVERAGE" as const,
-    growthRate: null,
-    acceleration: null,
-    concentrationShare: null,
-    observationCount: 0,
-    basis: ["Broad atlas coverage only; no track-specific cultural match has been established."],
-  }));
+  const researchCoverage: RegionalMarketVisual[] = mapReferences.length || hasObservedMarketActivity ? [] : researchCoverageVisuals();
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
