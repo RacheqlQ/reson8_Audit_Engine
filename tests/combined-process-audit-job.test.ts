@@ -20,7 +20,7 @@ describe("combined master and DSP processing", () => {
     const events: string[] = [];
     let assessmentInput: any;
     let externalRecordsCaptured: unknown;
-    const persistedIsrcOutcomes: unknown[] = [];
+    let persistedIsrcLookup: unknown = null;
     const recognition: AuditRecognition = { matched: true, title: "Master Song", artist: "Master Artist", isrc: "not-an-isrc" };
     const musicBrainzMetadata: CatalogMetadata = {
       ...metadata,
@@ -51,19 +51,17 @@ describe("combined master and DSP processing", () => {
           { provider: "spotify", status: "not_configured", reason: "Spotify client credentials are not configured or provider policy is disabled." },
         ] };
       },
-      saveIsrcLookupOutcome: async (_id, _token, isrc, outcome) => {
-        persistedIsrcOutcomes.push({ isrc, ...outcome });
-      },
       saveCatalogMetadata: async () => { events.push("catalog-saved"); },
       recognizeUrl: async () => ({ matched: false }),
       downloadMaster: async () => { events.push("master-downloaded"); return new Uint8Array([1,2,3]); },
       createRecognitionSample: async () => new Uint8Array([4,5]),
       recognize: async () => recognition,
       saveRecognition: async () => { events.push("recognition-saved"); },
-      saveEvidence: async (_id, _token, _recognition, reconciliation, savedMetadata) => {
+      saveEvidence: async (_id, _token, _recognition, reconciliation, savedMetadata, _signal, _metadataSources, isrcLookup) => {
         events.push("evidence-saved");
         expect(savedMetadata?.platform).toBe("spotify");
         expect(reconciliation.identity.isrc).toBe("USABC1234567");
+        persistedIsrcLookup = isrcLookup;
       },
       decode: async () => ({ samples: new Float32Array([0,0,0.1,0.1,-0.1,-0.1,0,0]), sampleRate: 44100, channels: 2 }),
       researchExternalContext: async (artist, title) => ({
@@ -132,10 +130,14 @@ describe("combined master and DSP processing", () => {
       expect.objectContaining({ provider: "musicbrainz", status: "verified", retrievedAt: "2026-11-19T12:00:00.000Z" }),
       expect.objectContaining({ provider: "spotify", status: "verified", retrievedAt: expect.any(String) }),
     ]));
-    expect(persistedIsrcOutcomes).toEqual([
-      { isrc: "USABC1234567", provider: "musicbrainz", status: "recognized", reason: "MusicBrainz returned an ISRC recording match." },
-      { isrc: "USABC1234567", provider: "spotify", status: "not_configured", reason: "Spotify client credentials are not configured or provider policy is disabled." },
-    ]);
+    expect(persistedIsrcLookup).toMatchObject({
+      isrc: "USABC1234567",
+      metadata: [expect.objectContaining({ platform: "musicbrainz", evidenceStatus: "recognized" })],
+      outcomes: [
+        expect.objectContaining({ provider: "musicbrainz", status: "recognized" }),
+        expect.objectContaining({ provider: "spotify", status: "not_configured" }),
+      ],
+    });
     expect(assessmentInput.evidence).toMatchObject({ sourceCombination: "master_and_dsp" });
     expect(assessmentInput.evidence).toMatchObject({ platform: "musicbrainz" });
     expect(assessmentInput.catalogMetadata).toMatchObject({ platform: "musicbrainz", artist: "Master Artist", title: "Master Song" });
