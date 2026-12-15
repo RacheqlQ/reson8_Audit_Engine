@@ -681,9 +681,7 @@ function applyContextBoundAandRFallback<T extends Record<string, any>>(
       "Genre-led new music selections",
       "Emerging artist editorial discovery",
     ],
-    industryPractice: typeof promotion.industryPractice === "string" && promotion.industryPractice.length >= 120
-      ? promotion.industryPractice
-      : "General industry practice: align platform pitches with the confirmed release lifecycle, source-verified metadata, rights-cleared assets and an artist-approved story. Submit only through current official platform tools and track responses from source-attributed dashboards; no placement is implied.",
+    industryPractice: "General industry practice: align platform pitches with the confirmed release lifecycle, source-verified metadata, rights-cleared assets and an artist-approved story. Submit only through current official platform tools and track responses from source-attributed dashboards; no placement is implied.",
   };
 
   const labelFit = result.labelPartnerFit && typeof result.labelPartnerFit === "object" ? result.labelPartnerFit : {};
