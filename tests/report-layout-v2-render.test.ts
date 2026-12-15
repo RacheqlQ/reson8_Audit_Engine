@@ -1440,7 +1440,7 @@ describe("v2 decision and date framing", () => {
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Align pre-release assets and schedule the release window."];
     const next = buildNextActionLine(input);
-    expect(next).toMatch(/post-release catalogue reactivation/i);
+    expect(next).toMatch(/bring the track back to listeners/i);
     expect(next).not.toMatch(/pre-release|schedule the release window|release-day/i);
   });
 
