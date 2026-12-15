@@ -2461,7 +2461,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
  const fallback=lifecycle==="POST_RELEASE"
   ?"Start by confirming the recording identity and correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release catalogue reactivation campaign to bring the track back to listeners. Contact playlist editors and press only with suitable, current submission details."
-  :"Prepare the final master and artwork, agree the release date with the distributor, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before the release date, then review the first audience and platform results after launch.";
+  :"Start by confirming the recording identity, recording identifier and release version with the distributor, and confirm distributor delivery and rights. Then prepare the final master and artwork, agree the release date, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before release and review audience and platform results after launch.";
  return "Recommended next step: "+(lifecycleAlignedRecommendation||fallback);
 }
 
@@ -4174,7 +4174,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
     const summaryWithoutLabel=summary.replace(/^Executive summary:\\s*/,"");
     const coverSummary=completeSummaryCopy(summaryWithoutLabel,520);
     const next=buildNextActionLine(input);
-    const coverNext=completeCardCopy(next.replace(/^Recommended next step:\\s*/,""),160);
+    const coverNext=completeCardCopy(next.replace(/^Recommended next step:\s*/,""),160);
     const summaryTop=metricTop-Math.max(130,metricHeight+20);
     const summaryCardHeight=card(page,M,summaryTop,W-2*M,"Executive summary and recommended next step",[
      coverSummary,
