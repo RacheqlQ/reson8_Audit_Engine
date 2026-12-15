@@ -329,6 +329,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         sourceType: "dsp_link",
         sha256: result.sha256,
         reportAccessToken: result.reportAccessToken,
+        accountOwned: Boolean(ownerId),
         catalogUrls: result.catalogUrls,
         sourcesSubmitted: result.catalogUrls.length,
       });
@@ -623,6 +624,7 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         sha256: result.sha256,
         sourceType: result.sourceType,
         reportAccessToken: result.reportAccessToken,
+        accountOwned: Boolean(ownerId),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create audit job";
