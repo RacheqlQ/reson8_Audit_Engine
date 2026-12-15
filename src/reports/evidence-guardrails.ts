@@ -452,24 +452,35 @@ function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>
 
 function sanitizeMeasurementQualityNarrative<T extends Record<string, any>>(value: T): T {
   const measurementQuality = /\b(?:RMS|dBFS|LUFS|crest factor|spectral centroid|spectral flatness|spectral rolloff|low[- ]band energy|mid[- ]band energy|high[- ]band energy|energy ratio)\b/i;
-  const evaluativeClaim = /\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?|ensures?)\b.{0,120}\b(?:professional|well[- ]balanced|balanced mix|balanced mid[- ]range presence|bright tonal balance|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality|mask(?:ing)?)\b/i;
+  const evaluativeClaim = /\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?|ensures?|helps?)\b.{0,120}\b(?:professional|well[- ]balanced|balanced mix|balanced mid[- ]range presence|bright tonal balance|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality|mask(?:ing)?)\b/i;
+  const interventionClaim = /\b(?:boost|cut|compress(?:ion)?|limiter|limit(?:ing)?|side[- ]chain|equaliz(?:e|ing)|EQ|raise|increase|reduce|lower|re-quantiz|hard[- ]lock)\b/i;
   const neutral = "Signal measurements are descriptive characteristics; they do not establish mix balance, production quality or mastering readiness.";
-  const cleanText = (input: string): string => {
+  const productionNeutral = "Use full-mix listening and a confirmed technical fault to decide whether any production change is needed. RMS, LUFS, spectral centroid, spectral rolloff and band-energy ratios are descriptive measurements; by themselves they do not establish masking, harshness, bass balance, stereo quality, headroom or mastering readiness. Confirm any processing against the approved release specification.";
+  const industryNeutral = "General industry practice is to base production changes on full-mix listening, an identified technical fault and a destination-specific release specification. RMS, LUFS and spectral descriptors alone do not establish masking, harshness, headroom or mastering readiness; any processing decision should be checked against the approved delivery requirements.";
+  const cleanText = (input: string, fallback = neutral, minimumLength = 0): string => {
     const sentences = input.split(/(?<=[.!?])\s+(?=[A-Z])/);
-    const kept = sentences.filter((sentence) => !(measurementQuality.test(sentence) && evaluativeClaim.test(sentence)));
-    return (kept.join(" ").trim() || neutral);
+    const kept = sentences.filter((sentence) => {
+      if (!measurementQuality.test(sentence)) return true;
+      if (evaluativeClaim.test(sentence) || interventionClaim.test(sentence)) return false;
+      if (/\bLUFS\b/i.test(sentence) && /\b(?:target|aim|limiter|mastering|raise|increase|push)\b/i.test(sentence)) return false;
+      return true;
+    });
+    const cleaned = kept.join(" ").trim();
+    if (!cleaned) return fallback;
+    return minimumLength > 0 && cleaned.length < minimumLength ? fallback + " " + cleaned : cleaned;
   };
   const result = { ...value };
-  for (const key of ["executiveSummary", "creativeIdentity", "productionArrangementGuidance"]) {
-    if (typeof result[key] === "string") result[key] = cleanText(result[key]);
+  if (typeof result.executiveSummary === "string") result.executiveSummary = cleanText(result.executiveSummary, neutral, 120);
+  if (typeof result.creativeIdentity === "string") result.creativeIdentity = cleanText(result.creativeIdentity, neutral, 100);
+  if (typeof result.productionArrangementGuidance === "string") {
+    result.productionArrangementGuidance = cleanText(result.productionArrangementGuidance, productionNeutral, 240);
   }
-  for (const key of ["strengths", "risks"]) {
+  if (typeof result.industryPractice === "string") result.industryPractice = cleanText(result.industryPractice, industryNeutral, 160);
+  for (const key of ["strengths", "risks", "listeningChecks"]) {
     if (Array.isArray(result[key])) result[key] = result[key].map((item: unknown) => typeof item === "string" ? cleanText(item) : item);
   }
   return result as T;
 }
-
-
 
 function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
   if(!sonicDna)return null;
