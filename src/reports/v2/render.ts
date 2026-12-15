@@ -1643,7 +1643,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  drawPublicText(page,normalizePdfText(subtitle),{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
  drawWrapped(page,disclosure.slice(0,220),x+15,top-43,width-30,fonts.regular,5.0,C.muted,5.8);
  const mapX=x+12,mapY=bottom+34,mapW=width-24,mapH=height-90;
- const ocean=rgb(8/255,24/255,39/255),land=rgb(37/255,76/255,91/255),grid=rgb(24/255,53/255,68/255);
+ const ocean=rgb(8/255,24/255,39/255),grid=rgb(24/255,53/255,68/255);
  // Raised, shaded globe with a dark atmospheric rim and dimensional shadow.
  const globeSize=Math.min(mapH,mapW),globeX=mapX+(mapW-globeSize)/2,globeY=mapY+(mapH-globeSize)/2;
  const cx=globeX+globeSize/2,cy=globeY+globeSize/2,r=globeSize*.485;
@@ -1718,8 +1718,10 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
   if(!territoryCoordinates)return [];
   const cityCoordinates=item.city?atlasCityCoordinates[item.city]:undefined;
   const territoryPoint=projectAtlasCoordinate(territoryCoordinates[0],territoryCoordinates[1]);
-  const point=cityCoordinates?projectAtlasCoordinate(cityCoordinates[0],cityCoordinates[1]):territoryPoint;
-  return [{item,territoryPoint,point,label:cityCoordinates&&item.city?item.city.toUpperCase():match[2]}];
+  if(!Number.isFinite(territoryPoint[0])||!Number.isFinite(territoryPoint[1]))return [];
+  const cityPoint=cityCoordinates?projectAtlasCoordinate(cityCoordinates[0],cityCoordinates[1]):territoryPoint;
+  const point=Number.isFinite(cityPoint[0])&&Number.isFinite(cityPoint[1])?cityPoint:territoryPoint;
+  return [{item,territoryPoint,point,label:cityCoordinates&&Number.isFinite(cityPoint[0])&&item.city?item.city.toUpperCase():match[2]}];
  });
  // Build a quiet, curved network between proposed markets before drawing the luminous country nodes.
  const proposed=mapped.filter(entry=>entry.item.kind==="PREDICTED_CULTURAL_FIT");
