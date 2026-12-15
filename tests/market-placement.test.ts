@@ -201,7 +201,7 @@ describe("Phase 5 market placement strategy", () => {
         dspLink: "https://open.spotify.com/track/market-placement-fixture",
         generatedAt: "2026-11-23T12:00:00.000Z",
         metadataSources: [
-          { platform: "musicbrainz", catalogId: "mb-rec-1", isrc: "NGABC2600001", album: "Night Drive", releaseDate: "2025-08-27", upc: null, label: "Test Label", retrievedAt: "2026-11-23T12:00:00.000Z", externalIds: { musicbrainz: "mb-rec-1" }, raw: { recordings: [{ releases: [{ releaseId: "rel-1" }, { releaseId: "rel-2" }] }] } },
+          { platform: "musicbrainz", status: "recognized", catalogId: "mb-rec-1", isrc: "NGABC2600001", album: "Night Drive", releaseDate: "2025-08-27", upc: null, label: "Test Label", retrievedAt: "2026-11-23T12:00:00.000Z", externalIds: { musicbrainz: "mb-rec-1" }, raw: { recordings: [{ releases: [{ releaseId: "rel-1" }, { releaseId: "rel-2" }] }] } },
           { platform: "spotify", status: "recognized", catalogId: "sp-1", isrc: "NGABC2600001", album: "Night Drive - EP", upc: "123456789012", label: "Test Label", externalIds: { spotify: "sp-1" } },
           { platform: "apple_music", status: "recognized", catalogId: "am-1", isrc: "NGABC2600001", externalIds: { apple_music: "am-1" } },
         ],
