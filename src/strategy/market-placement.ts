@@ -343,7 +343,11 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
     .map(value => value.replace(/[\s-]/g,"").toUpperCase());
   const isrc = claims[0] ?? null;
   const matched = isrc ? records.filter(item => clean(item.isrc).replace(/[\s-]/g,"").toUpperCase() === isrc) : [];
-  const musicBrainz = matched.find(item => clean(item.platform) === "musicbrainz");
+  const usableMatched = matched.filter(item =>
+    clean(item.status || item.evidenceStatus).toLowerCase() === "recognized"
+      || clean(item.platform) === "id3",
+  );
+  const musicBrainz = usableMatched.find(item => clean(item.platform) === "musicbrainz");
   const raw = record(musicBrainz?.raw);
   const recordings = Array.isArray(raw.recordings) ? raw.recordings : [];
   const linkedPlatforms = recordings.flatMap(item => {
@@ -359,7 +363,7 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
       return [];
     });
   });
-  const platforms = unique([...matched.map(item => clean(item.platform)), ...linkedPlatforms].filter(Boolean));
+  const platforms = unique([...usableMatched.map(item => clean(item.platform)), ...linkedPlatforms].filter(Boolean));
   const releases = new Set<string>();
   for (const item of recordings) {
     const linked = Array.isArray(record(item).releases) ? record(item).releases as unknown[] : [];
@@ -370,10 +374,10 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
   }
   const resolvedVia = !isrc ? "unresolved"
     : musicBrainz ? "musicbrainz"
-    : matched.some(item => ["spotify","apple_music","youtube_music","deezer","tidal","audiomack"].includes(clean(item.platform))) ? "dsp_metadata"
-    : records.some(item => clean(item.platform) === "id3" && clean(item.isrc) === isrc) ? "id3_metadata"
+    : usableMatched.some(item => ["spotify","apple_music","youtube_music","deezer","tidal","audiomack"].includes(clean(item.platform))) ? "dsp_metadata"
+    : usableMatched.some(item => clean(item.platform) === "id3") ? "id3_metadata"
     : "unresolved";
-  const status = isrc && matched.length > 0 ? "RESOLVED" : "ISRC_UNRESOLVED";
+  const status = isrc && usableMatched.length > 0 ? "RESOLVED" : "ISRC_UNRESOLVED";
   const tier = platforms.length > 1 ? "MULTI_PLATFORM"
     : platforms.length === 1 && platforms[0] === "musicbrainz" ? "MUSICBRAINZ_ONLY"
     : platforms.length === 1 ? "SINGLE_PLATFORM" : "NO_CATALOG_MATCH";
