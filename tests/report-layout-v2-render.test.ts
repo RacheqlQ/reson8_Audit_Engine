@@ -1419,7 +1419,16 @@ describe("v2 decision and date framing", () => {
     expect(next).not.toMatch(/verified|unverified|reconciled|provenance|dependency|evidence gap|telemetry|provisional/i);
   });
 
-  it("rewrites internal audit jargon into plain artist-facing actions", () => {\n    const input = structuredClone(fullAudioFixture) as any;\n    input.evidence.dspLink = "https://open.spotify.com/track/plain-language-fixture";\n    input.assessment.releaseStrategy.recommendation = "Post-release catalogue reactivation depends on verified release-version mapping and reconciled provenance. Review commercial telemetry and close the evidence gap before pitching.";\n    const next = buildNextActionLine(input);\n    expect(next).not.toMatch(/verified|unverified|reconciled|provenance|dependency|evidence gap|telemetry|source-attributed|operational gate/i);\n    expect(next).toMatch(/bring the released track back to listeners|platform results|distributor/i);\n  });\n\n  it("rejects pre-release cover actions when a DSP link establishes post-release context", () => {
+  it("rewrites internal audit jargon into plain artist-facing actions", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/plain-language-fixture";
+    input.assessment.releaseStrategy.recommendation = "Post-release catalogue reactivation depends on verified release-version mapping and reconciled provenance. Review commercial telemetry and close the evidence gap before pitching.";
+    const next = buildNextActionLine(input);
+    expect(next).not.toMatch(/verified|unverified|reconciled|provenance|dependency|evidence gap|telemetry|source-attributed|operational gate/i);
+    expect(next).toMatch(/bring the released track back to listeners|platform results|distributor/i);
+  });
+
+  it("rejects pre-release cover actions when a DSP link establishes post-release context", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.dspLink = "https://open.spotify.com/track/post-release-fixture";
     input.assessment.releaseStrategy.recommendation = "";
