@@ -150,6 +150,8 @@ describe("POST /v1/audits", () => {
   });
 
   it("detects a repeated master before the expensive audio-duration decode", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://reson8-test.supabase.co");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: OWNER_ID }), { status: 200, headers: { "content-type": "application/json" } })));
     let createDependenciesCalled = false;
     const app = buildServer({
       findOwnedMasterByHash: async () => true,
@@ -163,6 +165,8 @@ describe("POST /v1/audits", () => {
     expect(response.json()).toMatchObject({ error: "DUPLICATE_AUDIT_EXISTS", historyUrl: "/audit-history" });
     expect(createDependenciesCalled).toBe(false);
     await app.close();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("returns a clear conflict when the same owner submits an identical master again", async () => {
