@@ -2083,7 +2083,13 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      .replace(/Tempo could not be determined definitively\.?/gi,"")
      .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
      .replace(/\s+/g," ").trim();
-    answer=normalizeTempoKeyCopy(candidates.join("; ")+". "+answer,input,canonical);
+    answer=candidates.join("; ")+". "+answer;
+    const tonal=rec(canonical.tonalResolution);
+    if(tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
+     const selected=String(tonal.tonic)+" "+String(tonal.mode);
+     const agreement=finite(tonal.windowAgreement)?" ("+(Number(tonal.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
+     answer=answer.replace("provisional "+selected+" tonal centre"+agreement,"candidate "+selected+" tonal centre"+agreement);
+    }
    }
   }
   if(index===1){
