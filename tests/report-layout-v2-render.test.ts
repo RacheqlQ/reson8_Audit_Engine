@@ -526,6 +526,8 @@ describe("PDF text normalization regressions", () => {
       .toBe("Artist recommendation: develop a stronger live set.\nKeep the release plan focused.");
     expect(normalizePdfText("Gemini model request failed in Fastify.")).toBe("");
     expect(normalizePdfText("INVALIDATED")).toBe("");
+    expect(normalizePdfText("The final chorus is clear. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
+      .toBe("The final chorus is clear. Confirm the outro by listening.");
   });
 
   it("repairs known mojibake spacing and duplicated or mistyped report words", () => {
