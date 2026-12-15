@@ -492,7 +492,7 @@ export function ensurePredictiveOutlookBlocks(
   const regional = (input ? rebuilt.find(block => block.label === "REGIONAL MARKET MAP") : undefined) ??
     blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
       label: "REGIONAL MARKET MAP",
-      value: "Six broad regions are shown for research coverage only. No track-specific cultural fit, audience location, demand ranking or market performance is inferred. Collect dated, source-attributed territory observations before making market claims.",
+      value: "Six broad regions are shown for research coverage only. No song-specific regional match or market performance is inferred. Collect dated, source-attributed territory observations before making market claims.",
       provenance: "EVIDENCE-AWARE FALLBACK · broad atlas coverage only; no song-to-region claim is made",
       marketVisuals: researchCoverageVisuals(),
     };
