@@ -3597,7 +3597,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   page.drawText(item.label,{x:legendX+7,y:sectionY-19,size:5.0,font:fonts.regular,color:C.muted});
   legendX+=12+labelWidth;
  }
- const guideY=top-132,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=Math.min(20,200/Math.max(1,guideRows)),guideColWidth=barWidth/guideCols;
+ const guideY=top-132,guideCols=2,guideRows=Math.ceil(sections.length/guideCols),guideRowHeight=calculatePage3GuideRowHeight(sections.length),guideColWidth=barWidth/guideCols;
  page.drawText("SECTION GUIDE",{x:left,y:guideY,size:6.2,font:fonts.bold,color:C.label});
  for(let col=0;col<guideCols;col++){
   const gx=left+col*guideColWidth,hy=guideY-12;
@@ -3770,6 +3770,13 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const registerMaxLabel="500 Hz",registerMaxWidth=fonts.regular.widthOfTextAtSize(registerMaxLabel,3.5);
   page.drawText(registerMaxLabel,{x:registerBarX+registerBarW-registerMaxWidth,y:registerBarY-7,size:3.5,font:fonts.regular,color:C.muted});
   return height;
+}
+export function calculatePage3GuideRowHeight(sectionCount:number):number{
+ const guideRows=Math.ceil(Math.max(0,sectionCount)/2);
+ if(guideRows===0)return 20;
+ // Sparse arrangements can use more of the reserved guide lane, while dense
+ // arrangements retain the existing 200pt total-height ceiling and row spacing.
+ return Math.min(30,200/guideRows);
 }
 export function snapshotPage3LayoutContract():{
  pageNumber:number;metricHeight:number;keyMapHeight:number;vocalModuleHeight:number;overviewHeight:number;
