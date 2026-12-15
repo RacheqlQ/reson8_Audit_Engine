@@ -159,6 +159,10 @@ describe("public report language", () => {
       "validationField scorecard.tempoLaneFit.rationale",
       "DATABASE_CONNECTION_FAILED",
       "INVALIDATED",
+      "WORKER_LEASE_EXPIRED",
+      "JOB_STALE_RETRY_EXHAUSTED",
+      "SUPABASE_ROW_NOT_FOUND",
+      "PDF dependency: pdf-lib 1.17.1",
     ];
     for (const line of unsafe) expect(sanitizePublicReportLine(line)).toBe("");
   });
