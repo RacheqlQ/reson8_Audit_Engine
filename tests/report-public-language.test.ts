@@ -178,7 +178,6 @@ describe("public report language", () => {
     }
   });
 
-});
 
   it("removes unsupported Wikipedia citations and provider authorization diagnostics", () => {
     expect(sanitizePublicReportLine("General guidance: Standard industry practice is described here (https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song), retrieved 2026-12-07).")).toBe("");
@@ -191,3 +190,4 @@ describe("public report language", () => {
       .toBe("Release date and catalogue identity are pending independent source review.");
   });
 
+});
