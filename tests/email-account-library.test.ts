@@ -187,11 +187,11 @@ describe("email account library API", () => {
     expect(login).toContain('data-account-mode="signup" aria-pressed="false"');
     expect(auth).toContain('displayName.hidden=mode!=="signup"');
     expect(auth).toContain('window.location.assign("/")');
-    expect(history).toContain('id="historyUnlockForm"');
-    expect(history).toContain('id="historyUnlockPassword"');
+    expect(history).not.toContain('id="historyUnlockForm"');
+    expect(history).not.toContain('id="historyUnlockPassword"');
     expect(history).not.toContain("PRIVATE REPORT ACCESS");
     expect(history).not.toContain("Sign in on the standalone login page first.");
-    expect(history).toContain("history-password-compact");
+    expect(history).toContain('id="claimAuditButton"');
   });
 
   it("keeps one fresh account-auth module across intake, history, and confirmation callback", async () => {
@@ -238,7 +238,7 @@ describe("email account library API", () => {
     const history = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
     expect(history).toContain(".history-account [hidden] { display: none !important; }");
     expect(history).toContain('id="historyUnlockForm"');
-    expect(history).toContain('id="historyUnlockPassword"');
+    expect(history).not.toContain('id="historyUnlockPassword"');
     expect(history).not.toContain('id="accountForm"');
   });
 
