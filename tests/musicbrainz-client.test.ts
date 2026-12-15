@@ -114,7 +114,7 @@ describe("MusicBrainz ISRC catalogue client", () => {
 
     expect(result.metadata[0]).toMatchObject({
       platform: "musicbrainz",
-      evidenceStatus: "recognized",
+      evidenceStatus: "partial",
       title: "Shared Track",
       artist: "Shared Artist",
       catalogId: null,
