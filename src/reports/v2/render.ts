@@ -1219,8 +1219,8 @@ export function calculatePage8ContourLayout(top:number,summaryLineCount:number):
  const titleY=summaryY-Math.max(0,summaryLineCount)*9-16;
  // Longer explanations move the whole contour down, preserving clear space
  // between narrative, chart heading and the projected 3D surface.
- const originY=titleY-190;
- return {summaryY,titleY,originY,chartTopY:originY+146};
+ const originY=titleY-195;
+ return {summaryY,titleY,originY,chartTopY:originY+151};
 }
 
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
