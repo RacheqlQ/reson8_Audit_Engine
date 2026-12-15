@@ -2128,8 +2128,21 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     arr(source.inferredSections)
    ].find(candidate=>candidate.length>0)??[];
    const measuredSections=measuredSource.map(value=>rec(value));
+   const review=rec(source.humanArrangementReview);
+   const reviewedIntervals=review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.scope==="terminal_sections"
+    ?arr(review.sections).map(value=>rec(value)).filter(section=>
+      finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
+     )
+    :[];
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
+    const start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
+    const duration=end-start;
+    const supersededByReview=finite(start)&&finite(end)&&duration>0&&reviewedIntervals.some(reviewed=>{
+     const overlap=Math.max(0,Math.min(end,Number(reviewed.endSeconds))-Math.max(start,Number(reviewed.startSeconds)));
+     return overlap/duration>=0.5;
+    });
+    if(supersededByReview)return false;
     const label=String(section.label??"").trim();
     const neutralSection=label.toLowerCase()==="section"||label.toLowerCase().startsWith("section ");
     if(neutralSection||String(section.status??"").toUpperCase()==="ABSTAINED")return true;
