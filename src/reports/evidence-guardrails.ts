@@ -417,11 +417,16 @@ function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>
 ): T {
   const reconciliation = evidence?.reconciliation && typeof evidence.reconciliation === "object"
     ? evidence.reconciliation as Record<string, unknown> : {};
-  const supportedFields = new Set([
+  const conflictRecords = [
     ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
     ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
-  ].map((item) => item && typeof item === "object" ? String((item as Record<string, unknown>).field ?? "") : "")
-    .filter(Boolean));
+  ].filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+  const supportedFields = new Set(conflictRecords.map((item) => String(item.field ?? "")).filter(Boolean));
+  const conflictedValues = conflictRecords
+    .filter((item) => ["title", "artist", "album", "releaseDate", "isrc", "upc", "label"].includes(String(item.field ?? "")))
+    .flatMap((item) => Array.isArray(item.values) ? item.values : [])
+    .filter((value): value is string => typeof value === "string" && value.trim().length >= 3)
+    .map((value) => value.trim().toLowerCase());
   const fieldPatterns: Array<[string, RegExp]> = [
     ["title", /\b(?:track )?title\b/i],
     ["artist", /\bartist\b/i],
@@ -435,11 +440,15 @@ function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>
   const conflictLanguage = /\b(?:conflict(?:s|ing)?|contradict(?:ory|s)?|discrepanc(?:y|ies)|inconsistent|unresolved|differ(?:s|ent|ing)|do not match|does not match)\b/i;
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
-      return item.split(/(?<=[.!?])\s+(?=[A-Z])/).filter((sentence) => {
+      const sentences = item.split(/(?<=[.!?])\s+(?=[A-Z])/).filter((sentence) => {
+        const normalized = sentence.toLowerCase();
+        if (conflictedValues.some((candidate) => normalized.includes(candidate))) return false;
         if (!conflictLanguage.test(sentence)) return true;
         const mentionedFields = fieldPatterns.filter(([, pattern]) => pattern.test(sentence)).map(([field]) => field);
         return mentionedFields.length === 0 || mentionedFields.every((field) => supportedFields.has(field));
-      }).join(" ").trim();
+      });
+      return sentences.length ? sentences.join(" ").trim()
+        : "The recording identity remains unresolved across source records; use the reconciliation findings to confirm the correct title and release edition before external pitching or campaign execution.";
     }
     if (Array.isArray(item)) return item.map(rewrite);
     if (item && typeof item === "object") {
