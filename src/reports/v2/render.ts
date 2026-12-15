@@ -1228,8 +1228,8 @@ export function calculatePage8ContourLayout(top:number,summaryLineCount:number):
  // Keep the chart anchored to the page grid: moving it with every wrapped
  // narrative line pushed the transition table into the footer. The narrative
  // still gets a clear 16pt baseline gap before its heading, and the contour
- // begins at a fixed, tested 20pt separation below that heading.
- const originY=top-210;
+ // begins at a fixed 20pt clearance below the longest supported narrative.
+ const originY=top-243;
  return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+151};
 }
 
