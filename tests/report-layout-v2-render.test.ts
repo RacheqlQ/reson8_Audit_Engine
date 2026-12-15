@@ -1173,6 +1173,17 @@ describe("PDF copy normalization regressions", () => {
   });
 });
 
+describe("metadata-only metric disclosures", () => {
+  it("states tonal analysis was not performed when no master audio was uploaded", () => {
+    const input = structuredClone(metadataOnlyFixture) as any;
+    input.executionMode = "master";
+    input.evidence = { ...input.evidence, sourceCombination: "metadata_only", auditType: "METADATA_ONLY" };
+    input.sonicDna = { provenance: "provider_metadata", key: null, mode: null };
+    const blocks = reportV2Render.metricBlock(adaptReportV2(input), input);
+    expect(blocks.find(block => /KEY/.test(block.label))?.value).toBe("Not analysed");
+  });
+});
+
 describe("Phillo signal and cover rendering regressions", () => {
   it("keeps DSP-link-only reports free of uploaded-master measurements", () => {
     const input = structuredClone(metadataOnlyFixture) as any;
