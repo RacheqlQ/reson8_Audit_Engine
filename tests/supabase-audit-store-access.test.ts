@@ -566,3 +566,76 @@ describe("duplicate master DSP source merge persistence", () => {
       && write.body?.event_type === "catalog_links_submitted")).toBe(true);
   });
 });
+
+describe("duplicate DSP-only source merge persistence", () => {
+  it("reuses an existing DSP-only audit and merges additional links instead of failing the intake", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const existing = {
+      id: "existing-dsp-job",
+      status: "queued",
+      source_type: "dsp_link",
+      catalog_url: "https://open.spotify.com/track/old-track",
+      catalog_metadata: { submittedLinks: ["https://open.spotify.com/track/old-track"] },
+    };
+    const writes: Array<{ method: string; path: string; body: any }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const url = new URL(request.url);
+      const method = request.method;
+      const bodyText = method === "GET" ? "" : await request.clone().text();
+      const body = bodyText ? JSON.parse(bodyText) : null;
+      writes.push({ method, path: url.pathname, body });
+
+      if (url.pathname.endsWith("/audit_jobs") && method === "POST") {
+        return new Response(JSON.stringify({ code: "23505", message: "duplicate DSP links" }), {
+          status: 409, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_jobs") && method === "GET" && url.searchParams.get("select")?.includes("source_type")) {
+        return new Response(JSON.stringify(existing), {
+          status: 200, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_jobs") && method === "GET") {
+        return new Response(JSON.stringify({ status: "queued" }), {
+          status: 200, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_events") && method === "POST") {
+        return new Response(JSON.stringify([]), {
+          status: 201, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.pathname.endsWith("/audit_jobs") && method === "PATCH") {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error("Unexpected Supabase request: " + method + " " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const store = createSupabaseAuditStore();
+    const jobId = await store.createJobDependencies().createCatalogJob({
+      ownerId: "11111111-1111-1111-1111-111111111111",
+      catalogUrl: "https://open.spotify.com/track/new-track",
+      catalogUrls: ["https://open.spotify.com/track/new-track"],
+      sha256: "c".repeat(64),
+      reportAccessTokenHash: "d".repeat(64),
+    });
+
+    expect(jobId).toBe("existing-dsp-job");
+    const sourceUpdate = writes.find(write => write.method === "PATCH" && write.body?.catalog_metadata);
+    expect(sourceUpdate?.body).toMatchObject({
+      catalog_url: "https://open.spotify.com/track/old-track",
+      catalog_metadata: {
+        submittedLinks: [
+          "https://open.spotify.com/track/old-track",
+          "https://open.spotify.com/track/new-track",
+        ],
+      },
+    });
+    expect(writes.some(write => write.method === "POST" && write.path.endsWith("/audit_events")
+      && write.body?.event_type === "catalog_links_submitted")).toBe(true);
+    expect(writes.some(write => write.method === "PATCH" && write.body?.report_access_token_hash === "d".repeat(64))).toBe(true);
+  });
+});
