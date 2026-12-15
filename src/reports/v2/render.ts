@@ -1215,22 +1215,21 @@ export function getReadableAxisLabelPlacement(
 }
 
 export function calculatePage8TransitionTableLayout(tableTitleY:number,rowCount:number):{rowStart:number;rowGap:number;fontSize:number;footerY:number}{
- const rowGap=9;
+ const rowGap=10;
  const safeRows=Math.max(1,Math.min(10,Math.floor(rowCount)));
  const rowStart=tableTitleY-22;
- return {rowStart,rowGap,fontSize:5.2,footerY:rowStart-safeRows*rowGap-5};
+ return {rowStart,rowGap,fontSize:6,footerY:rowStart-safeRows*rowGap-6};
 }
 
 export function calculatePage8ContourLayout(top:number,summaryLineCount:number):{summaryY:number;summaryLineGap:number;titleY:number;originY:number;chartTopY:number}{
  const summaryY=top-23;
  const summaryLineGap=8.2;
  const titleY=summaryY-Math.max(0,summaryLineCount-1)*summaryLineGap-16;
- // Keep the chart anchored to the page grid: moving it with every wrapped
- // narrative line pushed the transition table into the footer. The narrative
- // still gets a clear 16pt baseline gap before its heading, and the contour
- // begins at a fixed 20pt clearance below the longest supported narrative.
- const originY=top-243;
- return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+151};
+ // Keep a consistent visual gap below the heading while allowing the plot to
+ // move down slightly for the longest supported summary. The chart's upper
+ // mesh boundary includes the energy relief and rear-wall projection.
+ const originY=Math.min(top-220,titleY-181);
+ return {summaryY,summaryLineGap,titleY,originY,chartTopY:originY+154};
 }
 
 function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:AuditReportInput):number{
@@ -1443,12 +1442,12 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const tableTitleY=explainerY-explainerLines.length*explainerLineGap-12;
  page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["ENERGY CARRY",319]];
- headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-12,size:4.8,font:fonts.bold,color:C.muted}));
+ headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-12,size:5.1,font:fonts.bold,color:C.muted}));
  const tableLayout=calculatePage8TransitionTableLayout(tableTitleY,model.transitions.transitions.length);
  const rows=model.transitions.transitions.slice(0,10),rowStart=tableLayout.rowStart;
  rows.forEach((item,index)=>{
   const y=rowStart-index*tableLayout.rowGap;
-  if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:9,color:C.paper,opacity:.72});
+  if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:10,color:C.paper,opacity:.72});
   const retention=item.retention,retentionLabel=retention===null?"N/A":retention.toFixed(2)+(retention>=.9?" STRONG":retention<.75?" LOW":" MID");
   const marker=model.transitions.winningPath.includes(item.id)?"* ":"";
   const values=[
