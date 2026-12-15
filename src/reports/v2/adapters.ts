@@ -228,8 +228,6 @@ export function buildDecisionDimensions(input: AuditReportInput): DecisionDimens
   const audioWithResolution = withCanonicalTonalKey(audio, audioResolution);
   const reconciliation = record(evidence?.reconciliation);
   const conflicts = Array.isArray(reconciliation?.conflicts) ? reconciliation.conflicts : [];
-  const releaseContextDifferences = Array.isArray(reconciliation?.releaseContextDifferences)
-    ? reconciliation.releaseContextDifferences : [];
   // Album/UPC/label/release-date variants describe release editions and DSP availability;
   // they are displayed as source-specific context, not recording-identity blockers.
   const blockingIdentityDifferences = conflicts;
