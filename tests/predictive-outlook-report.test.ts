@@ -5,6 +5,36 @@ import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEI
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("keeps global coverage visible but requires track-specific identity or language support for cultural-fit markers", () => {
+    const genreOnly = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: { fixture: false, genre: "Afrobeats" },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" } },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(genreOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(genreOnly.marketVisuals?.filter(item => item.kind === "RESEARCH_COVERAGE").map(item => item.territory))
+      .toEqual(expect.arrayContaining(["Africa", "Asia-Pacific", "Europe", "Latin America", "MENA", "North America", "United Kingdom", "United States"]));
+
+    const identityAndLanguageMatch = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: {
+        fixture: false,
+        genre: "Afrobeats",
+        artistDevelopmentContext: { nationality: "Nigerian" },
+      },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" }, language: "Nigerian Pidgin" },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(identityAndLanguageMatch.marketVisuals?.some(item =>
+      item.kind === "PREDICTED_CULTURAL_FIT" && item.territory === "West Africa" &&
+      item.sourceUrl?.startsWith("https://")
+    )).toBe(true);
+    expect(identityAndLanguageMatch.value).toMatch(/genre and at least one independent supplied language or artist-identity signal/i);
+  });
+
   it("rejects out-of-range atlas coordinates instead of fabricating a location", () => {
     expect(() => projectAtlasCoordinate(181, 0)).toThrow(RangeError);
     expect(() => projectAtlasCoordinate(0, -91)).toThrow(RangeError);
