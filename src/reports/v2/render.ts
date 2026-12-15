@@ -3376,7 +3376,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
     list("Content concepts",arr(promotion.contentIdeas).slice(0,3).map(value=>compact(value,100))),
     list("Pitching angles",arr(promotion.pitchingAngles).slice(0,3).map(value=>compact(value,100))),
     paragraph("Pitch execution","Build a current named target list from the archetypes above; record playlist name, curator/source, fit rationale, submission route and eligibility. No named target or placement is verified in this report. Proposed owner: campaign lead (appointment pending)."),
-    paragraph("DSP playlist archetypes to investigate",buildPlaylistArchetypesLine(input)),
+    paragraph("DSP playlist archetypes to investigate",[buildPlaylistArchetypesLine(input),...buildPlaylistProviderStatusLines(input)].filter(Boolean).join(" ")),
     paragraph("Catalogue identity coverage",buildRecordingIdentityCoverageLine(input)
       .replace(" Confirm the recording code and release-version mapping before catalogue-level pitching.","")),
     ...(buildDiscoveryContextLine(input).startsWith("No Last.fm community-tag result is included")
@@ -3385,7 +3385,7 @@ function buildReportSections(input:AuditReportInput,data:ReportV2Data,tier:Audit
        paragraph("Discovery qualification","Last.fm community tags may be reviewed as qualitative discovery context only; they are not evidence of streams, listeners or commercial performance.")
       ]
       :[paragraph("Discovery context",buildDiscoveryContextLine(input))])
-   ],lines:[...buildMarketStrategyAnswerLines(input).slice(0,1),...buildMarketStrategyAnswerLines(input).slice(2),...buildPlaylistProviderStatusLines(input),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
+   ],lines:[...buildMarketStrategyAnswerLines(input).slice(0,1),...buildMarketStrategyAnswerLines(input).slice(2),...(e.label||e.partner?["Supplied label / partner: "+str(e.label??e.partner)]:[])],kind:"narrative"},
    {title:"Audio findings and listening notes",blocks:[
     paragraph("Audio source",hasSubmittedMasterAudio(e,sonic)
       ?("Uploaded master; "+buildSignalMeasurementTimestampLine(input))
