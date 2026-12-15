@@ -3512,7 +3512,7 @@ function drawCircleOfFifths(page:PDFPage,input:AuditReportInput,data:ReportV2Dat
   const labelWidth=fonts.bold.widthOfTextAtSize(note,6.5);
   drawPublicText(page,note,{x:px-labelWidth/2,y:py-2.2,size:6.5,font:fonts.bold,color:isSelected||isRelative?C.white:C.ink});
  });
- const status = !hasMasterAudio ? (dspOnly?"No uploaded master audio was supplied; key analysis was not performed.":"Key analysis requires an uploaded master recording.")
+ const status = !hasMasterAudio ? "Not analysed — no uploaded master recording was supplied."
   :resolution.status==="CONFIRMED"&&data.key.value!==null
    ?"Key: "+String(data.key.value)+"."
    :resolution.status==="UNAVAILABLE"
