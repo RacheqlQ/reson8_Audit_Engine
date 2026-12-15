@@ -296,7 +296,7 @@ async function submitAudit(){
       copyAccessTokenButton.disabled=true;
       tokenSaveMessage.textContent="The server did not return an access key. Contact support before leaving this page.";
     }
-    if(!accountToken&&reportAccessToken)tokenSaveMessage.textContent="Private audit created. It is not linked to your account, so it will remain in this browser's history and will not appear on your other devices until you claim it. Save the job reference and private key securely; the key cannot be recovered after this page closes. Sign in on another device and use Claim an existing audit to add it to your account."
+    if(!accountToken&&reportAccessToken)tokenSaveMessage.textContent="Private audit created. It is not linked to your account, so it will remain in this browser's history and will not appear on your other devices until you claim it. Reveal or copy the private key now and save it with the job reference; the key cannot be recovered after this page closes. Sign in on another device and use Claim an existing audit to add it to your account.";
     submit.querySelector("span").textContent="Audit processing";pollAudit(payload.jobId,reportAccessToken);
   }catch(e){actionMessage.textContent=e instanceof Error?e.message:"Audit intake failed.";submit.disabled=false;updateSubmit();}
 }
