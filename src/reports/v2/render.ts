@@ -1140,14 +1140,17 @@ export function buildPage8EnergyContourModel(input:AuditReportInput,data:ReportV
 }
 
 export function buildTransitionEnergyContinuityLine(input:AuditReportInput):string{
- const model=buildPage8EnergyContourModel(input);
- const carried=getTransitionContinuitySummaryIds(model.transitions);
- if(!model.original.available)return "Not calculated: timestamped measured master-energy data is unavailable, so no energy-continuity result is asserted.";
- const sections=normalizeArrangementSections(arrangementSectionsFrom(mergedVocalArrangementSource(input)));
- if(sections.length<2||!model.transitions.transitions.length)return "Measured master energy is available, but no usable section-transition rows could be calculated from the provisional section boundaries.";
- return carried.length
-  ?"Strongest energy-continuity transitions: "+carried.join(", ")+". End energy carry-through "+(model.transitions.endRetention===null?"not available":model.transitions.endRetention.toFixed(2))+" (last 20% relative to the highest section mean)."
-  :"Individual transitions may show strong local energy carry-through, but no sequence meets both the continuity and end-of-track criteria for a supported path.";
+  const model=buildPage8EnergyContourModel(input);
+  if(!model.original.available)return "Measured transition energy continuity was not calculated because timestamped master-energy data is unavailable.";
+  const rows=model.transitions.transitions;
+  if(!rows.length)return "Measured master energy is available, but transition continuity cannot be calculated without at least two usable section boundaries and timestamped energy samples.";
+  const summary=rows.slice(0,5).map(row=>{
+    const retention=row.retention===null?"not available":Math.round(row.retention*100)+"%";
+    const change=(row.energyChange>=0?"+":"")+row.energyChange.toFixed(3);
+    return row.fromLabel+" to "+row.toLabel+": "+retention+" energy carry-through (change "+change+").";
+  }).join(" ");
+  const ending=model.transitions.endRetention===null?"not available":Math.round(model.transitions.endRetention*100)+"%";
+  return "Measured transition energy continuity: "+summary+" End-of-track energy carry-through: "+ending+" (final 20% relative to the strongest section mean).";
 }
 
 export function formatProposedArrangementContourLabel(label:string):string{
