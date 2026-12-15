@@ -1349,8 +1349,7 @@ export function computeArrangementPerturbationAgreement(
 export function analyzeSongArrangement(
   windows:AnalysisWindow[],durationSeconds:number,tempoBpm:number|null=null,downbeatOffsetSeconds=0,genreHint?:string
 ):{sections:InferredArrangementSection[];transitions:DetectedArrangementTransition[]}{
-  void tempoBpm; void downbeatOffsetSeconds;
-  const result=analyzeEnergyFirstArrangement(windows,durationSeconds,undefined,genreHint);
+  const result=analyzeEnergyFirstArrangement(windows,durationSeconds,undefined,genreHint,tempoBpm,downbeatOffsetSeconds);
   return {sections:result.sections,transitions:result.transitions};
 }
 
@@ -1731,7 +1730,7 @@ export function analyzeVocalArrangement(
   const vocalMedianF0Hz = percentile(pitches, 0.5);
   const p10 = percentile(pitches, 0.1), p90 = percentile(pitches, 0.9);
   const f0Range = p10 !== null && p90 !== null ? { p10: Number(p10.toFixed(1)), p90: Number(p90.toFixed(1)) } : null;
-  const arrangementAnalysis = analyzeEnergyFirstArrangement(windows, durationSeconds, undefined, genreHint);
+  const arrangementAnalysis = analyzeEnergyFirstArrangement(windows, durationSeconds, undefined, genreHint, tempoBpm, downbeatOffsetSeconds);
   const arrangement = { sections: arrangementAnalysis.sections, transitions: arrangementAnalysis.transitions };
   const perturbationAgreement=computePerturbation
    ?computeArrangementPerturbationAgreement(windows,durationSeconds,tempoBpm,downbeatOffsetSeconds,arrangement.sections,genreHint)
