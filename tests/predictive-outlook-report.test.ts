@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
-import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT } from "../src/reports/v2/render.js";
+import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
@@ -284,5 +284,17 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const full = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "full"));
     expect(sample.getPageCount()).toBe(6);
     expect(full.getPageCount()).toBe(11);
+  });
+});
+
+
+describe("flat geographic atlas projection", () => {
+  it("projects real longitude and latitude into a correctly oriented equirectangular atlas", () => {
+    expect(projectAtlasCoordinate(0, 0)).toEqual([0.5, 0.5]);
+    const [lagosX, lagosY] = projectAtlasCoordinate(3.3792, 6.5244);
+    expect(lagosX).toBeCloseTo(0.5093867, 5);
+    expect(lagosY).toBeCloseTo(0.4637533, 5);
+    expect(projectAtlasCoordinate(-74.006, 40.7128)[0]).toBeLessThan(0.5);
+    expect(projectAtlasCoordinate(151.2093, -33.8688)[0]).toBeGreaterThan(0.9);
   });
 });
