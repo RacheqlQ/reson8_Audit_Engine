@@ -163,7 +163,7 @@ function signalHeuristics(sonicDna: UnknownRecord, assessment: UnknownRecord = {
         .map(item => ({
           id: text(item.id)!, timestampSeconds: item.timestampSeconds as number,
           fromLabel: text(item.fromLabel)!, toLabel: text(item.toLabel)!,
-          reason: "Energy/novelty boundary",
+          reason: text(item.reason) ?? text(item.evidenceSummary) ?? text(item.ruleFired) ?? "Provisional section boundary; transition evidence was not separately persisted.",
         }))
       : []
     : Array.isArray(arrangement.detectedTransitions)
