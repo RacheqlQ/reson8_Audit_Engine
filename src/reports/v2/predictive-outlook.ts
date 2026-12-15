@@ -479,8 +479,16 @@ function recommendationsBlock(
   if (contentIdeas.length) lines.push("CONTENT STARTING POINTS: " + contentIdeas.join(" "));
   lines.push("RELEASE ROLL-OUT: PREPARE — close identity, rights, master/version, credits, artwork and delivery checks; RELEASE WINDOW — coordinate the approved video, EPK, artist-owned posts and eligible pitches; FOLLOW-THROUGH — publish approved short-form assets, respond to real listener/creator activity and review comparable platform reporting windows. Set dates and owners from the confirmed release lifecycle, not from assumed campaign status.");
 
+  // Put the strongest evidence-backed cultural matches first. A combined
+  // genre/language/artist-profile match must not be hidden behind generic
+  // genre-only references when the recommendation list is intentionally short.
+  const prioritizedCulturalReferences = [...culturalReferences].sort((left, right) => {
+    const specificity = (basis: string) => basis.split(";").reduce((total, item) =>
+      total + item.split(" + ").length, 0);
+    return specificity(right.matchBasis) - specificity(left.matchBasis);
+  });
   const uniqueMarkets = new Set<string>();
-  for (const reference of culturalReferences) {
+  for (const reference of prioritizedCulturalReferences) {
     const key = reference.territory + "::" + reference.genreLane;
     if (uniqueMarkets.has(key)) continue;
     uniqueMarkets.add(key);
