@@ -1421,7 +1421,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
   const labelColor=C[getArrangementIdentityColor(item.label,index)];
   page.drawLine({start:item.anchor,end:{x:placed.x+item.width/2,y:labelY-2},color:labelColor,thickness:.5,opacity:.9});
   page.drawRectangle({x:placed.x-2,y:labelY-2,width:item.width+4,height:8,color:C.white,opacity:.94,borderColor:labelColor,borderWidth:.45});
-  page.drawText(item.label,{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:labelColor});
+  page.drawText(normalizePdfText(item.label),{x:placed.x,y:labelY,size:item.fontSize,font:fonts.bold,color:labelColor});
  });
  const legendY=originY-42;
  page.drawRectangle({x,y:legendY,width:8,height:5,color:C.page8Measured});
@@ -1473,7 +1473,7 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  const vocalReviewConfirmed=hasHumanVocalReviewConfirmation(rec(input.assessment).humanVocalReview);
  const vocalFootnote=vocalReviewConfirmed?"Human-vocal presence is confirmed by listening review; interval boundaries and register are estimates. Transition values use the measured master series.":"Vocal-range activity is signal-based; confirm human-vocal identity by listening. Transition values use the measured master series.";
  const vocalFootnoteY=footerY-footerLines.length*footerLineGap-2;
- page.drawText(vocalFootnote,{x,y:vocalFootnoteY,size:4.4,font:fonts.italic,color:C.muted});
+ page.drawText(normalizePdfText(vocalFootnote),{x,y:vocalFootnoteY,size:4.4,font:fonts.italic,color:C.muted});
  return Math.max(260,top-(vocalFootnoteY-14));
 }
 
@@ -1611,7 +1611,7 @@ function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalM
  page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.gold,borderWidth:.7});
  page.drawText("GLOBAL CULTURAL & REGIONAL ATLAS",{x:x+15,y:top-19,size:9.2,font:fonts.bold,color:C.white});
  const subtitle=coverage.length?"RESEARCH COVERAGE ONLY · NOT A TRACK-SPECIFIC CULTURAL MATCH":predicted.length&&observed.some(v=>v.status==="OBSERVED")?"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY":predicted.length?"SOURCE-BACKED CULTURAL-FIT HYPOTHESES · NOT OBSERVED AUDIENCE ACTIVITY":"OBSERVED MARKET RECORDS · SCHEMATIC GEOGRAPHY";
- page.drawText(subtitle,{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
+ page.drawText(normalizePdfText(subtitle),{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
  drawWrapped(page,disclosure.slice(0,220),x+15,top-43,width-30,fonts.regular,5.0,C.muted,5.8);
  const mapX=x+12,mapY=bottom+34,mapW=width-24,mapH=height-90;
  const ocean=rgb(8/255,24/255,39/255),land=rgb(37/255,76/255,91/255),grid=rgb(24/255,53/255,68/255);
@@ -1805,7 +1805,7 @@ function drawAandRRecommendationsPanel(page:PDFPage, block:Block, x:number, top:
  let y=top-46;
  for(const item of laidOut){
   if(item.heading){
-   page.drawText(item.heading.toUpperCase(),{x:x+14,y,size:bodySize,font:fonts.bold,color:C.gold});
+   page.drawText(normalizePdfText(item.heading).toUpperCase(),{x:x+14,y,size:bodySize,font:fonts.bold,color:C.gold});
    y-=bodySize*1.3;
   }
   for(const line of item.lines){
@@ -3291,7 +3291,7 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
  const isLoudness=block.label.toUpperCase()==="LOUDNESS / SIGNAL",parts=displayValue.split(" · ");
  page.drawRectangle({x,y,width,height,color:C.white,borderColor:C.line,borderWidth:.7});
  page.drawRectangle({x,y:y+height-3,width,height:3,color:C.gold});
- page.drawText(block.label,{x:x+pad,y:top-17,size:7,font:fonts.bold,color:C.muted});
+ page.drawText(normalizePdfText(block.label),{x:x+pad,y:top-17,size:7,font:fonts.bold,color:C.muted});
  if(isLoudness){
   const loudnessValue=parts[0]??"NOT ANALYSED";
   const loudnessMatch=loudnessValue.match(/^[+-]?(\d+(?:\.\d+)?)\s*LUFS$/i);
@@ -3314,7 +3314,7 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
    const badgeWidth=fonts.bold.widthOfTextAtSize(block.confidence,5.2)+10,badgeX=x+width-pad-badgeWidth;
    const fill=block.confidence==="CONFIRMED"?C.teal:block.confidence==="CANDIDATE"?C.amber:C.paper;
    page.drawRectangle({x:badgeX,y:top-27,width:badgeWidth,height:10,color:fill,borderColor:C.line,borderWidth:.35});
-   page.drawText(block.confidence,{x:badgeX+5,y:top-23.8,size:5.2,font:fonts.bold,color:block.confidence==="NOT ANALYSED"?C.muted:C.white});
+   page.drawText(normalizePdfText(block.confidence),{x:badgeX+5,y:top-23.8,size:5.2,font:fonts.bold,color:block.confidence==="NOT ANALYSED"?C.muted:C.white});
   }
  }
  drawWrapped(page,block.provenance??"Measured from the uploaded recording",x+pad,top-91,bodyWidth,fonts.regular,6.3,C.muted,7);
@@ -3398,11 +3398,11 @@ function drawCompactSonicAxes(page:PDFPage,data:ReportV2Data,fonts:Fonts,top:num
  page.drawText("SONIC PROFILE · SUPPLIED AXIS SCORES",{x:x+12,y:top-17,size:7,font:fonts.bold,color:C.gold});
  let rowTop=top-29; rowLayouts.forEach((row,index)=>{
   const rowHeight=rowHeights[index]??22,y=rowTop-9;
-  page.drawText(row.name,{x:x+12,y,size:6.2,font:fonts.bold,color:C.ink});
+  page.drawText(normalizePdfText(row.name),{x:x+12,y,size:6.2,font:fonts.bold,color:C.ink});
   page.drawRectangle({x:x+105,y:y-2,width:135,height:5,color:C.line});
   draw3DSolidBar(page,x+105,y-2,135*Math.max(0,Math.min(100,row.axis.value))/100,5,row.axis.value<60?C.amber:C.teal);
   page.drawText(String(row.axis.value)+"/100",{x:x+247,y:y-1,size:5.8,font:fonts.bold,color:C.ink});
-  row.notes.forEach((line,n)=>page.drawText(line,{x:x+300,y:y-n*5.5,size:4.8,font:fonts.regular,color:C.muted}));  rowTop-=rowHeight;
+  row.notes.forEach((line,n)=>page.drawText(normalizePdfText(line),{x:x+300,y:y-n*5.5,size:4.8,font:fonts.regular,color:C.muted}));  rowTop-=rowHeight;
  });
  page.drawText("Source: supplied Sonic DNA axis values and notes; scores are not independently validated by this report.",{x:x+12,y:bottom+5,size:4.8,font:fonts.italic,color:C.muted});
  return height;
@@ -3510,7 +3510,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
  page.drawText("SONG ARRANGEMENT SECTIONS, TRANSITIONS AND VOCAL ACTIVITY",{x:x+pad,y:top-16,size:7,font:fonts.bold,color:C.ink});
  const status=buildVocalConfirmationLabel(analysis,hasMasterAudio,rec(input.assessment).humanVocalReview);
  page.drawRectangle({x:x+pad,y:top-32,width:Math.min(width-20,fonts.bold.widthOfTextAtSize(status,5.2)+10),height:10,color:C.teal,borderColor:C.line,borderWidth:.4});
- page.drawText(status,{x:x+pad+5,y:top-28.5,size:5.2,font:fonts.bold,color:C.white});
+ page.drawText(normalizePdfText(status),{x:x+pad+5,y:top-28.5,size:5.2,font:fonts.bold,color:C.white});
  const headingY=top-38;
  page.drawText("SONG JOURNEY",{x:left,y:headingY,size:5.5,font:fonts.bold,color:C.label});
  page.drawText("SIGNAL-BASED OBSERVATIONS",{x:right-145,y:headingY,size:4.7,font:fonts.bold,color:C.amber});
@@ -4123,7 +4123,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
      rows.forEach((row,index)=>{
       const meta=candidates.find(item=>item[0]+" "+item[2]===row.label)!;
       const value=Number(row.value),ratio=Math.max(0,Math.min(1,(value-meta[3])/(meta[4]-meta[3]))),yy=boxTop-62-index*34;
-      page.drawText(row.label,{x:M+14,y:yy+8,size:6.5,font:fonts.bold,color:C.ink});
+      page.drawText(normalizePdfText(row.label),{x:M+14,y:yy+8,size:6.5,font:fonts.bold,color:C.ink});
       page.drawRectangle({x:M+155,y:yy,width:280,height:7,color:C.line});
       draw3DSolidBar(page,M+155,yy,280*ratio,7,index%2?C.violet:C.teal);
       page.drawText(value.toFixed(1)+" "+meta[2],{x:M+445,y:yy-1,size:6.5,font:fonts.bold,color:C.ink});
