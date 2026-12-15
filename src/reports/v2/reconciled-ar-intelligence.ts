@@ -72,9 +72,27 @@ function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): Relea
   const provenance = record(evidence.fieldProvenance);
   const reconciliation = record(evidence.reconciliation);
   const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
-  const source = text(provenance.releaseDate) ?? text(evidence.releaseDateSource) ?? "";
-  const attributed = Boolean(source) && !/^(?:unknown|unavailable|unverified)$/i.test(source);
-  const independentlyReconciled = reconciledFields.includes("releaseDate");
+  const rawSource = text(evidence.releaseDateSource) ?? text(provenance.releaseDate) ?? "";
+  const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied)$/i.test(rawSource);
+  const releaseDateConflict = Array.isArray(reconciliation.conflicts) && reconciliation.conflicts
+    .some(value => text(record(value).field)?.toLowerCase() === "releasedate");
+  const catalogSources = Array.isArray(evidence.catalogSources) ? evidence.catalogSources.map(record) : [];
+  const metadataDate = text(record(evidence.catalogMetadata).releaseDate)?.slice(0, 10);
+  const normalizedSource = rawSource.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const matchingRecognizedCatalogDate = Boolean(
+    metadataDate === date
+    && catalogSources.some(item => {
+      const status = String(item.status ?? "").toLowerCase();
+      const platform = (text(item.platform) ?? text(item.provider) ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+      return ["recognized", "matched", "cross_checked"].includes(status) && platform === normalizedSource;
+    })
+  );
+  const independentlyReconciled = reconciledFields.includes("releaseDate") ||
+    (matchingRecognizedCatalogDate && !releaseDateConflict);
+  const source = rawSource.toLowerCase() === "apple_music" ? "Apple Music"
+    : rawSource.toLowerCase() === "musicbrainz" ? "MusicBrainz"
+    : rawSource.toLowerCase() === "id3" ? "ID3"
+    : rawSource.replace(/[_-]+/g, " ").replace(/(^|[ _-])([a-z])/g, (_match, prefix, letter) => prefix + letter.toUpperCase());
   if (!validCalendarDate(date) || !attributed || !independentlyReconciled) {
     return { verdict: "UNVERIFIED", context: "RELEASE DATE NOT RECONCILED", date: "Date not reconciled", source: "Source not reconciled" };
   }
