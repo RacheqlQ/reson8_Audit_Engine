@@ -103,6 +103,8 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/keep lane positioning unconfirmed/gi, "Treat the lane as a proposed search direction")
     .replace(/NOT CLEARED/gi, "PENDING RIGHTS CHECKS")
     .replace(/not cleared/gi, "pending rights checks")
+    .replace(/Rights clearance has not been verified\.?/gi, "Rights clearance remains pending.")
+    .replace(/No verified commercial metrics were supplied\.?/gi, "Commercial performance data was not supplied.")
     .replace(/\bunverified\b/gi, "pending")
     .replace(/\bverified\b/gi, "source-backed")
     .replace(/\bcross-checked\b/gi, "matched")
