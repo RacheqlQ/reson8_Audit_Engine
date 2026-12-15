@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { analyzeEnergyFirstArrangement } from "../src/audio/energy-arrangement-analysis.js";
 import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
@@ -74,4 +76,12 @@ describe("audio-led phrase boundary regression", () => {
     expect(internalFinalChorusCuts).toEqual([]);
   });
 
+});
+
+describe("customer-facing sample report copy", () => {
+  it("does not expose internal renderer terminology in arrangement guidance", () => {
+    const fixtureSource = readFileSync(resolve(process.cwd(), "scripts/fixtures/sample-report-input.mjs"), "utf8");
+    expect(fixtureSource).not.toMatch(/renderer fixture guidance/i);
+    expect(fixtureSource).toMatch(/Production and arrangement review:/);
+  });
 });
