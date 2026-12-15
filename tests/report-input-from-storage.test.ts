@@ -89,6 +89,50 @@ describe("stored audit report input recovery", () => {
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
   });
 
+  it("replays ISRC enrichment stored atomically with the reconciliation record", () => {
+    const input = buildStoredAuditReportInput({
+      job: { id: "job-fenced-isrc", source_type: "dsp_link", catalog_url: "https://tidal.com/browse/track/1781812" },
+      sonicDna: null,
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [
+        { event_type: "catalog_links_submitted", status: "submitted", payload: { submittedLinks: ["https://tidal.com/browse/track/1781812"] } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: {
+          platform: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812",
+          fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" },
+        } },
+        { event_type: "evidence_reconciliation", status: "partial", payload: {
+          identity: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992", fieldProvenance: { artist: "tidal", title: "tidal", isrc: "musicbrainz" }, sourceProviders: ["tidal", "musicbrainz"] },
+          reconciledFields: ["artist", "title", "isrc"],
+          reconciledRecordingFields: ["artist", "title", "isrc"],
+          releaseContextFields: [],
+          conflicts: [],
+          releaseContextDifferences: [],
+          isrcMetadataSources: [{
+            platform: "musicbrainz", status: "partial", catalogId: "candidate-1",
+            canonicalUrl: "https://musicbrainz.org/recording/candidate-1",
+            fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" },
+            raw: { recordings: [{ title: "Candidate A" }, { title: "Candidate B" }] },
+          }],
+          isrcLookupOutcomes: [{
+            platform: "musicbrainz", provider: "musicbrainz", lookupType: "isrc",
+            isrc: "USSM19902992", catalogId: "USSM19902992", status: "partial",
+            canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USSM19902992",
+            reason: "Multiple candidate recordings returned.",
+          }],
+        } },
+      ],
+    });
+
+    expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: "tidal" });
+    expect(input?.evidence.catalogSources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ platform: "tidal", status: "recognized" }),
+      expect.objectContaining({ platform: "musicbrainz", status: "partial", lookupType: "isrc_metadata" }),
+    ]));
+    expect(input?.marketPlacement.isrcCoverage).toMatchObject({
+      status: "RESOLVED", resolvedVia: "dsp_metadata", matchedPlatforms: ["tidal"],
+    });
+  });
+
   it("withholds identity fields that exist only on ambiguous MusicBrainz candidates", () => {
     const input = buildStoredAuditReportInput({
       job: { id: "job-ambiguous-isrc", source_type: "dsp_link", completed_at: "2026-12-10T12:00:00.000Z" },
