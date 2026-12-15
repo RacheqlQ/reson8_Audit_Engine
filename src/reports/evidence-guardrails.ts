@@ -844,7 +844,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       .replace(/Tempo and confidence metrics could not be fully determined[^.!?]*[.!?]?/gi,tempoReplacement)
       .replace(/Tempo could not be determined definitively[^.!?]*[.!?]?/gi,tempoReplacement)
       .replace(/Tonal center remains provisional due to low window consensus[^.!?]*[.!?]?/gi,keyReplacement)
-      .replace(/possible F# major tonal centre/gi,"provisional F# major tonal centre");
+      .replace(/\bpossible\s+([A-G](?:#|b)?\s+(?:major|minor))\s+tonal cent(?:er|re)(?:\s*\(\d+% window agreement\))?/gi,keyReplacement);
     if(Array.isArray(value))return value.map(normalizeLegacyTempoKeyCopy);
     if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value as Record<string,unknown>)
       .map(([key,item])=>[key,normalizeLegacyTempoKeyCopy(item)]));
