@@ -1534,14 +1534,17 @@ function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number],
   previous=next;
  }
 }
-function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
+function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], disclosure:string, x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
  const predicted=visuals.filter(v=>v.kind==="PREDICTED_CULTURAL_FIT");
  const observed=visuals.filter(v=>v.kind==="OBSERVED"||!v.kind);
+ const coverage=visuals.filter(v=>v.kind==="RESEARCH_COVERAGE");
  page.drawRectangle({x,y:bottom,width,height,color:C.charcoal,borderColor:C.gold,borderWidth:.7});
- page.drawText("REGIONAL MARKET MAP",{x:x+15,y:top-19,size:9.2,font:fonts.bold,color:C.white});
- page.drawText("SOURCE-BACKED TERRITORY HYPOTHESES  /  OBSERVED ACTIVITY SHOWN SEPARATELY",{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
- const mapX=x+12,mapY=bottom+35,mapW=width-24,mapH=height-78;
+ page.drawText("GLOBAL CULTURAL & REGIONAL ATLAS",{x:x+15,y:top-19,size:9.2,font:fonts.bold,color:C.white});
+ const subtitle=coverage.length?"RESEARCH COVERAGE ONLY · NOT A TRACK-SPECIFIC CULTURAL MATCH":predicted.length&&observed.some(v=>v.status==="OBSERVED")?"SOURCE-BACKED CULTURAL FIT · OBSERVED ACTIVITY SHOWN SEPARATELY":predicted.length?"SOURCE-BACKED CULTURAL-FIT HYPOTHESES · NOT OBSERVED AUDIENCE ACTIVITY":"OBSERVED MARKET RECORDS · SCHEMATIC GEOGRAPHY";
+ page.drawText(subtitle,{x:x+15,y:top-33,size:5.2,font:fonts.bold,color:C.gold});
+ drawWrapped(page,disclosure.slice(0,220),x+15,top-43,width-30,fonts.regular,5.0,C.muted,5.8);
+ const mapX=x+12,mapY=bottom+34,mapW=width-24,mapH=height-90;
  const ocean=rgb(8/255,24/255,39/255),land=rgb(37/255,76/255,91/255),grid=rgb(24/255,53/255,68/255);
  page.drawRectangle({x:mapX,y:mapY,width:mapW,height:mapH,color:ocean,borderColor:rgb(.22,.39,.47),borderWidth:.45});
  for(let i=1;i<8;i++){
@@ -1590,9 +1593,9 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x
   "MENA":[.61,.43,"MENA"],"South Asia":[.72,.52,"S. ASIA"],"East Asia":[.84,.42,"E. ASIA"],
   "South Korea, with wider East Asian and global K-pop discovery contexts":[.84,.42,"S. KOREA"],
   "Southeast Asia":[.81,.61,"SE ASIA"],"Australia & Pacific":[.91,.82,"AUSTRALIA"],
-  "Cross-Regional":[.50,.15,"CROSS-REGIONAL"]
+  "Cross-Regional":[.50,.15,"CROSS-REGIONAL"],"Africa":[.52,.63,"AFRICA"],"Asia-Pacific":[.80,.55,"ASIA-PACIFIC"]
  };
- const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3)];
+ const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3),...coverage.slice(0,6)];
  const mapped=shown.flatMap(item=>{
   const match=positions[item.territory];
   if(!match)return [];
@@ -1618,6 +1621,7 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x
   const {item,point,territoryPoint,label}=entry;
   const pxv=mapX+mapW*point[0],pyv=mapY+mapH*(1-point[1]);
   const isPrediction=item.kind==="PREDICTED_CULTURAL_FIT";
+  const isCoverage=item.kind==="RESEARCH_COVERAGE";
   const isCityAnchor=Boolean(item.city&&(item.cityPoint||cityAnchorPositions[item.city]));
   if(isCityAnchor){
    const tx=mapX+mapW*territoryPoint[0],ty=mapY+mapH*(1-territoryPoint[1]);
@@ -1629,6 +1633,10 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x
     page.drawCircle({x:pxv,y:pyv,size:radius,color:rgb(53/255,207/255,218/255),opacity});
    page.drawCircle({x:pxv,y:pyv,size:isCityAnchor?2.7:3.15,color:rgb(72/255,218/255,223/255),borderColor:C.white,borderWidth:.55});
    page.drawCircle({x:pxv,y:pyv,size:1.15,color:rgb(255/255,227/255,157/255)});
+  }else if(isCoverage){
+   page.drawCircle({x:pxv,y:pyv,size:8.5,color:C.gold,opacity:.10});
+   page.drawCircle({x:pxv,y:pyv,size:4.2,color:C.gold,borderColor:C.white,borderWidth:.55});
+   page.drawCircle({x:pxv,y:pyv,size:1.25,color:C.white});
   }else{
    page.drawCircle({x:pxv,y:pyv,size:7.5,color:C.teal,opacity:.12});
    page.drawRectangle({x:pxv-2.5,y:pyv-2.5,width:5,height:5,color:C.teal,borderColor:C.white,borderWidth:.6});
@@ -1644,18 +1652,26 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], x
   if(!chosen)chosen={x:Math.max(mapX+2,Math.min(mapX+mapW-labelW-2,pxv+7)),y:Math.max(mapY+2,Math.min(mapY+mapH-labelH-2,pyv-13)),w:labelW,h:labelH};
   occupied.push(chosen);
   page.drawRectangle({x:chosen.x,y:chosen.y,width:chosen.w,height:chosen.h,color:ocean,opacity:.88});
-  page.drawText(label,{x:chosen.x+2.5,y:chosen.y+2.05,size:4.35,font:fonts.bold,color:isPrediction?rgb(185/255,244/255,241/255):rgb(156/255,232/255,197/255)});
+  page.drawText(label,{x:chosen.x+2.5,y:chosen.y+2.05,size:4.35,font:fonts.bold,color:isPrediction?rgb(185/255,244/255,241/255):isCoverage?rgb(244/255,211/255,148/255):rgb(156/255,232/255,197/255)});
  }
  if(mapped.length){
-  page.drawCircle({x:x+17,y:bottom+17,size:3.1,color:rgb(72/255,218/255,223/255)});
-  page.drawText("Proposed cultural fit",{x:x+24,y:bottom+15,size:5.4,font:fonts.regular,color:C.white});
-  page.drawRectangle({x:x+145,y:bottom+14,width:6,height:6,color:C.teal});
-  page.drawText("Observed activity",{x:x+155,y:bottom+15,size:5.4,font:fonts.regular,color:C.white});
-  page.drawText(String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  schematic geography",{x:x+12,y:bottom+5,size:4.5,font:fonts.italic,color:rgb(.72,.81,.84)});
+  if(predicted.length){
+   page.drawCircle({x:x+17,y:bottom+17,size:3.1,color:rgb(72/255,218/255,223/255)});
+   page.drawText("Proposed cultural fit",{x:x+24,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
+  }
+  if(observed.some(v=>v.status==="OBSERVED")){
+   page.drawRectangle({x:x+175,y:bottom+14,width:6,height:6,color:C.teal});
+   page.drawText("Observed activity",{x:x+185,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
+  }
+  if(coverage.length){
+   page.drawCircle({x:x+330,y:bottom+17,size:3.1,color:C.gold});
+   page.drawText("Research coverage only",{x:x+337,y:bottom+15,size:5.2,font:fonts.regular,color:C.white});
+  }
+  page.drawText(String(predicted.length)+" proposed  ·  "+String(observed.filter(v=>v.status==="OBSERVED").length)+" observed  ·  "+String(coverage.length)+" coverage-only  ·  schematic geography",{x:x+12,y:bottom+5,size:4.4,font:fonts.italic,color:rgb(.72,.81,.84)});
  }else{
   page.drawCircle({x:x+18,y:bottom+17,size:3.0,color:rgb(232/255,196/255,119/255)});
-  page.drawText("No territory markers assigned",{x:x+27,y:bottom+15,size:5.5,font:fonts.bold,color:rgb(242/255,215/255,158/255)});
-  page.drawText("No supported territory fit or attributable market observation was supplied.",{x:x+12,y:bottom+5,size:4.6,font:fonts.italic,color:rgb(.78,.84,.85)});
+  page.drawText("No territory markers could be mapped from the supplied location labels.",{x:x+27,y:bottom+15,size:5.1,font:fonts.bold,color:rgb(242/255,215/255,158/255)});
+  page.drawText("No geographic coordinates are fabricated for unknown territory names.",{x:x+12,y:bottom+5,size:4.6,font:fonts.italic,color:rgb(.78,.84,.85)});
  }
 }
 function drawRegionalTelemetryPanel(page:PDFPage, visuals:RegionalMarketVisual[], x:number, top:number, width:number, height:number, fonts:Fonts):void {
@@ -4065,7 +4081,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const recommendations=page4Blocks.find(block=>block.label==="A&R RECOMMENDATIONS")!;
    const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}).marketVisuals??[];
    const mapHeight=PAGE4_REGIONAL_MAP_HEIGHT;
-   drawRegionalMarketPanel(page,visuals,M,top,W-2*M,mapHeight,fonts);
+   drawRegionalMarketPanel(page,visuals,regional.value,M,top,W-2*M,mapHeight,fonts);
    const recommendationTop=top-mapHeight-gap;
    const recommendationHeight=recommendationTop-82;
    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
