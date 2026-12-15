@@ -106,7 +106,7 @@ describe("MusicBrainz ISRC catalogue client", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
       recordings: [
         { id: "recording-a", title: "Shared Track", "artist-credit": [{ name: "Shared Artist" }], releases: [] },
-        { id: "recording-b", title: "Shared Track", "artist-credit": [{ name: "Shared Artist" }], releases: [] },
+        { id: "recording-b", title: "shared   track", "artist-credit": [{ name: "shared artist" }], releases: [] },
       ],
     }), { status: 200, headers: { "content-type": "application/json" } })));
 
