@@ -400,11 +400,16 @@ export function analyzeEnergyFirstArrangement(
   // without measured evidence from this master. Whole-phrase similarity is not
   // a boundary veto because distinct sections can share their accompaniment.
   if (hasConfirmedTempo && eightBarPhraseSeconds >= minimumSectionSeconds) {
-    const gridThreshold = Math.max(novMedian + 1.2 * novMad, threshold * 0.58);
     const offset = Number.isFinite(downbeatOffsetSeconds) ? downbeatOffsetSeconds : 0;
     for (let gridTime = offset + eightBarPhraseSeconds; gridTime < duration; gridTime += eightBarPhraseSeconds) {
-      const index = Math.round((gridTime - windows[0]!.startSeconds) / step);
-      if (index < radius || index >= windows.length - radius || novelty[index]! < gridThreshold) continue;
+      // Resolve the actual nearest analysis window rather than assuming a perfectly
+      // uniform window cadence from the median step (uploads can contain gaps).
+      let index = windows.findIndex(window => window.startSeconds >= gridTime);
+      if (index < 0) index = windows.length - 1;
+      if (index > 0 && Math.abs(windows[index - 1]!.startSeconds - gridTime) <=
+        Math.abs(windows[index]!.startSeconds - gridTime)) index--;
+      if (index < radius || index >= windows.length - radius ||
+        Math.abs(windows[index]!.startSeconds - gridTime) > Math.max(step * 2, 0.75)) continue;
       const before = windows.filter(window => window.startSeconds >= gridTime - 3 && window.startSeconds < gridTime);
       const after = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + 3);
       if (!before.length || !after.length) continue;
@@ -414,6 +419,9 @@ export function analyzeEnergyFirstArrangement(
         mean(smooth.slice(index, Math.min(smooth.length, index + radius))));
       const vocalChange = Math.abs(mean(before.map(window => window.vocalActivity ? 1 : 0)) -
         mean(after.map(window => window.vocalActivity ? 1 : 0)));
+      // Do not require the novelty score to cross a second threshold here:
+      // the local feature, energy, or vocal contrast is itself the independent
+      // measured evidence. This also preserves vocal-only phrase transitions.
       if (!hasIndependentPhraseBoundaryEvidence(localFeatureChange, energyChange, vocalChange)) continue;
       const nearby = candidates.findIndex(candidate =>
         Math.abs(windows[candidate.index]!.startSeconds - gridTime) <= Math.max(step * 2, 1.25));
