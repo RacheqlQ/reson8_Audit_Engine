@@ -1389,7 +1389,7 @@ describe("repeated structured-output validation recovery", () => {
 
 describe("complete local A&R provider contract", () => {
   it.each([
-    ["narrative", "executiveSummary>=45 words", "SWOT strengths and risks are evidence-variable: up to 10 each, no minimum; empty arrays are valid."],
+    ["narrative", "executiveSummary>=45 words", "SWOT: aim for 4–8 distinct strengths and weaknesses only when supported"],
     ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
     ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
     ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],
