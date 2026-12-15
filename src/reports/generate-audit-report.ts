@@ -827,12 +827,7 @@ const curatorCampaignBody=[
    "Official source: "+text(target.sourceUrl),
    "Source checked on: "+text(target.verifiedAt)
   ]):["No named curator contact or official submission opportunity has been confirmed from an official source. Playlist catalog availability does not establish an open submission route, acceptance or placement."]),
-  ...(playlistOutcomes.length?["DSP playlist-search outcomes: "+playlistOutcomes.map((outcome)=>{
-   const key=text(outcome.provider),provider=key==="spotify"?"Spotify":key==="apple_music"?"Apple Music":key;
-   const status=text(outcome.status),rawReason=text(outcome.reason)||"";
-   const reason=sanitizePublicReportLine(rawReason)||"A music-platform search could not be completed.";
-   return provider+" — "+status+" — "+reason;
-  }).join("; ")]:[]),
+  // Provider-level failure details are deliberately omitted here; the A&R positioning section carries one consolidated public outcome.
   "Playlist discovery is a targeting aid only; it does not establish curator interest, editorial acceptance, placement, audience size or commercial performance."
  ];
  const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
