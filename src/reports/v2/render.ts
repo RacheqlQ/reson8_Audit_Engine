@@ -608,7 +608,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/\b\d+(?:\.\d+)?\s*BPM\s+(?:candidate tempo|candidate)\b/gi,bpm);
  }
  if(key!=="Not measured"&&key!=="Key pending"){
-  const keyPattern=/\\b(?:possible|provisional)\\s+([A-G](?:#|b)?\\s+(?:major|minor))(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?/gi;
+  const keyPattern=/\b(?:possible|provisional)\\s+([A-G](?:#|b)?\\s+(?:major|minor))(?:\\s+tonal cent(?:er|re))?(?:\\s*\\(\\d+% window agreement\\))?/gi;
   result=result.replace(keyPattern,"Key reading: "+key);
  }
  // Assessment prose can carry a candidate key even when the normalized key label is unavailable.
@@ -2428,18 +2428,18 @@ export function buildEvidenceLedgerSummary(labels: Array<{ label: string }>): st
 
 function plainAandRNowCopy(value:string):string {
  return readerFacingCopy(value)
-  .replace(/\\bsource-attributed\\b/gi,"from the distributor or music platform")
-  .replace(/\\brelease-version mapping\\b/gi,"correct release version")
-  .replace(/\\bcatalogue reactivation\\b/gi,"bring the track back to listeners")
-  .replace(/\\bhuman listening review\\b/gi,"listen through the full track")
-  .replace(/\\bplatform-backed baseline\\b/gi,"current platform performance")
-  .replace(/\\boperational readiness\\b/gi,"release preparation")
-  .replace(/\\bcommercial telemetry\\b/gi,"music-platform performance")
-  .replace(/\\bevidence gaps?\\b/gi,"details to confirm")
-  .replace(/\\bdependencies\\b/gi,"prerequisites")
-  .replace(/\\bprovenance\\b/gi,"source information")
-  .replace(/\\bpost-release catalogue reactivation\\b/gi,"post-release campaign to bring the track back to listeners")
-  .replace(/\\bpre-release campaign\\b/gi,"launch campaign");
+  .replace(/\bsource-attributed\b/gi,"from the distributor or music platform")
+  .replace(/\brelease-version mapping\b/gi,"correct release version")
+  .replace(/\bcatalogue reactivation\b/gi,"bring the track back to listeners")
+  .replace(/\bhuman listening review\b/gi,"listen through the full track")
+  .replace(/\bplatform-backed baseline\b/gi,"current platform performance")
+  .replace(/\boperational readiness\b/gi,"release preparation")
+  .replace(/\bcommercial telemetry\b/gi,"music-platform performance")
+  .replace(/\bevidence gaps?\b/gi,"details to confirm")
+  .replace(/\bdependencies\b/gi,"prerequisites")
+  .replace(/\bprovenance\b/gi,"source information")
+  .replace(/\bpost-release catalogue reactivation\b/gi,"post-release campaign to bring the track back to listeners")
+  .replace(/\bpre-release campaign\b/gi,"launch campaign");
 }
 
 export function buildNextActionLine(input: AuditReportInput): string {
