@@ -623,9 +623,23 @@ async function syncAccountHistory({ throwOnError = false } = {}) {
     return false;
   }
 }
-window.addEventListener("reson8:accountchange", (event) => {
+window.addEventListener("reson8:accountchange", () => {
   void syncAccountHistory();
 });
+
+// A second device cannot notify this browser's localStorage. Refresh the
+// account-owned collection on focus/visibility and periodically while open.
+let lastAccountHistorySyncAt = 0;
+function refreshAccountHistoryWhenActive() {
+  if (document.visibilityState === "hidden") return;
+  const now = Date.now();
+  if (now - lastAccountHistorySyncAt < 5_000) return;
+  lastAccountHistorySyncAt = now;
+  void syncAccountHistory();
+}
+window.addEventListener("focus", refreshAccountHistoryWhenActive);
+document.addEventListener("visibilitychange", refreshAccountHistoryWhenActive);
+window.setInterval(refreshAccountHistoryWhenActive, 30_000);
 
 document.addEventListener("reson8:audit-submitted", (event) => {
   const d = event.detail || {};
