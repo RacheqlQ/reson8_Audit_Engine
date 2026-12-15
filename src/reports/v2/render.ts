@@ -2426,6 +2426,22 @@ export function buildEvidenceLedgerSummary(labels: Array<{ label: string }>): st
   + " · Suggested directions: " + counts.INFERRED;
 }
 
+function plainAandRNowCopy(value:string):string {
+ return readerFacingCopy(value)
+  .replace(/\\bsource-attributed\\b/gi,"from the distributor or music platform")
+  .replace(/\\brelease-version mapping\\b/gi,"correct release version")
+  .replace(/\\bcatalogue reactivation\\b/gi,"bring the track back to listeners")
+  .replace(/\\bhuman listening review\\b/gi,"listen through the full track")
+  .replace(/\\bplatform-backed baseline\\b/gi,"current platform performance")
+  .replace(/\\boperational readiness\\b/gi,"release preparation")
+  .replace(/\\bcommercial telemetry\\b/gi,"music-platform performance")
+  .replace(/\\bevidence gaps?\\b/gi,"details to confirm")
+  .replace(/\\bdependencies\\b/gi,"prerequisites")
+  .replace(/\\bprovenance\\b/gi,"source information")
+  .replace(/\\bpost-release catalogue reactivation\\b/gi,"post-release campaign to bring the track back to listeners")
+  .replace(/\\bpre-release campaign\\b/gi,"launch campaign");
+}
+
 export function buildNextActionLine(input: AuditReportInput): string {
  const evidence=rec(input.evidence);
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence),recommendation=str(rec(assessment.releaseStrategy).recommendation,"");
@@ -2433,7 +2449,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const usableRecommendation=/^(?:not supplied|not provided|not available)$/i.test(recommendation)?"":recommendation;
  // The cover's second paragraph is separate assessment prose; apply the same
  // identity truth guard used by the executive summary before it reaches the PDF.
- const guardedRecommendation=usableRecommendation?sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input):"";
+ const guardedRecommendation=usableRecommendation?plainAandRNowCopy(sanitizeExecutiveSummaryIdentityClaims(usableRecommendation,input)):"";
  const albumIdentityConflict=buildIdentityReconciliationRows(input).some(row=>row.field==="Album"&&["Conflict","Release variant"].includes(row.status));
  const unsupportedCrossSourceClaim=/\b(?:confirmed|matched|verified)\b.{0,90}\b(?:Apple Music|ID3|audio file tags)\b|\b(?:Apple Music|ID3|audio file tags)\b.{0,90}\b(?:confirmed|matched|verified)\b/i.test(guardedRecommendation);
  const albumRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Album");
@@ -2452,8 +2468,8 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
  const lifecycleAlignedGap=safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
  const fallback=lifecycle==="POST_RELEASE"
-  ?"Confirm the recording identifier and release-version mapping; resolve release-date differences, verify rights and master clearance, complete human listening review, then prepare a source-checked post-release catalogue reactivation. Keep pitches and cutdowns on hold until those gates close."
-  :"Confirm recording identity and rights, prepare distributor delivery, complete eligible DSP pitch submissions and approve release assets before launch; establish a platform-backed baseline only after the release is live.";
+  ?"Start by confirming the correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a focused campaign to bring the released track back to listeners. Contact playlist editors and press only with suitable, current submission details."
+  :"Prepare the final master and artwork, agree the release date with the distributor, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before the release date, then review the first audience and platform results after launch.";
  return "Recommended next step: "+(lifecycleAlignedRecommendation||lifecycleAlignedGap||fallback);
 }
 
