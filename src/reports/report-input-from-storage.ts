@@ -124,6 +124,11 @@ export function buildStoredAuditReportInput(input: {
     metadataSources,
     metadataSourcesChecked: providers,
     metadataSourcesUnavailable: unavailableProviders,
+    providerOutcomes: metadataSources.map(source => ({
+      provider: string(source.platform) || string(source.provider) || "unknown",
+      status: string(source.status) || "recorded",
+      reason: string(source.reason) || null,
+    })).filter(outcome => outcome.provider !== "unknown"),
     catalogSources: recognizedProviders,
     evidenceStatus,
     evidenceClass,
