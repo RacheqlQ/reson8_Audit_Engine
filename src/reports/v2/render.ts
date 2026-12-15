@@ -2112,7 +2112,22 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // Count the detector's raw measured intervals before applying the
    // separate human-review overlay. This keeps the automatic abstention
    // count intact while the reviewed ending is presented independently.
-   const measuredSections=arr(source.inferredSections).map(value=>rec(value));
+   const rawPage=rec(input.vocalAndSectionPageData);
+   const persistedArrangement=rec(rec(input.sonicDna).vocalArrangementAnalysis);
+   const legacyVocal=rec(rec(input.sonicDna).vocalFeatures);
+   // Read raw detector intervals from their owning evidence object first.
+   // The merged display object may carry a reviewed arrangement without the
+   // original abstained interval collection alongside it.
+   const measuredSource=[
+    arr(rawPage.inferredSections),
+    arr(rec(rawPage.arrangementAnalysis).sections),
+    arr(persistedArrangement.inferredSections),
+    arr(rec(persistedArrangement.arrangementAnalysis).sections),
+    arr(legacyVocal.inferredSections),
+    arr(rec(legacyVocal.arrangementAnalysis).sections),
+    arr(source.inferredSections)
+   ].find(candidate=>candidate.length>0)??[];
+   const measuredSections=measuredSource.map(value=>rec(value));
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
     const label=String(section.label??"").trim();
