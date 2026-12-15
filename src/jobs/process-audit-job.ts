@@ -913,9 +913,9 @@ export async function processAuditJob(
       genreClassification,
       metadataSourcesChecked: [
         ...catalogResults.map((result) => result.link.platform).filter((provider) => provider !== "spotify"),
-        // Only successful, non-Spotify ISRC resolutions are named as checked
-        // metadata sources. Failed automatic attempts remain internal diagnostics.
-        ...(isrcLookup?.outcomes.filter((outcome) => outcome.status === "recognized" && outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
+        // Non-Spotify ISRC lookup providers are listed separately from
+        // submitted DSP links, including partial results that withheld fields.
+        ...(isrcLookup?.outcomes.filter((outcome) => outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
         ...(masterTags ? ["id3"] : []),
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
@@ -932,6 +932,18 @@ export async function processAuditJob(
         status: result.status,
         reason: catalogLookupReason(result.status),
       })),
+      isrcLookupSources: (isrcLookup?.outcomes ?? [])
+        .filter((outcome) => outcome.provider !== "spotify")
+        .map((outcome) => ({
+          platform: outcome.provider,
+          lookupType: "isrc",
+          status: outcome.status === "not_configured" ? "unavailable" : outcome.status,
+          reason: outcome.status === "recognized"
+            ? "A single recording match was returned for the supplied ISRC."
+            : outcome.status === "partial"
+              ? "Multiple or incomplete recording candidates were returned; unresolved identity fields were withheld."
+              : "The catalogue source could not verify the supplied ISRC.",
+        })),
       sourceCombination: hasMaster && hasCatalog ? "master_and_dsp" : hasMaster ? "master_only" : "dsp_only",
       ...(hasMaster ? { masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } } : {}),
     };
