@@ -2789,7 +2789,7 @@ export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DET
 }
 function hasReleaseDateConflict(input:AuditReportInput):boolean{
  const reconciliation=rec(rec(input.evidence).reconciliation);
- const differences=[...arr(reconciliation.conflicts),...arr(reconciliation.releaseContextDifferences)].map(value=>rec(value));
+ const differences=arr(reconciliation.conflicts).map(value=>rec(value));
  return differences.some(item=>String(item.field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
 }
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
