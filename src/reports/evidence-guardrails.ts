@@ -688,7 +688,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = sanitizeUnsupportedIdentityConflictClaims(result, evidence);
   result = sanitizeMeasurementQualityNarrative(result);
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
-  result = applyContextBoundAandRFallback(result, evidence);
   // Catalogue identity and provider reconciliation are metadata diligence,
   // not artistic or recording-performance strengths. Keep those facts in the
   // identity section; never let them inflate SWOT or Page 4 creative findings.
@@ -1055,5 +1054,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     return value;
   };
   result=normalizeLegacyTempoKeyCopy(result) as T;
+  result = applyContextBoundAandRFallback(result, evidence);
   return result;
 }
