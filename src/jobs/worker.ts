@@ -70,16 +70,6 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     throw error;
   }
   if (!job) return null;
-  let listeningCalibrationContext = formatListeningCalibrationContext(buildListeningCalibrationProfile([]));
-  try {
-    listeningCalibrationContext = formatListeningCalibrationContext(await (store.loadListeningCalibrationProfile ? store.loadListeningCalibrationProfile() : Promise.resolve(buildListeningCalibrationProfile([]))));
-  } catch (error) {
-    // Learning is advisory and must never prevent an audit from running.
-    console.warn(JSON.stringify({
-      worker: "audit", jobId: job.id, event: "listening_calibration_unavailable",
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    }));
-  }
   if (signal?.aborted) {
     console.info(JSON.stringify({
       worker: "audit",
@@ -166,6 +156,24 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
       store.saveIsrcLookupOutcome(jobId, _claimToken, isrc, outcome, signal),
     decode: async (bytes, _mimeType, signal) => decoder.decode(bytes, signal),
     generateAssessment: async (input, signal) => {
+      // Load advisory calibration only once the claimed job has entered its
+      // normal processing/heartbeat lifecycle. A slow learning query must not
+      // delay shutdown handling or leave a claimed job without lease renewal.
+      let listeningCalibrationContext = formatListeningCalibrationContext(buildListeningCalibrationProfile([]));
+      try {
+        listeningCalibrationContext = formatListeningCalibrationContext(
+          await (store.loadListeningCalibrationProfile
+            ? store.loadListeningCalibrationProfile()
+            : Promise.resolve(buildListeningCalibrationProfile([]))),
+        );
+      } catch (error) {
+        // Learning is advisory and must never prevent an audit from running.
+        console.warn(JSON.stringify({
+          worker: "audit", jobId: job.id, event: "listening_calibration_unavailable",
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        }));
+      }
+      if (signal?.aborted) throw signal.reason ?? new Error("AUDIT_ABORTED");
       const groqModel = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
       const sectionCache = createResumableAssessmentSectionCache({
         load: (group, provider, model) => store.loadAssessmentSectionGroup(job.id, group, provider, model),
