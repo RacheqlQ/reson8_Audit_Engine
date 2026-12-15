@@ -237,7 +237,7 @@ describe("email account library API", () => {
   it("honors hidden state for signed-in and conditional account controls on Audit History", async () => {
     const history = await readFile(new URL("../public/audit-history.html", import.meta.url), "utf8");
     expect(history).toContain(".history-account [hidden] { display: none !important; }");
-    expect(history).toContain('id="historyUnlockForm"');
+    expect(history).not.toContain('id="historyUnlockForm"');
     expect(history).not.toContain('id="historyUnlockPassword"');
     expect(history).not.toContain('id="accountForm"');
   });
@@ -255,7 +255,7 @@ describe("email account library API", () => {
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
     ]);
     expect(login).toContain('id="accountForgotPassword"');
-    expect(history).toContain('id="historyUnlockPassword"');
+    expect(history).not.toContain('id="historyUnlockPassword"');
   });
 
   it("keeps account sessions across visits but enforces a 24-hour absolute lifetime", async () => {
