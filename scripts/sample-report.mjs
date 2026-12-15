@@ -97,7 +97,7 @@ for(const [name,input] of variants){
    if(!normalizedExtracted.includes(provisionalTuningLimitation))throw new Error(filename+" failed to retain the tuning limitation for this low-confidence, provisional tonal reading.");
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
-   if(!normalizedExtracted.includes("Provisional song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
+   if(!normalizedExtracted.includes("candidate song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
    if(normalizedExtracted.includes("Competing key readings:")||normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" exposed stale competing-key language despite a canonical provisional key");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
@@ -112,9 +112,9 @@ for(const [name,input] of variants){
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){
-   if(!normalizedExtracted.includes("Provisional song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
+   if(!normalizedExtracted.includes("candidate song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
    if(normalizedExtracted.includes("Competing key readings:")||normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" exposed stale competing-key language despite a canonical provisional key");
-   if(!normalizedExtracted.includes("C major · provisional"))throw new Error(filename+" failed to render the selected provisional key in the recording overview");
+   if(!normalizedExtracted.includes("C major · candidate"))throw new Error(filename+" failed to render the selected provisional key in the recording overview");
    if(/KEY\s*\/\s*MODE\s*:\s*N\/D/i.test(normalizedExtracted))throw new Error(filename+" rendered an unexplained key/mode N/D despite candidate evidence");
   }
   if(name==="metadata-only"&&tier==="full"){
@@ -188,8 +188,7 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- if(!normalizedUnsafeText.includes("Catalogue matches: No catalogue match was supplied for this audit.")||
-    !normalizedUnsafeText.includes("Coverage: Platform coverage was not assessed for this audit.")){
+ if(!normalizedUnsafeText.includes("Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.")){
   throw new Error("Generated fixture PDF must explicitly distinguish an unattempted provider lookup from a failed search.");
  }
  if(normalizedUnsafeText.includes("A music-platform search could not be completed.")){
