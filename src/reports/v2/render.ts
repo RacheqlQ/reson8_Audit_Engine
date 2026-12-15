@@ -2074,9 +2074,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
     const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
-     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". Final Chorus → Outro (human listening review); earlier section labels remain provisional."+(unclassifiedNote?"; "+unclassifiedNote:"");
+     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(humanReviewedEnding?"; Final Chorus → Outro (human listening review)":"")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Earlier section labels remain provisional.";
     }else{
-     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+". "+unclassifiedNote+"Section labels remain provisional; confirm by listening.";
+     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Section labels remain provisional; confirm by listening.";
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
 
@@ -2088,7 +2088,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const lane=genreValue||str(positioning.primaryLane,"the proposed repertoire lane");
    const adjacent=arr(positioning.adjacentLanes).map(value=>str(value,"").trim()).filter(Boolean).slice(0,3);
    const sourceCue=genre?.status==="Source-returned"?"a source-returned genre cue":"a proposed repertoire lane";
-   answer="Working track position: "+lane+" is "+sourceCue+"; test "+(adjacent.join(" / ")||"adjacent lanes not yet established")+" as repertoire neighbours; treat this as a track-level discovery hypothesis, not an established artist identity or cross-platform genre match; validate against lyric theme, vocal delivery, groove and arrangement before final pitch copy.";
+   answer="Working track position: "+lane+" is "+sourceCue+"; test "+(adjacent.join(" / ")||"adjacent lanes not yet established")+" as repertoire neighbours; use this as a starting point for track discovery, not an established artist identity or cross-platform genre match; validate against lyric theme, vocal delivery, groove and arrangement before final pitch copy.";
   }
   if(index===4){
    const positioning=rec(rec(input.assessment).aAndRPositioning);
@@ -2481,8 +2481,8 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const lifecycle=hasDspLink?"POST_RELEASE":marketing.lifecycle;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
  const fallback=lifecycle==="POST_RELEASE"
-  ?"Start by confirming the recording identity and correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release catalogue reactivation campaign to bring the track back to listeners. Contact playlist editors and press only with suitable, current submission details."
-  :"Start by confirming the recording identity, recording identifier and release version with the distributor, and confirm distributor delivery and rights. Then prepare the final master and artwork, agree the release date, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before release and review audience and platform results after launch.";
+  ?"Start by confirming the recording identifier, recording identity and correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release campaign to bring the released track back to listeners. Contact playlist editors and press only with suitable, current submission details."
+  :"Start by confirming the correct track version, recording identifier and release version with the distributor. Confirm distributor delivery and rights, then prepare the final master and artwork, agree the release date, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before release and review audience and platform results after launch.";
  return "Recommended next step: "+(lifecycleAlignedRecommendation||fallback);
 }
 
@@ -2501,7 +2501,7 @@ function buildArIntelligence(input: AuditReportInput) {
  const status=metadataFieldStatus(evidence,"releaseDate");
  const source=metadataFieldSource(evidence,"releaseDate").replace("Field source: ","");
  const attributed=source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")||Boolean(rec(evidence.fieldProvenance).releaseDate));
- const enrichedEvidence={...evidence,fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?source:""}};
+ const enrichedEvidence={...evidence,releaseDateSource:attributed?source:"",fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?source:""}};
  // Merge legacy feature payloads first, then nested and page-level persisted
  // values. Empty nested arrays never erase a populated higher-level source.
  const vocalArrangementAnalysis:Record<string,unknown>=mergedVocalArrangementSource(input);
@@ -2687,7 +2687,7 @@ export function buildReleaseFramingLine(input: AuditReportInput): string {
   return "PRE-RELEASE PLAN — Prepare distributor delivery, metadata, rights documentation, artwork, credits and eligible DSP/editorial pitches. Confirm the release date with the distributor before scheduling the campaign.";
  }
  const campaignReady=isPostReleaseCampaignReady(input);
- if(!campaignReady)return "POST-RELEASE REVIEW — Confirm the recording version and release date against distributor and music-platform records; keep the campaign baseline and curator follow-up on hold until recording identity, rights, genre lane and human-listening gates are cleared.";
+ if(!campaignReady)return "POST-RELEASE REVIEW — "+(status.verdict==="DETERMINED"?"Release date: "+status.date+". ":"")+"Confirm the recording version and release date against distributor and music-platform records; keep the campaign baseline and curator follow-up on hold until recording identity, rights, genre lane and human-listening gates are cleared.";
  return status.verdict==="DETERMINED"
   ? "POST-RELEASE PLAN — Release date: "+status.date+". "+marketing.nextGate
   : "POST-RELEASE REVIEW — Confirm the recording version and release date against the distributor and DSP catalogue before setting the campaign baseline and curator follow-up schedule.";
@@ -4169,7 +4169,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    drawWrapped(page,str(e.artist,"Artist not supplied"),M,H-155,W-2*M,fonts.bold,22,C.ink,27);   drawWrapped(page,str(e.title,"Track not supplied"),M,H-186,W-2*M,fonts.regular,14,C.muted,18);
    const releaseDateStatus=buildReleaseDateStatus(input);
    const releaseDateLabel=releaseDateStatus.verdict==="DETERMINED"?dateText(releaseDateStatus.date):"Release date pending";
-   drawPublicText(page,"AUDIT "+input.auditId+"  ·  Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+releaseDateLabel,{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
+   drawPublicText(page,"Audit Date: "+dateText(input.generatedAt)+" · Release Date: "+releaseDateLabel,{x:M,y:H-210,size:7,font:fonts.regular,color:C.muted});
    const chipY=H-260,chipGap=8,chipWidth=(W-2*M-chipGap*3)/4;
    const chipColors=[C.teal,C.amber,C.coral,C.gold] as const;
    data.decisionDimensions.forEach((dimension,index)=>{
