@@ -1582,10 +1582,6 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], d
    page.drawCircle({x:mapX+mapW*gx,y:mapY+mapH*(1-gy),size:.48,color:land,opacity:.72});
   }
  }
- const cityAnchorPositions:Record<string,[number,number]> = {
-  "Lagos":[.495,.625],"Accra":[.465,.605],"Dar es Salaam":[.642,.715],
-  "Johannesburg":[.53,.82],"Pretoria":[.59,.80],"London":[.515,.285],"New York":[.17,.335]
- };
  const positions:Record<string,[number,number,string]> = {
   "Nigeria":[.49,.57,"NIGERIA"],"Nigeria and relevant West African / diaspora contexts":[.49,.57,"NIGERIA"],"Western Nigeria":[.49,.57,"W. NIGERIA"],
   "Ghana":[.46,.59,"GHANA"],"Senegal":[.42,.52,"SENEGAL"],"Côte d’Ivoire":[.45,.61,"CÔTE D’IVOIRE"],
