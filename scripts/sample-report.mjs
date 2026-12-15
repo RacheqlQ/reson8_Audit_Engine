@@ -190,6 +190,8 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
  }
  const failedPlaylistSearchNotices=(normalizedUnsafeText.match(/A music-platform search could not be completed\. No playlist target is asserted from this result\./g)||[]).length;
  if(failedPlaylistSearchNotices!==1){
+  const disclosureSnippets=[...normalizedUnsafeText.matchAll(/.{0,120}(?:music-platform search|playlist target|playlist-search outcomes).{0,180}/gi)].map(match=>match[0]);
+  process.stdout.write("Playlist disclosure diagnostic: "+JSON.stringify({count:failedPlaylistSearchNotices,snippets:disclosureSnippets})+"\\n");
   throw new Error("Generated fixture PDF must consolidate unavailable playlist searches into one provider-neutral disclosure.");
  }
  if(/(?:Spotify|Apple Music|playlist provider|provider diagnostics)/i.test(normalizedUnsafeText)){
