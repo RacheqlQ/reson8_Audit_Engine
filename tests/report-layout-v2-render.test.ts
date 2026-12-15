@@ -1897,12 +1897,14 @@ describe("v2 DSP playlist provider diagnostics", () => {
       ]
     };
     const lines = reportV2Render.buildPlaylistProviderStatusLines(input).join(" ");
-    expect(lines).toContain("A music-platform search could not be completed.");
-    expect(lines).toContain("No playlist target is asserted from this result.");
+    expect(lines).toBe("A music-platform search could not be completed; no playlist target is asserted from this result.");
     expect(lines).not.toContain("Spotify");
     expect(lines).not.toContain("Apple Music");
     expect(lines).not.toContain("HTTP 403");
     expect(lines).not.toContain("developer token");
+    const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
+    expect(rendered).toContain("A music-platform search could not be completed; no playlist target is asserted from this result.");
+    expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
   });
 
   it("does not claim playlist discovery ran when no provider outcome was persisted", () => {
