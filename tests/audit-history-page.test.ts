@@ -165,4 +165,17 @@ describe("separate audit history page", () => {
     expect(auth).toContain('localStorage.setItem(ACCOUNT_EMAIL_KEY');
     expect(auth).toContain('reauthenticateAccount(password)');
   });
+
+  it("uses an authenticated account session for owned reports and claims older local audits before report retrieval", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    const account = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    const openStart = history.indexOf("async function openIssuedReport");
+    const openEnd = history.indexOf("\nfunction closeReport", openStart);
+    const openFlow = history.slice(openStart, openEnd);
+    expect(openFlow).toContain("await getAccountAccessToken()");
+    expect(openFlow).toContain("Authorization");
+    expect(openFlow).toContain("await claimCurrentAudit");
+    expect(openFlow).not.toContain("!reportsUnlocked");
+    expect(account).toContain("export async function accountFetch");
+  });
 });
