@@ -71,16 +71,15 @@ export function humanArrangementReviewForAudit(
       end: Number(section.endSeconds ?? section.endSec ?? section.end),
     }))
     .filter(section => Number.isFinite(section.start) && Number.isFinite(section.end) && section.end > section.start);
-  const coversReviewedBoundary = validSections.some(section =>
-    section.start <= 179.397 + 0.75 && section.end >= 179.397 - 0.75
-  );
   const latestEnd = validSections.length ? Math.max(...validSections.map(section => section.end)) : null;
-  // A signal-derived final section may stop at its last classified frame rather than
-  // the exact master tail. The identity + duration match above is strict; allow a
-  // bounded 2s source-timeline tail gap so a valid user review is not discarded.
+  // The listening review supplies the exact terminal boundary; requiring a
+  // machine-derived interval to cross that same point discards valid reviews
+  // when the analyser has deliberately abstained on weak section roles.
+  // Keep the independent identity, title and duration checks above, and require
+  // the persisted source timeline to reach the master tail.
   const sourceTailToleranceSeconds = Math.max(review.durationToleranceSeconds, 2);
   const coversMasterEnd = latestEnd !== null && Math.abs(latestEnd - durationSeconds) <= sourceTailToleranceSeconds;
-  if (!coversReviewedBoundary || !coversMasterEnd) return null;
+  if (!coversMasterEnd) return null;
 
   return { ...review, auditId };
 }

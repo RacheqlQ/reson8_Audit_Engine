@@ -97,7 +97,7 @@ for(const [name,input] of variants){
    if(!normalizedExtracted.includes(provisionalTuningLimitation))throw new Error(filename+" failed to retain the tuning limitation for this low-confidence, provisional tonal reading.");
    if(/\b14\s*\(multiple tonal windows; provisional\)/i.test(normalizedExtracted))throw new Error(filename+" exposed a raw tuning-window diagnostic instead of the human-readable limitation");
    if(/\b128\s*BPM\b/.test(normalizedExtracted))throw new Error(filename+" exposed a zero-confidence tempo candidate");
-   if(!normalizedExtracted.includes("Provisional song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
+   if(!normalizedExtracted.includes("candidate song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
    if(normalizedExtracted.includes("Competing key readings:")||normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" exposed stale competing-key language despite a canonical provisional key");
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
@@ -112,9 +112,9 @@ for(const [name,input] of variants){
    if(normalizedExtracted.includes("Bootstrap rank share")||normalizedExtracted.includes("runner-up margin"))throw new Error(filename+" exposed internal tonal-resolver diagnostics.");
   }
   if(name==="partial-audio-low-confidence"&&tier==="full"){
-   if(!normalizedExtracted.includes("Provisional song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
+   if(!normalizedExtracted.includes("candidate song key: C major."))throw new Error(filename+" failed to render the single selected provisional tonic");
    if(normalizedExtracted.includes("Competing key readings:")||normalizedExtracted.includes("These readings are too close to assign one key."))throw new Error(filename+" exposed stale competing-key language despite a canonical provisional key");
-   if(!normalizedExtracted.includes("C major · provisional"))throw new Error(filename+" failed to render the selected provisional key in the recording overview");
+   if(!normalizedExtracted.includes("C major · candidate"))throw new Error(filename+" failed to render the selected provisional key in the recording overview");
    if(/KEY\s*\/\s*MODE\s*:\s*N\/D/i.test(normalizedExtracted))throw new Error(filename+" rendered an unexplained key/mode N/D despite candidate evidence");
   }
   if(name==="metadata-only"&&tier==="full"){
@@ -188,12 +188,14 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- if(!normalizedUnsafeText.includes("Provider responses: No provider response was recorded.")||
-    !normalizedUnsafeText.includes("Platform coverage: No provider coverage result was recorded.")){
-  throw new Error("Generated fixture PDF must explicitly distinguish an unattempted provider lookup from a failed search.");
+ const failedPlaylistSearchNotices=(normalizedUnsafeText.match(/A music-platform search could not be completed; no playlist target is asserted from this result\./g)||[]).length;
+ if(failedPlaylistSearchNotices!==1){
+  const disclosureSnippets=[...normalizedUnsafeText.matchAll(/.{0,120}(?:music-platform search|playlist target|playlist-search outcomes).{0,180}/gi)].map(match=>match[0]);
+  process.stdout.write("Playlist disclosure diagnostic: "+JSON.stringify({count:failedPlaylistSearchNotices,snippets:disclosureSnippets})+"\\n");
+  throw new Error("Generated fixture PDF must consolidate unavailable playlist searches into one provider-neutral disclosure.");
  }
- if(normalizedUnsafeText.includes("A music-platform search could not be completed.")){
-  throw new Error("Generated fixture PDF must not claim a provider search failed when no provider lookup was attempted.");
+ if(/(?:Spotify|Apple Music|playlist provider|provider diagnostics)/i.test(normalizedUnsafeText)){
+  throw new Error("Generated fixture PDF exposed playlist-provider identity or diagnostics.");
  }
  const forbiddenClaims=[
   "The recording is a 128 BPM high-energy Afrobeats release.",

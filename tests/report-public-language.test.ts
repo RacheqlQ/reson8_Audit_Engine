@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizePublicReportLine, sanitizePublicReportLines } from "../src/reports/v2/public-language.js";
+import { sanitizePublicReportLine, sanitizePublicReportLines, sanitizePublicReportText } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
   it("keeps reviewed human-vocal presence confirmed while performer attribution follows the identified song artist", () => {
@@ -85,6 +85,13 @@ describe("public report language", () => {
       .toBe("The section label is a listening guide and requires review.");
   });
 
+  it("preserves explicit not-determined measurements and not-analysed metadata-only findings", () => {
+    const missing = "Not determined — no dedicated vocal-band energy measurement is available."; 
+    const notAnalysed = "Not analysed — no uploaded master recording was supplied."; 
+    expect(sanitizePublicReportLine(missing)).toBe(missing);
+    expect(sanitizePublicReportLine(notAnalysed)).toBe(notAnalysed);
+    expect(sanitizePublicReportLine("Release date: DETERMINED.")).toBe("Release date: established.");
+  });
   it("uses precise technical English for inferred findings and standard terminology", () => {
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
       .toBe("The section label is a listening guide and requires review.");
@@ -150,12 +157,37 @@ describe("public report language", () => {
     );
   });
 
+  it("removes backend exception names, failure codes, invalidation labels and stack details", () => {
+    const unsafe = [
+      "UNCLASSIFIED_STAGE_ERROR: report generation failed",
+      "provider_unavailable after completion_truncated",
+      "TypeError: Cannot read properties of undefined",
+      "stackFingerprint stk-4c3d811f",
+      "validationField scorecard.tempoLaneFit.rationale",
+      "DATABASE_CONNECTION_FAILED",
+      "INVALIDATED",
+      "WORKER_LEASE_EXPIRED",
+      "JOB_STALE_RETRY_EXHAUSTED",
+      "PROVIDER_PROMPT_BUDGET_EXCEEDED",
+      "SUPABASE_ROW_NOT_FOUND",
+      "PDF dependency: pdf-lib 1.17.1",
+    ];
+    for (const line of unsafe) expect(sanitizePublicReportLine(line)).toBe("");
+  });
+
   it("removes credentials, database details, and implementation dependencies from public report lines", () => {
     const unsafe = [
       "Database host: db.internal.example; schema: public.",
       "Supabase request failed: https://project.supabase.co/rest/v1/audits",
       "Authorization: Bearer abcdef0123456789abcdef0123456789",
       "GROQ_API_KEY is missing from the environment.",
+      "GROQ_TPM_BUDGET=7000",
+      "DATABASE_URL=postgres://internal:secret@db.internal/app",
+      "AWS_SECRET_ACCESS_KEY=example-secret-value",
+      "gsk_exampleCredentialValue1234567890",
+      "AIzaSyDexampleCredentialValue123456789012345678",
+      "AKIA1234567890ABCDEF",
+      "ghp_1234567890abcdefghijklmnopqrstuv",
       "Gemini model request failed in Fastify.",
       "PostgreSQL connection string: postgres://user:password@db.example/app",
       "See package.json dependencies for the audit implementation.",
@@ -166,7 +198,6 @@ describe("public report language", () => {
     }
   });
 
-});
 
   it("removes unsupported Wikipedia citations and provider authorization diagnostics", () => {
     expect(sanitizePublicReportLine("General guidance: Standard industry practice is described here (https://en.wikipedia.org/wiki/Human_Nature_(Michael_Jackson_song), retrieved 2026-12-07).")).toBe("");
@@ -174,8 +205,19 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("Apple Music playlist search unavailable: platform credentials are not configured. The platform connection needs attention.")).toBe("A music-platform search could not be completed.");
   });
 
+  it("preserves decimal measurements while filtering diagnostic sentences", () => {
+    expect(sanitizePublicReportText("Vocal-like activity spans 41.4% of the arrangement. DATABASE_CONNECTION_FAILED. Median register estimate: 174.7 Hz."))
+      .toBe("Vocal-like activity spans 41.4% of the arrangement. Median register estimate: 174.7 Hz.");
+  });
+
+  it("preserves clean report sentences beside a backend diagnostic sentence", () => {
+    expect(sanitizePublicReportText("The arrangement has a clear final chorus. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
+      .toBe("The arrangement has a clear final chorus. Confirm the outro by listening.");
+  });
+
   it("removes adjacent duplicated words from public report copy", () => {
     expect(sanitizePublicReportLine("Release date and catalogue identity are pending independent source source review."))
       .toBe("Release date and catalogue identity are pending independent source review.");
   });
 
+});

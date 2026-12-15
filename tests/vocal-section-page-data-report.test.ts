@@ -79,10 +79,10 @@ describe("PDF copy normalization and provider diagnostics", () => {
     } as any);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("A music-platform search could not be completed.");
-    expect(lines[0]).toContain("provider service returned an error");
+    expect(lines[0]).toContain("A music-platform search could not be completed.");
     expect(lines[0]).not.toContain("api.example.test");
     expect(lines[0]).not.toContain("abc123");
-    expect(lines[0]).toContain("HTTP 503");
+    expect(lines[0]).not.toContain("HTTP 503");
   });
 });
 

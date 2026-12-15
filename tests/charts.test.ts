@@ -80,6 +80,30 @@ describe("native PDF chart helpers", () => {
     expect(await pdf.save()).toBeInstanceOf(Uint8Array);
   });
 
+  it("filters backend diagnostics from chart labels while retaining clean findings", async () => {
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    const page = pdf.addPage([595.28, 841.89]);
+    const renderedText: string[] = [];
+    const originalDrawText = page.drawText.bind(page);
+    page.drawText = ((value: string, options?: Parameters<typeof page.drawText>[1]) => {
+      renderedText.push(value);
+      return originalDrawText(value, options);
+    }) as typeof page.drawText;
+    drawChartPanel(page, {
+      title: "Arrangement findings",
+      kind: "bars",
+      rows: [{ label: "Strong final chorus. DATABASE_CONNECTION_FAILED. Confirm the outro by listening.", value: "INVALIDATED" }],
+      shows: "Clean evidence summary",
+      cantShow: "Unsupported conclusions",
+    }, font, bold);
+    const output = renderedText.join(" ");
+    expect(output).toContain("Strong final chorus.");
+    expect(output).toContain("Confirm the outro by listening.");
+    expect(output).not.toMatch(/DATABASE_CONNECTION_FAILED|INVALIDATED/);
+  });
+
   it("draws a solid bar with distinct isometric top, right, and front faces", () => {
     const calls: Array<{ kind: string; path?: string; options: Record<string, unknown> }> = [];
     const page = {

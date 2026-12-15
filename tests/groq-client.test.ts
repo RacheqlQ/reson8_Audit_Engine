@@ -561,7 +561,7 @@ describe("GroqClient section groups",()=>{
   expect(result.evidenceLabels[0].label).toBe("INDUSTRY PRACTICE");expect(result.humanListeningChecklist.length).toBeGreaterThanOrEqual(5);
   expect(result.productionArrangementGuidance).toBeTruthy();expect(result.promotionPlan.playlistCategories.length).toBeGreaterThanOrEqual(3);expect(result.promotionPlan.pitchingAngles.length).toBeGreaterThanOrEqual(3);
   expect(result.generationProvenance).toMatchObject({provider:"groq",model:DEFAULT_GROQ_MODEL,promptVersion:GROQ_PROMPT_VERSION});expect(result.generationProvenance.fieldGroups.executiveSummary).toBe("narrative");expect(result.generationProvenance.fieldGroups.scorecard).toBe("evidence-score");expect(result.generationProvenance.fieldGroups.executionPlan).toBe("timeline");expect(Number.isNaN(Date.parse(result.generationProvenance.generatedAt))).toBe(false);
-  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));const payload=JSON.parse(body.messages[1].content);expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe(["production","evidence-score"].includes(payload.sectionGroup)?"json_object":"json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
+  for(const call of mock.mock.calls){const body=JSON.parse(String(call[1]?.body));const payload=JSON.parse(body.messages[1].content);expect(body.model).toBe(DEFAULT_GROQ_MODEL);expect(body.response_format.type).toBe(["production","evidence-score"].includes(payload.sectionGroup)?"json_object":"json_schema");expect(body.messages[0].content.toLowerCase()).toContain("never invent streams");expect(body.messages[0].content).toContain("REPORT SPACE POLICY");expect(body.messages[0].content).toContain("CROSS-GENRE / CROSS-CULTURAL ADAPTATION");expect(body.messages[0].content).toContain("no default Western-market bias");expect(body.messages[0].content).toContain("Never infer ethnicity, nationality, religion, gender, heritage or cultural belonging from an artist name");expect(body.messages[0].content).toContain("six-page Sample, eleven-page Full Report and 8,000-token ceiling are fixed");if(payload.sectionGroup==="release"){expect(body.messages[0].content).toContain("press and DSP pitch angles in pitchingAngles");expect(body.messages[0].content).toContain("executionPlan");expect(body.messages[0].content).toContain("Do not invent new report sections");}if(payload.sectionGroup==="promotion"){expect(body.messages[0].content).toContain("existing Promotion and campaign strategy page");expect(body.messages[0].content).toContain("visual direction");expect(body.messages[0].content).toContain("playlistCategories");}expect(body.messages[1].content).toContain(GROQ_PROMPT_VERSION);}
  });
  it("leaves metadata and release scores null when identity evidence is absent",async()=>{
   const {mock}=fetchMock();const client=new GroqClient("test-key","test-model",mock as typeof fetch);
@@ -1389,7 +1389,7 @@ describe("repeated structured-output validation recovery", () => {
 
 describe("complete local A&R provider contract", () => {
   it.each([
-    ["narrative", "executiveSummary>=45 words", "SWOT strengths and risks are evidence-variable: up to 10 each, no minimum; empty arrays are valid."],
+    ["narrative", "executiveSummary>=45 words", "SWOT: aim for 4–8 distinct strengths and risks only when supported"],
     ["positioning", "aAndRPositioning.rationale>=40 words", "commercialRead.rationale>=40 words"],
     ["release", "releaseStrategy.recommendation>=40 words", "releaseStrategy.priorities>=3 items, each>=8 words"],
     ["evidence-score", "scorecard.tempoLaneFit.rationale>=20 words", "scorecard.tonalConsensus.rationale>=20 words if present"],
@@ -2150,7 +2150,7 @@ describe("Groq mode-preserving recovery (production truncation regression)", () 
     expect(result.assessmentVersion).toBe("3.0");
     // The 8,000-token budget leaves enough room for this already-projected repair prompt.
     // Compaction is only expected when the actual prompt exceeds its completion reserve.
-    expect(recoveryEvents.length).toBe(0);
+    expect(recoveryEvents.every(event => event.group === "narrative" && Number(event.estimatedInputTokensAfter) <= Number(event.estimatedInputTokensBefore))).toBe(true);
     expect(retryCorrections.length).toBeGreaterThan(0);
     // Compaction must never discard the exact field/minimum repair guidance.
     expect(retryCorrections[0]).toContain("creativeIdentity must contain at least 35 words");

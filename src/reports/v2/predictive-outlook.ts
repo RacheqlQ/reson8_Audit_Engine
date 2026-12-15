@@ -8,7 +8,7 @@ import { isReliableTempo } from "../evidence-guardrails.js";
 
 type RecordValue = Record<string, unknown>;
 export type RegionalMarketVisual = { territory: string; city?: string; cityPoint?: readonly [number, number]; metric: string; status: string; kind?: "OBSERVED" | "PREDICTED_CULTURAL_FIT" | "RESEARCH_COVERAGE"; growthRate: number | null; acceleration: number | null; concentrationShare: number | null; observationCount: number; basis?: string[]; sourceTitle?: string; sourceUrl?: string };
-const RESEARCH_COVERAGE_REGIONS = ["North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific"] as const;
+const RESEARCH_COVERAGE_REGIONS = ["North America", "United States", "United Kingdom", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific"] as const;
 function researchCoverageVisuals(): RegionalMarketVisual[] {
   return RESEARCH_COVERAGE_REGIONS.map(territory => ({
     territory,
@@ -199,7 +199,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   const dna = record(sonicDna);
   const evidenceRecord = record(evidence);
   const assessmentRecord = record(assessment);
-  const normalize = (value: unknown) => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const normalize = (value: unknown) => clean(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
@@ -243,14 +243,22 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
-    return tags.some(tag => tag === normalized || tag.split(" ").includes(normalized));
+    if (!normalized) return false;
+    // Match complete normalized phrases in either direction so supplied values
+    // such as "Nigerian Pidgin English" can match curated "Nigerian Pidgin"
+    // without relying on exact field formatting or unsafe substring matches.
+    return tags.some(tag => (" " + tag + " ").includes(" " + normalized + " ") ||
+      (" " + normalized + " ").includes(" " + tag + " "));
   });
   return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
     const matchedBy: string[] = [];
     if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
     if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
     if (reference.artistMatchTerms?.length && matches(reference.artistMatchTerms, artistIdentityTags)) matchedBy.push("artist identity");
-    if (!matchedBy.length) return [];
+    // A genre label alone identifies a listening lineage, not a track-specific
+    // cultural fit. Require at least one independent identity or language signal
+    // in addition to the genre match before placing a cultural-fit marker.
+    if (!matchedBy.includes("language") && !matchedBy.includes("artist identity")) return [];
     const matchedTerm = [
       ...reference.matchTerms.filter(term => matches([term], genreTags)),
       ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
@@ -282,7 +290,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       "VALIDATION: Establish a dated baseline from artist-owned or platform-native reporting. Record source, territory, metric, sample and comparable observation windows before ranking markets or allocating spend."
     ];
     if (hypotheses.length) {
-      fallbackLines.push("PREDICTED CULTURAL-FIT MARKETS — CONDITIONAL TERRITORY HYPOTHESES (PROPOSED RESEARCH ONLY; NOT OBSERVED AUDIENCE ACTIVITY):", ...hypotheses);
+      fallbackLines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):", ...hypotheses);
     }
     fallbackLines.unshift(releaseLine);
     return fallbackLines.join("\n");
@@ -322,7 +330,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       " · source " + item.sources.join(", ") + ".";
   });
   const contextLines = [releaseLine];
-  if (hypotheses.length) contextLines.push("PREDICTED CULTURAL-FIT MARKETS (PROPOSED RESEARCH ONLY; NOT OBSERVED AUDIENCE ACTIVITY):", ...hypotheses);
+  if (hypotheses.length) contextLines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):", ...hypotheses);
   return contextLines.join("\n") + "\nEXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +
     (result.marketMomentum.length > 5 ? "\nAdditional observed groups are retained in the source telemetry record." : "");
 }
@@ -338,7 +346,7 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
       " · " + item.pocketName + " · observed " + item.metric + " growth " + formatMetric(item.growthRate * 100, "%")
     ).join("; ") + ".");
   } else {
-    lines.push("No territory can be ranked for demand without comparable market observations. In the absence of telemetry, provide conditional opportunity hypotheses from measured audio, language, cultural context and artist identity; never turn the global research-coverage list into a demand ranking.");
+    lines.push("No territory can be ranked for demand without comparable market observations. Offer a conditional research direction only where artist-approved language or identity context and credible local sources support it; audio alone is insufficient. Global research coverage is not a demand ranking.");
   }
   if (result.crossBorderOpportunities.length) {
     lines.push("Cross-border research: " + result.crossBorderOpportunities.map((item) =>
@@ -523,7 +531,7 @@ export function ensurePredictiveOutlookBlocks(
   const regional = (input ? rebuilt.find(block => block.label === "REGIONAL MARKET MAP") : undefined) ??
     blocks.find(block => block.label === "REGIONAL MARKET MAP") ?? {
       label: "REGIONAL MARKET MAP",
-      value: "Six broad regions are shown for research coverage only. No song-specific regional match or market performance is inferred. Collect dated, source-attributed territory observations before making market claims.",
+      value: "Broad regional and country markers are shown for research coverage only. North America, the United States and the United Kingdom are distinguished geographically; none is asserted as a track-specific cultural fit or proven audience market. Collect dated, source-attributed territory observations before making market claims.",
       provenance: "EVIDENCE-AWARE FALLBACK · broad atlas coverage only; no song-to-region claim is made",
       marketVisuals: researchCoverageVisuals(),
     };
@@ -569,7 +577,16 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   // A missing cultural match must not produce an empty atlas. These six broad
   // regions are a research-coverage layer only, never a claim about this song,
   // its audience, demand or commercial opportunity.
-  const researchCoverage: RegionalMarketVisual[] = mapReferences.length || hasObservedMarketActivity ? [] : researchCoverageVisuals();
+  const representedTerritories = new Set([
+    ...mapReferences.map(reference => reference.territory),
+    ...result.marketMomentum.map(item => item.territory),
+  ]);
+  const broadCoverage = researchCoverageVisuals();
+  // Keep the complete global research-coverage layer even when one or more
+  // cultural-fit markets are supported. A fit marker replaces only the
+  // corresponding coverage marker; it never hides unrelated world regions.
+  const researchCoverage: RegionalMarketVisual[] = broadCoverage
+    .filter(item => !representedTerritories.has(item.territory));
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -597,16 +614,17 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     })),
     ...researchCoverage,
   ];
-  const mapDisclosure = researchCoverage.length
-    ? "Six broad regions are shown for research coverage only. No song-specific regional match or market performance is inferred."
-    : hasObservedMarketActivity
-      ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
-      : "Highlighted territories are source-backed proposed research leads only. The corresponding A&R regional-test notes identify whether each fit is supported by supplied genre, language and/or artist-profile details. They are not audience locations, demand rankings or observed activity.";
+  const mapDisclosure = [
+    "The world map shows global research coverage only, not global audience reach; broad coverage markers are not asserted as a track-specific cultural fit or a proven audience market.",
+    "A cultural-fit marker appears only when a curated, linked regional source matches the genre and at least one independent supplied language or artist-identity signal; genre alone is never sufficient.",
+    "Genre-only matches remain research context and are not promoted to cultural fit.",
+    "The map separates measured territory records, source-backed cultural context and unassessed coverage; it does not imply audience activity, listener reach or market performance."
+  ].join(" ");
   return [
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: "SCHEMATIC GEOGRAPHY · observed records and proposed cultural-fit hypotheses remain visually distinct",
+      provenance: "GLOBAL RESEARCH COVERAGE · source-backed cultural-fit matches require language or artist-identity support",
       marketVisuals: visuals,
     },
     {

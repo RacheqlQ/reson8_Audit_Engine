@@ -5,6 +5,55 @@ import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEI
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("keeps global coverage visible but requires track-specific identity or language support for cultural-fit markers", () => {
+    const genreOnly = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: { fixture: false, genre: "Afrobeats" },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" } },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(genreOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(genreOnly.marketVisuals?.filter(item => item.kind === "RESEARCH_COVERAGE").map(item => item.territory))
+      .toEqual(expect.arrayContaining(["Africa", "Asia-Pacific", "Europe", "Latin America", "MENA", "North America", "United Kingdom", "United States"]));
+
+    const identityAndLanguageMatch = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: {
+        fixture: false,
+        genre: "Afrobeats",
+        artistDevelopmentContext: { nationality: "Nigerian" },
+      },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" }, language: "Nigerian Pidgin" },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(identityAndLanguageMatch.marketVisuals?.some(item =>
+      item.kind === "PREDICTED_CULTURAL_FIT" && item.territory === "West Africa" &&
+      item.sourceUrl?.startsWith("https://")
+    )).toBe(true);
+    expect(identityAndLanguageMatch.value).toMatch(/genre and at least one independent supplied language or artist-identity signal/i);
+  });
+
+  it("matches multilingual phrases with longer supplied language labels without inferring artist identity", () => {
+    const outlook = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: { fixture: false, genre: "Afrobeats", artistDevelopmentContext: { nationality: "Nigerian" } },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" }, language: "Nigerian Pidgin English" },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(outlook.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.territory === "West Africa")).toBe(true);
+    const nameOnly = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: { fixture: false, genre: "Afrobeats", artistName: "Nigerian-sounding stage name" },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" } },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(nameOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+  });
+
   it("rejects out-of-range atlas coordinates instead of fabricating a location", () => {
     expect(() => projectAtlasCoordinate(181, 0)).toThrow(RangeError);
     expect(() => projectAtlasCoordinate(0, -91)).toThrow(RangeError);
@@ -68,7 +117,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toBe(stale[1].value);
   });
 
-  it("renders six clearly labelled research-coverage regions when no track-specific cultural fit or telemetry is supported", () => {
+  it("renders eight clearly labelled global research-coverage regions when no track-specific cultural fit or telemetry is supported", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
@@ -76,10 +125,10 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     const coverage = blocks[0]?.marketVisuals ?? [];
-    expect(coverage).toHaveLength(6);
+    expect(coverage).toHaveLength(8);
     expect(coverage.every(item => item.kind === "RESEARCH_COVERAGE" && item.status === "RESEARCH_COVERAGE_ONLY")).toBe(true);
     expect(coverage.map(item => item.territory)).toEqual(expect.arrayContaining([
-      "North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
+      "North America", "United States", "United Kingdom", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
     ]));
     expect(blocks[0]?.value).toMatch(/research coverage only/i);
     expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
@@ -93,11 +142,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: [] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals).toEqual(expect.arrayContaining([
-      expect.objectContaining({ territory: "North America", kind: "PREDICTED_CULTURAL_FIT" }),
-      expect.objectContaining({ territory: "United Kingdom", kind: "PREDICTED_CULTURAL_FIT" }),
-    ]));
-    expect(blocks[0]?.value).toContain("proposed research");
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item => item.territory === "North America" && item.kind === "RESEARCH_COVERAGE")).toBe(true);
+    expect(blocks[0]?.value).toContain("research coverage only");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
@@ -109,12 +156,9 @@ describe("Page 4 A&R recommendations and regional map", () => {
       marketObservations: [],
     });
     const markers = blocks[0]?.marketVisuals ?? [];
-    expect(markers).toEqual(expect.arrayContaining([
-      expect.objectContaining({ territory: "Nigeria", kind: "PREDICTED_CULTURAL_FIT" }),
-      expect.objectContaining({ territory: "South Africa", kind: "PREDICTED_CULTURAL_FIT" }),
-      expect.objectContaining({ territory: "United Kingdom", kind: "PREDICTED_CULTURAL_FIT" }),
-    ]));
-    expect(blocks[0]?.value).toContain("proposed research");
+    expect(markers.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(markers.some(item => item.territory === "Africa" && item.kind === "RESEARCH_COVERAGE")).toBe(true);
+    expect(blocks[0]?.value).toContain("research coverage only");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
   });
 
@@ -207,12 +251,22 @@ describe("Page 4 A&R recommendations and regional map", () => {
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["Amapiano"] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals).toEqual(expect.arrayContaining([
-      expect.objectContaining({ territory: "South Africa", kind: "PREDICTED_CULTURAL_FIT", status: "PREDICTED_CULTURAL_FIT" }),
-    ]));
-    expect(blocks[0]?.value).toContain("proposed research");
+    expect(blocks[0]?.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+    expect(blocks[0]?.marketVisuals?.some(item => item.territory === "Africa" && item.kind === "RESEARCH_COVERAGE")).toBe(true);
+    expect(blocks[0]?.value).toContain("research coverage only");
     expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
-    expect(blocks[1]?.value).toContain("local listener / curator review");
+    expect(blocks[1]?.value).toContain("No territory-specific fit is supported");
+  });
+
+  it("keeps the atlas visible for Pop while distinguishing North America, the United States and the UK", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence = { ...input.evidence, fixture: false, genre: "Pop", artist: "Michael Jackson", title: "Human Nature" };
+    input.sonicDna = { ...input.sonicDna, genreContext: ["K-pop"], languages: ["English"] };
+    const blocks = buildPredictiveOutlookBlocks(input);
+    const territories = blocks[0]?.marketVisuals?.map(item => item.territory) ?? [];
+    expect(territories).toEqual(expect.arrayContaining(["North America", "United States", "United Kingdom"]));
+    expect(blocks[0]?.value).toMatch(/not asserted as a track-specific cultural fit/i);
+    expect(blocks[1]?.value).toContain("Pop");
   });
 
   it("uses reconciled Pop rather than conflicting K-pop free-form context", () => {

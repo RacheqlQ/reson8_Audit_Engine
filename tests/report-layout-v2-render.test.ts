@@ -1,7 +1,8 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
+import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizePublicPdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
+import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -58,6 +59,16 @@ describe("complete reviewer-facing SWOT content", () => {
   });
 });
 
+describe("vocal-band energy disclosure",()=>{
+ it("reports no dedicated energy measurement as not determined without substituting activity coverage",()=>{
+  const input={sonicDna:{vocalBandActivityCoveragePct:78.4,vocalArrangementAnalysis:{vocalActivityCoveragePct:78.4,vocalBandEnergyDbfs:-23.5}}} as any;
+  expect(reportV2Render.buildVocalBandEnergyDisclosure(input)).toBe("Not determined — no dedicated vocal-band energy measurement is available.");
+ });
+ it("prints a supplied finite dBFS measurement and ignores non-finite values",()=>{
+  expect(reportV2Render.buildVocalBandEnergyDisclosure({sonicDna:{vocalBandEnergyDbfs:-23.46}} as any)).toBe("-23.5 dBFS");
+  expect(reportV2Render.buildVocalBandEnergyDisclosure({sonicDna:{vocalBandEnergyDbfs:Number.NaN}} as any)).toContain("Not determined");
+ });
+});
 describe("human-vocal report confirmation provenance", () => {
   it("only labels human vocals confirmed when the persisted analysis explicitly confirms a stem-assisted result", () => {
     expect(buildVocalConfirmationLabel({
@@ -520,6 +531,20 @@ describe("Page 3 canonical arrangement evidence", () => {
 });
 
 describe("PDF text normalization regressions", () => {
+  it("keeps typography normalization separate from public-copy filtering", () => {
+    expect(normalizePdfText("DATABASE_CONNECTION_FAILED")).toBe("DATABASE_CONNECTION_FAILED");
+    expect(normalizePdfText("Gemini model request failed in Fastify.")).toBe("Gemini model request failed in Fastify.");
+  });
+
+  it("filters diagnostics at the final public PDF text boundary while preserving clean report copy", () => {
+    expect(normalizePublicPdfText("Artist recommendation: develop a stronger live set.\nDATABASE_CONNECTION_FAILED\nKeep the release plan focused."))
+      .toBe("Artist recommendation: develop a stronger live set.\nKeep the release plan focused.");
+    expect(normalizePublicPdfText("Gemini model request failed in Fastify.")).toBe("");
+    expect(normalizePublicPdfText("INVALIDATED")).toBe("");
+    expect(normalizePublicPdfText("The final chorus is clear. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
+      .toBe("The final chorus is clear. Confirm the outro by listening.");
+  });
+
   it("repairs known mojibake spacing and duplicated or mistyped report words", () => {
     expect(normalizePdfText("1.33?kHz; Nov?29 vs. Nov?30; distri distribution; Tums possible"))
       .toBe("1.33 kHz; Nov 29 vs. Nov 30; distribution; Turns possible");
@@ -1148,6 +1173,17 @@ describe("PDF copy normalization regressions", () => {
   });
 });
 
+describe("metadata-only metric disclosures", () => {
+  it("states tonal analysis was not performed when no master audio was uploaded", () => {
+    const input = structuredClone(metadataOnlyFixture) as any;
+    input.executionMode = "master";
+    input.evidence = { ...input.evidence, sourceCombination: "metadata_only", auditType: "METADATA_ONLY" };
+    input.sonicDna = { provenance: "provider_metadata", key: null, mode: null };
+    const blocks = reportV2Render.metricBlock(adaptReportV2(input), input);
+    expect(blocks.find(block => /KEY/.test(block.label))?.value).toBe("Not analysed");
+  });
+});
+
 describe("Phillo signal and cover rendering regressions", () => {
   it("keeps DSP-link-only reports free of uploaded-master measurements", () => {
     const input = structuredClone(metadataOnlyFixture) as any;
@@ -1171,7 +1207,7 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(blocks.find(block => block.label === "TEMPO")?.value).toBe("Not measured");
     expect(blocks.find(block => block.label === "SONG KEY")?.value).toBe("Not measured");
     const positioning = reportV2Render.normalizeTempoKeyCopy(
-      "The track has a 100 BPM candidate tempo and provisional F# major tonal centre (50% window agreement).",
+      "The track has a 100 BPM candidate tempo and candidate F# major tonal centre (50% window agreement).",
       input,
       adaptReportV2(input),
     );
@@ -1197,6 +1233,8 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(input.vocalAndSectionPageData.inferredSections.every((section: any) =>
       section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
     )).toBe(true);
+    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview)
+      .toMatchObject({ status: "CONFIRMED", scope: "terminal_sections" });
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toMatch(/Final Chorus (?:→|->) Outro/);
     expect(positioning).toContain("20 blocks remain unclassified");
@@ -1303,7 +1341,7 @@ describe("cross-section tempo and key consistency", () => {
       ...reportV2Render.buildPositioningLines(input),
     ].join(" ");
     expect(lines).toContain("100 BPM candidate tempo");
-    expect(lines).toContain("provisional F# major tonal centre (50% window agreement)");
+    expect(lines).toContain("candidate F# major tonal centre (50% window agreement)");
     expect(lines).not.toMatch(/Tempo and confidence metrics could not be fully determined|Tempo could not be determined definitively|Tonal center remains provisional due to low window consensus/i);
     const executive = reportV2Render.normalizeTempoKeyCopy(
       "Measured audio candidates: 100 BPM candidate tempo and possible F# major tonal centre (50% window agreement).",
@@ -1388,15 +1426,43 @@ describe("tempo candidate confidence guard", () => {
   });
 });
 
+describe("Natural Earth cultural-fit map data", () => {
+  it("contains real country outlines for the United States and United Kingdom", () => {
+    const unitedStates = WORLD_COUNTRY_OUTLINES.find(country => country.iso === "USA");
+    const unitedKingdom = WORLD_COUNTRY_OUTLINES.find(country => country.iso === "GBR");
+    expect(WORLD_COUNTRY_OUTLINES.length).toBeGreaterThan(150);
+    expect(unitedStates?.polygons.flat().length).toBeGreaterThan(10);
+    expect(unitedKingdom?.polygons.flat().length).toBeGreaterThan(10);
+  });
+});
+
 describe("v2 decision and date framing", () => {
   it("uses only the supplied release-strategy recommendation or first evidence gap", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.dspLink = "https://open.spotify.com/track/recommendation-fixture";
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
-    expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm recording identifiers");
-    input.assessment.evidenceGaps = [];
-    expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
+    expect(buildNextActionLine(input)).toContain("confirming the correct track version with the distributor");
+    expect(buildNextActionLine(input)).not.toContain("Confirm recording identifiers");
+  });
+
+  it("keeps A&R NOW recommendations plain, direct and free of internal audit language", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/plain-language-fixture";
+    input.assessment.releaseStrategy.recommendation = "The post-release catalogue reactivation depends on verified release-version mapping and reconciled provenance. Confirm the correct version with the distributor, then prepare new visual clips and a press story.";
+    const next = buildNextActionLine(input);
+    expect(next).toMatch(/Recommended next step:/);
+    expect(next).toMatch(/bring the track back to listeners|correct release version|distributor/i);
+    expect(next).not.toMatch(/verified|unverified|reconciled|provenance|dependency|evidence gap|telemetry|provisional/i);
+  });
+
+  it("rewrites internal audit jargon into plain artist-facing actions", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/plain-language-fixture";
+    input.assessment.releaseStrategy.recommendation = "Post-release catalogue reactivation depends on verified release-version mapping and reconciled provenance. Review commercial telemetry and close the evidence gap before pitching.";
+    const next = buildNextActionLine(input);
+    expect(next).not.toMatch(/verified|unverified|reconciled|provenance|dependency|evidence gap|telemetry|source-attributed|operational gate/i);
+    expect(next).toMatch(/bring the released track back to listeners|platform results|distributor/i);
   });
 
   it("rejects pre-release cover actions when a DSP link establishes post-release context", () => {
@@ -1405,7 +1471,7 @@ describe("v2 decision and date framing", () => {
     input.assessment.releaseStrategy.recommendation = "";
     input.assessment.evidenceGaps = ["Align pre-release assets and schedule the release window."];
     const next = buildNextActionLine(input);
-    expect(next).toMatch(/post-release catalogue reactivation/i);
+    expect(next).toMatch(/bring the track back to listeners/i);
     expect(next).not.toMatch(/pre-release|schedule the release window|release-day/i);
   });
 
@@ -1427,16 +1493,17 @@ describe("v2 decision and date framing", () => {
 
 
 describe("v2 analysis provenance", () => {
-  it("prints persisted analysis and decoder versions without guessing historical values", () => {
+  it("keeps implementation and decoder versions out of public report copy", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna.analysisVersion = "audit-engine-0.3.0";
     input.sonicDna.decoderVersion = "audiobox-1.1.0";
     expect(reportV2Render.buildAnalysisProvenanceLine(input))
-      .toBe("Sonic DNA analysis version: audit-engine-0.3.0; audio decoder version: audiobox-1.1.0. Historical records are not assigned a decoder version that was not persisted.");
+      .toBe("Audio analysis details are retained with this audit record.");
+    expect(reportV2Render.buildAnalysisProvenanceLine(input)).not.toMatch(/audit-engine|audiobox|decoder version/i);
     input.evidence.reportInputRecovery = "PERSISTED_AUDIT_REPLAY";
     expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("Report regenerated from persisted audit records; no new audio analysis or A&R assessment was performed.");
     input.sonicDna.decoderVersion = null;
-    expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("audio decoder version: not recorded for this historical record");
+    expect(reportV2Render.buildAnalysisProvenanceLine(input)).not.toMatch(/decoder version|audiobox|audit-engine/i);
   });
 });
 
@@ -1808,11 +1875,11 @@ describe("v2 report limitation disclosure", () => {
       "Vocal presence/absence is unknown and is not inferred.",
       "No vocal conclusion is available because the separation model did not complete.",
       "Learned audio model: disabled.",
-      "Rights clearance has not been verified.",
+      "Rights clearance remains pending.",
       "The supplied master has an unresolved identity conflict."
     ]);
     expect(lines).toEqual([
-      "Rights clearance has not been verified.",
+      "Rights clearance remains pending.",
       "The supplied master has an unresolved identity conflict."
     ]);
   });
@@ -1821,17 +1888,17 @@ describe("v2 report limitation disclosure", () => {
     const lines = reportV2Render.publicReportLimitations([
       "No valid timestamped energy series was supplied.",
       "Vocal analysis was not performed.",
-      "No verified commercial metrics were supplied."
+      "Commercial performance data was not supplied."
     ]);
     expect(lines).toEqual([
       "No valid timestamped energy series was supplied.",
-      "No verified commercial metrics were supplied."
+      "Commercial performance data was not supplied."
     ]);
   });
 });
 
 describe("v2 DSP playlist provider diagnostics", () => {
-  it("surfaces Spotify HTTP failures and exact credential variable names", () => {
+  it("reports playlist research limitations without exposing provider diagnostics", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.playlistDiscovery = {
       status: "unavailable",
@@ -1841,9 +1908,14 @@ describe("v2 DSP playlist provider diagnostics", () => {
       ]
     };
     const lines = reportV2Render.buildPlaylistProviderStatusLines(input).join(" ");
-    expect(lines).toContain("Spotify playlist search unavailable:");
-    expect(lines).toContain("HTTP 403");
-    expect(lines).toContain("Apple Music playlist search unavailable:");
+    expect(lines).toBe("A music-platform search could not be completed. No playlist target is asserted from this result.");
+    expect(lines).not.toContain("Spotify");
+    expect(lines).not.toContain("Apple Music");
+    expect(lines).not.toContain("HTTP 403");
+    expect(lines).not.toContain("developer token");
+    const rendered = reportV2Render.buildPlaylistArchetypesDisclosureLine(input);
+    expect(rendered).toContain("A music-platform search could not be completed; no playlist target is asserted from this result.");
+    expect(reportV2Render.completeCardCopy(rendered,200)).toBe(rendered);
   });
 
   it("does not claim playlist discovery ran when no provider outcome was persisted", () => {
@@ -2133,7 +2205,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     expect(swotSmart).not.toContain("T1 0:18");
     expect(swotSmart).not.toContain("Full-mix vocal-band activity was detected across 34.2% of the recording");
     expect(reportV2Render.buildVocalCadenceSummaryLine(input)).toContain("34.2%");
-    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro.");
+    expect(reportV2Render.buildMandatoryArAnswerLines(input)[1]).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus, Outro");
     const sample = await PDFDocument.load(await generateAuditReportV2(input, "sample"));
     const full = await PDFDocument.load(await generateAuditReportV2(input, "full"));
     expect(sample.getPageCount()).toBe(6);
@@ -2189,7 +2261,7 @@ describe("Page 3 vocal arrangement snapshot integration", () => {
     ];
     input.vocalAndSectionPageData = {};
     const arrangementLine = reportV2Render.buildMandatoryArAnswerLines(input)[1];
-    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus.");
+    expect(arrangementLine).toContain("Normalized macro arrangement: Intro, Verse 1, Chorus 1, Final Chorus");
     expect(arrangementLine).not.toContain("block remains unclassified.");
     const vocalLine = reportV2Render.buildVocalCadenceSummaryLine(input);
     expect(vocalLine).toContain("Vocal-range activity detected across 34.0%");
@@ -2320,7 +2392,8 @@ describe("v2 cover key and playback presentation", () => {
     const unavailable = structuredClone(metadataOnlyFixture) as any;
     const unavailableData = adaptReportV2(unavailable);
     const metadataOnlyInput = { ...unavailable, tonalResolution: undefined };
-    expect(buildCoverKeyLabel(metadataOnlyInput, unavailableData)).toBe("Unavailable");
+    expect(buildCoverKeyLabel(metadataOnlyInput, unavailableData)).toBe("Not analysed");
+    expect(metricBlock(unavailableData, metadataOnlyInput).find(block => /KEY/.test(block.label))?.value).toBe("Not analysed");
   });
 
 
@@ -2351,6 +2424,23 @@ describe("v2 report structure and release framing regressions", () => {
     expect(plan).toMatch(/do not report campaign outcomes before approval/i);
     expect(plan).not.toMatch(/performance review|compare.*baseline/i);
     expect(plan).not.toMatch(/not supplied/i);
+  });
+
+  it("requires field-level release-date reconciliation even when a catalogue record is recognized", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const pending = reportV2Render.buildReleaseDateStatus(input);
+    expect(pending.verdict).toBe("UNVERIFIED");
+    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("Release date pending");
+    input.evidence.reconciliation = {
+      ...(input.evidence.reconciliation ?? {}),
+      reconciledFields: ["releaseDate"],
+    };
+    const determined = reportV2Render.buildReleaseDateStatus(input);
+    expect(determined.verdict).toBe("DETERMINED");
+    expect(determined.context).toBe("POST-RELEASE");
+    expect(determined.source).toContain("Apple Music");
+    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
+    expect(reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.status).toBe("Conflict");
   });
 
   it("marks a source-attributed valid release date as determined and post-release", () => {
@@ -3828,6 +3918,8 @@ it("retains the Phillo human-reviewed ending when earlier role labels remain neu
   expect(ending.map(section => [section.startSeconds, section.endSeconds])).toEqual([[159.289, 179.397], [179.397, 192.037]]);
   expect(model.transitions.transitions.some(transition => transition.fromLabel === "Final Chorus" && transition.toLabel === "Outro")).toBe(true);
   expect(reportV2Render.buildArrangementGuidanceSummary(philloAuditInput)).toMatch(/Final Chorus → Outro/);
+  expect(reportV2Render.buildTransitionEnergyContinuityLine(philloAuditInput)).toMatch(/Measured transition energy continuity:/);
+  expect(reportV2Render.buildTransitionEnergyContinuityLine(philloAuditInput)).toMatch(/End-of-track energy carry-through:/);
 });
 
 it("applies the listening review to the exact Phillo fixture audit ID used by PDF generation", () => {
@@ -3865,7 +3957,7 @@ it("propagates the reviewed Phillo ending into Page 4 and Page 7 arrangement cop
   };
   const page4 = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
   const page7 = reportV2Render.buildArrangementGuidanceSummary(input);
-  expect(page4).toMatch(/Final Chorus, Outro/);
+  expect(page4).toMatch(/Final Chorus (?:→|->) Outro/);
   expect(page4).not.toContain("Verse 3");
   expect(page7).toContain("Final Chorus");
   expect(page7).toContain("Outro");
@@ -3912,7 +4004,7 @@ it("does not apply the Phillo listening override to a same-ID fixture with a dif
 
 it("keeps Phillo positioning strategic, evidence-bounded and deliverable-led", () => {
   const lines = reportV2Render.buildMandatoryArAnswerLines(philloAuditInput).join(" ");
-  expect(lines).toMatch(/track-level discovery hypothesis/i);
+  expect(lines).toMatch(/starting point for track discovery/i);
   expect(lines).toMatch(/Audience hypotheses, not analytics/i);
   expect(lines).toMatch(/West and Southern African/i);
   expect(lines).toMatch(/global Afro-fusion/i);

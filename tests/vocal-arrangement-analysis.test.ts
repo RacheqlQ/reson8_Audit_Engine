@@ -438,7 +438,7 @@ describe("in-process vocal and arrangement signal analysis", () => {
   });
 
 
-  it("prints per-window cue diagnostics for vocal and adversarial fixtures without changing classifier decisions", () => {
+  it("prints bounded per-window cue diagnostics for vocal and adversarial fixtures without changing classifier decisions", () => {
     const sampleRate = 16_000, seconds = 4;
     const backing = chordBed(seconds, sampleRate);
     const cleanVoice = formantVibratoTone(220, seconds, sampleRate);
@@ -480,7 +480,13 @@ describe("in-process vocal and arrangement signal analysis", () => {
         windows: rows.length, vocalPresencePct: result.vocalPresencePct,
         intervals: result.vocalActivityIntervals.length, analysisReason: result.analysisReason
       }));
-      console.table(rows);
+      const sampleStride = Math.max(1, Math.ceil(rows.length / 24));
+      const sampleRows = rows.filter((_, index) => index % sampleStride === 0).slice(0, 24);
+      console.table(sampleRows);
+      console.info("[VOCAL-CUE-DIAGNOSTIC-SUMMARY]", fixture.name, JSON.stringify({
+        totalWindows: rows.length, printedWindows: sampleRows.length,
+        omittedWindows: rows.length - sampleRows.length,
+      }));
     }
   }, 60_000);
 
