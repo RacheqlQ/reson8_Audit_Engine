@@ -19,14 +19,16 @@ const hasHttpUrl = (value: unknown): boolean =>
     ? /^https?:\/\//i.test(value.trim())
     : Array.isArray(value) && value.some(item => typeof item === "string" && /^https?:\/\//i.test(item.trim()));
 
-/** A source-attributed date is not established until the reconciliation ledger
- * explicitly includes releaseDate and contains no release-date conflict. */
+/** A source-attributed, valid DSP/distributor date is usable as release context.
+ * DSP availability dates can legitimately differ by territory or ingestion delay.
+ * Those differences are retained as platform-specific context, not identity conflicts.
+ */
 export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): boolean {
   const evidence = record(evidenceValue);
   const identity = record(evidence.identity);
   const date = text(evidence.releaseDate) ?? text(identity.releaseDate);
   if (!date) return false;
-  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  const match = date.match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:$|T)/);
   if (!match) return false;
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const parsed = new Date(Date.UTC(year, month - 1, day));
@@ -36,18 +38,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const source = typeof provenance === "string"
     ? text(provenance)
     : text(record(provenance).source) ?? text(record(provenance).provider);
-  if (!source || /^(?:unknown|unavailable|unverified|not[_ -]?supplied)$/i.test(source)) return false;
-
-  const reconciliation = record(evidence.reconciliation);
-  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
-  if (!reconciledFields.includes("releaseDate")) return false;
-  const conflicts = [
-    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
-    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
-  ];
-  return !conflicts.some(item =>
-    text(record(item).field)?.replace(/[^a-z]/gi, "").toLowerCase() === "releasedate"
-  );
+  return Boolean(source && !/^(?:unknown|unavailable|unverified|not[_ -]?supplied)$/i.test(source));
 }
 
 export function resolveMarketingLifecycle(input: {
@@ -125,9 +116,9 @@ export function resolveMarketingLifecycle(input: {
   if (isrcMatched) {
     nextGate = "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently.";
   } else if (historicalReleaseDateReconciled && !dspLinkSupplied) {
-    nextGate = "A source-attributed historical release date was reconciled before this report; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
+    nextGate = "A source-reported historical release date is available; use the post-release strategy branch while confirming live DSP availability and the exact recording version.";
   } else {
-    nextGate = "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.";
+    nextGate = "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Retain platform-specific release and availability dates; normal DSP delivery or ingestion differences do not imply a different recording.";
   }
 
   return {
