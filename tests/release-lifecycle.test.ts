@@ -50,6 +50,24 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.nextGate).toMatch(/source-attributed historical release date/i);
   });
 
+  it("does not treat a recognized catalogue date as reconciled when release-date differences remain open", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "2025-08-24",
+        fieldProvenance: { releaseDate: "apple_music" },
+        catalogSources: [{ platform: "apple_music", status: "recognized" }],
+        catalogMetadata: { releaseDate: "2025-08-24T12:00:00Z" },
+        reconciliation: {
+          releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
+        },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.dspLinkSupplied).toBe(false);
+  });
+
   it("does not infer a released lifecycle from an unverified historical date", () => {
     const result = resolveMarketingLifecycle({
       evidence: { releaseDate: "2025-08-24" },
