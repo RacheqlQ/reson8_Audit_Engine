@@ -424,7 +424,7 @@ export function analyzeEnergyFirstArrangement(
   const merged = [boundaries[0]!];
   for (let index = 1; index < boundaries.length; index++) {
     const previous = merged[merged.length - 1]!;
-    if (boundaries[index]! - previous < MIN_SECTION_SECONDS) {
+    if (boundaries[index]! - previous < minimumSectionSeconds) {
       if (index === boundaries.length - 1 && merged.length > 1) merged[merged.length - 1] = duration;
       continue;
     }
