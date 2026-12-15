@@ -217,11 +217,12 @@ describe("Phase 5 market placement strategy", () => {
       catalogPresenceTier: "MULTI_PLATFORM",
     });
     expect(plan.isrcCoverage.boundaryNote).toMatch(/not streams, listeners or commercial demand/i);
-    expect(plan.commercialStrategy).toMatchObject({
-      marketVerdict: "PROPOSED", releaseDateVerdict: "DETERMINED", releaseLifecycle: "POST_RELEASE",
-      primaryLane: expect.objectContaining({ label: "Afrobeats", verdict: "PROPOSED" }),
-      adjacentLanes: expect.arrayContaining([expect.objectContaining({ label: "Afro-fusion" })]),
-    });
+    expect(plan.commercialStrategy.marketVerdict).toBe("PROPOSED");
+    expect(plan.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
+    expect(plan.commercialStrategy.releaseLifecycle).toBe("POST_RELEASE");
+    expect(plan.commercialStrategy.primaryLane.label).toBe("Afrobeats");
+    expect(plan.commercialStrategy.primaryLane.verdict).toBe("PROPOSED");
+    expect(plan.commercialStrategy.adjacentLanes.map(lane => lane.label)).toContain("Afro-fusion");
     expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(false);
     expect(plan.commercialStrategy.kpis.some((kpi) => /streams|listeners/i.test(kpi.metric) && kpi.status === "awaiting_telemetry")).toBe(true);
     expect(JSON.stringify(plan.commercialStrategy)).not.toMatch(/streamCount|monthlyListeners|conversionRate/i);
