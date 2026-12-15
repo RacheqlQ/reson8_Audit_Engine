@@ -69,6 +69,8 @@ function readLocalEntries() {
         status: STATUS_KEY[e.status] ? e.status : "in-progress",
         kind: "audit",
         local: true,
+        accountOwned: e.accountOwned === true,
+        sourceType: typeof e.sourceType === "string" ? e.sourceType : null,
       }));
   } catch { return []; }
 }
