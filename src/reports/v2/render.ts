@@ -2128,9 +2128,20 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     arr(source.inferredSections)
    ].find(candidate=>candidate.length>0)??[];
    const measuredSections=measuredSource.map(value=>rec(value));
+   // A terminal listening review supersedes detector intervals from its
+   // reviewed onset onward. Exclude only those overlapping terminal intervals;
+   // earlier abstentions remain visible as unresolved evidence.
+   const review=rec(source.humanArrangementReview);
+   const reviewedSections=arr(review.sections).map(value=>rec(value)).filter(section=>
+    finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
+   );
+   const reviewedTerminalStart=review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.scope==="terminal_sections"&&reviewedSections.length
+    ?Math.min(...reviewedSections.map(section=>Number(section.startSeconds))):null;
 
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
+    const start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
+    if(reviewedTerminalStart!==null&&Number.isFinite(start)&&Number.isFinite(end)&&start>=reviewedTerminalStart-0.75)return false;
     // Human review is a scoped editorial overlay. It confirms only the
      // supplied terminal roles; it does not retroactively classify or erase
      // detector abstentions. Preserve every measured unclassified interval.
