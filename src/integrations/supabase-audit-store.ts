@@ -109,6 +109,36 @@ export interface SupabaseAuditStore {
   diagnoseAuditReportAccess(jobId: string, tier: "sample" | "full", token: string | undefined): Promise<{ reason: string | null; normalized: { suppliedLength: number; whitespaceRemoved: number; nonHexRemoved: number } | null }>;
 }
 
+export function mergeDuplicateSourceContext(input: {
+  sourceType: string;
+  catalogUrl: string | null;
+  catalogMetadata: Record<string, unknown>;
+  requestedLinks: string[];
+}): {
+  sourceType: string;
+  catalogUrl: string | null;
+  catalogMetadata: Record<string, unknown>;
+  changed: boolean;
+} {
+  const storedLinks = Array.isArray(input.catalogMetadata.submittedLinks)
+    ? input.catalogMetadata.submittedLinks.filter((value): value is string => typeof value === "string")
+    : input.catalogUrl ? [input.catalogUrl] : [];
+  const mergedLinks = [...new Set([...storedLinks, ...input.requestedLinks])];
+  const storedSet = new Set(storedLinks);
+  const mergedSet = new Set(mergedLinks);
+  const sameLinks = storedSet.size === mergedSet.size && [...storedSet].every((link) => mergedSet.has(link));
+  const sourceType = mergedLinks.length ? "combined" : input.sourceType;
+  const changed = sourceType !== input.sourceType || !sameLinks;
+  return {
+    sourceType,
+    catalogUrl: mergedLinks[0] ?? input.catalogUrl,
+    catalogMetadata: mergedLinks.length
+      ? { ...input.catalogMetadata, submittedLinks: mergedLinks }
+      : input.catalogMetadata,
+    changed,
+  };
+}
+
 export function createSupabaseAuditStore(
   url = process.env.SUPABASE_URL,
   secretKey = process.env.SUPABASE_SECRET_KEY,
