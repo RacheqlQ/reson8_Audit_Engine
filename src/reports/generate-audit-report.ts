@@ -790,6 +790,7 @@ function sections(i:AuditReportInput):Section[]{
   }
  } else if (s) {
   sonicDnaBody.push("Provider-supplied sonic context is catalogue metadata and is not substituted for measurements from an uploaded master.");
+  sonicDnaBody.push("Tonal analysis: Not analysed because no uploaded master was supplied.");
   const providerMoodTags=Array.isArray(s.moodTags)?s.moodTags.map(text).filter(Boolean):[];
   if(providerMoodTags.length&&s.provenance==="tidal_catalog_metadata")sonicDnaBody.push("Provider-supplied catalogue mood descriptors: "+providerMoodTags.join(", ")+" [Source: TIDAL].");
  } else if (hasMasterAudio) {
