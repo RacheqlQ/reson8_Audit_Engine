@@ -19,6 +19,28 @@ afterEach(() => {
 });
 
 describe("persisted human listening review report regeneration", () => {
+  it("loads only explicitly opted-in decisions into an aggregate calibration profile", async () => {
+    process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
+    const events = [
+      { payload: { review: { contributeToEngineLearning: true, decisions: Array.from({ length: 30 }, () => ({ category: "vocal", decision: "confirm" })) } } },
+      { payload: { review: { contributeToEngineLearning: false, decisions: [{ category: "vocal", decision: "correct" }] } } },
+      { payload: { review: { decisions: [{ category: "vocal", decision: "reject" }] } } },
+    ];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("/rest/v1/audit_events")) {
+        return new Response(JSON.stringify(events), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected Supabase request: " + url.pathname);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const profile = await createSupabaseAuditStore().loadListeningCalibrationProfile();
+    expect(profile.consentedReviewCount).toBe(1);
+    expect(profile.categories.vocal).toMatchObject({ observations: 30, confirmations: 30, corrections: 0, rejections: 0, eligible: true });
+    expect(JSON.stringify(profile)).not.toMatch(/job|artist|note|timestamp|label/i);
+  });
+
   it("stores a separate review event and creates new Sample and Full report versions from the reviewed input", async () => {
     process.env.SUPABASE_URL = "https://reson8-test.supabase.co";
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key";
