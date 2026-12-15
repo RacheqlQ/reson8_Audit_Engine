@@ -160,7 +160,9 @@ describe("public report language", () => {
       "DATABASE_CONNECTION_FAILED",
     ];
     for (const line of unsafe) expect(sanitizePublicReportLine(line)).toBe("");
-  });\n\n  it("removes credentials, database details, and implementation dependencies from public report lines", () => {
+  });
+
+  it("removes credentials, database details, and implementation dependencies from public report lines", () => {
     const unsafe = [
       "Database host: db.internal.example; schema: public.",
       "Supabase request failed: https://project.supabase.co/rest/v1/audits",
