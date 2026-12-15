@@ -618,7 +618,7 @@ function applyContextBoundAandRFallback<T extends Record<string, any>>(
   }
   result.releaseStrategy = {
     ...(result.releaseStrategy ?? {}),
-    recommendation: "Build the release plan around the confirmed recording identity and release lifecycle. This audit does not include a supplied artist-development brief, verified rights clearance, delivery approval, audience baseline or campaign resources. Resolve outstanding identity and release-date differences first; then use the artist's stated goals, approved repertoire and cleared assets to shape a specific platform pitch, press kit and rollout.",
+    recommendation: "Build the release plan only after the recording identity and release lifecycle are established from authoritative records. This audit does not include a supplied artist-development brief, verified rights clearance, delivery approval, audience baseline or campaign resources. Resolve outstanding identity and release-date differences first; then use the artist's stated goals, approved repertoire and cleared assets to shape a specific platform pitch, press kit and rollout.",
     priorities: [
       "Resolve any title, artist, ISRC or release-edition differences against authoritative source records before external pitching.",
       "Confirm master and composition rights, contributor credits, delivery specifications, release status and asset approvals with the responsible parties.",
