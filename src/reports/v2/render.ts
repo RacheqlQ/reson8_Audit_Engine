@@ -2049,17 +2049,16 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
  if(!outcomes.length) {
   return ["Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."];
  }
- return outcomes.flatMap(outcome=>{
-  const provider=outcome.provider==="spotify"?"Spotify":outcome.provider==="apple_music"?"Apple Music":str(outcome.provider,"DSP provider");
+ const unavailable=outcomes.some(outcome=>{
   const status=str(outcome.status,"unavailable").toLowerCase();
-  // Report only the research outcome, never provider diagnostics or internal
-  // failure labels. A partial/error outcome is not evidence of a playlist match.
-  if(["no_matches","no_match","empty"].includes(status))return [];
-  if(!["success","succeeded","complete","completed","available"].includes(status)){
-   return [provider+" playlist research could not be completed. No playlist target is asserted from this result."];
-  }
-  return [];
+  // A successful no-match response is a completed search, not a provider failure.
+  return !["no_matches","no_match","empty","success","succeeded","complete","completed","available"].includes(status);
  });
+ // Provider names and diagnostics are operational details, not report content.
+ // Collapse multiple unavailable providers into one neutral disclosure.
+ return unavailable
+  ?["A music-platform search could not be completed. No playlist target is asserted from this result."]
+  :[];
 }
 
 export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
