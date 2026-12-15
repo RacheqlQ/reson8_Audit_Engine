@@ -299,7 +299,9 @@ describe("Phillo evidence guardrails", () => {
     expect(narrative).not.toContain("Catalog popularity");
     expect(narrative).not.toContain("historical interest");
     expect(narrative).not.toContain("ISRC field shows a reconciliation conflict");
-    expect(narrative).toContain("The title conflicts across source records");
+    expect(narrative).not.toContain("Human Nature");
+    expect(narrative).not.toContain("Speechless");
+    expect(narrative).toContain("unresolved source differences in its recording title");
     expect(narrative).toContain("Release date differs across the source records");
     expect(narrative).not.toContain("well-balanced mix suitable for professional mastering");
     expect(result.productionArrangementGuidance).not.toContain("mask higher register instrumentation");
