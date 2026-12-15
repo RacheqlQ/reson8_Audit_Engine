@@ -155,6 +155,28 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(blocks[0]?.marketVisuals?.find(item => /Nigeria/i.test(item.territory))?.basis?.some(item => /language \+ artist identity supplied: yoruba/i.test(item))).toBe(true);
   });
 
+  it("recognizes language and artist identity supplied through explicit profile fields", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: {
+        ...(fullAudioFixture as any).evidence,
+        fixture: false,
+        genre: "",
+        language: "Yoruba",
+        artistProfile: { country: "Nigeria", identity: "Nigerian" },
+      },
+      sonicDna: {
+        ...(fullAudioFixture as any).sonicDna,
+        genreContext: [], genre: "", primaryGenre: "", genreTags: [], subgenres: [],
+        languages: [], lyricLanguage: "",
+      },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals?.some(item => /West Africa|Nigeria/i.test(item.territory))).toBe(true);
+    expect(blocks[0]?.marketVisuals?.some(item => item.basis?.some(basis => /language \+ artist identity supplied: yoruba/i.test(basis)))).toBe(true);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — West Africa \/ Contemporary Afrobeats: Match basis: language \+ artist identity supplied: yoruba/i);
+  });
+
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
