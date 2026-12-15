@@ -3864,6 +3864,8 @@ it("retains the Phillo human-reviewed ending when earlier role labels remain neu
   expect(ending.map(section => [section.startSeconds, section.endSeconds])).toEqual([[159.289, 179.397], [179.397, 192.037]]);
   expect(model.transitions.transitions.some(transition => transition.fromLabel === "Final Chorus" && transition.toLabel === "Outro")).toBe(true);
   expect(reportV2Render.buildArrangementGuidanceSummary(philloAuditInput)).toMatch(/Final Chorus → Outro/);
+  expect(reportV2Render.buildTransitionEnergyContinuityLine(philloAuditInput)).toMatch(/Measured transition energy continuity:/);
+  expect(reportV2Render.buildTransitionEnergyContinuityLine(philloAuditInput)).toMatch(/End-of-track energy carry-through:/);
 });
 
 it("applies the listening review to the exact Phillo fixture audit ID used by PDF generation", () => {
