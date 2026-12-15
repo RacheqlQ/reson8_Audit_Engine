@@ -397,8 +397,8 @@ export function analyzeEnergyFirstArrangement(
   }
 
   // A confirmed eight-bar grid can nominate a boundary, but cannot create one
-  // without measured evidence from this master. Similar adjacent phrase passes
-  // are retained as one extended section (for example, a doubled final chorus).
+  // without measured evidence from this master. Whole-phrase similarity is not
+  // a boundary veto because distinct sections can share their accompaniment.
   if (hasConfirmedTempo && eightBarPhraseSeconds >= minimumSectionSeconds) {
     const gridThreshold = Math.max(novMedian + 1.2 * novMad, threshold * 0.58);
     const offset = Number.isFinite(downbeatOffsetSeconds) ? downbeatOffsetSeconds : 0;
