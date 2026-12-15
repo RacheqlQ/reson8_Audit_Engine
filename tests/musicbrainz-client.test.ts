@@ -102,6 +102,32 @@ describe("MusicBrainz ISRC catalogue client", () => {
     });
   });
 
+  it("retains only unanimous title and artist metadata across duplicate ISRC recordings", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      recordings: [
+        { id: "recording-a", title: "Shared Track", "artist-credit": [{ name: "Shared Artist" }], releases: [] },
+        { id: "recording-b", title: "Shared Track", "artist-credit": [{ name: "Shared Artist" }], releases: [] },
+      ],
+    }), { status: 200, headers: { "content-type": "application/json" } })));
+
+    const result = await collectIsrcCatalogMetadata("GBAYE1212345");
+
+    expect(result.metadata[0]).toMatchObject({
+      platform: "musicbrainz",
+      evidenceStatus: "recognized",
+      title: "Shared Track",
+      artist: "Shared Artist",
+      catalogId: null,
+      album: null,
+      releaseDate: null,
+    });
+    expect(result.metadata[0].raw).toMatchObject({
+      unanimousFields: { title: true, artist: true },
+      releaseSelection: "not_selected_ambiguous_or_unavailable",
+    });
+    expect(result.outcomes.find((outcome) => outcome.provider === "musicbrainz")?.reason).toContain("Recording ID and release edition remain unresolved");
+  });
+
   it("keeps a valid recording match when the optional release-label lookup is unavailable", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const requestedUrl = new URL(String(input));
