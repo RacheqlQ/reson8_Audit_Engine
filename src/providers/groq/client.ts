@@ -96,6 +96,23 @@ const AssessmentSchema = NarrativeSchema.extend(PositioningSchema.shape).extend(
   .extend({ generationProvenance: GenerationProvenanceSchema });
 export type ArAssessment = z.infer<typeof AssessmentSchema>;
 
+function removeDuplicateNarrativeItems(assessment: ArAssessment): ArAssessment {
+  const uniqueItems = (items: string[]) => {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      const key = item.normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+  return {
+    ...assessment,
+    strengths: uniqueItems(assessment.strengths),
+    risks: uniqueItems(assessment.risks),
+  };
+}
+
 export interface ProviderAttemptDiagnostic {
   provider: "groq" | "gemini" | "ollama";
   model: string;
@@ -1999,7 +2016,7 @@ export class GroqClient implements GroqAssessmentClient {
     // schema: validate the sanitized result and restore only the specific
     // fields the sanitizer broke from the already-validated pre-sanitized
     // object. Report-layer rendering keeps the unchanged sanitizer semantics.
-    const validated = combined.data;
+    const validated = removeDuplicateNarrativeItems(combined.data);
     const sanitized = sanitizeAssessmentForEvidence(validated, dna as Record<string, unknown> | null, input.evidence);
     const afterSanitize = AssessmentSchema.safeParse(sanitized);
     if (afterSanitize.success) return afterSanitize.data;
