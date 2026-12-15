@@ -173,6 +173,13 @@ describe("separate audit history page", () => {
     expect(reauthentication).not.toContain("preserveStart: true");
   });
 
+  it("lets Supabase refresh-token policy govern session lifetime and keeps device sign-out local", async () => {
+    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    expect(auth).not.toContain("SESSION_MAX_AGE_MS");
+    expect(auth).not.toContain("session_started_at)+SESSION_MAX_AGE_MS");
+    expect(auth).toContain('authRequest("logout?scope=local"');
+  });
+
   it("keeps remembered-account recovery available without requiring a second password prompt in Audit History", async () => {
     const [auth, history] = await Promise.all([
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
