@@ -188,7 +188,7 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- const failedPlaylistSearchNotices=normalizedUnsafeText.split("A music-platform search could not be completed.").length-1;
+ const failedPlaylistSearchNotices=(normalizedUnsafeText.match(/(?:Spotify|Apple Music) playlist research could not be completed\./g)||[]).length;
  if(failedPlaylistSearchNotices<2){
   throw new Error("Generated fixture PDF must disclose both attempted playlist-provider failures without exposing provider diagnostics.");
  }
