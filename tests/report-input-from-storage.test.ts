@@ -101,11 +101,11 @@ describe("stored audit report input recovery", () => {
           fields: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992" },
         } },
         { event_type: "evidence_reconciliation", status: "partial", payload: {
-          identity: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992", fieldProvenance: { artist: "tidal", title: "tidal", isrc: "musicbrainz" }, sourceProviders: ["tidal", "musicbrainz"] },
+          identity: { artist: "Michael Jackson", title: "Human Nature", isrc: "USSM19902992", genres: ["Pop"], fieldProvenance: { artist: "tidal", title: "tidal", isrc: "musicbrainz", genre: "apple_music" }, sourceProviders: ["tidal", "musicbrainz", "apple_music"] },
           reconciledFields: ["artist", "title", "isrc"],
           reconciledRecordingFields: ["artist", "title", "isrc"],
           releaseContextFields: [],
-          conflicts: [],
+          conflicts: [{ field: "title", values: ["Human Nature", "Speechless"] }],
           releaseContextDifferences: [],
           isrcMetadataSources: [{
             platform: "musicbrainz", status: "partial", catalogId: "candidate-1",
@@ -124,6 +124,8 @@ describe("stored audit report input recovery", () => {
     });
 
     expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: "tidal" });
+    expect(input?.evidence.genre).toBeNull();
+    expect(input?.evidence.genres).toEqual([]);
     expect(input?.evidence.catalogSources).toEqual(expect.arrayContaining([
       expect.objectContaining({ platform: "tidal", status: "recognized" }),
       expect.objectContaining({ platform: "musicbrainz", status: "partial", lookupType: "isrc_metadata" }),
