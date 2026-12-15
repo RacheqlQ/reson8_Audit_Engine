@@ -2,13 +2,10 @@ const SESSION_KEY = "reson8.account.session.v1";
 const ACCOUNT_EMAIL_KEY = "reson8.account.email.v1";
 function rememberAccountEmail(email){const value=String(email||"").trim().toLowerCase();if(!value)return;try{localStorage.setItem(ACCOUNT_EMAIL_KEY,value);}catch{}}
 function rememberedAccountEmail(){try{return localStorage.getItem(ACCOUNT_EMAIL_KEY)||"";}catch{return "";}}
-const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 let projectConfigPromise;
 let refreshPromise;
-let sessionExpiryTimer;
 function readSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{return null;}}
-function scheduleSessionExpiry(startedAt){clearTimeout(sessionExpiryTimer);sessionExpiryTimer=setTimeout(()=>{const current=readSession();if(Number(current?.session_started_at)===startedAt){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));}},Math.max(0,startedAt+SESSION_MAX_AGE_MS-Date.now()));}
-function writeSession(session,{preserveStart=false}={}){try{if(session?.access_token&&session?.refresh_token){rememberAccountEmail(session.user?.email||session.email);const existing=preserveStart?readSession():null;const startedAt=Number(existing?.session_started_at)||Date.now();localStorage.setItem(SESSION_KEY,JSON.stringify({...session,session_started_at:startedAt,expires_at:Date.now()+Number(session.expires_in||3600)*1000}));scheduleSessionExpiry(startedAt);}else{clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;localStorage.removeItem(SESSION_KEY);}}catch{}}
+function writeSession(session,{preserveStart=false}={}){try{if(session?.access_token&&session?.refresh_token){rememberAccountEmail(session.user?.email||session.email);const existing=preserveStart?readSession():null;const startedAt=Number(existing?.session_started_at)||Date.now();localStorage.setItem(SESSION_KEY,JSON.stringify({...session,session_started_at:startedAt,expires_at:Date.now()+Number(session.expires_in||3600)*1000}));}else{localStorage.removeItem(SESSION_KEY);}}catch{}}
 async function projectConfig(){if(!projectConfigPromise)projectConfigPromise=fetch("/v1/auth/config",{cache:"no-store"}).then(async r=>{const p=await r.json();if(!r.ok)throw new Error(p.message||"Account access is not configured.");return p;});return projectConfigPromise;}
 function authErrorMessage(payload){
  const code=payload?.code||payload?.error_code||payload?.error;
@@ -25,9 +22,6 @@ export function persistAccountSession(session){writeSession(session);announce(se
 export async function getAccountAccessToken(){
  const session=readSession();if(!session?.access_token)return null;
  rememberAccountEmail(session.user?.email||session.email);
- if(!Number(session.session_started_at)){session.session_started_at=Date.now();writeSession(session,{preserveStart:true});}
- scheduleSessionExpiry(Number(session.session_started_at));
- if(Date.now()-Number(session.session_started_at)>=SESSION_MAX_AGE_MS){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return null;}
  if(Number(session.expires_at||0)>Date.now()+60000)return session.access_token;
  if(!refreshPromise)refreshPromise=(async()=>{try{const refreshed=await authRequest("token?grant_type=refresh_token",{refresh_token:session.refresh_token});writeSession(refreshed,{preserveStart:true});return refreshed.access_token||null;}catch{writeSession(null);announce(null);return null;}})();
  try{return await refreshPromise;}finally{refreshPromise=null;}
@@ -35,10 +29,8 @@ export async function getAccountAccessToken(){
 window.addEventListener("storage",event=>{
  if(event.key!==SESSION_KEY)return;
  const session=readSession();
- if(!session?.access_token){clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return;}
- const startedAt=Number(session.session_started_at);
- if(!startedAt||Date.now()-startedAt>=SESSION_MAX_AGE_MS){writeSession(null);announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return;}
- scheduleSessionExpiry(startedAt);
+ if(!session?.access_token){announce(null);window.dispatchEvent(new CustomEvent("reson8:sessionexpired"));return;}
+ announce(session);
 });
 document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState!=="visible")return;
@@ -81,7 +73,7 @@ export async function signOutAccount(){
  rememberAccountEmail(currentSession?.user?.email||currentSession?.email);
  writeSession(null);
  announce(null);
- if(token)void authRequest("logout",{},token).catch(()=>{});
+ if(token)void authRequest("logout?scope=local",{},token).catch(()=>{});
 }
 
 export function initIntakeAccountControls(){
