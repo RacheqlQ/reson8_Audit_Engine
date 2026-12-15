@@ -2,6 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
+import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
@@ -17,6 +18,26 @@ const testSectionEvidence = {
 const testTransitionEvidence = {
   ruleFired: "TEST_TRANSITION_RULE", evidenceRef: "test:transition", confidence: 0.7, status: "PROVISIONAL",
 };
+describe("reviewer-facing SWOT page geometry", () => {
+  it("keeps four distinct SWOT cards above a separate full-width chart with clear gutters", () => {
+    const layout = calculateSwotPageLayout([108, 116, 96, 104], 175);
+    expect(layout.cards).toHaveLength(4);
+    expect(layout.cards[0].x).not.toBe(layout.cards[1].x);
+    expect(layout.cards[0].y).toBe(layout.cards[1].y);
+    expect(layout.cards[2].y).toBe(layout.cards[3].y);
+    expect(layout.cards[2].y + layout.cards[2].height).toBeLessThan(layout.cards[0].y - layout.cards[0].height);
+    expect(layout.chart.width).toBeGreaterThan(layout.cards[0].width);
+    expect(layout.chart.y + layout.chart.height).toBeLessThan(layout.cards[2].y);
+    expect(layout.fits).toBe(true);
+  });
+
+  it("fails the layout contract instead of allowing long SWOT copy to collide with the chart or footer", () => {
+    const layout = calculateSwotPageLayout([240, 240, 240, 240], 175);
+    expect(layout.fits).toBe(false);
+    expect(layout.chart.y).toBeLessThan(76);
+  });
+});
+
 describe("human-vocal report confirmation provenance", () => {
   it("only labels human vocals confirmed when the persisted analysis explicitly confirms a stem-assisted result", () => {
     expect(buildVocalConfirmationLabel({
