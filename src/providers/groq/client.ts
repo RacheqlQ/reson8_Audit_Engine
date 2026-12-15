@@ -853,9 +853,9 @@ function compactProviderPromptForBudget(
   return { before, after, minima, deepCompactionPasses };
 }
 
-function compactPromptValue(value: unknown, depth = 0): unknown {
+function compactPromptValue(value: unknown, depth = 0, fieldName = ""): unknown {
   if (value === null || typeof value !== "object") {
-    return typeof value === "string" && value.length > 200 ? value.slice(0, 200) + " [truncated]" : value;
+    return typeof value === "string" && value.length > 200 && !/^(?:sourceUrl|url|canonicalUrl|retrievedAt|publishedAt|releaseDate)$/i.test(fieldName) ? value.slice(0, 200) + " [truncated]" : value;
   }
   const sample = (items: unknown[], limit: number): unknown[] => {
     if (items.length <= limit) return items;
@@ -868,7 +868,7 @@ function compactPromptValue(value: unknown, depth = 0): unknown {
     return Object.fromEntries(Object.entries(value as Record<string, unknown>).slice(0, 10)
       .filter(([, item]) => item === null || typeof item !== "object"));
   }
-  if (Array.isArray(value)) return sample(value, 4).map((item) => compactPromptValue(item, depth + 1));
+  if (Array.isArray(value)) return sample(value, 4).map((item) => compactPromptValue(item, depth + 1, fieldName));
   const entries = Object.entries(value as Record<string, unknown>);
   const scalarEntries = entries.filter(([, item]) => item === null || typeof item !== "object");
   const nestedEntries = entries.filter(([, item]) => item !== null && typeof item === "object");
@@ -876,7 +876,7 @@ function compactPromptValue(value: unknown, depth = 0): unknown {
     ...scalarEntries.slice(0, 20),
     ...nestedEntries.slice(0, Math.max(0, 20 - Math.min(20, scalarEntries.length))),
   ];
-  return Object.fromEntries(selectedEntries.map(([key, item]) => [key, compactPromptValue(item, depth + 1)]));
+  return Object.fromEntries(selectedEntries.map(([key, item]) => [key, compactPromptValue(item, depth + 1, key)]));
 }
 
 function compactEvidenceScoreValue(value: unknown, depth = 0, stringLimit = 112, arrayLimit = 4, fieldName = ""): unknown {
