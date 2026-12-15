@@ -2,6 +2,7 @@ import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, calculatePage3GuideRowHeight, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
+import { WORLD_COUNTRY_OUTLINES } from "../src/reports/v2/world-map-data.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
 import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
@@ -1385,6 +1386,16 @@ describe("tempo candidate confidence guard", () => {
       },
     };
     expect(reportV2Render.buildCoverTempoLabel(adaptReportV2(input), input)).toBe("Tempo pending");
+  });
+});
+
+describe("Natural Earth cultural-fit map data", () => {
+  it("contains real country outlines for the United States and United Kingdom", () => {
+    const unitedStates = WORLD_COUNTRY_OUTLINES.find(country => country.iso === "USA");
+    const unitedKingdom = WORLD_COUNTRY_OUTLINES.find(country => country.iso === "GBR");
+    expect(WORLD_COUNTRY_OUTLINES.length).toBeGreaterThan(150);
+    expect(unitedStates?.polygons.flat().length).toBeGreaterThan(10);
+    expect(unitedKingdom?.polygons.flat().length).toBeGreaterThan(10);
   });
 });
 
