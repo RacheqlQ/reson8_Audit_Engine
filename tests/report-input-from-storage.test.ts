@@ -49,8 +49,8 @@ describe("stored audit report input recovery", () => {
       artist: "Michael Jackson",
       title: "Human Nature",
       releaseDate: "1982-11-30",
-      releaseDateStatus: "DETERMINED",
-      releaseContext: "POST_RELEASE",
+      releaseDateStatus: "UNVERIFIED",
+      releaseContext: "NOT_DETERMINED",
       evidenceStatus: "verified",
       metadataSourcesUnavailable: ["spotify"],
       reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
@@ -68,8 +68,50 @@ describe("stored audit report input recovery", () => {
         "This plan reconciles supplied track evidence and provider-returned catalogue metadata; it does not create audience, sales, revenue or campaign telemetry.",
       ]),
     });
+
+    expect(input?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("UNDETERMINED");
     expect(input?.vocalAndSectionPageData).toEqual({ sections: [] });
     expect((input?.assessment as unknown as Record<string, unknown>)?.humanVocalReview).toEqual(review);
+  });
+
+  it("requires releaseDate to be independently reconciled before replay marks it determined", () => {
+    const build = (reconciledFields: string[]) => buildStoredAuditReportInput({
+      job: {
+        id: "job-release-date",
+        source_type: "master_audio",
+        completed_at: "2026-12-05T20:00:00.000Z",
+        catalog_metadata: { releaseDate: "1982-11-30" },
+      },
+      sonicDna: { raw_features: {} },
+      assessment: { assessment: { executiveSummary: "Stored assessment." } },
+      events: [{
+        event_type: "evidence_reconciliation",
+        status: "reconciled",
+        payload: {
+          identity: {
+            releaseDate: "1982-11-30",
+            fieldProvenance: { releaseDate: "tidal" },
+          },
+          reconciledFields,
+          conflicts: [],
+          releaseContextDifferences: [],
+        },
+      }],
+    });
+
+    const dateOnly = build(["artist", "title", "album"]);
+    expect(dateOnly?.evidence).toMatchObject({
+      releaseDateStatus: "UNVERIFIED",
+      releaseContext: "NOT_DETERMINED",
+    });
+    expect(dateOnly?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("UNDETERMINED");
+
+    const independentlyReconciled = build(["artist", "title", "album", "releaseDate"]);
+    expect(independentlyReconciled?.evidence).toMatchObject({
+      releaseDateStatus: "DETERMINED",
+      releaseContext: "POST_RELEASE",
+    });
+    expect(independentlyReconciled?.marketPlacement.commercialStrategy.releaseDateVerdict).toBe("DETERMINED");
   });
 
   it("recovers top-level persisted vocal-arrangement analysis, including abstained sections and energy evidence", () => {
