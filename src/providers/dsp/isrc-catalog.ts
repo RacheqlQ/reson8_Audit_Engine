@@ -84,7 +84,7 @@ function musicBrainzMetadata(
       releaseSelection: release ? "single_release_match" : "not_selected_ambiguous_or_unavailable",
       unanimousFields: { title: Boolean(title), artist: Boolean(artist) },
     },
-    evidenceStatus: title && artist ? "recognized" : "partial",
+    evidenceStatus: uniqueIdentity && title && artist ? "recognized" : "partial",
     retrievedAt,
   };
 }
