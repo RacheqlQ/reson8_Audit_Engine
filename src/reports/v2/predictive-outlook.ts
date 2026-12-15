@@ -199,7 +199,7 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   const dna = record(sonicDna);
   const evidenceRecord = record(evidence);
   const assessmentRecord = record(assessment);
-  const normalize = (value: unknown) => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const normalize = (value: unknown) => clean(value).normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const explicitTags = (...values: unknown[]) => values.flatMap((value) =>
     Array.isArray(value) ? value : typeof value === "string" ? [value] : []
   ).map(normalize).filter(Boolean);
@@ -243,7 +243,12 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   );
   const matches = (terms: readonly string[], tags: string[]) => terms.some((term) => {
     const normalized = normalize(term);
-    return tags.some(tag => tag === normalized || tag.split(" ").includes(normalized));
+    if (!normalized) return false;
+    // Match complete normalized phrases in either direction so supplied values
+    // such as "Nigerian Pidgin English" can match curated "Nigerian Pidgin"
+    // without relying on exact field formatting or unsafe substring matches.
+    return tags.some(tag => (" " + tag + " ").includes(" " + normalized + " ") ||
+      (" " + normalized + " ").includes(" " + tag + " "));
   });
   return CURATED_REGIONAL_CONTEXT_REFERENCES.flatMap((reference) => {
     const matchedBy: string[] = [];
