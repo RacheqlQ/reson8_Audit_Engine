@@ -618,7 +618,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     "The world map shows global research coverage only, not global audience reach; broad coverage markers are not asserted as a track-specific cultural fit or a proven audience market.",
     "A cultural-fit marker appears only when a curated, linked regional source matches the genre and at least one independent supplied language or artist-identity signal; genre alone is never sufficient.",
     "Genre-only matches remain research context and are not promoted to cultural fit.",
-    "The map separates measured territory records, source-backed cultural context and unassessed coverage; it does not imply audience activity or market performance."
+    "The map separates measured territory records, source-backed cultural context and unassessed coverage; it does not imply audience activity, listener reach or market performance."
   ].join(" ");
   return [
     {
