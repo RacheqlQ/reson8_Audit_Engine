@@ -850,8 +850,21 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }
   if (hasProviderGenre && result.aAndRPositioning && genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true) {
     const primaryLane = findGenre(genre.primaryGenre)?.label ?? "Unconfirmed — no taxonomy-backed genre label";
+    const candidates = Array.isArray(genre.genres) ? genre.genres : [];
+    const primaryCandidate = candidates.find((value) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        && String((value as Record<string, unknown>).label ?? "") === genre.primaryGenre,
+    ) as Record<string, unknown> | undefined;
+    const providerNames = Array.isArray(primaryCandidate?.sources)
+      ? primaryCandidate.sources.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+      : genreProvider ? [genreProvider] : [];
     result.aAndRPositioning.primaryLane = primaryLane;
-    result.aAndRPositioning.adjacentLanes = adjacentGenresFor(primaryLane);
+    result.aAndRPositioning.adjacentLanes = providerNames.length ? adjacentGenresFor(primaryLane) : [];
+    result.aAndRPositioning.rationale = providerNames.length >= 2
+      ? "The primary catalogue lane is RECONCILED across two or more independent provider tags (" + providerNames.join(", ") + "). This supports a source-backed catalogue descriptor, not an artist market position or proof of audience demand. Adjacent lanes are taxonomy-based research hypotheses for repertoire and listening comparisons only; they do not establish listener segments, demand or commercial potential."
+      : providerNames.length === 1
+        ? "The primary catalogue lane is RECOGNIZED from a single provider (" + providerNames[0] + "). That source tag is a preliminary catalogue descriptor, not independent consensus, an audio-only genre finding or a confirmed audience position. Adjacent lanes are taxonomy-based research hypotheses for repertoire and listening comparisons only; they do not establish listener segments, demand or commercial potential."
+        : "The primary genre label is present in the classification payload, but no provider attribution is available to support it. Treat it as an unconfirmed catalogue hypothesis, not an established lane or audience position. Resolve its source before using it in A&R positioning or platform pitches.";
   } else if (hasSourceReturnedGenre && result.aAndRPositioning) {
     const primaryLane = findGenre(sourceGenre)?.label ?? sourceGenre;
     result.aAndRPositioning.primaryLane = primaryLane;
@@ -859,7 +872,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ? result.aAndRPositioning.adjacentLanes.filter((value: unknown): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
     result.aAndRPositioning.adjacentLanes = suppliedAdjacent.length ? suppliedAdjacent : adjacentGenresFor(primaryLane);
-    result.aAndRPositioning.rationale = "Primary lane is a source-returned genre tag from " + genreProvider + "; it is not a confirmed audience position. Adjacent lanes are proposed creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance.";
+    result.aAndRPositioning.rationale = "The primary catalogue lane is RECOGNIZED from a single provider (" + genreProvider + "). This is a source-returned genre tag, not independent consensus, an audio-only genre finding or a confirmed audience position. Adjacent lanes are proposed creative and repertoire research hypotheses only, not evidence of listener segments, audience demand or commercial performance.";
   }
   if (!reliableTempo && Array.isArray(mutable.risks)) {
     mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk !== "string" || !/tempo and groove consistency require review|tempo confidence.*(?:low|below)|tempo estimate.*(?:unreliable|uncertain)/i.test(risk));
