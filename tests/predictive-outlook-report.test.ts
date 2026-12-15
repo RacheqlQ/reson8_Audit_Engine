@@ -129,6 +129,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     });
     expect(blocks[0]?.marketVisuals?.some(item => /Nigeria|West Africa/i.test(item.territory))).toBe(true);
     expect(blocks[0]?.value).toMatch(/artist/i);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: artist identity supplied: nigerian/i);
   });
 
   it("combines genre, language and supplied artist identity without allowing language to override genre", () => {
@@ -150,6 +151,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(territories.some(item => /North America|United Kingdom/i.test(item))).toBe(true);
     expect(territories.some(item => /Nigeria|West Africa/i.test(item))).toBe(true);
     expect(territories.some(item => /South Korea/i.test(item))).toBe(false);
+    expect(blocks[1]?.value).toMatch(/REGIONAL TEST — Nigeria \/ Nigerian Afro-soul: Match basis: language \+ artist identity supplied: yoruba/i);
   });
 
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
