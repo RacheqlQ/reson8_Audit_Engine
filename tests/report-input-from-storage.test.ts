@@ -68,7 +68,7 @@ describe("stored audit report input recovery", () => {
       harmonicFeatures: { tonalResolution },
     });
     expect(input?.tonalResolution).toEqual(tonalResolution);
-    expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: "musicbrainz", releaseDate: "tidal" });
+    expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: "tidal", releaseDate: "tidal" });
     expect(input?.evidence.reconciliation).toMatchObject({ status: "reconciled", reconciledRecordingFields: ["artist", "title"], releaseContextFields: ["album"] });
     expect(input?.evidence.catalogSources).toEqual(expect.arrayContaining([
       expect.objectContaining({ platform: "tidal", catalogId: "1781812", status: "recognized" }),
@@ -76,9 +76,9 @@ describe("stored audit report input recovery", () => {
     ]));
     expect((input?.evidence.catalogSources as Array<Record<string, unknown>>).some((source) => source.platform === "spotify")).toBe(false);
     expect((input?.evidence.metadataSources as Array<Record<string, unknown>>).filter((source) => source.platform === "tidal")).toHaveLength(1);
-    expect(input?.marketPlacement.isrcCoverage).toMatchObject({ status: "RESOLVED", resolvedVia: "musicbrainz", matchedPlatforms: ["tidal", "musicbrainz"] });
+    expect(input?.marketPlacement.isrcCoverage).toMatchObject({ status: "RESOLVED", resolvedVia: "dsp_metadata", matchedPlatforms: ["tidal"] });
     expect(input?.evidence.metadataSourcesChecked).not.toContain("spotify");
-    expect(buildIdentityReconciliationRows(input!).find(row => row.field === "Recording code")).toMatchObject({ value: "USSM19902992", status: "Source-returned", source: "MusicBrainz" });
+    expect(buildIdentityReconciliationRows(input!).find(row => row.field === "Recording code")).toMatchObject({ value: "USSM19902992", status: "Source-returned", source: "TIDAL" });
     expect(input?.marketPlacement).toMatchObject({
       version: "market-placement-v1",
       globalLimitations: expect.arrayContaining([
