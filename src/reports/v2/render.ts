@@ -2128,12 +2128,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     arr(source.inferredSections)
    ].find(candidate=>candidate.length>0)??[];
    const measuredSections=measuredSource.map(value=>rec(value));
-   const review=rec(source.humanArrangementReview);
-   const reviewedIntervals=review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.scope==="terminal_sections"
-    ?arr(review.sections).map(value=>rec(value)).filter(section=>
-      finite(section.startSeconds)&&finite(section.endSeconds)&&Number(section.endSeconds)>Number(section.startSeconds)
-     )
-    :[];
+
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
     // Human review is a scoped editorial overlay. It confirms only the
