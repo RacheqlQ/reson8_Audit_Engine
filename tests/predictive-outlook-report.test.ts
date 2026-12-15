@@ -63,6 +63,21 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toBe(stale[1].value);
   });
 
+  it("renders source-backed global pop cultural-reference markers when Pop is the reconciled recording descriptor", () => {
+    const blocks = buildPredictiveOutlookBlocks({
+      ...(fullAudioFixture as any),
+      evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "Pop" },
+      sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: ["K-pop"], languages: [] },
+      marketObservations: [],
+    });
+    expect(blocks[0]?.marketVisuals).toEqual(expect.arrayContaining([
+      expect.objectContaining({ territory: "North America", kind: "PREDICTED_CULTURAL_FIT" }),
+      expect.objectContaining({ territory: "United Kingdom", kind: "PREDICTED_CULTURAL_FIT" }),
+    ]));
+    expect(blocks[0]?.value).toContain("proposed research");
+    expect(blocks[0]?.value).not.toMatch(/observed listeners|current demand confirmed|ranked market/i);
+  });
+
   it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
