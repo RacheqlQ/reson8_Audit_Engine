@@ -70,8 +70,6 @@ function verifiedCommercialEvidence(evidence: UnknownRecord): boolean {
 function releaseDateStatus(evidence: UnknownRecord, generatedAt: unknown): ReleaseDateStatus {
   const date = text(evidence.releaseDate) ?? "";
   const provenance = record(evidence.fieldProvenance);
-  const reconciliation = record(evidence.reconciliation);
-  const reconciledFields = Array.isArray(reconciliation.reconciledFields) ? reconciliation.reconciledFields : [];
   const rawSource = text(evidence.releaseDateSource) ?? text(provenance.releaseDate) ?? "";
   const attributed = Boolean(rawSource) && !/^(?:unknown|unavailable|unverified|not_supplied)$/i.test(rawSource);
   // DSP-specific release/availability dates can differ without changing recording identity.
