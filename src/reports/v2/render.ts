@@ -1501,7 +1501,7 @@ export function calculateSwotPageLayout(
  chartHeight=175,
  actionHeight=44
 ): { cards:SwotPageRect[]; actions:SwotPageRect; chart:SwotPageRect; fits:boolean } {
- const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=10,actionGap=8,chartGap=12;
+ const width=W-2*M,gutter=12,columnWidth=(width-gutter)/2,top=H-92,rowGap=18,actionGap=16,chartGap=40;
  const firstRowHeight=Math.max(cardHeights[0],cardHeights[1]);
  const secondRowTop=top-firstRowHeight-rowGap;
  const secondRowHeight=Math.max(cardHeights[2],cardHeights[3]);
@@ -4216,11 +4216,11 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
   }else if(spec.title==="Strengths, risks and actions"){
    const sections=spec.blocks.slice(0,4),width=(W-2*M-12)/2;
    if(sections.length!==4)throw new Error("The reviewer-facing SWOT page requires four distinct categories.");
-   const compactOptions={compact:true,bodyFontSize:5.35,bodyLineHeight:6.25,bodyGap:1.1};
+   const compactOptions={compact:true,bodyFontSize:6.35,bodyLineHeight:8.1,bodyGap:2.2};
    const bodies=sections.map(block=>block.value.split(/\s*\|\|\|\s*/g).filter(Boolean));
    const heights=sections.map((block,index)=>cardHeightFor(width,bodies[index]!,fonts,compactOptions));
    const actionBody=(spec.lines??[]).filter(Boolean);
-   const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,{compact:true,bodyFontSize:5.6,bodyLineHeight:6.5,bodyGap:1.2});
+   const actionHeight=cardHeightFor(W-2*M,actionBody,fonts,{compact:true,bodyFontSize:6.1,bodyLineHeight:7.8,bodyGap:2});
    const panel=chartsForSection(input,"Strengths and creative leverage",safeAssessment as AuditReportInput["assessment"])[0];
    const panelHeight=chartPanelHeight(panel?.kind??"tension",panel?.rows??[],W-2*M);
    const layout=calculateSwotPageLayout(heights as [number,number,number,number],panelHeight,actionHeight);
