@@ -2054,6 +2054,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
   const status=str(outcome.status,"unavailable").toLowerCase();
   // Report only the research outcome, never provider diagnostics or internal
   // failure labels. A partial/error outcome is not evidence of a playlist match.
+  if(["no_matches","no_match","empty"].includes(status))return [];
   if(!["success","succeeded","complete","completed","available"].includes(status)){
    return ["A music-platform search could not be completed. No playlist target is asserted from this result."];
   }
@@ -2106,7 +2107,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    // The editorial sequence intentionally omits neutral/abstained blocks when
    // no role has cleared the evidence threshold. Keep those measured intervals
    // in the uncertainty count so the report does not imply they disappeared.
-   const measuredSections=arrangementSectionsFrom(source);
+   const measuredSections=[...arr(source.inferredSections).map(value=>rec(value)),...arr(rec(source.arrangementAnalysis).sections).map(value=>rec(value))];
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
     const label=String(section.label??"").trim();
