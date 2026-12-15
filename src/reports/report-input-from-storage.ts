@@ -176,18 +176,28 @@ export function buildStoredAuditReportInput(input: {
   }
   const metadataSourceProviders = new Set(metadataSources.map((source) => string(source.platform)));
   const submittedCatalogUrls = new Set([...submittedLinks, string(job.catalog_url)].filter(Boolean));
-  const catalogSourceEvents = [
-    ...catalogEventRecords.filter((source) => {
-      const provider = string(source.platform) || string(source.provider);
-      const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
-      if (provider === "spotify" || string(source.lookupType).toLowerCase() === "isrc") return false;
-      return submittedCatalogUrls.has(sourceUrl) || (provider === "musicbrainz" && metadataRecordEvents.includes(source));
-    }),
-    ...isrcOutcomeEvents.filter((source) => {
-      const provider = string(source.platform) || string(source.provider);
-      return provider !== "spotify" && !metadataSourceProviders.has(provider);
-    }),
-  ];
+  const catalogSourceEvents = catalogEventRecords.filter((source) => {
+    const provider = string(source.platform) || string(source.provider);
+    const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
+    const lookupType = string(source.lookupType).toLowerCase();
+    return provider !== "spotify" && !lookupType.startsWith("isrc") && submittedCatalogUrls.has(sourceUrl);
+  });
+  const isrcLookupSources = isrcOutcomeEvents
+    .filter((source) => (string(source.platform) || string(source.provider)) !== "spotify")
+    .map((source) => {
+      const platform = string(source.platform) || string(source.provider);
+      const status = string(source.status) || "unavailable";
+      return {
+        platform,
+        lookupType: "isrc",
+        status,
+        reason: status === "recognized"
+          ? "A single recording match was returned for the supplied ISRC."
+          : status === "partial"
+            ? "Multiple or incomplete recording candidates were returned; unresolved identity fields were withheld."
+            : "The catalogue source could not verify the supplied ISRC.",
+      };
+    });
   const catalogSourcesByKey = new Map<string, JsonRecord>();
   for (const source of catalogSourceEvents) {
     const platform = string(source.platform) || string(source.provider);
