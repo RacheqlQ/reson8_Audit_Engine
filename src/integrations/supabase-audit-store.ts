@@ -256,6 +256,72 @@ export function createSupabaseAuditStore(
             catalog_metadata: input.catalogUrls?.length ? { submittedLinks: input.catalogUrls } : {},
             report_access_token_hash: input.reportAccessTokenHash,
           }).select("id").single();
+
+          if (error?.code === "23505" && input.ownerId) {
+            const { data: existing, error: lookupError } = await admin.from("audit_jobs")
+              .select("id,status,source_type,catalog_url")
+              .eq("owner_id", input.ownerId)
+              .eq("sha256", input.sha256)
+              .maybeSingle();
+            if (lookupError || !existing) {
+              throw new Error("Unable to resolve an existing audit for this master");
+            }
+            if (existing.source_type !== input.sourceType || (existing.catalog_url ?? null) !== input.catalogUrl) {
+              throw new Error("AUDIT_DUPLICATE_SOURCE_CONFLICT");
+            }
+
+            let existingStatus = String(existing.status);
+            if (existingStatus === "failed") {
+              const { error: retryEventError } = await admin.from("audit_events").insert({
+                audit_job_id: existing.id,
+                event_type: "audit_retry_requested",
+                status: "queued",
+                message: "A new submission requested a retry of this previously failed master audit.",
+                payload: { reason: "duplicate_master_resubmission" },
+              });
+              if (retryEventError) throw new Error("Unable to record audit retry request");
+
+              const { data: retried, error: retryError } = await admin.from("audit_jobs")
+                .update({
+                  status: "queued",
+                  error_code: null,
+                  error_message: null,
+                  completed_at: null,
+                  started_at: null,
+                  lease_expires_at: null,
+                  claim_token: null,
+                  worker_id: null,
+                  report_access_token_hash: input.reportAccessTokenHash,
+                })
+                .eq("id", existing.id)
+                .eq("status", "failed")
+                .select("id")
+                .maybeSingle();
+              if (retryError) throw new Error("Unable to queue the failed audit for retry");
+              if (retried) existingStatus = "queued";
+              else {
+                const { data: current, error: currentError } = await admin.from("audit_jobs")
+                  .select("status").eq("id", existing.id).maybeSingle();
+                if (currentError || !current) throw new Error("Unable to confirm the existing audit status");
+                existingStatus = String(current.status);
+              }
+            } else {
+              const { error: tokenError } = await admin.from("audit_jobs")
+                .update({ report_access_token_hash: input.reportAccessTokenHash })
+                .eq("id", existing.id);
+              if (tokenError) throw new Error("Unable to refresh existing audit access");
+            }
+
+            if (input.catalogUrls?.length) await recordSubmittedCatalogLinks(existing.id as string, input.catalogUrls);
+            const normalizedStatus = existingStatus === "processing" || existingStatus === "completed"
+              ? existingStatus : "queued";
+            return {
+              jobId: existing.id as string,
+              reusedExisting: true,
+              status: normalizedStatus,
+            };
+          }
+
           if (error || !data) throw new Error(`Unable to create audit job: ${error?.message ?? "unknown error"}`);
           if (input.catalogUrls?.length) await recordSubmittedCatalogLinks(data.id as string, input.catalogUrls);
           return data.id as string;
@@ -272,7 +338,7 @@ export function createSupabaseAuditStore(
           return data.id as string;
         },
         uploadMaster: async (path, bytes, mimeType) => {
-          const { error } = await admin.storage.from("audit-audio").upload(path, bytes, { contentType: mimeType, upsert: false });
+          const { error } = await admin.storage.from("audit-audio").upload(path, bytes, { contentType: mimeType, upsert: true });
           if (error) throw new Error(`Unable to store audio master: ${error.message}`);
         },
         setSourcePath: async (jobId, path) => {
