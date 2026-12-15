@@ -2105,7 +2105,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const unclassified=sections.filter(section=>{
     if(isHumanReviewed(section)||isRecognizedArrangementLabel(String(section.label??"")))return false;
     const label=String(section.label??"").trim();
-    return String(section.status??"").toUpperCase()==="ABSTAINED"||/^section(?:\\s+\\d+)?$/i.test(label)||!isRecognizedArrangementLabel(label);
+    return String(section.status??"").toUpperCase()==="ABSTAINED"||/^section [0-9]+$/i.test(label)||!isRecognizedArrangementLabel(label);
    }).length;
    if(sections.length>0&&(recognizedCount>0||humanReviewedCount>0)){
     const unclassifiedNote=unclassified?(unclassified+" blocks remain unclassified"):"";
