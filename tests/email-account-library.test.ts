@@ -11,9 +11,10 @@ describe("email account library API", () => {
       readFile(new URL("../public/login.html", import.meta.url), "utf8"),
       readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
     ]);
-    for (const className of ["login-shell", "login-topbar", "login-main", "hero-col", "observatory-card", "auth-card", "auth-tabs", "login-footer"]) {
+    for (const className of ["login-shell", "login-topbar", "login-main", "hero-col", "observatory-card", "auth-card", "auth-tabs"]) {
       expect(login).toContain(`class="${className}"`);
     }
+    expect(login).not.toContain('class="login-footer"');
     for (const id of ["accountAccess", "accountForm", "accountDisplayName", "accountEmail", "accountPassword", "accountSubmit", "accountForgotPassword", "accountResend", "accountSignedIn", "accountSignOut", "claimAuditForm"]) {
       expect(login).toContain(`id="${id}"`);
     }
