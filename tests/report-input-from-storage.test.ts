@@ -40,6 +40,13 @@ describe("stored audit report input recovery", () => {
         { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "musicbrainz", reason: "MusicBrainz ISRC lookup failed with HTTP 503" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
         { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:00:00.000Z", payload: { tier: "sample" } },
+        { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:01:00.000Z", payload: {
+          tier: "full",
+          reportInput: { evidence: {
+            externalResearch: { items: [{ source: "wikipedia", summary: "Artist background context.", use: "context_only" }], limitations: ["Last.fm track context unavailable: HTTP 403"] },
+            playlistDiscovery: { status: "unavailable", candidates: [], outcomes: [{ provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" }] },
+          } },
+        } },
       ],
     });
 
@@ -59,6 +66,8 @@ describe("stored audit report input recovery", () => {
         { provider: "musicbrainz", status: "unavailable", reason: "MusicBrainz ISRC lookup failed with HTTP 503" },
       ]),
       reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
+      externalResearch: { limitations: ["Last.fm track context unavailable: HTTP 403"] },
+      playlistDiscovery: { status: "unavailable", outcomes: [{ provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" }] },
     });
     expect(input?.sonicDna).toMatchObject({
       provenance: "uploaded_audio_master",
