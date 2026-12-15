@@ -250,7 +250,11 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
     if (matches(reference.matchTerms, genreTags)) matchedBy.push("genre");
     if (reference.languageMatchTerms?.length && matches(reference.languageMatchTerms, languageTags)) matchedBy.push("language");
     if (reference.artistMatchTerms?.length && matches(reference.artistMatchTerms, artistIdentityTags)) matchedBy.push("artist identity");
-    if (!matchedBy.length) return [];
+    // A genre label alone identifies a listening lineage, not a track-specific
+    // cultural fit. Require at least one independent identity or language signal
+    // in addition to the genre match before placing a cultural-fit marker.
+    if (!matchedBy.includes("genre") ||
+        (!matchedBy.includes("language") && !matchedBy.includes("artist identity"))) return [];
     const matchedTerm = [
       ...reference.matchTerms.filter(term => matches([term], genreTags)),
       ...(reference.languageMatchTerms ?? []).filter(term => matches([term], languageTags)),
@@ -569,15 +573,16 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
   // A missing cultural match must not produce an empty atlas. These six broad
   // regions are a research-coverage layer only, never a claim about this song,
   // its audience, demand or commercial opportunity.
-  const coverageTargets = ["North America", "United States", "United Kingdom"];
   const representedTerritories = new Set([
     ...mapReferences.map(reference => reference.territory),
     ...result.marketMomentum.map(item => item.territory),
   ]);
   const broadCoverage = researchCoverageVisuals();
-  const researchCoverage: RegionalMarketVisual[] = mapReferences.length || hasObservedMarketActivity
-    ? broadCoverage.filter(item => coverageTargets.includes(item.territory) && !representedTerritories.has(item.territory))
-    : broadCoverage;
+  // Keep the complete global research-coverage layer even when one or more
+  // cultural-fit markets are supported. A fit marker replaces only the
+  // corresponding coverage marker; it never hides unrelated world regions.
+  const researchCoverage: RegionalMarketVisual[] = broadCoverage
+    .filter(item => !representedTerritories.has(item.territory));
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
@@ -605,16 +610,17 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     })),
     ...researchCoverage,
   ];
-  const mapDisclosure = researchCoverage.length
-    ? "The atlas includes broad research coverage only. North America, the United States and the United Kingdom are distinguished geographically; these markers are not asserted as a track-specific cultural fit or proven audience activity."
-    : hasObservedMarketActivity
-      ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
-      : "Highlighted territories are source-backed proposed research leads only. The corresponding A&R regional-test notes identify whether each fit is supported by supplied genre, language and/or artist-profile details. They are not audience locations, demand rankings or observed activity.";
+  const mapDisclosure = [
+    "The world map shows global research coverage, not global audience reach.",
+    "A cultural-fit marker appears only when a curated, linked regional source matches the recording's genre and at least one independent supplied language or artist-identity signal.",
+    "Genre-only matches remain research context and are not promoted to cultural fit.",
+    "Observed market records, cultural-fit hypotheses and unassessed coverage are separate layers; none should be read as a demand ranking."
+  ].join(" ");
   return [
     {
       label: "REGIONAL MARKET MAP",
       value: mapDisclosure,
-      provenance: "SCHEMATIC GEOGRAPHY · observed records and proposed cultural-fit hypotheses remain visually distinct",
+      provenance: "GLOBAL RESEARCH COVERAGE · source-backed cultural-fit matches require genre plus language or artist-identity support",
       marketVisuals: visuals,
     },
     {
