@@ -554,6 +554,17 @@ function applyContextBoundAandRFallback<T extends Record<string, any>>(
   evidence: Record<string, unknown> | null | undefined,
 ): T {
   if (hasAuthoritativeArtistDevelopmentContext(evidence)) return assessment;
+  const contextDependentText = JSON.stringify({
+    releaseStrategy: assessment.releaseStrategy,
+    laneHypothesis: assessment.laneHypothesis,
+    referencesToVerify: assessment.referencesToVerify,
+    verificationMethod: assessment.verificationMethod,
+    promotionPlan: assessment.promotionPlan,
+    labelPartnerFit: assessment.labelPartnerFit,
+    executionPlan: assessment.executionPlan,
+  }) ?? "";
+  const unsupportedArtistHistory = /\b(?:legacy|posthumous|estate|anniversary|reissue|archival|archive|catalog(?:ue)?\s+(?:reactivation|activation|monetization)|heritage|iconic|cultural\s+(?:capital|impact)|historic(?:al)?\s+(?:performance|influence|catalog|milestone|chart)|chart history|certification|publishing history|global(?:ly)? recognized|worldwide fanbase|established\s+(?:legacy|global|international)|career milestone|classic pop hits|retro slow jam)\b/i;
+  if (!unsupportedArtistHistory.test(contextDependentText)) return assessment;
   const result = { ...assessment } as Record<string, any>;
   const sourceGenre = typeof evidence?.genre === "string" ? evidence.genre.trim() : "";
   const primaryLane = sourceGenre && !/^unconfirmed/i.test(sourceGenre)
