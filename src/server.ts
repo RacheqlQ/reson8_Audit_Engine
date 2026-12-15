@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import { DEFAULT_SUPABASE_PUBLISHABLE_KEY, resolveSupabaseUser } from "./auth/supabase-auth.js";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { createAuditJob } from "./jobs/create-audit-job.js";
+import { createAuditJob, DuplicateAuditJobError } from "./jobs/create-audit-job.js";
 import { CatalogUrlValidationError, createCatalogAuditJob } from "./jobs/create-catalog-audit-job.js";
 import { MAX_AUDIO_FILE_BYTES, validateAudioDuration, validateAudioSignature, validateAudioUpload } from "./jobs/audio-intake.js";
 import { createSupabaseAuditStore } from "./integrations/supabase-audit-store.js";
@@ -627,6 +627,14 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create audit job";
+      if (error instanceof DuplicateAuditJobError) {
+        request.log.warn({ event: "duplicate_master_submission" }, "audio master already exists in account history");
+        return reply.code(409).header("cache-control", "no-store").send({
+          error: "DUPLICATE_AUDIT_EXISTS",
+          message: error.message,
+          historyUrl: "/audit-history",
+        });
+      }
 
       if (
         message === "Audio filename is required" ||
