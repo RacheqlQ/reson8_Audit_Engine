@@ -1213,7 +1213,9 @@ describe("Phillo signal and cover rendering regressions", () => {
       section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
     )).toBe(true);
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
-    expect(positioning).toMatch(/Final Chorus (?:→|->) Outro/);
+    // The fixture deliberately abstains on every section role. Do not promote
+    // the old provisional Final Chorus/Outro labels into a human-reviewed claim.
+    expect(positioning).not.toMatch(/Final Chorus (?:→|->) Outro/);
     expect(positioning).toContain("20 blocks remain unclassified");
     expect(positioning).toMatch(/human listening review/i);
     expect(positioning).not.toMatch(/Intro 0:02|T1 0:02|0:03-0:03/);
