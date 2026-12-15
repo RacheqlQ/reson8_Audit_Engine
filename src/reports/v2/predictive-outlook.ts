@@ -544,7 +544,19 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     marketObservations: input.marketObservations ?? [],
   });
   const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence, input.assessment);
-  const mapReferences = [...new Map(regionalReferences.map(reference => [reference.territory, reference])).values()];
+  const referencesByTerritory = new Map<string, typeof regionalReferences>();
+  for (const reference of regionalReferences) {
+    const existing = referencesByTerritory.get(reference.territory) ?? [];
+    existing.push(reference);
+    referencesByTerritory.set(reference.territory, existing);
+  }
+  const mapReferences = [...referencesByTerritory.entries()].map(([territory, references]) => ({
+    ...references[0],
+    territory,
+    genreLane: [...new Set(references.map(reference => reference.genreLane))].join(" / "),
+    matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
+    context: [...new Set(references.map(reference => reference.context))].join(" "),
+  }));
   const hasObservedMarketActivity = result.marketMomentum.some(item => item.status === "OBSERVED");
   // A missing cultural match must not produce an empty atlas. These six broad
   // regions are a research-coverage layer only, never a claim about this song,
@@ -581,7 +593,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     ? "Six broad regions are shown for research coverage only. No song-specific regional match or market performance is inferred."
     : hasObservedMarketActivity
       ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
-      : "Highlighted territories are source-backed proposed research leads only. They are not audience locations, demand rankings or observed activity.";
+      : "Highlighted territories are source-backed proposed research leads only. The corresponding A&R regional-test notes identify whether each fit is supported by supplied genre, language and/or artist-profile details. They are not audience locations, demand rankings or observed activity.";
   return [
     {
       label: "REGIONAL MARKET MAP",
