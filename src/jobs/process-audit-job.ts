@@ -52,7 +52,7 @@ export interface AuditProcessorDependencies {
   createRecognitionSample(master: Uint8Array, mimeType: string, signal?: AbortSignal): Promise<Uint8Array>;
   recognize(sample: Uint8Array, signal?: AbortSignal): Promise<AuditRecognition>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
-  saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
+  saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[], isrcLookup?: IsrcCatalogLookup | null): Promise<void>;
   saveCatalogMetadata(jobId: string, claimToken: string, metadata: CatalogMetadata, signal?: AbortSignal): Promise<void>;
   saveCatalogFailure?(
     jobId: string,
@@ -803,19 +803,13 @@ export async function processAuditJob(
           reason: lookupTimedOut ? "external_lookup_timeout" : "external_lookup_unavailable",
         }));
       }
-      for (const outcome of isrcLookup.outcomes) {
-        if (deps.saveIsrcLookupOutcome) {
-          await awaitWithStage(deps, "catalog_persist", 15_000, (signal) =>
-            deps.saveIsrcLookupOutcome!(jobId, job.claimToken, isrcLookup!.isrc, outcome, signal),
-          );
-        }
-      }
+      // ISRC enrichment is kept separate from the submitted catalogue snapshot.
+      // Its records and provider outcomes are persisted atomically with the
+      // reconciliation envelope below; writing them as catalog_metadata would
+      // overwrite the user's submitted DSP platform and catalogue identity.
       for (const source of isrcLookup.metadata) {
         if (!metadataSources.some((existing) => existing.platform === source.platform && existing.catalogId === source.catalogId)) {
           metadataSources.push(source);
-          await awaitWithStage(deps, "catalog_persist", 15_000, (signal) =>
-            deps.saveCatalogMetadata(jobId, job.claimToken, source, signal),
-          );
         }
       }
       metadata = metadata ?? metadataSources[0];
@@ -859,7 +853,7 @@ export async function processAuditJob(
       throw new Error("SONIC_DNA_REQUIRED_BEFORE_RECONCILIATION");
     }
     await awaitWithStage(deps, "evidence_reconciliation_persist", 15_000, (signal) =>
-      deps.saveEvidence(jobId, job.claimToken, recognition, reconciliation, metadata, signal, metadataSources),
+      deps.saveEvidence(jobId, job.claimToken, recognition, reconciliation, metadata, signal, metadataSources, isrcLookup),
     );
 
     const identity = reconciliation.identity;
