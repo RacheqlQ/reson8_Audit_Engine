@@ -28,6 +28,15 @@ function platformFromUrl(value: string): string | null {
     return null;
   } catch { return null; }
 }
+function unanimousCandidateValue(
+  values: readonly (string | null | undefined)[],
+): string | null {
+  if (!values.length || values.some(value => typeof value !== "string" || !value.trim())) return null;
+  const first = values[0]!.trim();
+  const normalize = (value: string) => value.normalize("NFKC").replace(/\\s+/g, " ").trim().toLocaleLowerCase("en");
+  return values.every(value => normalize(value!) === normalize(first)) ? first : null;
+}
+
 function musicBrainzMetadata(
   isrc: string,
   recordings: Awaited<ReturnType<MusicBrainzClient["lookupIsrc"]>>,
@@ -39,8 +48,10 @@ function musicBrainzMetadata(
   const releaseCandidates = recording?.releases ?? [];
   const release = releaseCandidates.length === 1 ? releaseCandidates[0] : null;
   const recordingId = recording?.recordingId ?? null;
-  const title = recording?.title ?? null;
-  const artist = recording?.artist ?? null;
+  // When an ISRC resolves to multiple recordings, retain only fields that
+  // every candidate independently agrees on. Never pick the first candidate.
+  const title = recording?.title ?? unanimousCandidateValue(recordings.map(item => item.title));
+  const artist = recording?.artist ?? unanimousCandidateValue(recordings.map(item => item.artist));
   const linkedPlatformUrls = (recording?.externalUrls ?? []).filter(item => platformFromUrl(item.resource));
   const externalIds: Record<string,string> = recordingId ? { musicbrainz: recordingId } : {};
   for (const item of linkedPlatformUrls) {
@@ -73,6 +84,10 @@ function musicBrainzMetadata(
       matchedRecordingCount: recordings.length,
       recordings,
       tags: recording?.tags ?? [],
+      unanimousRecordingFields: uniqueIdentity ? [] : [
+        ...(title ? ["title"] : []),
+        ...(artist ? ["artist"] : []),
+      ],
       externalPlatformUrls: linkedPlatformUrls,
       releaseSelection: release ? "single_release_match" : "not_selected_ambiguous_or_unavailable",
     },
@@ -101,7 +116,7 @@ export async function collectIsrcCatalogMetadata(
         status: source?.evidenceStatus ?? "partial",
         reason: source
           ? recordings.length > 1
-            ? "Multiple recording candidates returned; ambiguous fields were withheld."
+            ? "Multiple recording candidates returned; only title and artist fields agreed across every candidate are retained. Recording and release identity remain unselected."
             : "MusicBrainz returned an ISRC recording match."
           : "MusicBrainz returned no recording for this ISRC.",
       });
