@@ -524,7 +524,20 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     marketObservations: input.marketObservations ?? [],
   });
   const regionalReferences = matchedRegionalContextReferences(input.sonicDna, input.evidence, input.assessment);
-  const mapReferences = [...new Map(regionalReferences.map(reference => [reference.territory, reference])).values()];
+  const referencesByTerritory = new Map<string, typeof regionalReferences>();
+  for (const reference of regionalReferences) {
+    const existing = referencesByTerritory.get(reference.territory) ?? [];
+    existing.push(reference);
+    referencesByTerritory.set(reference.territory, existing);
+  }
+  const mapReferences = [...referencesByTerritory.entries()].map(([territory, references]) => ({
+    ...references[0],
+    territory,
+    genreLane: [...new Set(references.map(reference => reference.genreLane))].join(" / "),
+    matchBasis: [...new Set(references.map(reference => reference.matchBasis))].join("; "),
+    context: [...new Set(references.map(reference => reference.context))].join(" "),
+    sourceTitle: [...new Set(references.map(reference => reference.sourceTitle))].join("; "),
+  }));
   const visuals: RegionalMarketVisual[] = [
     ...result.marketMomentum.slice(0, 8).map(item => ({
       territory: item.territory,
