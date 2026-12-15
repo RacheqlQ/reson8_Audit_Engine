@@ -539,8 +539,7 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     context: "British popular-song history includes the music-hall and ballad traditions and has developed in continuing exchange with American popular music. Treat the United Kingdom as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
     sourceTitle: "Oxford University Press — Sixties British Pop, Outside In: Common Roots",
     sourceUrl: "https://academic.oup.com/book/58057/chapter-abstract/485235532"
-  }
-
+  },
   {
     id: "nigeria-afro-soul",
     matchTerms: ["afro soul", "afrosoul"],
