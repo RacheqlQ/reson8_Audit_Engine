@@ -423,6 +423,9 @@ function catalogMetadataInput(metadata: CatalogMetadata | readonly CatalogMetada
 function genreProviderTags(metadataSources: readonly CatalogMetadata[], masterTags: ReturnType<typeof readAudioTags> | null): ProviderGenreTags[] {
   const result: ProviderGenreTags[] = [];
   for (const source of metadataSources) {
+    // Ambiguous MusicBrainz candidates are useful as explicitly labelled
+    // community context, not as track-level genre evidence.
+    if (source.platform === "musicbrainz" && source.evidenceStatus !== "recognized") continue;
     // Reuse the existing fail-closed Spotify provenance filter. TIDAL's
     // provider-reported sonic profile remains a separate source.
     const safe = assessmentSafeCatalogMetadata(source);
