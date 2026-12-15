@@ -4,6 +4,13 @@ import { validateAudioSignature, validateAudioUpload } from "./audio-intake.js";
 import { classifyAuditSources } from "./audit-source.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 
+export class DuplicateAuditJobError extends Error {
+  constructor() {
+    super("This exact audio master has already been submitted to your account. Open Audit History to continue with the existing audit.");
+    this.name = "DuplicateAuditJobError";
+  }
+}
+
 export interface CreateAuditJobInput {
   ownerId: string | null;
   filename: string;
