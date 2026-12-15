@@ -690,11 +690,13 @@ function sections(i:AuditReportInput):Section[]{
   ? playlistDiscovery.outcomes.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object"&&!Array.isArray(item))) : [];
  const playlistOutcomeStatusLines=playlistOutcomes.length
    ?playlistOutcomes.flatMap((outcome)=>{
-    const key=text(outcome.provider),provider=key==="spotify"?"Spotify":key==="apple_music"?"Apple Music":key;
-    const status=text(outcome.status),rawReason=text(outcome.reason)||"No provider reason was supplied.";
-    const reason=sanitizePublicReportLine(rawReason)||"A music-platform search could not be completed.";
-    if(status==="unavailable"||status==="not_configured")return [provider+" playlist search unavailable: "+reason+" The platform connection needs attention."];
-    if(status==="partial")return [provider+" playlist search partially available: "+reason];
+    const status=text(outcome.status).toLowerCase();
+    // Keep customer-facing copy focused on the research outcome. Provider
+    // names, raw reasons and internal failure classifications stay internal.
+    if(status==="unavailable"||status==="not_configured"||status==="partial"){
+     return ["A music-platform search could not be completed. No playlist target is asserted from this result."];
+    }
+    if(status==="no_matches")return ["No qualifying playlist match was returned."];
     return [];
    })
    :playlistCandidates.length?[]:["Playlist discovery not run: no normalized ISRC or persisted provider outcome was available; no playlist target is asserted."];
