@@ -552,10 +552,14 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const signed=(value:unknown,unit:string)=>typeof value==="number"&&Number.isFinite(value)?(value>0?"+":"")+value.toFixed(1)+" "+unit:"Not measured";
   const loudnessValue=typeof s?.integratedLoudnessLufs==="number"&&Number.isFinite(s.integratedLoudnessLufs)?s.integratedLoudnessLufs:s?.loudnessLufs;
   const loudness=typeof loudnessValue==="number"&&Number.isFinite(loudnessValue)?(loudnessValue>0?"-"+Math.abs(loudnessValue).toFixed(1):loudnessValue.toFixed(1))+" LUFS":"Not measured";
-  // Only the dedicated vocal-arrangement evidence object can support this
-  // descriptor. A similarly named generic sonicDna field is not sufficient
-  // provenance and must not be promoted into a dBFS measurement.
-  const vocalBandEnergyDbfs=typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:null;
+  // This dedicated whole-master band metric is persisted in the vocal
+  // projection or canonical sonicDna record. Never substitute generic RMS
+  // or loudness values for this explicitly named measurement.
+  const vocalBandEnergyDbfs=
+   typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)
+    ?vocal.vocalBandEnergyDbfs
+    :typeof s?.vocalBandEnergyDbfs==="number"&&Number.isFinite(s.vocalBandEnergyDbfs)
+     ?s.vocalBandEnergyDbfs:null;
   const vocalBandEnergy=hasAudio?(vocalBandEnergyDbfs===null?"Not determined":signed(vocalBandEnergyDbfs,"dBFS")):"Not measured";
   return [{title:"Master signal & delivery headroom",kind:"signal",evidenceClass:"measured",unavailable:!hasAudio,rows:[
    {label:"Integrated loudness",value:hasAudio?loudness:"Not measured",rationale:"Reference only; not a mastering verdict"},
