@@ -471,7 +471,7 @@ function recommendationsBlock(
     if (uniqueMarkets.has(key)) continue;
     uniqueMarkets.add(key);
     if (uniqueMarkets.size > 5) break;
-    lines.push("REGIONAL TEST — " + reference.territory + " / " + reference.genreLane + ": Match basis: " + reference.matchBasis + ". " + reference.context + " Seek local listener / curator review and validate campaign access before activation. Proposed research context only, not observed demand. Source: " + reference.sourceTitle + ".");
+    lines.push("REGIONAL TEST — " + reference.territory + " / " + reference.genreLane + ": Match basis: " + reference.matchBasis + ". Seek local listener / curator review; validate language, lyrical and cultural context, scene fit and campaign access before activation. Proposed research context only, not observed demand. Source: " + reference.sourceTitle + ".");
   }
   if (!culturalReferences.length) {
     lines.push("REGIONAL TESTING: No territory-specific fit is supported by the supplied genre, language or artist-profile context. Select a test market only after artist-approved identity, local scene research, distribution access and a measurable baseline are available.");
