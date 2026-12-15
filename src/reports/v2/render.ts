@@ -117,7 +117,14 @@ export function normalizePdfText(value:string):string {
   .replace(/[^\u0000-\u00ff]/gu,"?");
 }
 export function normalizePublicPdfText(value:string):string {
- return normalizePdfText(sanitizePublicReportText(value));
+ const repaired=value
+  .replace(/\\bg\\.\\s*(?=Vocal presence\\b)/gi,"")
+  .replace(/1\\.33\\?\\s*kHz/gi,"1.33 kHz")
+  .replace(/\\bNov\\?\\s*(?=\\d)/gi,"Nov ")
+  .replace(/\\bsupported\\.5\\b,?/gi,"supported,")
+  .replace(/([A-Za-z])\\?([A-Za-z])/g,"$1-$2")
+  .replace(/\\?(?=\\s+[A-Z])/g,".");
+ return normalizePdfText(sanitizePublicReportText(repaired));
 }
 function drawPublicText(page:PDFPage,value:string,options:Parameters<PDFPage["drawText"]>[1]):void {
  const safe=normalizePublicPdfText(value);
