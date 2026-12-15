@@ -1900,7 +1900,7 @@ export function buildAnalysisProvenanceLine(input:AuditReportInput):string{
 }
 export function buildKeyDiagnosticLines(input: AuditReportInput): string[] {
  if(!hasSubmittedMasterAudio(rec(input.evidence),rec(input.sonicDna)))
-  return ["Key analysis requires an uploaded master recording."];
+  return ["Not analysed — no uploaded master recording was supplied."];
  const audio=rec(input.sonicDna),harmonic=rec(audio.harmonicFeatures);
  const canonical=adaptReportV2(input);
  const resolution=rec(canonical.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
