@@ -646,10 +646,12 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
  if(resolution.status==="PROVISIONAL"){
   const selected=resolution.tonic&&resolution.mode?String(resolution.tonic)+" "+String(resolution.mode):"";
   if(selected){
-   const provisionalPhrase="provisional "+selected+" tonal centre"+agreement;
-   result=result.split("possible "+selected+" tonal centre"+agreement).join(provisionalPhrase);
-   result=result.split("possible "+selected).join("provisional "+selected);
-   result=result.split(selected+" · provisional").join(provisionalPhrase);
+   const candidatePhrase="candidate "+selected+" tonal centre"+agreement;
+   result=result.split("possible "+selected+" tonal centre"+agreement).join(candidatePhrase);
+   result=result.split("provisional "+selected+" tonal centre"+agreement).join(candidatePhrase);
+   result=result.split("possible "+selected).join("candidate "+selected);
+   result=result.split("provisional "+selected).join("candidate "+selected);
+   result=result.split(selected+" · provisional").join(candidatePhrase);
   }
   const leadStart=result.indexOf("Leading key candidate:");
   const noKeyEnd=leadStart>=0?result.indexOf("No single key is assigned",leadStart):-1;
@@ -2082,9 +2084,9 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
     const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
-     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(humanReviewedEnding?"; Final Chorus → Outro (human listening review)":"")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Earlier section labels remain provisional.";
+     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(humanReviewedEnding?"; Final Chorus → Outro (human listening review)":"")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Earlier section labels remain provisional; confirm by human listening review.";
     }else{
-     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Section labels remain provisional; confirm by listening.";
+     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Section labels remain provisional; confirm by human listening review.";
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
 
@@ -2507,9 +2509,13 @@ function hasSubmittedDspDestination(evidence:Record<string,unknown>):boolean {
 function buildArIntelligence(input: AuditReportInput) {
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const status=metadataFieldStatus(evidence,"releaseDate");
+ const provenanceValue=rec(evidence.fieldProvenance).releaseDate;
+ const provenanceSource=typeof provenanceValue==="string"?provenanceValue:str(rec(provenanceValue).source,str(rec(provenanceValue).provider,""));
  const source=metadataFieldSource(evidence,"releaseDate").replace("Field source: ","");
- const attributed=source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")||Boolean(rec(evidence.fieldProvenance).releaseDate));
- const enrichedEvidence={...evidence,releaseDateSource:attributed?source:"",fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?source:""}};
+ const usableProvenance=Boolean(provenanceSource&&!/^(?:unknown|unavailable|unverified|not[_ ]supplied)$/i.test(provenanceSource));
+ const attributed=(source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")))||usableProvenance;
+ const resolvedSource=source!=="unavailable"?source:provenanceSource.replace(/^apple_music$/i,"Apple Music").replace(/^distributor_record$/i,"Distributor record").replace(/[_-]+/g," ");
+ const enrichedEvidence={...evidence,releaseDateSource:attributed?resolvedSource:"",fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?(provenanceSource||resolvedSource):""}};
  // Merge legacy feature payloads first, then nested and page-level persisted
  // values. Empty nested arrays never erase a populated higher-level source.
  const vocalArrangementAnalysis:Record<string,unknown>=mergedVocalArrangementSource(input);
