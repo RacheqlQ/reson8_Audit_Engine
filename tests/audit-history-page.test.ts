@@ -145,7 +145,7 @@ describe("separate audit history page", () => {
     ]);
     expect(intake).toContain('id="accountSyncChoice"');
     expect(intake).toContain('id="continuePrivateAudit"');
-    expect(intake).toContain("Sign in before submitting to sync across devices");
+    expect(intake).toContain("Sign in before submitting to sync Audit History across devices");
     expect(app).toContain("!accountToken&&!anonymousAuditConfirmed");
     expect(app).toContain("payload.accountOwned");
     expect(app).toContain("will not appear on other devices");
