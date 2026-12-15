@@ -1024,7 +1024,7 @@
       .heading-actions {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas: "unlock intake" "filter filter";
+        grid-template-areas: "intake filter";
         align-items: center;
         justify-content: stretch;
         gap: 8px;
@@ -1147,12 +1147,6 @@
         <h2 id="libraryHeading">Connected audit records</h2>
       </div>
       <div class="heading-actions">
-        <form id="historyUnlockForm" class="history-unlock-form history-password-compact">
-          <label class="visually-hidden" for="historyUnlockPassword">Password</label>
-          <input id="historyUnlockPassword" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Account password">
-          <button class="history-unlock-submit" id="historyUnlockSubmit" type="submit" aria-label="Unlock reports" title="Unlock reports">↗</button>
-          <p id="historyUnlockMessage" class="account-message" role="status" aria-live="polite"></p>
-        </form>
         <a class="ghost-btn" href="/" title="Back to intake">Intake</a>
       <div class="history-filter" data-dropdown>
         <button class="ghost-btn history-filter-trigger" id="historyFilterButton" type="button" aria-expanded="false" aria-controls="historyFilterMenu">

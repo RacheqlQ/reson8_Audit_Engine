@@ -1,4 +1,4 @@
-import { getAccountAccessToken, reauthenticateAccount } from "./account-auth.js?v=20261214-5";
+import { getAccountAccessToken } from "./account-auth.js?v=20261214-5";
 import { normalizeReportAccessKey } from "./report-download.js?v=20261121-9";
 
 /**
@@ -42,10 +42,6 @@ const els = {
   openFull: document.getElementById("openFullReport"),
   claimAudit: document.getElementById("claimAuditButton"),
   accountMessage: document.getElementById("accountMessage"),
-  unlockForm: document.getElementById("historyUnlockForm"),
-  unlockPassword: document.getElementById("historyUnlockPassword"),
-  unlockSubmit: document.getElementById("historyUnlockSubmit"),
-  unlockMessage: document.getElementById("historyUnlockMessage"),
 };
 
 const STATUS_KEY = { "in-progress": "processing", processing: "processing", queued: "processing", completed: "completed", failed: "failed" };
@@ -229,17 +225,17 @@ function openReport(record) {
   if (els.openFull) els.openFull.disabled = key !== "completed" || record.full?.available === false;
   if (els.reportMessage) {
     els.reportMessage.textContent = record.accountOwned
-      ? "Account ownership confirmed. Choose an available report tier to open its issued PDF."
-      : "Paste the private audit key issued at submission to open a browser-only report. The key is used for this request only.";
+      ? "Account ownership confirmed. Your signed-in session is enough to open available reports."
+      : "This older audit is not linked to your account yet. Enter its private key once to attach it; future report opens use your signed-in session.";
   }
   els.overlay.classList.add("is-open");
 }
 
 async function openIssuedReport(tier) {
-  const record = activeReportRecord;
+  let record = activeReportRecord;
   if (!record || !els.reportFrame) return;
-  if (record.accountOwned && !reportsUnlocked) {
-    if (els.reportMessage) els.reportMessage.textContent = "Enter your account password in the access strip above Audit History to unlock Sample and Full reports.";
+  if (record.kind === "local-report") {
+    if (els.reportMessage) els.reportMessage.textContent = "This browser-only artifact is not attached to a server audit job and cannot be retrieved from the report service.";
     return;
   }
   if ((STATUS_KEY[record.status] || "processing") !== "completed") {
@@ -250,27 +246,46 @@ async function openIssuedReport(tier) {
   if (button) button.disabled = true;
   if (els.reportMessage) els.reportMessage.textContent = "Retrieving the issued PDF…";
   try {
-    const headers = {};
-    if (record.accountOwned) {
-      const token = await getAccountAccessToken();
-      if (!token) throw new Error("Your account session has expired. Sign in again to open this report.");
-      headers.Authorization = "Bearer " + token;
+    const accountToken = await getAccountAccessToken();
+    const reportPath = "/v1/audits/" + encodeURIComponent(record.id) + "/reports/" + tier;
+    const accountReportPath = "/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier;
+    let response;
+    if (accountToken) {
+      const headers = { Authorization: "Bearer " + accountToken };
+      // Probe account ownership first even for browser-local cards. The account-history
+      // sync can still be in flight when a user opens a card; a job submitted while
+      // signed in must not fall through to the private-key flow during that race.
+      response = await fetch(accountReportPath, { method: "GET", headers, cache: "no-store" });
+      // A browser-local history card may represent an audit that is already
+      // account-owned. Try the session first; only an unowned legacy audit
+      // needs its private key, and that key is used once to claim ownership.
+      if (response.status === 404 && !record.accountOwned) {
+        const accessKey = normalizeReportAccessKey(els.reportKey?.value || "");
+        if (!/^[0-9a-f]{64}$/.test(accessKey)) {
+          throw new Error("This older audit is not linked to your account yet. Enter its private key once to attach it; future report opens will use your signed-in session.");
+        }
+        record = await claimAuditForAccount(record, accountToken, accessKey);
+        activeReportRecord = record;
+        response = await fetch(accountReportPath, { method: "GET", headers, cache: "no-store" });
+      }
     } else {
-      const key = normalizeReportAccessKey(els.reportKey?.value || "");
-      if (!/^[0-9a-f]{64}$/.test(key)) throw new Error("Enter the 64-character private audit key issued when this audit was submitted.");
-      headers["x-reson8-report-token"] = key;
+      if (record.accountOwned) throw new Error("Your account session has expired. Sign in again to open this report.");
+      const accessKey = normalizeReportAccessKey(els.reportKey?.value || "");
+      if (!/^[0-9a-f]{64}$/.test(accessKey)) {
+        throw new Error("Enter the private 64-character audit key issued when this audit was submitted.");
+      }
+      response = await fetch(reportPath, {
+        method: "GET",
+        headers: { "x-reson8-report-token": accessKey },
+        cache: "no-store",
+      });
     }
-    const reportPath = record.accountOwned
-      ? "/v1/account/audits/" + encodeURIComponent(record.id) + "/reports/" + tier
-      : "/v1/audits/" + encodeURIComponent(record.id) + "/reports/" + tier;
-    const response = await fetch(reportPath, {
-      method: "GET",
-      headers,
-      cache: "no-store",
-    });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
       if (response.status === 402) throw new Error("The Full report is not unlocked for this audit.");
+      if (response.status === 409 || payload.error === "REPORT_NOT_READY") {
+        throw new Error(payload.message || "The audit access was accepted, but this report tier has not been generated yet.");
+      }
       throw new Error(payload.message || "Report retrieval failed (HTTP " + response.status + ").");
     }
     const blob = await response.blob();
@@ -473,15 +488,31 @@ els.stage?.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") { e.preventDefault(); rotateToIndex(activeIndex + 1); }
 });
 
+async function claimAuditForAccount(record, token, accessKey) {
+  const response = await fetch("/v1/account/claim", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ jobId: record.id, accessKey }),
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || "This audit could not be added to your account.");
+  if (els.reportKey) els.reportKey.value = "";
+  await syncAccountHistory({ throwOnError: true });
+  const refreshed = findRecord(record.id);
+  if (!refreshed?.accountOwned) throw new Error("The audit was accepted, but its account link could not be confirmed. Refresh Audit History and try again.");
+  return refreshed;
+}
+
 async function claimCurrentAudit() {
   const record = activeReportRecord;
   if (!record || record.accountOwned || !els.claimAudit) return;
   let token;
-  try { token = await getAccountAccessToken(); }
-  catch (error) {
-    if (els.accountMessage) els.accountMessage.textContent = error instanceof Error ? error.message : "Unable to refresh your account session.";
-    if (throwOnError) throw error;
-    return false;
+  try {
+    token = await getAccountAccessToken();
+  } catch (error) {
+    if (els.reportMessage) els.reportMessage.textContent = error instanceof Error ? error.message : "Unable to refresh your account session.";
+    return;
   }
   if (!token) {
     if (els.reportMessage) els.reportMessage.textContent = "Sign in to your Reson8 account before saving this audit.";
@@ -496,22 +527,9 @@ async function claimCurrentAudit() {
   els.claimAudit.disabled = true;
   if (els.reportMessage) els.reportMessage.textContent = "Verifying the private key and adding this audit to your account…";
   try {
-    const response = await fetch("/v1/account/claim", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ jobId: record.id, accessKey }),
-      cache: "no-store",
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.message || "This audit could not be added to your account.");
-    const jobId = record.id;
-    if (els.reportKey) els.reportKey.value = "";
-    await syncAccountHistory();
-    const refreshed = findRecord(jobId);
-    if (refreshed) {
-      openReport(refreshed);
-      if (els.reportMessage) els.reportMessage.textContent = "Audit added to your account. You can now open its available reports without entering the private key again.";
-    }
+    const refreshed = await claimAuditForAccount(record, token, accessKey);
+    openReport(refreshed);
+    if (els.reportMessage) els.reportMessage.textContent = "Audit added to your account. You can now open its available reports without entering the private key again.";
   } catch (error) {
     if (els.reportMessage) els.reportMessage.textContent = error instanceof Error ? error.message : "Unable to add this audit to your account.";
   } finally {
@@ -605,55 +623,10 @@ async function syncAccountHistory({ throwOnError = false } = {}) {
     return false;
   }
 }
-const HISTORY_UNLOCK_KEY = "reson8.audit-history-unlocked.v1";
-function activeSessionMarker() {
-  try {
-    const session = JSON.parse(localStorage.getItem("reson8.account.session.v1") || "null");
-    return String(session?.session_started_at || "");
-  } catch { return ""; }
-}
-function hasHistoryUnlock() {
-  const marker = activeSessionMarker();
-  try { return Boolean(marker) && localStorage.getItem(HISTORY_UNLOCK_KEY) === marker; } catch { return false; }
-}
-let reportsUnlocked = hasHistoryUnlock();
-els.unlockForm?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const password = els.unlockPassword?.value || "";
-  if (!password) { if (els.unlockMessage) els.unlockMessage.textContent = "Enter your account password."; return; }
-  if (els.unlockSubmit) els.unlockSubmit.disabled = true;
-  if (els.unlockMessage) els.unlockMessage.textContent = "Verifying your account password…";
-  try {
-    await reauthenticateAccount(password);
-    await syncAccountHistory({ throwOnError: true });
-    reportsUnlocked = true;
-    try { localStorage.setItem(HISTORY_UNLOCK_KEY, activeSessionMarker()); } catch {}
-    if (els.unlockPassword) els.unlockPassword.value = "";
-    if (els.unlockForm) els.unlockForm.hidden = true;
-    if (els.unlockMessage) els.unlockMessage.textContent = accountRecords.length
-      ? accountRecords.length + " account audit record(s) loaded. Sample and Full reports are ready when available."
-      : "Password accepted, but this account has no linked audit records yet.";
-  } catch (error) {
-    if (els.unlockMessage) els.unlockMessage.textContent = error instanceof Error ? error.message : "Unable to unlock reports.";
-  } finally {
-    if (els.unlockSubmit) els.unlockSubmit.disabled = false;
-  }
-});
-reportsUnlocked = hasHistoryUnlock();
-if (reportsUnlocked && els.unlockForm) els.unlockForm.hidden = true;
-window.addEventListener("reson8:sessionexpired", () => {
-  reportsUnlocked = false;
-  try { localStorage.removeItem(HISTORY_UNLOCK_KEY); } catch {}
-  if (els.unlockForm) els.unlockForm.hidden = false;
-});
 window.addEventListener("reson8:accountchange", (event) => {
-  if (!event.detail?.signedIn) {
-    reportsUnlocked = false;
-    try { localStorage.removeItem(HISTORY_UNLOCK_KEY); } catch {}
-    if (els.unlockForm) els.unlockForm.hidden = false;
-  }
   void syncAccountHistory();
 });
+
 document.addEventListener("reson8:audit-submitted", (event) => {
   const d = event.detail || {};
   if (!d.jobId) return;

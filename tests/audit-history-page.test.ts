@@ -91,11 +91,11 @@ describe("separate audit history page", () => {
 
     expect(historyPage).toContain('id="libraryBooks"');
     expect(historyPage).toContain('id="coreCanvas"');
-    expect(historyPage).toContain('id="historyUnlockForm"');
+    expect(historyPage).not.toContain('id="historyUnlockForm"');
     expect(historyPage).toContain('id="historyFilterButton"');
     expect(historyPage).toContain('href="/" title="Back to intake"');
     expect(historyPage).toContain("@media (max-width: 820px)");
-    expect(historyPage).toContain('grid-template-areas: "unlock intake" "filter filter"');
+    expect(historyPage).toContain('grid-template-areas: "intake filter"');
     expect(historyPage).toContain("env(safe-area-inset-bottom)");
     expect(historyPage).toContain('name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"');
     expect(historyPage).toContain("padding: calc(20px + env(safe-area-inset-top))");
@@ -157,12 +157,45 @@ describe("separate audit history page", () => {
     expect(reauthentication).not.toContain("preserveStart: true");
   });
 
-  it("allows Audit History password-only reauthentication using the remembered account email", async () => {
-    const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+  it("keeps remembered-account recovery available without requiring a second password prompt in Audit History", async () => {
+    const [auth, history] = await Promise.all([
+      readFile(new URL("../public/account-auth.js", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
+    ]);
     expect(auth).toContain('const ACCOUNT_EMAIL_KEY = "reson8.account.email.v1"');
     expect(auth).toContain("rememberedAccountEmail()");
     expect(auth).toContain("session?.user?.email||session?.email||rememberedAccountEmail()");
     expect(auth).toContain('localStorage.setItem(ACCOUNT_EMAIL_KEY');
-    expect(auth).toContain('reauthenticateAccount(password)');
+    expect(auth).toContain("export async function reauthenticateAccount");
+    expect(history).not.toContain("reauthenticateAccount");
+    expect(history).not.toContain("historyUnlockForm");
+  });
+
+  it("uses the signed-in session first and claims an older local audit only once before report retrieval", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    const account = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
+    const openStart = history.indexOf("async function openIssuedReport");
+    const openEnd = history.indexOf("\nfunction closeReport", openStart);
+    const openFlow = history.slice(openStart, openEnd);
+    expect(openFlow).toContain("await getAccountAccessToken()");
+    expect(openFlow).toContain("Authorization");
+    expect(openFlow).toContain("await claimAuditForAccount");
+    expect(openFlow).not.toContain("!reportsUnlocked");
+    expect(history).not.toContain("HISTORY_UNLOCK_KEY");
+    expect(history).toContain("REPORT_NOT_READY");
+    expect(account).toContain("export async function accountFetch");
+  });
+});
+
+
+describe("account-owned Audit History report retrieval", () => {
+  it("checks the signed-in account report route before asking for a legacy private key", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    const start = history.indexOf("async function openIssuedReport");
+    const end = history.indexOf("\nfunction closeReport", start);
+    const flow = history.slice(start, end);
+    expect(flow).toContain('fetch(accountReportPath, { method: "GET", headers, cache: "no-store" })');
+    expect(flow).not.toContain('fetch(record.accountOwned ? accountReportPath : reportPath');
+    expect(flow.indexOf("accountReportPath")).toBeLessThan(flow.indexOf("normalizeReportAccessKey"));
   });
 });

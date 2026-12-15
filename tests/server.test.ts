@@ -158,4 +158,29 @@ describe("anonymous capability API surface", () => {
     expect(saved).toEqual(body);
     await app.close();
   });
+
+  it("distinguishes a valid audit key with a report that is not generated yet from an invalid key", async () => {
+    const app = buildServer({
+      ...store,
+      getAuditReport: async () => { throw new Error("Report not found"); },
+    } as any);
+    try {
+      const notReady = await app.inject({
+        method: "GET",
+        url: "/v1/audits/job-1/reports/sample",
+        headers: { "x-reson8-report-token": ACCESS_TOKEN },
+      });
+      const denied = await app.inject({
+        method: "GET",
+        url: "/v1/audits/job-1/reports/sample",
+        headers: { "x-reson8-report-token": "b".repeat(64) },
+      });
+      expect(notReady.statusCode).toBe(409);
+      expect(notReady.json()).toMatchObject({ error: "REPORT_NOT_READY" });
+      expect(denied.statusCode).toBe(404);
+      expect(denied.json()).toMatchObject({ error: "REPORT_NOT_FOUND" });
+    } finally {
+      await app.close();
+    }
+  });
 });

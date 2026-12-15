@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
-import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT } from "../src/reports/v2/render.js";
+import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
@@ -63,15 +63,21 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(recommendations).not.toBe(stale[1].value);
   });
 
-  it("keeps the map neutral when neither market observations nor a supported cultural-fit context exists", () => {
+  it("renders six clearly labelled research-coverage regions when no track-specific cultural fit or telemetry is supported", () => {
     const blocks = buildPredictiveOutlookBlocks({
       ...(fullAudioFixture as any),
       evidence: { ...(fullAudioFixture as any).evidence, fixture: false, genre: "" },
       sonicDna: { ...(fullAudioFixture as any).sonicDna, genreContext: [], genre: "", primaryGenre: "", languages: [] },
       marketObservations: [],
     });
-    expect(blocks[0]?.marketVisuals).toEqual([]);
-    expect(blocks[0]?.value).toMatch(/no territory-specific fit|no market observations/i);
+    const coverage = blocks[0]?.marketVisuals ?? [];
+    expect(coverage).toHaveLength(6);
+    expect(coverage.every(item => item.kind === "RESEARCH_COVERAGE" && item.status === "RESEARCH_COVERAGE_ONLY")).toBe(true);
+    expect(coverage.map(item => item.territory)).toEqual(expect.arrayContaining([
+      "North America", "Latin America", "Europe", "Africa", "MENA", "Asia-Pacific",
+    ]));
+    expect(blocks[0]?.value).toMatch(/research coverage only/i);
+    expect(blocks[0]?.value).not.toMatch(/predicted cultural fit|observed audience locations|demand ranking/i);
     expect(blocks[0]?.value).not.toMatch(/momentum|breakout|audience size|weak demand/i);
   });
 
@@ -103,7 +109,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
   it("keeps Page 4 to the regional map and detailed recommendations when telemetry panels have no data", () => {
     const blocks = buildPredictiveOutlookBlocks(fullAudioFixture as any);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/geographic orientation only|no territory-specific fit/i);
+    expect(blocks[0]?.value).toMatch(/research coverage only/i);
     expect(blocks[0]?.value).not.toMatch(/SONIC IDENTITY|POCKET ALIGNMENT|MARKET TELEMETRY|BREAKOUT|OPPORTUNITY OUTLOOK|A&R DECISION CONTEXT/i);
     expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:/i);
   });
@@ -198,7 +204,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const { ensurePredictiveOutlookBlocks } = await import("../src/reports/v2/predictive-outlook.js");
     const blocks = ensurePredictiveOutlookBlocks([]);
     expect(blocks.map(block => block.label)).toEqual(["REGIONAL MARKET MAP", "A&R RECOMMENDATIONS"]);
-    expect(blocks[0]?.value).toMatch(/UNSCORED|orientation only/i);
+    expect(blocks[0]?.value).toMatch(/research coverage only/i);
     expect(blocks[1]?.value).toMatch(/PLAYLIST STRATEGY:[\s\S]*PRESS KIT \/ EPK:[\s\S]*VISUAL CAMPAIGN:[\s\S]*RELEASE ROLL-OUT:[\s\S]*RIGHTS \/ DELIVERY GATE:/i);
     expect(blocks[1]?.provenance).toMatch(/fallback/i);
   });
@@ -278,5 +284,17 @@ describe("Page 4 A&R recommendations and regional map", () => {
     const full = await PDFDocument.load(await generateAuditReportV2(fullAudioFixture as any, "full"));
     expect(sample.getPageCount()).toBe(6);
     expect(full.getPageCount()).toBe(11);
+  });
+});
+
+
+describe("flat geographic atlas projection", () => {
+  it("projects real longitude and latitude into a correctly oriented equirectangular atlas", () => {
+    expect(projectAtlasCoordinate(0, 0)).toEqual([0.5, 0.5]);
+    const [lagosX, lagosY] = projectAtlasCoordinate(3.3792, 6.5244);
+    expect(lagosX).toBeCloseTo(0.5093867, 5);
+    expect(lagosY).toBeCloseTo(0.4637533, 5);
+    expect(projectAtlasCoordinate(-74.006, 40.7128)[0]).toBeLessThan(0.5);
+    expect(projectAtlasCoordinate(151.2093, -33.8688)[0]).toBeGreaterThan(0.9);
   });
 });
