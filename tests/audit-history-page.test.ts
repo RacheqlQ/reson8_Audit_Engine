@@ -198,4 +198,20 @@ describe("account-owned Audit History report retrieval", () => {
     expect(flow).not.toContain('fetch(record.accountOwned ? accountReportPath : reportPath');
     expect(flow.indexOf("accountReportPath")).toBeLessThan(flow.indexOf("normalizeReportAccessKey"));
   });
+
+  it("refreshes account-owned history after cross-device changes while the page remains open", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(history).toContain("ACCOUNT_HISTORY_REFRESH_INTERVAL_MS = 30_000");
+    expect(history).toContain('window.addEventListener("focus"');
+    expect(history).toContain('window.addEventListener("pageshow"');
+    expect(history).toContain('document.addEventListener("visibilitychange"');
+    expect(history).toContain('cache: "no-store"');
+  });
+
+  it("clearly distinguishes anonymous local-only submissions from account-synced audits", async () => {
+    const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+    expect(app).toContain("accountToken");
+    expect(app).toContain("submitted anonymously");
+    expect(app).toContain("claim");
+  });
 });
