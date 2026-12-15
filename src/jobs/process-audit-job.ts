@@ -14,7 +14,7 @@ import { reconcileMetadata, type MetadataReconciliation } from "../metadata/Reco
 import { readAudioTags } from "../metadata/audio-tags.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { collectDspMetadata, type DspMetadataResult } from "../providers/dsp/registry.js";
-import { collectIsrcCatalogMetadata, type IsrcCatalogLookup, type IsrcProviderOutcome } from "../providers/dsp/isrc-catalog.js";
+import { collectIsrcCatalogMetadata, type IsrcCatalogLookup } from "../providers/dsp/isrc-catalog.js";
 import type { PlaylistDiscoveryInput, PlaylistDiscoveryResult } from "../providers/dsp/playlist-discovery.js";
 import { normalizeIsrc } from "../providers/musicbrainz/client.js";
 import { providerDecision } from "../providers/provider-policy.js";
