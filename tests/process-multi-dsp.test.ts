@@ -45,6 +45,7 @@ describe("multi-DSP audit processing", () => {
         // changing the identity conflict under test.
         musicBrainz.artist = null;
         musicBrainz.title = null;
+        musicBrainz.genre = "Heavy Metal";
         musicBrainz.evidenceStatus = "partial";
         musicBrainz.raw = { matchedRecordingCount: 1, tags: ["afrobeats", "alté"] };
         return {
@@ -113,6 +114,7 @@ describe("multi-DSP audit processing", () => {
     expect(assessmentCatalogMetadata?.artist).toBeNull();
     expect(assessmentCatalogMetadata?.identity).toMatchObject({ artist: null });
     expect(assessmentEvidence?.sourceProviders).not.toContain("spotify");
+    expect(assessmentEvidence?.genreClassification).toMatchObject({ primaryGenre: "Afrobeats" });
     expect((assessmentEvidence?.reconciliation as Record<string, any>).identity.fieldProvenance.isrc).toBe("tidal");
     expect((assessmentEvidence?.reconciliation as Record<string, any>).identity.isrc).toBe("NGABC2000001");
     expect(JSON.stringify(assessmentEvidence)).not.toContain("spotify-1");
