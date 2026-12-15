@@ -372,7 +372,7 @@ function assessmentCatalogMetadataInput(metadata: CatalogMetadata | readonly Cat
   const result: Record<string, unknown> = {};
   for (const original of sources) {
     const source = assessmentSafeCatalogMetadata(original);
-    if (!source) continue;
+    if (!source || (source.platform === "musicbrainz" && source.evidenceStatus !== "recognized")) continue;
     const fields = {
       title: source.title,
       artist: source.artist,
@@ -397,6 +397,9 @@ function catalogMetadataInput(metadata: CatalogMetadata | readonly CatalogMetada
   const sources: readonly CatalogMetadata[] = Array.isArray(metadata) ? metadata : [metadata as CatalogMetadata];
   const result: Record<string, unknown> = {};
   for (const source of sources) {
+    // Ambiguous ISRC matches remain visible as lookup evidence, but their
+    // candidate-only fields must not win identity reconciliation.
+    if (source.platform === "musicbrainz" && source.evidenceStatus !== "recognized") continue;
     const fields = {
       title: source.title,
       artist: source.artist,
