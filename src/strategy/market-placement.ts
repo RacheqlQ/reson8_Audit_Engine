@@ -354,7 +354,7 @@ function isrcCoverage(evidence: Record<string, unknown>): IsrcCoverageSummary {
     const links = Array.isArray(record(item).externalUrls) ? record(item).externalUrls as unknown[] : [];
     return links.flatMap(link => {
       const resource = clean(record(link).resource).toLowerCase();
-      if (resource.includes("spotify.com")) return ["spotify"];
+      if (resource.includes("spotify.com")) return [];
       if (resource.includes("music.apple.com") || resource.includes("itunes.apple.com")) return ["apple_music"];
       if (resource.includes("tidal.com")) return ["tidal"];
       if (resource.includes("deezer.com")) return ["deezer"];
