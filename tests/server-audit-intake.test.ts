@@ -155,7 +155,6 @@ describe("POST /v1/audits", () => {
       status: 200, headers: { "content-type": "application/json" },
     })));
     const app = buildServer({
-      findOwnedMasterStatus: async () => "queued",
       createJobDependencies: () => ({
         ...deps(),
         createJob: async () => ({
