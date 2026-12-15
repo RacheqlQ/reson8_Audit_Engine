@@ -36,7 +36,8 @@ describe("stored audit report input recovery", () => {
           reconciledFields: ["artist", "title", "album"],
         } },
         { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812" } },
-        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify" } },
+        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify", reason: "Spotify API returned HTTP 403 Forbidden" } },
+        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "musicbrainz", reason: "MusicBrainz ISRC lookup failed with HTTP 503" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
         { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:00:00.000Z", payload: { tier: "sample" } },
       ],
@@ -52,7 +53,11 @@ describe("stored audit report input recovery", () => {
       releaseDateStatus: "UNVERIFIED",
       releaseContext: "NOT_DETERMINED",
       evidenceStatus: "verified",
-      metadataSourcesUnavailable: ["spotify"],
+      metadataSourcesUnavailable: ["spotify", "musicbrainz"],
+      providerOutcomes: expect.arrayContaining([
+        { provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" },
+        { provider: "musicbrainz", status: "unavailable", reason: "MusicBrainz ISRC lookup failed with HTTP 503" },
+      ]),
       reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
     });
     expect(input?.sonicDna).toMatchObject({
