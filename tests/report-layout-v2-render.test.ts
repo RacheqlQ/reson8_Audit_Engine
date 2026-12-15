@@ -59,6 +59,16 @@ describe("complete reviewer-facing SWOT content", () => {
   });
 });
 
+describe("vocal-band energy disclosure",()=>{
+ it("reports no dedicated energy measurement as not determined without substituting activity coverage",()=>{
+  const input={sonicDna:{vocalBandActivityCoveragePct:78.4,vocalArrangementAnalysis:{vocalActivityCoveragePct:78.4}}} as any;
+  expect(reportV2Render.buildVocalBandEnergyDisclosure(input)).toBe("Not determined — no dedicated vocal-band energy measurement is available.");
+ });
+ it("prints a supplied finite dBFS measurement and ignores non-finite values",()=>{
+  expect(reportV2Render.buildVocalBandEnergyDisclosure({sonicDna:{vocalBandEnergyDbfs:-23.46}} as any)).toBe("-23.5 dBFS");
+  expect(reportV2Render.buildVocalBandEnergyDisclosure({sonicDna:{vocalBandEnergyDbfs:Number.NaN}} as any)).toContain("Not determined");
+ });
+});
 describe("human-vocal report confirmation provenance", () => {
   it("only labels human vocals confirmed when the persisted analysis explicitly confirms a stem-assisted result", () => {
     expect(buildVocalConfirmationLabel({
