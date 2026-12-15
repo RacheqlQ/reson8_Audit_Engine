@@ -552,12 +552,17 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   const signed=(value:unknown,unit:string)=>typeof value==="number"&&Number.isFinite(value)?(value>0?"+":"")+value.toFixed(1)+" "+unit:"Not measured";
   const loudnessValue=typeof s?.integratedLoudnessLufs==="number"&&Number.isFinite(s.integratedLoudnessLufs)?s.integratedLoudnessLufs:s?.loudnessLufs;
   const loudness=typeof loudnessValue==="number"&&Number.isFinite(loudnessValue)?(loudnessValue>0?"-"+Math.abs(loudnessValue).toFixed(1):loudnessValue.toFixed(1))+" LUFS":"Not measured";
+  // Only the dedicated vocal-arrangement evidence object can support this
+  // descriptor. A similarly named generic sonicDna field is not sufficient
+  // provenance and must not be promoted into a dBFS measurement.
+  const vocalBandEnergyDbfs=typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:null;
+  const vocalBandEnergy=hasAudio?(vocalBandEnergyDbfs===null?"Not determined":signed(vocalBandEnergyDbfs,"dBFS")):"Not measured";
   return [{title:"Master signal & delivery headroom",kind:"signal",evidenceClass:"measured",unavailable:!hasAudio,rows:[
    {label:"Integrated loudness",value:hasAudio?loudness:"Not measured",rationale:"Reference only; not a mastering verdict"},
    {label:"True peak",value:hasAudio?signed(s?.truePeakDbfs,"dBFS")+" vs. -1.0 dBTP target":"Not measured",rationale:"Review delivery ceiling against partner specification"},
    {label:"RMS",value:hasAudio?signed(s?.rmsLevelDbfs,"dBFS"):"Not measured",rationale:"Measured signal level"},
    {label:"Loudness range",value:hasAudio?signed(s?.loudnessRangeLu,"LU"):"Not measured",rationale:"Measured programme variation"},
-   {label:"Vocal-band energy",value:hasAudio?signed(typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:s?.vocalBandEnergyDbfs,"dBFS"):"Not measured",rationale:"Signal-derived proxy; not proof of human vocals"}
+   {label:"Vocal-band energy",value:vocalBandEnergy,rationale:"Signal-derived proxy; not proof of human vocals"}
   ],shows:"Direct master-signal measurements and a signal-derived vocal-band proxy where an uploaded master is present.",cantShow:"Mastering quality, delivery compliance, vocal identity or audience response.",evidenceRefs:["sonicDna"]}];
  }
  if(title==="Promotion and campaign strategy"){
