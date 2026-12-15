@@ -89,7 +89,7 @@ describe("orbital audit history", () => {
     expect(html).toContain('id="claimAuditButton"');
     expect(script).toContain('fetch("/v1/account/claim"');
     expect(script).toContain("JSON.stringify({ jobId: record.id, accessKey })");
-    expect(script).toContain("const refreshed = findRecord(jobId)");
+    expect(script).toContain("const refreshed = findRecord(record.id)");
     expect(script).toContain("await syncAccountHistory()");
   });
 
@@ -104,8 +104,8 @@ describe("orbital audit history", () => {
       readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),
     ]);
-    expect(html).toContain('id="historyUnlockForm"');
-    expect(html).toContain("history-password-compact");
+    expect(html).not.toContain('id="historyUnlockForm"');
+    expect(html).toContain('id="claimAuditButton"');
     expect(script).toContain('from "./account-auth.js');
     expect(script).toContain("/v1/account/audits");
   });
