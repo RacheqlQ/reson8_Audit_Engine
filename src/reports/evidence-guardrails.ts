@@ -507,6 +507,148 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
   return value;
 }
 
+
+function hasAuthoritativeArtistDevelopmentContext(evidence: Record<string, unknown> | null | undefined): boolean {
+  if (!evidence) return false;
+  const context = evidence.artistDevelopmentContext;
+  if (context && typeof context === "object" && !Array.isArray(context) && Object.keys(context as Record<string, unknown>).length > 0) return true;
+  if (typeof context === "string" && context.trim()) return true;
+  const suppliedFields = ["artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "artistStory", "artistBio"];
+  if (suppliedFields.some((key) => {
+    const value = evidence[key];
+    return Array.isArray(value) ? value.length > 0
+      : typeof value === "string" ? value.trim().length > 0
+        : Boolean(value && typeof value === "object" && Object.keys(value as Record<string, unknown>).length > 0);
+  })) return true;
+  const external = evidence.externalResearch && typeof evidence.externalResearch === "object"
+    ? evidence.externalResearch as Record<string, unknown> : {};
+  const externalResult = external.result && typeof external.result === "object"
+    ? external.result as Record<string, unknown> : {};
+  const items = [
+    ...(Array.isArray(external.items) ? external.items : []),
+    ...(Array.isArray(external.sources) ? external.sources : []),
+    ...(Array.isArray(externalResult.items) ? externalResult.items : []),
+  ];
+  return items.some((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const item = value as Record<string, unknown>;
+    const quality = String(item.sourceQuality ?? item.quality ?? "").toLowerCase();
+    const url = String(item.sourceUrl ?? item.url ?? "").trim();
+    return Boolean(url && ["primary", "official", "authoritative"].includes(quality));
+  });
+}
+
+function applyContextBoundAandRFallback<T extends Record<string, any>>(
+  assessment: T,
+  evidence: Record<string, unknown> | null | undefined,
+): T {
+  if (hasAuthoritativeArtistDevelopmentContext(evidence)) return assessment;
+  const result = { ...assessment } as Record<string, any>;
+  const sourceGenre = typeof evidence?.genre === "string" ? evidence.genre.trim() : "";
+  const primaryLane = sourceGenre && !/^unconfirmed/i.test(sourceGenre)
+    ? sourceGenre
+    : typeof result.aAndRPositioning?.primaryLane === "string" && !/^unconfirmed/i.test(result.aAndRPositioning.primaryLane)
+      ? result.aAndRPositioning.primaryLane : "";
+  const releaseContext = String(evidence?.releaseContext ?? "").toUpperCase();
+  const releaseDateDetermined = evidence?.releaseDateStatus === "DETERMINED"
+    && (releaseContext === "PRE_RELEASE" || releaseContext === "POST_RELEASE");
+  const conflicts = evidence?.reconciliation && typeof evidence.reconciliation === "object"
+    ? (evidence.reconciliation as Record<string, unknown>).conflicts : [];
+  const releaseDifferences = evidence?.reconciliation && typeof evidence.reconciliation === "object"
+    ? (evidence.reconciliation as Record<string, unknown>).releaseContextDifferences : [];
+  const identityUnresolved = (Array.isArray(conflicts) && conflicts.some((item) =>
+    item && typeof item === "object" && ["title", "artist", "isrc"].includes(String((item as Record<string, unknown>).field)),
+  )) || !releaseDateDetermined
+    || (Array.isArray(releaseDifferences) && releaseDifferences.some((item) =>
+      item && typeof item === "object" && ["releaseDate", "album"].includes(String((item as Record<string, unknown>).field)),
+    ));
+
+  result.releaseStrategy = {
+    ...(result.releaseStrategy ?? {}),
+    recommendation: "Build the release plan around the confirmed recording identity and release lifecycle. This audit does not include a supplied artist-development brief, verified rights clearance, delivery approval, audience baseline or campaign resources. Resolve outstanding identity and release-date differences first; then use the artist's stated goals, approved repertoire and cleared assets to shape a specific platform pitch, press kit and rollout.",
+    priorities: [
+      "Resolve any title, artist, ISRC or release-edition differences against authoritative source records before external pitching.",
+      "Confirm master and composition rights, contributor credits, delivery specifications, release status and asset approvals with the responsible parties.",
+      "Supply the artist's goals, repertoire, target territories, team capacity and approved biography before finalizing a release-specific rollout.",
+    ],
+  };
+
+  result.laneHypothesis = primaryLane
+    ? "A source-returned " + primaryLane + " tag provides a preliminary catalogue descriptor, not an artist market position. No comparable-artist set, audience segment or territory opportunity can be supported without supplied artist goals, repertoire, career-stage information and dated market evidence."
+    : "No provider-backed primary genre or artist-development context is available. Hold the lane hypothesis and comparable-artist selection as research tasks until an artist profile, repertoire, goals and target-territory brief are supplied.";
+  result.referencesToVerify = [
+    "Review the supplied artist biography, goals, repertoire and creative priorities before choosing comparable acts; these inputs are not present in this audit.",
+    "Shortlist active peers only after matching career stage, repertoire, target territory and current release activity using primary or official sources.",
+    "Compare documented release activity, official partner rosters and source-attributed audience metrics for the same reporting period; do not infer audience overlap from genre tags.",
+  ];
+  result.verificationMethod = "Once the artist profile and intended territory are supplied, define comparable-selection criteria around repertoire, creative direction, career stage and current release activity. Use dated primary sources for peer releases and official partner information, and platform-native analytics for audience comparisons. Record the source, territory, reporting period and method for each metric; do not use artist fame, biography or genre tags as a substitute for comparable evidence.";
+
+  const lifecycle = !releaseDateDetermined ? "UNDETERMINED" : releaseContext;
+  const preRelease = lifecycle === "PRE_RELEASE"
+    ? "Before the confirmed release date, assemble the artist-approved biography, release proposition, rights-cleared artwork and short-form assets. Verify metadata, credits, delivery requirements and editorial-pitch eligibility through current official platform tools; assign an owner and deadline to each open item."
+    : lifecycle === "POST_RELEASE"
+      ? "The confirmed release window has passed, so do not frame this recording as an upcoming new release. Use this stage to confirm approved assets, update eligible platform information and define a post-release discovery objective from the artist's supplied goals; no historical milestone or catalogue-reactivation campaign is assumed."
+      : "Release timing is not established. Do not schedule a pre-release campaign or submit an upcoming-release pitch until recording identity, release edition, date, rights and delivery status are confirmed. Use this stage to resolve those items and assemble the artist-approved story and cleared asset requirements.";
+  const releaseWindow = lifecycle === "PRE_RELEASE"
+    ? "For the confirmed release window, prepare an artist-approved editorial pitch using source-verified identity, genre, release date and a concise story supplied by the artist. Check current platform eligibility and lead times before submission; no playlist acceptance, placement or audience response is implied."
+    : lifecycle === "POST_RELEASE"
+      ? "The original release window has passed. Do not present this as a new-release pitch; use official platform tools only for eligible metadata updates, approved versions or other objectives confirmed by the artist and rights holders."
+      : "Do not represent the recording as a new release or eligible for an upcoming editorial window until its release date, edition, rights and delivery status are confirmed. Prepare the pitch framework only; hold submission until the source record supports it.";
+  const postRelease = "After the release lifecycle is confirmed, build a follow-through plan around approved artist-owned content and source-attributed platform analytics. Track discovery, engagement and conversion only when official dashboards provide the metric, reporting period and method; otherwise record the measurement as unavailable and do not invent targets or outcomes.";
+  const promotion = result.promotionPlan && typeof result.promotionPlan === "object" ? result.promotionPlan : {};
+  result.promotionPlan = {
+    ...promotion,
+    preRelease,
+    releaseWindow,
+    postRelease,
+    contentIdeas: [
+      "Prepare an artist-approved biography and press-kit profile from supplied credits, goals and repertoire.",
+      "Develop a rights-cleared visual identity, artwork treatment and short-form asset package for the confirmed release.",
+      "Create a human-reviewed performance or production excerpt with contributor permissions and usage rights confirmed.",
+      "Prepare a behind-the-song or creative-process feature using artist-supplied facts and approved interview material.",
+    ],
+    pitchingAngles: [
+      "Lead with the source-confirmed recording identity and provider-returned genre; state unresolved fields plainly.",
+      "Describe the artist's creative proposition using supplied biography, repertoire and goals rather than assumed history.",
+      "Explain the release objective and target territory only when supported by the artist brief and current research.",
+    ],
+    playlistCategories: primaryLane ? [
+      primaryLane + " discovery and emerging artist playlists",
+      primaryLane + " and adjacent lane discovery selections",
+      "Independent " + primaryLane + " new release programming",
+    ] : [
+      "Independent artist discovery playlists",
+      "Genre-led new music selections",
+      "Emerging artist editorial discovery",
+    ],
+    industryPractice: typeof promotion.industryPractice === "string" && promotion.industryPractice.length >= 120
+      ? promotion.industryPractice
+      : "General industry practice: align platform pitches with the confirmed release lifecycle, source-verified metadata, rights-cleared assets and an artist-approved story. Submit only through current official platform tools and track responses from source-attributed dashboards; no placement is implied.",
+  };
+
+  const labelFit = result.labelPartnerFit && typeof result.labelPartnerFit === "object" ? result.labelPartnerFit : {};
+  result.labelPartnerFit = {
+    ...labelFit,
+    partnerProfile: "Assess independent distribution, label services, publishing administration, sync licensing and management as separate partner categories. The right fit depends on supplied career goals, catalogue depth, team capacity, rights control, territory needs and resources; this audit does not establish partner interest or recommend signing.",
+    criteriaToDemonstrate: [
+      "A clear artist proposition supported by an approved biography, repertoire and creative priorities.",
+      "Documented master and composition rights, contributor credits, splits and clearance status.",
+      "A coherent creative direction demonstrated across approved recordings and authorized visual or live assets.",
+      "A realistic release plan with accountable owners, resources, target territory and delivery requirements.",
+    ],
+    diligenceBeforeContact: "Before contact, verify the partner's current roster, submission route, service scope, rights requested, term, territory, exclusivity, recoupment and reporting terms from official materials. Confirm master and composition ownership separately, check contributor agreements and clearances, and obtain qualified legal review where terms affect rights. No partner interest is implied.",
+    industryPractice: "General industry practice: compare partner categories by rights scope, term, territory, distribution capability, reporting transparency, recoupment, creative control and service fit. Verify all terms from official materials and assess them against the artist's stated objectives; this guidance does not imply interest from any label, distributor, publisher or manager.",
+  };
+
+  result.executionPlan = {
+    ...(result.executionPlan ?? {}),
+    days30: "Confirm recording identity and release context; assemble the artist brief with biography, goals, repertoire, creative priorities, team and target territory. Verify rights, credits and delivery, prepare an approved press-kit outline, and assign an owner and evidence source to each open item.",
+    days60: "Develop artist positioning from the supplied story and repertoire; create a visual direction, artwork, press assets and short-form concepts with permissions. Build platform-specific pitch narratives and proposed playlist archetypes, then define a measurement plan with source, reporting period, baseline and responsible owner.",
+    days90: "Execute only the approved rollout for the confirmed release lifecycle. Submit pitches through current official tools, distribute cleared assets and document responses; review verified platform analytics for the stated period, record unavailable measures honestly and agree the next development actions with the artist and team.",
+  };
+  return result as T;
+}
+
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   assessment: T,
   sonicDna: Record<string, unknown> | null | undefined,
@@ -546,6 +688,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   result = sanitizeUnsupportedIdentityConflictClaims(result, evidence);
   result = sanitizeMeasurementQualityNarrative(result);
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
+  result = applyContextBoundAandRFallback(result, evidence);
   // Catalogue identity and provider reconciliation are metadata diligence,
   // not artistic or recording-performance strengths. Keep those facts in the
   // identity section; never let them inflate SWOT or Page 4 creative findings.
