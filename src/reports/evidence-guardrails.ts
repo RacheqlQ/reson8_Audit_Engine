@@ -1,6 +1,7 @@
 import { adjacentGenresFor, findGenre, GENRE_TAXONOMY } from "../genre/taxonomy.js";
 import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio/key-estimation.js";
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
+import { isReleaseDateIndependentlyReconciled } from "../strategy/release-lifecycle.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
 const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
@@ -388,9 +389,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   const fullyReconciled = required.every(field => reconciled.includes(field)
       && typeof evidence?.[field] === "string" && (evidence[field] as string).trim().length > 0)
     && !required.some(hasConflict);
-  const releaseDateReconciled = reconciled.includes("releaseDate")
-    && typeof evidence?.releaseDate === "string" && evidence.releaseDate.trim().length > 0
-    && !hasConflict("releaseDate");
+  const releaseDateReconciled = isReleaseDateIndependentlyReconciled(evidence);
   const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
     && !["artist", "title", "album"].some(hasConflict);
   const identityDisclosure = recordingIdentityReconciled
