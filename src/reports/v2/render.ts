@@ -2489,7 +2489,7 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const lifecycle=hasDspLink||buildReleaseDateStatus(input).context==="POST-RELEASE"?"POST_RELEASE":marketing.lifecycle;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
  const fallback=lifecycle==="POST_RELEASE"
-  ?"Start by confirming the correct track version with the distributor and checking the recording identifier and release version. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release campaign to bring the track back to listeners. Contact playlist editors and press only with suitable, current submission details."
+  ?"Start by confirming the correct track version with the distributor and confirm the recording identifier and release version. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a post-release campaign to bring the track back to listeners. Contact playlist editors and press only with suitable, current submission details."
   :"Start by confirming the correct track version, recording identifier and release version with the distributor. Confirm distributor delivery and rights, then prepare the final master and artwork, agree the release date, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before release and review audience and platform results after launch.";
  return "Recommended next step: "+(lifecycleAlignedRecommendation||fallback);
 }
