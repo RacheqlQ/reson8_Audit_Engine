@@ -388,16 +388,13 @@ export function createSupabaseAuditStore(
       const workerId = `audit-worker:${process.env.RENDER_INSTANCE_ID ?? process.env.HOSTNAME ?? "local"}:${randomUUID()}`;
       const claimStartedAt = Date.now();
       console.info(JSON.stringify({ worker: "audit", event: "queue_claim_started", workerId }));
-      let response: Awaited<ReturnType<typeof admin.rpc>>;
-      try {
-        response = await withAbortTimeout(
-          (signal) => Promise.resolve(admin.rpc("claim_next_audit_job", {
-            p_worker_id: workerId, p_lease_seconds: 180,
-          }).abortSignal(signal)),
-          25_000,
-          "AUDIT_QUEUE_CLAIM_TIMEOUT",
-        );
-      } catch (error) {
+      const { data, error } = await withAbortTimeout(
+        (signal) => Promise.resolve(admin.rpc("claim_next_audit_job", {
+          p_worker_id: workerId, p_lease_seconds: 180,
+        }).abortSignal(signal)),
+        25_000,
+        "AUDIT_QUEUE_CLAIM_TIMEOUT",
+      ).catch((error: unknown) => {
         console.error(JSON.stringify({
           worker: "audit", event: "queue_claim_rpc_failed",
           durationMs: Date.now() - claimStartedAt,
@@ -405,8 +402,7 @@ export function createSupabaseAuditStore(
           error: error instanceof Error ? error.message : String(error),
         }));
         throw error;
-      }
-      const { data, error } = response;
+      });
       if (error) throw new Error(`Unable to atomically claim audit job: ${error.message}`);
       const claimed = Array.isArray(data) ? data[0] : data;
       console.info(JSON.stringify({
