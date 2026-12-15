@@ -311,6 +311,39 @@ describe("Phillo evidence guardrails", () => {
     expect(isReportableSwotItem("The arrangement develops through clearly differentiated sections supported by measured audio evidence.")).toBe(true);
   });
 
+  it("labels a single-provider genre as recognized and independent agreement as reconciled", () => {
+    const singleProvider = sanitizeAssessmentForEvidence(baseAssessment, {
+      genreClassification: {
+        primaryGenre: "Pop", abstained: false,
+        genres: [{ label: "Pop", sources: ["apple_music"] }],
+        evidence: { providerCount: 1 },
+      },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [{ provider: "apple_music", evidenceClass: "RECOGNIZED", status: "recognized" }],
+    });
+    expect(singleProvider.aAndRPositioning.primaryLane).toBe("Pop");
+    expect(singleProvider.aAndRPositioning.rationale).toContain("RECOGNIZED from a single provider");
+    expect(singleProvider.aAndRPositioning.rationale).not.toContain("RECONCILED");
+
+    const independentAgreement = sanitizeAssessmentForEvidence(baseAssessment, {
+      genreClassification: {
+        primaryGenre: "Pop", abstained: false,
+        genres: [{ label: "Pop", sources: ["apple_music", "tidal"] }],
+        evidence: { providerCount: 2 },
+      },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [
+        { provider: "apple_music", evidenceClass: "RECOGNIZED", status: "recognized" },
+        { provider: "tidal", evidenceClass: "RECOGNIZED", status: "recognized" },
+      ],
+    });
+    expect(independentAgreement.aAndRPositioning.rationale).toContain("RECONCILED across two or more independent provider tags");
+  });
+
   it("replaces unsupported legacy and estate assumptions with actionable artist-development work", () => {
     const assessment = {
       ...baseAssessment,
