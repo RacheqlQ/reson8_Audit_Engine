@@ -521,6 +521,12 @@ describe("Page 3 canonical arrangement evidence", () => {
 });
 
 describe("PDF text normalization regressions", () => {
+  it("blocks backend diagnostics and dependency names at the shared PDF text boundary", () => {
+    expect(normalizePdfText("Artist recommendation: develop a stronger live set.\nDATABASE_CONNECTION_FAILED\nKeep the release plan focused."))
+      .toBe("Artist recommendation: develop a stronger live set.\nKeep the release plan focused.");
+    expect(normalizePdfText("Gemini model request failed in Fastify.")).toBe("");
+  });
+
   it("repairs known mojibake spacing and duplicated or mistyped report words", () => {
     expect(normalizePdfText("1.33?kHz; Nov?29 vs. Nov?30; distri distribution; Tums possible"))
       .toBe("1.33 kHz; Nov 29 vs. Nov 30; distribution; Turns possible");
