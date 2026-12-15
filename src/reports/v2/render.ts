@@ -2062,7 +2062,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
 }
 
 export function buildPlaylistArchetypesDisclosureLine(input:AuditReportInput):string{
- const archetypes=buildPlaylistArchetypesLine(input).split(/(?<=[.!?])\\s+/)[0]?.replace(/[.!?]+$/,"")??"Playlist archetypes to research";
+ const archetypes=buildPlaylistArchetypesLine(input).split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/,"")??"Playlist archetypes to research";
  const status=buildPlaylistProviderStatusLines(input).map(sanitizePublicReportLine).find(Boolean);
  return status?archetypes+"; "+status.replace(/[.!?]+$/,"")+".":buildPlaylistArchetypesLine(input);
 }
