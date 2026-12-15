@@ -188,8 +188,8 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- if(!normalizedUnsafeText.includes("Provider responses: No provider response was recorded.")||
-    !normalizedUnsafeText.includes("Platform coverage: No provider coverage result was recorded.")){
+ if(!normalizedUnsafeText.includes("Catalogue matches: No catalogue match was supplied for this audit.")||
+    !normalizedUnsafeText.includes("Coverage: Platform coverage was not assessed for this audit.")){
   throw new Error("Generated fixture PDF must explicitly distinguish an unattempted provider lookup from a failed search.");
  }
  if(normalizedUnsafeText.includes("A music-platform search could not be completed.")){
