@@ -100,7 +100,7 @@ function removeDuplicateNarrativeItems(assessment: ArAssessment): ArAssessment {
   const uniqueItems = (items: string[]) => {
     const seen = new Set<string>();
     return items.filter((item) => {
-      const key = item.normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+      const key = item.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
