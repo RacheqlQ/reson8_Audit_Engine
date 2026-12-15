@@ -566,8 +566,21 @@ function applyContextBoundAandRFallback<T extends Record<string, any>>(
   assessment: T,
   evidence: Record<string, unknown> | null | undefined,
 ): T {
-  if (hasAuthoritativeArtistDevelopmentContext(evidence)) return assessment;
+  const reconciliation = evidence?.reconciliation && typeof evidence.reconciliation === "object"
+    ? evidence.reconciliation as Record<string, unknown> : {};
+  const conflicts = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : [];
+  const releaseDifferences = Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : [];
+  const identityConflictFields = conflicts
+    .filter((item) => item && typeof item === "object" && ["title", "artist", "isrc"].includes(String((item as Record<string, unknown>).field)))
+    .map((item) => String((item as Record<string, unknown>).field));
+  const releaseContextDifferenceFields = releaseDifferences
+    .filter((item) => item && typeof item === "object" && ["releaseDate", "album"].includes(String((item as Record<string, unknown>).field)))
+    .map((item) => String((item as Record<string, unknown>).field));
+  const hasMaterialIdentityConflict = identityConflictFields.length > 0 || releaseContextDifferenceFields.length > 0;
+  if (hasAuthoritativeArtistDevelopmentContext(evidence) && !hasMaterialIdentityConflict) return assessment;
   const contextDependentText = JSON.stringify({
+    executiveSummary: assessment.executiveSummary,
+    creativeIdentity: assessment.creativeIdentity,
     releaseStrategy: assessment.releaseStrategy,
     laneHypothesis: assessment.laneHypothesis,
     referencesToVerify: assessment.referencesToVerify,
@@ -576,8 +589,12 @@ function applyContextBoundAandRFallback<T extends Record<string, any>>(
     labelPartnerFit: assessment.labelPartnerFit,
     executionPlan: assessment.executionPlan,
   }) ?? "";
-  const unsupportedArtistHistory = /\b(?:legacy|posthumous|estate|anniversary|reissue|archival|archive|catalog(?:ue)?\s+(?:reactivation|activation|monetization)|heritage|iconic|cultural\s+(?:capital|impact)|historic(?:al)?\s+(?:performance|influence|catalog|milestone|chart)|chart history|certification|publishing history|global(?:ly)? recognized|worldwide fanbase|established\s+(?:legacy|global|international)|career milestone|classic pop hits|retro slow jam)\b/i;
-  if (!unsupportedArtistHistory.test(contextDependentText)) return assessment;
+  const unsupportedArtistHistory = /\b(?:legacy|posthumous|estate|anniversary|reissue|archival|archive|catalog(?:ue)?\s+(?:reactivation|activation|monetization)|heritage|iconic|cultural\s+(?:capital|impact)|historic(?:al)?\s+(?:performance|influence|catalog|milestone|chart)|chart history|certification|publishing history|global(?:ly)? recognized|worldwide fanbase|established\s+(?:legacy|global|international)|career milestone|classic(?:al)?\s+(?:pop|r&b|hip-hop|ballad)|signature\s+(?:style|sound|delivery)|retro slow jam)\b/i;
+  if (!hasMaterialIdentityConflict && !unsupportedArtistHistory.test(contextDependentText)) return assessment;
+  const narrativeHistoryClaim = unsupportedArtistHistory.test(JSON.stringify({
+    executiveSummary: assessment.executiveSummary,
+    creativeIdentity: assessment.creativeIdentity,
+  }) ?? "");
   const result = { ...assessment } as Record<string, any>;
   const sourceGenre = typeof evidence?.genre === "string" ? evidence.genre.trim() : "";
   const primaryLane = sourceGenre && !/^unconfirmed/i.test(sourceGenre)
@@ -587,17 +604,18 @@ function applyContextBoundAandRFallback<T extends Record<string, any>>(
   const releaseContext = String(evidence?.releaseContext ?? "").toUpperCase();
   const releaseDateDetermined = evidence?.releaseDateStatus === "DETERMINED"
     && (releaseContext === "PRE_RELEASE" || releaseContext === "POST_RELEASE");
-  const conflicts = evidence?.reconciliation && typeof evidence.reconciliation === "object"
-    ? (evidence.reconciliation as Record<string, unknown>).conflicts : [];
-  const releaseDifferences = evidence?.reconciliation && typeof evidence.reconciliation === "object"
-    ? (evidence.reconciliation as Record<string, unknown>).releaseContextDifferences : [];
-  const identityUnresolved = (Array.isArray(conflicts) && conflicts.some((item) =>
-    item && typeof item === "object" && ["title", "artist", "isrc"].includes(String((item as Record<string, unknown>).field)),
-  )) || !releaseDateDetermined
-    || (Array.isArray(releaseDifferences) && releaseDifferences.some((item) =>
-      item && typeof item === "object" && ["releaseDate", "album"].includes(String((item as Record<string, unknown>).field)),
-    ));
+  const identityUnresolved = hasMaterialIdentityConflict || !releaseDateDetermined;
 
+  if (identityConflictFields.length) {
+    const fields = identityConflictFields.map((field) => field === "title" ? "recording title" : field === "artist" ? "artist attribution" : "ISRC identity").join(", ");
+    result.executiveSummary = "The submitted recording has unresolved source differences in its " + fields + ". Resolve these fields against authoritative records before treating the audio as a specific catalogue release or building external A&R pitches. Direct audio measurements remain available for technical review, but they do not resolve catalogue identity.";
+    result.creativeIdentity = "A recording-specific creative identity is held pending resolution of the disputed " + fields + ". Use the uploaded master for descriptive listening review, then finalize the artist proposition only after the correct recording identity and release edition are confirmed.";
+  } else if (narrativeHistoryClaim) {
+    result.executiveSummary = "This assessment separates direct audio observations from artist biography, career context and commercial performance. No artist-development brief or artist-specific primary source was supplied, so positioning and campaign claims remain provisional until those facts are confirmed.";
+    result.creativeIdentity = primaryLane
+      ? "The source-returned " + primaryLane + " tag is a preliminary catalogue descriptor. A distinctive artist identity and creative proposition require a full human listening review and artist-supplied biography, repertoire and goals; no historical influence or signature style is inferred."
+      : "The available audio supports descriptive listening review, but artist biography, career context and a distinctive creative proposition require artist-supplied information and human review.";
+  }
   result.releaseStrategy = {
     ...(result.releaseStrategy ?? {}),
     recommendation: "Build the release plan around the confirmed recording identity and release lifecycle. This audit does not include a supplied artist-development brief, verified rights clearance, delivery approval, audience baseline or campaign resources. Resolve outstanding identity and release-date differences first; then use the artist's stated goals, approved repertoire and cleared assets to shape a specific platform pitch, press kit and rollout.",
