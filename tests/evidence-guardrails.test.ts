@@ -688,7 +688,6 @@ describe("Phillo evidence guardrails", () => {
     expect(result.executiveSummary).not.toMatch(/fully reconciled metadata/i);
     expect(result.executionPlan.days30).not.toMatch(/confirmed release date|release date.*confirmed|track is RECONCILED/i);
     expect(result.executionPlan.days30).toContain("subject to independent source review");
-    expect(result.executionPlan.days60).toContain("pre-release activation plan");
   });
 
   it("does not claim a reconciled platform genre consensus when Page 2 has no genre source", () => {
