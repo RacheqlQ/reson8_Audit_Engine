@@ -527,8 +527,8 @@ describe("PDF text normalization regressions", () => {
   });
 
   it("filters diagnostics at the final public PDF text boundary while preserving clean report copy", () => {
-    expect(normalizePublicPdfText("Artist recommendation: develop a stronger live set.\\nDATABASE_CONNECTION_FAILED\\nKeep the release plan focused."))
-      .toBe("Artist recommendation: develop a stronger live set.\\nKeep the release plan focused.");
+    expect(normalizePublicPdfText("Artist recommendation: develop a stronger live set.\nDATABASE_CONNECTION_FAILED\nKeep the release plan focused."))
+      .toBe("Artist recommendation: develop a stronger live set.\nKeep the release plan focused.");
     expect(normalizePublicPdfText("Gemini model request failed in Fastify.")).toBe("");
     expect(normalizePublicPdfText("INVALIDATED")).toBe("");
     expect(normalizePublicPdfText("The final chorus is clear. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
