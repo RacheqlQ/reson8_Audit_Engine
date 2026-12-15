@@ -21,15 +21,15 @@ describe("Page 8 energy-contour vertical layout", () => {
 
   it("allocates readable spacing and type to the transition table", () => {
     const layout = calculatePage8TransitionTableLayout(300, 10);
-    expect(layout.fontSize).toBeGreaterThanOrEqual(7);
-    expect(layout.rowGap).toBeGreaterThanOrEqual(14);
-    expect(layout.footerY).toBeLessThan(layout.rowStart - 9 * 14 - 8);
+    expect(layout.fontSize).toBeGreaterThanOrEqual(8);
+    expect(layout.rowGap).toBeGreaterThanOrEqual(16);
+    expect(layout.footerY).toBeLessThan(layout.rowStart - 9 * 16 - 8);
   });
 
   it("keeps the contour close to its heading while adapting to the longest supported summary", () => {
     const layouts = [1, 2, 3, 4, 5].map(count => calculatePage8ContourLayout(700, count));
-    expect(layouts[0]?.originY).toBe(480);
-    expect(layouts[4]?.originY).toBeCloseTo(447.2, 5);
+    expect(layouts[0]?.originY).toBe(495);
+    expect(layouts[4]?.originY).toBeCloseTo(462.2, 5);
     expect(layouts.every(layout => layout.titleY - layout.chartTopY >= 14 && layout.titleY - layout.chartTopY <= 18)).toBe(true);
   });
 });
