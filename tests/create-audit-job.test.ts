@@ -214,6 +214,10 @@ describe("createAuditJob", () => {
       createCatalogJob: async () => "catalog-job",
       uploadMaster: async () => {},
       setSourcePath: async () => {},
+      refreshAccessToken: async (jobId, tokenHash) => {
+        expect(jobId).toBe("existing-job");
+        expect(tokenHash).toMatch(/^[a-f0-9]{64}$/);
+      },
       deleteMaster: async () => {},
     });
 
