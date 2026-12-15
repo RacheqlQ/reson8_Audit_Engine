@@ -1,4 +1,4 @@
-import { PDFDocument, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from "@cantoo/pdf-lib";
+import { PDFDocument, PDFName, PDFString, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from "@cantoo/pdf-lib";
 import { buildArNotesDecisionContext, buildArNotesDecisionContextFull, chartsForSection, metadataFieldStatus, metadataFieldSource, reconciledAssessmentItems, type AuditReportInput, type AuditReportTier } from "../generate-audit-report.js";
 import { loadReportFonts } from "../fonts.js";
 import { chartEvidenceIntegrityErrors, chartPanelHeight, countEvidenceLayers, drawChartPanel, draw3DSolidBar, draw3DSolidSphere } from "../charts.js";
@@ -11,6 +11,7 @@ import { sanitizeAssessmentForEvidence } from "../evidence-guardrails.js";
 import { sanitizePublicReportLines, sanitizePublicReportLine } from "./public-language.js";
 import { buildReconciledArIntelligence } from "./reconciled-ar-intelligence.js";
 import { BLACKBEARD_BRANDMARK_PNG } from "./brandmark-asset.js";
+import { WORLD_COUNTRY_OUTLINES } from "./world-map-data.js";
 import { buildPredictiveOutlookBlocks, ensurePredictiveOutlookBlocks, type RegionalMarketVisual } from "./predictive-outlook.js";
 import { relativeMajorOfMinor, relativeMinorOfMajor } from "../../audio/tonal-resolution.js";
 import { loadReferenceArrangementCorpus } from "../../audio/energy-arrangement-analysis.js";
@@ -1592,7 +1593,12 @@ export function projectAtlasCoordinate(longitude: number, latitude: number): [nu
  }
  return [(longitude + 180) / 360, (90 - latitude) / 180];
 }
-function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], disclosure:string, x:number, top:number, width:number, height:number, fonts:Fonts):void {
+function addPdfUriLink(doc:PDFDocument,page:PDFPage,rect:{x:number;y:number;width:number;height:number},url:string):void{
+ if(!/^https?:\\/\\//i.test(url))return;
+ const annotation=doc.context.obj({Type:"Annot",Subtype:"Link",Rect:[rect.x,rect.y,rect.x+rect.width,rect.y+rect.height],Border:[0,0,0],A:{Type:"Action",S:"URI",URI:PDFString.of(url)}});
+ page.node.addAnnot(doc.context.register(annotation));
+}
+function drawRegionalMarketPanel(doc:PDFDocument,page:PDFPage, visuals:RegionalMarketVisual[], disclosure:string, x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
  const predicted=visuals.filter(v=>v.kind==="PREDICTED_CULTURAL_FIT");
  const observed=visuals.filter(v=>v.kind==="OBSERVED"||!v.kind);
@@ -1610,27 +1616,17 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], d
   page.drawLine({start:{x:gx,y:mapY+2},end:{x:gx,y:mapY+mapH-2},color:grid,thickness:.28,opacity:.55});
   if(i<6)page.drawLine({start:{x:mapX+2,y:gy},end:{x:mapX+mapW-2,y:gy},color:grid,thickness:.28,opacity:.55});
  }
- // Dotted polygon silhouettes: geographic orientation only; pins are country-level hypotheses.
- const continents:number[][][]=[
-  [[.04,.25],[.07,.13],[.15,.08],[.23,.12],[.27,.20],[.24,.29],[.20,.34],[.18,.43],[.13,.46],[.10,.38],[.06,.34]],
-  [[.23,.47],[.29,.48],[.33,.58],[.32,.70],[.29,.82],[.26,.91],[.23,.84],[.22,.70],[.20,.58]],
-  [[.43,.24],[.47,.17],[.54,.16],[.59,.22],[.57,.29],[.53,.33],[.51,.41],[.47,.40],[.45,.32]],
-  [[.46,.44],[.52,.42],[.58,.47],[.61,.58],[.59,.73],[.55,.88],[.51,.91],[.49,.79],[.46,.68],[.44,.55]],
-  [[.57,.22],[.64,.16],[.73,.17],[.81,.22],[.88,.28],[.91,.37],[.87,.44],[.80,.42],[.76,.49],[.69,.45],[.64,.37],[.59,.34]],
-  [[.75,.52],[.82,.51],[.88,.57],[.91,.67],[.88,.75],[.83,.72],[.79,.64]],
-  [[.88,.82],[.94,.80],[.97,.85],[.95,.91],[.90,.90]]
- ];
- const inside=(px:number,py:number,poly:number[][]):boolean=>{
-  let hit=false;
-  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
-   const a=poly[i]!,b=poly[j]!;
-   if(((a[1]>py)!==(b[1]>py))&&(px<(b[0]-a[0])*(py-a[1])/(b[1]-a[1])+a[0]))hit=!hit;
-  }
-  return hit;
- };
- for(let gx=.025;gx<.98;gx+=.018)for(let gy=.08;gy<.96;gy+=.028){
-  if(continents.some(poly=>inside(gx,gy,poly))){
-   page.drawCircle({x:mapX+mapW*gx,y:mapY+mapH*(1-gy),size:.48,color:land,opacity:.72});
+ // Accurate country outlines from Natural Earth 1:110m; this is a geographic map, not decorative continent dots.
+ const countryBoundary=rgb(91/255,132/255,145/255),highlightBoundary=rgb(237/255,196/255,115/255);
+ for(const country of WORLD_COUNTRY_OUTLINES){
+  const highlighted=country.iso==="USA"||country.iso==="GBR";
+  for(const ring of country.polygons){
+   const pts=ring.map(([longitude,latitude])=>{const p=projectAtlasCoordinate(longitude,latitude);return {x:mapX+mapW*p[0],y:mapY+mapH*(1-p[1])};});
+   for(let i=0;i<pts.length;i++){
+    const a=pts[i]!,b=pts[(i+1)%pts.length]!;
+    if(Math.abs(a.x-b.x)>mapW*.55)continue;
+    page.drawLine({start:a,end:b,color:highlighted?highlightBoundary:countryBoundary,thickness:highlighted?.72:.34,opacity:highlighted?.92:.68});
+   }
   }
  }
  const positions:Record<string,[number,number,string]> = {
@@ -1725,6 +1721,7 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], d
   occupied.push(chosen);
   page.drawRectangle({x:chosen.x,y:chosen.y,width:chosen.w,height:chosen.h,color:ocean,opacity:.88});
   page.drawText(label,{x:chosen.x+2.5,y:chosen.y+2.05,size:4.35,font:fonts.bold,color:isPrediction?rgb(185/255,244/255,241/255):isCoverage?rgb(244/255,211/255,148/255):rgb(156/255,232/255,197/255)});
+  if(item.sourceUrl)addPdfUriLink(doc,page,{x:chosen.x,y:chosen.y,width:chosen.w,height:chosen.h},item.sourceUrl);
  }
  if(mapped.length){
   if(predicted.length){
@@ -4220,7 +4217,7 @@ export async function generateAuditReportV2(source:AuditReportInput,tier:AuditRe
    const recommendations=page4Blocks.find(block=>block.label==="A&R RECOMMENDATIONS")!;
    const visuals=(regional as Block & {marketVisuals?:RegionalMarketVisual[]}).marketVisuals??[];
    const mapHeight=PAGE4_REGIONAL_MAP_HEIGHT;
-   drawRegionalMarketPanel(page,visuals,regional.value,M,top,W-2*M,mapHeight,fonts);
+   drawRegionalMarketPanel(pdf,page,visuals,regional.value,M,top,W-2*M,mapHeight,fonts);
    const recommendationTop=top-mapHeight-gap;
    const recommendationHeight=recommendationTop-82;
    drawAandRRecommendationsPanel(page,recommendations,M,recommendationTop,W-2*M,recommendationHeight,fonts);
