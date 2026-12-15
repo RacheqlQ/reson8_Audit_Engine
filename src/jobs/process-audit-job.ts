@@ -873,13 +873,30 @@ export async function processAuditJob(
     );
 
     const identity = reconciliation.identity;
-    const reportIdentity: TrackIdentity = hasRecordingIdentityConflict(reconciliation)
-      ? {
-          ...identity,
-          genres: [],
-          fieldProvenance: { ...identity.fieldProvenance, genre: null },
-        }
-      : identity;
+    const recordingConflictFields = new Set(reconciliation.conflicts.map((conflict) => conflict.field));
+    const releaseDifferenceFields = new Set(reconciliation.releaseContextDifferences.map((difference) => difference.field));
+    const reportIdentity: TrackIdentity = {
+      ...identity,
+      title: recordingConflictFields.has("title") ? null : identity.title,
+      artist: recordingConflictFields.has("artist") ? null : identity.artist,
+      isrc: recordingConflictFields.has("isrc") ? null : identity.isrc,
+      album: releaseDifferenceFields.has("album") ? null : identity.album,
+      upc: releaseDifferenceFields.has("upc") ? null : identity.upc,
+      label: releaseDifferenceFields.has("label") ? null : identity.label,
+      releaseDate: releaseDifferenceFields.has("releaseDate") ? null : identity.releaseDate,
+      genres: hasRecordingIdentityConflict(reconciliation) ? [] : identity.genres,
+      fieldProvenance: {
+        ...identity.fieldProvenance,
+        title: recordingConflictFields.has("title") ? null : identity.fieldProvenance.title,
+        artist: recordingConflictFields.has("artist") ? null : identity.fieldProvenance.artist,
+        isrc: recordingConflictFields.has("isrc") ? null : identity.fieldProvenance.isrc,
+        album: releaseDifferenceFields.has("album") ? null : identity.fieldProvenance.album,
+        upc: releaseDifferenceFields.has("upc") ? null : identity.fieldProvenance.upc,
+        label: releaseDifferenceFields.has("label") ? null : identity.fieldProvenance.label,
+        releaseDate: releaseDifferenceFields.has("releaseDate") ? null : identity.fieldProvenance.releaseDate,
+        genre: hasRecordingIdentityConflict(reconciliation) ? null : identity.fieldProvenance.genre,
+      },
+    };
     const reportReconciliation: MetadataReconciliation = { ...reconciliation, identity: reportIdentity };
     const evidence = {
       ...(metadata ? catalogEvidence(metadata, reportIdentity) : { auditType: "MASTER-BASED AUDIT" }),
@@ -919,7 +936,6 @@ export async function processAuditJob(
     const assessmentMetadataSources = metadataSources
       .map(assessmentSafeCatalogMetadata)
       .filter((source): source is CatalogMetadata => source !== null);
-    const assessmentMetadata = assessmentMetadataSources[0] ?? undefined;
     const assessmentMetadataInput = {
       ...assessmentCatalogMetadataInput(metadataSources),
       ...(masterTags ? { id3: masterTags } : {}),
@@ -927,7 +943,11 @@ export async function processAuditJob(
       audd: recognitionMetadataInput(recognition),
     };
     const assessmentReconciliation = reconcileMetadata(assessmentMetadataInput);
+    const assessmentMetadata = hasRecordingIdentityConflict(assessmentReconciliation)
+      ? undefined
+      : assessmentMetadataSources[0] ?? undefined;
     const conflictedFields = new Set(assessmentReconciliation.conflicts.map((conflict) => conflict.field));
+    const releaseDifferenceFieldsForAssessment = new Set(assessmentReconciliation.releaseContextDifferences.map((difference) => difference.field));
     const sourceIdentity = assessmentReconciliation.identity;
     const spotifyArtistRecord = metadataSources.find((source) =>
       source.platform === "spotify"
@@ -940,22 +960,22 @@ export async function processAuditJob(
       artistId: assessmentArtistId,
       title: conflictedFields.has("title") ? null : sourceIdentity.title,
       artist: conflictedFields.has("artist") ? null : sourceIdentity.artist,
-      album: conflictedFields.has("album") ? null : sourceIdentity.album,
+      album: conflictedFields.has("album") || releaseDifferenceFieldsForAssessment.has("album") ? null : sourceIdentity.album,
       isrc: conflictedFields.has("isrc") ? null : sourceIdentity.isrc,
-      upc: conflictedFields.has("upc") ? null : sourceIdentity.upc,
-      label: conflictedFields.has("label") ? null : sourceIdentity.label,
-      releaseDate: conflictedFields.has("releaseDate") ? null : sourceIdentity.releaseDate,
+      upc: conflictedFields.has("upc") || releaseDifferenceFieldsForAssessment.has("upc") ? null : sourceIdentity.upc,
+      label: conflictedFields.has("label") || releaseDifferenceFieldsForAssessment.has("label") ? null : sourceIdentity.label,
+      releaseDate: conflictedFields.has("releaseDate") || releaseDifferenceFieldsForAssessment.has("releaseDate") ? null : sourceIdentity.releaseDate,
       genres: hasRecordingIdentityConflict(assessmentReconciliation) ? [] : sourceIdentity.genres,
       fieldProvenance: Object.freeze({
         ...sourceIdentity.fieldProvenance,
         genre: hasRecordingIdentityConflict(assessmentReconciliation) ? null : sourceIdentity.fieldProvenance.genre,
         title: conflictedFields.has("title") ? null : sourceIdentity.fieldProvenance.title,
         artist: conflictedFields.has("artist") ? null : sourceIdentity.fieldProvenance.artist,
-        album: conflictedFields.has("album") ? null : sourceIdentity.fieldProvenance.album,
+        album: conflictedFields.has("album") || releaseDifferenceFieldsForAssessment.has("album") ? null : sourceIdentity.fieldProvenance.album,
         isrc: conflictedFields.has("isrc") ? null : sourceIdentity.fieldProvenance.isrc,
-        upc: conflictedFields.has("upc") ? null : sourceIdentity.fieldProvenance.upc,
-        label: conflictedFields.has("label") ? null : sourceIdentity.fieldProvenance.label,
-        releaseDate: conflictedFields.has("releaseDate") ? null : sourceIdentity.fieldProvenance.releaseDate,
+        upc: conflictedFields.has("upc") || releaseDifferenceFieldsForAssessment.has("upc") ? null : sourceIdentity.fieldProvenance.upc,
+        label: conflictedFields.has("label") || releaseDifferenceFieldsForAssessment.has("label") ? null : sourceIdentity.fieldProvenance.label,
+        releaseDate: conflictedFields.has("releaseDate") || releaseDifferenceFieldsForAssessment.has("releaseDate") ? null : sourceIdentity.fieldProvenance.releaseDate,
       }),
     });
     let externalResearch: ExternalResearchResult | null = null;
