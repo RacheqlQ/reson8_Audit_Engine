@@ -277,7 +277,11 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         .send(Buffer.from(report.bytes));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to retrieve report";
-      if (message === "Audit job not found" || message === "Report not found") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+      if (message === "Audit job not found") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+      if (message === "Report not found") return reply.code(409).send({
+        error: "REPORT_NOT_READY",
+        message: "Your account owns this audit, but this report tier has not been generated yet. Check the audit status and try again.",
+      });
       request.log.error({ err: error }, "account report retrieval failed");
       return reply.code(500).send({ error: "REPORT_RETRIEVAL_FAILED", message: "Unable to retrieve report" });
     }
@@ -538,7 +542,11 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       return await sendPdf(report.bytes, report.filename);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to retrieve report";
-      if (message === "Audit job not found" || message === "Report not found") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+      if (message === "Audit job not found") return reply.code(404).send({ error: "REPORT_NOT_FOUND", message: "Report not found" });
+      if (message === "Report not found") return reply.code(409).send({
+        error: "REPORT_NOT_READY",
+        message: "The audit access was accepted, but this report tier has not been generated yet. Check the audit status and try again.",
+      });
       request.log.error({ err: error }, "audit report retrieval failed");
       return reply.code(500).send({ error: "REPORT_RETRIEVAL_FAILED", message: "Unable to retrieve report" });
     }
