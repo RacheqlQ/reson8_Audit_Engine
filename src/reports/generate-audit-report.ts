@@ -9,7 +9,7 @@ import type { RealMasterAuditContract } from "../audio/real-master-contract.js";
 import type { MarketPlacementPlan } from "../strategy/market-placement.js";
 import type { TonalResolution } from "../audio/tonal-resolution.js";
 import type { VocalArrangementAnalysis } from "../audio/vocal-arrangement-analysis.js";
-import { sanitizePublicReportLine } from "./v2/public-language.js";
+import { sanitizePublicReportLine, sanitizePublicReportText } from "./v2/public-language.js";
 import { buildReconciledArIntelligence } from "./v2/reconciled-ar-intelligence.js";
 import { adaptReportV2 } from "./v2/adapters.js";
 import { buildStrengthRiskSummary, isPostReleaseCampaignReady } from "./v2/render.js";
@@ -43,6 +43,10 @@ export function normalizeReportText(value: string): string {
   .replace(/[\u2122]/g,"TM")
   .replace(/[\uFFFD]/g,"")
   .replace(/[^\x20-\x7E\u00A0-\u00FF]/g,"");
+}
+function drawPublicText(page:PDFPage,value:string,options:Parameters<PDFPage["drawText"]>[1]):void {
+ const safe=sanitizePublicReportText(value);
+ if(safe)page.drawText(normalizeReportText(safe),options);
 }
 const text=(v:unknown):string=>v===null||v===undefined||v===""?"":Array.isArray(v)?v.map(text).filter(Boolean).join(", "):typeof v==="object"?"":typeof v==="number"&&Number.isFinite(v)?String(Number(v.toFixed(2))):normalizeReportText(String(v));
 const isHttpsUrl=(value:unknown):boolean=>{
@@ -112,38 +116,38 @@ export function checkPageDensity(rects:ReportRect[]):{ok:boolean;emptyRatio:numb
  const ratio=Math.max(0,Math.min(1,1-occupied/AVAILABLE));
  return {ok:ratio<=.4,emptyRatio:ratio};
 }
-function header(page:PDFPage,title:string,n:number,f:{regular:PDFFont;bold:PDFFont},accent=C.blue,fixture=false){page.drawRectangle({x:0,y:H-7,width:W,height:7,color:accent});page.drawText("RESON8 / A&R INTELLIGENCE",{x:M,y:H-34,size:8,font:f.bold,color:C.navy});if(fixture)page.drawText("SYNTHETIC FIXTURE",{x:W-M-105,y:H-34,size:6.5,font:f.bold,color:C.coral});page.drawText(title.toUpperCase(),{x:M,y:H-58,size:7,font:f.bold,color:accent});page.drawLine({start:{x:M,y:H-68},end:{x:W-M,y:H-68},color:C.line,thickness:.7});page.drawLine({start:{x:M,y:43},end:{x:W-M,y:43},color:C.line,thickness:.7});page.drawText("CONFIDENTIAL • EVIDENCE-LED ASSESSMENT",{x:M,y:28,size:6.5,font:f.regular,color:C.muted});page.drawText(String(n).padStart(2,"0"),{x:W-M-18,y:27,size:8,font:f.bold,color:C.navy});}
+function header(page:PDFPage,title:string,n:number,f:{regular:PDFFont;bold:PDFFont},accent=C.blue,fixture=false){page.drawRectangle({x:0,y:H-7,width:W,height:7,color:accent});drawPublicText(page,"RESON8 / A&R INTELLIGENCE",{x:M,y:H-34,size:8,font:f.bold,color:C.navy});if(fixture)drawPublicText(page,"SYNTHETIC FIXTURE",{x:W-M-105,y:H-34,size:6.5,font:f.bold,color:C.coral});drawPublicText(page,title.toUpperCase(),{x:M,y:H-58,size:7,font:f.bold,color:accent});page.drawLine({start:{x:M,y:H-68},end:{x:W-M,y:H-68},color:C.line,thickness:.7});page.drawLine({start:{x:M,y:43},end:{x:W-M,y:43},color:C.line,thickness:.7});drawPublicText(page,"CONFIDENTIAL • EVIDENCE-LED ASSESSMENT",{x:M,y:28,size:6.5,font:f.regular,color:C.muted});drawPublicText(page,String(n).padStart(2,"0"),{x:W-M-18,y:27,size:8,font:f.bold,color:C.navy});}
 function cover(pdf:PDFDocument,input:AuditReportInput,f:{regular:PDFFont;bold:PDFFont}){
  const p=pdf.addPage([W,H]);p.drawRectangle({x:0,y:0,width:W,height:H,color:C.paper});p.drawRectangle({x:0,y:H-14,width:W,height:14,color:C.navy});
  const coverRects:ReportRect[]=[];
  const add=(id:string,x:number,y:number,width:number,height:number)=>coverRects.push({x,y,width,height,id});
- p.drawText("RESON8",{x:M,y:H-82,size:17,font:f.bold,color:C.navy});add("cover-logo",M,H-85,90,20);
- p.drawText("A&R INTELLIGENCE",{x:M,y:H-103,size:8,font:f.bold,color:C.blue});add("cover-subtitle",M,H-106,140,10);
- p.drawText("TRACK AUDIT",{x:M,y:H-210,size:11,font:f.bold,color:C.violet});add("cover-kicker",M,H-213,100,13);
- p.drawText("Artist & release",{x:M,y:H-260,size:31,font:f.bold,color:C.navy});add("cover-title-line-1",M,H-264,230,34);
- p.drawText("decision brief",{x:M,y:H-299,size:31,font:f.bold,color:C.navy});add("cover-title-line-2",M,H-303,230,34);
+ drawPublicText(p,"RESON8",{x:M,y:H-82,size:17,font:f.bold,color:C.navy});add("cover-logo",M,H-85,90,20);
+ drawPublicText(p,"A&R INTELLIGENCE",{x:M,y:H-103,size:8,font:f.bold,color:C.blue});add("cover-subtitle",M,H-106,140,10);
+ drawPublicText(p,"TRACK AUDIT",{x:M,y:H-210,size:11,font:f.bold,color:C.violet});add("cover-kicker",M,H-213,100,13);
+ drawPublicText(p,"Artist & release",{x:M,y:H-260,size:31,font:f.bold,color:C.navy});add("cover-title-line-1",M,H-264,230,34);
+ drawPublicText(p,"decision brief",{x:M,y:H-299,size:31,font:f.bold,color:C.navy});add("cover-title-line-2",M,H-303,230,34);
  const artistLines=wrap(val(input.evidence.artist,"Artist not supplied"),f.bold,15,W-2*M);
- let artistY=H-360;for(let n=0;n<artistLines.length;n++){p.drawText(artistLines[n],{x:M,y:artistY,size:15,font:f.bold,color:C.ink});add("cover-artist-"+n,M,artistY-3,W-2*M,18);artistY-=18;}
+ let artistY=H-360;for(let n=0;n<artistLines.length;n++){drawPublicText(p,artistLines[n],{x:M,y:artistY,size:15,font:f.bold,color:C.ink});add("cover-artist-"+n,M,artistY-3,W-2*M,18);artistY-=18;}
  const titleLines=wrap(val(input.evidence.title,"Track not supplied"),f.regular,12,W-2*M);
- let titleY=artistY-6;for(let n=0;n<titleLines.length;n++){p.drawText(titleLines[n],{x:M,y:titleY,size:12,font:f.regular,color:C.muted});add("cover-track-"+n,M,titleY-3,W-2*M,15);titleY-=15;}
+ let titleY=artistY-6;for(let n=0;n<titleLines.length;n++){drawPublicText(p,titleLines[n],{x:M,y:titleY,size:12,font:f.regular,color:C.muted});add("cover-track-"+n,M,titleY-3,W-2*M,15);titleY-=15;}
  if(titleY<365)console.warn("[report-layout] Cover identity text exceeds its preferred area.");
  p.drawRectangle({x:M,y:250,width:W-2*M,height:104,color:C.navy});
- p.drawText("ASSESSMENT VERDICT",{x:M+18,y:326,size:7,font:f.bold,color:C.teal});add("cover-verdict-label",M+18,323,130,9);
- p.drawText(coverVerdictLabel(input).toUpperCase(),{x:M+18,y:292,size:15,font:f.bold,color:C.white});add("cover-verdict",M+18,289,180,22);
- p.drawText("EVIDENCE STATUS",{x:W-M-116,y:326,size:7,font:f.bold,color:C.teal});add("cover-evidence-status-label",W-M-116,323,105,9);
- p.drawText("Not a commercial guarantee",{x:W-M-116,y:292,size:7,font:f.bold,color:C.white});add("cover-evidence-status-value",W-M-116,289,105,12);
+ drawPublicText(p,"ASSESSMENT VERDICT",{x:M+18,y:326,size:7,font:f.bold,color:C.teal});add("cover-verdict-label",M+18,323,130,9);
+ drawPublicText(p,coverVerdictLabel(input).toUpperCase(),{x:M+18,y:292,size:15,font:f.bold,color:C.white});add("cover-verdict",M+18,289,180,22);
+ drawPublicText(p,"EVIDENCE STATUS",{x:W-M-116,y:326,size:7,font:f.bold,color:C.teal});add("cover-evidence-status-label",W-M-116,323,105,9);
+ drawPublicText(p,"Not a commercial guarantee",{x:W-M-116,y:292,size:7,font:f.bold,color:C.white});add("cover-evidence-status-value",W-M-116,289,105,12);
  const releaseDateValue=text(input.evidence.releaseDate);
  const releaseDateSource=metadataFieldSource(input.evidence,"releaseDate");
  const releaseDateStatus=metadataFieldStatus(input.evidence,"releaseDate");
  const releaseDateVerified=Boolean(releaseDateValue&&releaseDateSource!=="Field source: unavailable"&&!/conflict|unavailable|not supplied|synthetic/i.test(releaseDateStatus));
  const dateLines=wrap("Audit Date: "+input.generatedAt.slice(0,10)+" · Release Date: "+(releaseDateVerified?releaseDateValue:"Pending source review"),f.regular,8,W-2*M);
- let dateY=210;for(let n=0;n<dateLines.length;n++){p.drawText(dateLines[n],{x:M,y:dateY,size:8,font:f.regular,color:C.muted});add("cover-date-version-"+n,M,dateY-2,W-2*M,11);dateY-=12;}
+ let dateY=210;for(let n=0;n<dateLines.length;n++){drawPublicText(p,dateLines[n],{x:M,y:dateY,size:8,font:f.regular,color:C.muted});add("cover-date-version-"+n,M,dateY-2,W-2*M,11);dateY-=12;}
  const versionLines=wrap("Report version "+input.assessment.assessmentVersion,f.regular,7,W-2*M);
- let versionY=dateY-2;for(let n=0;n<versionLines.length;n++){p.drawText(versionLines[n],{x:M,y:versionY,size:7,font:f.regular,color:C.muted});add("cover-version-"+n,M,versionY-2,W-2*M,10);versionY-=11;}
+ let versionY=dateY-2;for(let n=0;n<versionLines.length;n++){drawPublicText(p,versionLines[n],{x:M,y:versionY,size:7,font:f.regular,color:C.muted});add("cover-version-"+n,M,versionY-2,W-2*M,10);versionY-=11;}
  const auditLines=wrap("Audit "+input.auditId,f.regular,7,W-2*M);
- let auditY=versionY-2;for(let n=0;n<auditLines.length;n++){p.drawText(auditLines[n],{x:M,y:auditY,size:7,font:f.regular,color:C.muted});add("cover-audit-id-"+n,M,auditY-2,W-2*M,10);auditY-=11;}
- if(input.evidence.fixture===true){p.drawText("FIXTURE — NOT A REAL ANALYSIS",{x:M,y:70,size:8,font:f.bold,color:C.coral});add("cover-fixture-label",M,67,230,10);}
- p.drawText("PRIVATE & CONFIDENTIAL",{x:M,y:54,size:7,font:f.bold,color:C.navy});add("cover-confidentiality",M,51,200,9);
+ let auditY=versionY-2;for(let n=0;n<auditLines.length;n++){drawPublicText(p,auditLines[n],{x:M,y:auditY,size:7,font:f.regular,color:C.muted});add("cover-audit-id-"+n,M,auditY-2,W-2*M,10);auditY-=11;}
+ if(input.evidence.fixture===true){drawPublicText(p,"FIXTURE — NOT A REAL ANALYSIS",{x:M,y:70,size:8,font:f.bold,color:C.coral});add("cover-fixture-label",M,67,230,10);}
+ drawPublicText(p,"PRIVATE & CONFIDENTIAL",{x:M,y:54,size:7,font:f.bold,color:C.navy});add("cover-confidentiality",M,51,200,9);
  const coverCheck=checkLayout(coverRects);if(!coverCheck.ok)console.warn("[report-layout] Cover layout warnings:",coverCheck.errors);
 }
 interface Section{title:string;accent:"blue"|"violet"|"teal"|"coral";body:string[];}
@@ -948,8 +952,8 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
   // a heading/first-paragraph orphan while still allowing genuinely long sections to flow.
   if(y-titleH-openingHeight<BOTTOM+30||(sonicBlock&&y-titleH-sonicHeight<BOTTOM+45))nextPage(section.title,accent);
   const titleRect={x:M,y:y-titleH,width:W-2*M,height:titleH,id:"section-title-"+si};rects.push(titleRect);
-  page.drawText(String(si+1).padStart(2,"0"),{x:M,y:y-2,size:8,font:fonts.bold,color:accent});
-  let ty=y;for(const line of titleLines){page.drawText(line,{x:M+34,y:ty,size:19.5,font:fonts.bold,color:C.navy});ty-=25;}y=ty-10;
+  drawPublicText(page,String(si+1).padStart(2,"0"),{x:M,y:y-2,size:8,font:fonts.bold,color:accent});
+  let ty=y;for(const line of titleLines){drawPublicText(page,line,{x:M+34,y:ty,size:19.5,font:fonts.bold,color:C.navy});ty-=25;}y=ty-10;
   for(let pi=0;pi<section.body.length;pi++){
    const para=section.body[pi],size=para===para.toUpperCase()&&para.length<100?8:(section.title==="Decision record and evidence gates"?9.0:9.7);
    const lines=wrap(para,fonts.regular,size,W-2*M-16),lineHeight=size*(section.title==="Decision record and evidence gates"?1.2:1.4);
@@ -968,7 +972,7 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
       const textX=M+(spotifyAttribution?31:8);
       if(spotifyAttribution)drawSpotifyMark(page,M+8,y-li*lineHeight-4,18);
       if(fonts.regular.widthOfTextAtSize(line,size)>W-textX-M+.01)console.warn("[report-layout] Text width overflow:",r.id);
-      page.drawText(line,{x:textX,y:y-li*lineHeight,size,font:fonts.regular,color:size<9?accent:C.ink});
+      drawPublicText(page,line,{x:textX,y:y-li*lineHeight,size,font:fonts.regular,color:size<9?accent:C.ink});
      }
     y-=height;offset+=count;chunk++;
     if(offset<lines.length)nextPage(section.title,accent);
@@ -981,8 +985,8 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
    if(y-8-panelHeight<BOTTOM+45){
     nextPage(section.title,accent,false);
     const visualHeading=wrap(section.title,fonts.bold,14,W-2*M-20);
-    visualHeading.forEach((part,index)=>page.drawText(part,{x:M+8,y:TOP-20-index*18,size:14,font:fonts.bold,color:accent}));
-    page.drawText("Visual summary of the evidence and recommendations in this section.",{x:M+8,y:TOP-20-visualHeading.length*18,size:9.7,font:fonts.regular,color:C.muted});
+    visualHeading.forEach((part,index)=>drawPublicText(page,part,{x:M+8,y:TOP-20-index*18,size:14,font:fonts.bold,color:accent}));
+    drawPublicText(page,"Visual summary of the evidence and recommendations in this section.",{x:M+8,y:TOP-20-visualHeading.length*18,size:9.7,font:fonts.regular,color:C.muted});
     rects.push({x:M+8,y:TOP-20-visualHeading.length*18-5,width:W-2*M-16,height:visualHeading.length*18+30,id:"chart-context-"+si});
     y=TOP-20-visualHeading.length*18-35;
    }
@@ -1002,21 +1006,21 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
   const cardHeight=50+summaryLines.length*11,cardBottom=topY-cardHeight;
   if(shouldDraw){
    target.drawRectangle({x:M,y:cardBottom,width:W-2*M,height:cardHeight,color:C.paper,borderColor:C.line,borderWidth:.7});
-   target.drawText(decisionContext.heading,{x:M+14,y:topY-14,size:7,font:fonts.bold,color:C.violet});
-   target.drawText(decisionContext.verdict,{x:M+14,y:topY-36,size:12,font:fonts.bold,color:C.navy});
+   drawPublicText(target,decisionContext.heading,{x:M+14,y:topY-14,size:7,font:fonts.bold,color:C.violet});
+   drawPublicText(target,decisionContext.verdict,{x:M+14,y:topY-36,size:12,font:fonts.bold,color:C.navy});
   }
   let summaryY=topY-54;
-  for(const line of summaryLines){if(shouldDraw)target.drawText(line,{x:M+14,y:summaryY,size:8.2,font:fonts.regular,color:C.ink});summaryY-=11;}
+  for(const line of summaryLines){if(shouldDraw)drawPublicText(target,line,{x:M+14,y:summaryY,size:8.2,font:fonts.regular,color:C.ink});summaryY-=11;}
   const rects:ReportRect[]=[{x:M,y:cardBottom,width:W-2*M,height:cardHeight,id:"decision-context"}];
   if(!includePrompts)return {rects,bottom:cardBottom};
   const promptsTitleY=cardBottom-18;
-  if(shouldDraw)target.drawText("REVIEW PROMPTS",{x:M,y:promptsTitleY,size:7,font:fonts.bold,color:C.violet});
+  if(shouldDraw)drawPublicText(target,"REVIEW PROMPTS",{x:M,y:promptsTitleY,size:7,font:fonts.bold,color:C.violet});
   rects.push({x:M,y:promptsTitleY-3,width:220,height:10,id:"review-prompts-title"});
   let promptY=promptsTitleY-17,bottom=promptY;
   for(let index=0;index<decisionContext.prompts.length;index++){
    const lines=wrap(decisionContext.prompts[index],fonts.regular,7.5,W-2*M-24);
    const height=lines.length*10;
-   for(let line=0;line<lines.length;line++)if(shouldDraw)target.drawText((line===0?"- ":"  ")+lines[line],{x:M+8,y:promptY-line*10,size:7.5,font:fonts.regular,color:C.muted});
+   for(let line=0;line<lines.length;line++)if(shouldDraw)drawPublicText(target,(line===0?"- ":"  ")+lines[line],{x:M+8,y:promptY-line*10,size:7.5,font:fonts.regular,color:C.muted});
    rects.push({x:M+8,y:promptY-height+2,width:W-2*M-16,height:height,id:"review-prompt-"+index});
    bottom=Math.min(bottom,promptY-height+2);
    promptY-=height+4;
@@ -1030,8 +1034,8 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
  const inlineNotesHeight=inlineFieldTop-notesFieldBottom;
  if(inlineNotesHeight>=180){
   const inlineContext=drawDecisionContext(page,inlineContextTop,true,allSummaryLines,true);
-  page.drawText("A&R NOTES",{x:M,y:notesTitleY,size:16,font:fonts.bold,color:C.violet});
-  page.drawText("Private working notes — editable field",{x:M,y:notesSubtitleY,size:8.5,font:fonts.regular,color:C.muted});
+  drawPublicText(page,"A&R NOTES",{x:M,y:notesTitleY,size:16,font:fonts.bold,color:C.violet});
+  drawPublicText(page,"Private working notes — editable field",{x:M,y:notesSubtitleY,size:8.5,font:fonts.regular,color:C.muted});
   field.addToPage(page,{x:M,y:notesFieldBottom,width:W-2*M,height:inlineNotesHeight,borderWidth:1,borderColor:C.violet,backgroundColor:C.white});
   field.setFontSize(9);field.updateAppearances(fonts.regular);
   rects.push(
@@ -1049,7 +1053,7 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
    const markerY=y-58;
    page.drawRectangle({x:M,y:markerY,width:W-2*M,height:46,color:C.paper,borderColor:C.line,borderWidth:.7});
    const markerLines=wrap(markerText,fonts.regular,8,W-2*M-24);
-   markerLines.forEach((line,index)=>page.drawText(line,{x:M+12,y:markerY+29-index*11,size:8,font:fonts.regular,color:C.navy}));
+   markerLines.forEach((line,index)=>drawPublicText(page,line,{x:M+12,y:markerY+29-index*11,size:8,font:fonts.regular,color:C.navy}));
    rects.push({x:M,y:markerY,width:W-2*M,height:46,id:"notes-continuation-marker"});
   }
   // This final body page intentionally hands off to a dedicated notes section;
@@ -1062,8 +1066,8 @@ export async function generateAuditReport(input:AuditReportInput,tier:AuditRepor
    const isLast=chunkIndex===summaryChunks.length-1;
    const notes=pdf.addPage([W,H]);pageNo++;
    header(notes,chunkIndex===0?"A&R notes":"A&R notes continued",pageNo,fonts,C.violet,input.evidence.fixture===true);
-   notes.drawText("A&R NOTES",{x:M,y:TOP,size:20,font:fonts.bold,color:C.navy});
-   notes.drawText(chunkIndex===0?"Private working notes — editable field":"DECISION CONTEXT — CONTINUED",{x:M,y:TOP-27,size:9,font:fonts.regular,color:C.muted});
+   drawPublicText(notes,"A&R NOTES",{x:M,y:TOP,size:20,font:fonts.bold,color:C.navy});
+   drawPublicText(notes,chunkIndex===0?"Private working notes — editable field":"DECISION CONTEXT — CONTINUED",{x:M,y:TOP-27,size:9,font:fonts.regular,color:C.muted});
    const notesContext=drawDecisionContext(notes,TOP-105,true,summaryChunks[chunkIndex],isLast);
    const noteRects:ReportRect[]=[
     {x:M,y:TOP-4,width:220,height:24,id:"notes-title"},
