@@ -88,4 +88,52 @@ describe("arrangement reference benchmark guard", () => {
     expect(result.metrics?.boundary[0]?.truePositives).toBe(2);
   });
 
+
+  it("compares canonical section roles independently of occurrence numbering", () => {
+    const result = benchmarkArrangementReferences(
+      { ...predictions, sections: [
+        { startSeconds: 0, endSeconds: 10, label: "Intro" },
+        { startSeconds: 10, endSeconds: 20, label: "Verse 1" },
+        { startSeconds: 20, endSeconds: 30, label: "Verse 2" },
+      ] },
+      reference,
+    );
+    expect(result.status).toBe("COMPUTED");
+    expect(result.metrics?.labelAgreement.exact).toBe(1);
+    expect(result.metrics?.labelAgreement.role).toBe(3);
+  });
+
+  it("matches repeated-section patterns even when source group identifiers differ", () => {
+    const result = benchmarkArrangementReferences(
+      { ...predictions, sections: [
+        { startSeconds: 0, endSeconds: 10, label: "Intro" },
+        { startSeconds: 10, endSeconds: 20, label: "Verse", repeatGroup: "machine-v1" },
+        { startSeconds: 20, endSeconds: 30, label: "Verse", repeatGroup: "machine-v1" },
+      ] },
+      { ...reference, sections: [
+        { startSeconds: 0, endSeconds: 10, label: "Intro" },
+        { startSeconds: 10, endSeconds: 20, label: "Verse", repeatGroup: "annotator-A-verse" },
+        { startSeconds: 20, endSeconds: 30, label: "Verse", repeatGroup: "annotator-A-verse" },
+      ] },
+    );
+    expect(result.status).toBe("COMPUTED");
+    expect(result.metrics?.repeatedSectionMatch).toEqual({ referenceGroups: 1, matchedGroups: 1 });
+  });
+
+  it("does not count a predicted repeated group as matched when its member roles differ", () => {
+    const result = benchmarkArrangementReferences(
+      { ...predictions, sections: [
+        { startSeconds: 0, endSeconds: 10, label: "Intro" },
+        { startSeconds: 10, endSeconds: 20, label: "Verse", repeatGroup: "machine-group" },
+        { startSeconds: 20, endSeconds: 30, label: "Chorus", repeatGroup: "machine-group" },
+      ] },
+      { ...reference, sections: [
+        { startSeconds: 0, endSeconds: 10, label: "Intro" },
+        { startSeconds: 10, endSeconds: 20, label: "Verse", repeatGroup: "reference-group" },
+        { startSeconds: 20, endSeconds: 30, label: "Verse", repeatGroup: "reference-group" },
+      ] },
+    );
+    expect(result.status).toBe("COMPUTED");
+    expect(result.metrics?.repeatedSectionMatch.matchedGroups).toBe(0);
+  });
 });
