@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
+import { isReliableKey, isReliableTempo, hasMultipleTuningWindows, isReportableSwotItem, sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { buildTempoDiagnosticLines } from "../src/reports/v2/render.js";
 
 const baseAssessment = {
@@ -257,6 +257,51 @@ describe("Phillo evidence guardrails", () => {
     const { promotionPlan: _proposedPlaylistResearch, ...freeformClaims } = result;
     expect(JSON.stringify(freeformClaims)).not.toMatch(/Afrobeats|Afro Soul/i);
     expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+  });
+
+  it("removes unsupported ISRC-conflict claims and catalogue-popularity claims from A&R prose", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "Catalog popularity is high (0.881), indicating strong historical interest. The title conflicts across source records. The ISRC field shows a reconciliation conflict.",
+      creativeIdentity: "RMS level median -18.5 dBFS suggests a well-balanced mix suitable for professional mastering.",
+      strengths: [
+        "Catalog popularity is high (0.881), indicating strong historical interest.",
+        "RMS level median -18.5 dBFS suggests a well-balanced mix suitable for professional mastering.",
+        "The arrangement develops through clearly differentiated sections supported by measured audio evidence.",
+      ],
+      risks: [
+        "The ISRC field shows a reconciliation conflict and raises rights attribution concerns.",
+        "No commercial telemetry is available to establish demand.",
+        "Release date differs across the source records and requires release-context review.",
+      ],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      rmsLevelDbfs: -18.5,
+      rmsEnergy: 0.12,
+      dynamicRangeDb: 8.5,
+      loudnessLufs: -14.9,
+      spectralCentroidHz: 4159,
+    }, {
+      reconciliation: {
+        conflicts: [{ field: "title", values: ["Human Nature", "Speechless"] }],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "2001-06-21"] }],
+      },
+    });
+    const narrative = JSON.stringify({
+      executiveSummary: result.executiveSummary,
+      creativeIdentity: result.creativeIdentity,
+      strengths: result.strengths,
+      risks: result.risks,
+    });
+    expect(narrative).not.toContain("Catalog popularity");
+    expect(narrative).not.toContain("historical interest");
+    expect(narrative).not.toContain("ISRC field shows a reconciliation conflict");
+    expect(narrative).toContain("The title conflicts across source records");
+    expect(narrative).toContain("Release date differs across the source records");
+    expect(narrative).not.toContain("well-balanced mix suitable for professional mastering");
+    expect(isReportableSwotItem("No commercial telemetry is available to establish demand.")).toBe(false);
+    expect(isReportableSwotItem("The arrangement develops through clearly differentiated sections supported by measured audio evidence.")).toBe(true);
   });
 
   it("forces marketability to undetermined without verified source-attributed commercial metrics", () => {
