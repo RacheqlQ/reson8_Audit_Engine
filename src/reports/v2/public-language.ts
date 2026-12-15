@@ -10,6 +10,7 @@ function candidateNames(value: string): string[] {
 
 export function sanitizePublicReportLine(value: string): string {
   const line = value.trim();
+  if (/^(?:INVALIDATED|FAILED|FAILURE|ERROR|REJECTED|ABORTED|TIMEOUT)\b/i.test(line)) return "";
   if (/^(?:vocal analysis:\s*not performed\b|vocal presence\/absence is unknown\b|no vocal conclusion is available\b|learned audio model:\s*disabled\b|detection model status:\s*disabled\b)/i.test(line)) return "";
   // Translate internal catalogue-matching shorthand before the generic confidence
   // guard so the source-backed genre cue is retained without exposing model scores.
@@ -115,6 +116,8 @@ export function sanitizePublicReportLine(value: string): string {
     .replace(/\breconciled\b/gi, "matched")
     .replace(/\breconciliation\b/gi, "source review")
     .replace(/\bDETERMINED\b/gi, "established")
+    .replace(/\bNOT ANALYSED\b/gi, "Not measured")
+    .replace(/\bNOT CALCULATED\b/gi, "Not calculated")
     .replace(/\bPROVISIONAL\b/gi, "candidate")
     .replace(/\bconfidence\b/gi, "")
     .replace(/\buploaded-master\b/gi, "uploaded recording")
