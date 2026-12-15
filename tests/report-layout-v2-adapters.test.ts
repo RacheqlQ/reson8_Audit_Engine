@@ -256,7 +256,7 @@ describe("v2 read-only evidence adapters", () => {
     ]);
   });
 
-  it("keeps release-date variants visible in the overall identity decision", () => {
+  it("keeps DSP release-date variants as context rather than recording identity conflicts", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.reconciliation = {
       reconciledFields: ["artist", "title", "isrc"],
@@ -267,7 +267,8 @@ describe("v2 read-only evidence adapters", () => {
       }],
     };
     const identity = buildDecisionDimensions(input).find(item => item.name === "Identity");
-    expect(identity?.status).toBe("CONFLICTS OPEN");
-    expect(identity?.basis).toMatch(/release-variant difference/i);
+    expect(identity?.status).toBe("CROSS-CHECKED");
+    expect(identity?.basis).toMatch(/reconciled fields: artist, title, isrc/i);
+    expect(identity?.basis).not.toMatch(/release-date difference|release-variant difference/i);
   });
 
