@@ -290,7 +290,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       "VALIDATION: Establish a dated baseline from artist-owned or platform-native reporting. Record source, territory, metric, sample and comparable observation windows before ranking markets or allocating spend."
     ];
     if (hypotheses.length) {
-      fallbackLines.push("PREDICTED CULTURAL-FIT MARKETS — CONDITIONAL TERRITORY HYPOTHESES (PROPOSED RESEARCH ONLY; NOT OBSERVED AUDIENCE ACTIVITY):", ...hypotheses);
+      fallbackLines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):", ...hypotheses);
     }
     fallbackLines.unshift(releaseLine);
     return fallbackLines.join("\n");
@@ -330,7 +330,7 @@ function regionalMarketBlock(result: ReturnType<typeof buildPredictiveTrendResul
       " · source " + item.sources.join(", ") + ".";
   });
   const contextLines = [releaseLine];
-  if (hypotheses.length) contextLines.push("PREDICTED CULTURAL-FIT MARKETS (PROPOSED RESEARCH ONLY; NOT OBSERVED AUDIENCE ACTIVITY):", ...hypotheses);
+  if (hypotheses.length) contextLines.push("CONDITIONAL TERRITORY RESEARCH DIRECTIONS (PROPOSED; NOT A DEMAND RANKING):", ...hypotheses);
   return contextLines.join("\n") + "\nEXTERNAL MARKET OBSERVATIONS. " + lines.join("\n") +
     (result.marketMomentum.length > 5 ? "\nAdditional observed groups are retained in the source telemetry record." : "");
 }
@@ -346,7 +346,7 @@ function breakoutBlock(result: ReturnType<typeof buildPredictiveTrendResult>): s
       " · " + item.pocketName + " · observed " + item.metric + " growth " + formatMetric(item.growthRate * 100, "%")
     ).join("; ") + ".");
   } else {
-    lines.push("No territory can be ranked for demand without comparable market observations. In the absence of telemetry, provide conditional opportunity hypotheses from measured audio, language, cultural context and artist identity; never turn the global research-coverage list into a demand ranking.");
+    lines.push("No territory can be ranked for demand without comparable market observations. Offer a conditional research direction only where artist-approved language or identity context and credible local sources support it; audio alone is insufficient. Global research coverage is not a demand ranking.");
   }
   if (result.crossBorderOpportunities.length) {
     lines.push("Cross-border research: " + result.crossBorderOpportunities.map((item) =>
