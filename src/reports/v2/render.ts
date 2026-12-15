@@ -585,6 +585,7 @@ export function buildCoverKeyLabel(input:AuditReportInput,data:ReportV2Data):str
  const evidence=rec(input.evidence),audio=rec(input.sonicDna);
  const dspOnly=input.executionMode==="dsp_link"||evidence.sourceCombination==="dsp_only"||/dsp[_ -]?link/i.test(String(evidence.auditType??""));
  if(dspOnly&&!hasSubmittedMasterAudio(evidence,audio))return "Not measured";
+ if(!hasSubmittedMasterAudio(evidence,audio))return "Not analysed";
  const harmonic=rec(audio.harmonicFeatures);
  const resolution=rec(data.tonalResolution??input.tonalResolution??harmonic.tonalResolution??audio.tonalResolution);
  const tonic=str(resolution.tonic,""),mode=str(resolution.mode,"");
@@ -3653,7 +3654,7 @@ function drawVocalArrangementCard(page:PDFPage,top:number,fonts:Fonts,input:Audi
   const presence=buildVocalActivityCoveragePct(input);
   const canonicalRegister=finite(canonicalVocalSummary.medianRegisterHz)&&canonicalVocalSummary.medianRegisterHz>=70&&canonicalVocalSummary.medianRegisterHz<=500?canonicalVocalSummary.medianRegisterHz:null;
   const legacyRegister=finite(analysis.vocalMedianF0Hz)&&analysis.vocalMedianF0Hz>=70&&analysis.vocalMedianF0Hz<=500?analysis.vocalMedianF0Hz:null;
-  const pitch=hasCanonicalModel?canonicalRegister:hasCueEvidence?legacyRegister:null,range=rec(analysis.vocalF0RangeHz);
+  const pitch=canonicalRegister??(hasMasterAudio&&hasPersistedVocalCueEvidence(analysis)?legacyRegister:null),range=rec(analysis.vocalF0RangeHz);
   const candidateRegisters=canonicalIntervals.map(interval=>interval.medianF0Hz).filter((value):value is number=>finite(value)&&value>=70&&value<=500);
   const low=hasCanonicalBandProxy&&candidateRegisters.length?Math.min(...candidateRegisters):!hasCanonicalModel&&hasCueEvidence&&finite(range.p10)&&range.p10>=70&&range.p10<=500?range.p10:null;
   const high=hasCanonicalBandProxy&&candidateRegisters.length?Math.max(...candidateRegisters):!hasCanonicalModel&&hasCueEvidence&&finite(range.p90)&&range.p90>=70&&range.p90<=500?range.p90:null;
