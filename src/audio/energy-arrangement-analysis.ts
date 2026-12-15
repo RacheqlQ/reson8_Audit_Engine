@@ -67,6 +67,20 @@ export interface EnergyArrangementResult {
 }
 const MIN_DYNAMIC_RANGE_DB = 2.2;
 const MIN_SECTION_SECONDS = 12;
+
+/**
+ * Recurring sections may be repeated at their original length or deliberately
+ * extended by an integer phrase multiple (for example, a 16-bar final chorus
+ * following 8-bar choruses). Duration compatibility is only a pre-filter:
+ * feature similarity and energy compatibility remain independent gates.
+ */
+export function recurrenceDurationCompatible(leftSeconds: number, rightSeconds: number, maxRatio = 1.6): boolean {
+  if (!Number.isFinite(leftSeconds) || !Number.isFinite(rightSeconds) || leftSeconds <= 0 || rightSeconds <= 0) return false;
+  const ratio = Math.max(leftSeconds, rightSeconds) / Math.min(leftSeconds, rightSeconds);
+  if (ratio <= maxRatio) return true;
+  const phraseMultiple = Math.round(ratio);
+  return phraseMultiple >= 2 && phraseMultiple <= 3 && Math.abs(ratio - phraseMultiple) <= 0.16;
+}
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const median = (values: number[]) => {
@@ -389,9 +403,9 @@ export function analyzeEnergyFirstArrangement(
     raw[index]!.cluster = nextCluster;
     for (let other = index + 1; other < raw.length; other++) {
       const left = raw[index]!, right = raw[other]!;
-      const ratio = Math.max(left.end - left.start, right.end - right.start) / Math.max(1, Math.min(left.end - left.start, right.end - right.start));
+      const leftDuration = left.end - left.start, rightDuration = right.end - right.start;
       if (right.cluster >= 0) continue;
-      if (ratio <= 1.6 && similarity(left.vector, right.vector) >= .85 &&
+      if (recurrenceDurationCompatible(leftDuration, rightDuration) && similarity(left.vector, right.vector) >= .85 &&
         Math.abs(left.relativeEnergy - right.relativeEnergy) <= .4) right.cluster = nextCluster;
     }
     nextCluster++;
@@ -403,8 +417,10 @@ export function analyzeEnergyFirstArrangement(
     const count = clusterCounts.get(segment.cluster) ?? 1, repeats = count >= 2;
     const scores: Record<ReferenceSectionRole, number> = { Intro: 0, Verse: 0, "Pre-Chorus": 0, Chorus: 0, Bridge: 0, Breakdown: 0, Instrumental: 0, "Final Chorus": 0, Outro: 0 };
     const previous = raw[index - 1], next = raw[index + 1];
-    if (first && segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) scores.Intro = .64;
-    if (last && previous && segment.meanDb <= previous.meanDb - 1.5) scores.Outro = .66;
+    const openingBuild = first && segment.vocal < .12 && segment.slope >= .025 && segment.end - segment.start >= 6;
+    if (first && ((segment.relativeEnergy <= .45 && next && segment.meanDb <= next.meanDb - 1.5) || openingBuild)) scores.Intro = .68;
+    const closingFade = last && segment.slope <= -.025 && segment.end - segment.start >= 6;
+    if (last && previous && (segment.meanDb <= previous.meanDb - 1.5 || closingFade)) scores.Outro = .68;
     // A repeated lower-energy cluster is a defensible Verse hypothesis; a
     // repeated higher-energy cluster is a Chorus hypothesis. Keep both
     // provisional and abstain when recurrence is absent.
