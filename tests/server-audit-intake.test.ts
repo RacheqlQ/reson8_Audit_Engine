@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
+import { mergeDuplicateSourceContext } from "../src/integrations/supabase-audit-store.js";
 
 const OWNER_ID = "11111111-1111-1111-1111-111111111111";
 
@@ -277,5 +278,49 @@ describe("POST /v1/audits", () => {
       status: "queued",
       sourceType: "dsp_link",
     });
+  });
+});
+
+
+describe("duplicate master source context", () => {
+  it("merges newly supplied DSP links into an existing master without dropping prior links", () => {
+    const result = mergeDuplicateSourceContext({
+      sourceType: "master",
+      catalogUrl: null,
+      catalogMetadata: {},
+      requestedLinks: ["https://open.spotify.com/track/new-track"],
+    });
+    expect(result).toMatchObject({
+      sourceType: "combined",
+      catalogUrl: "https://open.spotify.com/track/new-track",
+      catalogMetadata: { submittedLinks: ["https://open.spotify.com/track/new-track"] },
+      changed: true,
+    });
+  });
+
+  it("treats DSP link order as irrelevant and deduplicates additions", () => {
+    const result = mergeDuplicateSourceContext({
+      sourceType: "combined",
+      catalogUrl: "https://open.spotify.com/track/a",
+      catalogMetadata: { submittedLinks: ["https://open.spotify.com/track/a", "https://open.spotify.com/track/b"] },
+      requestedLinks: ["https://open.spotify.com/track/b", "https://open.spotify.com/track/a"],
+    });
+    expect(result.changed).toBe(false);
+    expect(result.catalogMetadata.submittedLinks).toEqual([
+      "https://open.spotify.com/track/a",
+      "https://open.spotify.com/track/b",
+    ]);
+  });
+
+  it("preserves previously attached DSP links when a master is resubmitted without links", () => {
+    const result = mergeDuplicateSourceContext({
+      sourceType: "combined",
+      catalogUrl: "https://open.spotify.com/track/a",
+      catalogMetadata: { submittedLinks: ["https://open.spotify.com/track/a"] },
+      requestedLinks: [],
+    });
+    expect(result.sourceType).toBe("combined");
+    expect(result.catalogMetadata.submittedLinks).toEqual(["https://open.spotify.com/track/a"]);
+    expect(result.changed).toBe(false);
   });
 });
