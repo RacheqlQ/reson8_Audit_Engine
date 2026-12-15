@@ -393,7 +393,7 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   const recordingIdentityReconciled = ["artist", "title", "album"].every(field => reconciled.includes(field))
     && !["artist", "title", "album"].some(hasConflict);
   const identityDisclosure = recordingIdentityReconciled
-    ? "Artist, title and album fields match across the available records; release date and identifiers remain subject to independent review."
+    ? "Artist, title and album fields match across the available records; release date and identifiers remain subject to independent source review."
     : "Recording identity and release details remain subject to independent source review.";
   const rewrite = (item: unknown): unknown => {
     if (typeof item === "string") {
