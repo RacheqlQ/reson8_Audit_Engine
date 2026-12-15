@@ -3446,8 +3446,8 @@ describe("full-report cross-page consistency regressions", () => {
       evidence: {
         isrc: "USSM19902992",
         metadataSourcesChecked: ["apple_music", "musicbrainz"],
-        catalogSources: [{
-          platform: "musicbrainz",
+        metadataSources: [{
+          provider: "musicbrainz",
           status: "unavailable",
           reason: "MusicBrainz ISRC lookup failed with HTTP 503",
         }],
@@ -3456,6 +3456,20 @@ describe("full-report cross-page consistency regressions", () => {
     } as any;
     expect(buildMusicBrainzLookupNote(input)).toMatch(/MusicBrainz lookup was attempted/i);
     expect(buildMusicBrainzLookupNote(input)).toMatch(/HTTP 503/i);
+  });
+
+  it("surfaces Spotify HTTP failures from stored catalogue-provider outcomes", () => {
+    const input = {
+      evidence: {
+        metadataSources: [{
+          provider: "spotify",
+          status: "unavailable",
+          reason: "Spotify API returned HTTP 403 Forbidden",
+        }],
+      },
+    } as any;
+    expect(reportV2Render.buildSpotifyCatalogLookupNote(input)).toMatch(/Spotify track lookup was attempted/i);
+    expect(reportV2Render.buildSpotifyCatalogLookupNote(input)).toMatch(/HTTP 403/i);
   });
 
   it("replaces pre-release and stale anniversary instructions in a post-release execution plan", () => {
