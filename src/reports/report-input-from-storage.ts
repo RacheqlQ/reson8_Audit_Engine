@@ -49,7 +49,7 @@ export function buildStoredAuditReportInput(input: {
   const safeConflicts = array(reconciliationPayload.conflicts)
     .filter((value) => !(JSON.stringify(value) ?? "").toLowerCase().includes("spotify"));
   const safeReleaseContextDifferences = array(reconciliationPayload.releaseContextDifferences)
-    .filter((value) => !JSON.stringify(value).toLowerCase().includes("spotify"));
+    .filter((value) => !(JSON.stringify(value) ?? "").toLowerCase().includes("spotify"));
   const reconciliation = {
     ...reconciliationPayload,
     status: string(reconciliationEvent?.status) || string(reconciliationPayload.status) || "partial",
@@ -185,7 +185,6 @@ export function buildStoredAuditReportInput(input: {
   const generatedAt = string(job.completed_at) || string(job.updated_at) ||
     string(latest("report_generated")?.created_at) || new Date().toISOString();
   const releaseDate = string(identity.releaseDate);
-  const fieldProvenance = record(identity.fieldProvenance);
   const releaseDateConflicted = [...array(reconciliation.conflicts), ...array(reconciliation.releaseContextDifferences)]
     .some((value) => string(record(value).field) === "releaseDate");
   const releaseDateDetermined = Boolean(
