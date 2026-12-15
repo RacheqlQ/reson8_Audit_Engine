@@ -45,7 +45,7 @@ export function buildStoredAuditReportInput(input: {
   const rawReconciledFields = array(reconciliationPayload.reconciledFields)
     .filter((field) => string(rawFieldProvenance[string(field)]).toLowerCase() !== "spotify");
   const safeSources = array(reconciliationPayload.sources)
-    .filter((source) => string(record(source).provider).toLowerCase() !== "spotify");
+    .filter((source) => (string(record(source).provider) || string(record(source).platform)).toLowerCase() !== "spotify");
   const safeConflicts = array(reconciliationPayload.conflicts)
     .filter((value) => !JSON.stringify(value).toLowerCase().includes("spotify"));
   const safeReleaseContextDifferences = array(reconciliationPayload.releaseContextDifferences)
