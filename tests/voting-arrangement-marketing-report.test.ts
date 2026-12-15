@@ -153,15 +153,15 @@ describe("DSP-driven release lifecycle decision tree", () => {
     const result = buildReconciledArIntelligence(input);
     expect(result.releaseDate.verdict).toBe("DETERMINED");
     expect(result.marketingContext.lifecycle).toBe("POST_RELEASE");
-    expect(result.smartActions[2].specific).toMatch(/pre-release|distributor|pitch/i);
-    expect(result.smartActions[2].specific).not.toMatch(/re-pitch|catalog momentum/i);
-    expect(result.answers[4].answer).toMatch(/PRE-RELEASE/);
-    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/PRE-RELEASE/);
-    expect(buildExecutiveSummary(input)).toMatch(/Release context: pre-release/);
-    expect(buildExecutiveSummary(input)).not.toMatch(/post-release catalogue and reactivation opportunity/i);
+    expect(result.smartActions[2].specific).toMatch(/post-release|reactivation|released track|catalogue/i);
+    expect(result.smartActions[2].specific).not.toMatch(/pre-release|prepare for launch/i);
+    expect(result.answers[4].answer).toMatch(/POST-RELEASE/);
+    expect(result.swot.find(item => item.category === "Opportunities")?.items.join(" ")).toMatch(/POST_RELEASE|POST-RELEASE/);
+    expect(buildExecutiveSummary(input)).toMatch(/Release context: post-release/);
+    expect(buildExecutiveSummary(input)).not.toMatch(/pre-release distribution|submit before release/i);
     input.assessment = { ...(input.assessment ?? {}), releaseStrategy: { recommendation: "" }, evidenceGaps: [] };
-    expect(buildNextActionLine(input)).toMatch(/distributor delivery|DSP pitch submissions/i);
-    expect(buildNextActionLine(input)).not.toMatch(/post-release curator and creator reactivation/i);
+    expect(buildNextActionLine(input)).toMatch(/bring the track back to listeners|post-release|released track/i);
+    expect(buildNextActionLine(input)).not.toMatch(/pre-release|submit suitable playlist pitches before release/i);
   });
 
   it("selects POST_RELEASE when a DSP link is supplied even if identity and release date are unreconciled", () => {
