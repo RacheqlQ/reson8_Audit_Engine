@@ -2095,14 +2095,19 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    }
   }
   if(index===1){
+   const source=mergedVocalArrangementSource(input);
    const sections=buildPage3ArrangementEvidence(input).sections;
    const isHumanReviewed=(section:Record<string,unknown>)=>
     String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
     section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
    const humanReviewedCount=sections.filter(isHumanReviewed).length;
-   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
-   const unclassified=sections.filter(section=>{
+   const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,source.humanArrangementReview);
+   // The editorial sequence intentionally omits neutral/abstained blocks when
+   // no role has cleared the evidence threshold. Keep those measured intervals
+   // in the uncertainty count so the report does not imply they disappeared.
+   const measuredSections=normalizeArrangementSections(arrangementSectionsFrom(source));
+   const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
     const label=String(section.label??"").trim();
     const neutralSection=label.toLowerCase()==="section"||label.toLowerCase().startsWith("section ");
