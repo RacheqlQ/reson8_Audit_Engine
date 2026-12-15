@@ -259,7 +259,7 @@ export function createSupabaseAuditStore(
 
           if (error?.code === "23505" && input.ownerId) {
             const { data: existing, error: lookupError } = await admin.from("audit_jobs")
-              .select("id,status,source_type,catalog_url")
+              .select("id,status,source_type,catalog_url,source_audio_path")
               .eq("owner_id", input.ownerId)
               .eq("sha256", input.sha256)
               .maybeSingle();
@@ -319,6 +319,7 @@ export function createSupabaseAuditStore(
               jobId: existing.id as string,
               reusedExisting: true,
               status: normalizedStatus,
+              sourceAudioPath: typeof existing.source_audio_path === "string" ? existing.source_audio_path : null,
             };
           }
 
