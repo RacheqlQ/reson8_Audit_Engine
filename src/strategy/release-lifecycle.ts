@@ -34,9 +34,9 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  // Release-date metadata can establish a historical release date, but it
-  // must never masquerade as a supplied DSP link. The marketing branch is
-  // also follows a source-attributed, reconciled release date that predates the report.
+  // Marketing lifecycle is determined only by an explicitly supplied DSP link
+  // or trusted intake/execution provenance that confirms one. A reconciled
+  // historical release date determines release-date context, not DSP-link intake.
   const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
@@ -89,7 +89,7 @@ export function resolveMarketingLifecycle(input: {
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
     && matchedProviders.length > 0;
-  const postRelease = dspLinkSupplied || historicalReleaseDateReconciled;
+  const postRelease = dspLinkSupplied;
 
   if (!postRelease) {
     return {
