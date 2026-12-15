@@ -3200,9 +3200,9 @@ export function buildIdentityReconciliationRows(input:AuditReportInput):Array<{f
   const differingValues=conflict??releaseDifference;
   const releaseDateRecords=(key==="releaseDate"?arr(e.metadataSources).length?arr(e.metadataSources):arr(e.catalogSources):[]).map(value=>rec(value));
   const releaseDateClaims=releaseDateRecords.flatMap(item=>{
-   const provider=str(item.platform??item.provider,"").replace(/_/g," ").replace(/\\b\\w/g,letter=>letter.toUpperCase());
+   const provider=str(item.platform??item.provider,"").replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
    const date=str(item.releaseDate??rec(item.metadata).releaseDate??rec(item.catalogMetadata).releaseDate,"").slice(0,10);
-   return provider&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)?[provider+": "+date]:[];
+   return provider&&/^\d{4}-\d{2}-\d{2}$/.test(date)?[provider+": "+date]:[];
   });
   const value=releaseDateClaims.length?releaseDateClaims.join("  ·  "):differingValues?arr(differingValues.values).map(v=>str(v,"")).filter(Boolean).join(" vs "):Array.isArray(raw)?raw.map(v=>str(v,"")).filter(Boolean).join(", "):str(raw,"Unavailable");
   const sourceLabel=metadataFieldSource(sourceEvidence,key);
