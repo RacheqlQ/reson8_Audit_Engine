@@ -2557,7 +2557,7 @@ function buildArIntelligence(input: AuditReportInput) {
   .replace(/[_-]+/g," ")
   .replace(/(^|[ _-])([a-z])/g,(_match,prefix,letter)=>prefix+letter.toUpperCase());
  const resolvedSource=source!=="unavailable"?humanizeSource(source):humanizeSource(provenanceSource);
- const enrichedEvidence={...evidence,releaseDateSource:attributed?resolvedSource:"",fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?(provenanceSource||resolvedSource):""}};
+ const enrichedEvidence={...evidence,releaseDateSource:attributed?resolvedSource:"",fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?resolvedSource:""}};
  // Merge legacy feature payloads first, then nested and page-level persisted
  // values. Empty nested arrays never erase a populated higher-level source.
  const vocalArrangementAnalysis:Record<string,unknown>=mergedVocalArrangementSource(input);
