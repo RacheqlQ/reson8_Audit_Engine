@@ -188,8 +188,9 @@ if(forbiddenImplementationDisclosure.test(normalizedUnsafeText))throw new Error(
    throw new Error("Generated PDF exposed an internal analysis status notice: "+notice);
   }
  }
- if(!normalizedUnsafeText.includes("Use proposed genre and mood playlist archetypes for research; confirm current playlist fit and submission routes before pitching.")){
-  throw new Error("Generated fixture PDF must explicitly distinguish an unattempted provider lookup from a failed search.");
+ if(!normalizedUnsafeText.includes("Research proposed music platform playlist archetypes")||
+    !normalizedUnsafeText.includes("no platform shortlist or placement is asserted")){
+  throw new Error("Generated fixture PDF must distinguish playlist research archetypes from a sourced shortlist or confirmed placement.");
  }
  if(normalizedUnsafeText.includes("A music-platform search could not be completed.")){
   throw new Error("Generated fixture PDF must not claim a provider search failed when no provider lookup was attempted.");
