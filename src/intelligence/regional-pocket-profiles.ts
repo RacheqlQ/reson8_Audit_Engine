@@ -303,6 +303,25 @@ export const INITIAL_REGIONAL_POCKET_COVERAGE: readonly RegionalPocketProfile[] 
     provenance: [],
     features: {},
   }
+  ,{
+    id: "north-america-mainstream-pop-lineage",
+    matchTerms: ["pop", "popular music"],
+    territory: "North America",
+    genreLane: "Mainstream Pop / American popular-music lineage",
+    context: "American popular music is a documented source stream in the development of modern popular music, shaped by African-American, European-American and Latin-American traditions. Treat North America as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
+    sourceTitle: "U.S. Department of State — Streams of Tradition: The Sources of Popular Music",
+    sourceUrl: "https://www.govinfo.gov/content/pkg/GOVPUB-S20-PURL-gpo1267/pdf/GOVPUB-S20-PURL-gpo1267.pdf"
+  },
+  {
+    id: "united-kingdom-mainstream-pop-lineage",
+    matchTerms: ["pop", "popular music"],
+    territory: "United Kingdom",
+    genreLane: "Mainstream Pop / British popular-song lineage",
+    context: "British popular-song history includes the music-hall and ballad traditions and has developed in continuing exchange with American popular music. Treat the United Kingdom as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
+    sourceTitle: "Oxford University Press — Sixties British Pop, Outside In: Common Roots",
+    sourceUrl: "https://academic.oup.com/book/58057/chapter-abstract/485235532"
+  }
+
 ] as const;
 
 
