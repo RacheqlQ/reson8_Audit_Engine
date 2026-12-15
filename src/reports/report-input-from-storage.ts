@@ -81,7 +81,19 @@ export function buildStoredAuditReportInput(input: {
     const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
     catalogEventsByKey.set([provider, catalogId, lookupType, sourceUrl].join("|"), source);
   }
-  const catalogEventRecords = [...catalogEventsByKey.values()];
+  const persistedIsrcMetadataSources = array(reconciliationPayload.isrcMetadataSources).map((value) => ({
+    ...record(value),
+    lookupType: "isrc_metadata",
+  }));
+  const persistedIsrcLookupOutcomes = array(reconciliationPayload.isrcLookupOutcomes).map((value) => ({
+    ...record(value),
+    lookupType: "isrc",
+  }));
+  const catalogEventRecords = [
+    ...catalogEventsByKey.values(),
+    ...persistedIsrcMetadataSources,
+    ...persistedIsrcLookupOutcomes,
+  ];
   const isrcOutcomeEvents = catalogEventRecords.filter((source) => string(source.lookupType).toLowerCase() === "isrc");
   const metadataRecordEvents = catalogEventRecords.filter((source) => {
     const platform = string(source.platform) || string(source.provider);
