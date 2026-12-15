@@ -13,9 +13,15 @@ export interface CreateAuditJobInput {
   catalogUrls?: readonly string[];
 }
 
+export interface CreateAuditJobRecord {
+  jobId: string;
+  reusedExisting: boolean;
+  status: "queued" | "processing" | "completed";
+}
+
 export interface CreateAuditJobDependencies {
   ensureProfile?: (ownerId: string) => Promise<void>;
-  createJob: (input: { ownerId: string | null; filename: string; mimeType: string; sizeBytes: number; sha256: string; sourceType: "master" | "combined"; catalogUrl: string | null; catalogUrls?: string[]; reportAccessTokenHash: string; }) => Promise<string>;
+  createJob: (input: { ownerId: string | null; filename: string; mimeType: string; sizeBytes: number; sha256: string; sourceType: "master" | "combined"; catalogUrl: string | null; catalogUrls?: string[]; reportAccessTokenHash: string; }) => Promise<string | CreateAuditJobRecord>;
   createCatalogJob: (input: { ownerId: string | null; catalogUrl: string; catalogUrls?: string[]; sha256: string; reportAccessTokenHash: string }) => Promise<string>;
   uploadMaster: (path: string, bytes: Uint8Array, mimeType: string) => Promise<void>;
   setSourcePath: (jobId: string, path: string) => Promise<void>;
@@ -46,7 +52,7 @@ export async function createAuditJob(
   const reportAccessToken = randomBytes(32).toString("hex");
   const reportAccessTokenHash = await sha256(new TextEncoder().encode(reportAccessToken));
 
-  const jobId = await deps.createJob({
+  const created = await deps.createJob({
     ownerId: input.ownerId,
     filename: validated.filename,
     mimeType: validated.mimeType,
@@ -57,6 +63,9 @@ export async function createAuditJob(
     ...(submittedLinks.length ? { catalogUrls: submittedLinks } : {}),
     reportAccessTokenHash,
   });
+  const jobId = typeof created === "string" ? created : created.jobId;
+  const reusedExisting = typeof created !== "string" && created.reusedExisting;
+  const status = typeof created === "string" ? "queued" : created.status;
 
   const sourceAudioPath = `${input.ownerId ?? "anonymous"}/${jobId}/${validated.filename}`;
 
@@ -64,18 +73,20 @@ export async function createAuditJob(
     await deps.uploadMaster(sourceAudioPath, input.bytes, validated.mimeType);
     await deps.setSourcePath(jobId, sourceAudioPath);
   } catch (error) {
-    try {
-      await deps.deleteMaster(sourceAudioPath);
-    } catch {
-      // Preserve the original pipeline error; cleanup failure is operational telemetry.
-    }
-    try {
-      await deps.deleteJob?.(jobId);
-    } catch {
-      // Preserve the original pipeline error; cleanup failure is operational telemetry.
+    if (!reusedExisting) {
+      try {
+        await deps.deleteMaster(sourceAudioPath);
+      } catch {
+        // Preserve the original pipeline error; cleanup failure is operational telemetry.
+      }
+      try {
+        await deps.deleteJob?.(jobId);
+      } catch {
+        // Preserve the original pipeline error; cleanup failure is operational telemetry.
+      }
     }
     throw error;
   }
 
-  return { jobId, sourceAudioPath, sha256: digest, sourceType, reportAccessToken };
+  return { jobId, sourceAudioPath, sha256: digest, sourceType, reportAccessToken, status, reusedExisting };
 }
