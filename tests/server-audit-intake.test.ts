@@ -149,6 +149,22 @@ describe("POST /v1/audits", () => {
     await app.close();
   });
 
+  it("detects a repeated master before the expensive audio-duration decode", async () => {
+    let createDependenciesCalled = false;
+    const app = buildServer({
+      findOwnedMasterByHash: async () => true,
+      createJobDependencies: () => { createDependenciesCalled = true; return deps(); },
+    } as any);
+    const response = await app.inject({
+      method: "POST", url: "/v1/audits", payload: validWavFixture(),
+      headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav", authorization: "Bearer valid-session" },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: "DUPLICATE_AUDIT_EXISTS", historyUrl: "/audit-history" });
+    expect(createDependenciesCalled).toBe(false);
+    await app.close();
+  });
+
   it("returns a clear conflict when the same owner submits an identical master again", async () => {
     const app = buildServer({
       createJobDependencies: () => ({ ...deps(), createJob: async () => { throw new DuplicateAuditJobError(); } }),
