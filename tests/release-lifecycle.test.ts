@@ -58,6 +58,7 @@ describe("shared marketing lifecycle resolver", () => {
         catalogSources: [{ platform: "apple_music", status: "recognized" }],
         catalogMetadata: { releaseDate: "2025-08-24T12:00:00Z" },
         reconciliation: {
+          reconciledFields: ["releaseDate"],
           releaseContextDifferences: [{ field: "releaseDate", values: ["2025-08-24", "2025-08-25"] }],
         },
       },
