@@ -116,8 +116,11 @@ export function normalizePdfText(value:string):string {
   .replace(/[“”]/g,'"')
   .replace(/[^\u0000-\u00ff]/gu,"?");
 }
+export function normalizePublicPdfText(value:string):string {
+ return normalizePdfText(sanitizePublicReportText(value));
+}
 function drawPublicText(page:PDFPage,value:string,options:Parameters<PDFPage["drawText"]>[1]):void {
- const safe=normalizePdfText(value);
+ const safe=normalizePublicPdfText(value);
  if(safe)page.drawText(safe,options);
 }
 const str=(v:unknown,fallback="Not supplied")=>typeof v==="string"&&v.trim()?normalizePdfText(v.trim()):typeof v==="number"&&Number.isFinite(v)?String(v):fallback;
