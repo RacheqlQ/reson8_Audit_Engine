@@ -86,11 +86,8 @@ export function buildStoredAuditReportInput(input: {
     ...catalogEventRecords.filter((source) => {
       const provider = string(source.platform) || string(source.provider);
       const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
-      return provider !== "spotify" && (
-        metadataSourceProviders.has(provider)
-          ? metadataRecordEvents.includes(source)
-          : submittedCatalogUrls.has(sourceUrl) || provider === "musicbrainz"
-      );
+      if (provider === "spotify" || string(source.lookupType).toLowerCase() === "isrc") return false;
+      return submittedCatalogUrls.has(sourceUrl) || (provider === "musicbrainz" && metadataRecordEvents.includes(source));
     }),
     ...isrcOutcomeEvents.filter((source) => {
       const provider = string(source.platform) || string(source.provider);
@@ -102,13 +99,15 @@ export function buildStoredAuditReportInput(input: {
     const platform = string(source.platform) || string(source.provider);
     const status = string(source.status) || "recorded";
     const lookupType = string(source.lookupType);
-    const reason = status === "recognized"
-      ? "Provider returned track metadata."
-      : lookupType === "isrc" && platform === "musicbrainz" && status === "partial"
+    const reason = platform === "musicbrainz" && status === "recognized"
+      ? "MusicBrainz returned a single recording match for the supplied ISRC."
+      : platform === "musicbrainz" && status === "partial"
         ? "MusicBrainz returned partial or ambiguous recording evidence; unresolved identity fields were withheld."
-        : status === "unavailable" || status === "failed" || status === "error"
-          ? "Provider could not verify this catalogue record."
-          : "Provider returned incomplete metadata; some identity fields remain unresolved.";
+        : status === "recognized"
+          ? "Provider returned track metadata."
+          : status === "unavailable" || status === "failed" || status === "error"
+            ? "Provider could not verify this catalogue record."
+            : "Provider returned incomplete metadata; some identity fields remain unresolved.";
     const catalogSource = {
       platform,
       catalogId: string(source.catalogId) || null,
@@ -123,7 +122,7 @@ export function buildStoredAuditReportInput(input: {
   const catalogSources = [...catalogSourcesByKey.values()];
   const recognition = eventPayload("recognition");
   const metadataSourcesChecked = unique([
-    ...metadataSources.map((source) => string(source.platform)),
+    ...metadataSources.map((source) => string(source.platform)).filter((provider) => provider !== "spotify"),
     ...isrcOutcomeEvents
       .filter((source) => (string(source.platform) || string(source.provider)) !== "spotify")
       .map((source) => string(source.platform) || string(source.provider)),
