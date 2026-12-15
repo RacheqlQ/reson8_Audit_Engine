@@ -3330,10 +3330,9 @@ function drawMetricCard(page:PDFPage,x:number,top:number,width:number,block:Bloc
   if(loudnessMatch){
    // Place the sign in its own text run with explicit spacing before the
    // magnitude. This avoids the leading-minus clipping seen in cover cards.
-   const sign=loudnessValue.trim().startsWith("+")?"+":"-";
-   const signX=x+pad+2,valueY=top-48,signWidth=fonts.bold.widthOfTextAtSize(sign,12);
-   drawPublicText(page,sign,{x:signX,y:valueY,size:12,font:fonts.bold,color:C.ink});
-   drawPublicText(page,loudnessMatch[1]+" LUFS",{x:signX+signWidth+1.5,y:valueY,size:12,font:fonts.bold,color:C.ink});
+   // Preserve the measured signed value in one text run. A standalone sign
+   // is treated as empty public copy by the final report-language filter.
+   drawPublicText(page,loudnessValue.trim(),{x:x+pad+2,y:top-48,size:12,font:fonts.bold,color:C.ink});
   }else drawPublicText(page,loudnessValue,{x:x+pad+2,y:top-48,size:12,font:fonts.bold,color:C.ink});
   parts.slice(1,4).forEach((part,index)=>{
    const col=index%2,row=Math.floor(index/2);
