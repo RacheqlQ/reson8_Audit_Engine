@@ -147,6 +147,21 @@ describe("separate audit history page", () => {
     expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
   });
 
+  it("requires an account session before accepting an audit that is expected to sync across devices", async () => {
+    const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+    const submit = app.slice(app.indexOf("async function submitAudit"), app.indexOf("\\nfunction renderAccessToken"));
+    expect(submit).toContain("if(!accountToken)");
+    expect(submit).toContain("Sign in to your Reson8 account before starting an audit");
+    expect(submit.indexOf("if(!accountToken)")).toBeLessThan(submit.indexOf('fetch("/v1/audits"'));
+  });
+
+  it("refreshes account history when the page regains focus and while it remains open", async () => {
+    const history = await readFile(new URL("../public/audit-history.js", import.meta.url), "utf8");
+    expect(history).toContain('window.addEventListener("focus"');
+    expect(history).toContain('document.addEventListener("visibilitychange"');
+    expect(history).toContain("setInterval");
+  });
+
   it("starts a fresh authenticated session after password reauthentication", async () => {
     const auth = await readFile(new URL("../public/account-auth.js", import.meta.url), "utf8");
     const reauthentication = auth.slice(
