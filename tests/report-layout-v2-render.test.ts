@@ -61,7 +61,7 @@ describe("complete reviewer-facing SWOT content", () => {
 
 describe("vocal-band energy disclosure",()=>{
  it("reports no dedicated energy measurement as not determined without substituting activity coverage",()=>{
-  const input={sonicDna:{vocalBandActivityCoveragePct:78.4,vocalArrangementAnalysis:{vocalActivityCoveragePct:78.4}}} as any;
+  const input={sonicDna:{vocalBandActivityCoveragePct:78.4,vocalArrangementAnalysis:{vocalActivityCoveragePct:78.4,vocalBandEnergyDbfs:-23.5}}} as any;
   expect(reportV2Render.buildVocalBandEnergyDisclosure(input)).toBe("Not determined — no dedicated vocal-band energy measurement is available.");
  });
  it("prints a supplied finite dBFS measurement and ignores non-finite values",()=>{
