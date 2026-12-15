@@ -1295,7 +1295,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         content: JSON.stringify({
           promptVersion: GROQ_PROMPT_VERSION,
           sectionGroup: groupName,
-          ...(groupName === "release" ? { releaseDevelopmentContext: RELEASE_DEVELOPMENT_CONTEXT } : {}),
+          ...(groupName === "release" ? { groupGuidance: "RELEASE DEVELOPMENT" } : {}),
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
           catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
@@ -1942,7 +1942,7 @@ export class GroqClient implements GroqAssessmentClient {
     const tasks=[
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"narrative","Write the executive assessment, identity, strengths and risks. Keep executiveSummary 45–60 words and creativeIdentity 35–50 words. Aim for 4–8 distinct strengths and 4–8 distinct risks only when supported by supplied recording analysis, artist context or cited records. Return fewer when warranted; never pad, duplicate, speculate or treat missing commercial results as a recording risk.\n" + aAndRContext,NarrativeSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"positioning",POSITIONING_INSTRUCTIONS + "\n" + buildMarketPracticeContext("positioning"),PositioningSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a specific A&R NOW recommendation for this track and its lifecycle: one clear next move, then practical priorities in order. Use plain artist/manager language; no audit jargon, status labels or generic caveats.\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a specific A&R NOW recommendation for this track and its lifecycle: one clear next move, then practical priorities in order. Use plain artist/manager language; no audit jargon, status labels or generic caveats.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
