@@ -267,7 +267,6 @@ async function submitAudit(){
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
     const urls=hasCatalog?getCatalogUrls():[];
     const accountToken=await getAccountAccessToken();
-    if(!accountToken)throw new Error("Sign in to your Reson8 account before starting an audit. This links the audit to your account so it appears in Audit History on your other devices.");
     let response;
     if(hasMaster){
       const extension=extensionOf(selectedFile.name);
@@ -297,6 +296,7 @@ async function submitAudit(){
       copyAccessTokenButton.disabled=true;
       tokenSaveMessage.textContent="The server did not return an access key. Contact support before leaving this page.";
     }
+    if(!accountToken&&reportAccessToken)tokenSaveMessage.textContent="Private audit created. It is not linked to your account, so it will remain in this browser's history and will not appear on your other devices until you claim it. Save the job reference and private key securely; the key cannot be recovered after this page closes. Sign in on another device and use Claim an existing audit to add it to your account."
     submit.querySelector("span").textContent="Audit processing";pollAudit(payload.jobId,reportAccessToken);
   }catch(e){actionMessage.textContent=e instanceof Error?e.message:"Audit intake failed.";submit.disabled=false;updateSubmit();}
 }
