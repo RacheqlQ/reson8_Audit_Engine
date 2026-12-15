@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { recurrenceDurationCompatible } from "../src/audio/energy-arrangement-analysis.js";
+import { hasIndependentPhraseBoundaryEvidence, recurrenceDurationCompatible } from "../src/audio/energy-arrangement-analysis.js";
 
 type HumanNatureReference = {
   id: string;
@@ -45,5 +45,28 @@ describe("Human Nature arrangement calibration reference", () => {
   it("does not merge unrelated sections merely because their durations are close to a two-times ratio", () => {
     expect(recurrenceDurationCompatible(20, 34)).toBe(false);
     expect(recurrenceDurationCompatible(20, 47)).toBe(false);
+  });
+});
+
+describe("phrase-grid boundary evidence", () => {
+  it("retains a section boundary when local features change, even if adjacent phrases may sound similar overall", () => {
+    expect(hasIndependentPhraseBoundaryEvidence(0.12, 0.4, 0.02)).toBe(true);
+  });
+
+  it("retains a section boundary when measured energy changes without a large feature-vector change", () => {
+    expect(hasIndependentPhraseBoundaryEvidence(0.03, 1.6, 0.01)).toBe(true);
+  });
+
+  it("retains a section boundary when vocal activity changes independently", () => {
+    expect(hasIndependentPhraseBoundaryEvidence(0.02, 0.2, 0.22)).toBe(true);
+  });
+
+  it("does not create a boundary from the tempo grid alone", () => {
+    expect(hasIndependentPhraseBoundaryEvidence(0.04, 0.6, 0.05)).toBe(false);
+  });
+
+  it("does not let high whole-phrase similarity veto independent local transition evidence", () => {
+    // Phrase similarity is intentionally not an input to this decision.
+    expect(hasIndependentPhraseBoundaryEvidence(0.11, 0.7, 0.03)).toBe(true);
   });
 });
