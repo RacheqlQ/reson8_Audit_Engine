@@ -148,6 +148,29 @@ describe("POST /v1/audits", () => {
     await app.close();
   });
 
+  it("short-circuits an existing active master before audio-duration decoding", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://reson8-test.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: OWNER_ID }), {
+      status: 200, headers: { "content-type": "application/json" },
+    })));
+    let createDependenciesCalled = false;
+    const app = buildServer({
+      findOwnedMasterStatus: async () => "queued",
+      createJobDependencies: () => { createDependenciesCalled = true; return deps(); },
+    } as any);
+    const response = await app.inject({
+      method: "POST", url: "/v1/audits", payload: validWavFixture(),
+      headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav", authorization: "Bearer valid-session" },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: "DUPLICATE_AUDIT_EXISTS", status: "queued", historyUrl: "/audit-history" });
+    expect(createDependenciesCalled).toBe(false);
+    await app.close();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
   it("rejects an empty WAV container before creating a job", async () => {
     let createCalls = 0;
     const app = buildServer({
