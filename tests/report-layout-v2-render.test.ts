@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getReportableArrangementSequence, completeCardCopy, readerFacingCopy, buildCoverKeyLabel, buildCoverTempoLabel, buildRecordingOverviewKeyLabel, buildVocalCadenceSummaryLine, distributeTimelineLabelCenters, formatSnapshotTime, formatArrangementTimelineTime, formatVocalActivityInterval, snapshotPage3ChartNotesLayout, formatTempoDisplayLabel, metricBlock, normalizeArrangementSections, buildArrangementSectionStatusLabel, normalizeCircleNote, normalizePdfText, normalizeTransitions, normalizeVocalPhrases, staggerTransitionMarkerRows } from "../src/reports/v2/render.js";
 import { adaptReportV2 } from "../src/reports/v2/adapters.js";
 import { calculateSwotPageLayout } from "../src/reports/v2/render.js";
-import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
+import { buildPositioningLines, buildCommercialStrategyLines, buildNextActionLine, buildReleaseFramingLine, buildCoverReleaseDateLabel, buildIdentityReconciliationRows, generateAuditReportV2, buildVocalConfirmationLabel, buildTransitionEnergyContinuityLine, buildAandRCreativeLines, buildMarketStrategyAnswerLines, buildArrangementGuidanceSummary, buildPage3ArrangementEvidence, buildSectionArrangementRecommendations, buildSwotSmartLines, buildSwotSmartSections, filterReleasePrioritiesForLifecycle, buildDays3160Plan, getTransitionContinuitySummaryIds, buildVocalActivityCoveragePct, isPostReleaseCampaignReady, buildMusicBrainzLookupNote, buildDiscoveryContextLine } from "../src/reports/v2/render.js";
 import * as reportV2Render from "../src/reports/v2/render.js";
 
 
@@ -35,6 +35,20 @@ describe("reviewer-facing SWOT page geometry", () => {
     const layout = calculateSwotPageLayout([240, 240, 240, 240], 175);
     expect(layout.fits).toBe(false);
     expect(layout.chart.y).toBeLessThan(76);
+  });
+});
+
+describe("complete reviewer-facing SWOT content", () => {
+  it("keeps all four categories separate and preserves the full supported finding copy", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    const strength = "Distinctive rhythmic phrasing gives the recording a clear musical identity and a repeatable editorial discussion point. ".repeat(2);
+    const weakness = "The release package still requires a source-led review of rights, credits and version identity before partner delivery. ".repeat(2);
+    input.assessment = { ...input.assessment, confidence: 0.8, strengths: [strength], risks: [weakness] };
+    const sections = buildSwotSmartSections(input);
+    expect(sections.map(section => section.label)).toEqual(["STRENGTHS", "WEAKNESSES", "OPPORTUNITIES", "THREATS"]);
+    expect(sections[0].items[0]).toContain(strength.trim());
+    expect(sections[1].items[0]).toContain(weakness.trim());
+    expect(sections.every(section => section.items.length > 0)).toBe(true);
   });
 });
 
