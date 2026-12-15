@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildStoredAuditReportInput } from "../src/reports/report-input-from-storage.js";
+import { buildIdentityReconciliationRows } from "../src/reports/v2/render.js";
 
 describe("stored audit report input recovery", () => {
   it("rebuilds a report input from persisted audio, identity, catalog and assessment records", () => {
@@ -30,13 +31,18 @@ describe("stored audit report input recovery", () => {
         { event_type: "evidence_reconciliation", status: "reconciled", payload: {
           evidenceStatus: "verified",
           evidenceClass: "RECONCILED",
-          identity: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", isrc: "USSM19902992", genres: ["Pop"], fieldProvenance: { releaseDate: "tidal" } },
+          identity: { artist: "Michael Jackson", title: "Human Nature", album: "Thriller", releaseDate: "1982-11-30", isrc: "USSM19902992", genres: ["Pop"], fieldProvenance: { artist: "tidal", title: "tidal", isrc: "musicbrainz", releaseDate: "tidal" }, sourceProviders: ["tidal", "musicbrainz"] },
           sources: [{ provider: "tidal", evidenceClass: "RECOGNIZED" }],
           conflicts: [],
           reconciledFields: ["artist", "title", "album"],
+          reconciledRecordingFields: ["artist", "title"],
+          releaseContextFields: ["album"],
+          releaseContextDifferences: [],
         } },
-        { event_type: "catalog_ingestion", status: "recognized", payload: { provider: "tidal", catalogId: "1781812" } },
-        { event_type: "catalog_ingestion", status: "unavailable", payload: { provider: "spotify" } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812" } },
+        { event_type: "catalog_ingestion", status: "recognized", payload: { platform: "tidal", provider: "tidal", catalogId: "1781812", canonicalUrl: "https://tidal.com/browse/track/1781812" } },
+        { event_type: "catalog_ingestion", status: "partial", payload: { platform: "musicbrainz", catalogId: "USSM19902992", lookupType: "isrc", canonicalUrl: "https://musicbrainz.org/ws/2/isrc/USSM19902992" } },
+        { event_type: "catalog_ingestion", status: "unavailable", payload: { platform: "spotify", provider: "spotify" } },
         { event_type: "recognition", status: "unmatched", payload: { evidenceClass: null } },
         { event_type: "report_generated", status: "completed", created_at: "2026-12-05T20:00:00.000Z", payload: { tier: "sample" } },
       ],
@@ -49,8 +55,8 @@ describe("stored audit report input recovery", () => {
       artist: "Michael Jackson",
       title: "Human Nature",
       releaseDate: "1982-11-30",
-      releaseDateStatus: "DETERMINED",
-      releaseContext: "POST_RELEASE",
+      releaseDateStatus: "NOT_DETERMINED",
+      releaseContext: "NOT_DETERMINED",
       evidenceStatus: "verified",
       metadataSourcesUnavailable: ["spotify"],
       reportInputRecovery: "PERSISTED_AUDIT_REPLAY",
@@ -62,6 +68,11 @@ describe("stored audit report input recovery", () => {
       harmonicFeatures: { tonalResolution },
     });
     expect(input?.tonalResolution).toEqual(tonalResolution);
+    expect(input?.evidence.fieldProvenance).toMatchObject({ isrc: "musicbrainz", releaseDate: "tidal" });
+    expect(input?.evidence.reconciliation).toMatchObject({ status: "reconciled", reconciledRecordingFields: ["artist", "title"], releaseContextFields: ["album"] });
+    expect(input?.evidence.catalogSources).toEqual([expect.objectContaining({ platform: "tidal", catalogId: "1781812", status: "recognized" })]);
+    expect(input?.evidence.metadataSources.filter((source: Record<string, unknown>) => source.platform === "tidal")).toHaveLength(1);
+    expect(buildIdentityReconciliationRows(input!).find(row => row.field === "Recording code")).toMatchObject({ value: "USSM19902992", status: "Source-returned", source: "MusicBrainz" });
     expect(input?.marketPlacement).toMatchObject({
       version: "market-placement-v1",
       globalLimitations: expect.arrayContaining([
