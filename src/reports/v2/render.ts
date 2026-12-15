@@ -2064,7 +2064,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
 export function buildPlaylistArchetypesDisclosureLine(input:AuditReportInput):string{
  const archetypes=buildPlaylistArchetypesLine(input).split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/,"")??"Playlist archetypes to research";
  const rawStatus=buildPlaylistProviderStatusLines(input).map(sanitizePublicReportLine).find(Boolean);
- const status=rawStatus?.replace(/^A music-platform search could not be completed\\.\\s*No playlist target is asserted from this result\\.$/i,"A music-platform search could not be completed; no playlist target is asserted from this result.");
+ const status=rawStatus?.replace(/^A music-platform search could not be completed\.\s*No playlist target is asserted from this result\.$/i,"A music-platform search could not be completed; no playlist target is asserted from this result.");
  return status?archetypes+"; "+status.replace(/[.!?]+$/,"")+".":buildPlaylistArchetypesLine(input);
 }
 
