@@ -16,7 +16,7 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.identityConfidence).toBe("NOT_APPLICABLE");
   });
 
-  it("selects POST_RELEASE when a source-attributed release date is reconciled and predates the report", () => {
+  it("does not treat a reconciled historical release date as a supplied DSP link", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2025-08-24",
