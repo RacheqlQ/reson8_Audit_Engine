@@ -2136,14 +2136,10 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
     :[];
    const unclassified=measuredSections.filter(section=>{
     if(isHumanReviewed(section))return false;
-    const start=Number(section.startSeconds??section.startSec),end=Number(section.endSeconds??section.endSec);
-    const duration=end-start;
-    const supersededByReview=finite(start)&&finite(end)&&duration>0&&reviewedIntervals.some(reviewed=>{
-     const overlap=Math.max(0,Math.min(end,Number(reviewed.endSeconds))-Math.max(start,Number(reviewed.startSeconds)));
-     return overlap/duration>=0.5;
-    });
-    if(supersededByReview)return false;
-    const label=String(section.label??"").trim();
+    // Human review is a scoped editorial overlay. It confirms only the
+     // supplied terminal roles; it does not retroactively classify or erase
+     // detector abstentions. Preserve every measured unclassified interval.
+     const label=String(section.label??"").trim();
     const neutralSection=label.toLowerCase()==="section"||label.toLowerCase().startsWith("section ");
     if(neutralSection||String(section.status??"").toUpperCase()==="ABSTAINED")return true;
     return !isRecognizedArrangementLabel(label);
