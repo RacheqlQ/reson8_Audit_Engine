@@ -3413,6 +3413,7 @@ describe("full-report cross-page consistency regressions", () => {
     };
     expect(isPostReleaseCampaignReady(input)).toBe(false);
     expect(buildMusicBrainzLookupNote(input)).toMatch(/not attempted because no valid recording code \(ISRC\)/i);
+  });
 
   it("surfaces MusicBrainz provider failures instead of hiding them because the lookup was attempted", () => {
     const input = {
@@ -3429,7 +3430,6 @@ describe("full-report cross-page consistency regressions", () => {
     } as any;
     expect(buildMusicBrainzLookupNote(input)).toMatch(/MusicBrainz lookup was attempted/i);
     expect(buildMusicBrainzLookupNote(input)).toMatch(/HTTP 503/i);
-  });
   });
 
   it("replaces pre-release and stale anniversary instructions in a post-release execution plan", () => {
