@@ -33,6 +33,24 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.nextGate).toMatch(/confirming live DSP availability/i);
   });
 
+  it("determines a release date when a recognized catalogue record independently matches the attributed date", () => {
+    const result = resolveMarketingLifecycle({
+      evidence: {
+        releaseDate: "2025-08-24",
+        fieldProvenance: { releaseDate: "apple_music" },
+        catalogSources: [{ platform: "apple_music", status: "recognized", catalogId: "1834560222" }],
+        catalogMetadata: { releaseDate: "2025-08-24T12:00:00Z" },
+        reconciliation: { conflicts: [{ field: "album", values: ["EP", "album"] }] },
+      },
+      generatedAt: "2026-12-15T05:00:00.000Z",
+      executionMode: "master",
+    });
+    expect(result.lifecycle).toBe("POST_RELEASE");
+    expect(result.releaseDateVerdict).toBe("DETERMINED");
+    expect(result.dspLinkSupplied).toBe(false);
+    expect(result.releaseDateSource).toContain("Apple Music");
+  });
+
   it("does not infer a released lifecycle from an unverified historical date", () => {
     const result = resolveMarketingLifecycle({
       evidence: { releaseDate: "2025-08-24" },
