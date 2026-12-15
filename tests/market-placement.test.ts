@@ -202,8 +202,8 @@ describe("Phase 5 market placement strategy", () => {
         generatedAt: "2026-11-23T12:00:00.000Z",
         metadataSources: [
           { platform: "musicbrainz", catalogId: "mb-rec-1", isrc: "NGABC2600001", album: "Night Drive", releaseDate: "2025-08-27", upc: null, label: "Test Label", retrievedAt: "2026-11-23T12:00:00.000Z", externalIds: { musicbrainz: "mb-rec-1" }, raw: { recordings: [{ releases: [{ releaseId: "rel-1" }, { releaseId: "rel-2" }] }] } },
-          { platform: "spotify", catalogId: "sp-1", isrc: "NGABC2600001", album: "Night Drive - EP", upc: "123456789012", label: "Test Label", externalIds: { spotify: "sp-1" } },
-          { platform: "apple_music", catalogId: "am-1", isrc: "NGABC2600001", externalIds: { apple_music: "am-1" } },
+          { platform: "spotify", status: "recognized", catalogId: "sp-1", isrc: "NGABC2600001", album: "Night Drive - EP", upc: "123456789012", label: "Test Label", externalIds: { spotify: "sp-1" } },
+          { platform: "apple_music", status: "recognized", catalogId: "am-1", isrc: "NGABC2600001", externalIds: { apple_music: "am-1" } },
         ],
         genreClassification: { primaryGenre: "Afrobeats", adjacentLanes: ["Afro-fusion", "Alt-R&B"] },
       },
@@ -223,6 +223,36 @@ describe("Phase 5 market placement strategy", () => {
     expect(plan.commercialStrategy.kpis.some((kpi) => /metadata parity/i.test(kpi.metric))).toBe(false);
     expect(plan.commercialStrategy.kpis.some((kpi) => /streams|listeners/i.test(kpi.metric) && kpi.status === "awaiting_telemetry")).toBe(true);
     expect(JSON.stringify(plan.commercialStrategy)).not.toMatch(/streamCount|monthlyListeners|conversionRate/i);
+  });
+
+  it("does not count ambiguous MusicBrainz ISRC candidates as resolved catalogue matches", () => {
+    const plan = buildMarketPlacementPlan({
+      executionMode: "combined",
+      evidence: {
+        isrc: "USSM19902992",
+        identity: { isrc: "USSM19902992", fieldProvenance: { isrc: "tidal" } },
+        metadataSources: [
+          { platform: "tidal", status: "recognized", isrc: "USSM19902992", catalogId: "1781812" },
+          { platform: "musicbrainz", status: "partial", isrc: "USSM19902992", raw: {
+            matchedRecordingCount: 2,
+            releaseSelection: "not_selected_ambiguous_or_unavailable",
+            recordings: [
+              { externalUrls: [{ resource: "https://open.spotify.com/track/candidate-1" }, { resource: "https://audiomack.com/artist/song" }], releases: [{ releaseId: "ambiguous-release-1" }] },
+              { externalUrls: [{ resource: "https://music.youtube.com/watch?v=candidate-2" }], releases: [{ releaseId: "ambiguous-release-2" }] },
+            ],
+          } },
+        ],
+      },
+      sonicDna: master,
+    });
+    expect(plan.isrcCoverage).toMatchObject({
+      status: "RESOLVED",
+      isrc: "USSM19902992",
+      resolvedVia: "dsp_metadata",
+      linkedReleasesCount: 0,
+      matchedPlatforms: ["tidal"],
+      catalogPresenceTier: "SINGLE_PLATFORM",
+    });
   });
 
   it("keeps a master-only audit in PRE_RELEASE despite a reconciled historical release date", () => {
