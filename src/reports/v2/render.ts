@@ -81,7 +81,7 @@ export function normalizePdfText(value:string):string {
   .replace(/\bemotional tum\b/gi,"emotional turn")
   .replace(/\bcat catalog fragmentation\b/gi,"catalog fragmentation")
   .replace(/\brelease release details fields\b/gi,"release details fields")
-  .replace(/\bsupported\.5,/gi,"supported,")
+  .replace(/\bsupported\.5\b,?/gi,"supported,")
   .replace(/\b(\d{2,3}\s+BPM)\.(?=\s|$)/g,"$1")
   .replace(/\bRMS-(?=[+-]?\d)/g,"RMS -")
   .replace(/\brelease\?date\b/gi,"release-date")
