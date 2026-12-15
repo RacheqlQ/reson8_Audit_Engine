@@ -447,8 +447,8 @@ function recommendationsBlock(
     const key = reference.territory + "::" + reference.genreLane;
     if (uniqueMarkets.has(key)) continue;
     uniqueMarkets.add(key);
-    if (uniqueMarkets.size > 2) break;
-    lines.push("REGIONAL TEST — " + reference.territory + " / " + reference.genreLane + ": obtain local listener / curator review; verify language, cultural context and realistic campaign access; test one rights-cleared artist-owned asset. This is a proposed research lead, not evidence of current demand. Set numeric targets only after establishing the artist baseline; GO on positive local review plus comparable response, HOLD on mixed signals, and STOP or rework on weak fit, rights or response. Source context: " + reference.sourceTitle + ".");
+    if (uniqueMarkets.size > 5) break;
+    lines.push("REGIONAL TEST — " + reference.territory + " / " + reference.genreLane + ": seek local listener / curator review; validate language, lyrical and cultural context, scene fit and campaign access before activation. Proposed research context only, not observed demand. Source: " + reference.sourceTitle + ".");
   }
   if (!culturalReferences.length) {
     lines.push("REGIONAL TESTING: No territory-specific fit is supported by the supplied identity and language context. Select a test market only after artist-approved identity, local scene research, distribution access and a measurable baseline are available.");
