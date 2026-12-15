@@ -304,28 +304,51 @@ describe("DSP provider failure persistence", () => {
   });
 
 
-  it("persists ISRC provider outcomes with status, identifier and bounded reason", async () => {
+  it("persists ISRC enrichment in the fenced reconciliation event without replacing the submitted catalogue snapshot", async () => {
     const { store, fetchMock } = makeStore({});
-    await store.saveIsrcLookupOutcome("job-isrc", "claim-token", "USABC1234567", {
-      provider: "musicbrainz",
+    const lookup = {
+      isrc: "USABC1234567",
+      metadata: [{
+        platform: "musicbrainz",
+        evidenceStatus: "partial",
+        catalogId: "recording-candidate",
+        canonicalUrl: "https://musicbrainz.org/recording/candidate",
+        sourceUrl: "https://musicbrainz.org/ws/2/isrc/USABC1234567",
+        artist: null, title: null, album: null, releaseDate: null,
+        isrc: "USABC1234567", upc: null, label: null, genre: null,
+        externalIds: {},
+        raw: { recordings: [{ externalUrls: [
+          { resource: "https://open.spotify.com/track/external-reference" },
+          { resource: "https://tidal.com/browse/track/123" },
+        ] }] },
+      }],
+      outcomes: [
+        { provider: "musicbrainz", status: "partial", reason: "Multiple recording candidates returned; ambiguous fields were withheld." },
+        { provider: "spotify", status: "unavailable", reason: "Provider lookup unavailable." },
+      ],
+    };
+    const reconciliation = {
       status: "partial",
-      reason: "Multiple recording candidates returned; ambiguous fields were withheld.",
-    });
+      identity: {
+        artist: null, title: null, album: null, releaseDate: null, label: null,
+        isrc: "USABC1234567", upc: null, sourceProviders: ["musicbrainz"],
+        fieldProvenance: { isrc: "musicbrainz" },
+      },
+      reconciledFields: [], reconciledRecordingFields: [], releaseContextFields: [],
+      conflicts: [], releaseContextDifferences: [],
+    };
+    await store.saveEvidence("job-isrc", "claim-token", { matched: false } as any, reconciliation as any,
+      undefined, undefined, [], lookup as any);
 
     const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect(requestBody.p_operation).toBe("catalog_metadata");
-    expect(requestBody.p_payload).toMatchObject({
-      platform: "musicbrainz",
-      catalogId: "USABC1234567",
-      raw: { lookupType: "isrc", providerStatus: "partial" },
-      eventPayload: {
-        platform: "musicbrainz",
-        lookupType: "isrc",
-        isrc: "USABC1234567",
-        status: "partial",
-        evidenceClass: "PARTIAL",
-      },
-    });
+    expect(requestBody.p_operation).toBe("evidence");
+    expect(requestBody.p_payload.platform).toBeUndefined();
+    expect(requestBody.p_payload.catalogId).toBeUndefined();
+    expect(requestBody.p_payload.eventPayload.isrcLookupOutcomes).toEqual([
+      expect.objectContaining({ platform: "musicbrainz", lookupType: "isrc", isrc: "USABC1234567", status: "partial" }),
+    ]);
+    const externalUrls = requestBody.p_payload.eventPayload.isrcMetadataSources[0].raw.recordings[0].externalUrls;
+    expect(externalUrls).toEqual([{ resource: "https://tidal.com/browse/track/123" }]);
   });
 
   it("fails an expired processing job older than ten minutes", async () => {
