@@ -50,7 +50,7 @@ describe("shared marketing lifecycle resolver", () => {
     expect(result.nextGate).toMatch(/confirm the recording identity.*release date/i);
   });
 
-  it("does not treat a recognized catalogue date as reconciled when release-date differences remain open", () => {
+  it("accepts a source-attributed release date when DSP availability dates differ by one day", () => {
     const result = resolveMarketingLifecycle({
       evidence: {
         releaseDate: "2025-08-24",
@@ -65,8 +65,9 @@ describe("shared marketing lifecycle resolver", () => {
       generatedAt: "2026-12-15T05:00:00.000Z",
       executionMode: "master",
     });
-    expect(result.lifecycle).toBe("PRE_RELEASE");
+    expect(result.lifecycle).toBe("POST_RELEASE");
     expect(result.dspLinkSupplied).toBe(false);
+    expect(result.releaseDateDetermined).toBe(true);
   });
 
   it("rejects impossible calendar dates even when source-attributed and marked reconciled", () => {
