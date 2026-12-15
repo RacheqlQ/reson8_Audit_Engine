@@ -17,6 +17,7 @@ export interface CreateAuditJobRecord {
   jobId: string;
   reusedExisting: boolean;
   status: "queued" | "processing" | "completed";
+  sourceAudioPath?: string | null;
 }
 
 export interface CreateAuditJobDependencies {
@@ -67,7 +68,9 @@ export async function createAuditJob(
   const reusedExisting = typeof created !== "string" && created.reusedExisting;
   const status = typeof created === "string" ? "queued" : created.status;
 
-  const sourceAudioPath = `${input.ownerId ?? "anonymous"}/${jobId}/${validated.filename}`;
+  const sourceAudioPath = typeof created !== "string" && created.sourceAudioPath
+    ? created.sourceAudioPath
+    : `${input.ownerId ?? "anonymous"}/${jobId}/${validated.filename}`;
 
   try {
     await deps.uploadMaster(sourceAudioPath, input.bytes, validated.mimeType);
