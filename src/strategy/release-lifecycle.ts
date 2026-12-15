@@ -21,6 +21,7 @@ const hasHttpUrl = (value: unknown): boolean =>
 export function resolveMarketingLifecycle(input: {
   evidence?: UnknownRecord | null;
   executionMode?: "master" | "combined" | "dsp_link";
+  generatedAt?: string;
 }): MarketingLifecycleContext {
   const evidence = record(input.evidence);
   const suppliedLinks = [
@@ -33,7 +34,15 @@ export function resolveMarketingLifecycle(input: {
   const sourceCombination = text(evidence.sourceCombination);
   const intakeConfirmsDspLink = sourceCombination === "master_and_dsp" || sourceCombination === "dsp_only";
   const executionConfirmsDspLink = input.executionMode === "combined" || input.executionMode === "dsp_link";
-  const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink;
+  const releaseDate = text(evidence.releaseDate);
+  const releaseDateSource = text(record(evidence.fieldProvenance).releaseDate) ?? text(evidence.releaseDateSource);
+  const releaseDateReconciled = Array.isArray(record(evidence.reconciliation).reconciledFields)
+    && (record(evidence.reconciliation).reconciledFields as unknown[]).includes("releaseDate");
+  const reportDate = text(input.generatedAt)?.slice(0, 10);
+  const confirmedPastRelease = Boolean(releaseDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDate)
+    && releaseDateSource && releaseDateReconciled && reportDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(reportDate)
+    && releaseDate < reportDate);
+  const dspLinkSupplied = suppliedLinks || intakeConfirmsDspLink || executionConfirmsDspLink || confirmedPastRelease;
 
   const catalogSources = Array.isArray(evidence.catalogSources)
     ? evidence.catalogSources.map(record)
@@ -56,7 +65,7 @@ export function resolveMarketingLifecycle(input: {
       identityConfidence: "NOT_APPLICABLE",
       dspLinkSupplied: false,
       matchedProviders: [],
-      nextGate: "Prepare a pre-release campaign; verify distributor delivery, rights and release metadata before scheduling. A historical release date alone does not establish public DSP availability.",
+      nextGate: "Prepare a pre-release campaign; verify distributor delivery, rights and release metadata before scheduling. An unverified historical date alone does not establish public DSP availability.",
     };
   }
 
