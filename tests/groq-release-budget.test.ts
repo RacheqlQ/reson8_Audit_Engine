@@ -184,9 +184,9 @@ describe("Groq release prompt budget regression", () => {
         creativePriorities: ["Songwriting development", "Live performance development"],
       });
     }
-    expect(developmentRelease?.body.messages[0].content).toMatch(/RELEASE DEVELOPMENT/i);
-    expect(developmentRelease?.body.messages[0].content).toMatch(/pre-release|release-window|post-release/i);
-    expect(developmentRelease?.body.messages[0].content).not.toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
+    expect(developmentRelease?.body.messages[1].content).toMatch(/RELEASE DEVELOPMENT/i);
+    expect(developmentRelease?.body.messages[1].content).toMatch(/pre-release|release-window|post-release/i);
+    expect(developmentRelease?.body.messages[1].content).not.toMatch(/A\s*&\s*R DEVELOPMENT PLAYBOOK/i);
     expect(labelFit?.body.messages[0].content).toMatch(/neighbouring rights|mechanical and performance royalties/i);
     expect(labelFit?.body.messages[0].content).toMatch(/recoupment|royalty base|rights reversion/i);
     const positioningRequest = requests.find(request => request.group === "positioning");
