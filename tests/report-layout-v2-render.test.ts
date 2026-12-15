@@ -3413,6 +3413,23 @@ describe("full-report cross-page consistency regressions", () => {
     };
     expect(isPostReleaseCampaignReady(input)).toBe(false);
     expect(buildMusicBrainzLookupNote(input)).toMatch(/not attempted because no valid recording code \(ISRC\)/i);
+
+  it("surfaces MusicBrainz provider failures instead of hiding them because the lookup was attempted", () => {
+    const input = {
+      evidence: {
+        isrc: "USSM19902992",
+        metadataSourcesChecked: ["apple_music", "musicbrainz"],
+        catalogSources: [{
+          platform: "musicbrainz",
+          status: "unavailable",
+          reason: "MusicBrainz ISRC lookup failed with HTTP 503",
+        }],
+      },
+      sonicDna: {},
+    } as any;
+    expect(buildMusicBrainzLookupNote(input)).toMatch(/MusicBrainz lookup was attempted/i);
+    expect(buildMusicBrainzLookupNote(input)).toMatch(/HTTP 503/i);
+  });
   });
 
   it("reports actual Last.fm tags only when a qualitative result is present", () => {
