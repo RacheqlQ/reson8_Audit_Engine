@@ -302,7 +302,18 @@ function normalizeArrangementLabel(value:string,index=0):string{
 function isRecognizedArrangementLabel(label:string):boolean{
  return /^(?:intro|opening|verse(?:\s+\d+)?|pre[ -]?chorus|pre[ -]?hook|chorus(?:\s+\d+)?|post[ -]?(?:chorus|hook)|final chorus|hook|refrain|bridge|middle[ -]?eight|instrumental|interlude|ostinato|solo|breakdown|build|drop|break|outro|ending|closing|coda|unclassified)$/i.test(label.trim());
 }
-function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>):boolean{
+function hasHumanReviewedFinalChorusOutro(sections:Array<Record<string,unknown>>,reviewValue?:unknown):boolean{
+ const review=rec(reviewValue),reviewed=arr(review.sections).map(value=>rec(value));
+ const reviewedEnding=reviewed.slice(-2);
+ // The merged review is identity/duration-checked before it reaches this helper.
+ // Keep its terminal correction visible even when earlier machine labels abstain.
+ const explicitReview=review.source==="USER_REVIEW"&&review.status==="CONFIRMED"&&review.scope==="terminal_sections"&&
+  !!str(review.auditId,"")&&reviewedEnding.length===2&&
+  String(reviewedEnding[0]?.label??"")==="Final Chorus"&&String(reviewedEnding[1]?.label??"")==="Outro"&&
+  finite(reviewedEnding[0]?.startSeconds)&&finite(reviewedEnding[0]?.endSeconds)&&
+  finite(reviewedEnding[1]?.startSeconds)&&finite(reviewedEnding[1]?.endSeconds)&&
+  Number(reviewedEnding[1]?.endSeconds)>Number(reviewedEnding[1]?.startSeconds);
+ if(explicitReview)return true;
  if(sections.length<2)return false;
  const ending=sections.slice(-2);
  // Trust persisted review provenance rather than a hard-coded allow-list of
@@ -2072,7 +2083,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      .replace(/Tempo could not be determined definitively\.?/gi,"")
      .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
      .replace(/\s+/g," ").trim();
-    answer=candidates.join("; ")+". "+answer;
+    answer=normalizeTempoKeyCopy(candidates.join("; ")+". "+answer,input,canonical);
    }
   }
   if(index===1){
@@ -2081,7 +2092,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
    if(sections.length>0&&recognizedCount>0){
     const unclassified=sections.length-recognizedCount;
-    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
+    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
     const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
      answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(humanReviewedEnding?"; Final Chorus → Outro (human listening review)":"")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Earlier section labels remain provisional; confirm by human listening review.";
@@ -2872,7 +2883,7 @@ export function buildPage3ArrangementEvidence(input:AuditReportInput):{sections:
 }
 export function buildArrangementReferenceLine(input:AuditReportInput):string{
  const {sections,transitions}=buildPage3ArrangementEvidence(input);
- const reviewedEnding=hasHumanReviewedFinalChorusOutro(sections);
+ const reviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
  const neutralOnly=sections.length>0&&sections.every(section=>/^Section(?:\s+\d+)?$/i.test(String(section.label??"").trim()));
  const sectionCopy=sections.length
   ?reviewedEnding?"Section labels and the user-reviewed Final Chorus → Outro ending are shown on page 3"
