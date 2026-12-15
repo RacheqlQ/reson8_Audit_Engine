@@ -1444,7 +1444,8 @@ function drawProposedArrangementBar(page:PDFPage,top:number,fonts:Fonts,input:Au
  page.drawText(normalizePdfText("TRANSITION ENERGY CONTINUITY · STRONG ≥ 0.90 · LOW < 0.75"+(model.transitions.transitions.length>10?" · FIRST 10 OF "+model.transitions.transitions.length:"")),{x,y:tableTitleY,size:5.6,font:fonts.bold,color:C.ink});
  const headers=[["TRANSITION",0],["FROM -> TO",42],["TIME",214],["DELTA ENERGY",260],["ENERGY CARRY",319]];
  headers.forEach(([label,offset])=>page.drawText(String(label),{x:x+Number(offset),y:tableTitleY-12,size:4.8,font:fonts.bold,color:C.muted}));
- const tableLayout=calculatePage8TransitionTableLayout(tableTitleY,model.transitions.transitions.length);\n const rows=model.transitions.transitions.slice(0,10),rowStart=tableLayout.rowStart;
+ const tableLayout=calculatePage8TransitionTableLayout(tableTitleY,model.transitions.transitions.length);
+ const rows=model.transitions.transitions.slice(0,10),rowStart=tableLayout.rowStart;
  rows.forEach((item,index)=>{
   const y=rowStart-index*tableLayout.rowGap;
   if(index%2===0)page.drawRectangle({x,y:y-2,width:width,height:9,color:C.paper,opacity:.72});
