@@ -63,6 +63,8 @@ describe("createAuditJob", () => {
       sha256: expect.any(String),
       sourceType: "master",
       reportAccessToken: expect.any(String),
+      status: "queued",
+      reusedExisting: false,
     });
     expect(calls).toEqual(["job", "upload", "path"]);
   });
