@@ -1594,7 +1594,7 @@ export function projectAtlasCoordinate(longitude: number, latitude: number): [nu
  return [(longitude + 180) / 360, (90 - latitude) / 180];
 }
 function addPdfUriLink(doc:PDFDocument,page:PDFPage,rect:{x:number;y:number;width:number;height:number},url:string):void{
- if(!/^https?:\\/\\//i.test(url))return;
+ if (!/^https?:\/\//i.test(url)) return;
  const annotation=doc.context.obj({Type:"Annot",Subtype:"Link",Rect:[rect.x,rect.y,rect.x+rect.width,rect.y+rect.height],Border:[0,0,0],A:{Type:"Action",S:"URI",URI:PDFString.of(url)}});
  page.node.addAnnot(doc.context.register(annotation));
 }
