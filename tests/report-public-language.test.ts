@@ -85,6 +85,11 @@ describe("public report language", () => {
       .toBe("The section label is a listening guide and requires review.");
   });
 
+  it("preserves an explicit not-determined measurement without changing other determined statuses", () => {
+    const missing = "Not determined — no dedicated vocal-band energy measurement is available.";
+    expect(sanitizePublicReportLine(missing)).toBe(missing);
+    expect(sanitizePublicReportLine("Release date: DETERMINED.")).toBe("Release date: established.");
+  });
   it("uses precise technical English for inferred findings and standard terminology", () => {
     expect(sanitizePublicReportLine("The section label is provisional and should be reviewed."))
       .toBe("The section label is a listening guide and requires review.");
