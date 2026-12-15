@@ -583,7 +583,7 @@ function applyContextBoundAandRFallback<T extends Record<string, any>>(
   ];
   result.verificationMethod = "Once the artist profile and intended territory are supplied, define comparable-selection criteria around repertoire, creative direction, career stage and current release activity. Use dated primary sources for peer releases and official partner information, and platform-native analytics for audience comparisons. Record the source, territory, reporting period and method for each metric; do not use artist fame, biography or genre tags as a substitute for comparable evidence.";
 
-  const lifecycle = !releaseDateDetermined ? "UNDETERMINED" : releaseContext;
+  const lifecycle = !releaseDateDetermined || identityUnresolved ? "UNDETERMINED" : releaseContext;
   const preRelease = lifecycle === "PRE_RELEASE"
     ? "Before the confirmed release date, assemble the artist-approved biography, release proposition, rights-cleared artwork and short-form assets. Verify metadata, credits, delivery requirements and editorial-pitch eligibility through current official platform tools; assign an owner and deadline to each open item."
     : lifecycle === "POST_RELEASE"
