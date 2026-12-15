@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizePublicReportLine, sanitizePublicReportLines } from "../src/reports/v2/public-language.js";
+import { sanitizePublicReportLine, sanitizePublicReportLines, sanitizePublicReportText } from "../src/reports/v2/public-language.js";
 
 describe("public report language", () => {
   it("keeps reviewed human-vocal presence confirmed while performer attribution follows the identified song artist", () => {
