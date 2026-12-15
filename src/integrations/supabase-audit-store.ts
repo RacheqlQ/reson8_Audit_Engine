@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { CreateAuditJobDependencies } from "../jobs/create-audit-job.js";
+import { DuplicateAuditJobError, type CreateAuditJobDependencies } from "../jobs/create-audit-job.js";
 import type { AuditFailureCode, AuditJobRecord } from "../jobs/process-audit-job.js";
 import type { AuditRecognition } from "../providers/audd/normalize.js";
 import { type CatalogMetadata } from "../providers/dsp/catalog.js";
@@ -330,6 +330,9 @@ export function createSupabaseAuditStore(
             };
           }
 
+          if (error?.code === "23505" && (error.message?.includes("audit_jobs_owner_sha256_uidx") || error.details?.includes("audit_jobs_owner_sha256_uidx"))) {
+            throw new DuplicateAuditJobError();
+          }
           if (error || !data) throw new Error(`Unable to create audit job: ${error?.message ?? "unknown error"}`);
           if (input.catalogUrls?.length) await recordSubmittedCatalogLinks(data.id as string, input.catalogUrls);
           return data.id as string;
