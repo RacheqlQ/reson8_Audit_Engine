@@ -259,14 +259,22 @@ export function createSupabaseAuditStore(
 
           if (error?.code === "23505" && input.ownerId) {
             const { data: existing, error: lookupError } = await admin.from("audit_jobs")
-              .select("id,status,source_type,catalog_url,source_audio_path")
+              .select("id,status,source_type,catalog_url,catalog_metadata,source_audio_path")
               .eq("owner_id", input.ownerId)
               .eq("sha256", input.sha256)
               .maybeSingle();
             if (lookupError || !existing) {
               throw new Error("Unable to resolve an existing audit for this master");
             }
-            if (existing.source_type !== input.sourceType || (existing.catalog_url ?? null) !== input.catalogUrl) {
+            const existingMetadata = existing.catalog_metadata && typeof existing.catalog_metadata === "object"
+              ? existing.catalog_metadata as Record<string, unknown> : {};
+            const existingLinks = Array.isArray(existingMetadata.submittedLinks)
+              ? existingMetadata.submittedLinks.filter((value): value is string => typeof value === "string")
+              : existing.catalog_url ? [String(existing.catalog_url)] : [];
+            const requestedLinks = input.catalogUrls?.length ? input.catalogUrls : input.catalogUrl ? [input.catalogUrl] : [];
+            const sameLinks = existingLinks.length === requestedLinks.length
+              && existingLinks.every((link, index) => link === requestedLinks[index]);
+            if (existing.source_type !== input.sourceType || !sameLinks) {
               throw new Error("AUDIT_DUPLICATE_SOURCE_CONFLICT");
             }
 
@@ -312,7 +320,6 @@ export function createSupabaseAuditStore(
               if (tokenError) throw new Error("Unable to refresh existing audit access");
             }
 
-            if (input.catalogUrls?.length) await recordSubmittedCatalogLinks(existing.id as string, input.catalogUrls);
             const normalizedStatus = existingStatus === "processing" || existingStatus === "completed"
               ? existingStatus : "queued";
             return {
