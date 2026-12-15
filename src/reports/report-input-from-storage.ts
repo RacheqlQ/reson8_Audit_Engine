@@ -53,6 +53,7 @@ export function buildStoredAuditReportInput(input: {
   const reconciliation = {
     ...reconciliationPayload,
     status: string(reconciliationEvent?.status) || string(reconciliationPayload.status) || "partial",
+    identity,
     sources: safeSources,
     conflicts: safeConflicts,
     reconciledFields: rawReconciledFields,
