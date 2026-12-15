@@ -1,10 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { fullAudioFixture } from "../scripts/fixtures/sample-report-input.mjs";
 import { buildPredictiveOutlookBlocks } from "../src/reports/v2/predictive-outlook.js";
-import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT } from "../src/reports/v2/render.js";
+import { buildReportSectionTitles, generateAuditReportV2, PAGE4_REGIONAL_MAP_HEIGHT, projectAtlasCoordinate } from "../src/reports/v2/render.js";
 import { PDFDocument } from "@cantoo/pdf-lib";
 
 describe("Page 4 A&R recommendations and regional map", () => {
+  it("projects real longitude and latitude into a correctly oriented flat atlas", () => {
+    expect(projectAtlasCoordinate(0, 0)).toEqual([0.5, 0.5]);
+    const [lagosX, lagosY] = projectAtlasCoordinate(3.3792, 6.5244);
+    expect(lagosX).toBeGreaterThan(0.5);
+    expect(lagosX).toBeLessThan(0.52);
+    expect(lagosY).toBeLessThan(0.5);
+    expect(projectAtlasCoordinate(-74.006, 40.7128)[0]).toBeLessThan(0.5);
+    expect(projectAtlasCoordinate(151.2093, -33.8688)[0]).toBeGreaterThan(0.9);
+  });
+
+  it("rejects out-of-range atlas coordinates instead of fabricating a location", () => {
+    expect(() => projectAtlasCoordinate(181, 0)).toThrow(RangeError);
+    expect(() => projectAtlasCoordinate(0, -91)).toThrow(RangeError);
+  });
+
   it("allocates the reclaimed Page 4 space to a larger regional map", () => {
     expect(PAGE4_REGIONAL_MAP_HEIGHT).toBe(330);
   });
