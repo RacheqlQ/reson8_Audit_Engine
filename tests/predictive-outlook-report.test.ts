@@ -35,6 +35,25 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(identityAndLanguageMatch.value).toMatch(/genre and at least one independent supplied language or artist-identity signal/i);
   });
 
+  it("matches multilingual phrases with longer supplied language labels without inferring artist identity", () => {
+    const outlook = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: { fixture: false, genre: "Afrobeats", artistDevelopmentContext: { nationality: "Nigerian" } },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" }, language: "Nigerian Pidgin English" },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(outlook.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT" && item.territory === "West Africa")).toBe(true);
+    const nameOnly = buildPredictiveOutlookBlocks({
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      evidence: { fixture: false, genre: "Afrobeats", artistName: "Nigerian-sounding stage name" },
+      sonicDna: { genreClassification: { primaryGenre: "Afrobeats" } },
+      assessment: {},
+      marketObservations: [],
+    }).find(block => block.label === "REGIONAL MARKET MAP")!;
+    expect(nameOnly.marketVisuals?.some(item => item.kind === "PREDICTED_CULTURAL_FIT")).toBe(false);
+  });
+
   it("rejects out-of-range atlas coordinates instead of fabricating a location", () => {
     expect(() => projectAtlasCoordinate(181, 0)).toThrow(RangeError);
     expect(() => projectAtlasCoordinate(0, -91)).toThrow(RangeError);
