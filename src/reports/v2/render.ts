@@ -2439,13 +2439,26 @@ function plainAandRNowCopy(value:string):string {
   .replace(/\bdependencies\b/gi,"prerequisites")
   .replace(/\bprovenance\b/gi,"source information")
   .replace(/\bpost-release catalogue reactivation\b/gi,"post-release campaign to bring the track back to listeners")
-  .replace(/\bpre-release campaign\b/gi,"launch campaign");
+  .replace(/\bpre-release campaign\b/gi,"launch campaign")
+  .replace(/\bsource-attributed\b/gi,"listed by the distributor or music platform")
+  .replace(/\bmatched records?\b/gi,"records listed by the music platform")
+  .replace(/\bsource information\b/gi,"source details")
+  .replace(/\bdetails to confirm\b/gi,"next steps")
+  .replace(/\bdependency\b/gi,"required step")
+  .replace(/\bdependencies\b/gi,"required steps")
+  .replace(/\bprovenance\b/gi,"source")
+  .replace(/\btelemetry\b/gi,"platform results")
+  .replace(/\bcommercial viability\b/gi,"commercial potential")
+  .replace(/\boperational gate\b/gi,"practical check")
+  .replace(/\bevidence(?:-based)?\b/gi,"supporting information")
+  .replace(/\bconfidence score\b/gi,"assessment score")
+  .replace(/\bpost-release catalogue reactivation\b/gi,"campaign to bring the released track back to listeners")
+  .replace(/\bcatalogue reactivation\b/gi,"campaign to bring the released track back to listeners");
 }
 
 export function buildNextActionLine(input: AuditReportInput): string {
  const evidence=rec(input.evidence);
  const assessment=sanitizeAssessmentForEvidence(rec(input.assessment),rec(input.sonicDna),evidence),recommendation=str(rec(assessment.releaseStrategy).recommendation,"");
- const firstGap=arr(assessment.evidenceGaps).map(value=>str(value,"")).find(value=>value&&!/^(?:not supplied|not provided|not available)$/i.test(value))??"";
  const usableRecommendation=/^(?:not supplied|not provided|not available)$/i.test(recommendation)?"":recommendation;
  // The cover's second paragraph is separate assessment prose; apply the same
  // identity truth guard used by the executive summary before it reaches the PDF.
@@ -2457,8 +2470,6 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const namesUnresolvedAlbum=conflictingAlbumValues.some(value=>guardedRecommendation.toLowerCase().includes(value.toLowerCase()));
  const unsupportedAlbumStatement=albumIdentityConflict&&(/\b(?:as part of|from)\b[^.!?]{0,100}\b(?:EP|album)\b/i.test(guardedRecommendation)||namesUnresolvedAlbum);
  const safeRecommendation=guardedRecommendation&&!/^Recording identity needs a final check:/i.test(guardedRecommendation)&&!/(?:competing key readings|key reading|tempo reading|tonal centre|\bBPM\b|\bpulse\b)/i.test(guardedRecommendation)&&!(albumIdentityConflict&&(unsupportedCrossSourceClaim||unsupportedAlbumStatement))?guardedRecommendation:"";
- const safeGap=firstGap&&/^(?:confirm|check|review|compare|obtain|complete|request|prepare|clear|approve)\b/i.test(firstGap)?sanitizeExecutiveSummaryIdentityClaims(firstGap,input):"";
- const safeFirstGap=safeGap&&!/^Recording identity needs a final check:/i.test(safeGap)&&!/(?:competing key readings|key reading|tempo reading|tonal centre|\bBPM\b|\bpulse\b)/i.test(safeGap)?safeGap:"";
  const marketing=buildArIntelligence(input).marketingContext;
  // A submitted DSP URL is direct evidence that the recording is already
  // distributed. Do not let an incomplete marketing-context object turn that
@@ -2466,11 +2477,10 @@ export function buildNextActionLine(input: AuditReportInput): string {
  const hasDspLink=hasSubmittedDspDestination(evidence);
  const lifecycle=hasDspLink?"POST_RELEASE":marketing.lifecycle;
  const lifecycleAlignedRecommendation=safeRecommendation&&!hasMarketingLifecycleConflict(safeRecommendation,lifecycle)?safeRecommendation:"";
- const lifecycleAlignedGap=safeFirstGap&&!hasMarketingLifecycleConflict(safeFirstGap,lifecycle)?safeFirstGap:"";
  const fallback=lifecycle==="POST_RELEASE"
   ?"Start by confirming the correct track version with the distributor. Then listen through the full song, prepare a clear artist story and fresh visual clips, and plan a focused campaign to bring the released track back to listeners. Contact playlist editors and press only with suitable, current submission details."
   :"Prepare the final master and artwork, agree the release date with the distributor, and build the artist story, short-form videos and press materials. Submit suitable playlist pitches before the release date, then review the first audience and platform results after launch.";
- return "Recommended next step: "+(lifecycleAlignedRecommendation||lifecycleAlignedGap||fallback);
+ return "Recommended next step: "+(lifecycleAlignedRecommendation||fallback);
 }
 
 function hasSubmittedDspDestination(evidence:Record<string,unknown>):boolean {
