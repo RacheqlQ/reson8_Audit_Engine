@@ -2726,9 +2726,9 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
  const details=[...unavailable,...notConfigured].map(outcome=>{
   const provider=str(outcome.provider,"A playlist provider");
   const reason=str(outcome.reason,"No result was returned.");
-  return provider+": "+(notConfigured.includes(outcome)?"not configured.":safeProviderReason(reason));
+  return provider+": "+(notConfigured.includes(outcome)?"not configured":safeProviderReason(reason).replace(/\.\s+/g,"; ").replace(/\.$/,""));
  });
- if(details.length)return "No named playlist shortlist was returned. "+details.join(" ");
+ if(details.length)return "No named playlist shortlist was returned; "+details.join("; ")+".";
  return "No named playlist shortlist was returned for this audit; no playlist placement is claimed.";
 }
 
