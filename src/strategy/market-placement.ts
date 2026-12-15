@@ -1,4 +1,4 @@
-import { resolveMarketingLifecycle } from "./release-lifecycle.js";
+import { isReleaseDateIndependentlyReconciled, resolveMarketingLifecycle } from "./release-lifecycle.js";
 
 export type StrategyStatus = "available" | "unavailable" | "review_required" | "blocked";
 
@@ -396,8 +396,9 @@ function commercialStrategy(
   const releaseDateSource = clean(record(evidence.fieldProvenance).releaseDate)
     || clean(record(record(evidence.identity).fieldProvenance).releaseDate)
     || (metadataRecords(evidence).some(item => Boolean(clean(item.releaseDate) && clean(item.retrievedAt))) ? "catalogue_record" : "");
-  const releaseTime = releaseDate && releaseDateSource && Number.isFinite(Date.parse(releaseDate)) ? Date.parse(releaseDate) : null;
-  const releaseDateVerdict = releaseTime === null ? "UNDETERMINED" : "DETERMINED";
+  const releaseTime = releaseDate && Number.isFinite(Date.parse(releaseDate)) ? Date.parse(releaseDate) : null;
+  const releaseDateVerdict = releaseTime !== null && releaseDateSource && isReleaseDateIndependentlyReconciled(evidence)
+    ? "DETERMINED" : "UNDETERMINED";
   const genre = record(evidence.genreClassification);
   const primary = clean(genre.primaryGenre) || clean(evidence.genre) || "Unclassified sonic lane";
   const adjacent = Array.isArray(genre.adjacentLanes) ? genre.adjacentLanes.filter((v): v is string => typeof v === "string" && v.trim().length > 0).slice(0,3) : [];
