@@ -50,27 +50,44 @@ export function resolveMarketingLifecycle(input: {
   const reconciledFields = Array.isArray(reconciliation.reconciledFields)
     ? reconciliation.reconciledFields
     : [];
+  const releaseDate = text(evidence.releaseDate);
+  const releaseDateProvenance = record(evidence.fieldProvenance).releaseDate;
+  const releaseDateSource = text(evidence.releaseDateSource)
+    ?? (typeof releaseDateProvenance === "string" ? text(releaseDateProvenance)
+      : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
+  const releaseDateMs = releaseDate ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate) : NaN;
+  const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
+  const historicalReleaseDateReconciled = Boolean(
+    releaseDateSource
+    && reconciledFields.includes("releaseDate")
+    && Number.isFinite(releaseDateMs)
+    && Number.isFinite(reportDateMs)
+    && releaseDateMs < reportDateMs
+  );
   const isrcMatched = Boolean(text(evidence.isrc))
     && reconciledFields.includes("isrc")
     && matchedProviders.length > 0;
+  const postRelease = dspLinkSupplied || historicalReleaseDateReconciled;
 
-  if (!dspLinkSupplied) {
+  if (!postRelease) {
     return {
       lifecycle: "PRE_RELEASE",
       identityConfidence: "NOT_APPLICABLE",
       dspLinkSupplied: false,
       matchedProviders: [],
-      nextGate: "Prepare a pre-release campaign; verify distributor delivery, rights and release metadata before scheduling. An unverified historical date alone does not establish public DSP availability.",
+      nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. An unverified historical date alone does not establish a released track.",
     };
   }
 
   return {
     lifecycle: "POST_RELEASE",
     identityConfidence: isrcMatched ? "MATCHED" : "UNVERIFIED",
-    dspLinkSupplied: true,
+    dspLinkSupplied,
     matchedProviders,
     nextGate: isrcMatched
       ? "Use matched provider and ISRC evidence to guide post-release growth; verify each additional release field independently."
-      : "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.",
+      : historicalReleaseDateReconciled && !dspLinkSupplied
+        ? "A source-attributed historical release date was reconciled before this report; use the post-release strategy branch while confirming live DSP availability and the exact recording version."
+        : "A DSP link was supplied, so use the post-release strategy branch; verify the exact ISRC, artist, title and release-version mapping before making catalogue-specific claims. Reconcile any conflicting release-date evidence independently.",
   };
 }
