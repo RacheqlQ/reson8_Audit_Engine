@@ -299,7 +299,7 @@ const page8ContractText=humanNatureFullPage8;
 const requiredLabels=humanNaturePage8ExpectedSections.map(section=>section.label);
 if(!requiredLabels.every(label=>humanNatureFullPage3.includes(label)&&page8ContractText.includes(label)))throw new Error("The Human Nature page 3/page 8 report text is missing a persisted section label.");
 if(!humanNatureFullPage3.includes("4:08"))throw new Error("Page 3 arrangement timeline does not end at the full decoded master duration.");
-if(!page8ContractText.includes("TRANSITION ENERGY CONTINUITY")||!page8ContractText.includes("Strongest energy-continuity transitions")&&!page8ContractText.includes("No transition met both provisional energy-continuity"))throw new Error("Page 8 is missing the measured transition energy-continuity summary.");
+if(!page8ContractText.includes("TRANSITION ENERGY CONTINUITY")||!page8ContractText.includes("Measured transition energy continuity:"))throw new Error("Page 8 is missing the measured transition energy-continuity summary.");
 if(/Confirm this item against source records before external outreach|\bCREATIVE ENERGY\b|S1…S9/i.test(page8ContractText)||/^\s*DEPTH\s*$/im.test(page8ContractText))throw new Error("Page 8 contains a placeholder or legacy axis/label.");
 const page8Normalized=page8ContractText.replace(/\\s+/g," ").replace(/[–—]/g,"-");
 const page8Required=["01 UPLOADED MASTER","RELATIVE RMS","TRACK TIME","SECTION FLOW","MASTER ENERGY","ENERGY CONTINUITY"];
