@@ -2687,7 +2687,7 @@ export function sanitizeCampaignIdentityClaims(value: string, input: AuditReport
 export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
  const checked=arr(evidence.metadataSourcesChecked).some(value=>/music\s*brainz/i.test(String(value)));
- const outcomes=[...arr(evidence.metadataSources),...arr(evidence.catalogSources)].map(value=>rec(value))
+ const outcomes=[...arr(evidence.metadataSources),...arr(evidence.catalogSources),...arr(evidence.providerOutcomes)].map(value=>rec(value))
   .filter(source=>/music\s*brainz/i.test(str(source.platform,"")||str(source.provider,"")||str(source.source,"")));
  const failedOutcome=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
  if(failedOutcome){
