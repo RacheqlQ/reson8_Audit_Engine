@@ -2706,7 +2706,7 @@ export function buildMusicBrainzLookupNote(input:AuditReportInput):string{
 
 export function buildSpotifyCatalogLookupNote(input:AuditReportInput):string{
  const evidence=rec(input.evidence);
- const outcomes=arr(evidence.metadataSources).map(value=>rec(value))
+ const outcomes=[...arr(evidence.metadataSources),...arr(evidence.catalogSources),...arr(evidence.providerOutcomes)].map(value=>rec(value))
   .filter(source=>/spotify/i.test(str(source.platform,"")||str(source.provider,"")||str(source.source,"")));
  const failed=[...outcomes].reverse().find(source=>/^(?:unavailable|failed|error)$/i.test(str(source.status,"")));
  if(failed)return "Spotify track lookup was attempted but did not return a catalogue match. "+safeProviderReason(str(failed.reason,"The provider did not return a track."));
