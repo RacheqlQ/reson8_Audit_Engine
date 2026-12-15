@@ -57,6 +57,17 @@ describe("genre evidence fusion", () => {
     expect(result.model).toBeUndefined();
   });
 
+  it("does not turn one provider's entire vote share into 100 percent genre confidence", () => {
+    const result = fuseGenreEvidence({
+      providerTags: [{ provider: "apple_music", tags: ["Pop"] }],
+    });
+    expect(result.primaryGenre).toBe("Pop");
+    expect(result.abstained).toBe(false);
+    expect(result.evidence.providerCount).toBe(1);
+    expect(result.confidence).toBeCloseTo(0.55, 5);
+    expect(result.genres[0]?.sources).toEqual(["apple_music"]);
+  });
+
   it("accepts explicit provider-weight overrides", () => {
     const result = fuseGenreEvidence({
       providerTags: [
@@ -66,7 +77,7 @@ describe("genre evidence fusion", () => {
       providerWeights: { apple_music: 2, tidal: 0.5 },
     });
     expect(result.primaryGenre).toBe("Afrobeats");
-    expect(result.genres[0].confidence).toBeCloseTo(0.8, 5);
+    expect(result.genres[0].confidence).toBeCloseTo(0.44, 5);
   });
 
   it("abstains when independent providers disagree", () => {
