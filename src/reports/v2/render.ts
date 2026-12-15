@@ -1534,6 +1534,13 @@ function drawCulturalArc(page:PDFPage, from:[number,number], to:[number,number],
   previous=next;
  }
 }
+/** Equirectangular longitude/latitude projection used by the printed flat atlas. */
+export function projectAtlasCoordinate(longitude: number, latitude: number): [number, number] {
+ if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
+  throw new RangeError("Atlas coordinates must be valid longitude and latitude values");
+ }
+ return [(longitude + 180) / 360, (90 - latitude) / 180];
+}
 function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], disclosure:string, x:number, top:number, width:number, height:number, fonts:Fonts):void {
  const bottom=top-height;
  const predicted=visuals.filter(v=>v.kind==="PREDICTED_CULTURAL_FIT");
@@ -1595,13 +1602,31 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], d
   "Southeast Asia":[.81,.61,"SE ASIA"],"Australia & Pacific":[.91,.82,"AUSTRALIA"],
   "Cross-Regional":[.50,.15,"CROSS-REGIONAL"],"Africa":[.52,.63,"AFRICA"],"Asia-Pacific":[.80,.55,"ASIA-PACIFIC"]
  };
+ const atlasTerritoryCoordinates:Record<string,[number,number]> = {
+  "Nigeria":[8.6753,9.0820],"Nigeria and relevant West African / diaspora contexts":[8.6753,9.0820],"Western Nigeria":[3.3792,7.3775],
+  "Ghana":[-1.0232,7.9465],"Senegal":[-14.4524,14.4974],"Côte d’Ivoire":[-5.5471,7.5400],"Côte d’Ivoire and relevant Ivorian diaspora contexts":[-5.5471,7.5400],
+  "Ghana and neighbouring West African markets":[-1.0232,7.9465],"West Africa":[-3.0,10.0],"South Africa":[24.0,-29.0],"Kenya":[37.9062,-0.0236],"Tanzania":[34.8888,-6.3690],
+  "East Africa":[37.0,-2.0],"Uganda":[32.2903,1.3733],"DR Congo":[21.7587,-4.0383],"Democratic Republic of the Congo and Central African diaspora contexts":[21.7587,-4.0383],
+  "Cameroon":[12.3547,5.9631],"Zimbabwe":[29.1549,-19.0154],"North Africa":[20.0,28.0],"North Africa, with particular attention to Algeria":[1.6596,28.0339],
+  "United Kingdom":[-3.4360,55.3781],"UK":[-3.4360,55.3781],"Europe":[15.0,50.0],"North America":[-100.0,40.0],"United States":[-98.5795,39.8283],
+  "Latin America":[-65.0,-15.0],"Latin America and the Spanish-speaking Caribbean":[-65.0,-15.0],"Caribbean":[-74.0,18.0],"MENA":[35.0,29.0],
+  "South Asia":[78.0,22.0],"East Asia":[115.0,35.0],"South Korea, with wider East Asian and global K-pop discovery contexts":[127.7669,35.9078],
+  "Southeast Asia":[105.0,12.0],"Australia & Pacific":[134.0,-25.0],"Cross-Regional":[0.0,0.0],"Africa":[20.0,0.0],"Asia-Pacific":[120.0,5.0]
+ };
+ const atlasCityCoordinates:Record<string,[number,number]> = {
+  "Lagos":[3.3792,6.5244],"Accra":[-0.1870,5.6037],"Dar es Salaam":[39.2083,-6.7924],
+  "Johannesburg":[28.0473,-26.2041],"Pretoria":[28.2293,-25.7479],"London":[-0.1276,51.5072],"New York":[-74.0060,40.7128]
+ };
  const shown=[...predicted.slice(0,7),...observed.filter(v=>v.status==="OBSERVED").slice(0,3),...coverage.slice(0,6)];
  const mapped=shown.flatMap(item=>{
   const match=positions[item.territory];
   if(!match)return [];
-  const cityPoint=item.cityPoint??(item.city?cityAnchorPositions[item.city]:undefined);
-  const point=cityPoint??[match[0],match[1]];
-  return [{item,territoryPoint:[match[0],match[1]] as [number,number],point:point as [number,number],label:item.city&&cityPoint?item.city.toUpperCase():match[2]}];
+  const territoryCoordinates=atlasTerritoryCoordinates[item.territory];
+  if(!territoryCoordinates)return [];
+  const cityCoordinates=item.city?atlasCityCoordinates[item.city]:undefined;
+  const territoryPoint=projectAtlasCoordinate(territoryCoordinates[0],territoryCoordinates[1]);
+  const point=cityCoordinates?projectAtlasCoordinate(cityCoordinates[0],cityCoordinates[1]):territoryPoint;
+  return [{item,territoryPoint,point,label:cityCoordinates&&item.city?item.city.toUpperCase():match[2]}];
  });
  // Build a quiet, curved network between proposed markets before drawing the luminous country nodes.
  const proposed=mapped.filter(entry=>entry.item.kind==="PREDICTED_CULTURAL_FIT");
@@ -1622,7 +1647,7 @@ function drawRegionalMarketPanel(page:PDFPage, visuals:RegionalMarketVisual[], d
   const pxv=mapX+mapW*point[0],pyv=mapY+mapH*(1-point[1]);
   const isPrediction=item.kind==="PREDICTED_CULTURAL_FIT";
   const isCoverage=item.kind==="RESEARCH_COVERAGE";
-  const isCityAnchor=Boolean(item.city&&(item.cityPoint||cityAnchorPositions[item.city]));
+  const isCityAnchor=Boolean(item.city&&atlasCityCoordinates[item.city]);
   if(isCityAnchor){
    const tx=mapX+mapW*territoryPoint[0],ty=mapY+mapH*(1-territoryPoint[1]);
    page.drawLine({start:{x:tx,y:ty},end:{x:pxv,y:pyv},color:rgb(91/255,202/255,210/255),thickness:.55,opacity:.32});
