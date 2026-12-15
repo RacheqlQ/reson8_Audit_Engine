@@ -3,6 +3,7 @@ import { getAccountAccessToken, initIntakeAccountControls } from "./account-auth
 import { createAuditPoller } from "./audit-polling.js?v=20261124-1";
 import { detectTrackPlatform } from "./dsp-url.js?v=20261116-2";
 const input=document.querySelector("#audioFile"),dropzone=document.querySelector("#dropzone"),filePanel=document.querySelector("#filePanel"),fileName=document.querySelector("#fileName"),fileDetails=document.querySelector("#fileDetails"),removeFile=document.querySelector("#removeFile"),submit=document.querySelector("#submitAudit"),actionMessage=document.querySelector("#actionMessage"),preflightState=document.querySelector("#preflightState"),resultPanel=document.querySelector("#resultPanel"),resultName=document.querySelector("#resultName"),jobId=document.querySelector("#jobId"),serverHash=document.querySelector("#serverHash");
+const accountSyncChoice=document.querySelector("#accountSyncChoice"),continuePrivateAuditButton=document.querySelector("#continuePrivateAudit");
 const listeningWaveform=document.querySelector("#listeningWaveform"),waveformStatus=document.querySelector("#waveformStatus");
 const listeningReviewPanel=document.querySelector("#listeningReviewPanel"),reviewPlayer=document.querySelector("#reviewPlayer"),reviewTime=document.querySelector("#reviewTime"),reviewCategory=document.querySelector("#reviewCategory"),reviewDecision=document.querySelector("#reviewDecision"),reviewAutomatedLabel=document.querySelector("#reviewAutomatedLabel"),reviewCorrectedLabel=document.querySelector("#reviewCorrectedLabel"),reviewNote=document.querySelector("#reviewNote"),reviewOverallNotes=document.querySelector("#reviewOverallNotes"),listeningReviewState=document.querySelector("#listeningReviewState"),listeningReviewDecisions=document.querySelector("#listeningReviewDecisions"),listeningReviewMessage=document.querySelector("#listeningReviewMessage"),addReviewDecision=document.querySelector("#addReviewDecision"),saveListeningReviewButton=document.querySelector("#saveListeningReview"),useCurrentTime=document.querySelector("#useCurrentTime");
 const auditStatus=document.querySelector("#auditStatus"),resultMessage=document.querySelector("#resultMessage"),reportActions=document.querySelector("#reportActions"),sampleReportButton=document.querySelector("#sampleReportButton"),reportDownloadMessage=document.querySelector("#reportDownloadMessage"),evidenceChain=document.querySelector("#evidenceChain"),accessTokenDisplay=document.querySelector("#accessTokenDisplay"),revealAccessTokenButton=document.querySelector("#revealAccessTokenButton"),copyAccessTokenButton=document.querySelector("#copyAccessTokenButton"),fullReportAccessKey=document.querySelector("#fullReportAccessKey"),unlockFullReportButton=document.querySelector("#unlockFullReportButton"),tokenSaveMessage=document.querySelector("#tokenSaveMessage"),unlockAuditId=document.querySelector("#unlockAuditId");
@@ -18,7 +19,7 @@ const EVIDENCE_STEPS=[
   {id:"report",number:"06",title:"PDF reports",description:"Sample + full report persistence"},
   {id:"finalization",number:"07",title:"Audit finalization",description:"Terminal completion + integrity checks"}
 ];
-let selectedFile=null,digest=null,catalogReady=false,currentAuditPayload=null,reportAccessToken=null,tokenRevealed=false;
+let selectedFile=null,digest=null,catalogReady=false,currentAuditPayload=null,reportAccessToken=null,tokenRevealed=false,anonymousAuditConfirmed=false;
 let masterPlaybackUrl=null,listeningDecisions=[],waveformPeaks=new Float32Array(0),waveformDuration=0;
 
 function setCheck(el,state,value){el.classList.remove("ok","bad");if(state)el.classList.add(state);el.querySelector("b").textContent=value;}
@@ -267,6 +268,13 @@ async function submitAudit(){
     const hasMaster=Boolean(selectedFile&&digest),hasCatalog=catalogReady;
     const urls=hasCatalog?getCatalogUrls():[];
     const accountToken=await getAccountAccessToken();
+    if(!accountToken&&!anonymousAuditConfirmed){
+      accountSyncChoice?.classList.remove("hidden");
+      actionMessage.textContent="Sign in to sync this audit across devices, or explicitly continue as a private audit.";
+      submit.disabled=false;submit.querySelector("span").textContent="Start A&R audit";updateSubmit();
+      return;
+    }
+    accountSyncChoice?.classList.add("hidden");
     let response;
     if(hasMaster){
       const extension=extensionOf(selectedFile.name);
@@ -280,22 +288,28 @@ async function submitAudit(){
     }else throw new Error("Provide a valid master file, DSP link, or both.");
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(payload.message||"Audit intake failed");
+    if(payload.accountOwned!==Boolean(accountToken))throw new Error("The server could not confirm the expected account link. Sign in again before retrying, or choose a private audit explicitly.");
     const submittedName=hasMaster?selectedFile.name.replace(/\.[^.]+$/,""):catalogPlatform.textContent+" "+(new URL(urls[0]).pathname.split("/").filter(Boolean).at(-1)||"catalog");
     const displayName=submittedName.replace(/[\s]+/g," ").trim().slice(0,100)||"Untitled audit";
-    jobId.textContent=payload.jobId||"—";jobId.title=payload.jobId||"";if(unlockAuditId)unlockAuditId.textContent=payload.jobId||"—";resultName.textContent=displayName+" — AUDIT ACCEPTED";serverHash.textContent=payload.sha256||"—";serverHash.title=payload.sha256||"";reportAccessToken=payload.reportAccessToken||null;currentAuditPayload={jobId:payload.jobId,status:"queued",currentStepIndex:0,displayName};resultPanel.classList.remove("hidden");reportActions.classList.add("hidden");auditStatus.textContent="QUEUED";auditStatus.className="queued";
+    jobId.textContent=payload.jobId||"—";jobId.title=payload.jobId||"";if(unlockAuditId)unlockAuditId.textContent=payload.jobId||"—";resultName.textContent=displayName+" — AUDIT ACCEPTED";serverHash.textContent=payload.sha256||"—";serverHash.title=payload.sha256||"";reportAccessToken=payload.reportAccessToken||null;currentAuditPayload={jobId:payload.jobId,status:"queued",currentStepIndex:0,displayName,accountOwned:Boolean(payload.accountOwned)};resultPanel.classList.remove("hidden");reportActions.classList.add("hidden");auditStatus.textContent="QUEUED";auditStatus.className="queued";
     if(hasMaster){listeningReviewPanel.classList.remove("hidden");listeningDecisions=[];renderListeningDecisions();drawReviewWaveform();if(!masterPlaybackUrl)loadPrivateMasterPlayback();}else listeningReviewPanel.classList.add("hidden");
-    const submittedAt=new Date().toISOString();const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",submittedAt,historyAt:submittedAt,historyStage:"Secure intake",progressPercent:0};
+    const submittedAt=new Date().toISOString();const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",accountOwned:Boolean(payload.accountOwned),submittedAt,historyAt:submittedAt,historyStage:"Secure intake",progressPercent:0};
     document.dispatchEvent(new CustomEvent("reson8:audit-submitted",{detail:historyEntry}));
-    resultMessage.textContent=hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";
+    resultMessage.textContent=payload.accountOwned
+      ?"Accepted. This audit is linked to your account and will appear in Audit History on any device where you sign in."
+      :"Accepted as a private audit. It will remain browser-local and will not appear on other devices until you claim it with the audit ID and private key.";
     if(reportAccessToken){
       revealAccessTokenButton.disabled=false;
       copyAccessTokenButton.disabled=false;
-      tokenSaveMessage.textContent="Private key issued. Reveal or copy it now, or paste it into the access-key field to unlock the full report. It cannot be recovered after this page is closed or reloaded.";
+      tokenSaveMessage.textContent=payload.accountOwned
+        ?"Private key issued. Reveal or copy it now, or paste it into the access-key field to unlock the full report. It cannot be recovered after this page is closed or reloaded."
+        :"Private key issued. This audit is not linked to your account and will not sync across devices until claimed. Copy the key and use Link an existing audit on the login page with this job ID. It cannot be recovered after this page is closed or reloaded.";
     }else{
       revealAccessTokenButton.disabled=true;
       copyAccessTokenButton.disabled=true;
       tokenSaveMessage.textContent="The server did not return an access key. Contact support before leaving this page.";
     }
+    anonymousAuditConfirmed=false;
     submit.querySelector("span").textContent="Audit processing";pollAudit(payload.jobId,reportAccessToken);
   }catch(e){actionMessage.textContent=e instanceof Error?e.message:"Audit intake failed.";submit.disabled=false;updateSubmit();}
 }
@@ -340,8 +354,8 @@ async function downloadReport(tier,accessToken=reportAccessToken){
     reportDownloadMessage.textContent=tier+" PDF downloaded successfully.";
   }catch(error){reportDownloadMessage.textContent=error instanceof Error?error.message:"Report retrieval failed.";}
 }
-input.addEventListener("change",()=>input.files?.[0]&&inspect(input.files[0]));removeFile.addEventListener("click",clearFile);detectCatalog.addEventListener("click",previewCatalog);catalogUrl.addEventListener("input",()=>{
-  catalogReady=false;setCheck(catalogCheck,"","—");
+input.addEventListener("change",()=>{anonymousAuditConfirmed=false;accountSyncChoice?.classList.add("hidden");if(input.files?.[0])inspect(input.files[0]);});removeFile.addEventListener("click",clearFile);detectCatalog.addEventListener("click",previewCatalog);catalogUrl.addEventListener("input",()=>{
+  anonymousAuditConfirmed=false;accountSyncChoice?.classList.add("hidden");catalogReady=false;setCheck(catalogCheck,"","—");
   const urls=getCatalogUrls();
   const complete=urls.length>0&&urls.every(value=>/^https:\/\/\S+$/i.test(value.trim())||/^\[[^\]]+\]\(https:\/\/[^)\s]+\)$/i.test(value.trim())||/^<https:\/\/[^<>]+>$/i.test(value.trim()));
   if(complete)previewCatalog();else updateSubmit();
@@ -354,6 +368,7 @@ unlockFullReportButton.addEventListener("click",unlockFullReport);
 ["dragenter","dragover"].forEach(type=>dropzone.addEventListener(type,e=>{e.preventDefault();dropzone.classList.add("dragover");}));
 ["dragleave","drop"].forEach(type=>dropzone.addEventListener(type,e=>{e.preventDefault();dropzone.classList.remove("dragover");}));
 dropzone.addEventListener("drop",e=>{const f=e.dataTransfer?.files?.[0];if(f)inspect(f);});
+continuePrivateAuditButton?.addEventListener("click",()=>{anonymousAuditConfirmed=true;accountSyncChoice?.classList.add("hidden");void submitAudit();});
 initIntakeAccountControls();
 renderEvidenceChain(null,0);
 updateSubmit();

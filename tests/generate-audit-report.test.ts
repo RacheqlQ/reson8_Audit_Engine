@@ -10,6 +10,23 @@ const reportTiers=["sample","full"] as const;
 // Embedded typography makes multi-fixture PDF rendering slower than pure unit tests.
 vi.setConfig({ testTimeout: 30_000 });
 describe("A4 report layout and fixture coverage",()=>{
+ it("reports ISRC lookup separately from submitted DSP platform presence",()=>{
+  const input=structuredClone(metadataOnlyFixture) as any;
+  input.evidence.catalogSources=[{
+   platform:"tidal",catalogId:"1781812",canonicalUrl:"https://tidal.com/browse/track/1781812",
+   status:"recognized",reason:"Provider returned track metadata."
+  }];
+  input.evidence.isrcLookupSources=[{
+   platform:"musicbrainz",lookupType:"isrc",status:"partial",
+   reason:"Multiple recording candidates were returned; unresolved identity fields were withheld."
+  }];
+  const report=planAuditReportPages(input,"full").flatMap(page=>page.text).join("\n");
+  const presence=report.split("\n").find(line=>line.startsWith("Platform presence and consistency:")) ?? "";
+  expect(report).toContain("ISRC lookup — MusicBrainz — partial");
+  expect(presence).toContain("TIDAL");
+  expect(presence).not.toContain("MusicBrainz");
+ });
+
  it("clarifies that only distinct evidence-backed strength and risk inferences are counted",()=>{
   const disclosure=strengthRiskChartDisclosure().toLowerCase();
   expect(disclosure).toContain("generic fallback statements are not counted");
@@ -209,7 +226,7 @@ describe("A4 report layout and fixture coverage",()=>{
   input.evidence.reconciliation={conflicts:[{field:"artist",values:["Tems","Wrong Artist"]}]};
   const pages=planAuditReportPages(input,"full");
   const report=pages.flatMap(page=>[page.title,...page.text]).join(" ");
-  expect(report).toContain("DSP provider lookup outcomes");
+  expect(report).toContain("Catalogue and ISRC lookup outcomes");
   expect(report).toContain("Apple Music — recognized");
   expect(report).toContain("YouTube Music — unavailable");
   expect(report).toContain("Conflict details: artist: Tems vs Wrong Artist");

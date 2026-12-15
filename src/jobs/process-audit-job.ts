@@ -43,7 +43,6 @@ export interface AuditProcessorDependencies {
   markProcessing(jobId: string, claimToken: string, signal?: AbortSignal): Promise<void>;
   collectCatalogMetadata(url: string, signal?: AbortSignal): Promise<CatalogMetadata>;
   collectIsrcCatalogMetadata?(isrc: string, signal?: AbortSignal): Promise<IsrcCatalogLookup>;
-  saveIsrcLookupOutcome?(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   discoverPlaylists?(input: PlaylistDiscoveryInput, signal?: AbortSignal): Promise<PlaylistDiscoveryResult>;
   researchExternalContext?(artist: string | null, title: string | null, signal?: AbortSignal): Promise<ExternalResearchResult>;
   recognizeUrl(url: string, signal?: AbortSignal): Promise<AuditRecognition>;
@@ -52,7 +51,7 @@ export interface AuditProcessorDependencies {
   createRecognitionSample(master: Uint8Array, mimeType: string, signal?: AbortSignal): Promise<Uint8Array>;
   recognize(sample: Uint8Array, signal?: AbortSignal): Promise<AuditRecognition>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
-  saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
+  saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[], isrcLookup?: IsrcCatalogLookup | null): Promise<void>;
   saveCatalogMetadata(jobId: string, claimToken: string, metadata: CatalogMetadata, signal?: AbortSignal): Promise<void>;
   saveCatalogFailure?(
     jobId: string,
@@ -372,7 +371,7 @@ function assessmentCatalogMetadataInput(metadata: CatalogMetadata | readonly Cat
   const result: Record<string, unknown> = {};
   for (const original of sources) {
     const source = assessmentSafeCatalogMetadata(original);
-    if (!source) continue;
+    if (!source || (source.platform === "musicbrainz" && source.evidenceStatus !== "recognized")) continue;
     const fields = {
       title: source.title,
       artist: source.artist,
@@ -397,6 +396,11 @@ function catalogMetadataInput(metadata: CatalogMetadata | readonly CatalogMetada
   const sources: readonly CatalogMetadata[] = Array.isArray(metadata) ? metadata : [metadata as CatalogMetadata];
   const result: Record<string, unknown> = {};
   for (const source of sources) {
+    // Spotify-derived values are excluded from report identity. Ambiguous
+    // MusicBrainz candidates remain visible as lookup evidence, but cannot win
+    // recording identity fields without a unique match.
+    if (source.platform === "spotify") continue;
+    if (source.platform === "musicbrainz" && source.evidenceStatus !== "recognized") continue;
     const fields = {
       title: source.title,
       artist: source.artist,
@@ -407,7 +411,6 @@ function catalogMetadataInput(metadata: CatalogMetadata | readonly CatalogMetada
       releaseDate: source.releaseDate,
       genres: source.genre ? [source.genre] : [],
     };
-    if (source.platform === "spotify") result.spotify = fields;
     if (source.platform === "musicbrainz") result.musicbrainz = fields;
     if (source.platform === "tidal") result.tidal = fields;
     if (source.platform === "apple_music") result.apple_music = fields;
@@ -421,6 +424,9 @@ function catalogMetadataInput(metadata: CatalogMetadata | readonly CatalogMetada
 function genreProviderTags(metadataSources: readonly CatalogMetadata[], masterTags: ReturnType<typeof readAudioTags> | null): ProviderGenreTags[] {
   const result: ProviderGenreTags[] = [];
   for (const source of metadataSources) {
+    // Ambiguous MusicBrainz candidates are useful as explicitly labelled
+    // community context, not as track-level genre evidence.
+    if (source.platform === "musicbrainz" && source.evidenceStatus !== "recognized") continue;
     // Reuse the existing fail-closed Spotify provenance filter. TIDAL's
     // provider-reported sonic profile remains a separate source.
     const safe = assessmentSafeCatalogMetadata(source);
@@ -433,6 +439,12 @@ function genreProviderTags(metadataSources: readonly CatalogMetadata[], masterTa
   }
   if (masterTags?.genres.length) result.push({ provider: "id3", tags: masterTags.genres });
   return result;
+}
+
+function hasRecordingIdentityConflict(reconciliation: MetadataReconciliation): boolean {
+  return reconciliation.conflicts.some((conflict) =>
+    conflict.field === "title" || conflict.field === "artist" || conflict.field === "isrc",
+  );
 }
 
 function recognitionMetadataInput(recognition: AuditRecognition) {
@@ -686,7 +698,15 @@ export async function processAuditJob(
       const decoded = await awaitWithStage(deps, "audio_decode", 90_000, (signal) => deps.decode(master, job.mimeType!, signal));
       const dna = await awaitWithStage(deps, "sonic_dna", 90_000, async (signal) => {
         signal?.throwIfAborted();
-        const dspArrangementGenre = fuseGenreEvidence({ providerTags: genreProviderTags(metadataSources, null) }).primaryGenre ?? undefined;
+        const preAudioReconciliation = reconcileMetadata({
+          ...(metadataSources.length ? catalogMetadataInput(metadataSources) : {}),
+          ...(masterTags ? { id3: masterTags } : {}),
+          ...(job.filename ? { filename: job.filename } : {}),
+          audd: recognitionMetadataInput(recognition),
+        });
+        const dspArrangementGenre = hasRecordingIdentityConflict(preAudioReconciliation)
+          ? undefined
+          : fuseGenreEvidence({ providerTags: genreProviderTags(metadataSources, null) }).primaryGenre ?? undefined;
         const result = analyzePcm(decoded.samples, decoded.sampleRate, decoded.channels, dspArrangementGenre);
         signal?.throwIfAborted();
         return result;
@@ -800,19 +820,13 @@ export async function processAuditJob(
           reason: lookupTimedOut ? "external_lookup_timeout" : "external_lookup_unavailable",
         }));
       }
-      for (const outcome of isrcLookup.outcomes) {
-        if (deps.saveIsrcLookupOutcome) {
-          await awaitWithStage(deps, "catalog_persist", 15_000, (signal) =>
-            deps.saveIsrcLookupOutcome!(jobId, job.claimToken, isrcLookup!.isrc, outcome, signal),
-          );
-        }
-      }
+      // ISRC enrichment is kept separate from the submitted catalogue snapshot.
+      // Its records and provider outcomes are persisted atomically with the
+      // reconciliation envelope below; writing them as catalog_metadata would
+      // overwrite the user's submitted DSP platform and catalogue identity.
       for (const source of isrcLookup.metadata) {
         if (!metadataSources.some((existing) => existing.platform === source.platform && existing.catalogId === source.catalogId)) {
           metadataSources.push(source);
-          await awaitWithStage(deps, "catalog_persist", 15_000, (signal) =>
-            deps.saveCatalogMetadata(jobId, job.claimToken, source, signal),
-          );
         }
       }
       metadata = metadata ?? metadataSources[0];
@@ -827,7 +841,7 @@ export async function processAuditJob(
     const reconciliation = reconcileMetadata(metadataInput);
 
     const fusedGenreClassification = fuseGenreEvidence({
-      providerTags: genreProviderTags(metadataSources, masterTags),
+      providerTags: hasRecordingIdentityConflict(reconciliation) ? [] : genreProviderTags(metadataSources, masterTags),
       bpm: masterDna?.bpm ?? null,
       tempoConfidence: masterDna?.tempoConfidence ?? null,
     });
@@ -856,26 +870,52 @@ export async function processAuditJob(
       throw new Error("SONIC_DNA_REQUIRED_BEFORE_RECONCILIATION");
     }
     await awaitWithStage(deps, "evidence_reconciliation_persist", 15_000, (signal) =>
-      deps.saveEvidence(jobId, job.claimToken, recognition, reconciliation, metadata, signal, metadataSources),
+      deps.saveEvidence(jobId, job.claimToken, recognition, reconciliation, metadata, signal, metadataSources, isrcLookup),
     );
 
     const identity = reconciliation.identity;
+    const recordingConflictFields = new Set(reconciliation.conflicts.map((conflict) => conflict.field));
+    const releaseDifferenceFields = new Set(reconciliation.releaseContextDifferences.map((difference) => difference.field));
+    const reportIdentity: TrackIdentity = {
+      ...identity,
+      title: recordingConflictFields.has("title") ? null : identity.title,
+      artist: recordingConflictFields.has("artist") ? null : identity.artist,
+      isrc: recordingConflictFields.has("isrc") ? null : identity.isrc,
+      album: releaseDifferenceFields.has("album") ? null : identity.album,
+      upc: releaseDifferenceFields.has("upc") ? null : identity.upc,
+      label: releaseDifferenceFields.has("label") ? null : identity.label,
+      releaseDate: releaseDifferenceFields.has("releaseDate") ? null : identity.releaseDate,
+      genres: hasRecordingIdentityConflict(reconciliation) ? [] : identity.genres,
+      fieldProvenance: {
+        ...identity.fieldProvenance,
+        title: recordingConflictFields.has("title") ? null : identity.fieldProvenance.title,
+        artist: recordingConflictFields.has("artist") ? null : identity.fieldProvenance.artist,
+        isrc: recordingConflictFields.has("isrc") ? null : identity.fieldProvenance.isrc,
+        album: releaseDifferenceFields.has("album") ? null : identity.fieldProvenance.album,
+        upc: releaseDifferenceFields.has("upc") ? null : identity.fieldProvenance.upc,
+        label: releaseDifferenceFields.has("label") ? null : identity.fieldProvenance.label,
+        releaseDate: releaseDifferenceFields.has("releaseDate") ? null : identity.fieldProvenance.releaseDate,
+        genre: hasRecordingIdentityConflict(reconciliation) ? null : identity.fieldProvenance.genre,
+      },
+    };
+    const reportReconciliation: MetadataReconciliation = { ...reconciliation, identity: reportIdentity };
     const evidence = {
-      ...(metadata ? catalogEvidence(metadata, identity) : { auditType: "MASTER-BASED AUDIT" }),
+      ...(metadata ? catalogEvidence(metadata, reportIdentity) : { auditType: "MASTER-BASED AUDIT" }),
       auditType: hasMaster && hasCatalog ? "COMBINED MASTER + DSP AUDIT" : hasCatalog ? "METADATA-BASED AUDIT" : "MASTER-BASED AUDIT",
       ...recognitionEvidence(recognition, recognitionProviderOutcome, recognitionWasAttempted),
-      ...identityEvidence(identity),
+      ...identityEvidence(reportIdentity),
+      genre: hasRecordingIdentityConflict(reconciliation) ? null : metadata?.genre ?? null,
       evidenceClass: reconciliation.status === "reconciled"
         ? "RECONCILED"
-        : identity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
-      identity: identityEvidence(identity),
-      reconciliation: reconciliationEvidence(reconciliation),
+        : reportIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
+      identity: identityEvidence(reportIdentity),
+      reconciliation: reconciliationEvidence(reportReconciliation),
       genreClassification,
       metadataSourcesChecked: [
-        ...catalogResults.map((result) => result.link.platform),
-        // Only successful, non-Spotify ISRC resolutions are named as checked
-        // metadata sources. Failed automatic attempts remain internal diagnostics.
-        ...(isrcLookup?.outcomes.filter((outcome) => outcome.status === "recognized" && outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
+        ...catalogResults.map((result) => result.link.platform).filter((provider) => provider !== "spotify"),
+        // Non-Spotify ISRC lookup providers are listed separately from
+        // submitted DSP links, including partial results that withheld fields.
+        ...(isrcLookup?.outcomes.filter((outcome) => outcome.provider !== "spotify").map((outcome) => outcome.provider) ?? []),
         ...(masterTags ? ["id3"] : []),
         ...(job.filename ? ["filename"] : []),
         ...attemptedRecognitionProviders,
@@ -885,20 +925,31 @@ export async function processAuditJob(
       // This collection is deliberately restricted to the links supplied by
       // the user. ISRC discovery contributes reconciled field provenance but
       // does not masquerade as a submitted DSP link in reports or coverage charts.
-      catalogSources: catalogResults.map((result) => ({
+      catalogSources: catalogResults.filter((result) => result.link.platform !== "spotify").map((result) => ({
         platform: result.link.platform,
         catalogId: result.link.catalogId,
         canonicalUrl: result.link.canonicalUrl,
         status: result.status,
         reason: catalogLookupReason(result.status),
       })),
+      isrcLookupSources: (isrcLookup?.outcomes ?? [])
+        .filter((outcome) => outcome.provider !== "spotify")
+        .map((outcome) => ({
+          platform: outcome.provider,
+          lookupType: "isrc",
+          status: outcome.status === "not_configured" ? "unavailable" : outcome.status,
+          reason: outcome.status === "recognized"
+            ? "A single recording match was returned for the supplied ISRC."
+            : outcome.status === "partial"
+              ? "Multiple or incomplete recording candidates were returned; unresolved identity fields were withheld."
+              : "The catalogue source could not verify the supplied ISRC.",
+        })),
       sourceCombination: hasMaster && hasCatalog ? "master_and_dsp" : hasMaster ? "master_only" : "dsp_only",
       ...(hasMaster ? { masterAudio: { evidenceClass: "OBSERVED", provenance: "uploaded_audio_master" } } : {}),
     };
     const assessmentMetadataSources = metadataSources
       .map(assessmentSafeCatalogMetadata)
       .filter((source): source is CatalogMetadata => source !== null);
-    const assessmentMetadata = assessmentMetadataSources[0] ?? undefined;
     const assessmentMetadataInput = {
       ...assessmentCatalogMetadataInput(metadataSources),
       ...(masterTags ? { id3: masterTags } : {}),
@@ -906,7 +957,11 @@ export async function processAuditJob(
       audd: recognitionMetadataInput(recognition),
     };
     const assessmentReconciliation = reconcileMetadata(assessmentMetadataInput);
+    const assessmentMetadata = hasRecordingIdentityConflict(assessmentReconciliation)
+      ? undefined
+      : assessmentMetadataSources[0] ?? undefined;
     const conflictedFields = new Set(assessmentReconciliation.conflicts.map((conflict) => conflict.field));
+    const releaseDifferenceFieldsForAssessment = new Set(assessmentReconciliation.releaseContextDifferences.map((difference) => difference.field));
     const sourceIdentity = assessmentReconciliation.identity;
     const spotifyArtistRecord = metadataSources.find((source) =>
       source.platform === "spotify"
@@ -919,20 +974,22 @@ export async function processAuditJob(
       artistId: assessmentArtistId,
       title: conflictedFields.has("title") ? null : sourceIdentity.title,
       artist: conflictedFields.has("artist") ? null : sourceIdentity.artist,
-      album: conflictedFields.has("album") ? null : sourceIdentity.album,
+      album: conflictedFields.has("album") || releaseDifferenceFieldsForAssessment.has("album") ? null : sourceIdentity.album,
       isrc: conflictedFields.has("isrc") ? null : sourceIdentity.isrc,
-      upc: conflictedFields.has("upc") ? null : sourceIdentity.upc,
-      label: conflictedFields.has("label") ? null : sourceIdentity.label,
-      releaseDate: conflictedFields.has("releaseDate") ? null : sourceIdentity.releaseDate,
+      upc: conflictedFields.has("upc") || releaseDifferenceFieldsForAssessment.has("upc") ? null : sourceIdentity.upc,
+      label: conflictedFields.has("label") || releaseDifferenceFieldsForAssessment.has("label") ? null : sourceIdentity.label,
+      releaseDate: conflictedFields.has("releaseDate") || releaseDifferenceFieldsForAssessment.has("releaseDate") ? null : sourceIdentity.releaseDate,
+      genres: hasRecordingIdentityConflict(assessmentReconciliation) ? [] : sourceIdentity.genres,
       fieldProvenance: Object.freeze({
         ...sourceIdentity.fieldProvenance,
+        genre: hasRecordingIdentityConflict(assessmentReconciliation) ? null : sourceIdentity.fieldProvenance.genre,
         title: conflictedFields.has("title") ? null : sourceIdentity.fieldProvenance.title,
         artist: conflictedFields.has("artist") ? null : sourceIdentity.fieldProvenance.artist,
-        album: conflictedFields.has("album") ? null : sourceIdentity.fieldProvenance.album,
+        album: conflictedFields.has("album") || releaseDifferenceFieldsForAssessment.has("album") ? null : sourceIdentity.fieldProvenance.album,
         isrc: conflictedFields.has("isrc") ? null : sourceIdentity.fieldProvenance.isrc,
-        upc: conflictedFields.has("upc") ? null : sourceIdentity.fieldProvenance.upc,
-        label: conflictedFields.has("label") ? null : sourceIdentity.fieldProvenance.label,
-        releaseDate: conflictedFields.has("releaseDate") ? null : sourceIdentity.fieldProvenance.releaseDate,
+        upc: conflictedFields.has("upc") || releaseDifferenceFieldsForAssessment.has("upc") ? null : sourceIdentity.fieldProvenance.upc,
+        label: conflictedFields.has("label") || releaseDifferenceFieldsForAssessment.has("label") ? null : sourceIdentity.fieldProvenance.label,
+        releaseDate: conflictedFields.has("releaseDate") || releaseDifferenceFieldsForAssessment.has("releaseDate") ? null : sourceIdentity.fieldProvenance.releaseDate,
       }),
     });
     let externalResearch: ExternalResearchResult | null = null;
@@ -1045,14 +1102,32 @@ export async function processAuditJob(
         })
         .map((tag) => [tag.toLowerCase(), tag] as const),
     ).values()].slice(0, 12);
+    const releaseDateConflict = [
+      ...assessmentReconciliation.conflicts,
+      ...assessmentReconciliation.releaseContextDifferences,
+    ].some((item) => item.field === "releaseDate");
+    const assessmentReleaseDate = assessmentIdentity.releaseDate;
+    const releaseDateDetermined = Boolean(
+      assessmentReleaseDate
+      && assessmentIdentity.fieldProvenance.releaseDate
+      && assessmentReconciliation.reconciledFields.includes("releaseDate")
+      && !releaseDateConflict,
+    );
+    const releaseDateTimestamp = assessmentReleaseDate ? Date.parse(assessmentReleaseDate) : Number.NaN;
+    const assessmentReleaseContext = releaseDateDetermined && Number.isFinite(releaseDateTimestamp)
+      ? (releaseDateTimestamp < Date.now() ? "POST_RELEASE" : "PRE_RELEASE")
+      : "NOT_DETERMINED";
     const assessmentEvidence = {
       ...(assessmentMetadata ? catalogEvidence(assessmentMetadata, assessmentIdentity) : { auditType: evidence.auditType }),
       ...assessmentRecognition,
       ...identityEvidence(assessmentIdentity),
+      genre: hasRecordingIdentityConflict(assessmentReconciliation) ? null : assessmentMetadata?.genre ?? null,
       evidenceClass: assessmentReconciliation.status === "reconciled"
         ? "RECONCILED"
         : assessmentIdentity.sourceProviders.length > 0 ? "RECOGNIZED" : null,
       identity: identityEvidence(assessmentIdentity),
+      releaseDateStatus: releaseDateDetermined ? "DETERMINED" : "NOT_DETERMINED",
+      releaseContext: assessmentReleaseContext,
       reconciliation: assessmentReconciliationEvidence,
       ...(externalResearch ? { externalResearch } : {}),
       genreClassification,

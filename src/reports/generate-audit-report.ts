@@ -372,6 +372,8 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
  const conflicts=Array.isArray(reconciliation.conflicts)?reconciliation.conflicts as Array<Record<string,unknown>>:[];
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
+ const releaseDifferences=Array.isArray(reconciliation.releaseContextDifferences)?reconciliation.releaseContextDifferences as Array<Record<string,unknown>>:[];
+ if(releaseDifferences.some((entry)=>entry.field===field))return "Different release editions across sources";
  const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
  if(reconciled.includes(field))return "Matched across independent sources";
  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
@@ -648,7 +650,12 @@ function sections(i:AuditReportInput):Section[]{
  const sourceCombination=String(e.sourceCombination??"");
  const sourceCombinationLabel=sourceCombination==="master_and_dsp"||(sourceCombination==="combined"&&hasMasterAudio&&catalogSources.length>0)?"Combined — uploaded master audio + submitted DSP catalog link.":sourceCombination==="master_only"?"Master audio only.":sourceCombination==="dsp_only"?"DSP catalog link only.":hasMasterAudio?"Master audio submitted; DSP source combination not recorded.":"DSP source combination not recorded.";
  const providerName=(value:unknown)=>(({apple_music:"Apple Music",spotify:"Spotify",tidal:"TIDAL",youtube_music:"YouTube Music",deezer:"Deezer",audiomack:"Audiomack",musicbrainz:"MusicBrainz"} as Record<string,string>)[String(value)]??text(value))||"DSP provider";
- const providerLookupSummary=catalogSources.length?catalogSources.map((item)=>providerName(item.platform)+" — "+text(item.status||"unknown")+" — "+text(item.reason||"No lookup reason was recorded.")+(text(item.canonicalUrl)?" — "+text(item.canonicalUrl):"")+(String(item.platform)==="musicbrainz"?" — EVALUATION ONLY: commercial-use permission has not been confirmed; do not distribute this report commercially until permission is confirmed.":"")).join("; "):String(e.sourceCombination??"")==="master_and_dsp"?"No DSP provider lookup result was recorded; the submitted link requires retry or manual review.":"No DSP provider lookup result was recorded.";
+ const isrcLookupSources=Array.isArray(e.isrcLookupSources)?e.isrcLookupSources.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
+ const providerLookupParts=[
+  ...catalogSources.map((item)=>providerName(item.platform)+" — "+text(item.status||"unknown")+" — "+text(item.reason||"No lookup reason was recorded.")+(text(item.canonicalUrl)?" — "+text(item.canonicalUrl):"")),
+  ...isrcLookupSources.map((item)=>"ISRC lookup — "+providerName(item.platform)+" — "+text(item.status||"unknown")+" — "+text(item.reason||"No lookup reason was recorded.")),
+ ];
+ const providerLookupSummary=providerLookupParts.length?providerLookupParts.join("; "):String(e.sourceCombination??"")==="master_and_dsp"?"No DSP provider lookup result was recorded; the submitted link requires retry or manual review.":"No DSP provider lookup result was recorded.";
  const platformPresenceSummary=catalogSources.length?catalogSources.map((item)=>providerName(item.platform)+": "+text(item.status||"unknown")+(text(item.canonicalUrl)?" ("+text(item.canonicalUrl)+")":"")).join("; "):"Not supplied — no platform presence results were recorded.";
  const genreRecord=(s?.genreClassification??e.genreClassification)&&typeof (s?.genreClassification??e.genreClassification)==="object"?(s?.genreClassification??e.genreClassification) as Record<string,unknown>:{};
  const genreCandidates=Array.isArray(genreRecord.genres)?genreRecord.genres.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==="object")):[];
@@ -821,7 +828,7 @@ const curatorCampaignBody=[
  {title:"Executive assessment",accent:"blue",body:[...(e.fixture?["FIXTURE — synthetic renderer test data; not a real analysis."]:[]),a.executiveSummary,"Verdict: "+verdictLabel(a.commercialRead.marketability),"Verdict rule: "+verdictRule(a.commercialRead.marketability),"Reason: "+a.commercialRead.rationale,"Assessment basis: "+(e.fixture?"Synthetic renderer fixture — no real master or identity evidence.":hasMasterAudio?"Uploaded master submitted; master-derived measurements are reported separately.":"Metadata/provider evidence only; no uploaded master."),"Submitted source combination: "+sourceCombinationLabel ]},
  {title:"Recording identity and source details",accent:"violet",body:[
  ...(["artist","title","album","genre","isrc","upc","label","releaseDate"] as const).map((field)=>({artist:"Artist",title:"Track",album:"Album",genre:"Genre",isrc:"ISRC",upc:"UPC",label:"Label",releaseDate:"Release date"}[field])+": "+metadataFieldStatus(e,field)+" — "+(text(field==="genre"?(e.genre??e.genres):e[field])||"No value returned by the supplied or queried sources")+" — "+metadataFieldSource(e,field)),
- "DSP provider lookup outcomes: "+providerLookupSummary,
+ "Catalogue and ISRC lookup outcomes: "+providerLookupSummary,
  "Platform presence and consistency: "+platformPresenceSummary,
  "When source records differ: the report shows the conflicting values side by side; a preferred identity value does not prove the other source was wrong.",
  "Conflict details: "+conflictSummary,

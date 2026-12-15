@@ -3,7 +3,7 @@ import { MIN_RELIABLE_KEY_CONFIDENCE, MIN_KEY_SEGMENT_AGREEMENT } from "../audio
 import { MIN_RELIABLE_TEMPO_CONFIDENCE } from "../audio/sonic-dna.js";
 export { MIN_RELIABLE_KEY_CONFIDENCE, MIN_RELIABLE_TEMPO_CONFIDENCE };
 
-const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
+const SWOT_OUT_OF_SCOPE = /(?:\bBPM\b|tempo reading|musical key|key reading|tonal centre|LUFS|loudness|RMS|dBFS|true peak|sample rate|spectral|vocal-band|vocal-range activity|vocal feature detection|vocal presence|vocal-like activity|voice identity|singer count|stream(?:s|ing)? count|listener count|revenue|commercial metrics|commercial telemetry|commercial performance|market performance|catalog(?:ue)? popularity|popularity score|historical interest|signal measurements|mix balance|production quality|mastering readiness|metadata|recording identity|artist identity|track title|album attribution|label attribution|rights holder|ownership record|provider match|source agreement|catalog(?:ue)? identity|release date|\bISRC\b|\bUPC\b|territory audience|audience data|marketability(?:\s+(?:score|cannot be scored))?)/i;
 
 /** True only for creative A&R observations suitable for the SWOT page. */
 export function isReportableSwotItem(value: unknown): boolean {
@@ -133,7 +133,7 @@ function stripUnsupportedClaims(value: unknown, suppressTempo: boolean, suppress
       const contradictsProviderGenre = !suppressGenre
         && /\bgenre\b/i.test(sentence)
         && /\b(?:unverified|unknown|undetermined|not established|not confirmed)\b/i.test(sentence);
-      const commercialTerms = /\b(?:streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|completion rate|marketability|commercial performance|commercial potential|commercial success|commercially (?:promising|viable|strong|successful|attractive|competitive)|demand|traction|market fit)\b/i;
+      const commercialTerms = /\b(?:streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|completion rate|marketability|commercial performance|commercial potential|commercial success|commercial telemetry|catalog(?:ue)? popularity|popularity score|historical interest|market performance|commercially (?:promising|viable|strong|successful|attractive|competitive)|demand|traction|market fit)\b/i;
       const cautionaryCommercialContext = /\b(?:cannot|can't|could not|unable|withheld|requires? review)\b/i.test(sentence)
         || /\bno\s+(?:(?:verified|source-attributed|reliable|supporting|sufficient)\s+)*(?:streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|commercial (?:performance|potential|success|metrics?)|market demand|traction|market fit|evidence)\b/i.test(sentence)
         || /\bwithout\s+(?:(?:verified|source-attributed|reliable|sufficient)\s+)*(?:commercial (?:performance|metrics?|potential|success)|audience|streams?|monthly listeners?|listeners?|saves?|sales?|revenue|playlist adds?|conversions?|evidence)\b/i.test(sentence)
@@ -411,6 +411,92 @@ function sanitizeUnreconciledIdentityClaims<T extends Record<string, any>>(
   return rewrite(value) as T;
 }
 
+function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>>(
+  value: T,
+  evidence?: Record<string, unknown> | null,
+): T {
+  const reconciliation = evidence?.reconciliation && typeof evidence.reconciliation === "object"
+    ? evidence.reconciliation as Record<string, unknown> : {};
+  const conflictRecords = [
+    ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
+    ...(Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : []),
+  ].filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+  const supportedFields = new Set(conflictRecords.map((item) => String(item.field ?? "")).filter(Boolean));
+  const conflictedValues = conflictRecords
+    .filter((item) => ["title", "artist", "album", "releaseDate", "isrc", "upc", "label"].includes(String(item.field ?? "")))
+    .flatMap((item) => Array.isArray(item.values) ? item.values : [])
+    .filter((value): value is string => typeof value === "string" && value.trim().length >= 3)
+    .map((value) => value.trim().toLowerCase());
+  const fieldPatterns: Array<[string, RegExp]> = [
+    ["title", /\b(?:track )?title\b/i],
+    ["artist", /\bartist\b/i],
+    ["album", /\balbum\b/i],
+    ["releaseDate", /\brelease[- ]date\b|\bdate of release\b/i],
+    ["isrc", /\bISRC\b/i],
+    ["upc", /\bUPC\b/i],
+    ["label", /\blabel\b/i],
+    ["genre", /\bgenre\b/i],
+  ];
+  const conflictLanguage = /\b(?:conflict(?:s|ing)?|contradict(?:ory|s)?|discrepanc(?:y|ies)|inconsistent|unresolved|differ(?:s|ent|ing)|do not match|does not match)\b/i;
+  const rewrite = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      const sentences = item.split(/(?<=[.!?])\s+(?=[A-Z])/).filter((sentence) => {
+        const normalized = sentence.toLowerCase();
+        if (conflictedValues.some((candidate) => normalized.includes(candidate))) return false;
+        if (!conflictLanguage.test(sentence)) return true;
+        const mentionedFields = fieldPatterns.filter(([, pattern]) => pattern.test(sentence)).map(([field]) => field);
+        return mentionedFields.length === 0 || mentionedFields.every((field) => supportedFields.has(field));
+      });
+      return sentences.length ? sentences.join(" ").trim()
+        : "The recording identity remains unresolved across source records; use the reconciliation findings to confirm the correct title and release edition before external pitching or campaign execution.";
+    }
+    if (Array.isArray(item)) return item.map(rewrite);
+    if (item && typeof item === "object") {
+      return Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([key, child]) => [key, rewrite(child)]));
+    }
+    return item;
+  };
+  return rewrite(value) as T;
+}
+
+function sanitizeMeasurementQualityNarrative<T extends Record<string, any>>(value: T): T {
+  const measurementQuality = /\b(?:RMS|dBFS|LUFS|crest factor|spectral centroid|spectral flatness|spectral rolloff|low[- ]band energy|mid[- ]band energy|high[- ]band energy|energy ratio)\b/i;
+  const evaluativeClaim = /\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?|ensures?|helps?)\b.{0,120}\b(?:professional|well[- ]balanced|balanced mix|balanced mid[- ]range presence|bright tonal balance|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality|mask(?:ing)?)\b/i;
+  const interventionClaim = /\b(?:boost|cut|compress(?:ion)?|limiter|limit(?:ing)?|side[- ]chain|equaliz(?:e|ing)|EQ|raise|increase|reduce|lower|re-quantiz|hard[- ]lock)\b/i;
+  const neutral = "Signal measurements are descriptive characteristics; they do not establish mix balance, production quality or mastering readiness.";
+  const productionNeutral = "Use full-mix listening and a confirmed technical fault to decide whether any production change is needed. RMS, LUFS, spectral centroid, spectral rolloff and band-energy ratios are descriptive measurements; by themselves they do not establish masking, harshness, bass balance, stereo quality, headroom or mastering readiness. Confirm any processing against the approved release specification.";
+  const industryNeutral = "General industry practice is to base production changes on full-mix listening, an identified technical fault and a destination-specific release specification. RMS, LUFS and spectral descriptors alone do not establish masking, harshness, headroom or mastering readiness; any processing decision should be checked against the approved delivery requirements.";
+  const cleanText = (input: string, fallback = neutral, minimumLength = 0): string => {
+    const sentences = input.split(/(?<=[.!?])\s+(?=[A-Z])/);
+    const kept = sentences.filter((sentence) => {
+      if (!measurementQuality.test(sentence)) return true;
+      if (evaluativeClaim.test(sentence) || interventionClaim.test(sentence)) return false;
+      if (/\bLUFS\b/i.test(sentence) && /\b(?:target|aim|limiter|mastering|raise|increase|push)\b/i.test(sentence)) return false;
+      return true;
+    });
+    const cleaned = kept.join(" ").trim();
+    if (!cleaned) return fallback;
+    return minimumLength > 0 && cleaned.length < minimumLength ? fallback + " " + cleaned : cleaned;
+  };
+  const result = { ...value };
+  if (typeof result.executiveSummary === "string") result.executiveSummary = cleanText(result.executiveSummary, neutral, 120);
+  if (typeof result.creativeIdentity === "string") result.creativeIdentity = cleanText(result.creativeIdentity, neutral, 100);
+  if (typeof result.productionArrangementGuidance === "string") {
+    result.productionArrangementGuidance = cleanText(result.productionArrangementGuidance, productionNeutral, 240);
+  }
+  if (typeof result.industryPractice === "string") result.industryPractice = cleanText(result.industryPractice, industryNeutral, 160);
+  for (const key of ["promotionPlan", "labelPartnerFit"]) {
+    const nested = result[key] && typeof result[key] === "object" ? { ...result[key] } : null;
+    if (nested && typeof nested.industryPractice === "string") {
+      nested.industryPractice = cleanText(nested.industryPractice, industryNeutral, 160);
+      result[key] = nested;
+    }
+  }
+  for (const key of ["strengths", "risks", "listeningChecks"]) {
+    if (Array.isArray(result[key])) result[key] = result[key].map((item: unknown) => typeof item === "string" ? cleanText(item) : item);
+  }
+  return result as T;
+}
 
 function provisionalTonalResolution(sonicDna:Record<string,unknown>|null|undefined):Record<string,unknown>|null{
   if(!sonicDna)return null;
@@ -446,6 +532,179 @@ function reconcileProvisionalTonalCopy<T>(value:T,statement:string):T{
     return result as T;
   }
   return value;
+}
+
+
+function hasAuthoritativeArtistDevelopmentContext(evidence: Record<string, unknown> | null | undefined): boolean {
+  if (!evidence) return false;
+  const context = evidence.artistDevelopmentContext;
+  if (context && typeof context === "object" && !Array.isArray(context) && Object.keys(context as Record<string, unknown>).length > 0) return true;
+  if (typeof context === "string" && context.trim()) return true;
+  const suppliedFields = ["artistGoals", "repertoire", "creativePriorities", "careerStage", "teamContext", "artistStory", "artistBio"];
+  if (suppliedFields.some((key) => {
+    const value = evidence[key];
+    return Array.isArray(value) ? value.length > 0
+      : typeof value === "string" ? value.trim().length > 0
+        : Boolean(value && typeof value === "object" && Object.keys(value as Record<string, unknown>).length > 0);
+  })) return true;
+  const external = evidence.externalResearch && typeof evidence.externalResearch === "object"
+    ? evidence.externalResearch as Record<string, unknown> : {};
+  const externalResult = external.result && typeof external.result === "object"
+    ? external.result as Record<string, unknown> : {};
+  const items = [
+    ...(Array.isArray(external.items) ? external.items : []),
+    ...(Array.isArray(external.sources) ? external.sources : []),
+    ...(Array.isArray(externalResult.items) ? externalResult.items : []),
+  ];
+  const artistName = String(evidence.artist ?? (evidence.identity && typeof evidence.identity === "object"
+    ? (evidence.identity as Record<string, unknown>).artist ?? "" : "")).trim().toLowerCase();
+  return items.some((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const item = value as Record<string, unknown>;
+    const quality = String(item.sourceQuality ?? item.quality ?? "").toLowerCase();
+    const url = String(item.sourceUrl ?? item.url ?? "").trim();
+    const sourceText = [item.title, item.summary, item.description].map(value => String(value ?? "")).join(" ").toLowerCase();
+    return Boolean(url && ["primary", "official", "authoritative"].includes(quality)
+      && artistName && sourceText.includes(artistName));
+  });
+}
+
+function applyContextBoundAandRFallback<T extends Record<string, any>>(
+  assessment: T,
+  evidence: Record<string, unknown> | null | undefined,
+): T {
+  const reconciliation = evidence?.reconciliation && typeof evidence.reconciliation === "object"
+    ? evidence.reconciliation as Record<string, unknown> : {};
+  const conflicts = Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : [];
+  const releaseDifferences = Array.isArray(reconciliation.releaseContextDifferences) ? reconciliation.releaseContextDifferences : [];
+  const identityConflictFields = conflicts
+    .filter((item) => item && typeof item === "object" && ["title", "artist", "isrc"].includes(String((item as Record<string, unknown>).field)))
+    .map((item) => String((item as Record<string, unknown>).field));
+  const releaseContextDifferenceFields = releaseDifferences
+    .filter((item) => item && typeof item === "object" && ["releaseDate", "album"].includes(String((item as Record<string, unknown>).field)))
+    .map((item) => String((item as Record<string, unknown>).field));
+  const hasMaterialIdentityConflict = identityConflictFields.length > 0 || releaseContextDifferenceFields.length > 0;
+  if (hasAuthoritativeArtistDevelopmentContext(evidence) && !hasMaterialIdentityConflict) return assessment;
+  const contextDependentText = JSON.stringify({
+    executiveSummary: assessment.executiveSummary,
+    creativeIdentity: assessment.creativeIdentity,
+    releaseStrategy: assessment.releaseStrategy,
+    laneHypothesis: assessment.laneHypothesis,
+    referencesToVerify: assessment.referencesToVerify,
+    verificationMethod: assessment.verificationMethod,
+    promotionPlan: assessment.promotionPlan,
+    labelPartnerFit: assessment.labelPartnerFit,
+    executionPlan: assessment.executionPlan,
+  }) ?? "";
+  const unsupportedArtistHistory = /\b(?:legacy|posthumous|estate|anniversary|reissue|archival|archive|catalog(?:ue)?\s+(?:reactivation|activation|monetization)|heritage|iconic|cultural\s+(?:capital|impact)|historic(?:al)?\s+(?:performance|influence|catalog|milestone|chart)|chart history|certification|publishing history|global(?:ly)? recognized|worldwide fanbase|established\s+(?:legacy|global|international)|career milestone|classic(?:al)?\s+(?:pop|r&b|hip-hop|ballad)|signature\s+(?:style|sound|delivery)|retro slow jam)\b/i;
+  if (!hasMaterialIdentityConflict && !unsupportedArtistHistory.test(contextDependentText)) return assessment;
+  const narrativeHistoryClaim = unsupportedArtistHistory.test(JSON.stringify({
+    executiveSummary: assessment.executiveSummary,
+    creativeIdentity: assessment.creativeIdentity,
+  }) ?? "");
+  const result = { ...assessment } as Record<string, any>;
+  const sourceGenre = typeof evidence?.genre === "string" ? evidence.genre.trim() : "";
+  const primaryLane = sourceGenre && !/^unconfirmed/i.test(sourceGenre)
+    ? sourceGenre
+    : typeof result.aAndRPositioning?.primaryLane === "string" && !/^unconfirmed/i.test(result.aAndRPositioning.primaryLane)
+      ? result.aAndRPositioning.primaryLane : "";
+  const releaseContext = String(evidence?.releaseContext ?? "").toUpperCase();
+  const releaseDateDetermined = evidence?.releaseDateStatus === "DETERMINED"
+    && (releaseContext === "PRE_RELEASE" || releaseContext === "POST_RELEASE");
+  const identityUnresolved = hasMaterialIdentityConflict || !releaseDateDetermined;
+
+  if (identityConflictFields.length) {
+    const fields = identityConflictFields.map((field) => field === "title" ? "recording title" : field === "artist" ? "artist attribution" : "ISRC identity").join(", ");
+    result.executiveSummary = "The submitted recording has unresolved source differences in its " + fields + ". Resolve these fields against authoritative records before treating the audio as a specific catalogue release or building external A&R pitches. Direct audio measurements remain available for technical review, but they do not resolve catalogue identity.";
+    result.creativeIdentity = "A recording-specific creative identity is held pending resolution of the disputed " + fields + ". Use the uploaded master for descriptive listening review, then finalize the artist proposition only after the correct recording identity and release edition are confirmed.";
+  } else if (narrativeHistoryClaim) {
+    result.executiveSummary = "This assessment separates direct audio observations from artist biography, career context and commercial performance. No artist-development brief or artist-specific primary source was supplied, so positioning and campaign claims remain provisional until those facts are confirmed.";
+    result.creativeIdentity = primaryLane
+      ? "The source-returned " + primaryLane + " tag is a preliminary catalogue descriptor. A distinctive artist identity and creative proposition require a full human listening review and artist-supplied biography, repertoire and goals; no historical influence or signature style is inferred."
+      : "The available audio supports descriptive listening review, but artist biography, career context and a distinctive creative proposition require artist-supplied information and human review.";
+  }
+  result.releaseStrategy = {
+    ...(result.releaseStrategy ?? {}),
+    recommendation: "Build the release plan only after the recording identity and release lifecycle are established from authoritative records. This audit does not include a supplied artist-development brief, verified rights clearance, delivery approval, audience baseline or campaign resources. Resolve outstanding identity and release-date differences first; then use the artist's stated goals, approved repertoire and cleared assets to shape a specific platform pitch, press kit and rollout.",
+    priorities: [
+      "Resolve any title, artist, ISRC or release-edition differences against authoritative source records before external pitching.",
+      "Confirm master and composition rights, contributor credits, delivery specifications, release status and asset approvals with the responsible parties.",
+      "Supply the artist's goals, repertoire, target territories, team capacity and approved biography before finalizing a release-specific rollout.",
+    ],
+  };
+
+  result.laneHypothesis = primaryLane
+    ? "A source-returned " + primaryLane + " tag provides a preliminary catalogue descriptor, not an artist market position. No comparable-artist set, audience segment or territory opportunity can be supported without supplied artist goals, repertoire, career-stage information and dated market evidence."
+    : "No provider-backed primary genre or artist-development context is available. Hold the lane hypothesis and comparable-artist selection as research tasks until an artist profile, repertoire, goals and target-territory brief are supplied.";
+  result.referencesToVerify = [
+    "Review the supplied artist biography, goals, repertoire and creative priorities before choosing comparable acts; these inputs are not present in this audit.",
+    "Shortlist active peers only after matching career stage, repertoire, target territory and current release activity using primary or official sources.",
+    "Compare documented release activity, official partner rosters and source-attributed audience metrics for the same reporting period; do not infer audience overlap from genre tags.",
+  ];
+  result.verificationMethod = "Once the artist profile and intended territory are supplied, define comparable-selection criteria around repertoire, creative direction, career stage and current release activity. Use dated primary sources for peer releases and official partner information, and platform-native analytics for audience comparisons. Record the source, territory, reporting period and method for each metric; do not use artist fame, biography or genre tags as a substitute for comparable evidence.";
+
+  const lifecycle = !releaseDateDetermined || identityUnresolved ? "UNDETERMINED" : releaseContext;
+  const preRelease = lifecycle === "PRE_RELEASE"
+    ? "Before the confirmed release date, assemble the artist-approved biography, release proposition, rights-cleared artwork and short-form assets. Verify metadata, credits, delivery requirements and editorial-pitch eligibility through current official platform tools; assign an owner and deadline to each open item."
+    : lifecycle === "POST_RELEASE"
+      ? "The confirmed release window has passed, so do not frame this recording as an upcoming new release. Use this stage to confirm approved assets, update eligible platform information and define a post-release discovery objective from the artist's supplied goals; no historical milestone or catalogue-reactivation campaign is assumed."
+      : "Release timing is not established. Do not schedule a pre-release campaign or submit an upcoming-release pitch until recording identity, release edition, date, rights and delivery status are confirmed. Use this stage to resolve those items and assemble the artist-approved story and cleared asset requirements.";
+  const releaseWindow = lifecycle === "PRE_RELEASE"
+    ? "For the confirmed release window, prepare an artist-approved editorial pitch using source-verified identity, genre, release date and a concise story supplied by the artist. Check current platform eligibility and lead times before submission; no playlist acceptance, placement or audience response is implied."
+    : lifecycle === "POST_RELEASE"
+      ? "The original release window has passed. Do not present this as a new-release pitch; use official platform tools only for eligible metadata updates, approved versions or other objectives confirmed by the artist and rights holders."
+      : "Do not represent the recording as a new release or eligible for an upcoming editorial window until its release date, edition, rights and delivery status are confirmed. Prepare the pitch framework only; hold submission until the source record supports it.";
+  const postRelease = "After the release lifecycle is confirmed, build a follow-through plan around approved artist-owned content and source-attributed platform analytics. Track discovery, engagement and conversion only when official dashboards provide the metric, reporting period and method; otherwise record the measurement as unavailable and do not invent targets or outcomes.";
+  const promotion = result.promotionPlan && typeof result.promotionPlan === "object" ? result.promotionPlan : {};
+  result.promotionPlan = {
+    ...promotion,
+    preRelease,
+    releaseWindow,
+    postRelease,
+    contentIdeas: [
+      "Prepare an artist-approved biography and press-kit profile from supplied credits, goals and repertoire.",
+      "Develop a rights-cleared visual identity, artwork treatment and short-form asset package for the confirmed release.",
+      "Create a human-reviewed performance or production excerpt with contributor permissions and usage rights confirmed.",
+      "Prepare a behind-the-song or creative-process feature using artist-supplied facts and approved interview material.",
+    ],
+    pitchingAngles: [
+      "Lead with the source-confirmed recording identity and provider-returned genre; state unresolved fields plainly.",
+      "Describe the artist's creative proposition using supplied biography, repertoire and goals rather than assumed history.",
+      "Explain the release objective and target territory only when supported by the artist brief and current research.",
+    ],
+    playlistCategories: primaryLane ? [
+      primaryLane + " discovery and emerging artist playlists",
+      primaryLane + " and adjacent lane discovery selections",
+      "Independent " + primaryLane + " new release programming",
+    ] : [
+      "Independent artist discovery playlists",
+      "Genre-led new music selections",
+      "Emerging artist editorial discovery",
+    ],
+    industryPractice: "General industry practice: align platform pitches with the confirmed release lifecycle, source-verified metadata, rights-cleared assets and an artist-approved story. Submit only through current official platform tools and track responses from source-attributed dashboards; no placement is implied.",
+  };
+
+  const labelFit = result.labelPartnerFit && typeof result.labelPartnerFit === "object" ? result.labelPartnerFit : {};
+  result.labelPartnerFit = {
+    ...labelFit,
+    partnerProfile: "Assess independent distribution, label services, publishing administration, sync licensing and management as separate partner categories. The right fit depends on supplied career goals, catalogue depth, team capacity, rights control, territory needs and resources; this audit does not establish partner interest or recommend signing.",
+    criteriaToDemonstrate: [
+      "A clear artist proposition supported by an approved biography, repertoire and creative priorities.",
+      "Documented master and composition rights, contributor credits, splits and clearance status.",
+      "A coherent creative direction demonstrated across approved recordings and authorized visual or live assets.",
+      "A realistic release plan with accountable owners, resources, target territory and delivery requirements.",
+    ],
+    diligenceBeforeContact: "Before contact, verify the partner's current roster, submission route, service scope, rights requested, term, territory, exclusivity, recoupment and reporting terms from official materials. Confirm master and composition ownership separately, check contributor agreements and clearances, and obtain qualified legal review where terms affect rights. No partner interest is implied.",
+    industryPractice: "General industry practice: compare partner categories by rights scope, term, territory, distribution capability, reporting transparency, recoupment, creative control and service fit. Verify all terms from official materials and assess them against the artist's stated objectives; this guidance does not imply interest from any label, distributor, publisher or manager.",
+  };
+
+  result.executionPlan = {
+    ...(result.executionPlan ?? {}),
+    days30: "Confirm recording identity and release context; assemble the artist brief with biography, goals, repertoire, creative priorities, team and target territory. Verify rights, credits and delivery, prepare an approved press-kit outline, and assign an owner and evidence source to each open item.",
+    days60: "Develop artist positioning from the supplied story and repertoire; create a visual direction, artwork, press assets and short-form concepts with permissions. Build platform-specific pitch narratives and proposed playlist archetypes, then define a measurement plan with source, reporting period, baseline and responsible owner.",
+    days90: "Execute only the approved rollout for the confirmed release lifecycle. Submit pitches through current official tools, distribute cleared assets and document responses; review verified platform analytics for the stated period, record unavailable measures honestly and agree the next development actions with the artist and team.",
+  };
+  return result as T;
 }
 
 export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
@@ -484,6 +743,8 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   const suppressBrightTimbre = typeof measuredCentroid === "number" && Number.isFinite(measuredCentroid) && measuredCentroid <= 2_000;
   result = stripUnsupportedTechnicalClaims(result, suppressLoudnessOptimisation, suppressBrightTimbre, typeof sonicDna?.dynamicRangeDb === "number" ? sonicDna.dynamicRangeDb : undefined) as T;
   result = stripMismatchedMeasuredNumericClaims(result, sonicDna) as T;
+  result = sanitizeUnsupportedIdentityConflictClaims(result, evidence);
+  result = sanitizeMeasurementQualityNarrative(result);
   result = sanitizeUnreconciledIdentityClaims(result, evidence);
   // Catalogue identity and provider reconciliation are metadata diligence,
   // not artistic or recording-performance strengths. Keep those facts in the
@@ -636,8 +897,21 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
   }
   if (hasProviderGenre && result.aAndRPositioning && genre && typeof genre.primaryGenre === "string" && genre.primaryGenre.trim() && genre.abstained !== true) {
     const primaryLane = findGenre(genre.primaryGenre)?.label ?? "Unconfirmed — no taxonomy-backed genre label";
+    const candidates = Array.isArray(genre.genres) ? genre.genres : [];
+    const primaryCandidate = candidates.find((value) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        && String((value as Record<string, unknown>).label ?? "") === genre.primaryGenre,
+    ) as Record<string, unknown> | undefined;
+    const providerNames = Array.isArray(primaryCandidate?.sources)
+      ? primaryCandidate.sources.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+      : genreProvider ? [genreProvider] : [];
     result.aAndRPositioning.primaryLane = primaryLane;
-    result.aAndRPositioning.adjacentLanes = adjacentGenresFor(primaryLane);
+    result.aAndRPositioning.adjacentLanes = providerNames.length ? adjacentGenresFor(primaryLane) : [];
+    result.aAndRPositioning.rationale = providerNames.length >= 2
+      ? "The primary catalogue lane is RECONCILED across two or more independent provider tags (" + providerNames.join(", ") + "). This supports a source-backed catalogue descriptor, not an artist market position or proof of audience demand. Adjacent lanes are taxonomy-based research hypotheses for repertoire and listening comparisons only; they do not establish listener segments, demand or commercial potential."
+      : providerNames.length === 1
+        ? "The primary catalogue lane is RECOGNIZED from a single provider (" + providerNames[0] + "). That source tag is a preliminary catalogue descriptor, not independent consensus, an audio-only genre finding or a confirmed audience position. Adjacent lanes are taxonomy-based research hypotheses for repertoire and listening comparisons only; they do not establish listener segments, demand or commercial potential."
+        : "The primary genre label is present in the classification payload, but no provider attribution is available to support it. Treat it as an unconfirmed catalogue hypothesis, not an established lane or audience position. Resolve its source before using it in A&R positioning or platform pitches.";
   } else if (hasSourceReturnedGenre && result.aAndRPositioning) {
     const primaryLane = findGenre(sourceGenre)?.label ?? sourceGenre;
     result.aAndRPositioning.primaryLane = primaryLane;
@@ -645,7 +919,7 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
       ? result.aAndRPositioning.adjacentLanes.filter((value: unknown): value is string => typeof value === "string" && value.trim().length > 0)
       : [];
     result.aAndRPositioning.adjacentLanes = suppliedAdjacent.length ? suppliedAdjacent : adjacentGenresFor(primaryLane);
-    result.aAndRPositioning.rationale = "Primary lane is a source-returned genre tag from " + genreProvider + "; it is not a confirmed audience position. Adjacent lanes are proposed creative, repertoire and listening-research hypotheses only, not evidence of audience demand or commercial performance.";
+    result.aAndRPositioning.rationale = "The primary catalogue lane is RECOGNIZED from a single provider (" + genreProvider + "). This is a source-returned genre tag, not independent consensus, an audio-only genre finding or a confirmed audience position. Adjacent lanes are proposed creative and repertoire research hypotheses only, not evidence of listener segments, audience demand or commercial performance.";
   }
   if (!reliableTempo && Array.isArray(mutable.risks)) {
     mutable.risks = mutable.risks.filter((risk: unknown) => typeof risk !== "string" || !/tempo and groove consistency require review|tempo confidence.*(?:low|below)|tempo estimate.*(?:unreliable|uncertain)/i.test(risk));
@@ -851,5 +1125,6 @@ export function sanitizeAssessmentForEvidence<T extends Record<string, any>>(
     return value;
   };
   result=normalizeLegacyTempoKeyCopy(result) as T;
+  result = applyContextBoundAandRFallback(result, evidence);
   return result;
 }

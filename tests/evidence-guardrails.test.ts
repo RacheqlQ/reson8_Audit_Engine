@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isReliableKey, isReliableTempo, hasMultipleTuningWindows, sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
+import { isReliableKey, isReliableTempo, hasMultipleTuningWindows, isReportableSwotItem, sanitizeAssessmentForEvidence } from "../src/reports/evidence-guardrails.js";
 import { buildTempoDiagnosticLines } from "../src/reports/v2/render.js";
 
 const baseAssessment = {
@@ -257,6 +257,159 @@ describe("Phillo evidence guardrails", () => {
     const { promotionPlan: _proposedPlaylistResearch, ...freeformClaims } = result;
     expect(JSON.stringify(freeformClaims)).not.toMatch(/Afrobeats|Afro Soul/i);
     expect(result.aAndRPositioning.primaryLane).toContain("Unconfirmed");
+  });
+
+  it("removes unsupported ISRC-conflict claims and catalogue-popularity claims from A&R prose", () => {
+    const assessment = {
+      ...baseAssessment,
+      executiveSummary: "Catalog popularity is high (0.881), indicating strong historical interest. The title conflicts across source records. The ISRC field shows a reconciliation conflict.",
+      creativeIdentity: "RMS level median -18.5 dBFS suggests a well-balanced mix suitable for professional mastering.",
+      productionArrangementGuidance: "Review the low spectral centroid and rolloff metrics to ensure the low-mid frequencies do not mask higher register instrumentation.",
+      industryPractice: "Mid-range tracks with -14.9 LUFS integrated loudness typically receive a final mastering target of -12 LUFS. Maintaining a spectral centroid below 2 kHz helps avoid harshness on consumer earbuds.",
+      promotionPlan: {
+        ...baseAssessment.promotionPlan,
+        industryPractice: "Use -14 LUFS as the standard mastering target and increase the limiter to meet platform loudness expectations.",
+      },
+      strengths: [
+        "Catalog popularity is high (0.881), indicating strong historical interest.",
+        "RMS level median -18.5 dBFS suggests a well-balanced mix suitable for professional mastering.",
+        "The arrangement develops through clearly differentiated sections supported by measured audio evidence.",
+      ],
+      risks: [
+        "The ISRC field shows a reconciliation conflict and raises rights attribution concerns.",
+        "No commercial telemetry is available to establish demand.",
+        "Release date differs across the source records and requires release-context review.",
+      ],
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, {
+      provenance: "uploaded_audio_master",
+      rmsLevelDbfs: -18.5,
+      rmsEnergy: 0.12,
+      dynamicRangeDb: 8.5,
+      loudnessLufs: -14.9,
+      spectralCentroidHz: 4159,
+    }, {
+      reconciliation: {
+        conflicts: [{ field: "title", values: ["Human Nature", "Speechless"] }],
+        releaseContextDifferences: [{ field: "releaseDate", values: ["1982-11-30", "2001-06-21"] }],
+      },
+    });
+    const narrative = JSON.stringify({
+      executiveSummary: result.executiveSummary,
+      creativeIdentity: result.creativeIdentity,
+      strengths: result.strengths,
+      risks: result.risks,
+    });
+    expect(narrative).not.toContain("Catalog popularity");
+    expect(narrative).not.toContain("historical interest");
+    expect(narrative).not.toContain("ISRC field shows a reconciliation conflict");
+    expect(narrative).not.toContain("Human Nature");
+    expect(narrative).not.toContain("Speechless");
+    expect(narrative).toContain("unresolved source differences in its recording title");
+    expect(narrative).toContain("Release date differs across the source records");
+    expect(narrative).not.toContain("well-balanced mix suitable for professional mastering");
+    expect(result.productionArrangementGuidance).not.toContain("mask higher register instrumentation");
+    expect(result.productionArrangementGuidance).toContain("Signal measurements are descriptive characteristics");
+    expect(result.industryPractice).not.toContain("-12 LUFS");
+    expect(result.industryPractice).not.toContain("below 2 kHz");
+    expect(result.industryPractice).toContain("destination-specific release specification");
+    expect(result.promotionPlan.industryPractice).not.toContain("-14 LUFS");
+    expect(result.promotionPlan.industryPractice).toContain("destination-specific release specification");
+    expect(isReportableSwotItem("No commercial telemetry is available to establish demand.")).toBe(false);
+    expect(isReportableSwotItem("The arrangement develops through clearly differentiated sections supported by measured audio evidence.")).toBe(true);
+  });
+
+  it("labels a single-provider genre as recognized and independent agreement as reconciled", () => {
+    const singleProvider = sanitizeAssessmentForEvidence(baseAssessment, {
+      genreClassification: {
+        primaryGenre: "Pop", abstained: false,
+        genres: [{ label: "Pop", sources: ["apple_music"] }],
+        evidence: { providerCount: 1 },
+      },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [{ provider: "apple_music", evidenceClass: "RECOGNIZED", status: "recognized" }],
+    });
+    expect(singleProvider.aAndRPositioning.primaryLane).toBe("Pop");
+    expect(singleProvider.aAndRPositioning.rationale).toContain("RECOGNIZED from a single provider");
+    expect(singleProvider.aAndRPositioning.rationale).not.toContain("RECONCILED");
+
+    const independentAgreement = sanitizeAssessmentForEvidence(baseAssessment, {
+      genreClassification: {
+        primaryGenre: "Pop", abstained: false,
+        genres: [{ label: "Pop", sources: ["apple_music", "tidal"] }],
+        evidence: { providerCount: 2 },
+      },
+    }, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [
+        { provider: "apple_music", evidenceClass: "RECOGNIZED", status: "recognized" },
+        { provider: "tidal", evidenceClass: "RECOGNIZED", status: "recognized" },
+      ],
+    });
+    expect(independentAgreement.aAndRPositioning.rationale).toContain("RECONCILED across two or more independent provider tags");
+  });
+
+  it("replaces unsupported legacy and estate assumptions with actionable artist-development work", () => {
+    const assessment = {
+      ...baseAssessment,
+      releaseStrategy: { recommendation: "Reactivate the iconic legacy catalogue with an anniversary campaign.", priorities: ["Contact the estate about a reissue.", "Prepare archival visuals.", "Pitch legacy playlists."] },
+      laneHypothesis: "The artist's historic influence defines a contemporary pop crossover lane.",
+      referencesToVerify: ["Use historical chart history to select famous comparables for this estate."],
+      verificationMethod: "Compare the artist's posthumous catalogue performance with legacy peers and their historic audience data.",
+      promotionPlan: {
+        ...baseAssessment.promotionPlan,
+        preRelease: "Prepare an anniversary campaign for the legacy catalogue.",
+        releaseWindow: "Use the reissue window to pitch the estate's archival assets.",
+        postRelease: "Reactivate the catalogue through historic milestones and legacy fan engagement.",
+        contentIdeas: ["Create archival estate content.", "Publish an anniversary retrospective.", "Prepare a legacy documentary feature.", "Share historical chart milestones."],
+        pitchingAngles: ["Lead with the artist's iconic legacy.", "Highlight posthumous catalogue demand.", "Promote the anniversary reissue."],
+        playlistCategories: ["Classic legacy pop hits", "Historic artist spotlights", "Anniversary catalogue features"],
+      },
+      labelPartnerFit: {
+        ...baseAssessment.labelPartnerFit,
+        partnerProfile: "The artist is an established legacy act with an estate and a globally recognized catalogue.",
+        diligenceBeforeContact: "Contact the estate and verify the historical publishing and catalogue ownership before reissue negotiations.",
+      },
+      executionPlan: {
+        days30: "Coordinate with the estate to prepare the anniversary reissue and historical rights review.",
+        days60: "Build the posthumous catalogue activation and legacy visual campaign.",
+        days90: "Execute the anniversary campaign and measure historic audience reactivation.",
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {
+      genre: "Pop",
+      fieldProvenance: { genre: "apple_music" },
+      sources: [{ provider: "apple_music", evidenceClass: "RECOGNIZED" }],
+      externalResearch: { items: [{ sourceName: "Wikipedia", sourceQuality: "secondary", sourceUrl: "https://en.wikipedia.org/wiki/Example_Artist" }] },
+      releaseDateStatus: "NOT_DETERMINED",
+      releaseContext: "NOT_DETERMINED",
+      reconciliation: { conflicts: [{ field: "title" }], releaseContextDifferences: [] },
+    });
+
+    expect(result.labelPartnerFit.partnerProfile).not.toMatch(/estate|legacy act|globally recognized/i);
+    expect(result.executionPlan.days60).not.toMatch(/posthumous|legacy visual/i);
+    expect(result.promotionPlan.pitchingAngles.join(" ")).not.toMatch(/iconic legacy|posthumous|anniversary reissue/i);
+    expect(result.promotionPlan.releaseWindow).toContain("Do not represent the recording as a new release");
+    expect(result.promotionPlan.playlistCategories[0]).toContain("Pop discovery");
+    expect(result.referencesToVerify[0]).toContain("artist biography");
+    expect(result.releaseStrategy.recommendation).toContain("supplied artist-development brief");
+  });
+
+  it("retains tailored A&R context when the artist-development brief is explicitly supplied", () => {
+    const assessment = {
+      ...baseAssessment,
+      labelPartnerFit: {
+        ...baseAssessment.labelPartnerFit,
+        partnerProfile: "This emerging independent artist is seeking a distribution partner with flexible services and transparent reporting.",
+      },
+    };
+    const result = sanitizeAssessmentForEvidence(assessment, null, {
+      artistDevelopmentContext: { careerStage: "emerging", goals: ["independent distribution"] },
+    });
+    expect(result.labelPartnerFit.partnerProfile).toContain("emerging independent artist");
   });
 
   it("forces marketability to undetermined without verified source-attributed commercial metrics", () => {

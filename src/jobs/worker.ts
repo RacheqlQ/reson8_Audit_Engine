@@ -147,13 +147,11 @@ export async function processNextQueuedAudit(signal?: AbortSignal): Promise<{ jo
     },
     saveRecognition: async (jobId, _claimToken, recognition, signal) => store.saveRecognition(jobId, _claimToken, recognition, signal),
     saveSonicDna: async (jobId, _claimToken, dna, signal) => store.saveSonicDna(jobId, _claimToken, dna, signal),
-    saveEvidence: async (jobId, _claimToken, recognition, reconciliation, metadata, signal, metadataSources) =>
-      store.saveEvidence(jobId, _claimToken, recognition, reconciliation, metadata, signal, metadataSources),
+    saveEvidence: async (jobId, _claimToken, recognition, reconciliation, metadata, signal, metadataSources, isrcLookup) =>
+      store.saveEvidence(jobId, _claimToken, recognition, reconciliation, metadata, signal, metadataSources, isrcLookup),
     saveCatalogMetadata: async (jobId, _claimToken, metadata, signal) => store.saveCatalogMetadata(jobId, _claimToken, metadata, signal),
     saveCatalogFailure: async (jobId, _claimToken, link, error, signal) =>
       store.saveCatalogFailure(jobId, _claimToken, link, error, signal),
-    saveIsrcLookupOutcome: async (jobId, _claimToken, isrc, outcome, signal) =>
-      store.saveIsrcLookupOutcome(jobId, _claimToken, isrc, outcome, signal),
     decode: async (bytes, _mimeType, signal) => decoder.decode(bytes, signal),
     generateAssessment: async (input, signal) => {
       // Load advisory calibration only once the claimed job has entered its

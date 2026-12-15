@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
 
-const OWNER_ID = "11111111-1111-1111-1111-111111111111";
+const OWNER_ID = "11111111-1111-4111-8111-111111111111";
 
 function validWavFixture(): Buffer {
   const buffer = Buffer.alloc(46);
@@ -144,8 +144,54 @@ describe("POST /v1/audits", () => {
       headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav" },
     });
     expect(response.statusCode).toBe(201);
-    expect(response.json()).toMatchObject({ jobId: "job-123", status: "queued" });
+    expect(response.json()).toMatchObject({ jobId: "job-123", status: "queued", accountOwned: false });
     await app.close();
+  });
+
+  it("attaches authenticated master and DSP submissions to the same account owner", async () => {
+    const originalFetch = globalThis.fetch;
+    vi.stubEnv("SUPABASE_URL", "https://gznwamoxuxzaayjaxvlo.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_public-example");
+    let masterOwnerId: string | null | undefined;
+    let catalogOwnerId: string | null | undefined;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: OWNER_ID, email: "artist@example.com" }), { status: 200 });
+      }
+      throw new Error("Unexpected request: " + String(input));
+    }) as typeof fetch;
+    const app = buildServer({
+      createJobDependencies: () => ({
+        ...deps(),
+        createJob: async (input: { ownerId?: string | null }) => { masterOwnerId = input.ownerId; return "job-123"; },
+        createCatalogJob: async (input: { ownerId?: string | null }) => { catalogOwnerId = input.ownerId; return "catalog-job-123"; },
+      }),
+    } as any);
+    try {
+      const headers = { authorization: "Bearer valid-account-session" };
+      const master = await app.inject({
+        method: "POST",
+        url: "/v1/audits",
+        payload: validWavFixture(),
+        headers: { ...headers, "content-type": "audio/wav", "x-audio-filename": "master.wav" },
+      });
+      const catalog = await app.inject({
+        method: "POST",
+        url: "/v1/audits/catalog",
+        headers,
+        payload: { url: "https://open.spotify.com/track/3AcgT1ZcF0e9YknCUD269u" },
+      });
+      expect(master.statusCode).toBe(201);
+      expect(master.json()).toMatchObject({ accountOwned: true });
+      expect(catalog.statusCode).toBe(201);
+      expect(catalog.json()).toMatchObject({ accountOwned: true });
+      expect(masterOwnerId).toBe(OWNER_ID);
+      expect(catalogOwnerId).toBe(OWNER_ID);
+    } finally {
+      await app.close();
+      globalThis.fetch = originalFetch;
+      vi.unstubAllEnvs();
+    }
   });
 
   it("rejects an empty WAV container before creating a job", async () => {
@@ -242,6 +288,7 @@ describe("POST /v1/audits", () => {
       jobId: "catalog-job-123",
       status: "queued",
       sourceType: "dsp_link",
+      accountOwned: false,
     });
   });
 });

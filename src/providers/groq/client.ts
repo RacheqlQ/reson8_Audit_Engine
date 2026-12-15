@@ -4,7 +4,7 @@ import { GROQ_TPM_EFFECTIVE_BUDGET, GEMINI_TPM_EFFECTIVE_BUDGET, sharedGroqToken
 import { markAssessmentProviderUnavailable } from "../provider-policy.js";
 import { buildMarketPracticeContext } from "../../strategy/market-practice-context.js";
 
-export const GROQ_PROMPT_VERSION = "audit-ar-v15-consented-listening-calibration-2026-12-15";
+export const GROQ_PROMPT_VERSION = "audit-ar-v16-evidence-bounded-artist-context-2026-12-15";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const EvidenceLabelSchema = z.object({
@@ -96,6 +96,23 @@ const AssessmentSchema = NarrativeSchema.extend(PositioningSchema.shape).extend(
   .extend({ generationProvenance: GenerationProvenanceSchema });
 export type ArAssessment = z.infer<typeof AssessmentSchema>;
 
+function removeDuplicateNarrativeItems(assessment: ArAssessment): ArAssessment {
+  const uniqueItems = (items: string[]) => {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      const key = item.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+  return {
+    ...assessment,
+    strengths: uniqueItems(assessment.strengths),
+    risks: uniqueItems(assessment.risks),
+  };
+}
+
 export interface ProviderAttemptDiagnostic {
   provider: "groq" | "gemini" | "ollama";
   model: string;
@@ -133,6 +150,12 @@ export interface GroqAssessmentClient { assess(input: GroqAssessmentInput, signa
 
 const SYSTEM_PROMPT = [
   "Evidence only; never invent streams, sales, revenue, playlists, curators, audience metrics, label interest, placements or facts.",
+  "Do not use pretrained memory to fill missing artist biography, career stage, cultural influence, release history, catalogue status, collaborators, rights or achievements. Artist-specific facts must appear in supplied artist context, dated externalResearch or attributable source records. If absent, label them unknown and turn them into research actions.",
+  "Wikipedia and other secondary biographies are background context only; they do not establish current career stage, estate status, rights ownership, partner availability, release edition or catalogue strategy. Require primary or official sources for those claims.",
+  "A catalog-popularity score or platform popularity field is not stream, sales, audience or demand evidence. Do not call it listener interest, commercial traction or proof of marketability; do not place it in strengths, risks or the executive summary.",
+  "Do not infer professional mastering, mix balance, bass quality, clarity, harshness or production quality from RMS, dBFS, crest factor, spectral centroid/flatness/rolloff or band-energy ratios. Report those measurements descriptively in technical sections only; subjective quality requires human listening and destination-specific technical review.",
+  "When title, artist, ISRC, album or release-date evidence conflicts, name only the fields actually listed in reconciliation conflicts or release-context differences. Never claim an ISRC conflict unless the ISRC field itself is conflicted. Do not select a song, album, era or release edition by pretrained memory.",
+  "Do not describe a release as legacy, archival, catalogue reactivation, anniversary, reissue or established-artist campaign unless supplied evidence explicitly establishes that context. If release context or identity is unresolved, keep campaign actions conditional and make identity resolution the first operational gate.",
   "Labels: OBSERVED=uploaded-master measurement; RECOGNIZED=one named provider; RECONCILED=2+ independent agreeing providers; INFERRED=groq_assessment; INDUSTRY PRACTICE=industry_practice, not a track fact. Name only providers with records.",
   "Preserve exact provider genres and scene tags; null primary genre=no confirmed lane. Tempo contributes at most 15% to genre scoring and never proves genre; BPM only when confirmed at confidence >=0.5.",
   "Tempo/key are CONFIRMED only via voting/window-consensus-stabilized results; otherwise provisional. Mood/energy are heuristics, not probabilities or demand. Vocals only when status=analyzed; otherwise infer no voice, lyrics or arrangement. Require explicit section boundaries.",
@@ -157,7 +180,7 @@ const A_AND_R_DEVELOPMENT_CONTEXT = [
   "Industry context: IFPI Global Music Report 2026 (A&R, creative development, marketing, distribution and rights roles) and Berklee music-business education. These are frameworks, not proof about the audited artist."
 ].join("\n");
 const A_AND_R_DEVELOPMENT_SUMMARY = "A&R DEVELOPMENT: assess repertoire and songwriting, artistic identity, live/performance capability, career stage, team and rights. Separate development potential from commercial/deal readiness; turn missing facts into human-review tasks, never invented claims.";
-const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT: use supplied artist goals, career stage, repertoire, resources, team, rights and delivery evidence. Build practical pre-release, release-window and post-release actions with assets, owners, dependencies and measurable review points. Separate operational readiness from market demand. Missing facts become proposed checks, never invented budgets, clearances, audience results or partner interest.";
+const RELEASE_DEVELOPMENT_CONTEXT = "RELEASE DEVELOPMENT: use supplied artist goals, career stage, repertoire, resources, team, rights and delivery evidence. Build practical pre-release, release-window and post-release actions with assets, owners, dependencies and measurable review points. Respect the determined release lifecycle; when the date or identity is unresolved, do not assume a future launch, legacy catalogue, reissue or archival campaign. Separate operational readiness from market demand. Missing facts become proposed checks, never invented budgets, clearances, audience results or partner interest.";
 function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefined): boolean {
   if (!evidence) return false;
   const context = evidence.artistDevelopmentContext;
@@ -171,7 +194,7 @@ function hasArtistDevelopmentContext(evidence: Record<string, unknown> | undefin
     });
 }
 const NARRATIVE_SYSTEM_PROMPT = SYSTEM_PROMPT + " Return up to 10 distinct evidence-grounded strengths and up to 10 distinct evidence-grounded risks. Include only findings directly supported by the supplied recording analysis, artist context or cited records; return fewer when evidence supports fewer, and return an empty list when none are supportable. Never pad, speculate, convert missing telemetry into a risk, or repeat the same observation in different wording. Each finding must be specific, independently useful and traceable to its evidence. Keep executiveSummary to 45–60 words and creativeIdentity to 35–50 words. Use one concise sentence per strength and risk; omit preambles, repetition and commentary outside the requested JSON fields.";
-const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features or reconciliation conflicts to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence where supplied. commercialRead.marketability must remain undetermined without verified commercial telemetry. aAndRPositioning.rationale and commercialRead.rationale must each contain at least 40 words. Name evidence gaps plainly; never pad or infer demand.";
+const POSITIONING_INSTRUCTIONS = "Treat aAndRPositioning as a proposed creative/catalogue lane descriptor only, not an artist market position. Do not use audio measurements, signal features, metadata reconciliation or assumed artist history to determine positioning. Use artist story, repertoire, goals, career stage, cultural/scene context, comparable research and artist-owned audience evidence only when supplied in this audit or attributable externalResearch. Never use pretrained knowledge to assert an artist's legacy, influence, audience, genre history or market position. Without supplied artist context, keep the rationale provisional and turn missing context into research questions. commercialRead.marketability must remain undetermined without verified commercial telemetry. aAndRPositioning.rationale and commercialRead.rationale must each contain at least 40 words. Name evidence gaps plainly; never pad or infer demand.";
 
 const PRODUCTION_SYSTEM_PROMPT = NARRATIVE_SYSTEM_PROMPT + " RMS/dBFS are descriptive, not mastering readiness; loudness changes require a measured fault and destination target.";
 const EVIDENCE_SCORE_SYSTEM_PROMPT = [
@@ -1944,8 +1967,8 @@ export class GroqClient implements GroqAssessmentClient {
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"release","Write a grounded release recommendation and priorities. Distinguish release operations from artist development and market strategy.\n" + RELEASE_DEVELOPMENT_CONTEXT + "\n" + buildMarketPracticeContext("release"),ReleaseSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"evidence-score","Score only evidence-derivable dimensions; preserve evidence meaning. Repair only named fields.",EvidenceScoreSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"production","Give actionable production and arrangement guidance. Separate lane-general craft as INDUSTRY PRACTICE.",ProductionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from artist identity, repertoire, goals, cultural context and market research. Identify the criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
-      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Build a positioning-led campaign plan from artist story, intended audience, territory evidence, objectives and confirmed resources. Provide platform-specific actions, pitch narrative, content pillars and measurement. Do not derive audience or positioning from audio or metadata. Each playlist category must be a descriptive phrase of at least three words. Include INDUSTRY PRACTICE separately.\\n" + buildMarketPracticeContext("promotion"),PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"comparables","Build a competitive research brief from supplied artist identity, repertoire, goals, cultural context and dated market research. Never use pretrained memory to assert biography, cultural influence, legacy status or artist-specific comparable claims. Identify criteria for selecting genuine comparables and whitespace; do not invent named artists, audience overlap or market performance. If the recording identity is disputed, make comparables conditional on resolving the correct recording.\\n" + buildMarketPracticeContext("comparables"),ComparableSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
+      ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"promotion","Build a positioning-led campaign plan from supplied artist story, intended audience, territory evidence, objectives and confirmed resources. Do not invent historical milestones, anniversaries, archival assets, catalogue reactivation or legacy positioning. Respect the determined release lifecycle; if identity or release date is unresolved, make external pitching and launch timing conditional on reconciliation. Provide platform-specific actions, pitch narrative, content pillars and measurement. Do not derive audience or positioning from audio, catalogue popularity or metadata alone. Each playlist category must be a descriptive phrase of at least three words. Include INDUSTRY PRACTICE separately.\\n" + buildMarketPracticeContext("promotion"),PromotionSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"label-fit","Assess artist-development needs and category-level partner fit from career stage, goals, repertoire, team, rights and audience evidence; separate development potential from deal readiness. No claims of label interest. Include INDUSTRY PRACTICE separately.\n" + aAndRContext + "\n" + buildMarketPracticeContext("label-fit"),LabelFitSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName),
       ()=>requestGroup(this.fetchImpl,this.apiKey,this.model,promptInput,"timeline","Build actionable 30/60/90-day artist-development and positioning-led campaign steps. Tie actions to objectives, audience, channel, asset, owner/dependency and a measurable outcome. Do not invent dates, budgets, targets or performance.\n" + aAndRContext + "\n" + buildMarketPracticeContext("timeline"),TimelineSchema,this.sleepImpl,signal,this.requestTimeoutMs,this.endpoint,this.providerName)
     ];
@@ -1999,7 +2022,7 @@ export class GroqClient implements GroqAssessmentClient {
     // schema: validate the sanitized result and restore only the specific
     // fields the sanitizer broke from the already-validated pre-sanitized
     // object. Report-layer rendering keeps the unchanged sanitizer semantics.
-    const validated = combined.data;
+    const validated = removeDuplicateNarrativeItems(combined.data);
     const sanitized = sanitizeAssessmentForEvidence(validated, dna as Record<string, unknown> | null, input.evidence);
     const afterSanitize = AssessmentSchema.safeParse(sanitized);
     if (afterSanitize.success) return afterSanitize.data;

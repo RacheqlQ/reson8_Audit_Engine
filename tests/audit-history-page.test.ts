@@ -136,6 +136,27 @@ describe("separate audit history page", () => {
     expect(auth).toContain('window.location.assign("/")');
   });
 
+  it("makes cross-device sync explicit before anonymous submission and offers a recovery path", async () => {
+    const [intake, app, server, history] = await Promise.all([
+      readFile(new URL("../public/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../public/app.js", import.meta.url), "utf8"),
+      readFile(new URL("../src/server.ts", import.meta.url), "utf8"),
+      readFile(new URL("../public/audit-history.html", import.meta.url), "utf8"),
+    ]);
+    expect(intake).toContain('id="accountSyncChoice"');
+    expect(intake).toContain('id="continuePrivateAudit"');
+    expect(intake).toContain("Sign in before submitting to sync Audit History across devices");
+    expect(app).toContain("!accountToken&&!anonymousAuditConfirmed");
+    expect(app).toContain("payload.accountOwned");
+    expect(intake).toContain("Anonymous audits stay on this browser until claimed");
+    expect(server).toContain("accountOwned: Boolean(ownerId)");
+    expect(history).toContain('href="/login#claimAuditForm"');
+    expect(history).toContain("const accountOwned = d.accountOwned === true");
+    expect(history).toContain("accountOwned: e.accountOwned === true");
+    expect(history).toContain("accountOwned,");
+    expect(history).toContain("sourceType: d.sourceType || null");
+  });
+
   it("does not report History unlocked until account history sync succeeds and exposes every record", async () => {
     const [history, store] = await Promise.all([
       readFile(new URL("../public/audit-history.js", import.meta.url), "utf8"),

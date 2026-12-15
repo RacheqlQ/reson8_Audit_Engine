@@ -122,7 +122,15 @@
             </button>
             <p id="actionMessage">Upload a master, add a DSP link, or provide both for one merged audit.</p>
           </div>
-          <p class="capability-warning">Access is anonymous. A private, job-specific key is issued once after submission. Keep it private; anyone with the key can access this audit.</p>
+          <div class="panel account-sync-choice hidden" id="accountSyncChoice" role="status" aria-live="polite">
+            <p class="kicker">CROSS-DEVICE HISTORY</p>
+            <p>You are not signed in. Sign in before submitting to sync this audit to your account history on mobile and desktop. Or continue as a private audit; it will stay browser-local until you claim it with its private key.</p>
+            <div class="action-row">
+              <a class="ghost-btn" href="/login" target="_blank" rel="noopener">Sign in to sync</a>
+              <button class="ghost-btn" id="continuePrivateAudit" type="button">Continue privately</button>
+            </div>
+          </div>
+          <p class="capability-warning">Sign in before submitting to sync Audit History across devices. Anonymous audits stay on this browser until claimed. If you continue privately, copy the one-time key and use <a href="/login#claimAuditForm" target="_blank" rel="noopener">Link an existing audit</a> on another device with the audit ID and key. The key is never stored by Reson8 and cannot be recovered after this page is closed.</p>
 
           <div class="result-panel hidden" id="resultPanel" aria-live="polite">
             <div class="result-label" id="resultName">AUDIT ACCEPTED</div>
@@ -224,7 +232,7 @@
     </main>
     <button class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
   </div>
-  <script src="/app.js?v=20261215-learning-1" type="module"></script>
+  <script src="/app.js?v=20261215-account-sync-1" type="module"></script>
   <script src="/wave-mesh.js?v=20261209-1" defer></script>
   <script src="/ui-effects.js?v=20261205-1" type="module" defer></script>
 </body>

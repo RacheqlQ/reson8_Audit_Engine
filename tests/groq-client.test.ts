@@ -206,6 +206,41 @@ describe("GroqClient section groups",()=>{
   expect(narrativePayloads[0].correction).toBeNull();
   expect(result.strengths).toHaveLength(2);
  });
+ it("removes repeated A&R strengths and risks before they reach the report",async()=>{
+  const repeated = long("The recording has a clearly documented musical identity supported by the supplied source evidence.");
+  const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
+   const body=JSON.parse(String(init?.body));
+   const payload=JSON.parse(body.messages[1].content);
+   const response=p(payload.sectionGroup);
+   if(payload.sectionGroup==="narrative"){
+    response.strengths=[repeated,repeated.toUpperCase().replaceAll(".", "!!!"),long("The arrangement develops through clearly differentiated sections supported by the measured audio evidence.")];
+    response.risks=[long("Release rights still require confirmation from the appropriate rights holders."),long("release rights still require confirmation from the appropriate rights holders!!!")];
+   }
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(response)}}]}),{status:200});
+  });
+  const result=await new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{})
+   .assess({evidence:{artist:"Duplicate Fixture"},sonicDna:null});
+  expect(result.strengths).toHaveLength(2);
+  expect(result.risks).toHaveLength(1);
+ });
+
+ it("keeps A&R group prompts bounded to supplied artist facts and verified release context",async()=>{
+  const prompts = new Map<string,string>();
+  const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{
+   const body=JSON.parse(String(init?.body));
+   const payload=JSON.parse(body.messages[1].content);
+   prompts.set(String(payload.sectionGroup),String(body.messages[0].content));
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(p(payload.sectionGroup))}}]}),{status:200});
+  });
+  await new GeminiClient("test-gemini-key","test-model",mock as typeof fetch,async()=>{})
+   .assess({evidence:{artist:"Prompt Boundary Fixture"},sonicDna:null});
+  expect(prompts.get("narrative")).toContain("Do not use pretrained memory");
+  expect(prompts.get("narrative")).toContain("catalog-popularity score");
+  expect(prompts.get("positioning")).toContain("Never use pretrained knowledge");
+  expect(prompts.get("comparables")).toContain("If the recording identity is disputed");
+  expect(prompts.get("promotion")).toContain("Do not invent historical milestones");
+ });
+
  it("accepts empty SWOT arrays when no findings are supported",async()=>{
   let narrativeSystem="";
   const mock=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{

@@ -4,7 +4,7 @@ import type { CreateAuditJobDependencies } from "../jobs/create-audit-job.js";
 import type { AuditFailureCode, AuditJobRecord } from "../jobs/process-audit-job.js";
 import type { AuditRecognition } from "../providers/audd/normalize.js";
 import { type CatalogMetadata } from "../providers/dsp/catalog.js";
-import type { IsrcProviderOutcome } from "../providers/dsp/isrc-catalog.js";
+import type { IsrcCatalogLookup } from "../providers/dsp/isrc-catalog.js";
 import { normalizeDspTrackLinks } from "../providers/dsp/intake.js";
 import { getAuditProgress, getAuditProgressStep, type AuditProgressSnapshot } from "../jobs/audit-progress.js";
 import type { MetadataReconciliation } from "../metadata/ReconciliationEngine.js";
@@ -61,7 +61,7 @@ export interface SupabaseAuditStore {
   saveListeningReview(jobId: string, review: unknown): Promise<{ revision: number; sampleVersion: number; fullVersion: number }>;
   loadListeningCalibrationProfile?(): Promise<ListeningCalibrationProfile>;
   saveRecognition(jobId: string, claimToken: string, recognition: AuditRecognition, signal?: AbortSignal): Promise<void>;
-  saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[]): Promise<void>;
+  saveEvidence(jobId: string, claimToken: string, recognition: AuditRecognition, reconciliation: MetadataReconciliation, metadata?: CatalogMetadata, signal?: AbortSignal, metadataSources?: readonly CatalogMetadata[], isrcLookup?: IsrcCatalogLookup | null): Promise<void>;
   saveCatalogMetadata(jobId: string, claimToken: string, metadata: CatalogMetadata, signal?: AbortSignal): Promise<void>;
   saveCatalogFailure(
     jobId: string,
@@ -70,7 +70,6 @@ export interface SupabaseAuditStore {
     error: string,
     signal?: AbortSignal,
   ): Promise<void>;
-  saveIsrcLookupOutcome(jobId: string, claimToken: string, isrc: string, outcome: IsrcProviderOutcome, signal?: AbortSignal): Promise<void>;
   saveSonicDna(jobId: string, claimToken: string, dna: SonicDnaFeatures, signal?: AbortSignal): Promise<void>;
   saveAssessment(jobId: string, claimToken: string, assessment: ArAssessment, signal?: AbortSignal): Promise<void>;
   loadAssessmentSectionGroup(jobId: string, group: string, provider: "groq" | "gemini" | "ollama", model: string): Promise<unknown | null>;
@@ -542,30 +541,6 @@ export function createSupabaseAuditStore(
         },
       }, signal);
     },
-    async saveIsrcLookupOutcome(jobId, claimToken, isrc, outcome, signal) {
-      const canonicalUrl = outcome.provider === "musicbrainz"
-        ? `https://musicbrainz.org/ws/2/isrc/${encodeURIComponent(isrc)}`
-        : `https://api.spotify.com/v1/search?q=isrc%3A${encodeURIComponent(isrc)}&type=track`;
-      const status = outcome.status === "not_configured" ? "unavailable" : outcome.status;
-      await fencedStep(jobId, claimToken, "catalog_metadata", {
-        platform: outcome.provider,
-        catalogId: isrc,
-        raw: { lookupType: "isrc", providerStatus: outcome.status, reason: outcome.reason },
-        evidenceStatus: status,
-        eventPayload: {
-          platform: outcome.provider,
-          catalogId: isrc,
-          canonicalUrl,
-          sourceUrl: canonicalUrl,
-          lookupType: "isrc",
-          isrc,
-          status,
-          reason: outcome.reason.slice(0, 240),
-          error: outcome.status === "unavailable" || outcome.status === "not_configured" ? outcome.reason.slice(0, 240) : null,
-          evidenceClass: outcome.status === "recognized" ? "RECOGNIZED" : outcome.status === "partial" ? "PARTIAL" : null,
-        },
-      }, signal);
-    },
     async saveRecognition(jobId, claimToken, recognition, signal) {
       await fencedStep(jobId, claimToken, "recognition", {
         matched: recognition.matched,
@@ -581,7 +556,7 @@ export function createSupabaseAuditStore(
         eventPayload: { evidenceClass: recognition.matched ? "RECOGNIZED" : null, rawResponsePreserved: Boolean(recognition.rawResponse) },
       }, signal);
     },
-    async saveEvidence(jobId, claimToken, recognition, reconciliation, metadata, signal, additionalMetadataSources) {
+    async saveEvidence(jobId, claimToken, recognition, reconciliation, metadata, signal, additionalMetadataSources, isrcLookup) {
       const identity = reconciliation.identity;
       const hasIdentity = Boolean(identity.artist || identity.title || identity.album || identity.isrc || identity.label || identity.releaseDate);
       const evidenceStatus = reconciliation.status === "reconciled" ? "verified" : hasIdentity ? "partial" : "unresolved";
@@ -601,20 +576,88 @@ export function createSupabaseAuditStore(
         }
       }
       if (recognition.matched && !sources.some((source) => source.provider === "audd")) sources.push({ provider: "audd", evidenceClass: "RECOGNIZED" });
+      const isrcMetadataSources = (isrcLookup?.metadata ?? [])
+        .filter((source) => source.platform !== "spotify")
+        .map((source) => {
+          const raw = source.platform === "musicbrainz" ? { ...source.raw } : {};
+          if (Array.isArray(raw.recordings)) {
+            raw.recordings = raw.recordings.map((recording) => {
+              if (!recording || typeof recording !== "object" || Array.isArray(recording)) return recording;
+              const item = recording as Record<string, unknown>;
+              const externalUrls = Array.isArray(item.externalUrls)
+                ? item.externalUrls.filter((entry) => {
+                    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return true;
+                    return !String((entry as Record<string, unknown>).resource ?? "").toLowerCase().includes("spotify.com");
+                  })
+                : item.externalUrls;
+              return { ...item, externalUrls };
+            });
+          }
+          if (Array.isArray(raw.externalPlatformUrls)) {
+            raw.externalPlatformUrls = raw.externalPlatformUrls.filter((value) =>
+              !String(value ?? "").toLowerCase().includes("spotify.com"),
+            );
+          }
+          return {
+            platform: source.platform,
+            provider: source.platform,
+            status: source.evidenceStatus,
+            catalogId: source.catalogId,
+            canonicalUrl: source.canonicalUrl,
+            sourceUrl: source.sourceUrl,
+            isrc: source.isrc,
+            fields: {
+              title: source.title,
+              artist: source.artist,
+              album: source.album,
+              releaseDate: source.releaseDate,
+              isrc: source.isrc,
+              upc: source.upc,
+              label: source.label,
+              genre: source.genre,
+            },
+            raw,
+          };
+        });
+      const isrcLookupOutcomes = (isrcLookup?.outcomes ?? [])
+        .filter((outcome) => outcome.provider !== "spotify")
+        .map((outcome) => {
+          const canonicalUrl = outcome.provider === "musicbrainz"
+            ? `https://musicbrainz.org/ws/2/isrc/${encodeURIComponent(isrcLookup?.isrc ?? "")}`
+            : null;
+          return {
+            platform: outcome.provider,
+            provider: outcome.provider,
+            lookupType: "isrc",
+            catalogId: isrcLookup?.isrc ?? null,
+            isrc: isrcLookup?.isrc ?? null,
+            canonicalUrl,
+            sourceUrl: canonicalUrl,
+            status: outcome.status === "not_configured" ? "unavailable" : outcome.status,
+            reason: outcome.reason.slice(0, 240),
+          };
+        });
       const spotifyId = metadataSources.find((source) => source.externalIds.spotify)?.externalIds.spotify;
       const appleMusicId = metadataSources.find((source) => source.externalIds.apple_music)?.externalIds.apple_music;
       await fencedStep(jobId, claimToken, "evidence", {
         canonicalArtist: identity.artist, canonicalTitle: identity.title, album: identity.album,
         releaseDate: identity.releaseDate, label: identity.label, isrc: identity.isrc,
-        upc: metadataSources.find((source) => source.upc)?.upc ?? null,
+        upc: metadataSources.find((source) => source.platform !== "spotify" && source.evidenceStatus === "recognized" && source.upc)?.upc ?? null,
         spotifyId: spotifyId ?? (recognition.matched ? recognition.spotifyId ?? null : null),
         appleMusicId: appleMusicId ?? (recognition.matched ? recognition.appleMusicId ?? null : null),
         musicbrainzId: recognition.matched ? recognition.musicbrainzId ?? null : null,
         evidenceStatus, reconciliationStatus: reconciliation.status, sources,
         eventPayload: {
+          status: reconciliation.status,
           evidenceClass: reconciliation.status === "reconciled" ? "RECONCILED" : hasIdentity ? "RECOGNIZED" : null,
           evidenceStatus, sources, reconciledFields: reconciliation.reconciledFields,
-          conflicts: reconciliation.conflicts, identity,
+          reconciledRecordingFields: reconciliation.reconciledRecordingFields,
+          releaseContextFields: reconciliation.releaseContextFields,
+          conflicts: reconciliation.conflicts,
+          releaseContextDifferences: reconciliation.releaseContextDifferences,
+          identity,
+          isrcMetadataSources,
+          isrcLookupOutcomes,
         },
       }, signal);
     },
