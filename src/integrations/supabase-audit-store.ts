@@ -299,7 +299,6 @@ export function createSupabaseAuditStore(
                   lease_expires_at: null,
                   claim_token: null,
                   worker_id: null,
-                  report_access_token_hash: input.reportAccessTokenHash,
                 })
                 .eq("id", existing.id)
                 .eq("status", "failed")
@@ -313,11 +312,6 @@ export function createSupabaseAuditStore(
                 if (currentError || !current) throw new Error("Unable to confirm the existing audit status");
                 existingStatus = String(current.status);
               }
-            } else {
-              const { error: tokenError } = await admin.from("audit_jobs")
-                .update({ report_access_token_hash: input.reportAccessTokenHash })
-                .eq("id", existing.id);
-              if (tokenError) throw new Error("Unable to refresh existing audit access");
             }
 
             const normalizedStatus = existingStatus === "processing" || existingStatus === "completed"
@@ -333,6 +327,12 @@ export function createSupabaseAuditStore(
           if (error || !data) throw new Error(`Unable to create audit job: ${error?.message ?? "unknown error"}`);
           if (input.catalogUrls?.length) await recordSubmittedCatalogLinks(data.id as string, input.catalogUrls);
           return data.id as string;
+        },
+        refreshAccessToken: async (jobId, reportAccessTokenHash) => {
+          const { error } = await admin.from("audit_jobs")
+            .update({ report_access_token_hash: reportAccessTokenHash })
+            .eq("id", jobId);
+          if (error) throw new Error("Unable to refresh existing audit access");
         },
         createCatalogJob: async (input) => {
           const { data, error } = await admin.from("audit_jobs").insert({
