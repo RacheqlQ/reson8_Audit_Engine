@@ -397,7 +397,7 @@ describe("Page 4 A&R recommendations and regional map", () => {
     expect(territories).toContain("United States — New Orleans and wider American jazz lineage");
     expect(territories).toContain("Europe, East Asia and South Africa");
     expect(blocks[1]?.value).toContain("local listener / curator review");
-    expect(blocks[1]?.value).toContain("REGIONAL TEST — United Kingdom / West African diaspora / Afro-soul listening context");
+    expect(blocks[1]?.value).not.toContain("West African diaspora / Afro-soul listening context");
     expect(blocks[1]?.value).not.toMatch(/observed listeners|current demand confirmed/i);
   });
 
