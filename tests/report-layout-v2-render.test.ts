@@ -3472,6 +3472,26 @@ describe("full-report cross-page consistency regressions", () => {
     expect(reportV2Render.buildSpotifyCatalogLookupNote(input)).toMatch(/HTTP 403/i);
   });
 
+  it("explains why no named playlist shortlist was returned", () => {
+    const input = {
+      evidence: {
+        playlistDiscovery: {
+          status: "unavailable",
+          candidates: [],
+          outcomes: [
+            { provider: "spotify", status: "unavailable", reason: "Spotify API returned HTTP 403 Forbidden" },
+            { provider: "apple_music", status: "not_configured", reason: "Apple Music developer token is not configured." },
+          ],
+        },
+      },
+    } as any;
+    const note = reportV2Render.buildPlaylistDiscoveryAvailabilityLine(input);
+    expect(note).toMatch(/No named playlist shortlist was returned/i);
+    expect(note).toMatch(/spotify/i);
+    expect(note).toMatch(/HTTP 403/i);
+    expect(note).toMatch(/apple_music: not configured/i);
+  });
+
   it("replaces pre-release and stale anniversary instructions in a post-release execution plan", () => {
     const fallback = "Run the approved post-release campaign and review dated reporting against the baseline.";
     expect(reportV2Render.sanitizeCampaignPhaseCopy(
