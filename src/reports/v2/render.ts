@@ -633,7 +633,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/\btempo(?: and confidence)? (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)[^.]*\.?/gi,"Measured tempo signal: "+tempo+".");
   result=result.replace(/\b\d+(?:\.\d+)?\s*BPM\s+(?:candidate tempo|candidate)\b/gi,bpm);
  }
- if(key!=="Not measured"&&key!=="Key pending"){
+ if(key!=="Not measured"&&key!=="Key pending"&&!/·\\s*provisional$/i.test(key)){
   const keyPattern=/\b(?:possible|provisional)\s+([A-G](?:#|b)?\s+(?:major|minor))(?:\s+tonal cent(?:er|re))?(?:\s*\(\d+% window agreement\))?/gi;
   result=result.replace(keyPattern,"Key reading: "+key);
  }
@@ -2096,23 +2096,24 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
   }
   if(index===1){
    const sections=buildPage3ArrangementEvidence(input).sections;
-   const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
-   const humanReviewedCount=sections.filter(section=>
+   const isHumanReviewed=(section:Record<string,unknown>)=>
     String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
-    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"")
-   ).length;
+    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"");
+   const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
+   const humanReviewedCount=sections.filter(isHumanReviewed).length;
    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
-   const unclassified=sections.filter(section=>
-    !isRecognizedArrangementLabel(String(section.label??""))&&
-    !(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,""))
-   ).length;
+   const unclassified=sections.filter(section=>{
+    if(isHumanReviewed(section)||isRecognizedArrangementLabel(String(section.label??"")))return false;
+    const label=String(section.label??"").trim();
+    return String(section.status??"").toUpperCase()==="ABSTAINED"||/^section(?:\\s+\\d+)?$/i.test(label)||!isRecognizedArrangementLabel(label);
+   }).length;
    if(sections.length>0&&(recognizedCount>0||humanReviewedCount>0)){
     const unclassifiedNote=unclassified?(unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
      answer="Human-reviewed ending: Final Chorus → Outro. "+(unclassifiedNote?unclassifiedNote+". ":"")+"Confirm remaining section roles by listening.";
     }else{
-     const named=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).slice(0,3).map(section=>String(section.label));
-     answer="Provisional arrangement: "+(named.join(", ")||"measured section sequence")+". "+(unclassifiedNote?unclassifiedNote+". ":"")+"Confirm section roles by listening.";
+     const named=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).map(section=>String(section.label));
+     answer="Normalized macro arrangement: "+named.join(", ")+". "+(unclassifiedNote?unclassifiedNote+". ":"")+"Section labels remain provisional; confirm by human listening review.";
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
 
@@ -2184,7 +2185,7 @@ export function buildAandRCreativeLines(input:AuditReportInput):string[]{
  const zeroConfidence=typeof assessment.confidence==="number"&&Number.isFinite(assessment.confidence)&&assessment.confidence<=0;
  if(zeroConfidence){
   const releaseRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Release date");
-  const releaseGate=releaseRow&&["Conflict","Release variant"].includes(releaseRow.status)
+  const releaseGate=hasReleaseDateConflict(input)||(releaseRow&&["Conflict","Release variant"].includes(releaseRow.status))
    ?"resolve the conflicting release dates"
    :"confirm the distributor release date";
   const gates=[
@@ -2680,10 +2681,15 @@ function hasMarketingLifecycleConflict(value: string, lifecycle: "PRE_RELEASE" |
 export function buildReleaseDateStatus(input: AuditReportInput): { verdict: "DETERMINED" | "UNVERIFIED"; context: "POST-RELEASE" | "UPCOMING" | "RELEASE DATE NOT RECONCILED"; date: string; source: string } {
  return buildArIntelligence(input).releaseDate;
 }
+function hasReleaseDateConflict(input:AuditReportInput):boolean{
+ const reconciliation=rec(rec(input.evidence).reconciliation);
+ const differences=[...arr(reconciliation.conflicts),...arr(reconciliation.releaseContextDifferences)].map(value=>rec(value));
+ return differences.some(item=>String(item.field??"").replace(/[^a-z]/gi,"").toLowerCase()==="releasedate");
+}
 export function buildCoverReleaseDateLabel(input: AuditReportInput): string {
  const release=buildReleaseDateStatus(input);
  const releaseRow=buildIdentityReconciliationRows(input).find(row=>row.field==="Release date");
- if(releaseRow&&["Conflict","Release variant"].includes(releaseRow.status))return "Release date conflict";
+ if(hasReleaseDateConflict(input)||(releaseRow&&["Conflict","Release variant"].includes(releaseRow.status)))return "Release date conflict";
  return release.verdict==="DETERMINED" ? release.date : "Release date pending";
 }
 export function filterReleasePrioritiesForLifecycle(
