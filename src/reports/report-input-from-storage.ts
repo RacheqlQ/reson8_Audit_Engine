@@ -119,6 +119,7 @@ export function buildStoredAuditReportInput(input: {
   );
   if (partialMusicBrainzIsrc) {
     const provenance = record(identity.fieldProvenance);
+    const unsupportedAmbiguousFields = new Set<string>();
     for (const field of ["title", "artist", "album", "isrc", "upc", "label", "releaseDate"]) {
       if (string(provenance[field]) !== "musicbrainz") continue;
       const value = string(identity[field]);
@@ -129,8 +130,23 @@ export function buildStoredAuditReportInput(input: {
           && Boolean(value),
       );
       if (corroboratingSource) provenance[field] = string(corroboratingSource.platform);
+      else {
+        identity[field] = null;
+        provenance[field] = null;
+        unsupportedAmbiguousFields.add(field);
+      }
     }
     identity.fieldProvenance = provenance;
+    if (string(provenance.genre) === "musicbrainz") {
+      identity.genres = [];
+      provenance.genre = null;
+    }
+    reconciliation.reconciledFields = array(reconciliation.reconciledFields)
+      .filter((field) => !unsupportedAmbiguousFields.has(string(field)));
+    reconciliation.reconciledRecordingFields = array(reconciliation.reconciledRecordingFields)
+      .filter((field) => !unsupportedAmbiguousFields.has(string(field)));
+    reconciliation.releaseContextFields = array(reconciliation.releaseContextFields)
+      .filter((field) => !unsupportedAmbiguousFields.has(string(field)));
   }
   const metadataSourceProviders = new Set(metadataSources.map((source) => string(source.platform)));
   const submittedCatalogUrls = new Set([...submittedLinks, string(job.catalog_url)].filter(Boolean));
