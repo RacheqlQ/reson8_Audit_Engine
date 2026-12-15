@@ -630,18 +630,22 @@ window.addEventListener("reson8:accountchange", (event) => {
 document.addEventListener("reson8:audit-submitted", (event) => {
   const d = event.detail || {};
   if (!d.jobId) return;
+  const accountOwned = d.accountOwned === true;
   allRecords.unshift({
     id: d.jobId,
     title: String(d.displayName || "Untitled audit"),
     artist: "Artist not supplied",
     date: d.submittedAt || new Date().toISOString(),
-    status: "processing", kind: "audit", local: true,
+    status: "processing", kind: "audit", local: true, accountOwned,
+    sourceType: d.sourceType || null,
   });
   persistAuditHistoryEntry({
     jobId: d.jobId,
     displayName: String(d.displayName || "Untitled audit"),
     status: "queued",
     submittedAt: d.submittedAt || new Date().toISOString(),
+    accountOwned,
+    sourceType: d.sourceType || null,
   });
   applyFilter("all", "All audits");
   void syncAccountHistory();
