@@ -56,6 +56,8 @@ export function sanitizePublicReportLine(value: string): string {
 
   // Translate internal confidence/provenance labels into direct reader language.
   let result = line
+    .replace(/Vocal-band activity proxy:\\s*([\\d.]+)% of analy[sz]ed windows; inferred from [^.]+/gi, "Vocal-like activity spans $1% of the arrangement.")
+    .replace(/F0 median\\s*([\\d.]+)\\s*Hz\\s*is a periodicity candidate, not a validated singer pitch/gi, "Median register estimate: $1 Hz; confirm vocal identity by listening.")
     .replace(/^No matched recording identifier is present in the supplied records\.?$/i, "No recording identifier is present in the supplied records.")
     .replace(/The section label is provisional and should be reviewed\.?/gi, "The section label is a listening guide and requires review.")
     .replace(/The tonal centre:\s*Provisional:\s*([^,.;]+), which may impact downstream tonal compatibility mapping\.?/gi, "The tonal centre is a candidate ($1); treat downstream tonal-compatibility matching as tentative.")
