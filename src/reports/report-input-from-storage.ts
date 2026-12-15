@@ -46,44 +46,102 @@ export function buildStoredAuditReportInput(input: {
   const submittedLinks = array(eventPayload("catalog_links_submitted").submittedLinks)
     .filter((value): value is string => typeof value === "string");
   const catalogEvents = events.filter((event) => event.event_type === "catalog_ingestion");
-  const metadataSourcesByKey = new Map<string, JsonRecord>();
+  const catalogEventsByKey = new Map<string, JsonRecord>();
   for (const event of catalogEvents) {
     const source = { ...record(event.payload), status: string(event.status) || "recorded" };
     const provider = string(source.platform) || string(source.provider);
     const catalogId = string(source.catalogId);
     const lookupType = string(source.lookupType);
     const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
-    const key = [provider, catalogId, lookupType, sourceUrl].join("|");
-    metadataSourcesByKey.set(key, source);
+    catalogEventsByKey.set([provider, catalogId, lookupType, sourceUrl].join("|"), source);
   }
-  const metadataSources = [...metadataSourcesByKey.values()];
-  const providers = unique(metadataSources.map((source) => string(source.platform) || string(source.provider)));
-  const unavailableProviders = unique(metadataSources
-    .filter((source) => ["unavailable", "failed", "error"].includes(string(source.status).toLowerCase()))
-    .map((source) => string(source.platform) || string(source.provider)));
+  const catalogEventRecords = [...catalogEventsByKey.values()];
+  const metadataRecordEvents = catalogEventRecords.filter((source) =>
+    string(source.lookupType).toLowerCase() !== "isrc"
+    && (Object.keys(record(source.fields)).length > 0 || Object.keys(record(source.raw)).length > 0),
+  );
+  const metadataSources: JsonRecord[] = metadataRecordEvents.map((source) => {
+    const fields = record(source.fields);
+    const platform = string(source.platform) || string(source.provider);
+    return {
+      platform,
+      catalogId: string(source.catalogId) || null,
+      canonicalUrl: string(source.canonicalUrl) || string(source.sourceUrl) || null,
+      artist: string(source.artist) || string(fields.artist) || null,
+      title: string(source.title) || string(fields.title) || null,
+      album: string(source.album) || string(fields.album) || null,
+      releaseDate: string(source.releaseDate) || string(fields.releaseDate) || null,
+      isrc: string(source.isrc) || string(fields.isrc) || null,
+      upc: string(source.upc) || string(fields.upc) || null,
+      label: string(source.label) || string(fields.label) || null,
+      genre: string(source.genre) || string(fields.genre) || null,
+      externalIds: record(source.externalIds),
+      raw: platform === "musicbrainz" ? record(source.raw) : {},
+    };
+  });
+  const metadataSourceProviders = new Set(metadataSources.map((source) => string(source.platform)));
+  const isrcOutcomeEvents = catalogEventRecords.filter((source) => string(source.lookupType).toLowerCase() === "isrc");
   const submittedCatalogUrls = new Set([...submittedLinks, string(job.catalog_url)].filter(Boolean));
-  // Keep ISRC discovery separate from user-submitted DSP coverage. It enriches
-  // recording identity, but must not be presented as a supplied catalogue link.
-  const catalogSources = metadataSources
-    .filter((source) => {
-      if (string(source.lookupType).toLowerCase() === "isrc") return false;
+  const catalogSourceEvents = [
+    ...catalogEventRecords.filter((source) => {
+      const provider = string(source.platform) || string(source.provider);
       const sourceUrl = string(source.canonicalUrl) || string(source.sourceUrl);
-      return Boolean(sourceUrl && submittedCatalogUrls.has(sourceUrl));
-    })
-    .map((source) => {
-      const status = string(source.status) || "recorded";
-      return {
-        platform: string(source.platform) || string(source.provider),
-        catalogId: string(source.catalogId) || null,
-        canonicalUrl: string(source.canonicalUrl) || string(source.sourceUrl) || null,
-        status,
-        reason: string(source.reason) || string(source.error) || (
-          status === "recognized" ? "Provider returned track metadata."
-            : status === "unavailable" ? "Provider could not verify this submitted link."
-              : "Provider returned incomplete metadata."
-        ),
-      };
-    });
+      return provider !== "spotify" && (
+        metadataSourceProviders.has(provider)
+          ? metadataRecordEvents.includes(source)
+          : submittedCatalogUrls.has(sourceUrl) || provider === "musicbrainz"
+      );
+    }),
+    ...isrcOutcomeEvents.filter((source) => {
+      const provider = string(source.platform) || string(source.provider);
+      return provider !== "spotify" && !metadataSourceProviders.has(provider);
+    }),
+  ];
+  const catalogSourcesByKey = new Map<string, JsonRecord>();
+  for (const source of catalogSourceEvents) {
+    const platform = string(source.platform) || string(source.provider);
+    const status = string(source.status) || "recorded";
+    const lookupType = string(source.lookupType);
+    const reason = status === "recognized"
+      ? "Provider returned track metadata."
+      : lookupType === "isrc" && platform === "musicbrainz" && status === "partial"
+        ? "MusicBrainz returned partial or ambiguous recording evidence; unresolved identity fields were withheld."
+        : status === "unavailable" || status === "failed" || status === "error"
+          ? "Provider could not verify this catalogue record."
+          : "Provider returned incomplete metadata; some identity fields remain unresolved.";
+    const catalogSource = {
+      platform,
+      catalogId: string(source.catalogId) || null,
+      canonicalUrl: string(source.canonicalUrl) || string(source.sourceUrl) || null,
+      lookupType: lookupType || null,
+      status,
+      reason,
+    };
+    const key = [platform, catalogSource.catalogId ?? "", catalogSource.canonicalUrl ?? "", status].join("|");
+    catalogSourcesByKey.set(key, catalogSource);
+  }
+  const catalogSources = [...catalogSourcesByKey.values()];
+  const recognition = eventPayload("recognition");
+  const metadataSourcesChecked = unique([
+    ...metadataSources.map((source) => string(source.platform)),
+    ...isrcOutcomeEvents
+      .filter((source) => (string(source.platform) || string(source.provider)) !== "spotify")
+      .map((source) => string(source.platform) || string(source.provider)),
+    ...array(identity.sourceProviders).map(string),
+    string(recognition.source),
+  ]);
+  const recognitionStatus = string(recognition.sourceStatus);
+  const metadataSourcesUnavailable = ["disabled", "not_configured", "error"].includes(recognitionStatus)
+    ? [{
+        provider: "audd",
+        status: recognitionStatus,
+        reason: recognitionStatus === "disabled"
+          ? "Audio recognition is disabled by provider policy."
+          : recognitionStatus === "not_configured"
+            ? "Audio recognition is not configured."
+            : "Audio recognition was unavailable for this audit.",
+      }]
+    : [];
 
   const hasMaster = Boolean(dna);
   const hasDspLinks = submittedLinks.length > 0 || Boolean(job.catalog_url);
@@ -164,13 +222,13 @@ export function buildStoredAuditReportInput(input: {
     fieldProvenance,
     reconciliation,
     sources,
-    recognition: eventPayload("recognition"),
+    recognition,
     catalogMetadata,
     catalogLinks: submittedLinks,
     dspLinks: submittedLinks,
     metadataSources,
     metadataSourcesChecked: providers,
-    metadataSourcesUnavailable: unavailableProviders,
+    ...(metadataSourcesUnavailable.length ? { metadataSourcesUnavailable } : {}),
     catalogSources,
     evidenceStatus,
     evidenceClass,
