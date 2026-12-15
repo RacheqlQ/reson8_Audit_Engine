@@ -94,6 +94,7 @@ export function buildStoredAuditReportInput(input: {
     const platform = string(source.platform) || string(source.provider);
     return {
       platform,
+      status: string(source.status) || "recorded",
       catalogId: string(source.catalogId) || null,
       canonicalUrl: string(source.canonicalUrl) || string(source.sourceUrl) || null,
       artist: string(source.artist) || string(fields.artist) || null,
@@ -108,6 +109,28 @@ export function buildStoredAuditReportInput(input: {
       raw: platform === "musicbrainz" ? record(source.raw) : {},
     };
   });
+  // Historical audits may have attributed an ISRC to an ambiguous
+  // MusicBrainz candidate. Re-attribute only when a recognized submitted DSP
+  // independently supplies the exact same value; never substitute a different ID.
+  const partialMusicBrainzIsrc = isrcOutcomeEvents.some((source) =>
+    (string(source.platform) || string(source.provider)) === "musicbrainz"
+      && string(source.status) === "partial",
+  );
+  if (partialMusicBrainzIsrc) {
+    const provenance = record(identity.fieldProvenance);
+    for (const field of ["title", "artist", "album", "isrc", "upc", "label", "releaseDate"]) {
+      if (string(provenance[field]) !== "musicbrainz") continue;
+      const value = string(identity[field]);
+      const corroboratingSource = metadataSources.find((source) =>
+        string(source.platform) !== "musicbrainz"
+          && string(source.status) === "recognized"
+          && string(source[field]) === value
+          && Boolean(value),
+      );
+      if (corroboratingSource) provenance[field] = string(corroboratingSource.platform);
+    }
+    identity.fieldProvenance = provenance;
+  }
   const metadataSourceProviders = new Set(metadataSources.map((source) => string(source.platform)));
   const isrcOutcomeEvents = catalogEventRecords.filter((source) => string(source.lookupType).toLowerCase() === "isrc");
   const submittedCatalogUrls = new Set([...submittedLinks, string(job.catalog_url)].filter(Boolean));
