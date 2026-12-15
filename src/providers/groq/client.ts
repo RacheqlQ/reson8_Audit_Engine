@@ -364,7 +364,7 @@ function thresholdContractInstructions(group: string): string {
   const limits = rules.map(rule => rule.minItems !== undefined
     ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
     : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
-  const variableSwot = group === "narrative" ? " SWOT strengths and risks are evidence-variable: up to 10 each, no minimum; empty arrays are valid." : "";
+  const variableSwot = group === "narrative" ? " SWOT depth: provide 4–8 distinct strengths and 4–8 distinct weaknesses/risks when the supplied audio, catalogue, identity, rights, arrangement and artist evidence supports them. Each item must state a specific finding, cite its evidence basis in plain language, explain its A&R consequence and give a practical decision or next action. Include quantities only when directly measured or source-attributed (for example BPM, duration, LUFS, release age, section count or reconciled metadata fields); identify the measurement/source and do not turn a neutral measurement into praise or a weakness. Do not pad: if fewer than four defensible items exist, return only the defensible items and explicitly identify the evidence gap. Opportunities and threats must remain separate from strengths and weaknesses." : "";
   return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
 }
 
