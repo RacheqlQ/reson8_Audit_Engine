@@ -297,7 +297,10 @@ export function mergeAdjacentSameRoleFragments<T extends MergeableArrangementFra
       measuredEnergyDeltaDb <= 2.0 &&
       Math.abs(previous.relativeEnergy - fragment.relativeEnergy) <= (fragment.role === "Verse" ? 0.5 : 0.35) &&
       (fragment.boundaryNovelty ?? 1) < 0.9;
-    const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity;
+    const sameClusterMerge = !!previous && sameCluster && featureSimilarity >= minimumSimilarity &&
+      // A recurrence cluster identifies a family, not one continuous occurrence.
+      // Keep full phrase-length repetitions separate; only collapse short detector fragments.
+      Math.min(leftDuration, rightDuration) <= 12;
     if (!previous || !mergeableRoles.has(fragment.role) || fragment.role !== previous.role ||
       gap < -0.05 || gap > maxGapSeconds || (!sameClusterMerge && !safeContinuation)) {
       merged.push({ ...fragment });
