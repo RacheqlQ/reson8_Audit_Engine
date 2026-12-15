@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
 
-const OWNER_ID = "11111111-1111-1111-1111-111111111111";
+const OWNER_ID = "11111111-1111-4111-8111-111111111111";
 
 function validWavFixture(): Buffer {
   const buffer = Buffer.alloc(46);
