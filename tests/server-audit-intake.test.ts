@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.js";
+import { DuplicateAuditJobError } from "../src/jobs/create-audit-job.js";
 
 const OWNER_ID = "11111111-1111-1111-1111-111111111111";
 
@@ -145,6 +146,20 @@ describe("POST /v1/audits", () => {
     });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({ jobId: "job-123", status: "queued" });
+    await app.close();
+  });
+
+  it("returns a clear conflict when the same owner submits an identical master again", async () => {
+    const app = buildServer({
+      createJobDependencies: () => ({ ...deps(), createJob: async () => { throw new DuplicateAuditJobError(); } }),
+    } as any);
+    const response = await app.inject({
+      method: "POST", url: "/v1/audits", payload: validWavFixture(),
+      headers: { "content-type": "audio/wav", "x-audio-filename": "master.wav" },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: "DUPLICATE_AUDIT_EXISTS", historyUrl: "/audit-history" });
+    expect(response.json().message).toContain("already been submitted");
     await app.close();
   });
 
