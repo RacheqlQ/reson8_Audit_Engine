@@ -213,8 +213,8 @@ describe("GroqClient section groups",()=>{
    const payload=JSON.parse(body.messages[1].content);
    const response=p(payload.sectionGroup);
    if(payload.sectionGroup==="narrative"){
-    response.strengths=[repeated,repeated.toUpperCase(),long("The arrangement develops through clearly differentiated sections supported by the measured audio evidence.")];
-    response.risks=[long("Release rights still require confirmation from the appropriate rights holders."),long("release rights still require confirmation from the appropriate rights holders")];
+    response.strengths=[repeated,repeated.toUpperCase().replaceAll(".", "!!!"),long("The arrangement develops through clearly differentiated sections supported by the measured audio evidence.")];
+    response.risks=[long("Release rights still require confirmation from the appropriate rights holders."),long("release rights still require confirmation from the appropriate rights holders!!!")];
    }
    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(response)}}]}),{status:200});
   });
