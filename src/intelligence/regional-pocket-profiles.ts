@@ -303,24 +303,6 @@ export const INITIAL_REGIONAL_POCKET_COVERAGE: readonly RegionalPocketProfile[] 
     provenance: [],
     features: {},
   }
-  ,{
-    id: "north-america-mainstream-pop-lineage",
-    matchTerms: ["pop", "popular music"],
-    territory: "North America",
-    genreLane: "Mainstream Pop / American popular-music lineage",
-    context: "American popular music is a documented source stream in the development of modern popular music, shaped by African-American, European-American and Latin-American traditions. Treat North America as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
-    sourceTitle: "U.S. Department of State — Streams of Tradition: The Sources of Popular Music",
-    sourceUrl: "https://www.govinfo.gov/content/pkg/GOVPUB-S20-PURL-gpo1267/pdf/GOVPUB-S20-PURL-gpo1267.pdf"
-  },
-  {
-    id: "united-kingdom-mainstream-pop-lineage",
-    matchTerms: ["pop", "popular music"],
-    territory: "United Kingdom",
-    genreLane: "Mainstream Pop / British popular-song lineage",
-    context: "British popular-song history includes the music-hall and ballad traditions and has developed in continuing exchange with American popular music. Treat the United Kingdom as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
-    sourceTitle: "Oxford University Press — Sixties British Pop, Outside In: Common Roots",
-    sourceUrl: "https://academic.oup.com/book/58057/chapter-abstract/485235532"
-  }
 
 ] as const;
 
@@ -539,5 +521,23 @@ export const CURATED_REGIONAL_CONTEXT_REFERENCES: readonly CuratedRegionalContex
     context: "K-pop scholarship describes a hybrid and evolving popular music field. A K-pop tag alone does not establish language fluency, local audience response or suitability for a Korean-market campaign.",
     sourceTitle: "Cambridge University Press — What’s behind the ‘K’? Common audio features of Korean popular music",
     sourceUrl: "https://www.cambridge.org/core/journals/popular-music/article/whats-behind-the-k-common-audio-features-of-korean-popular-music-before-and-after-the-rise-of-kpop/E0A20BDA5FD01DD9FB6F65BC7A6EE172"
+  },
+{
+    id: "north-america-mainstream-pop-lineage",
+    matchTerms: ["pop", "popular music"],
+    territory: "North America",
+    genreLane: "Mainstream Pop / American popular-music lineage",
+    context: "American popular music is a documented source stream in the development of modern popular music, shaped by African-American, European-American and Latin-American traditions. Treat North America as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
+    sourceTitle: "U.S. Department of State — Streams of Tradition: The Sources of Popular Music",
+    sourceUrl: "https://www.govinfo.gov/content/pkg/GOVPUB-S20-PURL-gpo1267/pdf/GOVPUB-S20-PURL-gpo1267.pdf"
+  },
+  {
+    id: "united-kingdom-mainstream-pop-lineage",
+    matchTerms: ["pop", "popular music"],
+    territory: "United Kingdom",
+    genreLane: "Mainstream Pop / British popular-song lineage",
+    context: "British popular-song history includes the music-hall and ballad traditions and has developed in continuing exchange with American popular music. Treat the United Kingdom as a historical-cultural research reference for a broad Pop descriptor, not evidence of this track's audience, demand or campaign suitability.",
+    sourceTitle: "Oxford University Press — Sixties British Pop, Outside In: Common Roots",
+    sourceUrl: "https://academic.oup.com/book/58057/chapter-abstract/485235532"
   }
 ] as const;
