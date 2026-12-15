@@ -6,6 +6,7 @@ export type MarketingLifecycleContext = {
   dspLinkSupplied: boolean;
   matchedProviders: string[];
   nextGate: string;
+  releaseDateDetermined: boolean;
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -31,7 +32,7 @@ export function isReleaseDateIndependentlyReconciled(evidenceValue: unknown): bo
   const parsed = new Date(Date.UTC(year, month - 1, day));
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return false;
 
-  const provenance = record(evidence.fieldProvenance ?? identity.fieldProvenance).releaseDate;
+  const provenance = record(evidence.fieldProvenance ?? identity.fieldProvenance).releaseDate ?? evidence.releaseDateSource;
   const source = typeof provenance === "string"
     ? text(provenance)
     : text(record(provenance).source) ?? text(record(provenance).provider);
@@ -97,8 +98,9 @@ export function resolveMarketingLifecycle(input: {
     ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate)
     : NaN;
   const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
+  const releaseDateDetermined = isReleaseDateIndependentlyReconciled(evidence);
   const historicalReleaseDateReconciled = Boolean(
-    isReleaseDateIndependentlyReconciled(evidence)
+    releaseDateDetermined
     && Number.isFinite(releaseDateMs)
     && Number.isFinite(reportDateMs)
     && releaseDateMs < reportDateMs
@@ -115,6 +117,7 @@ export function resolveMarketingLifecycle(input: {
       dspLinkSupplied: false,
       matchedProviders: [],
       nextGate: "Prepare a pre-release campaign; confirm the recording identity, distributor delivery, rights and release date before scheduling. An unverified historical date alone does not establish a released track.",
+      releaseDateDetermined,
     };
   }
 
@@ -133,5 +136,6 @@ export function resolveMarketingLifecycle(input: {
     dspLinkSupplied,
     matchedProviders,
     nextGate,
+    releaseDateDetermined,
   };
 }
