@@ -10,7 +10,7 @@ function candidateNames(value: string): string[] {
 
 export function sanitizePublicReportLine(value: string): string {
   const line = value.trim();
-  if (/^(?:INVALIDATED|FAILED|FAILURE|ERROR|REJECTED|ABORTED|TIMEOUT)\b/i.test(line)) return "";
+  if (/^(?:INVALIDATED|FAILED|FAILURE|ERROR|REJECTED|ABORTED|TIMEOUT)\\b/i.test(line) || /^\\[[A-Z][A-Z0-9_:-]{2,}\\]$/.test(line)) return "";
   if (/^(?:vocal analysis:\s*not performed\b|vocal presence\/absence is unknown\b|no vocal conclusion is available\b|learned audio model:\s*disabled\b|detection model status:\s*disabled\b)/i.test(line)) return "";
   // Translate internal catalogue-matching shorthand before the generic confidence
   // guard so the source-backed genre cue is retained without exposing model scores.
