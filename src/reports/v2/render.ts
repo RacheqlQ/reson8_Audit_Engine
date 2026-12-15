@@ -633,7 +633,7 @@ export function normalizeTempoKeyCopy(value:string,input:AuditReportInput,data:R
   result=result.replace(/\btempo(?: and confidence)? (?:is )?(?:not confirmed|unconfirmed|could not be determined|unavailable)[^.]*\.?/gi,"Measured tempo signal: "+tempo+".");
   result=result.replace(/\b\d+(?:\.\d+)?\s*BPM\s+(?:candidate tempo|candidate)\b/gi,bpm);
  }
- if(key!=="Not measured"&&key!=="Key pending"&&!/·\\s*provisional$/i.test(key)){
+ if(key!=="Not measured"&&key!=="Key pending"&&!/·\s*provisional$/i.test(key)){
   const keyPattern=/\b(?:possible|provisional)\s+([A-G](?:#|b)?\s+(?:major|minor))(?:\s+tonal cent(?:er|re))?(?:\s*\(\d+% window agreement\))?/gi;
   result=result.replace(keyPattern,"Key reading: "+key);
  }
