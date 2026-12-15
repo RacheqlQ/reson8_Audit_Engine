@@ -189,6 +189,11 @@ describe("public report language", () => {
     expect(sanitizePublicReportLine("Apple Music playlist search unavailable: platform credentials are not configured. The platform connection needs attention.")).toBe("A music-platform search could not be completed.");
   });
 
+  it("preserves decimal measurements while filtering diagnostic sentences", () => {
+    expect(sanitizePublicReportText("Vocal-like activity spans 41.4% of the arrangement. DATABASE_CONNECTION_FAILED. Median register estimate: 174.7 Hz."))
+      .toBe("Vocal-like activity spans 41.4% of the arrangement. Median register estimate: 174.7 Hz.");
+  });
+
   it("preserves clean report sentences beside a backend diagnostic sentence", () => {
     expect(sanitizePublicReportText("The arrangement has a clear final chorus. DATABASE_CONNECTION_FAILED. Confirm the outro by listening."))
       .toBe("The arrangement has a clear final chorus. Confirm the outro by listening.");
