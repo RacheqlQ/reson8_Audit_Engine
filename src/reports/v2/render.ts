@@ -61,8 +61,7 @@ type PageSpec={title:string;blocks:Block[];lines?:string[];kind?:string};
 const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const finite=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value);
 export function normalizePdfText(value:string):string {
- const publicText=sanitizePublicReportText(value);
- return publicText
+ return value
   .replace(/[\u2018\u2019]/g,"'")
   .replace(/[\u201c\u201d]/g,'"')
   // Narrow no-break and word-joiner spaces are invisible but outside Latin-1;
@@ -75,8 +74,8 @@ export function normalizePdfText(value:string):string {
   .replace(/\bsource-retumed\b/gi,"source-returned")
   .replace(/\banly\b/gi,"only")
   .replace(/\bTums possible\b/gi,"Turns possible")
-  .replace(/1\.33\?kHz/gi,"1.33 kHz")
-  .replace(/\bNov\?(?=\d)/gi,"Nov ")
+  .replace(/1\.33\?\s*kHz/gi,"1.33 kHz")
+  .replace(/\bNov\?\s*(?=\d)/gi,"Nov ")
   .replace(/\bdistri\s+distribution\b/gi,"distribution")
   .replace(/\bemotional tum\b/gi,"emotional turn")
   .replace(/\bcat catalog fragmentation\b/gi,"catalog fragmentation")
