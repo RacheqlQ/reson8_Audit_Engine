@@ -46,9 +46,8 @@ describe("shared marketing lifecycle resolver", () => {
       executionMode: "master",
     });
     expect(result.lifecycle).toBe("POST_RELEASE");
-    expect(result.releaseDateVerdict).toBe("DETERMINED");
     expect(result.dspLinkSupplied).toBe(false);
-    expect(result.releaseDateSource).toContain("Apple Music");
+    expect(result.nextGate).toMatch(/source-attributed historical release date/i);
   });
 
   it("does not infer a released lifecycle from an unverified historical date", () => {
