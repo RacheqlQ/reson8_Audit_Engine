@@ -234,6 +234,8 @@ export function buildStoredAuditReportInput(input: {
   }
   const catalogSources = [...catalogSourcesByKey.values()];
   const recognition = eventPayload("recognition");
+  const externalResearchPayload = eventPayload("ar_external_research_memory");
+  const externalResearch = record(externalResearchPayload.result);
   const metadataSourcesChecked = unique([
     ...metadataSources.map((source) => string(source.platform)).filter((provider) => provider !== "spotify"),
     ...catalogEventRecords
@@ -342,6 +344,7 @@ export function buildStoredAuditReportInput(input: {
     reconciliation,
     sources: safeSources,
     recognition,
+    ...(Object.keys(externalResearch).length ? { externalResearch } : {}),
     catalogLinks: submittedLinks,
     dspLinks: submittedLinks,
     metadataSources,
