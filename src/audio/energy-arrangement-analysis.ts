@@ -395,16 +395,33 @@ export function analyzeEnergyFirstArrangement(
       const after = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + 3);
       if (!before.length || !after.length) continue;
       const beforeVector = frameVector(before), afterVector = frameVector(after);
-      const localFeatureChange = beforeVector.length && afterVector.length ? 1 - similarity(beforeVector, afterVector) : 0;
+      const spectralFeatureChange = beforeVector.length && afterVector.length ? 1 - similarity(beforeVector, afterVector) : 0;
       const energyChange = Math.abs(mean(smooth.slice(Math.max(0, index - radius), index)) -
         mean(smooth.slice(index, Math.min(smooth.length, index + radius))));
       const vocalChange = Math.abs(mean(before.map(window => window.vocalActivity ? 1 : 0)) -
         mean(after.map(window => window.vocalActivity ? 1 : 0)));
+      const beforePitch = median(before.filter(window => window.vocalActivity && typeof window.f0Hz === "number" &&
+        Number.isFinite(window.f0Hz) && window.f0Hz! >= 70 && window.f0Hz! <= 500).map(window => window.f0Hz!));
+      const afterPitch = median(after.filter(window => window.vocalActivity && typeof window.f0Hz === "number" &&
+        Number.isFinite(window.f0Hz) && window.f0Hz! >= 70 && window.f0Hz! <= 500).map(window => window.f0Hz!));
+      const hasPitchOnBothSides = before.some(window => window.vocalActivity && typeof window.f0Hz === "number" &&
+        Number.isFinite(window.f0Hz) && window.f0Hz >= 70 && window.f0Hz <= 500) &&
+        after.some(window => window.vocalActivity && typeof window.f0Hz === "number" &&
+        Number.isFinite(window.f0Hz) && window.f0Hz >= 70 && window.f0Hz <= 500);
+      const vocalPitchChange = hasPitchOnBothSides
+        ? Math.abs(afterPitch - beforePitch) / Math.max(70, beforePitch, afterPitch) : 0;
+      const beforeMidBand = mean(before.filter(window => window.vocalActivity).map(window => window.midBandRatio));
+      const afterMidBand = mean(after.filter(window => window.vocalActivity).map(window => window.midBandRatio));
+      const vocalTextureChange = Math.abs(afterMidBand - beforeMidBand);
+      const localFeatureChange = Math.max(spectralFeatureChange, Math.min(1, vocalPitchChange), vocalTextureChange);
       if (localFeatureChange < 0.1 && energyChange < 1.25 && vocalChange < 0.18) continue;
       const previousPhrase = windows.filter(window => window.startSeconds >= gridTime - eightBarPhraseSeconds && window.startSeconds < gridTime);
       const nextPhrase = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + eightBarPhraseSeconds);
       const repeatedPassSimilarity = similarity(frameVector(previousPhrase), frameVector(nextPhrase));
-      if (repeatedPassSimilarity >= 0.92) continue;
+      // A repeated backing arrangement is not enough to erase a new vocal phrase.
+      // Conversely, two highly similar phrases with stable vocal texture remain
+      // one extended section (for example, a doubled final chorus).
+      if (repeatedPassSimilarity >= 0.92 && vocalPitchChange < 0.12 && vocalTextureChange < 0.15) continue;
       const nearby = candidates.findIndex(candidate =>
         Math.abs(windows[candidate.index]!.startSeconds - gridTime) <= Math.max(step * 2, 1.25));
       if (nearby >= 0) candidates[nearby] = { index, score: Math.max(candidates[nearby]!.score, novelty[index]!) };
