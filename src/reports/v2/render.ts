@@ -2727,11 +2727,11 @@ export function buildPlaylistDiscoveryAvailabilityLine(input:AuditReportInput):s
   const provider=str(outcome.provider,"A playlist provider");
   const label=/^apple[_ -]?music$/i.test(provider)?"Apple Music":provider.toLowerCase()==="spotify"?"Spotify":provider.toLowerCase()==="musicbrainz"?"MusicBrainz":provider;
   const reason=str(outcome.reason,"No result was returned.");
-  const httpStatus=reason.match(/HTTP\\s*(\\d{3})/i)?.[1];
+  const httpStatus=reason.match(/HTTP\s*(\d{3})/i)?.[1];
   const detail=notConfigured.includes(outcome)?"not configured"
    :httpStatus==="403"?"access denied (HTTP 403)"
    :httpStatus==="503"?"service unavailable (HTTP 503)"
-   :safeProviderReason(reason).replace(/\\.\\s+/g,"; ").replace(/\\.$/,"");
+   :safeProviderReason(reason).replace(/\.\s+/g,"; ").replace(/\.$/,"");
   return label+": "+detail;
  });
  if(details.length)return "No named playlist shortlist: "+details.join("; ")+".";
