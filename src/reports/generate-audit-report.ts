@@ -555,7 +555,7 @@ export function chartsForSection(i:AuditReportInput,title:string,assessmentOverr
   // Only the dedicated vocal-arrangement evidence object can support this
   // descriptor. A similarly named generic sonicDna field is not sufficient
   // provenance and must not be promoted into a dBFS measurement.
-  const vocalBandEnergyDbfs=typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:null;
+  const vocalBandEnergyDbfs=typeof vocal.vocalBandEnergyDbfs==="number"&&Number.isFinite(vocal.vocalBandEnergyDbfs)?vocal.vocalBandEnergyDbfs:typeof s?.vocalBandEnergyDbfs==="number"&&Number.isFinite(s.vocalBandEnergyDbfs)?s.vocalBandEnergyDbfs:null;
   const vocalBandEnergy=hasAudio?(vocalBandEnergyDbfs===null?"Not determined":signed(vocalBandEnergyDbfs,"dBFS")):"Not measured";
   return [{title:"Master signal & delivery headroom",kind:"signal",evidenceClass:"measured",unavailable:!hasAudio,rows:[
    {label:"Integrated loudness",value:hasAudio?loudness:"Not measured",rationale:"Reference only; not a mastering verdict"},
