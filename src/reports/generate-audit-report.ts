@@ -372,6 +372,8 @@ export function metadataFieldStatus(e:Record<string,unknown>,field:string):strin
  const reconciliation=e.reconciliation&&typeof e.reconciliation==="object"?e.reconciliation as Record<string,unknown>:{};
  const conflicts=Array.isArray(reconciliation.conflicts)?reconciliation.conflicts as Array<Record<string,unknown>>:[];
  if(conflicts.some((entry)=>entry.field===field))return "Conflicting source values";
+ const releaseDifferences=Array.isArray(reconciliation.releaseContextDifferences)?reconciliation.releaseContextDifferences as Array<Record<string,unknown>>:[];
+ if(releaseDifferences.some((entry)=>entry.field===field))return "Different release editions across sources";
  const reconciled=Array.isArray(reconciliation.reconciledFields)?reconciliation.reconciledFields:[];
  if(reconciled.includes(field))return "Matched across independent sources";
  const fieldProvenance=e.fieldProvenance&&typeof e.fieldProvenance==="object"?e.fieldProvenance as Record<string,unknown>:{};
