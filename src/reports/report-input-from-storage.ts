@@ -53,9 +53,16 @@ export function buildStoredAuditReportInput(input: {
   const recordingIdentityConflict = safeConflicts.some((value) =>
     ["title", "artist", "isrc"].includes(string(record(value).field)),
   );
+  const releaseDifferenceFields = new Set(safeReleaseContextDifferences.map((value) => string(record(value).field)));
   if (recordingIdentityConflict) {
     identity.genres = [];
     fieldProvenance.genre = null;
+  }
+  for (const field of ["album", "upc", "label", "releaseDate"]) {
+    if (releaseDifferenceFields.has(field)) {
+      identity[field] = null;
+      fieldProvenance[field] = null;
+    }
   }
   const reconciliation = {
     ...reconciliationPayload,
@@ -70,7 +77,7 @@ export function buildStoredAuditReportInput(input: {
       : rawReconciledFields.filter((field) => ["title", "artist", "isrc"].includes(string(field))),
     releaseContextFields: array(reconciliationPayload.releaseContextFields).length
       ? array(reconciliationPayload.releaseContextFields)
-          .filter((field) => string(rawFieldProvenance[string(field)]).toLowerCase() !== "spotify")
+          .filter((field) => string(rawFieldProvenance[string(field)]).toLowerCase() !== "spotify" && !releaseDifferenceFields.has(string(field)))
       : rawReconciledFields.filter((field) => ["album", "upc", "label", "releaseDate"].includes(string(field))),
     releaseContextDifferences: safeReleaseContextDifferences,
   };
