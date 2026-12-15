@@ -1212,6 +1212,8 @@ describe("Phillo signal and cover rendering regressions", () => {
     expect(input.vocalAndSectionPageData.inferredSections.every((section: any) =>
       section.label.startsWith("Section ") && section.status === "ABSTAINED" && section.confidence === 0.25
     )).toBe(true);
+    expect(reportV2Render.mergedVocalArrangementSource(input).humanArrangementReview)
+      .toMatchObject({ status: "CONFIRMED", scope: "terminal_sections" });
     const positioning = reportV2Render.buildMandatoryArAnswerLines(input).join(" ");
     expect(positioning).toMatch(/Final Chorus (?:→|->) Outro/);
     expect(positioning).toContain("20 blocks remain unclassified");
