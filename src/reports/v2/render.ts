@@ -2084,7 +2084,7 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
      .replace(/Tonal center remains provisional due to low window consensus\.?/gi,"")
      .replace(/\s+/g," ").trim();
     answer=candidates.join("; ")+". "+answer;
-    const tonal=rec(canonical.tonalResolution);
+    const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(input.sonicDna).tonalResolution);
     if(tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
      const selected=String(tonal.tonic)+" "+String(tonal.mode);
      const agreement=finite(tonal.windowAgreement)?" ("+(Number(tonal.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
@@ -2533,7 +2533,14 @@ function buildArIntelligence(input: AuditReportInput) {
  const source=metadataFieldSource(evidence,"releaseDate").replace("Field source: ","");
  const usableProvenance=Boolean(provenanceSource&&!/^(?:unknown|unavailable|unverified|not[_ ]supplied)$/i.test(provenanceSource));
  const attributed=(source!=="unavailable"&&(status.startsWith("Cross-checked")||status.startsWith("Available")||status.startsWith("Returned")))||usableProvenance;
- const resolvedSource=source!=="unavailable"?source:provenanceSource.replace(/^apple_music$/i,"Apple Music").replace(/^distributor_record$/i,"Distributor record").replace(/[_-]+/g," ");
+ const humanizeSource=(value:string)=>value
+  .replace(/^apple_music$/i,"Apple Music")
+  .replace(/^distributor_record$/i,"Distributor record")
+  .replace(/^musicbrainz$/i,"MusicBrainz")
+  .replace(/^id3$/i,"ID3")
+  .replace(/[_-]+/g," ")
+  .replace(/\\b[a-z]/g,letter=>letter.toUpperCase());
+ const resolvedSource=source!=="unavailable"?humanizeSource(source):humanizeSource(provenanceSource);
  const enrichedEvidence={...evidence,releaseDateSource:attributed?resolvedSource:"",fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?(provenanceSource||resolvedSource):""}};
  // Merge legacy feature payloads first, then nested and page-level persisted
  // values. Empty nested arrays never erase a populated higher-level source.
