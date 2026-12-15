@@ -245,8 +245,8 @@ function matchedRegionalContextReferences(sonicDna: unknown, evidence: unknown, 
   });
 }
 
-function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown): string[] {
-  return matchedRegionalContextReferences(sonicDna, evidence).map((reference) =>
+function conditionalRegionalHypotheses(sonicDna: unknown, evidence: unknown, assessment?: unknown): string[] {
+  return matchedRegionalContextReferences(sonicDna, evidence, assessment).map((reference) =>
     reference.territory + " — " + reference.genreLane + ". Match basis: " + reference.matchBasis + ". " + reference.context +
     " Source: " + reference.sourceTitle + " (" + reference.sourceUrl + ")."
   );
