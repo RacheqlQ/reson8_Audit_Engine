@@ -241,6 +241,12 @@ export function createSupabaseAuditStore(
 
   return {
     admin,
+    async findOwnedMasterByHash(ownerId: string, digest: string) {
+      const { data, error } = await admin.from("audit_jobs").select("id")
+        .eq("owner_id", ownerId).eq("sha256", digest).limit(1).maybeSingle();
+      if (error) throw new Error("Unable to check for an existing audit");
+      return Boolean(data);
+    },
     async checkDatabaseReadiness() {
       const { error } = await admin.from("audit_jobs").select("id").limit(1)
         .abortSignal(AbortSignal.timeout(5_000));
