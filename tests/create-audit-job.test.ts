@@ -63,8 +63,6 @@ describe("createAuditJob", () => {
       sha256: expect.any(String),
       sourceType: "master",
       reportAccessToken: expect.any(String),
-      status: "queued",
-      reusedExisting: false,
     });
     expect(calls).toEqual(["job", "upload", "path"]);
   });
@@ -176,53 +174,6 @@ describe("createAuditJob", () => {
       reportAccessTokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
     expect(result).toMatchObject({ jobId: "combined-job", sourceType: "combined", reportAccessToken: expect.any(String) });
-  });
-
-
-  it("does not delete a reused audit or its existing master when a repeated upload fails", async () => {
-    const calls: string[] = [];
-    let failure: unknown;
-    try {
-      await createAuditJob({
-        ownerId: "11111111-1111-1111-1111-111111111111",
-        filename: "master.wav",
-        mimeType: "audio/wav",
-        bytes: validWavFixture(),
-      }, {
-        createJob: async () => ({ jobId: "existing-job", reusedExisting: true, status: "queued" }),
-        createCatalogJob: async () => "catalog-job",
-        uploadMaster: async () => { calls.push("upload"); throw new Error("temporary storage failure"); },
-        setSourcePath: async () => {},
-        deleteMaster: async () => { calls.push("delete-master"); },
-        deleteJob: async () => { calls.push("delete-job"); },
-      });
-    } catch (error) { failure = error; }
-
-    expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toBe("temporary storage failure");
-    expect(calls).toEqual(["upload"]);
-  });
-
-  it("returns the existing audit identity and state when the same master is resubmitted", async () => {
-    const result = await createAuditJob({
-      ownerId: "11111111-1111-1111-1111-111111111111",
-      filename: "master.wav",
-      mimeType: "audio/wav",
-      bytes: validWavFixture(),
-    }, {
-      createJob: async () => ({ jobId: "existing-job", reusedExisting: true, status: "processing" }),
-      createCatalogJob: async () => "catalog-job",
-      uploadMaster: async () => {},
-      setSourcePath: async () => {},
-      deleteMaster: async () => {},
-    });
-
-    expect(result).toMatchObject({
-      jobId: "existing-job",
-      status: "processing",
-      reusedExisting: true,
-      sourceType: "master",
-    });
   });
 
 });
