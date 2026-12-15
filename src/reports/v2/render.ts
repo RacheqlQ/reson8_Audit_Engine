@@ -2056,7 +2056,7 @@ export function buildPlaylistProviderStatusLines(input: AuditReportInput): strin
   // failure labels. A partial/error outcome is not evidence of a playlist match.
   if(["no_matches","no_match","empty"].includes(status))return [];
   if(!["success","succeeded","complete","completed","available"].includes(status)){
-   return ["A music-platform search could not be completed. No playlist target is asserted from this result."];
+   return [provider+" playlist research could not be completed. No playlist target is asserted from this result."];
   }
   return [];
  });
