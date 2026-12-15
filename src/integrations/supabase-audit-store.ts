@@ -50,6 +50,7 @@ export function isReusableAssessmentSectionCheckpoint(
 
 export interface SupabaseAuditStore {
   admin: SupabaseClient;
+  findOwnedMasterStatus(ownerId: string, digest: string): Promise<string | null>;
   checkDatabaseReadiness(): Promise<void>;
   createJobDependencies(): CreateAuditJobDependencies;
   claimNextQueuedJob(): Promise<AuditJobRecord | null>;
