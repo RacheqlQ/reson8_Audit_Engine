@@ -1396,7 +1396,17 @@ describe("v2 decision and date framing", () => {
     input.assessment.evidenceGaps = ["Confirm recording identifiers"];
     expect(buildNextActionLine(input)).toBe("Recommended next step: Confirm recording identifiers");
     input.assessment.evidenceGaps = [];
-    expect(buildNextActionLine(input)).toContain("Confirm the recording identifier and release-version mapping");
+    expect(buildNextActionLine(input)).toContain("confirming the correct track version with the distributor");
+  });
+
+  it("keeps A&R NOW recommendations plain, direct and free of internal audit language", () => {
+    const input = structuredClone(fullAudioFixture) as any;
+    input.evidence.dspLink = "https://open.spotify.com/track/plain-language-fixture";
+    input.assessment.releaseStrategy.recommendation = "The post-release catalogue reactivation depends on verified release-version mapping and reconciled provenance. Confirm the correct version with the distributor, then prepare new visual clips and a press story.";
+    const next = buildNextActionLine(input);
+    expect(next).toMatch(/Recommended next step:/);
+    expect(next).toMatch(/bring the track back to listeners|correct release version|distributor/i);
+    expect(next).not.toMatch(/verified|unverified|reconciled|provenance|dependency|evidence gap|telemetry|provisional/i);
   });
 
   it("rejects pre-release cover actions when a DSP link establishes post-release context", () => {
