@@ -606,7 +606,7 @@ export function buildPredictiveOutlookBlocks(input: PredictiveOutlookInput): Out
     ...researchCoverage,
   ];
   const mapDisclosure = researchCoverage.length
-    ? "The atlas includes broad research-coverage markers. North America, the United States and the United Kingdom are distinguished geographically; coverage markers are not claims of track-specific cultural fit or proven audience activity."
+    ? "The atlas includes broad research coverage only. North America, the United States and the United Kingdom are distinguished geographically; these markers are not asserted as a track-specific cultural fit or proven audience activity."
     : hasObservedMarketActivity
       ? "Observed markers represent supplied, attributable market records. Proposed cultural-fit markers are separate research hypotheses; map geography is schematic."
       : "Highlighted territories are source-backed proposed research leads only. The corresponding A&R regional-test notes identify whether each fit is supported by supplied genre, language and/or artist-profile details. They are not audience locations, demand rankings or observed activity.";
