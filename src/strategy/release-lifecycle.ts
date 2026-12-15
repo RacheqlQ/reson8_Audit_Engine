@@ -55,7 +55,7 @@ export function resolveMarketingLifecycle(input: {
   const releaseDateSource = text(evidence.releaseDateSource)
     ?? (typeof releaseDateProvenance === "string" ? text(releaseDateProvenance)
       : text(record(releaseDateProvenance).source) ?? text(record(releaseDateProvenance).provider));
-  const releaseDateMs = releaseDate ? Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate) : NaN;
+  const releaseDateMs = releaseDate ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ? releaseDate + "T00:00:00.000Z" : releaseDate) : NaN;
   const reportDateMs = Date.parse(input.generatedAt ?? new Date().toISOString());
   const releaseDateConflictRecords = [
     ...(Array.isArray(reconciliation.conflicts) ? reconciliation.conflicts : []),
