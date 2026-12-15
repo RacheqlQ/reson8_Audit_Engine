@@ -619,7 +619,8 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
       request.log.info({ event: "audit_submission_completed", sourceType: result.sourceType, durationMs: Date.now() - requestStartedAt, uploadBytes: bytes.length }, "audio audit intake completed");
       return reply.code(201).send({
         jobId: result.jobId,
-        status: "queued",
+        status: result.status,
+        reusedExisting: result.reusedExisting,
         sha256: result.sha256,
         sourceType: result.sourceType,
         reportAccessToken: result.reportAccessToken,
@@ -656,6 +657,12 @@ export function buildServer(store: AuditStore = createSupabaseAuditStore()) {
         });
       }
 
+      if (message === "AUDIT_DUPLICATE_SOURCE_CONFLICT") {
+        return reply.code(409).send({
+          error: "AUDIT_DUPLICATE_SOURCE_CONFLICT",
+          message: "This master is already attached to an audit with different DSP source details. Open the existing audit or use the matching DSP links.",
+        });
+      }
       request.log.error({ err: error }, "audit job creation failed");
       return reply.code(500).send({
         error: "AUDIT_JOB_CREATION_FAILED",
