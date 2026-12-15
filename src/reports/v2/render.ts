@@ -2095,17 +2095,24 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    }
   }
   if(index===1){
-   const arrangementSource=mergedVocalArrangementSource(input);
    const sections=buildPage3ArrangementEvidence(input).sections;
    const recognizedCount=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).length;
+   const humanReviewedCount=sections.filter(section=>
+    String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&
+    section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,"")
+   ).length;
    const humanReviewedEnding=hasHumanReviewedFinalChorusOutro(sections,mergedVocalArrangementSource(input).humanArrangementReview);
-   if(sections.length>0&&(recognizedCount>0||humanReviewedEnding)){
-    const unclassified=sections.length-recognizedCount;
-    const unclassifiedNote=unclassified?(unclassified===1?"1 block remains unclassified":unclassified+" blocks remain unclassified"):"";
+   const unclassified=sections.filter(section=>
+    !isRecognizedArrangementLabel(String(section.label??""))&&
+    !(String(section.status??"").toUpperCase()==="HUMAN_REVIEWED"&&section.humanReviewSource==="USER_REVIEW"&&!!str(section.humanReviewAuditId,""))
+   ).length;
+   if(sections.length>0&&(recognizedCount>0||humanReviewedCount>0)){
+    const unclassifiedNote=unclassified?(unclassified+" blocks remain unclassified"):"";
     if(humanReviewedEnding){
-     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(humanReviewedEnding?"; Final Chorus → Outro (human listening review)":"")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Earlier section labels remain provisional; confirm by human listening review.";
+     answer="Human-reviewed ending: Final Chorus → Outro. "+(unclassifiedNote?unclassifiedNote+". ":"")+"Confirm remaining section roles by listening.";
     }else{
-     answer="Normalized macro arrangement: "+sections.map(section=>String(section.label)).join(", ")+(unclassifiedNote?"; "+unclassifiedNote:"")+". Section labels remain provisional; confirm by human listening review.";
+     const named=sections.filter(section=>isRecognizedArrangementLabel(String(section.label??""))).slice(0,3).map(section=>String(section.label));
+     answer="Provisional arrangement: "+(named.join(", ")||"measured section sequence")+". "+(unclassifiedNote?unclassifiedNote+". ":"")+"Confirm section roles by listening.";
     }
    }else answer="No provisional macro arrangement blocks are available; complete a human listening review.";
 
@@ -2135,6 +2142,15 @@ export function buildMandatoryArAnswerLines(input: AuditReportInput): string[] {
    answer="Next market decision: hold external pitching until album/version, rights, final master and track-level positioning are cleared; then build a sourced shortlist of named curator and press targets and log attributable responses before scaling.";
   }
   answer=normalizeTempoKeyCopy(answer,input);
+  if(index===0){
+   const audio=rec(input.sonicDna),canonical=adaptReportV2(input);
+   const tonal=rec(canonical.tonalResolution??input.tonalResolution??rec(audio.harmonicFeatures).tonalResolution??audio.tonalResolution);
+   if(tonal.status==="PROVISIONAL"&&tonal.tonic&&tonal.mode){
+    const selected=String(tonal.tonic)+" "+String(tonal.mode);
+    const agreement=finite(tonal.windowAgreement)?" ("+(Number(tonal.windowAgreement)*100).toFixed(0)+"% window agreement)":"";
+    answer=answer.split("provisional "+selected+" tonal centre"+agreement).join("candidate "+selected+" tonal centre"+agreement);
+   }
+  }
   const limit=index===1?180:index===3||index===4?320:index===5?92:index===6||index===7?300:86;
   const compact=readerFacingCopy(completeCardCopy(answer,limit));
   return (labels[index]??item.question+" ")+compact;
@@ -2539,7 +2555,7 @@ function buildArIntelligence(input: AuditReportInput) {
   .replace(/^musicbrainz$/i,"MusicBrainz")
   .replace(/^id3$/i,"ID3")
   .replace(/[_-]+/g," ")
-  .replace(/\\b[a-z]/g,letter=>letter.toUpperCase());
+  .replace(/(^|[ _-])([a-z])/g,(_match,prefix,letter)=>prefix+letter.toUpperCase());
  const resolvedSource=source!=="unavailable"?humanizeSource(source):humanizeSource(provenanceSource);
  const enrichedEvidence={...evidence,releaseDateSource:attributed?resolvedSource:"",fieldProvenance:{...rec(evidence.fieldProvenance),releaseDate:attributed?(provenanceSource||resolvedSource):""}};
  // Merge legacy feature payloads first, then nested and page-level persisted
