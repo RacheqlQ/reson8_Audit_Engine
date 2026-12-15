@@ -1462,7 +1462,7 @@ describe("v2 decision and date framing", () => {
 
 
 describe("v2 analysis provenance", () => {
-  it("prints persisted analysis and decoder versions without guessing historical values", () => {
+  it("keeps implementation and decoder versions out of public report copy", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.sonicDna.analysisVersion = "audit-engine-0.3.0";
     input.sonicDna.decoderVersion = "audiobox-1.1.0";
@@ -1472,7 +1472,7 @@ describe("v2 analysis provenance", () => {
     input.evidence.reportInputRecovery = "PERSISTED_AUDIT_REPLAY";
     expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("Report regenerated from persisted audit records; no new audio analysis or A&R assessment was performed.");
     input.sonicDna.decoderVersion = null;
-    expect(reportV2Render.buildAnalysisProvenanceLine(input)).toContain("audio decoder version: not recorded for this historical record");
+    expect(reportV2Render.buildAnalysisProvenanceLine(input)).not.toMatch(/decoder version|audiobox|audit-engine/i);
   });
 });
 
