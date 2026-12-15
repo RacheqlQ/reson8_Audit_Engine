@@ -288,9 +288,11 @@ async function submitAudit(){
     const displayName=submittedName.replace(/[\s]+/g," ").trim().slice(0,100)||"Untitled audit";
     jobId.textContent=payload.jobId||"—";jobId.title=payload.jobId||"";if(unlockAuditId)unlockAuditId.textContent=payload.jobId||"—";resultName.textContent=displayName+" — AUDIT ACCEPTED";serverHash.textContent=payload.sha256||"—";serverHash.title=payload.sha256||"";reportAccessToken=payload.reportAccessToken||null;currentAuditPayload={jobId:payload.jobId,status:"queued",currentStepIndex:0,displayName};resultPanel.classList.remove("hidden");reportActions.classList.add("hidden");auditStatus.textContent="QUEUED";auditStatus.className="queued";
     if(hasMaster){listeningReviewPanel.classList.remove("hidden");listeningDecisions=[];renderListeningDecisions();drawReviewWaveform();if(!masterPlaybackUrl)loadPrivateMasterPlayback();}else listeningReviewPanel.classList.add("hidden");
-    const submittedAt=new Date().toISOString();const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:"queued",submittedAt,historyAt:submittedAt,historyStage:"Secure intake",progressPercent:0};
+    const acceptedStatus=payload.status||"queued";currentAuditPayload.status=acceptedStatus;const submittedAt=new Date().toISOString();const historyEntry={jobId:payload.jobId,displayName,sourceType:hasMaster&&hasCatalog?"combined":hasMaster?"master":"catalog",status:acceptedStatus,submittedAt,historyAt:submittedAt,historyStage:acceptedStatus==="completed"?"Audit finalization":"Secure intake",progressPercent:acceptedStatus==="completed"?100:0};
     document.dispatchEvent(new CustomEvent("reson8:audit-submitted",{detail:historyEntry}));
-    resultMessage.textContent=hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";
+    resultMessage.textContent=payload.reusedExisting
+      ?acceptedStatus==="failed"?"The previous audit could not be completed. Its retry has been queued.":acceptedStatus==="completed"?"This master already has a completed audit. Its existing result has been reopened.":"This master already has an active audit. Reconnected to its existing job."
+      :hasMaster&&hasCatalog?"Accepted. Master Sonic DNA and DSP catalog evidence will be reconciled into one report.":hasMaster?"Accepted. Master Sonic DNA analysis is processing.":"Accepted. DSP catalog analysis is processing.";
     if(reportAccessToken){
       revealAccessTokenButton.disabled=false;
       copyAccessTokenButton.disabled=false;
