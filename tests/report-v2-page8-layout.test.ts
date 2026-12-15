@@ -14,20 +14,21 @@ describe("Page 8 energy-contour vertical layout", () => {
   it("keeps the chart heading separated from the contour for the bounded summary", () => {
     for (const lineCount of [1, 2, 3, 4, 5]) {
       const layout = calculatePage8ContourLayout(700, lineCount);
-      expect(layout.titleY - layout.chartTopY).toBeGreaterThanOrEqual(20);
+      expect(layout.titleY - layout.chartTopY).toBeGreaterThanOrEqual(26);
     }
   });
 
   it("allocates readable spacing and type to the transition table", () => {
     const layout = calculatePage8TransitionTableLayout(300, 10);
-    expect(layout.fontSize).toBeGreaterThanOrEqual(5);
-    expect(layout.rowGap).toBeGreaterThanOrEqual(9);
-    expect(layout.footerY).toBeLessThan(layout.rowStart - 9 * 9);
+    expect(layout.fontSize).toBeGreaterThanOrEqual(6);
+    expect(layout.rowGap).toBeGreaterThanOrEqual(10);
+    expect(layout.footerY).toBeLessThan(layout.rowStart - 9 * 10 - 5);
   });
 
-  it("anchors the contour to the page grid so narrative wrapping cannot push the transition table into the footer", () => {
+  it("keeps the contour close to its heading while adapting to the longest supported summary", () => {
     const layouts = [1, 2, 3, 4, 5].map(count => calculatePage8ContourLayout(700, count));
-    expect(new Set(layouts.map(layout => layout.originY)).size).toBe(1);
-    expect(layouts.every(layout => layout.originY === 457)).toBe(true);
+    expect(layouts[0]?.originY).toBe(480);
+    expect(layouts[4]?.originY).toBe(447);
+    expect(layouts.every(layout => layout.titleY - layout.chartTopY >= 26)).toBe(true);
   });
 });
