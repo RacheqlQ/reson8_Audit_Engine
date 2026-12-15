@@ -1295,7 +1295,7 @@ async function requestGroup<T>(fetchImpl: typeof fetch, apiKey: string, model: s
         content: JSON.stringify({
           promptVersion: GROQ_PROMPT_VERSION,
           sectionGroup: groupName,
-          ...(groupName === "release" ? { groupGuidance: "RELEASE DEVELOPMENT" } : {}),
+          ...(groupName === "release" ? { releaseDevelopmentContext: "RELEASE DEVELOPMENT: pre-release; release-window; post-release." } : {}),
           evidence: compactPromptValue(compactEvidenceForGroq(input.evidence, groupName)),
           sonicDna: sonicDnaForGroup,
           catalogMetadata: compactCatalogMetadataForGroup(input.catalogMetadata, groupName, input.evidence),
