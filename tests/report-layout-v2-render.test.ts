@@ -2399,6 +2399,16 @@ describe("v2 report structure and release framing regressions", () => {
     expect(plan).not.toMatch(/not supplied/i);
   });
 
+  it("uses a recognized matching catalogue date on the cover without clearing unrelated album conflicts", () => {
+    const input = structuredClone(philloAuditInput) as any;
+    const status = reportV2Render.buildReleaseDateStatus(input);
+    expect(status.verdict).toBe("DETERMINED");
+    expect(status.context).toBe("POST-RELEASE");
+    expect(status.source).toContain("Apple Music");
+    expect(reportV2Render.buildCoverReleaseDateLabel(input)).toBe("2025-08-24");
+    expect(reportV2Render.buildIdentityReconciliationRows(input).find(row => row.field === "Album")?.status).toBe("Conflict");
+  });
+
   it("marks a source-attributed valid release date as determined and post-release", () => {
     const input = structuredClone(fullAudioFixture) as any;
     input.evidence.releaseDate = "2025-08-24";
