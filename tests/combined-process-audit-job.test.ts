@@ -18,6 +18,7 @@ const metadata = {
 describe("combined master and DSP processing", () => {
   it("merges catalog identity and master-measured Sonic DNA into one sample/full report pair", async () => {
     const events: string[] = [];
+    const savedCatalogPlatforms: string[] = [];
     let assessmentInput: any;
     let externalRecordsCaptured: unknown;
     let persistedIsrcLookup: unknown = null;
@@ -51,7 +52,7 @@ describe("combined master and DSP processing", () => {
           { provider: "spotify", status: "not_configured", reason: "Spotify client credentials are not configured or provider policy is disabled." },
         ] };
       },
-      saveCatalogMetadata: async () => { events.push("catalog-saved"); },
+      saveCatalogMetadata: async (_id, _token, source) => { savedCatalogPlatforms.push(source.platform); events.push("catalog-saved"); },
       recognizeUrl: async () => ({ matched: false }),
       downloadMaster: async () => { events.push("master-downloaded"); return new Uint8Array([1,2,3]); },
       createRecognitionSample: async () => new Uint8Array([4,5]),
@@ -142,6 +143,7 @@ describe("combined master and DSP processing", () => {
     expect(assessmentInput.evidence).toMatchObject({ platform: "musicbrainz" });
     expect(assessmentInput.catalogMetadata).toMatchObject({ platform: "musicbrainz", artist: "Master Artist", title: "Master Song" });
     expect(assessmentInput.sonicDna).toMatchObject({ provenance: "uploaded_audio_master" });
+    expect(savedCatalogPlatforms).toEqual(["spotify"]);
     expect(events).toContain("catalog-saved");
     expect(events).toContain("isrc-catalog");
     expect(events).toContain("master-downloaded");
