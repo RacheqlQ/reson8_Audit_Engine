@@ -364,7 +364,7 @@ function thresholdContractInstructions(group: string): string {
   const limits = rules.map(rule => rule.minItems !== undefined
     ? rule.path + ">=" + rule.minItems + " items" + (rule.itemMinWords !== undefined ? ", each>=" + rule.itemMinWords + " words" : "")
     : rule.path + ">=" + rule.minWords + " words" + (rule.optional ? " if present" : ""));
-  const variableSwot = group === "narrative" ? " SWOT: aim for 4–8 distinct strengths and weaknesses only when supported by supplied recording, catalogue, artist, rights or arrangement facts. Each names the finding, basis, A&R implication and action. Quantify only measured or source-backed facts. No padding or duplication; return fewer when warranted. Keep opportunities and threats separate." : "";
+  const variableSwot = group === "narrative" ? " SWOT: aim for 4–8 distinct strengths and risks only when supported by supplied recording, catalogue, artist, rights or arrangement facts. Each names the finding, basis, A&R implication and action. Quantify only measured or source-backed facts. No padding or duplication; return fewer when warranted. Keep opportunities and threats separate." : "";
   return (limits.length ? "Preferred depth targets (flexible guidance, not rigid word-count cutoffs): " + limits.join("; ") + ". Completeness, clarity, specificity and evidence quality take priority; never pad a complete thought just to reach a count." : "") + variableSwot;
 }
 
