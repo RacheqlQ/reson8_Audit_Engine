@@ -151,6 +151,7 @@ describe("POST /v1/audits", () => {
 
   it("detects a repeated master before the expensive audio-duration decode", async () => {
     vi.stubEnv("SUPABASE_URL", "https://reson8-test.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: OWNER_ID }), { status: 200, headers: { "content-type": "application/json" } })));
     let createDependenciesCalled = false;
     const app = buildServer({
