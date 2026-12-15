@@ -256,80 +256,6 @@ export function createSupabaseAuditStore(
             catalog_metadata: input.catalogUrls?.length ? { submittedLinks: input.catalogUrls } : {},
             report_access_token_hash: input.reportAccessTokenHash,
           }).select("id").single();
-
-          if (error?.code === "23505" && input.ownerId) {
-            const { data: existing, error: lookupError } = await admin.from("audit_jobs")
-              .select("id,status,source_type,catalog_url,catalog_metadata,source_audio_path")
-              .eq("owner_id", input.ownerId)
-              .eq("sha256", input.sha256)
-              .maybeSingle();
-            if (lookupError || !existing) {
-              throw new Error("Unable to resolve an existing audit for this master");
-            }
-            const existingMetadata = existing.catalog_metadata && typeof existing.catalog_metadata === "object"
-              ? existing.catalog_metadata as Record<string, unknown> : {};
-            const existingLinks = Array.isArray(existingMetadata.submittedLinks)
-              ? existingMetadata.submittedLinks.filter((value): value is string => typeof value === "string")
-              : existing.catalog_url ? [String(existing.catalog_url)] : [];
-            const requestedLinks = input.catalogUrls?.length ? input.catalogUrls : input.catalogUrl ? [input.catalogUrl] : [];
-            const sameLinks = existingLinks.length === requestedLinks.length
-              && existingLinks.every((link, index) => link === requestedLinks[index]);
-            if (existing.source_type !== input.sourceType || !sameLinks) {
-              throw new Error("AUDIT_DUPLICATE_SOURCE_CONFLICT");
-            }
-
-            let existingStatus = String(existing.status);
-            if (existingStatus === "failed") {
-              const { error: retryEventError } = await admin.from("audit_events").insert({
-                audit_job_id: existing.id,
-                event_type: "audit_retry_requested",
-                status: "queued",
-                message: "A new submission requested a retry of this previously failed master audit.",
-                payload: { reason: "duplicate_master_resubmission" },
-              });
-              if (retryEventError) throw new Error("Unable to record audit retry request");
-
-              const { data: retried, error: retryError } = await admin.from("audit_jobs")
-                .update({
-                  status: "queued",
-                  error_code: null,
-                  error_message: null,
-                  completed_at: null,
-                  started_at: null,
-                  lease_expires_at: null,
-                  claim_token: null,
-                  worker_id: null,
-                  report_access_token_hash: input.reportAccessTokenHash,
-                })
-                .eq("id", existing.id)
-                .eq("status", "failed")
-                .select("id")
-                .maybeSingle();
-              if (retryError) throw new Error("Unable to queue the failed audit for retry");
-              if (retried) existingStatus = "queued";
-              else {
-                const { data: current, error: currentError } = await admin.from("audit_jobs")
-                  .select("status").eq("id", existing.id).maybeSingle();
-                if (currentError || !current) throw new Error("Unable to confirm the existing audit status");
-                existingStatus = String(current.status);
-              }
-            } else {
-              const { error: tokenError } = await admin.from("audit_jobs")
-                .update({ report_access_token_hash: input.reportAccessTokenHash })
-                .eq("id", existing.id);
-              if (tokenError) throw new Error("Unable to refresh existing audit access");
-            }
-
-            const normalizedStatus = existingStatus === "processing" || existingStatus === "completed"
-              ? existingStatus : "queued";
-            return {
-              jobId: existing.id as string,
-              reusedExisting: true,
-              status: normalizedStatus,
-              sourceAudioPath: typeof existing.source_audio_path === "string" ? existing.source_audio_path : null,
-            };
-          }
-
           if (error?.code === "23505" && (error.message?.includes("audit_jobs_owner_sha256_uidx") || error.details?.includes("audit_jobs_owner_sha256_uidx"))) {
             throw new DuplicateAuditJobError();
           }
@@ -349,7 +275,7 @@ export function createSupabaseAuditStore(
           return data.id as string;
         },
         uploadMaster: async (path, bytes, mimeType) => {
-          const { error } = await admin.storage.from("audit-audio").upload(path, bytes, { contentType: mimeType, upsert: true });
+          const { error } = await admin.storage.from("audit-audio").upload(path, bytes, { contentType: mimeType, upsert: false });
           if (error) throw new Error(`Unable to store audio master: ${error.message}`);
         },
         setSourcePath: async (jobId, path) => {
@@ -396,29 +322,15 @@ export function createSupabaseAuditStore(
     },
     async claimNextQueuedJob() {
       const workerId = `audit-worker:${process.env.RENDER_INSTANCE_ID ?? process.env.HOSTNAME ?? "local"}:${randomUUID()}`;
-      const claimStartedAt = Date.now();
-      console.info(JSON.stringify({ worker: "audit", event: "queue_claim_started", workerId }));
       const { data, error } = await withAbortTimeout(
         (signal) => Promise.resolve(admin.rpc("claim_next_audit_job", {
           p_worker_id: workerId, p_lease_seconds: 180,
         }).abortSignal(signal)),
-        25_000,
+        12_000,
         "AUDIT_QUEUE_CLAIM_TIMEOUT",
-      ).catch((error: unknown) => {
-        console.error(JSON.stringify({
-          worker: "audit", event: "queue_claim_rpc_failed",
-          durationMs: Date.now() - claimStartedAt,
-          errorName: error instanceof Error ? error.name : "UnknownError",
-          error: error instanceof Error ? error.message : String(error),
-        }));
-        throw error;
-      });
+      );
       if (error) throw new Error(`Unable to atomically claim audit job: ${error.message}`);
       const claimed = Array.isArray(data) ? data[0] : data;
-      console.info(JSON.stringify({
-        worker: "audit", event: "queue_claim_completed",
-        durationMs: Date.now() - claimStartedAt, claimed: Boolean(claimed),
-      }));
       if (!claimed) return null;
       if (!claimed.claim_token || !claimed.lease_expires_at) {
         throw new Error("Atomic claim RPC returned a job without a lease token");
