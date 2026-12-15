@@ -521,10 +521,11 @@ describe("Page 3 canonical arrangement evidence", () => {
 });
 
 describe("PDF text normalization regressions", () => {
-  it("keeps typography normalization independent from customer-copy filtering", () => {
-    expect(normalizePdfText("Artist recommendation: develop a stronger live set.\nDATABASE_CONNECTION_FAILED\nKeep the release plan focused."))
-      .toContain("DATABASE_CONNECTION_FAILED");
-    expect(normalizePdfText("Gemini model request failed in Fastify.")).toBe("Gemini model request failed in Fastify.");
+  it("filters backend diagnostics at the shared PDF text boundary while preserving clean report copy", () => {
+    expect(normalizePdfText("Artist recommendation: develop a stronger live set.\\nDATABASE_CONNECTION_FAILED\\nKeep the release plan focused."))
+      .toBe("Artist recommendation: develop a stronger live set.\\nKeep the release plan focused.");
+    expect(normalizePdfText("Gemini model request failed in Fastify.")).toBe("");
+    expect(normalizePdfText("INVALIDATED")).toBe("");
   });
 
   it("repairs known mojibake spacing and duplicated or mistyped report words", () => {
