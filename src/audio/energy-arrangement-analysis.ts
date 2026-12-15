@@ -336,7 +336,8 @@ export function normalizePreChorusSequence<T extends { role: string; confidence:
 }
 
 export function analyzeEnergyFirstArrangement(
-  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string
+  inputWindows: AnalysisWindow[], durationSeconds: number, references = loadReferenceArrangementCorpus(), _genreHint?: string,
+  tempoBpm: number | null = null, downbeatOffsetSeconds = 0
 ): EnergyArrangementResult {
   const windows = [...inputWindows].filter(window => Number.isFinite(window.startSeconds) && Number.isFinite(window.endSeconds) &&
     window.endSeconds > window.startSeconds && Number.isFinite(window.rmsDbfs)).sort((a, b) => a.startSeconds - b.startSeconds);
@@ -345,6 +346,9 @@ export function analyzeEnergyFirstArrangement(
   if (!windows.length || duration <= 0) return { status: "UNAVAILABLE", provenanceLabel: "INFERRED - PROVISIONAL LABELS", durationSec: 0, dynamicRangeDb: 0, sections: [], transitions: [], contourPoints: [],
     vocalSummary: { coverageRatio: 0, intervalCount: 0, medianRegisterHz: null, intervals: [], provenanceNote: "Audio not supplied; arrangement and vocal-band metrics unavailable." } };
   const step = median(windows.slice(1, 80).map((window, index) => window.startSeconds - windows[index]!.startSeconds).filter(value => value > 0)) || 0.05;
+  const hasConfirmedTempo = typeof tempoBpm === "number" && Number.isFinite(tempoBpm) && tempoBpm >= 40 && tempoBpm <= 220;
+  const eightBarPhraseSeconds = hasConfirmedTempo ? 1920 / tempoBpm : 0;
+  const minimumSectionSeconds = hasConfirmedTempo ? Math.min(MIN_SECTION_SECONDS, eightBarPhraseSeconds * 0.6) : MIN_SECTION_SECONDS;
   const smooth = movingAverage(windows.map(window => window.rmsDbfs), Math.max(1, Math.round(1.5 / step)));
   const dynamicRangeDb = Number((quantile(smooth, .98) - quantile(smooth, .02)).toFixed(2));
   const vocalSummary = buildVocalSummary(windows, duration);
@@ -374,10 +378,49 @@ export function analyzeEnergyFirstArrangement(
     if (novelty[index]! < threshold || novelty[index]! < novelty[index - 1]! || novelty[index]! < novelty[index + 1]!) continue;
     const time = windows[index]!.startSeconds;
     const prior = candidates[candidates.length - 1];
-    if (!prior || time - windows[prior.index]!.startSeconds >= MIN_SECTION_SECONDS) candidates.push({ index, score: novelty[index]! });
+    if (!prior || time - windows[prior.index]!.startSeconds >= minimumSectionSeconds) candidates.push({ index, score: novelty[index]! });
     else if (novelty[index]! > prior.score) candidates[candidates.length - 1] = { index, score: novelty[index]! };
   }
-  const boundaries = [0, ...candidates.map(candidate => windows[candidate.index]!.startSeconds).filter(time => time >= MIN_SECTION_SECONDS && duration - time >= MIN_SECTION_SECONDS), duration];
+
+  // A confirmed eight-bar grid can nominate a boundary, but cannot create one
+  // without measured evidence from this master. Similar adjacent phrase passes
+  // are retained as one extended section (for example, a doubled final chorus).
+  if (hasConfirmedTempo && eightBarPhraseSeconds >= minimumSectionSeconds) {
+    const gridThreshold = Math.max(novMedian + 1.2 * novMad, threshold * 0.58);
+    const offset = Number.isFinite(downbeatOffsetSeconds) ? downbeatOffsetSeconds : 0;
+    for (let gridTime = offset + eightBarPhraseSeconds; gridTime < duration; gridTime += eightBarPhraseSeconds) {
+      const index = Math.round((gridTime - windows[0]!.startSeconds) / step);
+      if (index < radius || index >= windows.length - radius || novelty[index]! < gridThreshold) continue;
+      const before = windows.filter(window => window.startSeconds >= gridTime - 3 && window.startSeconds < gridTime);
+      const after = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + 3);
+      if (!before.length || !after.length) continue;
+      const beforeVector = frameVector(before), afterVector = frameVector(after);
+      const localFeatureChange = beforeVector.length && afterVector.length ? 1 - similarity(beforeVector, afterVector) : 0;
+      const energyChange = Math.abs(mean(smooth.slice(Math.max(0, index - radius), index)) -
+        mean(smooth.slice(index, Math.min(smooth.length, index + radius))));
+      const vocalChange = Math.abs(mean(before.map(window => window.vocalActivity ? 1 : 0)) -
+        mean(after.map(window => window.vocalActivity ? 1 : 0)));
+      if (localFeatureChange < 0.1 && energyChange < 1.25 && vocalChange < 0.18) continue;
+      const previousPhrase = windows.filter(window => window.startSeconds >= gridTime - eightBarPhraseSeconds && window.startSeconds < gridTime);
+      const nextPhrase = windows.filter(window => window.startSeconds >= gridTime && window.startSeconds < gridTime + eightBarPhraseSeconds);
+      const repeatedPassSimilarity = similarity(frameVector(previousPhrase), frameVector(nextPhrase));
+      if (repeatedPassSimilarity >= 0.92) continue;
+      const nearby = candidates.findIndex(candidate =>
+        Math.abs(windows[candidate.index]!.startSeconds - gridTime) <= Math.max(step * 2, 1.25));
+      if (nearby >= 0) candidates[nearby] = { index, score: Math.max(candidates[nearby]!.score, novelty[index]!) };
+      else candidates.push({ index, score: novelty[index]! });
+    }
+    candidates.sort((left, right) => left.index - right.index);
+    const separated: typeof candidates = [];
+    for (const candidate of candidates) {
+      const previous = separated[separated.length - 1];
+      if (!previous || windows[candidate.index]!.startSeconds - windows[previous.index]!.startSeconds >= minimumSectionSeconds) separated.push(candidate);
+      else if (candidate.score > previous.score) separated[separated.length - 1] = candidate;
+    }
+    candidates.splice(0, candidates.length, ...separated);
+  }
+
+  const boundaries = [0, ...candidates.map(candidate => windows[candidate.index]!.startSeconds).filter(time => time >= minimumSectionSeconds && duration - time >= minimumSectionSeconds), duration];
   const merged = [boundaries[0]!];
   for (let index = 1; index < boundaries.length; index++) {
     const previous = merged[merged.length - 1]!;
