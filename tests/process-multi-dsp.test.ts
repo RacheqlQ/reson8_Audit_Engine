@@ -113,7 +113,7 @@ describe("multi-DSP audit processing", () => {
     expect(assessmentCatalogMetadata?.artist).toBeNull();
     expect(assessmentCatalogMetadata?.identity).toMatchObject({ artist: null });
     expect(assessmentEvidence?.sourceProviders).not.toContain("spotify");
-    expect((assessmentEvidence?.reconciliation as Record<string, any>).identity.fieldProvenance.isrc).toBe("apple_music");
+    expect((assessmentEvidence?.reconciliation as Record<string, any>).identity.fieldProvenance.isrc).toBe("tidal");
     expect((assessmentEvidence?.reconciliation as Record<string, any>).identity.isrc).toBe("NGABC2000001");
     expect(JSON.stringify(assessmentEvidence)).not.toContain("spotify-1");
     expect(reportEvidence).toMatchObject({
