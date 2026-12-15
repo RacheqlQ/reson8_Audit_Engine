@@ -301,8 +301,8 @@ function buildSmartActions(
     }
   ];
 }
-export function classifyMarketingContext(evidenceValue: unknown, _generatedAt?: string): MarketingContext {
-  return resolveMarketingLifecycle({ evidence: record(evidenceValue) });
+export function classifyMarketingContext(evidenceValue: unknown, generatedAt?: string): MarketingContext {
+  return resolveMarketingLifecycle({ evidence: record(evidenceValue), generatedAt });
 }
 export function buildReconciledArIntelligence(input: {
   evidence?: Record<string, unknown>;
