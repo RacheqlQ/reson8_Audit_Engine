@@ -127,7 +127,9 @@ export function mergeDuplicateSourceContext(input: {
   const storedSet = new Set(storedLinks);
   const mergedSet = new Set(mergedLinks);
   const sameLinks = storedSet.size === mergedSet.size && [...storedSet].every((link) => mergedSet.has(link));
-  const sourceType = mergedLinks.length ? "combined" : input.sourceType;
+  const sourceType = mergedLinks.length
+    ? input.sourceType === "dsp_link" ? "dsp_link" : "combined"
+    : input.sourceType;
   const changed = sourceType !== input.sourceType || !sameLinks;
   return {
     sourceType,
@@ -437,14 +439,122 @@ export function createSupabaseAuditStore(
           if (error) throw new Error("Unable to refresh existing audit access");
         },
         createCatalogJob: async (input) => {
+          const submittedLinks = input.catalogUrls ?? [input.catalogUrl];
           const { data, error } = await admin.from("audit_jobs").insert({
             owner_id: input.ownerId, status: "queued", source_type: "dsp_link",
             catalog_url: input.catalogUrl,
-            catalog_metadata: { submittedLinks: input.catalogUrls ?? [input.catalogUrl] },
+            catalog_metadata: { submittedLinks },
             sha256: input.sha256, report_access_token_hash: input.reportAccessTokenHash,
           }).select("id").single();
+
+          if (error?.code === "23505" && input.ownerId) {
+            const { data: existing, error: lookupError } = await admin.from("audit_jobs")
+              .select("id,status,source_type,catalog_url,catalog_metadata")
+              .eq("owner_id", input.ownerId).eq("sha256", input.sha256).maybeSingle();
+            if (lookupError || !existing || existing.source_type !== "dsp_link") {
+              throw new Error("Unable to resolve an existing DSP-link audit");
+            }
+            const existingMetadata = existing.catalog_metadata && typeof existing.catalog_metadata === "object"
+              ? existing.catalog_metadata as Record<string, unknown> : {};
+            const mergedSource = mergeDuplicateSourceContext({
+              sourceType: "dsp_link",
+              catalogUrl: typeof existing.catalog_url === "string" ? existing.catalog_url : null,
+              catalogMetadata: existingMetadata,
+              requestedLinks: submittedLinks,
+            });
+            let existingStatus = String(existing.status);
+            if (mergedSource.changed) {
+              const { error: sourceContextError } = await admin.from("audit_jobs")
+                .update({
+                  catalog_url: mergedSource.catalogUrl,
+                  catalog_metadata: {
+                    ...mergedSource.catalogMetadata,
+                    sourceContextUpdatedAt: new Date().toISOString(),
+                  },
+                }).eq("id", existing.id);
+              if (sourceContextError) throw new Error("Unable to attach DSP links to the existing catalog audit");
+              const { error: sourceEventError } = await admin.from("audit_events").insert({
+                audit_job_id: existing.id,
+                event_type: "catalog_links_submitted",
+                status: "submitted",
+                message: "Additional DSP links were attached to this existing catalog audit.",
+                payload: { submittedLinks, mergedLinks: mergedSource.catalogMetadata.submittedLinks ?? [] },
+              });
+              if (sourceEventError) {
+                console.warn(JSON.stringify({
+                  event: "catalog_links_event_write_failed",
+                  jobId: existing.id,
+                  errorCode: sourceEventError.code ?? null,
+                }));
+              }
+              if (existingStatus === "completed") {
+                const { data: queued, error: queueError } = await admin.from("audit_jobs")
+                  .update({
+                    status: "queued", completed_at: null, started_at: null,
+                    lease_expires_at: null, claim_token: null, worker_id: null,
+                    error_code: null, error_message: null,
+                  })
+                  .eq("id", existing.id).eq("status", "completed").select("id").maybeSingle();
+                if (queueError) throw new Error("Unable to queue the expanded DSP audit");
+                if (queued) existingStatus = "queued";
+                else {
+                  const { data: current, error: currentError } = await admin.from("audit_jobs")
+                    .select("status").eq("id", existing.id).maybeSingle();
+                  if (currentError || !current) throw new Error("Unable to confirm the updated DSP audit status");
+                  existingStatus = String(current.status);
+                }
+              } else if (existingStatus !== "failed") {
+                const { data: current, error: currentError } = await admin.from("audit_jobs")
+                  .select("status").eq("id", existing.id).maybeSingle();
+                if (currentError || !current) throw new Error("Unable to confirm the updated DSP audit status");
+                existingStatus = String(current.status);
+                if (existingStatus === "completed") {
+                  const { error: requeueError } = await admin.from("audit_jobs")
+                    .update({
+                      status: "queued", completed_at: null, started_at: null,
+                      lease_expires_at: null, claim_token: null, worker_id: null,
+                      error_code: null, error_message: null,
+                    })
+                    .eq("id", existing.id).eq("status", "completed");
+                  if (requeueError) throw new Error("Unable to queue the expanded DSP audit");
+                  existingStatus = "queued";
+                }
+              }
+            }
+            if (existingStatus === "failed") {
+              const { error: retryEventError } = await admin.from("audit_events").insert({
+                audit_job_id: existing.id,
+                event_type: "audit_retry_requested",
+                status: "queued",
+                message: "A new DSP-link submission requested a retry of this previously failed catalog audit.",
+                payload: { reason: "duplicate_catalog_resubmission" },
+              });
+              if (retryEventError) throw new Error("Unable to record DSP audit retry request");
+              const { data: retried, error: retryError } = await admin.from("audit_jobs")
+                .update({
+                  status: "queued", error_code: null, error_message: null,
+                  completed_at: null, started_at: null, lease_expires_at: null,
+                  claim_token: null, worker_id: null,
+                })
+                .eq("id", existing.id).eq("status", "failed").select("id").maybeSingle();
+              if (retryError) throw new Error("Unable to queue the failed DSP audit for retry");
+              if (!retried) {
+                const { data: current, error: currentError } = await admin.from("audit_jobs")
+                  .select("status").eq("id", existing.id).maybeSingle();
+                if (currentError || !current) throw new Error("Unable to confirm DSP audit retry status");
+                existingStatus = String(current.status);
+              } else existingStatus = "queued";
+            }
+
+            const { error: tokenError } = await admin.from("audit_jobs")
+              .update({ report_access_token_hash: input.reportAccessTokenHash })
+              .eq("id", existing.id);
+            if (tokenError) throw new Error("Unable to refresh existing DSP audit access");
+            return existing.id as string;
+          }
+
           if (error || !data) throw new Error(`Unable to create catalog audit job: ${error?.message ?? "unknown error"}`);
-          await recordSubmittedCatalogLinks(data.id as string, input.catalogUrls ?? [input.catalogUrl]);
+          await recordSubmittedCatalogLinks(data.id as string, submittedLinks);
           return data.id as string;
         },
         uploadMaster: async (path, bytes, mimeType) => {
