@@ -452,7 +452,7 @@ function sanitizeUnsupportedIdentityConflictClaims<T extends Record<string, any>
 
 function sanitizeMeasurementQualityNarrative<T extends Record<string, any>>(value: T): T {
   const measurementQuality = /\b(?:RMS|dBFS|LUFS|crest factor|spectral centroid|spectral flatness|spectral rolloff|low[- ]band energy|mid[- ]band energy|high[- ]band energy|energy ratio)\b/i;
-  const evaluativeClaim = /\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?)\b.{0,100}\b(?:professional|well[- ]balanced|balanced mix|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality)\b/i;
+  const evaluativeClaim = /\b(?:suggests?|indicates?|reflects?|demonstrates?|proves?|confirms?|shows?|ensures?)\b.{0,120}\b(?:professional|well[- ]balanced|balanced mix|balanced mid[- ]range presence|bright tonal balance|mastering|mastered|solid bass|clear tonal structure|without excessive noise|reducing harshness|controlled high[- ]frequency|upbeat production|mix quality|production quality|mask(?:ing)?)\b/i;
   const neutral = "Signal measurements are descriptive characteristics; they do not establish mix balance, production quality or mastering readiness.";
   const cleanText = (input: string): string => {
     const sentences = input.split(/(?<=[.!?])\s+(?=[A-Z])/);
@@ -460,7 +460,7 @@ function sanitizeMeasurementQualityNarrative<T extends Record<string, any>>(valu
     return (kept.join(" ").trim() || neutral);
   };
   const result = { ...value };
-  for (const key of ["executiveSummary", "creativeIdentity"]) {
+  for (const key of ["executiveSummary", "creativeIdentity", "productionArrangementGuidance"]) {
     if (typeof result[key] === "string") result[key] = cleanText(result[key]);
   }
   for (const key of ["strengths", "risks"]) {
