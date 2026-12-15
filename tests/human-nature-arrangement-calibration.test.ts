@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { hasIndependentPhraseBoundaryEvidence, recurrenceDurationCompatible } from "../src/audio/energy-arrangement-analysis.js";
+import { analyzeEnergyFirstArrangement, hasIndependentPhraseBoundaryEvidence, recurrenceDurationCompatible } from "../src/audio/energy-arrangement-analysis.js";
+import type { AnalysisWindow } from "../src/audio/vocal-arrangement-analysis.js";
 
 type HumanNatureReference = {
   id: string;
@@ -68,5 +69,31 @@ describe("phrase-grid boundary evidence", () => {
   it("does not let high whole-phrase similarity veto independent local transition evidence", () => {
     // Phrase similarity is intentionally not an input to this decision.
     expect(hasIndependentPhraseBoundaryEvidence(0.11, 0.7, 0.03)).toBe(true);
+  });
+
+  it("retains vocal-only transitions on confirmed phrase boundaries when accompaniment and energy are stable", () => {
+    const windows: AnalysisWindow[] = [];
+    for (let startSeconds = 0; startSeconds < 96; startSeconds += 0.5) {
+      const ramp = Math.min(1, startSeconds / 6);
+      windows.push({
+        startSeconds,
+        endSeconds: startSeconds + 0.5,
+        rmsDbfs: -30 + 12 * ramp,
+        lowBandRatio: 0.2,
+        midBandRatio: 0.3,
+        harmonicity: 0.5,
+        spectralFlux: 0.01,
+        spectralCentroidHz: 1400,
+        chroma: Array.from({ length: 12 }, (_, index) => index === 0 ? 1 : 0),
+        mfcc: Array.from({ length: 13 }, (_, index) => index === 0 ? 10 : 0),
+        spectralContrast: Array.from({ length: 6 }, (_, index) => index === 0 ? 8 : 1),
+        vocalActivity: Math.floor(startSeconds / 24) % 2 === 1,
+      });
+    }
+    const result = analyzeEnergyFirstArrangement(windows, 96, [], undefined, 80, 0);
+    const starts = result.sections.slice(1).map(section => section.startSeconds);
+    for (const expected of [24, 48, 72]) {
+      expect(starts.some(actual => Math.abs(actual - expected) <= 0.75)).toBe(true);
+    }
   });
 });
