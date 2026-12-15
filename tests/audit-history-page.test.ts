@@ -147,12 +147,13 @@ describe("separate audit history page", () => {
     expect(store).not.toContain(".eq(\"owner_id\", ownerId).order(\"created_at\", { ascending: false }).limit(100)");
   });
 
-  it("requires an account session before accepting an audit that is expected to sync across devices", async () => {
+  it("keeps anonymous private-key audits available while clearly identifying their local-only history", async () => {
     const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
     const submit = app.slice(app.indexOf("async function submitAudit"), app.indexOf("\\nfunction renderAccessToken"));
     expect(submit).toContain("if(!accountToken)");
-    expect(submit).toContain("Sign in to your Reson8 account before starting an audit");
-    expect(submit.indexOf("if(!accountToken)")).toBeLessThan(submit.indexOf('fetch("/v1/audits"'));
+    expect(submit).toContain("This audit is not linked to your account");
+    expect(submit).toContain("private key");
+    expect(submit).not.toContain("throw new Error(\\"Sign in to your Reson8 account before starting an audit");
   });
 
   it("refreshes account history when the page regains focus and while it remains open", async () => {
