@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatePage8ContourLayout } from "../src/reports/v2/render.js";
+import { calculatePage8ContourLayout, calculatePage8TransitionTableLayout } from "../src/reports/v2/render.js";
 
 describe("Page 8 energy-contour vertical layout", () => {
   it("uses readable baseline spacing for the concise narrative summary", () => {
@@ -16,6 +16,13 @@ describe("Page 8 energy-contour vertical layout", () => {
       const layout = calculatePage8ContourLayout(700, lineCount);
       expect(layout.titleY - layout.chartTopY).toBeGreaterThanOrEqual(20);
     }
+  });
+
+  it("allocates readable spacing and type to the transition table", () => {
+    const layout = calculatePage8TransitionTableLayout(300, 10);
+    expect(layout.fontSize).toBeGreaterThanOrEqual(5);
+    expect(layout.rowGap).toBeGreaterThanOrEqual(9);
+    expect(layout.footerY).toBeLessThan(layout.rowStart - 9 * 9);
   });
 
   it("anchors the contour to the page grid so narrative wrapping cannot push the transition table into the footer", () => {
